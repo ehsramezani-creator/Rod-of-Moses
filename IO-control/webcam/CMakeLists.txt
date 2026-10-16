@@ -38,16 +38,13 @@ target_link_libraries(WebcamCapture
         ${OpenCV_LIBS}
 )
 
-# Standalone webcam test application
-add_executable(WebcamTest
-    app/main.cpp
-)
-
-target_link_libraries(WebcamTest
-    PRIVATE
-        WebcamCapture
-        ${OpenCV_LIBS}
-)
+if(WIN32)
+    target_compile_definitions(WebcamCapture
+        PRIVATE
+            WIN32_LEAN_AND_MEAN
+            NOMINMAX
+    )
+endif()
 
 # Camera-independent library tests
 if(BUILD_TESTING)
@@ -60,50 +57,57 @@ if(BUILD_TESTING)
             WebcamCapture
     )
 
-    add_test(
-        NAME WebcamCaptureUnitTests
-        COMMAND WebcamCaptureTests
-    )
-endif()
-
-if(WIN32)
-    target_compile_definitions(WebcamCapture
-        PRIVATE
-            WIN32_LEAN_AND_MEAN
-            NOMINMAX
-    )
-
-    target_compile_definitions(WebcamTest
-        PRIVATE
-            WIN32_LEAN_AND_MEAN
-            NOMINMAX
-    )
-
-    if(BUILD_TESTING)
+    if(WIN32)
         target_compile_definitions(WebcamCaptureTests
             PRIVATE
                 WIN32_LEAN_AND_MEAN
                 NOMINMAX
         )
     endif()
+
+    add_test(
+        NAME WebcamCaptureUnitTests
+        COMMAND WebcamCaptureTests
+    )
 endif()
 
-# Real-camera integration test for WebcamFrameSource and FrameCore
-add_executable(WebcamFrameIntegrationTest
-    app/WebcamFrameIntegrationTest.cpp
-)
+# Standalone utilities are created only when this module is
+# configured as the top-level CMake project.
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 
-target_link_libraries(WebcamFrameIntegrationTest
-    PRIVATE
-        WebcamCapture
-        FrameCore
-        ${OpenCV_LIBS}
-)
-
-if(WIN32)
-    target_compile_definitions(WebcamFrameIntegrationTest
-        PRIVATE
-            WIN32_LEAN_AND_MEAN
-            NOMINMAX
+    add_executable(WebcamTest
+        app/main.cpp
     )
+
+    target_link_libraries(WebcamTest
+        PRIVATE
+            WebcamCapture
+            ${OpenCV_LIBS}
+    )
+
+    add_executable(WebcamFrameIntegrationTest
+        app/WebcamFrameIntegrationTest.cpp
+    )
+
+    target_link_libraries(WebcamFrameIntegrationTest
+        PRIVATE
+            WebcamCapture
+            FrameCore
+            ${OpenCV_LIBS}
+    )
+
+    if(WIN32)
+        target_compile_definitions(WebcamTest
+            PRIVATE
+                WIN32_LEAN_AND_MEAN
+                NOMINMAX
+        )
+
+        target_compile_definitions(WebcamFrameIntegrationTest
+            PRIVATE
+                WIN32_LEAN_AND_MEAN
+                NOMINMAX
+        )
+    endif()
+
 endif()

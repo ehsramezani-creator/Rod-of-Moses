@@ -10,6 +10,10 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 qt_standard_project_setup()
 
+# Enable CTest at the top level so tests from submodules
+# can be discovered from the main build directory.
+include(CTest)
+
 # Shared frame-processing and webcam modules.
 add_subdirectory(
     "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/webcam"
@@ -37,6 +41,7 @@ target_link_libraries(CppThreeOptions
 
 if(WIN32)
     target_link_libraries(CppThreeOptions PRIVATE DirectCapture)
+
     target_compile_definitions(CppThreeOptions
         PRIVATE
             WIN32_LEAN_AND_MEAN
