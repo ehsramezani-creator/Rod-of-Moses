@@ -1,0 +1,87 @@
+﻿#include "WebcamCapture.h"
+
+#include <opencv2/core/mat.hpp>
+
+#include <iostream>
+#include <string>
+
+namespace
+{
+    int failures = 0;
+
+    void check(bool condition, const std::string& description)
+    {
+        if (condition)
+        {
+            std::cout << "[PASS] " << description << '\n';
+        }
+        else
+        {
+            std::cerr << "[FAIL] " << description << '\n';
+            ++failures;
+        }
+    }
+}
+
+int main()
+{
+    std::cout << "=== WebcamCapture Unit Tests ===\n\n";
+
+    WebcamCapture camera;
+
+    check(
+        !camera.isOpened(),
+        "Camera is initially closed");
+
+    cv::Mat frame(2, 2, CV_8UC3);
+
+    check(
+        !camera.read(frame),
+        "Reading before opening fails");
+
+    check(
+        frame.empty(),
+        "Frame is empty after failed read");
+
+    check(
+        !camera.open(-1),
+        "Opening a negative camera index fails");
+
+    check(
+        !camera.isOpened(),
+        "Camera remains closed after failed open");
+
+    check(
+        camera.getCameraIndex() == -1,
+        "Camera index resets after failed open");
+
+    check(
+        camera.getBackend() == cv::CAP_ANY,
+        "Backend resets after failed open");
+
+    camera.release();
+
+    check(
+        !camera.isOpened(),
+        "Camera remains closed after release");
+
+    camera.release();
+
+    check(
+        !camera.isOpened(),
+        "Repeated release is safe");
+
+    frame.create(2, 2, CV_8UC3);
+
+    check(
+        !camera.read(frame),
+        "Reading after release fails");
+
+    check(
+        frame.empty(),
+        "Frame is empty after reading following release");
+
+    std::cout << "\nFailures: " << failures << '\n';
+
+    return failures == 0 ? 0 : 1;
+}
