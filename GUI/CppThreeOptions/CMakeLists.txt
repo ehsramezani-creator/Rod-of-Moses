@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.25)
 
 project(CppThreeOptions VERSION 1.0 LANGUAGES CXX)
 
@@ -10,13 +10,20 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 qt_standard_project_setup()
 
-# Integrate the webcam module and FrameCore.
+# Shared frame-processing and webcam modules.
 add_subdirectory(
     "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/webcam"
     "${CMAKE_CURRENT_BINARY_DIR}/webcam"
 )
 
-# Main GUI application.
+# Windows Graphics Capture is Windows-only. Keep the GUI buildable on Linux.
+if(WIN32)
+    add_subdirectory(
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/WoWDirectCapture"
+        "${CMAKE_CURRENT_BINARY_DIR}/directcapture"
+    )
+endif()
+
 qt_add_executable(CppThreeOptions
     main.cpp
 )
@@ -27,3 +34,12 @@ target_link_libraries(CppThreeOptions
         WebcamCapture
         FrameCore
 )
+
+if(WIN32)
+    target_link_libraries(CppThreeOptions PRIVATE DirectCapture)
+    target_compile_definitions(CppThreeOptions
+        PRIVATE
+            WIN32_LEAN_AND_MEAN
+            NOMINMAX
+    )
+endif()
