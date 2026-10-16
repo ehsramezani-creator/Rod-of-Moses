@@ -14,9 +14,15 @@ find_package(OpenCV 4 REQUIRED COMPONENTS
     videoio
 )
 
+add_subdirectory(
+    "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore"
+    "${CMAKE_CURRENT_BINARY_DIR}/FrameCore"
+)
+
 # Reusable webcam capture library
 add_library(WebcamCapture STATIC
     src/WebcamCapture.cpp
+    src/WebcamFrameSource.cpp
 )
 
 target_include_directories(WebcamCapture
@@ -28,6 +34,7 @@ target_include_directories(WebcamCapture
 
 target_link_libraries(WebcamCapture
     PUBLIC
+        FrameCore
         ${OpenCV_LIBS}
 )
 
@@ -79,4 +86,24 @@ if(WIN32)
                 NOMINMAX
         )
     endif()
+endif()
+
+# Real-camera integration test for WebcamFrameSource and FrameCore
+add_executable(WebcamFrameIntegrationTest
+    app/WebcamFrameIntegrationTest.cpp
+)
+
+target_link_libraries(WebcamFrameIntegrationTest
+    PRIVATE
+        WebcamCapture
+        FrameCore
+        ${OpenCV_LIBS}
+)
+
+if(WIN32)
+    target_compile_definitions(WebcamFrameIntegrationTest
+        PRIVATE
+            WIN32_LEAN_AND_MEAN
+            NOMINMAX
+    )
 endif()
