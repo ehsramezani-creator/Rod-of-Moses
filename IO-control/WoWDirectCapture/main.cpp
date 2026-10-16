@@ -1,4 +1,4 @@
-#include <windows.h>
+﻿#include <windows.h>
 #include <d3d11.h>
 #include <dxgi.h>
 #include <windows.graphics.capture.interop.h>
@@ -23,8 +23,16 @@
 #include <QImage>
 #include <QPixmap>
 
+#include "FrameManager.h"
+#include "FramePipeline.h"
+
+#include <opencv2/core.hpp>
+
+#include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace winrt;
@@ -191,6 +199,10 @@ private:
     QPushButton *m_stopButton = nullptr;
 
     QTimer m_timer;
+
+    framecore::FrameManager m_frameManager;
+    framecore::FramePipeline m_framePipeline{2};
+    std::uint64_t m_frameSequence = 0;
 
     GraphicsCaptureItem m_item{ nullptr };
     Direct3D11CaptureFramePool m_framePool{ nullptr };
@@ -486,43 +498,63 @@ private:
             if (FAILED(result))
                 return;
 
-            QImage image(
-                static_cast<int>(m_stagingWidth),
+            // Copy the mapped BGRA image into owned memory before
+            // unmapping the Direct3D staging texture.
+            cv::Mat bgra(
                 static_cast<int>(m_stagingHeight),
-                QImage::Format_ARGB32
+                static_cast<int>(m_stagingWidth),
+                CV_8UC4,
+                mapped.pData,
+                static_cast<size_t>(mapped.RowPitch)
             );
 
-            if (!image.isNull())
-            {
-                const auto *source =
-                    static_cast<const unsigned char *>(
-                        mapped.pData
-                    );
-
-                const size_t rowBytes =
-                    static_cast<size_t>(m_stagingWidth) * 4;
-
-                for (UINT y = 0; y < m_stagingHeight; ++y)
-                {
-                    std::memcpy(
-                        image.scanLine(static_cast<int>(y)),
-                        source +
-                            static_cast<size_t>(y) *
-                                mapped.RowPitch,
-                        rowBytes
-                    );
-                }
-            }
+            cv::Mat ownedBgra = bgra.clone();
 
             m_d3dContext->Unmap(
                 m_stagingTexture.get(),
                 0
             );
 
+            if (ownedBgra.empty())
+                return;
+
+            // Create a timestamped raw frame and standardize it.
+            framecore::RawFrame rawFrame;
+            rawFrame.image = std::move(ownedBgra);
+            rawFrame.capturedAt =
+                std::chrono::steady_clock::now();
+
+            auto standardFrame = m_frameManager.process(
+                rawFrame,
+                "Direct",
+                ++m_frameSequence
+            );
+
+            // Pass the standardized frame through the bounded pipeline.
+            if (!m_framePipeline.push(std::move(standardFrame)))
+                return;
+
+            framecore::StandardFrame outputFrame;
+
+            if (!m_framePipeline.tryPop(outputFrame) ||
+                !outputFrame.isValid())
+            {
+                return;
+            }
+
+            // FrameCore output is 8-bit, three-channel BGR.
+            QImage image(
+                outputFrame.image.data,
+                outputFrame.image.cols,
+                outputFrame.image.rows,
+                static_cast<qsizetype>(outputFrame.image.step),
+                QImage::Format_BGR888
+            );
+
             if (!image.isNull())
             {
                 m_preview->setPixmap(
-                    QPixmap::fromImage(image).scaled(
+                    QPixmap::fromImage(image.copy()).scaled(
                         m_preview->size(),
                         Qt::KeepAspectRatio,
                         Qt::SmoothTransformation
@@ -530,9 +562,10 @@ private:
                 );
 
                 m_status->setText(
-                    QString("Status: Capturing | %1 x %2")
-                        .arg(image.width())
-                        .arg(image.height())
+                    QString("Status: Capturing | %1 x %2 | Frame %3")
+                        .arg(outputFrame.image.cols)
+                        .arg(outputFrame.image.rows)
+                        .arg(outputFrame.sequence)
                 );
             }
         }

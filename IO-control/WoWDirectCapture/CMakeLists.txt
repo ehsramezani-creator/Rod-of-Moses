@@ -10,6 +10,15 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 qt_standard_project_setup()
 
+# FrameCore tests are built separately.
+set(BUILD_TESTING OFF)
+
+# Add the shared frame-processing library.
+add_subdirectory(
+    "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore"
+    "${CMAKE_CURRENT_BINARY_DIR}/FrameCore"
+)
+
 qt_add_executable(WoWDirectCapture
     main.cpp
 )
@@ -17,6 +26,7 @@ qt_add_executable(WoWDirectCapture
 target_link_libraries(WoWDirectCapture
     PRIVATE
         Qt6::Widgets
+        FrameCore
         windowsapp
         d3d11
         dxgi
