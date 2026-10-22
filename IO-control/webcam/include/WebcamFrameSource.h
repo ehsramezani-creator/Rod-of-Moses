@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "FrameSource.h"
 #include "WebcamCapture.h"
@@ -20,6 +20,7 @@ public:
     bool isOpened() const override;
     void close() noexcept override;
     std::string name() const override;
+    SourceDescriptor descriptor() const override;
 
 private:
     WebcamCapture::CameraInfo cameraInfo_;
