@@ -1,4 +1,5 @@
-﻿#include "WebcamCapture.h"
+#include "WebcamCapture.h"
+#include "WebcamFrameSource.h"
 
 #include <opencv2/core/mat.hpp>
 
@@ -80,6 +81,29 @@ int main()
     check(
         frame.empty(),
         "Frame is empty after reading following release");
+
+    WebcamCapture::CameraInfo cameraInfo;
+    cameraInfo.index = 3;
+    cameraInfo.backendName = "TestBackend";
+
+    framecore::WebcamFrameSource source(cameraInfo);
+    const auto descriptor = source.descriptor();
+
+    check(
+        descriptor.displayName == "WEBCam",
+        "Webcam descriptor provides a display name");
+
+    check(
+        descriptor.sourceKind == framecore::SourceKind::Camera,
+        "Webcam descriptor identifies the source as a camera");
+
+    check(
+        descriptor.backendId == "TestBackend",
+        "Webcam descriptor reports the capture backend");
+
+    check(
+        descriptor.sourceId.empty() && !descriptor.identityStable,
+        "Transient OpenCV indices are not reported as stable device IDs");
 
     std::cout << "\nFailures: " << failures << '\n';
 
