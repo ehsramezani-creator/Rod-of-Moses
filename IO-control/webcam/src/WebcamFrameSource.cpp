@@ -1,4 +1,4 @@
-﻿#include "WebcamFrameSource.h"
+#include "WebcamFrameSource.h"
 
 #include <chrono>
 #include <utility>
@@ -56,6 +56,21 @@ void WebcamFrameSource::close() noexcept
 std::string WebcamFrameSource::name() const
 {
     return "WEBCam";
+}
+
+SourceDescriptor WebcamFrameSource::descriptor() const
+{
+    SourceDescriptor result;
+    result.displayName = name();
+    result.sourceKind = SourceKind::Camera;
+    result.backendId = cameraInfo_.backendName;
+
+    // OpenCV's numeric camera index is transient and is not a stable device ID.
+    // Leave sourceId empty until a platform/provider enumerator supplies a
+    // real identifier.
+    result.identityStable = false;
+    result.available = true;
+    return result;
 }
 
 } // namespace framecore
