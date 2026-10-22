@@ -13,9 +13,7 @@ namespace
     void check(bool condition, const std::string& description)
     {
         if (condition)
-        {
             std::cout << "[PASS] " << description << '\n';
-        }
         else
         {
             std::cerr << "[FAIL] " << description << '\n';
@@ -29,58 +27,24 @@ int main()
     std::cout << "=== WebcamCapture Unit Tests ===\n\n";
 
     WebcamCapture camera;
-
-    check(
-        !camera.isOpened(),
-        "Camera is initially closed");
+    check(!camera.isOpened(), "Camera is initially closed");
 
     cv::Mat frame(2, 2, CV_8UC3);
-
-    check(
-        !camera.read(frame),
-        "Reading before opening fails");
-
-    check(
-        frame.empty(),
-        "Frame is empty after failed read");
-
-    check(
-        !camera.open(-1),
-        "Opening a negative camera index fails");
-
-    check(
-        !camera.isOpened(),
-        "Camera remains closed after failed open");
-
-    check(
-        camera.getCameraIndex() == -1,
-        "Camera index resets after failed open");
-
-    check(
-        camera.getBackend() == cv::CAP_ANY,
-        "Backend resets after failed open");
+    check(!camera.read(frame), "Reading before opening fails");
+    check(frame.empty(), "Frame is empty after failed read");
+    check(!camera.open(-1), "Opening a negative camera index fails");
+    check(!camera.isOpened(), "Camera remains closed after failed open");
+    check(camera.getCameraIndex() == -1, "Camera index resets after failed open");
+    check(camera.getBackend() == cv::CAP_ANY, "Backend resets after failed open");
 
     camera.release();
-
-    check(
-        !camera.isOpened(),
-        "Camera remains closed after release");
-
+    check(!camera.isOpened(), "Camera remains closed after release");
     camera.release();
-
-    check(
-        !camera.isOpened(),
-        "Repeated release is safe");
+    check(!camera.isOpened(), "Repeated release is safe");
 
     frame.create(2, 2, CV_8UC3);
-
-    check(
-        !camera.read(frame),
-        "Reading after release fails");
-
-    check(
-        frame.empty(),
-        "Frame is empty after reading following release");
+    check(!camera.read(frame), "Reading after release fails");
+    check(frame.empty(), "Frame is empty after reading following release");
 
     WebcamCapture::CameraInfo cameraInfo;
     cameraInfo.index = 3;
@@ -89,23 +53,34 @@ int main()
     framecore::WebcamFrameSource source(cameraInfo);
     const auto descriptor = source.descriptor();
 
-    check(
-        descriptor.displayName == "WEBCam",
-        "Webcam descriptor provides a display name");
+    check(descriptor.displayName == "WEBCam",
+          "Webcam descriptor provides a fallback display name");
+    check(descriptor.sourceKind == framecore::SourceKind::Camera,
+          "Webcam descriptor identifies the source as a camera");
+    check(descriptor.backendId == "TestBackend",
+          "Webcam descriptor reports the capture backend");
+    check(descriptor.sourceId.empty() && !descriptor.identityStable,
+          "Transient OpenCV indices are not reported as stable device IDs");
 
-    check(
-        descriptor.sourceKind == framecore::SourceKind::Camera,
-        "Webcam descriptor identifies the source as a camera");
+    WebcamCapture::CameraInfo identifiedCamera;
+    identifiedCamera.index = 0;
+    identifiedCamera.backendName = "Media Foundation";
+    identifiedCamera.displayName = "Example USB Camera";
+    identifiedCamera.symbolicLink =
+        R"(\\?\usb#vid_1234&pid_5678#example#{camera-interface})";
 
-    check(
-        descriptor.backendId == "TestBackend",
-        "Webcam descriptor reports the capture backend");
+    framecore::WebcamFrameSource identifiedSource(identifiedCamera);
+    const auto identifiedDescriptor = identifiedSource.descriptor();
 
-    check(
-        descriptor.sourceId.empty() && !descriptor.identityStable,
-        "Transient OpenCV indices are not reported as stable device IDs");
+    check(identifiedDescriptor.displayName == "Example USB Camera",
+          "Provider camera name is exposed in the source descriptor");
+    check(identifiedDescriptor.sourceId == identifiedCamera.symbolicLink,
+          "Provider-issued camera identity is exposed as source ID");
+    check(identifiedDescriptor.identityStable,
+          "Provider-issued camera identity is marked stable");
+    check(identifiedDescriptor.connectionKind == framecore::ConnectionKind::LocalDevice,
+          "Camera descriptor identifies a local device connection");
 
     std::cout << "\nFailures: " << failures << '\n';
-
     return failures == 0 ? 0 : 1;
 }
