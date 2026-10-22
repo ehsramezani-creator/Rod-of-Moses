@@ -11,13 +11,12 @@
 #include <QHBoxLayout>
 #include <QWidget>
 #include <QPixmap>
-#include <QCloseEvent>
+#include <QResizeEvent>
 
 #include "WebcamCapture.h"
 
 #include <opencv2/imgproc.hpp>
 
-#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -35,7 +34,6 @@ public:
         auto* controlsLayout = new QHBoxLayout();
 
         cameraList_ = new QComboBox(central);
-
         refreshButton_ = new QPushButton("Refresh Cameras", central);
         openButton_ = new QPushButton("Open Selected", central);
         stopButton_ = new QPushButton("Stop Preview", central);
@@ -55,7 +53,6 @@ public:
 
         mainLayout->addLayout(controlsLayout);
         mainLayout->addWidget(previewLabel_, 1);
-
         setCentralWidget(central);
 
         previewTimer_ = new QTimer(this);
@@ -63,13 +60,10 @@ public:
 
         connect(refreshButton_, &QPushButton::clicked,
                 this, [this]() { refreshCameras(); });
-
         connect(openButton_, &QPushButton::clicked,
                 this, [this]() { openSelectedCamera(); });
-
         connect(stopButton_, &QPushButton::clicked,
                 this, [this]() { stopPreview(); });
-
         connect(previewTimer_, &QTimer::timeout,
                 this, [this]() { updatePreview(); });
 
@@ -79,10 +73,8 @@ public:
     ~WebcamSelectorWindow() override
     {
         previewTimer_->stop();
-
-        if (capture_) {
+        if (capture_)
             capture_->release();
-        }
     }
 
 protected:
@@ -101,18 +93,29 @@ private:
     QTimer* previewTimer_ = nullptr;
 
     std::vector<WebcamCapture::CameraInfo> cameras_;
-    // Missed-scan counters are aligned with cameras_.
-    std::vector<int> missedScans_;
     std::unique_ptr<WebcamCapture> capture_;
     QImage lastFrame_;
 
+    static bool sameDevice(
+        const WebcamCapture::CameraInfo& left,
+        const WebcamCapture::CameraInfo& right)
+    {
+        // Prefer provider-issued identity. The numeric index is only a
+        // fallback for platforms whose backend has no stable device ID.
+        if (!left.symbolicLink.empty() || !right.symbolicLink.empty())
+            return !left.symbolicLink.empty() &&
+                   left.symbolicLink == right.symbolicLink;
+        return left.index == right.index && left.backend == right.backend;
+    }
+
     void refreshCameras()
     {
-        const int previouslySelectedCamera =
-            cameraList_->currentIndex() >= 0 &&
-            cameraList_->currentIndex() < static_cast<int>(cameras_.size())
-                ? cameras_[cameraList_->currentIndex()].index
-                : -1;
+        int previousRow = cameraList_->currentIndex();
+        bool hadPreviousSelection =
+            previousRow >= 0 && previousRow < static_cast<int>(cameras_.size());
+        WebcamCapture::CameraInfo previousSelection;
+        if (hadPreviousSelection)
+            previousSelection = cameras_[static_cast<std::size_t>(previousRow)];
 
         stopPreview();
         previewLabel_->setText("Searching for cameras...");
@@ -122,162 +125,117 @@ private:
         const auto discovered = WebcamCapture::discover();
         QApplication::restoreOverrideCursor();
 
-        const auto previousCameras = cameras_;
-        const auto previousMisses = missedScans_;
-
-        cameras_.clear();
-        missedScans_.clear();
-
-        // Keep existing cameras on the first missed scan. Remove them only
-        // after two consecutive scans fail to discover their camera index.
-        for (std::size_t i = 0; i < previousCameras.size(); ++i) {
-            const auto& previous = previousCameras[i];
-
-            const auto found = std::find_if(
-                discovered.begin(),
-                discovered.end(),
-                [&previous](const WebcamCapture::CameraInfo& camera) {
-                    return camera.index == previous.index;
-                });
-
-            if (found != discovered.end()) {
-                cameras_.push_back(*found);
-                missedScans_.push_back(0);
-                continue;
-            }
-
-            const int oldMisses =
-                i < previousMisses.size() ? previousMisses[i] : 0;
-            const int newMisses = oldMisses + 1;
-
-            if (newMisses < 2) {
-                cameras_.push_back(previous);
-                missedScans_.push_back(newMisses);
-            }
-        }
-
-        // Add cameras that were not in the previous list.
-        for (const auto& camera : discovered) {
-            const auto existed = std::find_if(
-                previousCameras.begin(),
-                previousCameras.end(),
-                [&camera](const WebcamCapture::CameraInfo& previous) {
-                    return previous.index == camera.index;
-                });
-
-            if (existed == previousCameras.end()) {
-                cameras_.push_back(camera);
-                missedScans_.push_back(0);
-            }
-        }
+        // The provider's current enumeration is authoritative. Do not retain
+        // entries that disappeared from it; doing so can leave disconnected
+        // devices visible indefinitely when OpenCV reports stale indices.
+        cameras_ = discovered;
 
         cameraList_->clear();
+        for (const auto& camera : cameras_)
+        {
+            QString label;
+            const QString name = QString::fromStdString(camera.displayName);
+            if (!name.isEmpty())
+                label = name;
+            else
+                label = QString("Camera %1").arg(camera.index);
 
-        for (const auto& camera : cameras_) {
-            const QString label = QString(
-                "Camera %1 | %2 | %3 x %4")
-                .arg(camera.index)
-                .arg(QString::fromStdString(camera.backendName))
-                .arg(camera.width)
-                .arg(camera.height);
+            label += QString(" | %1").arg(
+                QString::fromStdString(camera.backendName));
+
+            if (camera.width > 0 && camera.height > 0)
+                label += QString(" | %1 x %2").arg(camera.width).arg(camera.height);
+            else
+                label += " | resolution available after opening";
 
             cameraList_->addItem(label);
         }
 
         int selectedRow = -1;
-        for (std::size_t i = 0; i < cameras_.size(); ++i) {
-            if (cameras_[i].index == previouslySelectedCamera) {
-                selectedRow = static_cast<int>(i);
-                break;
+        if (hadPreviousSelection)
+        {
+            for (std::size_t i = 0; i < cameras_.size(); ++i)
+            {
+                if (sameDevice(cameras_[i], previousSelection))
+                {
+                    selectedRow = static_cast<int>(i);
+                    break;
+                }
             }
         }
 
-        if (selectedRow < 0 && !cameras_.empty()) {
+        if (selectedRow < 0 && !cameras_.empty())
             selectedRow = 0;
-        }
 
         cameraList_->setCurrentIndex(selectedRow);
         openButton_->setEnabled(!cameras_.empty());
 
-        if (cameras_.empty()) {
+        if (cameras_.empty())
+        {
             previewLabel_->setText("No cameras found.");
             statusBar()->showMessage("No cameras detected.");
-        } else {
-            const auto pendingRemoval = std::count_if(
-                missedScans_.begin(),
-                missedScans_.end(),
-                [](int misses) { return misses > 0; });
-
-            QString message = QString("Available cameras: %1")
-                .arg(cameras_.size());
-
-            if (pendingRemoval > 0) {
-                message += QString(
-                    " | %1 camera(s) missed one scan; will be removed "
-                    "if absent in the next scan.")
-                    .arg(pendingRemoval);
-            }
-
-            statusBar()->showMessage(message);
+        }
+        else
+        {
+            statusBar()->showMessage(
+                QString("Available cameras: %1").arg(cameras_.size()));
         }
     }
 
     void openSelectedCamera()
     {
         const int selectedIndex = cameraList_->currentIndex();
-
         if (selectedIndex < 0 ||
-            selectedIndex >= static_cast<int>(cameras_.size())) {
+            selectedIndex >= static_cast<int>(cameras_.size()))
+        {
             QMessageBox::information(
                 this, "Webcam Selector", "Please select a camera first.");
             return;
         }
 
         stopPreview();
-
         capture_ = std::make_unique<WebcamCapture>();
 
-        if (!capture_->open(cameras_[selectedIndex])) {
+        if (!capture_->open(cameras_[static_cast<std::size_t>(selectedIndex)]))
+        {
             capture_.reset();
-
+            statusBar()->showMessage(
+                "Could not open the selected camera. Refresh the list and try again.");
             QMessageBox::warning(
                 this,
                 "Camera Error",
                 "Could not open the selected camera.\n"
-                "Close other applications using the camera and try again.");
-
-            statusBar()->showMessage("Failed to open the selected camera.");
+                "The device may have been disconnected or is being used by another application.\n"
+                "Refresh the camera list and try again.");
             return;
         }
 
         lastFrame_ = QImage();
-
         statusBar()->showMessage(
-            QString("Camera %1 opened. %2 x %3")
-                .arg(capture_->getCameraIndex())
+            QString("Camera opened. %1 x %2")
                 .arg(capture_->getWidth())
                 .arg(capture_->getHeight()));
-
         previewTimer_->start();
     }
 
     void updatePreview()
     {
-        if (!capture_ || !capture_->isOpened()) {
+        if (!capture_ || !capture_->isOpened())
+        {
             previewTimer_->stop();
             return;
         }
 
         cv::Mat frame;
-
-        if (!capture_->read(frame) || frame.empty()) {
-            statusBar()->showMessage("Waiting for a camera frame...");
+        if (!capture_->read(frame) || frame.empty())
+        {
+            statusBar()->showMessage(
+                "No frame received. The camera may have been disconnected.");
             return;
         }
 
         cv::Mat rgbFrame;
         cv::cvtColor(frame, rgbFrame, cv::COLOR_BGR2RGB);
-
         lastFrame_ = QImage(
             rgbFrame.data,
             rgbFrame.cols,
@@ -290,9 +248,8 @@ private:
 
     void displayLastFrame()
     {
-        if (lastFrame_.isNull()) {
+        if (lastFrame_.isNull())
             return;
-        }
 
         previewLabel_->setPixmap(
             QPixmap::fromImage(lastFrame_).scaled(
@@ -304,8 +261,8 @@ private:
     void stopPreview()
     {
         previewTimer_->stop();
-
-        if (capture_) {
+        if (capture_)
+        {
             capture_->release();
             capture_.reset();
         }
@@ -314,18 +271,15 @@ private:
         previewLabel_->clear();
         previewLabel_->setText("Select a camera and click Open Selected");
 
-        if (cameraList_->count() > 0) {
+        if (cameraList_->count() > 0)
             statusBar()->showMessage("Preview stopped.");
-        }
     }
 };
 
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
-
     WebcamSelectorWindow window;
     window.show();
-
     return app.exec();
 }
