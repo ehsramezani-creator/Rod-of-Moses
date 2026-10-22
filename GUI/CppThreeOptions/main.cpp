@@ -92,7 +92,7 @@ public:
 
         sourceGroup_ = new QButtonGroup(this);
         directOption_ = new QRadioButton("Direct");
-        tightVncOption_ = new QRadioButton("TightVNC");
+        tightVncOption_ = new QRadioButton("Recorded");
         webcamOption_ = new QRadioButton("WEBCam");
 
         sourceGroup_->addButton(directOption_, 1);
@@ -622,7 +622,7 @@ private:
                 return;
             }
 
-            showFrame(standardFrame, "Recorded (TightVNC option)");
+            showFrame(standardFrame, "Recorded");
         }
         catch (const std::exception& error)
         {
@@ -770,7 +770,7 @@ private:
         {
             previewLabel_->setPixmap(QPixmap());
             previewLabel_->setText(recordedSelected
-                ? "Select TightVNC and click Confirm to choose a video file."
+                ? "Select Recorded and click Confirm to choose a video file."
                 : "Select Direct or WEBCam and click Confirm to start.");
         }
 
