@@ -1,4 +1,4 @@
-﻿#include "WebcamCapture.h"
+#include "WebcamCapture.h"
 
 #include <opencv2/videoio/registry.hpp>
 
@@ -26,11 +26,25 @@ WebcamCapture::discover(int maxIndex)
     for (const auto backend : backends)
     {
         const int backendId = static_cast<int>(backend);
-        const std::string backendName =
-            cv::videoio_registry::getBackendName(backend);
 
         for (int index = 0; index < maxIndex; ++index)
         {
+            // OpenCV does not expose a portable physical-device ID for every
+            // backend. Within this scan, treat a successful camera index as
+            // one list entry even if another backend can open that same index.
+            const auto existingIndex = std::find_if(
+                cameras.begin(),
+                cameras.end(),
+                [index](const CameraInfo& existing)
+                {
+                    return existing.index == index;
+                });
+
+            if (existingIndex != cameras.end())
+            {
+                continue;
+            }
+
             cv::VideoCapture probe;
 
             if (!probe.open(index, backendId))
@@ -49,19 +63,7 @@ WebcamCapture::discover(int maxIndex)
                 info.width = frame.cols;
                 info.height = frame.rows;
 
-                const auto duplicate = std::find_if(
-                    cameras.begin(),
-                    cameras.end(),
-                    [&info](const CameraInfo& existing)
-                    {
-                        return existing.index == info.index
-                            && existing.backend == info.backend;
-                    });
-
-                if (duplicate == cameras.end())
-                {
-                    cameras.push_back(std::move(info));
-                }
+                cameras.push_back(std::move(info));
             }
 
             probe.release();
