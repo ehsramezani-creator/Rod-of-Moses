@@ -23,7 +23,7 @@ public:
         int height = 0;
     };
 
-    WebcamCapture() = default;
+    WebcamCapture();
     ~WebcamCapture();
 
     WebcamCapture(const WebcamCapture&) = delete;
