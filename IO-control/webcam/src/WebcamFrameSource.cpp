@@ -32,14 +32,11 @@ bool WebcamFrameSource::read(RawFrame& frame)
         return false;
     }
 
-    // Ensure the raw frame owns its pixels independently of the capture.
     frame.image = capturedImage.clone();
-
     if (frame.image.empty())
         return false;
 
     frame.capturedAt = std::chrono::steady_clock::now();
-
     return true;
 }
 
@@ -61,14 +58,24 @@ std::string WebcamFrameSource::name() const
 SourceDescriptor WebcamFrameSource::descriptor() const
 {
     SourceDescriptor result;
-    result.displayName = name();
+    result.displayName = cameraInfo_.displayName.empty()
+        ? name()
+        : cameraInfo_.displayName;
     result.sourceKind = SourceKind::Camera;
     result.backendId = cameraInfo_.backendName;
 
-    // OpenCV's numeric camera index is transient and is not a stable device ID.
-    // Leave sourceId empty until a platform/provider enumerator supplies a
-    // real identifier.
-    result.identityStable = false;
+    // Only provider-issued identifiers are stable. OpenCV indices are not.
+    if (!cameraInfo_.symbolicLink.empty())
+    {
+        result.sourceId = cameraInfo_.symbolicLink;
+        result.identityStable = true;
+    }
+    else
+    {
+        result.identityStable = false;
+    }
+
+    result.connectionKind = ConnectionKind::LocalDevice;
     result.available = true;
     return result;
 }
