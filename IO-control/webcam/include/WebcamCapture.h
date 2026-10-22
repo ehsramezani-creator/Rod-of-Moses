@@ -1,8 +1,9 @@
-﻿#pragma once
+#pragma once
 
 #include <opencv2/core/mat.hpp>
 #include <opencv2/videoio.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,10 @@ public:
         int index = -1;
         int backend = cv::CAP_ANY;
         std::string backendName;
+        std::string displayName;
+        // Stable, provider-issued identifier. On Windows this is the Media
+        // Foundation symbolic link; it is not an OpenCV camera index.
+        std::string symbolicLink;
         int width = 0;
         int height = 0;
     };
@@ -43,7 +48,12 @@ public:
     void release();
 
 private:
+    struct WindowsCapture;
+
     cv::VideoCapture capture_;
+    std::unique_ptr<WindowsCapture> windowsCapture_;
     int cameraIndex_ = -1;
     int backend_ = cv::CAP_ANY;
+    int width_ = 0;
+    int height_ = 0;
 };
