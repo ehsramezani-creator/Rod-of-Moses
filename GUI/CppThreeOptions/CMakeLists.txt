@@ -14,10 +14,15 @@ qt_standard_project_setup()
 # can be discovered from the main build directory.
 include(CTest)
 
-# Shared frame-processing and webcam modules.
+# Shared frame-processing and input modules.
 add_subdirectory(
     "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/webcam"
     "${CMAKE_CURRENT_BINARY_DIR}/webcam"
+)
+
+add_subdirectory(
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/Recorded"
+    "${CMAKE_CURRENT_BINARY_DIR}/recorded"
 )
 
 # Windows Graphics Capture is Windows-only. Keep the GUI buildable on Linux.
@@ -36,6 +41,7 @@ target_link_libraries(CppThreeOptions
     PRIVATE
         Qt6::Widgets
         WebcamCapture
+        RecordedCapture
         FrameCore
 )
 
