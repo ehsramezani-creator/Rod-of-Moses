@@ -48,6 +48,7 @@ if(WIN32)
 
     target_link_libraries(WebcamCapture
         PRIVATE
+            mf
             mfplat
             mfreadwrite
             mfuuid
