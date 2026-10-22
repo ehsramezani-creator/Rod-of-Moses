@@ -8,6 +8,42 @@
 namespace framecore
 {
 
+enum class SourceKind
+{
+    Unknown,
+    Camera,
+    ScreenCapture,
+    RecordedFile,
+    NetworkStream
+};
+
+enum class ConnectionKind
+{
+    Unknown,
+    USB,
+    WiFi,
+    Network,
+    VirtualDevice,
+    LocalDevice,
+    File
+};
+
+// Describes a source independently of its brand or transport.
+//
+// sourceId must be supplied by a provider that can identify the source. It
+// must remain empty when only a transient index is available; an OpenCV
+// camera index is not a stable physical-device identifier.
+struct SourceDescriptor
+{
+    std::string sourceId;
+    std::string displayName;
+    SourceKind sourceKind = SourceKind::Unknown;
+    ConnectionKind connectionKind = ConnectionKind::Unknown;
+    std::string backendId;
+    bool available = true;
+    bool identityStable = false;
+};
+
 // Image returned by a source before standardization.
 // The source must provide an owned or otherwise valid cv::Mat until read() returns.
 struct RawFrame
@@ -34,6 +70,15 @@ public:
     virtual bool isOpened() const = 0;
     virtual void close() noexcept = 0;
     virtual std::string name() const = 0;
+
+    // Existing sources remain source-compatible. A concrete provider should
+    // override this when it can report richer identity and connection data.
+    virtual SourceDescriptor descriptor() const
+    {
+        SourceDescriptor result;
+        result.displayName = name();
+        return result;
+    }
 };
 
 } // namespace framecore
