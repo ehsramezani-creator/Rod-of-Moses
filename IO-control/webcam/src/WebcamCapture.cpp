@@ -204,6 +204,8 @@ struct WebcamCapture::WindowsCapture
 struct WebcamCapture::WindowsCapture {};
 #endif
 
+WebcamCapture::WebcamCapture() = default;
+
 WebcamCapture::~WebcamCapture()
 {
     release();
