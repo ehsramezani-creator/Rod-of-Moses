@@ -23,6 +23,7 @@ add_subdirectory(
 add_library(WebcamCapture STATIC
     src/WebcamCapture.cpp
     src/WebcamFrameSource.cpp
+    src/WindowsCameraDeviceProvider.cpp
 )
 
 target_include_directories(WebcamCapture
@@ -43,6 +44,14 @@ if(WIN32)
         PRIVATE
             WIN32_LEAN_AND_MEAN
             NOMINMAX
+    )
+
+    target_link_libraries(WebcamCapture
+        PRIVATE
+            mfplat
+            mfreadwrite
+            mfuuid
+            ole32
     )
 endif()
 
