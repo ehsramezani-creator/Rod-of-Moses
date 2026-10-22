@@ -32,7 +32,9 @@ bool RecordedFrameSource::open()
     }
 
     rangeStartMilliseconds_ = 0.0;
-    rangeEndMilliseconds_ = durationSeconds();
+    // durationSeconds() returns seconds, while rangeEndMilliseconds_ and
+    // positionMilliseconds() are both measured in milliseconds.
+    rangeEndMilliseconds_ = durationSeconds() * 1000.0;
 
     return capture_.isOpened();
 }
