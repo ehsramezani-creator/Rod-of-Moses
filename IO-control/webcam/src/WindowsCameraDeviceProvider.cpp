@@ -10,6 +10,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -49,7 +50,7 @@ namespace
             if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE)
                 return;
 
-            const HRESULT startupResult = MFStartup(MF_VERSION, MFSTARTUP_LITE);
+            const HRESULT startupResult = MFStartup(MF_VERSION, MFSTARTUP_FULL);
             started_ = SUCCEEDED(startupResult);
         }
 
