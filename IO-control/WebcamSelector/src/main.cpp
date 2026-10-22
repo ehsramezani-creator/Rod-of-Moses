@@ -1,4 +1,4 @@
-﻿#include <QApplication>
+#include <QApplication>
 #include <QComboBox>
 #include <QImage>
 #include <QLabel>
@@ -17,6 +17,7 @@
 
 #include <opencv2/imgproc.hpp>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -100,22 +101,77 @@ private:
     QTimer* previewTimer_ = nullptr;
 
     std::vector<WebcamCapture::CameraInfo> cameras_;
+    // Missed-scan counters are aligned with cameras_.
+    std::vector<int> missedScans_;
     std::unique_ptr<WebcamCapture> capture_;
     QImage lastFrame_;
 
     void refreshCameras()
     {
+        const int previouslySelectedCamera =
+            cameraList_->currentIndex() >= 0 &&
+            cameraList_->currentIndex() < static_cast<int>(cameras_.size())
+                ? cameras_[cameraList_->currentIndex()].index
+                : -1;
+
         stopPreview();
-
-        cameraList_->clear();
-        cameras_.clear();
-
         previewLabel_->setText("Searching for cameras...");
         statusBar()->showMessage("Discovering available cameras...");
 
         QApplication::setOverrideCursor(Qt::WaitCursor);
-        cameras_ = WebcamCapture::discover();
+        const auto discovered = WebcamCapture::discover();
         QApplication::restoreOverrideCursor();
+
+        const auto previousCameras = cameras_;
+        const auto previousMisses = missedScans_;
+
+        cameras_.clear();
+        missedScans_.clear();
+
+        // Keep existing cameras on the first missed scan. Remove them only
+        // after two consecutive scans fail to discover their camera index.
+        for (std::size_t i = 0; i < previousCameras.size(); ++i) {
+            const auto& previous = previousCameras[i];
+
+            const auto found = std::find_if(
+                discovered.begin(),
+                discovered.end(),
+                [&previous](const WebcamCapture::CameraInfo& camera) {
+                    return camera.index == previous.index;
+                });
+
+            if (found != discovered.end()) {
+                cameras_.push_back(*found);
+                missedScans_.push_back(0);
+                continue;
+            }
+
+            const int oldMisses =
+                i < previousMisses.size() ? previousMisses[i] : 0;
+            const int newMisses = oldMisses + 1;
+
+            if (newMisses < 2) {
+                cameras_.push_back(previous);
+                missedScans_.push_back(newMisses);
+            }
+        }
+
+        // Add cameras that were not in the previous list.
+        for (const auto& camera : discovered) {
+            const auto existed = std::find_if(
+                previousCameras.begin(),
+                previousCameras.end(),
+                [&camera](const WebcamCapture::CameraInfo& previous) {
+                    return previous.index == camera.index;
+                });
+
+            if (existed == previousCameras.end()) {
+                cameras_.push_back(camera);
+                missedScans_.push_back(0);
+            }
+        }
+
+        cameraList_->clear();
 
         for (const auto& camera : cameras_) {
             const QString label = QString(
@@ -128,17 +184,41 @@ private:
             cameraList_->addItem(label);
         }
 
+        int selectedRow = -1;
+        for (std::size_t i = 0; i < cameras_.size(); ++i) {
+            if (cameras_[i].index == previouslySelectedCamera) {
+                selectedRow = static_cast<int>(i);
+                break;
+            }
+        }
+
+        if (selectedRow < 0 && !cameras_.empty()) {
+            selectedRow = 0;
+        }
+
+        cameraList_->setCurrentIndex(selectedRow);
+        openButton_->setEnabled(!cameras_.empty());
+
         if (cameras_.empty()) {
             previewLabel_->setText("No cameras found.");
             statusBar()->showMessage("No cameras detected.");
-            openButton_->setEnabled(false);
         } else {
-            cameraList_->setCurrentIndex(0);
-            openButton_->setEnabled(true);
+            const auto pendingRemoval = std::count_if(
+                missedScans_.begin(),
+                missedScans_.end(),
+                [](int misses) { return misses > 0; });
 
-            statusBar()->showMessage(
-                QString("Found %1 camera option(s).")
-                    .arg(cameras_.size()));
+            QString message = QString("Available cameras: %1")
+                .arg(cameras_.size());
+
+            if (pendingRemoval > 0) {
+                message += QString(
+                    " | %1 camera(s) missed one scan; will be removed "
+                    "if absent in the next scan.")
+                    .arg(pendingRemoval);
+            }
+
+            statusBar()->showMessage(message);
         }
     }
 
