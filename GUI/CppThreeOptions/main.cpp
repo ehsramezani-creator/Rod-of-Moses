@@ -6,6 +6,7 @@
 #include <QRadioButton>
 #include <QPushButton>
 #include <QMessageBox>
+#include <QFileDialog>
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QTimer>
@@ -17,6 +18,7 @@
 #include <QVariant>
 
 #include "WebcamFrameSource.h"
+#include "RecordedFrameSource.h"
 #include "FrameManager.h"
 
 #ifdef _WIN32
@@ -161,6 +163,13 @@ public:
                 stopCamera();
         });
 
+        connect(tightVncOption_, &QRadioButton::toggled,
+                this, [this](bool checked)
+        {
+            if (!checked)
+                stopRecorded();
+        });
+
         connect(directOption_, &QRadioButton::toggled,
                 this, [this](bool checked)
         {
@@ -177,6 +186,7 @@ public:
         {
             stopCamera();
             stopDirect();
+            stopRecorded();
             statusLabel_->setText("Stopped");
         });
         connect(frameTimer_, &QTimer::timeout,
@@ -199,6 +209,7 @@ public:
     {
         stopCamera();
         stopDirect();
+        stopRecorded();
     }
 
 protected:
@@ -206,6 +217,7 @@ protected:
     {
         stopCamera();
         stopDirect();
+        stopRecorded();
         event->accept();
     }
 
@@ -227,6 +239,7 @@ private:
 
     std::vector<WebcamCapture::CameraInfo> cameras_;
     std::unique_ptr<framecore::WebcamFrameSource> webcamSource_;
+    std::unique_ptr<recorded::RecordedFrameSource> recordedSource_;
 #ifdef _WIN32
     std::vector<WindowEntry> windows_;
     std::unique_ptr<framecore::DirectFrameSource> directSource_;
@@ -326,11 +339,7 @@ private:
             startDirect();
             break;
         case 2:
-            stopCamera();
-            stopDirect();
-            QMessageBox::information(
-                this, "Input Source",
-                "TightVNC selected. TightVNC integration is not implemented yet.");
+            startRecorded();
             break;
         case 3:
             startCamera();
@@ -343,6 +352,7 @@ private:
     void startCamera()
     {
         stopDirect();
+        stopRecorded();
         stopCamera();
 
         const int selectedIndex = cameraCombo_->currentIndex();
@@ -394,6 +404,7 @@ private:
 
     void startDirect()
     {
+        stopRecorded();
 #ifndef _WIN32
         QMessageBox::information(
             this, "Direct Capture",
@@ -468,8 +479,73 @@ private:
 #endif
     }
 
+    void startRecorded()
+    {
+        stopCamera();
+        stopDirect();
+        stopRecorded();
+
+        const QString filePath = QFileDialog::getOpenFileName(
+            this,
+            "Select Recorded Video",
+            QString(),
+            "Video Files (*.mp4 *.avi *.mkv *.mov *.wmv);;All Files (*.*)");
+
+        if (filePath.isEmpty())
+        {
+            statusLabel_->setText("Video selection cancelled.");
+            return;
+        }
+
+        try
+        {
+            recordedSource_ = std::make_unique<recorded::RecordedFrameSource>(
+                filePath.toStdString());
+
+            if (!recordedSource_->open())
+            {
+                recordedSource_.reset();
+                statusLabel_->setText("Could not open the selected video.");
+                QMessageBox::critical(
+                    this, "Video Error",
+                    "Could not open the selected video file. "
+                    "Check that the file is valid and supported by OpenCV.");
+                return;
+            }
+
+            frameSequence_ = 0;
+            previewLabel_->setText("Starting recorded video...");
+            statusLabel_->setText(
+                QString("Recorded video running | %1 x %2 | %3 FPS")
+                    .arg(recordedSource_->width())
+                    .arg(recordedSource_->height())
+                    .arg(recordedSource_->fps(), 0, 'f', 2));
+            cameraCombo_->setEnabled(false);
+            refreshCamerasButton_->setEnabled(false);
+            directWindowCombo_->setEnabled(false);
+            refreshWindowsButton_->setEnabled(false);
+            confirmButton_->setEnabled(false);
+            stopButton_->setEnabled(true);
+            frameTimer_->start();
+        }
+        catch (const std::exception& error)
+        {
+            stopRecorded();
+            QMessageBox::critical(
+                this, "Video Error",
+                QString("Could not start recorded video:\n%1")
+                    .arg(QString::fromLocal8Bit(error.what())));
+        }
+    }
+
     void updatePreview()
     {
+        if (recordedSource_)
+        {
+            updateRecordedPreview();
+            return;
+        }
+
 #ifdef _WIN32
         if (directSource_)
         {
@@ -511,6 +587,49 @@ private:
             QMessageBox::critical(
                 this, "Video Error",
                 QString("Could not process the video frame:\n%1")
+                    .arg(QString::fromLocal8Bit(error.what())));
+        }
+    }
+
+    void updateRecordedPreview()
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+        {
+            stopRecorded();
+            statusLabel_->setText("Recorded video is not available.");
+            return;
+        }
+
+        try
+        {
+            framecore::RawFrame rawFrame;
+            if (!recordedSource_->read(rawFrame))
+            {
+                stopRecorded();
+                statusLabel_->setText("Recorded video playback finished.");
+                previewLabel_->setText("Playback finished. Click Confirm to select another video.");
+                return;
+            }
+
+            ++frameSequence_;
+            const framecore::StandardFrame standardFrame =
+                frameManager_.process(
+                    rawFrame, recordedSource_->name(), frameSequence_);
+
+            if (!standardFrame.isValid())
+            {
+                statusLabel_->setText("Invalid recorded video frame received.");
+                return;
+            }
+
+            showFrame(standardFrame, "Recorded (TightVNC option)");
+        }
+        catch (const std::exception& error)
+        {
+            stopRecorded();
+            QMessageBox::critical(
+                this, "Video Error",
+                QString("Could not process recorded video frame:\n%1")
                     .arg(QString::fromLocal8Bit(error.what())));
         }
     }
@@ -626,6 +745,36 @@ private:
         }
 
         if (statusLabel_ && !directSourceActive())
+            statusLabel_->setText("Ready");
+    }
+
+    void stopRecorded()
+    {
+        if (recordedSource_)
+        {
+            recordedSource_->close();
+            recordedSource_.reset();
+        }
+
+        if (frameTimer_ && !webcamSource_ && !directSourceActive())
+            frameTimer_->stop();
+
+        const bool recordedSelected =
+            tightVncOption_ && tightVncOption_->isChecked();
+        if (confirmButton_)
+            confirmButton_->setEnabled(true);
+        if (stopButton_ && !webcamSource_ && !directSourceActive())
+            stopButton_->setEnabled(false);
+
+        if (previewLabel_ && !webcamSource_ && !directSourceActive())
+        {
+            previewLabel_->setPixmap(QPixmap());
+            previewLabel_->setText(recordedSelected
+                ? "Select TightVNC and click Confirm to choose a video file."
+                : "Select Direct or WEBCam and click Confirm to start.");
+        }
+
+        if (statusLabel_ && !webcamSource_ && !directSourceActive())
             statusLabel_->setText("Ready");
     }
 
