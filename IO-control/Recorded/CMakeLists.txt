@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.25)
 
 project(RecordedModule VERSION 1.0 LANGUAGES CXX)
 
@@ -14,15 +14,16 @@ find_package(OpenCV 4 REQUIRED COMPONENTS
     videoio
 )
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+# FrameCore may already have been added by the parent application
+# or another input module such as WebcamCapture.
+if(NOT TARGET FrameCore)
+    add_subdirectory(
+        "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore"
+        "${CMAKE_CURRENT_BINARY_DIR}/FrameCore"
+    )
+endif()
 
-qt_standard_project_setup()
-
-add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore"
-    "${CMAKE_CURRENT_BINARY_DIR}/FrameCore"
-)
-
+# Reusable video-file input library.
 add_library(RecordedCapture STATIC
     src/RecordedFrameSource.cpp
 )
@@ -48,32 +49,39 @@ if(WIN32)
     )
 endif()
 
-qt_add_executable(RecordedPlayer
-    app/main.cpp
-    app/RecordedPlayerWindow.h
-    app/RecordedPlayerWindow.cpp
-)
+# Build the standalone player only when Recorded is the top-level project.
+# When embedded in the main GUI, only the reusable library is added.
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    qt_standard_project_setup()
 
-target_include_directories(RecordedPlayer
-    PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore/include"
-        ${OpenCV_INCLUDE_DIRS}
-)
-
-target_link_libraries(RecordedPlayer
-    PRIVATE
-        Qt6::Widgets
-        RecordedCapture
-        ${OpenCV_LIBS}
-)
-
-if(WIN32)
-    target_compile_definitions(RecordedPlayer
-        PRIVATE
-            WIN32_LEAN_AND_MEAN
-            NOMINMAX
+    qt_add_executable(RecordedPlayer
+        app/main.cpp
+        app/RecordedPlayerWindow.h
+        app/RecordedPlayerWindow.cpp
     )
+
+    target_include_directories(RecordedPlayer
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore/include"
+            ${OpenCV_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(RecordedPlayer
+        PRIVATE
+            Qt6::Widgets
+            RecordedCapture
+            ${OpenCV_LIBS}
+    )
+
+    if(WIN32)
+        target_compile_definitions(RecordedPlayer
+            PRIVATE
+                WIN32_LEAN_AND_MEAN
+                NOMINMAX
+        )
+    endif()
 endif()
 
 if(BUILD_TESTING)
