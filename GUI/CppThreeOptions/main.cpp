@@ -146,6 +146,56 @@ static BOOL CALLBACK enumerateTopLevelWindows(HWND hwnd, LPARAM parameter)
 }
 #endif
 
+class AdaptorWindow final : public QWidget
+{
+public:
+    explicit AdaptorWindow(QWidget* parent = nullptr)
+        : QWidget(parent, Qt::Window)
+    {
+        setWindowTitle("Adaptor");
+        resize(620, 360);
+        setMinimumSize(480, 280);
+
+        auto* layout = new QVBoxLayout(this);
+        auto* title = new QLabel("Video Stream Adaptor");
+        title->setStyleSheet("font-size: 20px; font-weight: bold;");
+        layout->addWidget(title);
+
+        auto* description = new QLabel(
+            "The Adaptor will prepare video streams from the available "
+            "input sources for the image-processing module.");
+        description->setWordWrap(true);
+        layout->addWidget(description);
+
+        auto* purposeGroup = new QGroupBox("Module Purpose");
+        auto* purposeLayout = new QVBoxLayout(purposeGroup);
+        purposeLayout->addWidget(new QLabel(
+            "Input: frames supplied by the selected source."));
+        purposeLayout->addWidget(new QLabel(
+            "Output: a standardized stream for image processing."));
+        purposeLayout->addWidget(new QLabel(
+            "Future configuration: resolution, aspect ratio, frame rate, "
+            "and other stream parameters."));
+        layout->addWidget(purposeGroup);
+
+        auto* status = new QLabel(
+            "Status: GUI placeholder - stream adaptation is not implemented.");
+        status->setWordWrap(true);
+        status->setStyleSheet("color: #9A6700;");
+        layout->addWidget(status);
+        layout->addStretch();
+
+        auto* buttonLayout = new QHBoxLayout();
+        buttonLayout->addStretch();
+        auto* closeButton = new QPushButton("Close");
+        buttonLayout->addWidget(closeButton);
+        layout->addLayout(buttonLayout);
+
+        connect(closeButton, &QPushButton::clicked,
+                this, [this]() { close(); });
+    }
+};
+
 class MainWindow final : public QWidget
 {
 public:
@@ -248,6 +298,8 @@ public:
         stopButton_->setEnabled(false);
         buttonLayout->addWidget(confirmButton_);
         buttonLayout->addWidget(stopButton_);
+        adaptorButton_ = new QPushButton("Open Adaptor");
+        buttonLayout->addWidget(adaptorButton_);
         buttonLayout->addStretch();
         mainLayout->addLayout(buttonLayout);
 
@@ -284,6 +336,14 @@ public:
         });
         connect(confirmButton_, &QPushButton::clicked,
                 this, [this]() { confirmSelection(); });
+        connect(adaptorButton_, &QPushButton::clicked, this, [this]()
+        {
+            if (!adaptorWindow_)
+                adaptorWindow_ = new AdaptorWindow(this);
+            adaptorWindow_->show();
+            adaptorWindow_->raise();
+            adaptorWindow_->activateWindow();
+        });
         connect(browseVideoButton_, &QPushButton::clicked,
                 this, [this]() { browseRecorded(); });
         connect(stopButton_, &QPushButton::clicked, this, [this]()
@@ -413,6 +473,8 @@ private:
     QPushButton* refreshCamerasButton_ = nullptr;
     QPushButton* confirmButton_ = nullptr;
     QPushButton* stopButton_ = nullptr;
+    QPushButton* adaptorButton_ = nullptr;
+    AdaptorWindow* adaptorWindow_ = nullptr;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
     QPushButton* applyRangeButton_ = nullptr;
