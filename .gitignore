@@ -38,3 +38,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Generated Qt deployment configuration
+/Lib/Windows/qt.conf
