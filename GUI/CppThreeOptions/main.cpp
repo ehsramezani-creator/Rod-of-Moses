@@ -493,9 +493,17 @@ private:
         QApplication::restoreOverrideCursor();
         for (const auto& camera : cameras_)
         {
-            const QString description = QString("Camera %1 — %2 — %3x%4")
-                .arg(camera.index).arg(QString::fromStdString(camera.backendName))
-                .arg(camera.width).arg(camera.height);
+            QString displayName = QString::fromStdString(camera.displayName);
+
+            if (displayName.trimmed().isEmpty())
+                displayName = QString("Camera %1").arg(camera.index);
+
+            const QString description = QString("%1 — %2 — %3x%4")
+                .arg(displayName)
+                .arg(QString::fromStdString(camera.backendName))
+                .arg(camera.width)
+                .arg(camera.height);
+
             cameraCombo_->addItem(description, camera.index);
         }
         if (cameras_.empty())
