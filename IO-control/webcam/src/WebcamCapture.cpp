@@ -102,8 +102,20 @@ struct WebcamCapture::WindowsCapture
         if (attributes)
             attributes->Release();
 
+        // Allow Media Foundation to convert the camera's native output
+        // format to the RGB32 format requested below. Many camera devices
+        // expose MJPEG, YUY2, NV12, or other formats rather than RGB32.
+        IMFAttributes* readerAttributes = nullptr;
         if (SUCCEEDED(hr))
-            hr = MFCreateSourceReaderFromMediaSource(mediaSource, nullptr, &reader);
+            hr = MFCreateAttributes(&readerAttributes, 1);
+        if (SUCCEEDED(hr))
+            hr = readerAttributes->SetUINT32(
+                MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE);
+        if (SUCCEEDED(hr))
+            hr = MFCreateSourceReaderFromMediaSource(
+                mediaSource, readerAttributes, &reader);
+        if (readerAttributes)
+            readerAttributes->Release();
 
         IMFMediaType* mediaType = nullptr;
         if (SUCCEEDED(hr))
