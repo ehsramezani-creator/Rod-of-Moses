@@ -48,6 +48,7 @@ add_subdirectory(
     "${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor"
     "${CMAKE_CURRENT_BINARY_DIR}/Adaptor"
 )
+
 # Main input-source GUI.
 qt_add_executable(InputSourceApp
     src/main.cpp
@@ -87,5 +88,25 @@ if(WIN32)
         PRIVATE
             WIN32_LEAN_AND_MEAN
             NOMINMAX
+    )
+
+    # Deploy a self-contained Windows package after a successful build.
+    get_filename_component(INPUTSOURCE_DEPLOY_DIR
+        "${CMAKE_CURRENT_SOURCE_DIR}/../Lib/Windows"
+        ABSOLUTE
+    )
+
+    set(INPUTSOURCE_QT_PLUGIN
+        "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/Qt6/plugins/platforms/qwindows.dll"
+    )
+
+    add_custom_command(TARGET InputSourceApp POST_BUILD
+        COMMAND "${CMAKE_COMMAND}"
+            "-DAPP_DIR=$<TARGET_FILE_DIR:InputSourceApp>"
+            "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}"
+            "-DQT_PLUGIN_SOURCE=${INPUTSOURCE_QT_PLUGIN}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
+        VERBATIM
+        COMMENT "Deploying InputSourceApp to Lib/Windows"
     )
 endif()
