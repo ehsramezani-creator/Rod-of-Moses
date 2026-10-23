@@ -167,9 +167,9 @@ public:
         sourceGroup_ = new QButtonGroup(this);
         directOption_ = new QRadioButton("Direct");
         webcamOption_ = new QRadioButton("WEBCam");
-        tightVncOption_ = new QRadioButton("Recorded");
+        recordedOption_ = new QRadioButton("Recorded");
         sourceGroup_->addButton(directOption_, 1);
-        sourceGroup_->addButton(tightVncOption_, 2);
+        sourceGroup_->addButton(recordedOption_, 2);
         sourceGroup_->addButton(webcamOption_, 3);
 
         // Three source rows: Direct/window, WEBCam/camera, Recorded video.
@@ -189,7 +189,7 @@ public:
         refreshCamerasButton_ = new QPushButton("Refresh Cameras");
         sourceLayout->addWidget(refreshCamerasButton_, 1, 3);
 
-        sourceLayout->addWidget(tightVncOption_, 2, 0);
+        sourceLayout->addWidget(recordedOption_, 2, 0);
         auto* playbackControls = new QHBoxLayout();
         browseVideoButton_ = new QPushButton("Browse...");
         browseVideoButton_->setEnabled(false);
@@ -269,7 +269,7 @@ public:
             if (!checked && webcamSource_)
                 stopCamera();
         });
-        connect(tightVncOption_, &QRadioButton::toggled, this, [this](bool checked)
+        connect(recordedOption_, &QRadioButton::toggled, this, [this](bool checked)
         {
             setRecordedControlsEnabled(checked && static_cast<bool>(recordedSource_));
             if (!checked && recordedSource_)
@@ -405,7 +405,7 @@ protected:
 private:
     QButtonGroup* sourceGroup_ = nullptr;
     QRadioButton* directOption_ = nullptr;
-    QRadioButton* tightVncOption_ = nullptr;
+    QRadioButton* recordedOption_ = nullptr;
     QRadioButton* webcamOption_ = nullptr;
     QComboBox* directWindowCombo_ = nullptr;
     QPushButton* refreshWindowsButton_ = nullptr;
@@ -461,7 +461,7 @@ private:
     {
         const bool hasVideo = enabled && recordedSource_ && recordedSource_->isOpened();
         if (browseVideoButton_)
-            browseVideoButton_->setEnabled(tightVncOption_ && tightVncOption_->isChecked()
+            browseVideoButton_->setEnabled(recordedOption_ && recordedOption_->isChecked()
                 && !webcamSource_ && !directSourceActive());
         playPauseButton_->setEnabled(hasVideo);
         timelineSlider_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
@@ -663,7 +663,7 @@ private:
 
     void browseRecorded()
     {
-        if (!tightVncOption_ || !tightVncOption_->isChecked())
+        if (!recordedOption_ || !recordedOption_->isChecked())
         {
             QMessageBox::information(this, "Recorded Video",
                 "Select the Recorded option before browsing for a video file.");
@@ -724,7 +724,7 @@ private:
                 .arg(recordedSource_->fps(), 0, 'f', 2).arg(duration, 0, 'f', 2));
             timelineSlider_->setValue(0);
             updateTimelineMarkers();
-            setRecordedControlsEnabled(tightVncOption_->isChecked());
+            setRecordedControlsEnabled(recordedOption_->isChecked());
             cameraCombo_->setEnabled(false);
             refreshCamerasButton_->setEnabled(false);
             directWindowCombo_->setEnabled(false);
@@ -1104,7 +1104,7 @@ private:
             applyRangeButton_->setEnabled(false);
         if (videoInfoLabel_)
             videoInfoLabel_->setText("No video loaded.");
-        const bool selected = tightVncOption_ && tightVncOption_->isChecked();
+        const bool selected = recordedOption_ && recordedOption_->isChecked();
         if (confirmButton_)
             confirmButton_->setEnabled(true);
         if (stopButton_ && !webcamSource_ && !directSourceActive())

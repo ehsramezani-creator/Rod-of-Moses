@@ -55,7 +55,7 @@ struct RawFrame
 };
 
 // All capture modules implement this interface. Implementations can wrap
-// Direct capture, TightVNC, a webcam, or another future image source.
+// Direct capture, recorded video, a webcam, or another future image source.
 class IFrameSource
 {
 public:

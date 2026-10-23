@@ -17,7 +17,7 @@ A source-independent frame contract and processing layer for Rod-of-Moses.
 - `FrameManager`: converts grayscale/BGRA/BGR 8-bit input to standardized BGR dimensions.
 - `FramePipeline`: transfers standardized frames safely between capture and processing threads.
 
-The Direct and TightVNC modules must convert their captured image into a valid `cv::Mat` before passing it through this interface. The webcam module can wrap its existing `WebcamCapture::read(cv::Mat&)` method.
+The Direct and recorded-video input sources must convert their image into a valid `cv::Mat` before passing it through this interface. The webcam module can wrap its existing `WebcamCapture::read(cv::Mat&)` method.
 
 ## Build and test (Windows PowerShell, from the repository root)
 
