@@ -1,0 +1,1185 @@
+#include <QApplication>
+#include <QWidget>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QGridLayout>
+#include <QFormLayout>
+#include <QLabel>
+#include <QRadioButton>
+#include <QPushButton>
+#include <QMessageBox>
+#include <QFileDialog>
+#include <QButtonGroup>
+#include <QComboBox>
+#include <QTimer>
+#include <QImage>
+#include <QPixmap>
+#include <QCloseEvent>
+#include <QGroupBox>
+#include <QSizePolicy>
+#include <QVariant>
+#include <QDoubleSpinBox>
+#include <QSlider>
+#include <QPainter>
+#include <QPolygon>
+#include <QStyle>
+#include <QStyleOptionSlider>
+#include <QByteArray>
+#include <QEvent>
+#include <QPaintEvent>
+#include <QColor>
+#include <QPen>
+#include <QRect>
+#include <QPoint>
+
+#include "WebcamFrameSource.h"
+#include "RecordedFrameSource.h"
+#include "FrameManager.h"
+#include "Adaptor/AdaptorWindow.h"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <winrt/base.h>
+#include "DirectFrameSource.h"
+#endif
+
+#include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <exception>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace
+{
+class TimeRangeSlider final : public QSlider
+{
+public:
+    explicit TimeRangeSlider(QWidget* parent = nullptr)
+        : QSlider(Qt::Horizontal, parent)
+    {
+        setMinimumHeight(24);
+    }
+
+    void setRangeMarkers(double startFraction, double endFraction, int activeMarker)
+    {
+        startFraction_ = std::clamp(startFraction, 0.0, 1.0);
+        endFraction_ = std::clamp(endFraction, 0.0, 1.0);
+        activeMarker_ = activeMarker;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        QSlider::paintEvent(event);
+        if (!isEnabled())
+            return;
+
+        QStyleOptionSlider option;
+        initStyleOption(&option);
+        const QRect groove = style()->subControlRect(
+            QStyle::CC_Slider, &option, QStyle::SC_SliderGroove, this);
+        if (groove.width() <= 1)
+            return;
+
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const auto drawMarker = [&](double fraction, const QColor& color, bool active)
+        {
+            const int x = groove.left() + static_cast<int>(
+                std::lround(fraction * (groove.width() - 1)));
+            const int tipY = groove.center().y() + 1;
+            QPolygon triangle;
+            triangle << QPoint(x, tipY) << QPoint(x - 6, tipY - 9)
+                     << QPoint(x + 6, tipY - 9);
+            painter.setPen(QPen(active ? QColor(255, 255, 255) : color,
+                                active ? 2 : 1));
+            painter.setBrush(color);
+            painter.drawPolygon(triangle);
+        };
+        drawMarker(startFraction_, QColor(40, 190, 100), activeMarker_ == 1);
+        drawMarker(endFraction_, QColor(235, 75, 75), activeMarker_ == 2);
+    }
+
+private:
+    double startFraction_ = 0.0;
+    double endFraction_ = 1.0;
+    int activeMarker_ = 0;
+};
+}
+
+#ifdef _WIN32
+struct WindowEntry
+{
+    HWND handle = nullptr;
+    QString title;
+};
+
+static BOOL CALLBACK enumerateTopLevelWindows(HWND hwnd, LPARAM parameter)
+{
+    auto* windows = reinterpret_cast<std::vector<WindowEntry>*>(parameter);
+    if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) != nullptr)
+        return TRUE;
+
+    const int length = GetWindowTextLengthW(hwnd);
+    if (length <= 0)
+        return TRUE;
+
+    std::wstring title(static_cast<std::size_t>(length) + 1, L'\0');
+    const int copied = GetWindowTextW(hwnd, title.data(), length + 1);
+    if (copied > 0)
+    {
+        title.resize(static_cast<std::size_t>(copied));
+        windows->push_back({hwnd, QString::fromWCharArray(title.c_str())});
+    }
+    return TRUE;
+}
+#endif
+
+class MainWindow final : public QWidget
+{
+public:
+    explicit MainWindow(QWidget* parent = nullptr)
+        : QWidget(parent)
+    {
+        setWindowTitle("CppThreeOptions");
+        resize(1000, 800);
+        setMinimumSize(760, 620);
+
+        auto* mainLayout = new QVBoxLayout(this);
+        auto* title = new QLabel("Select Input Source");
+        title->setStyleSheet("font-size: 18px; font-weight: bold;");
+        mainLayout->addWidget(title);
+
+        auto* sourceGroupBox = new QGroupBox("Input Source");
+        auto* sourceLayout = new QGridLayout(sourceGroupBox);
+        sourceLayout->setColumnStretch(2, 1);
+        sourceGroup_ = new QButtonGroup(this);
+        directOption_ = new QRadioButton("Direct");
+        webcamOption_ = new QRadioButton("WEBCam");
+        recordedOption_ = new QRadioButton("Recorded");
+        sourceGroup_->addButton(directOption_, 1);
+        sourceGroup_->addButton(recordedOption_, 2);
+        sourceGroup_->addButton(webcamOption_, 3);
+
+        // Three source rows: Direct/window, WEBCam/camera, Recorded video.
+        sourceLayout->addWidget(directOption_, 0, 0);
+        sourceLayout->addWidget(new QLabel("Window:"), 0, 1);
+        directWindowCombo_ = new QComboBox();
+        directWindowCombo_->setMinimumWidth(260);
+        sourceLayout->addWidget(directWindowCombo_, 0, 2);
+        refreshWindowsButton_ = new QPushButton("Refresh Windows");
+        sourceLayout->addWidget(refreshWindowsButton_, 0, 3);
+
+        sourceLayout->addWidget(webcamOption_, 1, 0);
+        sourceLayout->addWidget(new QLabel("Camera:"), 1, 1);
+        cameraCombo_ = new QComboBox();
+        cameraCombo_->setMinimumWidth(260);
+        sourceLayout->addWidget(cameraCombo_, 1, 2);
+        refreshCamerasButton_ = new QPushButton("Refresh Cameras");
+        sourceLayout->addWidget(refreshCamerasButton_, 1, 3);
+
+        sourceLayout->addWidget(recordedOption_, 2, 0);
+        auto* playbackControls = new QHBoxLayout();
+        browseVideoButton_ = new QPushButton("Browse...");
+        browseVideoButton_->setEnabled(false);
+        browseVideoButton_->setToolTip("Choose a recorded video file to load.");
+        playPauseButton_ = new QPushButton("Play");
+        playPauseButton_->setEnabled(false);
+        startTimeSpinBox_ = new QDoubleSpinBox();
+        startTimeSpinBox_->setDecimals(3);
+        startTimeSpinBox_->setRange(0.0, 0.0);
+        startTimeSpinBox_->setSuffix(" s");
+        startTimeSpinBox_->setEnabled(false);
+        startTimeSpinBox_->setToolTip(
+            "Focus this field, then drag the timeline to choose the start time.");
+        endTimeSpinBox_ = new QDoubleSpinBox();
+        endTimeSpinBox_->setDecimals(3);
+        endTimeSpinBox_->setRange(0.0, 0.0);
+        endTimeSpinBox_->setSuffix(" s");
+        endTimeSpinBox_->setEnabled(false);
+        endTimeSpinBox_->setToolTip(
+            "Focus this field, then drag the timeline to choose the end time.");
+        applyRangeButton_ = new QPushButton("Apply Range");
+        applyRangeButton_->setEnabled(false);
+        videoInfoLabel_ = new QLabel("No video loaded.");
+        playbackControls->addWidget(browseVideoButton_);
+        playbackControls->addWidget(playPauseButton_);
+        playbackControls->addWidget(new QLabel("Start:"));
+        playbackControls->addWidget(startTimeSpinBox_);
+        playbackControls->addWidget(new QLabel("End:"));
+        playbackControls->addWidget(endTimeSpinBox_);
+        playbackControls->addWidget(applyRangeButton_);
+        playbackControls->addWidget(videoInfoLabel_, 1);
+        sourceLayout->addLayout(playbackControls, 2, 1, 1, 3);
+
+        timelineSlider_ = new TimeRangeSlider();
+        timelineSlider_->setRange(0, 1000);
+        timelineSlider_->setEnabled(false);
+        timelineSlider_->setToolTip(
+            "Drag to seek. Focus Start or End time first to select a range endpoint.");
+        sourceLayout->addWidget(timelineSlider_, 3, 1, 1, 3);
+        mainLayout->addWidget(sourceGroupBox);
+
+        previewLabel_ = new QLabel(
+            "Select an input source. Use Browse to load a recorded video.");
+        previewLabel_->setAlignment(Qt::AlignCenter);
+        previewLabel_->setMinimumSize(480, 280);
+        previewLabel_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        previewLabel_->setStyleSheet(
+            "QLabel { background-color: #202020; color: white; border: 1px solid #606060; }");
+        mainLayout->addWidget(previewLabel_, 1);
+
+        statusLabel_ = new QLabel("Ready");
+        mainLayout->addWidget(statusLabel_);
+        auto* buttonLayout = new QHBoxLayout();
+        confirmButton_ = new QPushButton("Confirm");
+        stopButton_ = new QPushButton("Stop");
+        stopButton_->setEnabled(false);
+        buttonLayout->addWidget(confirmButton_);
+        buttonLayout->addWidget(stopButton_);
+        adaptorButton_ = new QPushButton("Open Adaptor");
+        buttonLayout->addWidget(adaptorButton_);
+        buttonLayout->addStretch();
+        mainLayout->addLayout(buttonLayout);
+
+        frameTimer_ = new QTimer(this);
+        frameTimer_->setInterval(30);
+        frameTimer_->setTimerType(Qt::PreciseTimer);
+
+        startTimeSpinBox_->installEventFilter(this);
+        endTimeSpinBox_->installEventFilter(this);
+
+        connect(refreshCamerasButton_, &QPushButton::clicked,
+                this, [this]() { discoverCameras(); });
+        connect(refreshWindowsButton_, &QPushButton::clicked,
+                this, [this]() { discoverWindows(); });
+        connect(webcamOption_, &QRadioButton::toggled, this, [this](bool checked)
+        {
+            cameraCombo_->setEnabled(checked && !anySourceActive());
+            refreshCamerasButton_->setEnabled(checked && !anySourceActive());
+            if (!checked && webcamSource_)
+                stopCamera();
+        });
+        connect(recordedOption_, &QRadioButton::toggled, this, [this](bool checked)
+        {
+            setRecordedControlsEnabled(checked && static_cast<bool>(recordedSource_));
+            if (!checked && recordedSource_)
+                stopRecorded();
+        });
+        connect(directOption_, &QRadioButton::toggled, this, [this](bool checked)
+        {
+            directWindowCombo_->setEnabled(checked && !anySourceActive());
+            refreshWindowsButton_->setEnabled(checked && !anySourceActive());
+            if (!checked && directSourceActive())
+                stopDirect();
+        });
+        connect(confirmButton_, &QPushButton::clicked,
+                this, [this]() { confirmSelection(); });
+        connect(adaptorButton_, &QPushButton::clicked, this, [this]()
+        {
+            if (!adaptorWindow_)
+                adaptorWindow_ = new adaptor::AdaptorWindow(this);
+            adaptorWindow_->show();
+            adaptorWindow_->raise();
+            adaptorWindow_->activateWindow();
+        });
+        connect(browseVideoButton_, &QPushButton::clicked,
+                this, [this]() { browseRecorded(); });
+        connect(stopButton_, &QPushButton::clicked, this, [this]()
+        {
+            stopCamera();
+            stopDirect();
+            stopRecorded();
+            statusLabel_->setText("Stopped");
+        });
+        connect(frameTimer_, &QTimer::timeout, this, [this]() { updatePreview(); });
+        connect(playPauseButton_, &QPushButton::clicked,
+                this, [this]() { toggleRecordedPlayback(); });
+        connect(applyRangeButton_, &QPushButton::clicked,
+                this, [this]() { applyRecordedRange(); });
+        connect(startTimeSpinBox_, qOverload<double>(&QDoubleSpinBox::valueChanged),
+                this, [this](double) { updateTimelineMarkers(); });
+        connect(endTimeSpinBox_, qOverload<double>(&QDoubleSpinBox::valueChanged),
+                this, [this](double) { updateTimelineMarkers(); });
+        connect(timelineSlider_, &QSlider::sliderPressed, this, [this]()
+        {
+            isSeeking_ = true;
+            // Pause playback while the user scrubs so the preview follows the cursor.
+            frameTimer_->stop();
+            playPauseButton_->setText("Play");
+        });
+        connect(timelineSlider_, &QSlider::sliderMoved, this, [this](int position)
+        {
+            if (!recordedSource_ || !recordedSource_->isOpened())
+                return;
+            const double selectedMs = positionToMilliseconds(position);
+            if (activeRangeSpinBox_)
+            {
+                activeRangeSpinBox_->setValue(selectedMs / 1000.0);
+                updateTimelineMarkers();
+            }
+
+            // Decode and display a frame at the current timeline position while dragging.
+            previewRecordedAtPosition(selectedMs);
+
+            if (activeRangeSpinBox_)
+            {
+                statusLabel_->setText(QString("Selecting %1: %2 s")
+                    .arg(activeRangeSpinBox_ == startTimeSpinBox_ ? "start" : "end")
+                    .arg(selectedMs / 1000.0, 0, 'f', 3));
+            }
+            else
+            {
+                statusLabel_->setText(QString("Preview at %1 s. Press Play to resume.")
+                    .arg(selectedMs / 1000.0, 0, 'f', 3));
+            }
+        });
+        connect(timelineSlider_, &QSlider::sliderReleased, this, [this]()
+        {
+            isSeeking_ = false;
+            if (!recordedSource_ || !recordedSource_->isOpened())
+                return;
+            if (activeRangeSpinBox_)
+            {
+                const double selectedMs = positionToMilliseconds(timelineSlider_->value());
+                activeRangeSpinBox_->setValue(selectedMs / 1000.0);
+                const QString endpoint = activeRangeSpinBox_ == startTimeSpinBox_
+                    ? "Start time" : "End time";
+                activeRangeSpinBox_ = nullptr;
+                updateTimelineMarkers();
+                setSliderToCurrentPosition();
+                statusLabel_->setText(QString("%1 set to %2 s. Press Apply Range.")
+                    .arg(endpoint).arg(selectedMs / 1000.0, 0, 'f', 3));
+                return;
+            }
+            seekRecorded(timelineSlider_->value());
+        });
+
+        cameraCombo_->setEnabled(false);
+        refreshCamerasButton_->setEnabled(false);
+        directWindowCombo_->setEnabled(false);
+        refreshWindowsButton_->setEnabled(false);
+        setRecordedControlsEnabled(false);
+        discoverCameras();
+#ifdef _WIN32
+        discoverWindows();
+#else
+        directWindowCombo_->addItem("Available on Windows only");
+#endif
+    }
+
+    ~MainWindow() override
+    {
+        stopCamera();
+        stopDirect();
+        stopRecorded();
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::FocusIn &&
+            (watched == startTimeSpinBox_ || watched == endTimeSpinBox_) &&
+            recordedSource_ && recordedSource_->isOpened())
+        {
+            frameTimer_->stop();
+            playPauseButton_->setText("Play");
+            activeRangeSpinBox_ = qobject_cast<QDoubleSpinBox*>(watched);
+            setSliderToEndpoint(activeRangeSpinBox_->value() * 1000.0);
+            updateTimelineMarkers();
+            statusLabel_->setText(QString("Drag the timeline to choose the %1 time.")
+                .arg(activeRangeSpinBox_ == startTimeSpinBox_ ? "start" : "end"));
+        }
+        return QWidget::eventFilter(watched, event);
+    }
+
+    void closeEvent(QCloseEvent* event) override
+    {
+        stopCamera();
+        stopDirect();
+        stopRecorded();
+        event->accept();
+    }
+
+private:
+    QButtonGroup* sourceGroup_ = nullptr;
+    QRadioButton* directOption_ = nullptr;
+    QRadioButton* recordedOption_ = nullptr;
+    QRadioButton* webcamOption_ = nullptr;
+    QComboBox* directWindowCombo_ = nullptr;
+    QPushButton* refreshWindowsButton_ = nullptr;
+    QComboBox* cameraCombo_ = nullptr;
+    QPushButton* refreshCamerasButton_ = nullptr;
+    QPushButton* confirmButton_ = nullptr;
+    QPushButton* stopButton_ = nullptr;
+    QPushButton* adaptorButton_ = nullptr;
+    adaptor::AdaptorWindow* adaptorWindow_ = nullptr;
+    QPushButton* playPauseButton_ = nullptr;
+    QPushButton* browseVideoButton_ = nullptr;
+    QPushButton* applyRangeButton_ = nullptr;
+    QLabel* previewLabel_ = nullptr;
+    QLabel* statusLabel_ = nullptr;
+    QLabel* videoInfoLabel_ = nullptr;
+    QDoubleSpinBox* startTimeSpinBox_ = nullptr;
+    QDoubleSpinBox* endTimeSpinBox_ = nullptr;
+    TimeRangeSlider* timelineSlider_ = nullptr;
+    QTimer* frameTimer_ = nullptr;
+    std::vector<WebcamCapture::CameraInfo> cameras_;
+    std::unique_ptr<framecore::WebcamFrameSource> webcamSource_;
+    std::unique_ptr<recorded::RecordedFrameSource> recordedSource_;
+#ifdef _WIN32
+    std::vector<WindowEntry> windows_;
+    std::unique_ptr<framecore::DirectFrameSource> directSource_;
+#endif
+    framecore::FrameManager frameManager_;
+    std::uint64_t frameSequence_ = 0;
+    QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
+    bool isSeeking_ = false;
+
+    bool directSourceActive() const
+    {
+#ifdef _WIN32
+        return static_cast<bool>(directSource_);
+#else
+        return false;
+#endif
+    }
+
+    bool anySourceActive() const
+    {
+        return static_cast<bool>(webcamSource_) || static_cast<bool>(recordedSource_) || directSourceActive();
+    }
+
+    double positionToMilliseconds(int sliderPosition) const
+    {
+        if (!recordedSource_ || timelineSlider_->maximum() <= 0)
+            return 0.0;
+        return recordedSource_->durationSeconds() * 1000.0 * sliderPosition /
+               timelineSlider_->maximum();
+    }
+
+    void setRecordedControlsEnabled(bool enabled)
+    {
+        const bool hasVideo = enabled && recordedSource_ && recordedSource_->isOpened();
+        if (browseVideoButton_)
+            browseVideoButton_->setEnabled(recordedOption_ && recordedOption_->isChecked()
+                && !webcamSource_ && !directSourceActive());
+        playPauseButton_->setEnabled(hasVideo);
+        timelineSlider_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
+        startTimeSpinBox_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
+        endTimeSpinBox_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
+        applyRangeButton_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
+    }
+
+    void discoverCameras()
+    {
+        if (webcamSource_)
+            stopCamera();
+        cameraCombo_->clear();
+        cameras_.clear();
+        statusLabel_->setText("Searching for cameras...");
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        try
+        {
+            cameras_ = WebcamCapture::discover(10);
+        }
+        catch (const std::exception& error)
+        {
+            QApplication::restoreOverrideCursor();
+            statusLabel_->setText("Camera discovery failed.");
+            QMessageBox::critical(this, "Camera Error",
+                QString("Could not discover cameras:\n%1").arg(QString::fromLocal8Bit(error.what())));
+            return;
+        }
+        QApplication::restoreOverrideCursor();
+        for (const auto& camera : cameras_)
+        {
+            QString displayName = QString::fromStdString(camera.displayName);
+
+            if (displayName.trimmed().isEmpty())
+                displayName = QString("Camera %1").arg(camera.index);
+
+            const QString description = QString("%1 — %2 — %3x%4")
+                .arg(displayName)
+                .arg(QString::fromStdString(camera.backendName))
+                .arg(camera.width)
+                .arg(camera.height);
+
+            cameraCombo_->addItem(description, camera.index);
+        }
+        if (cameras_.empty())
+        {
+            statusLabel_->setText("No camera detected.");
+            if (webcamOption_->isChecked())
+                previewLabel_->setText("No webcam detected. Connect a camera and click Refresh Cameras.");
+            return;
+        }
+        statusLabel_->setText(QString("%1 camera(s) detected.").arg(cameras_.size()));
+    }
+
+    void discoverWindows()
+    {
+#ifdef _WIN32
+        if (directSourceActive())
+            stopDirect();
+        directWindowCombo_->clear();
+        windows_.clear();
+        EnumWindows(enumerateTopLevelWindows, reinterpret_cast<LPARAM>(&windows_));
+        for (const auto& window : windows_)
+        {
+            directWindowCombo_->addItem(window.title,
+                QVariant::fromValue<qulonglong>(reinterpret_cast<quintptr>(window.handle)));
+        }
+        statusLabel_->setText(QString("%1 window(s) detected.").arg(windows_.size()));
+#else
+        directWindowCombo_->clear();
+        directWindowCombo_->addItem("Direct capture is available on Windows only");
+        statusLabel_->setText("Direct capture is available on Windows only.");
+#endif
+    }
+
+    void confirmSelection()
+    {
+        const int selectedSource = sourceGroup_->checkedId();
+        if (selectedSource == -1)
+        {
+            QMessageBox::warning(this, "No Selection", "Select an input source.");
+            return;
+        }
+        switch (selectedSource)
+        {
+        case 1: startDirect(); break;
+        case 2:
+            QMessageBox::information(this, "Recorded Video",
+                "Use the Browse... button beside Play to choose a video file.");
+            break;
+        case 3: startCamera(); break;
+        default: break;
+        }
+    }
+
+    void startCamera()
+    {
+        stopDirect();
+        stopRecorded();
+        stopCamera();
+        const int selectedIndex = cameraCombo_->currentIndex();
+        if (selectedIndex < 0 || selectedIndex >= static_cast<int>(cameras_.size()))
+        {
+            QMessageBox::warning(this, "No Camera", "No camera is available. Refresh the camera list.");
+            return;
+        }
+        try
+        {
+            webcamSource_ = std::make_unique<framecore::WebcamFrameSource>(
+                cameras_[static_cast<std::size_t>(selectedIndex)]);
+            if (!webcamSource_->open())
+            {
+                webcamSource_.reset();
+                statusLabel_->setText("Could not open the camera.");
+                QMessageBox::critical(this, "Camera Error", "Could not open the selected webcam.");
+                return;
+            }
+            frameSequence_ = 0;
+            previewLabel_->setText("Starting video...");
+            statusLabel_->setText("WEBCam running.");
+            cameraCombo_->setEnabled(false);
+            refreshCamerasButton_->setEnabled(false);
+            directWindowCombo_->setEnabled(false);
+            refreshWindowsButton_->setEnabled(false);
+            confirmButton_->setEnabled(false);
+            stopButton_->setEnabled(true);
+            setRecordedControlsEnabled(false);
+            frameTimer_->start(30);
+        }
+        catch (const std::exception& error)
+        {
+            stopCamera();
+            QMessageBox::critical(this, "Camera Error",
+                QString("Could not start webcam:\n%1").arg(QString::fromLocal8Bit(error.what())));
+        }
+    }
+
+    void startDirect()
+    {
+        stopRecorded();
+#ifndef _WIN32
+        QMessageBox::information(this, "Direct Capture",
+            "Direct capture uses Windows Graphics Capture and is available on Windows only.");
+        return;
+#else
+        stopCamera();
+        stopDirect();
+        const int selectedIndex = directWindowCombo_->currentIndex();
+        if (selectedIndex < 0 || selectedIndex >= static_cast<int>(windows_.size()))
+        {
+            QMessageBox::warning(this, "No Window", "No window is available. Click Refresh Windows.");
+            return;
+        }
+        const HWND hwnd = windows_[static_cast<std::size_t>(selectedIndex)].handle;
+        if (!IsWindow(hwnd))
+        {
+            discoverWindows();
+            QMessageBox::warning(this, "Window Unavailable",
+                "The selected window no longer exists. Select it again.");
+            return;
+        }
+        try
+        {
+            directSource_ = std::make_unique<framecore::DirectFrameSource>(hwnd);
+            if (!directSource_->open())
+            {
+                directSource_.reset();
+                statusLabel_->setText("Could not start Direct capture.");
+                QMessageBox::critical(this, "Direct Capture Error",
+                    "Could not start Windows Graphics Capture. Check Windows support and the selected window.");
+                return;
+            }
+            frameSequence_ = 0;
+            previewLabel_->setText("Starting Direct capture...");
+            statusLabel_->setText("Direct capture running.");
+            directWindowCombo_->setEnabled(false);
+            refreshWindowsButton_->setEnabled(false);
+            cameraCombo_->setEnabled(false);
+            refreshCamerasButton_->setEnabled(false);
+            confirmButton_->setEnabled(false);
+            stopButton_->setEnabled(true);
+            setRecordedControlsEnabled(false);
+            frameTimer_->start(30);
+        }
+        catch (const std::exception& error)
+        {
+            stopDirect();
+            QMessageBox::critical(this, "Direct Capture Error",
+                QString("Could not start Direct capture:\n%1").arg(QString::fromLocal8Bit(error.what())));
+        }
+        catch (...)
+        {
+            stopDirect();
+            QMessageBox::critical(this, "Direct Capture Error",
+                "An unexpected error occurred while starting Direct capture.");
+        }
+#endif
+    }
+
+    void browseRecorded()
+    {
+        if (!recordedOption_ || !recordedOption_->isChecked())
+        {
+            QMessageBox::information(this, "Recorded Video",
+                "Select the Recorded option before browsing for a video file.");
+            return;
+        }
+        if (webcamSource_ || directSourceActive())
+        {
+            QMessageBox::warning(this, "Input Source Busy",
+                "Stop the active input source before loading a recorded video.");
+            return;
+        }
+        const QString filePath = QFileDialog::getOpenFileName(this, "Open Recorded Video",
+            QString(), "Video Files (*.mp4 *.avi *.mkv *.mov *.wmv *.m4v);;All Files (*.*)");
+        if (filePath.isEmpty())
+        {
+            statusLabel_->setText("Video selection cancelled.");
+            return;
+        }
+        startRecorded(filePath);
+    }
+
+    void startRecorded(const QString& filePath)
+    {
+        stopCamera();
+        stopDirect();
+        stopRecorded();
+        try
+        {
+            const QByteArray utf8Path = filePath.toUtf8();
+            recordedSource_ = std::make_unique<recorded::RecordedFrameSource>(
+                std::string(utf8Path.constData(), static_cast<std::size_t>(utf8Path.size())));
+            if (!recordedSource_->open())
+            {
+                recordedSource_.reset();
+                statusLabel_->setText("Could not open the selected video.");
+                QMessageBox::critical(this, "Video Error",
+                    "Could not open the selected video file. Check that the file is valid and supported by OpenCV.");
+                return;
+            }
+            const double duration = recordedSource_->durationSeconds();
+            if (duration <= 0.0 || !std::isfinite(duration))
+            {
+                stopRecorded();
+                QMessageBox::critical(this, "Video Error",
+                    "The video duration could not be determined, so timeline and range controls cannot be initialized.");
+                return;
+            }
+            frameSequence_ = 0;
+            activeRangeSpinBox_ = nullptr;
+            startTimeSpinBox_->setRange(0.0, duration);
+            endTimeSpinBox_->setRange(0.0, duration);
+            startTimeSpinBox_->setValue(0.0);
+            endTimeSpinBox_->setValue(duration);
+            recordedSource_->setRangeMilliseconds(0.0, duration * 1000.0);
+            recordedSource_->seekMilliseconds(0.0);
+            videoInfoLabel_->setText(QString("%1 × %2 | %3 FPS | %4 s")
+                .arg(recordedSource_->width()).arg(recordedSource_->height())
+                .arg(recordedSource_->fps(), 0, 'f', 2).arg(duration, 0, 'f', 2));
+            timelineSlider_->setValue(0);
+            updateTimelineMarkers();
+            setRecordedControlsEnabled(recordedOption_->isChecked());
+            cameraCombo_->setEnabled(false);
+            refreshCamerasButton_->setEnabled(false);
+            directWindowCombo_->setEnabled(false);
+            refreshWindowsButton_->setEnabled(false);
+            confirmButton_->setEnabled(false);
+            stopButton_->setEnabled(true);
+            playPauseButton_->setText("Pause");
+            showNextRecordedFrame();
+            const double fps = validatedRecordedFps();
+            frameTimer_->start(std::clamp(static_cast<int>(std::lround(1000.0 / fps)), 1, 1000));
+            statusLabel_->setText("Recorded video playing. Use Pause, timeline, or Apply Range.");
+        }
+        catch (const std::exception& error)
+        {
+            stopRecorded();
+            QMessageBox::critical(this, "Video Error",
+                QString("Could not start recorded video:\n%1").arg(QString::fromLocal8Bit(error.what())));
+        }
+    }
+
+    double validatedRecordedFps() const
+    {
+        if (!recordedSource_)
+            return 30.0;
+        const double fps = recordedSource_->fps();
+        return (!std::isfinite(fps) || fps < 1.0 || fps > 240.0) ? 30.0 : fps;
+    }
+
+    void toggleRecordedPlayback()
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+            return;
+        activeRangeSpinBox_ = nullptr;
+        if (frameTimer_->isActive())
+        {
+            frameTimer_->stop();
+            playPauseButton_->setText("Play");
+            statusLabel_->setText("Recorded video paused.");
+            return;
+        }
+        const double position = recordedSource_->positionMilliseconds();
+        if (position < recordedSource_->rangeStartMilliseconds() ||
+            position >= recordedSource_->rangeEndMilliseconds())
+        {
+            recordedSource_->seekMilliseconds(recordedSource_->rangeStartMilliseconds());
+            showNextRecordedFrame();
+        }
+        playPauseButton_->setText("Pause");
+        frameTimer_->start(std::clamp(static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
+        statusLabel_->setText("Recorded video playing.");
+    }
+
+    void applyRecordedRange()
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+            return;
+        const double startMs = startTimeSpinBox_->value() * 1000.0;
+        const double endMs = endTimeSpinBox_->value() * 1000.0;
+        if (endMs <= startMs)
+        {
+            QMessageBox::warning(this, "Invalid Range", "End time must be greater than start time.");
+            return;
+        }
+        frameTimer_->stop();
+        playPauseButton_->setText("Play");
+        activeRangeSpinBox_ = nullptr;
+        if (!recordedSource_->setRangeMilliseconds(startMs, endMs))
+        {
+            QMessageBox::warning(this, "Invalid Range",
+                "The selected range is invalid or outside the video duration.");
+            return;
+        }
+        recordedSource_->seekMilliseconds(startMs);
+        setSliderToCurrentPosition();
+        updateTimelineMarkers();
+        showNextRecordedFrame();
+        statusLabel_->setText(QString("Applied range: %1–%2 s")
+            .arg(startMs / 1000.0, 0, 'f', 3).arg(endMs / 1000.0, 0, 'f', 3));
+    }
+
+    void previewRecordedAtPosition(double targetMilliseconds)
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+            return;
+
+        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        if (!std::isfinite(durationMs) || durationMs <= 0.0)
+            return;
+
+        // Keep the selected timeline value exact, but seek just before EOF so a frame
+        // can still be decoded when the slider is at the very end of the video.
+        const double safeTargetMs = std::clamp(targetMilliseconds, 0.0,
+            std::max(0.0, durationMs - 1.0));
+        const double previousRangeStart = recordedSource_->rangeStartMilliseconds();
+        const double previousRangeEnd = recordedSource_->rangeEndMilliseconds();
+
+        // While selecting a new range endpoint, the target may be outside the
+        // previously applied range. Temporarily allow previewing the whole file.
+        recordedSource_->setRangeMilliseconds(0.0, durationMs);
+        const bool seekSucceeded = recordedSource_->seekMilliseconds(safeTargetMs);
+        if (seekSucceeded)
+            showNextRecordedFrame();
+
+        // Restore the applied playback range; the user's edits remain in the spin boxes
+        // until Apply Range is clicked.
+        recordedSource_->setRangeMilliseconds(previousRangeStart, previousRangeEnd);
+    }
+
+    void seekRecorded(int sliderPosition)
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+            return;
+        frameTimer_->stop();
+        playPauseButton_->setText("Play");
+        const double targetMs = std::clamp(positionToMilliseconds(sliderPosition),
+            recordedSource_->rangeStartMilliseconds(), recordedSource_->rangeEndMilliseconds());
+        if (!recordedSource_->seekMilliseconds(targetMs))
+        {
+            statusLabel_->setText("Unable to seek to the selected position.");
+            return;
+        }
+        showNextRecordedFrame();
+    }
+
+    void setSliderToCurrentPosition()
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+            return;
+        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        if (durationMs <= 0.0)
+            return;
+        const int value = std::clamp(static_cast<int>(std::lround(
+            recordedSource_->positionMilliseconds() / durationMs * timelineSlider_->maximum())),
+            0, timelineSlider_->maximum());
+        timelineSlider_->setValue(value);
+    }
+
+    void setSliderToEndpoint(double milliseconds)
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+            return;
+        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        if (durationMs <= 0.0)
+            return;
+        const int value = std::clamp(static_cast<int>(std::lround(
+            milliseconds / durationMs * timelineSlider_->maximum())), 0, timelineSlider_->maximum());
+        timelineSlider_->setValue(value);
+    }
+
+    void updateTimelineMarkers()
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+            return;
+        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        if (durationMs <= 0.0)
+            return;
+        const int active = activeRangeSpinBox_ == startTimeSpinBox_ ? 1
+                         : activeRangeSpinBox_ == endTimeSpinBox_ ? 2 : 0;
+        timelineSlider_->setRangeMarkers(startTimeSpinBox_->value() * 1000.0 / durationMs,
+            endTimeSpinBox_->value() * 1000.0 / durationMs, active);
+    }
+
+    void updatePreview()
+    {
+        if (recordedSource_)
+        {
+            showNextRecordedFrame();
+            return;
+        }
+#ifdef _WIN32
+        if (directSource_)
+        {
+            updateDirectPreview();
+            return;
+        }
+#endif
+        if (!webcamSource_ || !webcamSource_->isOpened())
+        {
+            stopCamera();
+            statusLabel_->setText("Camera is not available.");
+            return;
+        }
+        try
+        {
+            framecore::RawFrame rawFrame;
+            if (!webcamSource_->read(rawFrame))
+            {
+                statusLabel_->setText("Waiting for a frame from the camera...");
+                return;
+            }
+            ++frameSequence_;
+            const auto standardFrame = frameManager_.process(rawFrame, webcamSource_->name(), frameSequence_);
+            if (!standardFrame.isValid())
+            {
+                statusLabel_->setText("Invalid frame received.");
+                return;
+            }
+            showFrame(standardFrame, "WEBCam");
+        }
+        catch (const std::exception& error)
+        {
+            stopCamera();
+            QMessageBox::critical(this, "Video Error",
+                QString("Could not process the video frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
+        }
+    }
+
+    void showNextRecordedFrame()
+    {
+        if (!recordedSource_ || !recordedSource_->isOpened())
+        {
+            stopRecorded();
+            statusLabel_->setText("Recorded video is not available.");
+            return;
+        }
+        try
+        {
+            framecore::RawFrame rawFrame;
+            if (!recordedSource_->read(rawFrame))
+            {
+                frameTimer_->stop();
+                playPauseButton_->setText("Play");
+                setSliderToCurrentPosition();
+                statusLabel_->setText("End of selected video range. Press Play to replay the range.");
+                return;
+            }
+            ++frameSequence_;
+            const auto standardFrame = frameManager_.process(rawFrame, recordedSource_->name(), frameSequence_);
+            if (!standardFrame.isValid())
+            {
+                statusLabel_->setText("Invalid recorded video frame received.");
+                return;
+            }
+            showFrame(standardFrame, "Recorded");
+            if (!isSeeking_ && !activeRangeSpinBox_)
+                setSliderToCurrentPosition();
+            const double pos = recordedSource_->positionMilliseconds() / 1000.0;
+            statusLabel_->setText(QString("Recorded | Position: %1 s | Range: %2–%3 s | Frame %4")
+                .arg(pos, 0, 'f', 3)
+                .arg(recordedSource_->rangeStartMilliseconds() / 1000.0, 0, 'f', 3)
+                .arg(recordedSource_->rangeEndMilliseconds() / 1000.0, 0, 'f', 3)
+                .arg(frameSequence_));
+        }
+        catch (const std::exception& error)
+        {
+            frameTimer_->stop();
+            playPauseButton_->setText("Play");
+            QMessageBox::critical(this, "Video Error",
+                QString("Could not process recorded video frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
+        }
+    }
+
+#ifdef _WIN32
+    void updateDirectPreview()
+    {
+        if (!directSource_ || !directSource_->isOpened())
+        {
+            stopDirect();
+            statusLabel_->setText("Direct capture is not available.");
+            return;
+        }
+        const int selected = directWindowCombo_->currentIndex();
+        if (selected < 0 || selected >= static_cast<int>(windows_.size()) ||
+            !IsWindow(windows_[static_cast<std::size_t>(selected)].handle))
+        {
+            stopDirect();
+            statusLabel_->setText("Direct capture stopped: selected window closed.");
+            return;
+        }
+        try
+        {
+            framecore::RawFrame rawFrame;
+            if (!directSource_->read(rawFrame))
+                return;
+            ++frameSequence_;
+            const auto standardFrame = frameManager_.process(rawFrame, directSource_->name(), frameSequence_);
+            if (!standardFrame.isValid())
+            {
+                statusLabel_->setText("Invalid Direct frame received.");
+                return;
+            }
+            showFrame(standardFrame, "Direct");
+        }
+        catch (const std::exception& error)
+        {
+            stopDirect();
+            QMessageBox::critical(this, "Direct Capture Error",
+                QString("Could not process Direct frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
+        }
+        catch (...)
+        {
+            stopDirect();
+            QMessageBox::critical(this, "Direct Capture Error",
+                "An unexpected error occurred while processing a Direct frame.");
+        }
+    }
+#endif
+
+    void showFrame(const framecore::StandardFrame& standardFrame, const QString& sourceLabel)
+    {
+        const cv::Mat& image = standardFrame.image;
+        if (image.empty())
+            return;
+        QImage frameImage(image.data, image.cols, image.rows,
+            static_cast<qsizetype>(image.step), QImage::Format_BGR888);
+        previewLabel_->setPixmap(QPixmap::fromImage(frameImage.copy()).scaled(
+            previewLabel_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        if (sourceLabel != "Recorded")
+        {
+            statusLabel_->setText(QString("%1 | %2 x %3 | Frame %4")
+                .arg(sourceLabel).arg(image.cols).arg(image.rows).arg(frameSequence_));
+        }
+    }
+
+    void stopCamera()
+    {
+        if (webcamSource_)
+        {
+            webcamSource_->close();
+            webcamSource_.reset();
+        }
+        if (frameTimer_ && !recordedSource_ && !directSourceActive())
+            frameTimer_->stop();
+        const bool selected = webcamOption_ && webcamOption_->isChecked();
+        if (cameraCombo_)
+            cameraCombo_->setEnabled(selected && !anySourceActive());
+        if (refreshCamerasButton_)
+            refreshCamerasButton_->setEnabled(selected && !anySourceActive());
+        if (confirmButton_)
+            confirmButton_->setEnabled(true);
+        if (stopButton_ && !recordedSource_ && !directSourceActive())
+            stopButton_->setEnabled(false);
+        if (previewLabel_ && !recordedSource_ && !directSourceActive())
+        {
+            previewLabel_->setPixmap(QPixmap());
+            previewLabel_->setText(selected ? "Camera stopped. Click Confirm to start the preview."
+                                            : "Select an input source. Use Browse to load a recorded video.");
+        }
+        if (statusLabel_ && !recordedSource_ && !directSourceActive())
+            statusLabel_->setText("Ready");
+    }
+
+    void stopRecorded()
+    {
+        if (recordedSource_)
+        {
+            recordedSource_->close();
+            recordedSource_.reset();
+        }
+        if (frameTimer_ && !webcamSource_ && !directSourceActive())
+            frameTimer_->stop();
+        activeRangeSpinBox_ = nullptr;
+        isSeeking_ = false;
+        if (playPauseButton_)
+        {
+            playPauseButton_->setText("Play");
+            playPauseButton_->setEnabled(false);
+        }
+        if (timelineSlider_)
+        {
+            timelineSlider_->setEnabled(false);
+            timelineSlider_->setValue(0);
+        }
+        if (startTimeSpinBox_)
+        {
+            startTimeSpinBox_->setEnabled(false);
+            startTimeSpinBox_->setRange(0.0, 0.0);
+            startTimeSpinBox_->setValue(0.0);
+        }
+        if (endTimeSpinBox_)
+        {
+            endTimeSpinBox_->setEnabled(false);
+            endTimeSpinBox_->setRange(0.0, 0.0);
+            endTimeSpinBox_->setValue(0.0);
+        }
+        if (applyRangeButton_)
+            applyRangeButton_->setEnabled(false);
+        if (videoInfoLabel_)
+            videoInfoLabel_->setText("No video loaded.");
+        const bool selected = recordedOption_ && recordedOption_->isChecked();
+        if (confirmButton_)
+            confirmButton_->setEnabled(true);
+        if (stopButton_ && !webcamSource_ && !directSourceActive())
+            stopButton_->setEnabled(false);
+        if (previewLabel_ && !webcamSource_ && !directSourceActive())
+        {
+            previewLabel_->setPixmap(QPixmap());
+            previewLabel_->setText(selected ? "Select a video with Browse... beside Play."
+                                            : "Select an input source. Use Browse to load a recorded video.");
+        }
+        if (statusLabel_ && !webcamSource_ && !directSourceActive())
+            statusLabel_->setText("Ready");
+    }
+
+    void stopDirect()
+    {
+#ifdef _WIN32
+        if (directSource_)
+        {
+            directSource_->close();
+            directSource_.reset();
+        }
+#endif
+        if (frameTimer_ && !webcamSource_ && !recordedSource_)
+            frameTimer_->stop();
+        const bool selected = directOption_ && directOption_->isChecked();
+        if (directWindowCombo_)
+            directWindowCombo_->setEnabled(selected && !anySourceActive());
+        if (refreshWindowsButton_)
+            refreshWindowsButton_->setEnabled(selected && !anySourceActive());
+        if (confirmButton_)
+            confirmButton_->setEnabled(true);
+        if (stopButton_ && !webcamSource_ && !recordedSource_)
+            stopButton_->setEnabled(false);
+        if (previewLabel_ && !webcamSource_ && !recordedSource_)
+        {
+            previewLabel_->setPixmap(QPixmap());
+            previewLabel_->setText(selected ? "Select a window and click Confirm to start Direct capture."
+                                            : "Select an input source. Use Browse to load a recorded video.");
+        }
+        if (statusLabel_ && !webcamSource_ && !recordedSource_)
+            statusLabel_->setText("Ready");
+    }
+};
+
+int main(int argc, char* argv[])
+{
+#ifdef _WIN32
+    try
+    {
+        winrt::init_apartment(winrt::apartment_type::single_threaded);
+    }
+    catch (const winrt::hresult_error& error)
+    {
+        QApplication app(argc, argv);
+        QMessageBox::critical(nullptr, "Windows Runtime Error",
+            QString::fromWCharArray(error.message().c_str()));
+        return 1;
+    }
+#endif
+    QApplication app(argc, argv);
+    MainWindow window;
+    window.show();
+    return app.exec();
+}

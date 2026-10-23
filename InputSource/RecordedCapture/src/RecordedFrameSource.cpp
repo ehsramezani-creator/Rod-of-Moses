@@ -1,0 +1,185 @@
+#include "RecordedFrameSource.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <utility>
+
+namespace recorded
+{
+
+RecordedFrameSource::RecordedFrameSource(std::string filePath)
+    : filePath_(std::move(filePath))
+{
+}
+
+RecordedFrameSource::~RecordedFrameSource()
+{
+    close();
+}
+
+bool RecordedFrameSource::open()
+{
+    close();
+
+    if (filePath_.empty())
+        return false;
+
+    if (!capture_.open(filePath_))
+    {
+        close();
+        return false;
+    }
+
+    rangeStartMilliseconds_ = 0.0;
+    // durationSeconds() returns seconds, while rangeEndMilliseconds_ and
+    // positionMilliseconds() are both measured in milliseconds.
+    rangeEndMilliseconds_ = durationSeconds() * 1000.0;
+
+    return capture_.isOpened();
+}
+
+bool RecordedFrameSource::read(framecore::RawFrame& frame)
+{
+    frame.image.release();
+
+    if (!capture_.isOpened())
+        return false;
+
+    // Only emit frames inside the configured half-open range [start, end).
+    const double currentPosition = positionMilliseconds();
+    if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
+        currentPosition >= rangeEndMilliseconds_)
+    {
+        return false;
+    }
+
+    cv::Mat capturedImage;
+    if (!capture_.read(capturedImage) || capturedImage.empty())
+        return false;
+
+    frame.image = capturedImage.clone();
+    if (frame.image.empty())
+        return false;
+
+    frame.capturedAt = std::chrono::steady_clock::now();
+    return true;
+}
+
+bool RecordedFrameSource::isOpened() const
+{
+    return capture_.isOpened();
+}
+
+void RecordedFrameSource::close() noexcept
+{
+    if (capture_.isOpened())
+        capture_.release();
+}
+
+std::string RecordedFrameSource::name() const
+{
+    return "Recorded";
+}
+
+std::string RecordedFrameSource::filePath() const
+{
+    return filePath_;
+}
+
+double RecordedFrameSource::fps() const
+{
+    return capture_.isOpened()
+        ? capture_.get(cv::CAP_PROP_FPS)
+        : 0.0;
+}
+
+int RecordedFrameSource::width() const
+{
+    return capture_.isOpened()
+        ? static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_WIDTH))
+        : 0;
+}
+
+int RecordedFrameSource::height() const
+{
+    return capture_.isOpened()
+        ? static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_HEIGHT))
+        : 0;
+}
+
+double RecordedFrameSource::durationSeconds() const
+{
+    if (!capture_.isOpened())
+        return 0.0;
+
+    const double frameRate = fps();
+    const double frameCount = capture_.get(cv::CAP_PROP_FRAME_COUNT);
+
+    if (frameRate <= 0.0 || frameCount <= 0.0)
+        return 0.0;
+
+    return frameCount / frameRate;
+}
+
+double RecordedFrameSource::positionMilliseconds() const
+{
+    return capture_.isOpened()
+        ? capture_.get(cv::CAP_PROP_POS_MSEC)
+        : 0.0;
+}
+
+bool RecordedFrameSource::seekMilliseconds(double milliseconds)
+{
+    if (!capture_.isOpened() ||
+        !std::isfinite(milliseconds) ||
+        milliseconds < 0.0)
+    {
+        return false;
+    }
+
+    const double duration = durationSeconds();
+    if (duration > 0.0)
+        milliseconds = std::min(milliseconds, duration * 1000.0);
+
+    return capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds);
+}
+
+bool RecordedFrameSource::setRangeMilliseconds(
+    double startMilliseconds,
+    double endMilliseconds)
+{
+    if (!capture_.isOpened() ||
+        !std::isfinite(startMilliseconds) ||
+        !std::isfinite(endMilliseconds) ||
+        startMilliseconds < 0.0 ||
+        endMilliseconds <= startMilliseconds)
+    {
+        return false;
+    }
+
+    const double durationMs = durationSeconds() * 1000.0;
+    if (durationMs <= 0.0 ||
+        startMilliseconds >= durationMs ||
+        endMilliseconds > durationMs)
+    {
+        return false;
+    }
+
+    rangeStartMilliseconds_ = startMilliseconds;
+    rangeEndMilliseconds_ = endMilliseconds;
+
+    return seekMilliseconds(rangeStartMilliseconds_);
+}
+
+double RecordedFrameSource::rangeStartMilliseconds() const
+{
+    return rangeStartMilliseconds_;
+}
+
+double RecordedFrameSource::rangeEndMilliseconds() const
+{
+    return rangeEndMilliseconds_;
+}
+
+} // namespace recorded
