@@ -1,56 +1,182 @@
 #include "Adaptor/AdaptorWindow.h"
 
+#include <QFormLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
-#include <QGroupBox>
 
 namespace adaptor
 {
+
 AdaptorWindow::AdaptorWindow(QWidget* parent)
     : QWidget(parent, Qt::Window)
 {
-    setWindowTitle("Adaptor");
-    resize(620, 360);
-    setMinimumSize(480, 280);
+    setWindowTitle("Adaptor - Video Input");
+    resize(680, 480);
+    setMinimumSize(520, 400);
 
-    auto* layout = new QVBoxLayout(this);
-    auto* title = new QLabel("Video Stream Adaptor");
-    title->setStyleSheet("font-size: 20px; font-weight: bold;");
-    layout->addWidget(title);
+    auto* mainLayout = new QVBoxLayout(this);
 
-    auto* description = new QLabel(
-        "The Adaptor will prepare video streams from the available "
-        "input sources for the image-processing module.");
-    description->setWordWrap(true);
-    layout->addWidget(description);
+    auto* titleLabel = new QLabel("Video Stream Adaptor", this);
+    titleLabel->setStyleSheet(
+        "font-size: 20px;"
+        "font-weight: bold;"
+    );
+    mainLayout->addWidget(titleLabel);
 
-    auto* purposeGroup = new QGroupBox("Module Purpose");
-    auto* purposeLayout = new QVBoxLayout(purposeGroup);
-    purposeLayout->addWidget(new QLabel(
-        "Input: frames supplied by the selected source."));
-    purposeLayout->addWidget(new QLabel(
-        "Output: a standardized stream for image processing."));
-    purposeLayout->addWidget(new QLabel(
-        "Future configuration: resolution, aspect ratio, frame rate, "
-        "and other stream parameters."));
-    layout->addWidget(purposeGroup);
+    auto* descriptionLabel = new QLabel(
+        "Input stream information and properties of the latest frame.",
+        this
+    );
+    descriptionLabel->setWordWrap(true);
+    mainLayout->addWidget(descriptionLabel);
 
-    auto* status = new QLabel(
-        "Status: GUI placeholder - stream adaptation is not implemented.");
-    status->setWordWrap(true);
-    status->setStyleSheet("color: #9A6700;");
-    layout->addWidget(status);
-    layout->addStretch();
+    auto* inputGroup = new QGroupBox("Input Image Information", this);
+    auto* formLayout = new QFormLayout(inputGroup);
+
+    sourceValueLabel_ = new QLabel(inputGroup);
+    connectionValueLabel_ = new QLabel(inputGroup);
+    resolutionValueLabel_ = new QLabel(inputGroup);
+    fpsValueLabel_ = new QLabel(inputGroup);
+    pixelFormatValueLabel_ = new QLabel(inputGroup);
+    colorSpaceValueLabel_ = new QLabel(inputGroup);
+    frameNumberValueLabel_ = new QLabel(inputGroup);
+    timestampValueLabel_ = new QLabel(inputGroup);
+
+    formLayout->addRow("Input Source:", sourceValueLabel_);
+    formLayout->addRow("Connection Status:", connectionValueLabel_);
+    formLayout->addRow("Resolution:", resolutionValueLabel_);
+    formLayout->addRow("Measured Frame Rate:", fpsValueLabel_);
+    formLayout->addRow("Pixel Format:", pixelFormatValueLabel_);
+    formLayout->addRow("Color Space:", colorSpaceValueLabel_);
+    formLayout->addRow("Frame Number:", frameNumberValueLabel_);
+    formLayout->addRow("Capture Timestamp:", timestampValueLabel_);
+
+    mainLayout->addWidget(inputGroup);
+
+    auto* statusGroup = new QGroupBox("Implementation Status", this);
+    auto* statusLayout = new QVBoxLayout(statusGroup);
+
+    auto* statusLabel = new QLabel(
+        "The information display is ready. A live frame source has not "
+        "been connected to this window yet.",
+        statusGroup
+    );
+    statusLabel->setWordWrap(true);
+    statusLayout->addWidget(statusLabel);
+    mainLayout->addWidget(statusGroup);
+
+    mainLayout->addStretch();
 
     auto* buttonLayout = new QHBoxLayout();
     buttonLayout->addStretch();
-    auto* closeButton = new QPushButton("Close");
-    buttonLayout->addWidget(closeButton);
-    layout->addLayout(buttonLayout);
 
-    connect(closeButton, &QPushButton::clicked,
-            this, [this]() { close(); });
+    auto* closeButton = new QPushButton("Close", this);
+    buttonLayout->addWidget(closeButton);
+    mainLayout->addLayout(buttonLayout);
+
+    connect(
+        closeButton,
+        &QPushButton::clicked,
+        this,
+        [this]()
+        {
+            close();
+        }
+    );
+
+    clearInputFrameInfo();
 }
+
+void AdaptorWindow::setInputFrameInfo(const InputFrameInfo& info)
+{
+    inputFrameInfo_ = info;
+    updateInputInformationLabels();
+}
+
+void AdaptorWindow::clearInputFrameInfo()
+{
+    inputFrameInfo_ = InputFrameInfo{};
+    updateInputInformationLabels();
+}
+
+void AdaptorWindow::updateInputInformationLabels()
+{
+    if (sourceValueLabel_ == nullptr)
+    {
+        return;
+    }
+
+    sourceValueLabel_->setText(
+        inputFrameInfo_.sourceName.isEmpty()
+            ? QStringLiteral("Unknown")
+            : inputFrameInfo_.sourceName
+    );
+
+    connectionValueLabel_->setText(
+        inputFrameInfo_.connectionStatus.isEmpty()
+            ? QStringLiteral("Unknown")
+            : inputFrameInfo_.connectionStatus
+    );
+
+    if (inputFrameInfo_.frameAvailable
+        && inputFrameInfo_.width > 0
+        && inputFrameInfo_.height > 0)
+    {
+        resolutionValueLabel_->setText(
+            QStringLiteral("%1 x %2")
+                .arg(inputFrameInfo_.width)
+                .arg(inputFrameInfo_.height)
+        );
+    }
+    else
+    {
+        resolutionValueLabel_->setText(QStringLiteral("Not available"));
+    }
+
+    if (inputFrameInfo_.frameAvailable && inputFrameInfo_.fps > 0.0)
+    {
+        fpsValueLabel_->setText(
+            QStringLiteral("%1 FPS")
+                .arg(inputFrameInfo_.fps, 0, 'f', 2)
+        );
+    }
+    else
+    {
+        fpsValueLabel_->setText(QStringLiteral("Not available"));
+    }
+
+    pixelFormatValueLabel_->setText(
+        inputFrameInfo_.pixelFormat.isEmpty()
+            ? QStringLiteral("Unknown")
+            : inputFrameInfo_.pixelFormat
+    );
+
+    colorSpaceValueLabel_->setText(
+        inputFrameInfo_.colorSpace.isEmpty()
+            ? QStringLiteral("Unknown")
+            : inputFrameInfo_.colorSpace
+    );
+
+    if (inputFrameInfo_.frameAvailable)
+    {
+        frameNumberValueLabel_->setText(
+            QString::number(inputFrameInfo_.frameNumber)
+        );
+
+        timestampValueLabel_->setText(
+            inputFrameInfo_.captureTimestamp.isEmpty()
+                ? QStringLiteral("Not available")
+                : inputFrameInfo_.captureTimestamp
+        );
+    }
+    else
+    {
+        frameNumberValueLabel_->setText(QStringLiteral("Not available"));
+        timestampValueLabel_->setText(QStringLiteral("Not available"));
+    }
+}
+
 } // namespace adaptor
