@@ -1,0 +1,29 @@
+#pragma once
+
+#include <QString>
+#include <QtGlobal>
+
+namespace adaptor
+{
+
+// Descriptive metadata for the most recently accepted standardized frame.
+// This type intentionally contains no GUI widgets or capture-source objects.
+struct InputFrameInfo
+{
+    QString sourceName = QStringLiteral("Unknown");
+    QString connectionStatus = QStringLiteral("Not connected");
+
+    int width = 0;
+    int height = 0;
+    double fps = 0.0;
+
+    QString pixelFormat = QStringLiteral("Unknown");
+    QString colorSpace = QStringLiteral("Unknown");
+
+    quint64 frameNumber = 0;
+    QString captureTimestamp = QStringLiteral("Not available");
+
+    bool frameAvailable = false;
+};
+
+} // namespace adaptor
