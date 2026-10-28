@@ -6,20 +6,46 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+
+if(NOT TARGET FrameCore)
+    message(FATAL_ERROR
+        "Adaptor requires the FrameCore target. Add IO-control/webcam (which defines FrameCore) before Adaptor.")
+endif()
 
 add_library(Adaptor STATIC
+    src/InputFrameAdapter.cpp
     src/AdaptorWindow.cpp
 )
 
 target_include_directories(Adaptor
     PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
 
 target_link_libraries(Adaptor
     PUBLIC
+        Qt6::Core
         Qt6::Widgets
+        FrameCore
 )
 
 target_compile_features(Adaptor PUBLIC cxx_std_20)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(InputFrameAdapterTests
+        tests/InputFrameAdapterTests.cpp
+    )
+
+    target_link_libraries(InputFrameAdapterTests
+        PRIVATE
+            Adaptor
+            FrameCore
+    )
+
+    add_test(
+        NAME InputFrameAdapterUnitTests
+        COMMAND InputFrameAdapterTests
+    )
+endif()
