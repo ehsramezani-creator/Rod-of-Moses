@@ -23,13 +23,3 @@ target_link_libraries(Adaptor
 )
 
 target_compile_features(Adaptor PUBLIC cxx_std_20)
-
-add_executable(AdaptorDemo
-    src/main.cpp
-)
-
-target_link_libraries(AdaptorDemo
-    PRIVATE
-        Adaptor
-        Qt6::Widgets
-)
