@@ -20,16 +20,12 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     auto* mainLayout = new QVBoxLayout(this);
 
     auto* titleLabel = new QLabel("Video Stream Adaptor", this);
-    titleLabel->setStyleSheet(
-        "font-size: 20px;"
-        "font-weight: bold;"
-    );
+    titleLabel->setStyleSheet("font-size: 20px; font-weight: bold;");
     mainLayout->addWidget(titleLabel);
 
     auto* descriptionLabel = new QLabel(
         "Input stream information and properties of the latest frame.",
-        this
-    );
+        this);
     descriptionLabel->setWordWrap(true);
     mainLayout->addWidget(descriptionLabel);
 
@@ -53,16 +49,11 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     formLayout->addRow("Color Space:", colorSpaceValueLabel_);
     formLayout->addRow("Frame Number:", frameNumberValueLabel_);
     formLayout->addRow("Capture Timestamp (monotonic):", timestampValueLabel_);
-
     mainLayout->addWidget(inputGroup);
 
     auto* statusGroup = new QGroupBox("Implementation Status", this);
     auto* statusLayout = new QVBoxLayout(statusGroup);
-
-    implementationStatusLabel_ = new QLabel(
-        "No live frame source is connected.",
-        statusGroup
-    );
+    implementationStatusLabel_ = new QLabel(statusGroup);
     implementationStatusLabel_->setWordWrap(true);
     statusLayout->addWidget(implementationStatusLabel_);
     mainLayout->addWidget(statusGroup);
@@ -71,20 +62,11 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
 
     auto* buttonLayout = new QHBoxLayout();
     buttonLayout->addStretch();
-
     auto* closeButton = new QPushButton("Close", this);
     buttonLayout->addWidget(closeButton);
     mainLayout->addLayout(buttonLayout);
 
-    connect(
-        closeButton,
-        &QPushButton::clicked,
-        this,
-        [this]()
-        {
-            close();
-        }
-    );
+    connect(closeButton, &QPushButton::clicked, this, [this]() { close(); });
 
     clearInputFrameInfo();
 }
@@ -103,22 +85,15 @@ void AdaptorWindow::clearInputFrameInfo()
 
 void AdaptorWindow::updateInputInformationLabels()
 {
-    if (sourceValueLabel_ == nullptr)
-    {
-        return;
-    }
-
     sourceValueLabel_->setText(
         inputFrameInfo_.sourceName.isEmpty()
             ? QStringLiteral("Unknown")
-            : inputFrameInfo_.sourceName
-    );
+            : inputFrameInfo_.sourceName);
 
     connectionValueLabel_->setText(
         inputFrameInfo_.connectionStatus.isEmpty()
             ? QStringLiteral("Unknown")
-            : inputFrameInfo_.connectionStatus
-    );
+            : inputFrameInfo_.connectionStatus);
 
     if (inputFrameInfo_.frameAvailable
         && inputFrameInfo_.width > 0
@@ -127,8 +102,7 @@ void AdaptorWindow::updateInputInformationLabels()
         resolutionValueLabel_->setText(
             QStringLiteral("%1 x %2")
                 .arg(inputFrameInfo_.width)
-                .arg(inputFrameInfo_.height)
-        );
+                .arg(inputFrameInfo_.height));
     }
     else
     {
@@ -138,9 +112,7 @@ void AdaptorWindow::updateInputInformationLabels()
     if (inputFrameInfo_.frameAvailable && inputFrameInfo_.fps > 0.0)
     {
         fpsValueLabel_->setText(
-            QStringLiteral("%1 FPS")
-                .arg(inputFrameInfo_.fps, 0, 'f', 2)
-        );
+            QStringLiteral("%1 FPS").arg(inputFrameInfo_.fps, 0, 'f', 2));
     }
     else
     {
@@ -150,26 +122,21 @@ void AdaptorWindow::updateInputInformationLabels()
     pixelFormatValueLabel_->setText(
         inputFrameInfo_.pixelFormat.isEmpty()
             ? QStringLiteral("Unknown")
-            : inputFrameInfo_.pixelFormat
-    );
+            : inputFrameInfo_.pixelFormat);
 
     colorSpaceValueLabel_->setText(
         inputFrameInfo_.colorSpace.isEmpty()
             ? QStringLiteral("Unknown")
-            : inputFrameInfo_.colorSpace
-    );
+            : inputFrameInfo_.colorSpace);
 
     if (inputFrameInfo_.frameAvailable)
     {
         frameNumberValueLabel_->setText(
-            QString::number(inputFrameInfo_.frameNumber)
-        );
-
+            QString::number(inputFrameInfo_.frameNumber));
         timestampValueLabel_->setText(
             inputFrameInfo_.captureTimestamp.isEmpty()
                 ? QStringLiteral("Not available")
-                : inputFrameInfo_.captureTimestamp
-        );
+                : inputFrameInfo_.captureTimestamp);
     }
     else
     {
@@ -177,14 +144,10 @@ void AdaptorWindow::updateInputInformationLabels()
         timestampValueLabel_->setText(QStringLiteral("Not available"));
     }
 
-    if (implementationStatusLabel_ != nullptr)
-    {
-        implementationStatusLabel_->setText(
-            inputFrameInfo_.frameAvailable
-                ? QStringLiteral("Receiving frames from the active input source.")
-                : QStringLiteral("No live frame is currently available.")
-        );
-    }
+    implementationStatusLabel_->setText(
+        inputFrameInfo_.frameAvailable
+            ? QStringLiteral("Receiving frames from the active input source.")
+            : QStringLiteral("No live frame is currently available."));
 }
 
 } // namespace adaptor
