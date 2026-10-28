@@ -36,6 +36,7 @@
 #include "RecordedFrameSource.h"
 #include "FrameManager.h"
 #include "Adaptor/AdaptorWindow.h"
+#include "Adaptor/InputFrameAdapter.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -292,8 +293,8 @@ public:
         {
             if (!adaptorWindow_)
                 adaptorWindow_ = new adaptor::AdaptorWindow(this);
-            if (latestAdaptorFrameInfo_.frameAvailable)
-                adaptorWindow_->setInputFrameInfo(latestAdaptorFrameInfo_);
+            if (inputFrameAdapter_.hasFrame())
+                adaptorWindow_->setInputFrameInfo(inputFrameAdapter_.latestInfo());
             else
                 adaptorWindow_->clearInputFrameInfo();
             adaptorWindow_->show();
@@ -450,9 +451,7 @@ private:
 #endif
     framecore::FrameManager frameManager_;
     std::uint64_t frameSequence_ = 0;
-    std::chrono::steady_clock::time_point lastAdaptorFrameTime_{};
-    double measuredAdaptorFps_ = 0.0;
-    adaptor::InputFrameInfo latestAdaptorFrameInfo_{};
+    adaptor::InputFrameAdapter inputFrameAdapter_;
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
 
@@ -1055,16 +1054,6 @@ private:
         previewLabel_->setPixmap(QPixmap::fromImage(frameImage.copy()).scaled(
             previewLabel_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
 
-        const auto captureTime = standardFrame.capturedAt;
-        if (lastAdaptorFrameTime_ != std::chrono::steady_clock::time_point{})
-        {
-            const double elapsedSeconds = std::chrono::duration<double>(
-                captureTime - lastAdaptorFrameTime_).count();
-            if (elapsedSeconds > 0.0)
-                measuredAdaptorFps_ = 1.0 / elapsedSeconds;
-        }
-        lastAdaptorFrameTime_ = captureTime;
-
         bool sourceConnected = false;
         if (sourceLabel == "WEBCam")
             sourceConnected = webcamSource_ && webcamSource_->isOpened();
@@ -1075,24 +1064,15 @@ private:
             sourceConnected = directSource_ && directSource_->isOpened();
 #endif
 
-        adaptor::InputFrameInfo info;
-        info.sourceName = sourceLabel;
-        info.connectionStatus = sourceConnected
-            ? QStringLiteral("Connected")
-            : QStringLiteral("Source status unavailable");
-        info.width = image.cols;
-        info.height = image.rows;
-        info.fps = measuredAdaptorFps_;
-        info.pixelFormat = QStringLiteral("BGR8 (CV_8UC3)");
-        info.colorSpace = QStringLiteral("BGR (standardized)");
-        info.frameNumber = standardFrame.sequence;
-        const auto captureMilliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(
-            captureTime.time_since_epoch()).count();
-        info.captureTimestamp = QStringLiteral("steady_clock +%1 ms").arg(captureMilliseconds);
-        info.frameAvailable = true;
-        latestAdaptorFrameInfo_ = info;
-        if (adaptorWindow_)
-            adaptorWindow_->setInputFrameInfo(latestAdaptorFrameInfo_);
+        if (inputFrameAdapter_.submitFrame(standardFrame, sourceLabel, sourceConnected))
+        {
+            if (adaptorWindow_)
+                adaptorWindow_->setInputFrameInfo(inputFrameAdapter_.latestInfo());
+        }
+        else
+        {
+            clearAdaptorFrameInfo();
+        }
 
         if (sourceLabel != "Recorded")
         {
@@ -1103,9 +1083,7 @@ private:
 
     void clearAdaptorFrameInfo()
     {
-        latestAdaptorFrameInfo_ = adaptor::InputFrameInfo{};
-        lastAdaptorFrameTime_ = std::chrono::steady_clock::time_point{};
-        measuredAdaptorFps_ = 0.0;
+        inputFrameAdapter_.clear();
         if (adaptorWindow_)
             adaptorWindow_->clearInputFrameInfo();
     }
