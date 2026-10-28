@@ -53,6 +53,7 @@
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -291,6 +292,10 @@ public:
         {
             if (!adaptorWindow_)
                 adaptorWindow_ = new adaptor::AdaptorWindow(this);
+            if (latestAdaptorFrameInfo_.frameAvailable)
+                adaptorWindow_->setInputFrameInfo(latestAdaptorFrameInfo_);
+            else
+                adaptorWindow_->clearInputFrameInfo();
             adaptorWindow_->show();
             adaptorWindow_->raise();
             adaptorWindow_->activateWindow();
@@ -445,6 +450,9 @@ private:
 #endif
     framecore::FrameManager frameManager_;
     std::uint64_t frameSequence_ = 0;
+    std::chrono::steady_clock::time_point lastAdaptorFrameTime_{};
+    double measuredAdaptorFps_ = 0.0;
+    adaptor::InputFrameInfo latestAdaptorFrameInfo_{};
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
 
@@ -1041,19 +1049,70 @@ private:
         const cv::Mat& image = standardFrame.image;
         if (image.empty())
             return;
+
         QImage frameImage(image.data, image.cols, image.rows,
             static_cast<qsizetype>(image.step), QImage::Format_BGR888);
         previewLabel_->setPixmap(QPixmap::fromImage(frameImage.copy()).scaled(
             previewLabel_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+
+        const auto captureTime = standardFrame.capturedAt;
+        if (lastAdaptorFrameTime_ != std::chrono::steady_clock::time_point{})
+        {
+            const double elapsedSeconds = std::chrono::duration<double>(
+                captureTime - lastAdaptorFrameTime_).count();
+            if (elapsedSeconds > 0.0)
+                measuredAdaptorFps_ = 1.0 / elapsedSeconds;
+        }
+        lastAdaptorFrameTime_ = captureTime;
+
+        bool sourceConnected = false;
+        if (sourceLabel == "WEBCam")
+            sourceConnected = webcamSource_ && webcamSource_->isOpened();
+        else if (sourceLabel == "Recorded")
+            sourceConnected = recordedSource_ && recordedSource_->isOpened();
+#ifdef _WIN32
+        else if (sourceLabel == "Direct")
+            sourceConnected = directSource_ && directSource_->isOpened();
+#endif
+
+        adaptor::InputFrameInfo info;
+        info.sourceName = sourceLabel;
+        info.connectionStatus = sourceConnected
+            ? QStringLiteral("Connected")
+            : QStringLiteral("Source status unavailable");
+        info.width = image.cols;
+        info.height = image.rows;
+        info.fps = measuredAdaptorFps_;
+        info.pixelFormat = QStringLiteral("BGR8 (CV_8UC3)");
+        info.colorSpace = QStringLiteral("BGR (standardized)");
+        info.frameNumber = standardFrame.sequence;
+        const auto captureMilliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(
+            captureTime.time_since_epoch()).count();
+        info.captureTimestamp = QStringLiteral("steady_clock +%1 ms").arg(captureMilliseconds);
+        info.frameAvailable = true;
+        latestAdaptorFrameInfo_ = info;
+        if (adaptorWindow_)
+            adaptorWindow_->setInputFrameInfo(latestAdaptorFrameInfo_);
+
         if (sourceLabel != "Recorded")
         {
             statusLabel_->setText(QString("%1 | %2 x %3 | Frame %4")
-                .arg(sourceLabel).arg(image.cols).arg(image.rows).arg(frameSequence_));
+                .arg(sourceLabel).arg(image.cols).arg(image.rows).arg(standardFrame.sequence));
         }
+    }
+
+    void clearAdaptorFrameInfo()
+    {
+        latestAdaptorFrameInfo_ = adaptor::InputFrameInfo{};
+        lastAdaptorFrameTime_ = std::chrono::steady_clock::time_point{};
+        measuredAdaptorFps_ = 0.0;
+        if (adaptorWindow_)
+            adaptorWindow_->clearInputFrameInfo();
     }
 
     void stopCamera()
     {
+        clearAdaptorFrameInfo();
         if (webcamSource_)
         {
             webcamSource_->close();
@@ -1082,6 +1141,7 @@ private:
 
     void stopRecorded()
     {
+        clearAdaptorFrameInfo();
         if (recordedSource_)
         {
             recordedSource_->close();
@@ -1134,6 +1194,7 @@ private:
 
     void stopDirect()
     {
+        clearAdaptorFrameInfo();
 #ifdef _WIN32
         if (directSource_)
         {
