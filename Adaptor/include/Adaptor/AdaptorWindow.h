@@ -51,6 +51,7 @@ private:
     QLabel* colorSpaceValueLabel_ = nullptr;
     QLabel* frameNumberValueLabel_ = nullptr;
     QLabel* timestampValueLabel_ = nullptr;
+    QLabel* implementationStatusLabel_ = nullptr;
 
     InputFrameInfo inputFrameInfo_;
 };
