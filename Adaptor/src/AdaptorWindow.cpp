@@ -52,20 +52,19 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     formLayout->addRow("Pixel Format:", pixelFormatValueLabel_);
     formLayout->addRow("Color Space:", colorSpaceValueLabel_);
     formLayout->addRow("Frame Number:", frameNumberValueLabel_);
-    formLayout->addRow("Capture Timestamp:", timestampValueLabel_);
+    formLayout->addRow("Capture Timestamp (monotonic):", timestampValueLabel_);
 
     mainLayout->addWidget(inputGroup);
 
     auto* statusGroup = new QGroupBox("Implementation Status", this);
     auto* statusLayout = new QVBoxLayout(statusGroup);
 
-    auto* statusLabel = new QLabel(
-        "The information display is ready. A live frame source has not "
-        "been connected to this window yet.",
+    implementationStatusLabel_ = new QLabel(
+        "No live frame source is connected.",
         statusGroup
     );
-    statusLabel->setWordWrap(true);
-    statusLayout->addWidget(statusLabel);
+    implementationStatusLabel_->setWordWrap(true);
+    statusLayout->addWidget(implementationStatusLabel_);
     mainLayout->addWidget(statusGroup);
 
     mainLayout->addStretch();
@@ -176,6 +175,15 @@ void AdaptorWindow::updateInputInformationLabels()
     {
         frameNumberValueLabel_->setText(QStringLiteral("Not available"));
         timestampValueLabel_->setText(QStringLiteral("Not available"));
+    }
+
+    if (implementationStatusLabel_ != nullptr)
+    {
+        implementationStatusLabel_->setText(
+            inputFrameInfo_.frameAvailable
+                ? QStringLiteral("Receiving frames from the active input source.")
+                : QStringLiteral("No live frame is currently available.")
+        );
     }
 }
 
