@@ -14,16 +14,16 @@ qt_standard_project_setup()
 # can be discovered from the main build directory.
 include(CTest)
 
-# Independent Adaptor module.
-add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../Adaptor"
-    "${CMAKE_CURRENT_BINARY_DIR}/adaptor"
-)
-
 # Shared frame-processing and input modules.
 add_subdirectory(
     "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/webcam"
     "${CMAKE_CURRENT_BINARY_DIR}/webcam"
+)
+
+# Independent Adaptor module.
+add_subdirectory(
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../Adaptor"
+    "${CMAKE_CURRENT_BINARY_DIR}/adaptor"
 )
 
 add_subdirectory(
