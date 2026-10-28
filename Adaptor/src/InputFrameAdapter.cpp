@@ -13,38 +13,50 @@ bool InputFrameAdapter::submitFrame(
     if (!frame.isValid() || sourceLabel.trimmed().isEmpty())
         return false;
 
+    // Create an independent image allocation before changing adapter state.
+    framecore::StandardFrame ownedFrame = frame;
+    ownedFrame.image = frame.image.clone();
+
+    if (ownedFrame.image.empty())
+        return false;
+
+    double nextMeasuredFps = 0.0;
+
     if (previousCaptureTime_ != std::chrono::steady_clock::time_point{})
     {
         const double elapsedSeconds = std::chrono::duration<double>(
-            frame.capturedAt - previousCaptureTime_).count();
+            ownedFrame.capturedAt - previousCaptureTime_).count();
 
         if (elapsedSeconds > 0.0)
-            measuredFps_ = 1.0 / elapsedSeconds;
+            nextMeasuredFps = 1.0 / elapsedSeconds;
     }
-
-    previousCaptureTime_ = frame.capturedAt;
-    latestFrame_ = frame;
 
     InputFrameInfo info;
     info.sourceName = sourceLabel;
     info.connectionStatus = sourceConnected
         ? QStringLiteral("Connected")
         : QStringLiteral("Source status unavailable");
-    info.width = frame.image.cols;
-    info.height = frame.image.rows;
-    info.fps = measuredFps_;
+    info.width = ownedFrame.image.cols;
+    info.height = ownedFrame.image.rows;
+    info.fps = nextMeasuredFps;
     info.pixelFormat = QStringLiteral("BGR8 (CV_8UC3)");
     info.colorSpace = QStringLiteral("BGR (standardized)");
-    info.frameNumber = static_cast<quint64>(frame.sequence);
+    info.frameNumber = static_cast<quint64>(ownedFrame.sequence);
 
     const auto captureMilliseconds =
         std::chrono::duration_cast<std::chrono::milliseconds>(
-            frame.capturedAt.time_since_epoch()).count();
+            ownedFrame.capturedAt.time_since_epoch()).count();
+
     info.captureTimestamp =
         QStringLiteral("steady_clock +%1 ms").arg(captureMilliseconds);
     info.frameAvailable = true;
 
+    // Commit the frame and its metadata together after preparation succeeds.
+    latestFrame_ = std::move(ownedFrame);
     latestInfo_ = std::move(info);
+    previousCaptureTime_ = frame.capturedAt;
+    measuredFps_ = nextMeasuredFps;
+
     return true;
 }
 

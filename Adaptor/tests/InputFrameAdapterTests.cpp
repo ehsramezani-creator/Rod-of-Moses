@@ -1,3 +1,4 @@
+
 #include "Adaptor/InputFrameAdapter.h"
 
 #include <opencv2/core.hpp>
@@ -85,6 +86,25 @@ void testClearResetsAdapterState()
     assert(adapter.latestInfo().fps == 0.0);
 }
 
+void testAdapterOwnsIndependentImageData()
+{
+    adaptor::InputFrameAdapter adapter;
+    auto input = makeFrame(1, std::chrono::steady_clock::now());
+    input.image.setTo(cv::Scalar(10, 20, 30));
+
+    assert(adapter.submitFrame(input, QStringLiteral("Direct"), true));
+
+    // Modifying the original image must not alter the adapter's copy.
+    input.image.setTo(cv::Scalar(90, 80, 70));
+
+    const cv::Vec3b pixel =
+        adapter.latestFrame()->image.at<cv::Vec3b>(0, 0);
+
+    assert(pixel[0] == 10);
+    assert(pixel[1] == 20);
+    assert(pixel[2] == 30);
+}
+
 } // namespace
 
 int main()
@@ -93,6 +113,7 @@ int main()
     testSecondFrameUpdatesMeasuredFps();
     testInvalidFrameIsRejected();
     testClearResetsAdapterState();
+    testAdapterOwnsIndependentImageData();
 
     std::cout << "All InputFrameAdapter tests passed.\n";
     return 0;

@@ -33,6 +33,25 @@ void testBgrFrameKeepsConfiguredSize()
     assert(output.sourceName == "test");
 }
 
+void testFrameManagerOwnsIndependentImageData()
+{
+    FrameManager::Config config;
+    config.targetSize = cv::Size(80, 60);
+    FrameManager manager(config);
+
+    RawFrame input;
+    input.image = cv::Mat(60, 80, CV_8UC3, cv::Scalar(10, 20, 30));
+
+    const auto output = manager.process(input, "ownership-test", 1);
+
+    input.image.setTo(cv::Scalar(90, 80, 70));
+
+    const cv::Vec3b pixel = output.image.at<cv::Vec3b>(0, 0);
+    assert(pixel[0] == 10);
+    assert(pixel[1] == 20);
+    assert(pixel[2] == 30);
+}
+
 void testGrayFrameConvertsToBgr()
 {
     FrameManager::Config config;
@@ -76,6 +95,34 @@ void testPipelineDropsOldestFrameWhenFull()
     assert(second.sequence == 3);
 }
 
+void testPipelinePoppedFrameSurvivesOtherFrameMutation()
+{
+    FramePipeline pipeline(2);
+
+    StandardFrame original;
+    original.image = cv::Mat(4, 4, CV_8UC3, cv::Scalar(10, 20, 30));
+    original.sourceName = "ownership-test";
+    original.sequence = 1;
+    original.capturedAt = std::chrono::steady_clock::now();
+    original.standardizedAt = original.capturedAt;
+
+    assert(pipeline.push(original));
+
+    StandardFrame popped;
+    assert(pipeline.tryPop(popped));
+
+    // Deliberately share the popped frame's image storage.
+    StandardFrame alias = popped;
+    alias.image.setTo(cv::Scalar(90, 80, 70));
+
+    // This assertion documents whether a shallow StandardFrame copy can
+    // mutate another frame that references the same OpenCV allocation.
+    const cv::Vec3b pixel = popped.image.at<cv::Vec3b>(0, 0);
+    assert(pixel[0] == 10);
+    assert(pixel[1] == 20);
+    assert(pixel[2] == 30);
+}
+
 void testEmptyInputIsRejected()
 {
     FrameManager manager;
@@ -99,8 +146,10 @@ void testEmptyInputIsRejected()
 int main()
 {
     testBgrFrameKeepsConfiguredSize();
+    testFrameManagerOwnsIndependentImageData();
     testGrayFrameConvertsToBgr();
     testPipelineDropsOldestFrameWhenFull();
+    testPipelinePoppedFrameSurvivesOtherFrameMutation();
     testEmptyInputIsRejected();
 
     std::cout << "All FrameCore tests passed.\n";
