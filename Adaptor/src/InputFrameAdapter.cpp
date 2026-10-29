@@ -13,9 +13,8 @@ bool InputFrameAdapter::submitFrame(
     if (!frame.isValid() || sourceLabel.trimmed().isEmpty())
         return false;
 
-    // Create an independent image allocation before changing adapter state.
+    // StandardFrame's copy constructor creates an independent image buffer.
     framecore::StandardFrame ownedFrame = frame;
-    ownedFrame.image = frame.image.clone();
 
     if (ownedFrame.image.empty())
         return false;
