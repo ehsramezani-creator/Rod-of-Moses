@@ -1,0 +1,158 @@
+# READ ME FIRST — Rod-of-Moses Development Context
+
+## Instructions for the next ChatGPT session
+
+Read this file at the beginning of every session and use it as the project handoff prompt. Continue from the existing repository and branch below. Keep work focused on the Adaptor module unless the user explicitly changes scope. Work step by step, provide concise PowerShell commands when needed, and wait for command output before giving the next command.
+
+Do not delete, reset, overwrite, or reformat unrelated files. Do not stage or commit unrelated modifications. Never push to GitHub without explicit user approval.
+
+## Active local repository
+
+- Windows path: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
+- GitHub repository: https://github.com/ehsramezani-creator/Rod-of-Moses
+- Working branch: `refactor/adaptor-single-responsibility`
+- Baseline commit to continue from: `7195fa8`
+- Baseline commit URL: https://github.com/ehsramezani-creator/Rod-of-Moses/commit/7195fa8
+- Baseline commit message: `Integrate standardized frame ownership and Adaptor`
+
+The baseline commit was pushed successfully. A later commit adding this handoff file will naturally become the branch's new HEAD; use `7195fa8` as the development baseline described here.
+
+## Project goal and architecture rules
+
+Rod-of-Moses is a modular Windows/C++/Qt project. The current input application brings together Direct game capture, Recorded video input, Webcam capture, a shared frame contract, and an independent Adaptor module.
+
+Maintain strict module boundaries:
+- Each module owns one clear responsibility and exposes a stable input/output contract.
+- Modules should be replaceable or independently implemented without forcing changes in unrelated modules.
+- `FrameCore` defines shared frame representations/contracts.
+- Input-source modules acquire frames; they should not implement image-processing algorithms.
+- `Adaptor` is responsible for preparing/normalizing incoming frames for downstream processing and exposing relevant frame metadata. Keep it independent of individual vision algorithms.
+- If algorithm-specific frame requirements are added later, use explicit profiles or a separate connector/adapter layer rather than coupling Adaptor to algorithm internals.
+- The three intended input modes are Direct, Recorded, and Webcam. Do not reintroduce TightVNC as an input mode.
+
+## Last completed work and verified state
+
+At baseline commit `7195fa8`:
+- Integrated the standardized frame ownership work and kept Adaptor as an independent CMake module.
+- Added/updated the shared frame contract and tests.
+- Updated the main InputSource application and related CMake configuration.
+- Added portable packaging instructions for DirectCapture.
+- The selected commit contained these eight files:
+  - `Adaptor/CMakeLists.txt`
+  - `GUI/CppThreeOptions/CMakeLists.txt`
+  - `InputSource/CMakeLists.txt`
+  - `InputSource/DirectCapture/Portable/README.txt`
+  - `InputSource/FrameCore/README.md`
+  - `InputSource/FrameCore/include/StandardFrame.h`
+  - `InputSource/FrameCore/tests/FrameCoreTests.cpp`
+  - `InputSource/src/main.cpp`
+
+The user subsequently built the project successfully and confirmed that the application opened. All four CTest tests passed:
+- `FrameCoreUnitTests`
+- `WebcamCaptureUnitTests`
+- `RecordedFrameSourceUnitTests`
+- `InputFrameAdapterUnitTests`
+
+Important local working-tree note from the last status check: 12 other files were modified but not committed. Preserve them; do not discard or automatically include them in future commits:
+- `.gitignore`
+- `InputSource/DirectCapture/main.cpp`
+- `InputSource/FrameCore/include/FrameSource.h`
+- `InputSource/RecordedCapture/app/RecordedPlayerWindow.cpp`
+- `InputSource/RecordedCapture/app/RecordedPlayerWindow.h`
+- `InputSource/RecordedCapture/app/main.cpp`
+- `InputSource/RecordedCapture/include/RecordedFrameSource.h`
+- `InputSource/RecordedCapture/tests/RecordedFrameSourceTests.cpp`
+- `InputSource/WebcamCapture/app/WebcamFrameIntegrationTest.cpp`
+- `InputSource/WebcamCapture/app/main.cpp`
+- `InputSource/WebcamCapture/main.cpp`
+- `InputSource/cmake/DeployWindows.cmake`
+
+The local working tree should be checked again at the start of a future session; this list describes the last known state and may have changed.
+
+## Build, test, and run commands (PowerShell)
+
+Set the repository variable:
+
+```powershell
+$repo = "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+```
+
+Build the already-configured validation tree:
+
+```powershell
+cmake --build "$repo\InputSource\build-validation" --config Debug --parallel 4
+```
+
+Run all tests:
+
+```powershell
+ctest --test-dir "$repo\InputSource\build-validation" -C Debug --output-on-failure
+```
+
+Run the executable that was actually built and tested:
+
+```powershell
+& "$repo\InputSource\build-validation\Debug\InputSourceApp.exe"
+```
+
+Do not use `$repo\Lib\Windows\InputSourceApp.exe` as the validation build output; that older/package path did not launch the current build in the user's last test.
+
+To configure from scratch if the validation build directory is absent:
+
+```powershell
+cmake -S "$repo\InputSource" `
+      -B "$repo\InputSource\build-validation" `
+      -G "Visual Studio 18 2026" `
+      -A x64 `
+      -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" `
+      -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
+```
+
+## Folder and important-file responsibilities
+
+### Repository root
+- `.gitignore`: controls which generated/local files Git ignores. Review before changing; do not use it as a reason to delete local files.
+- `read-me-first.txt`: this session-start project context and working instructions.
+
+### `Adaptor/`
+Independent Adaptor library module.
+- `CMakeLists.txt`: defines the Adaptor C++/Qt build target.
+- `include/Adaptor/AdaptorWindow.h`: public window/interface declaration, including the input-frame metadata interface.
+- `src/AdaptorWindow.cpp`: Adaptor window implementation and metadata display logic.
+
+The current UI work is focused on displaying incoming-frame information first. The metadata contract includes source name, connection status, width, height, FPS, pixel format, color space, frame number, capture timestamp, and whether a frame is available. Continue from the actual current files; inspect before changing signatures.
+
+### `InputSource/`
+CMake project that assembles the shared frame contract, input sources, Adaptor, and main GUI.
+- `CMakeLists.txt`: top-level CMake orchestration; adds FrameCore, WebcamCapture, RecordedCapture, Windows-only DirectCapture, Adaptor, and InputSourceApp.
+- `src/main.cpp`: main input-source GUI/application entry point.
+- `FrameCore/`: shared frame types and contracts used across input modules.
+  - `include/StandardFrame.h`: standardized frame representation.
+  - `include/FrameSource.h`: source interface/contract.
+  - `README.md`: documents the shared frame layer.
+  - `tests/FrameCoreTests.cpp`: tests for shared frame behavior.
+- `DirectCapture/`: Windows Graphics Capture-based live game/window capture. Windows-specific implementation; has its own `CMakeLists.txt`, headers/sources, and `Portable/README.txt` packaging instructions.
+- `RecordedCapture/`: recorded-video input/playback source and UI. The `app/` directory contains the playback window and application entry point; `include/RecordedFrameSource.h` defines its source interface; `tests/RecordedFrameSourceTests.cpp` tests source behavior.
+- `WebcamCapture/`: webcam input using OpenCV. Contains capture/source implementation, app/test integration files, and `CMakeLists.txt`.
+- `cmake/DeployWindows.cmake`: optional Windows deployment/package script. Deployment is controlled by `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT`, which defaults to OFF.
+- `build-validation/`: generated local Visual Studio build files, test binaries, and the validated Debug executable. This is build output, not source code; do not manually edit generated files.
+
+### `GUI/CppThreeOptions/`
+Legacy/standalone three-option GUI CMake area. Its CMake configuration was updated in the baseline commit. Inspect its current role before making changes; do not assume it is the primary application entry point.
+
+### `IO-control/`
+Existing repository directory containing older or separate input-control code. Its presence is not proof that it is part of the current InputSource build. Do not remove or refactor it unless the user explicitly requests that and dependencies have been checked.
+
+## Current next development focus
+
+Continue work in:
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active\Adaptor`
+
+Next intended milestone: ensure Adaptor receives and displays incoming-frame metadata through a stable contract. Keep the first step limited to displaying and validating frame information; later work can add frame normalization and per-processing-project profiles. Do not couple Adaptor to any specific computer-vision algorithm.
+
+At session start:
+1. Confirm the repository path and branch.
+2. Run `git status --short --branch`; preserve all pre-existing changes.
+3. Inspect the current Adaptor header, implementation, and CMake file before editing.
+4. Make one focused change at a time; build and run the four tests after relevant changes.
+5. Report the exact files changed and wait for the user's approval before pushing.
