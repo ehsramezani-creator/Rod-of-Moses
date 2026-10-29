@@ -1,120 +1,257 @@
-# READ ME FIRST — Rod-of-Moses Development Context
+# راهنمای ادامه توسعه — Rod-of-Moses
 
-## Instructions for the next ChatGPT session
+این فایل نقطهٔ شروع هر نشست توسعه است. ابتدا همین فایل و سپس وضعیت واقعی Git و کدهای مربوط را بررسی کن. تمرکز فعلی روی ماژول \`Adaptor\` است؛ دامنهٔ کار را بدون درخواست کاربر به ماژول‌های دیگر گسترش نده.
 
-Read this file at the beginning of every session and use it as the project handoff prompt. Continue from the existing repository and branch below. Keep work focused on the Adaptor module unless the user explicitly changes scope. Work step by step, provide concise PowerShell commands when needed, and wait for command output before giving the next command.
+## 1) آخرین وضعیت GitHub
 
-Do not delete, reset, overwrite, or reformat unrelated files. Do not stage or commit unrelated modifications. The user explicitly authorized updating this handoff file on GitHub; do not push other changes without explicit approval.
+- مخزن: https://github.com/ehsramezani-creator/Rod-of-Moses
+- شاخهٔ فعال این راهنما: \`refactor/adaptor-single-responsibility\`
+- آخرین commit تأییدشده هنگام به‌روزرسانی این فایل:
+  - SHA: \`326bb4c045ebc46d91e6e8c2362b58909c76fe23\`
+  - پیام: \`Remove old handoff filename after rename\`
+  - تاریخ: \`2026-10-29 21:48:05 UTC\`
+  - لینک: https://github.com/ehsramezani-creator/Rod-of-Moses/commit/326bb4c045ebc46d91e6e8c2362b58909c76fe23
+- این commit فایل قدیمی \`read-me-first.txt\` را پس از تغییر نام راهنما به \`rmf.txt\` حذف کرد.
+- فایل راهنمای فعلی: https://github.com/ehsramezani-creator/Rod-of-Moses/blob/refactor/adaptor-single-responsibility/rmf.txt
 
-## Active local repository
+این اطلاعات مربوط به شاخهٔ راهنمای فوق است، نه لزوماً شاخهٔ پیش‌فرض مخزن. قبل از هر تغییر جدید، HEAD واقعی را دوباره بررسی کن.
 
-- Windows path: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
-- GitHub repository: https://github.com/ehsramezani-creator/Rod-of-Moses
-- Working branch: `refactor/adaptor-single-responsibility`
-- Development baseline: commit `7195fa8` — Integrate standardized frame ownership and Adaptor
-- Latest handoff update: this file is updated to reflect the verified Adaptor/InputSource integration.
+## 2) مسیر کاری روی کامپیوتر
 
-The local path and branch are based on the user's latest reported environment. Confirm them with Git before making local changes.
+مسیر محلی مورد استفاده:
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active\`
 
-## Project goal and architecture rules
+شاخهٔ موردنظر:
+\`refactor/adaptor-single-responsibility\`
 
-Rod-of-Moses is a modular Windows/C++/Qt project. The current InputSource application brings together Direct game capture, Recorded video input, Webcam capture, a shared frame contract, and an independent Adaptor module.
+برای شروع PowerShell:
 
-Maintain strict module boundaries:
-- Each module owns one clear responsibility and exposes a stable input/output contract.
-- Modules should be replaceable or independently implemented without forcing changes in unrelated modules.
-- `FrameCore` defines shared frame representations/contracts.
-- Input-source modules acquire frames; they should not implement image-processing algorithms.
-- `Adaptor` owns the accepted standardized frame and exposes its metadata; its next planned responsibility is frame normalization using explicit profiles.
-- If algorithm-specific frame requirements are added later, use explicit profiles or a separate connector/adapter layer rather than coupling Adaptor to algorithm internals.
-- The three intended input modes are Direct, Recorded, and Webcam. Do not reintroduce TightVNC as an input mode.
+\`\`\`powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+git status --short --branch
+git log -1 --oneline --decorate
+git rev-parse HEAD
+git rev-parse origin/refactor/adaptor-single-responsibility
+\`\`\`
 
-## Latest verified state
+مسیر و وضعیت محلی را فرض نکن؛ خروجی این فرمان‌ها مرجع است. در سوابق قبلی، شاخهٔ محلی پیش از دو commit اخیر GitHub روی commit \`1924e5e\` بود. بنابراین ممکن است نسخهٔ محلی هنوز با GitHub همگام نباشد.
 
-The user applied the update to `InputSource/src/main.cpp` so that the real source connection status is passed to Adaptor instead of always passing `true`. The calls identify the sources as `Direct`, `Recorded`, and `WEBCam`.
+### محافظت از تغییرات محلی
 
-The user built and ran the current validation build successfully. All four CTest tests passed, and the user confirmed that the application and Adaptor UI run normally:
-- `FrameCoreUnitTests` — passed
-- `WebcamCaptureUnitTests` — passed
-- `RecordedFrameSourceUnitTests` — passed
-- `InputFrameAdapterUnitTests` — passed
+در یک بررسی قبلی، فایل‌های زیادی در \`InputSource\` تغییر کرده یا به شکل حذف‌شده دیده می‌شدند و \`.gitignore\` نیز تغییر داشت. این فهرست تاریخی است و وضعیت فعلی را ثابت نمی‌کند.
 
-Build command (PowerShell):
+- قبل از هر کار، \`git status --short --branch\` را اجرا کن.
+- تغییرات کاربر را حفظ کن؛ از \`git reset --hard\`، پاک‌کردن پوشه‌ها، checkout اجباری، stash یا pull بدون بررسی استفاده نکن.
+- فایل‌های build تولیدشده را دستی ویرایش نکن.
+- فقط به‌روزرسانی این فایل راهنما در GitHub مجاز بوده است؛ برای تغییرات کد، commit یا push جداگانه باید از کاربر اجازه گرفته شود.
+- فایل محلی نادیده‌گرفته‌شده‌ای با نام \`rmf\` (بدون پسوند) قبلاً ثبت شده بود؛ فایل راهنمای GitHub نام \`rmf.txt\` دارد. این دو را بدون بررسی و دستور کاربر تغییر نده.
 
-```powershell
+## 3) هدف و اصول معماری
+
+Rod-of-Moses پروژه‌ای ماژولار با C++، CMake و Qt است که برای دریافت فریم ویدیویی از ورودی‌های مختلف و آماده‌سازی آن برای پردازش بینایی ماشین توسعه می‌یابد.
+
+سه ورودی موردنظر:
+1. \`Direct\`: دریافت زندهٔ تصویر بازی/پنجره در ویندوز.
+2. \`Recorded\`: دریافت فریم از ویدیوی ضبط‌شده.
+3. \`Webcam\`: دریافت تصویر از دوربین.
+
+**TightVNC ورودی فعلی نیست؛ آن را به‌عنوان گزینهٔ چهارم برنگردان.**
+
+قواعد معماری:
+- هر ماژول باید یک مسئولیت مشخص و قرارداد ورودی/خروجی پایدار داشته باشد.
+- پیاده‌سازی یک ماژول باید قابل تعویض باشد، بدون آنکه ماژول‌های مستقل دیگر نیازمند تغییر شوند.
+- ماژول‌های ورودی فریم را تهیه می‌کنند؛ الگوریتم‌های بینایی ماشین متعلق به آن‌ها نیستند.
+- \`FrameCore\` قرارداد و ساختار مشترک فریم را تعریف می‌کند.
+- \`Adaptor\` مسئول دریافت/تبدیل فریم به قرارداد استاندارد و نمایش/ارائهٔ اطلاعات آن است؛ سپس باید قابلیت نرمال‌سازی بر پایهٔ profileهای مشخص را اضافه کنیم.
+- وابستگی Adaptor به جزئیات داخلی یک الگوریتم خاص ممنوع است. اگر اتصال به الگوریتم‌ها لازم شد، از profile یا لایهٔ connector/adapter جداگانه استفاده شود.
+- رابط GUI باید وضعیت واقعی اتصال منبع را نمایش دهد؛ مقدار اتصال را صرفاً به‌صورت ثابت \`true\` نفرست.
+
+## 4) وضعیت و کارهای انجام‌شده تا اینجا
+
+بر اساس راهنمای قبلی و وضعیت ثبت‌شده:
+- ساختار \`InputSource\` برای کنار هم قرار دادن FrameCore، سه منبع ورودی، Adaptor و برنامهٔ GUI ایجاد شده است.
+- قرارداد مشترک فریم در \`InputSource/FrameCore\` قرار دارد.
+- ماژول Adaptor به‌صورت کتابخانهٔ مستقل تعریف شده و به FrameCore وابسته است.
+- \`InputFrameAdapter\` و تست واحد آن در ماژول Adaptor وجود دارند.
+- پنجرهٔ Adaptor اطلاعات منبع و metadata فریم را نمایش می‌دهد.
+- اطلاعات تعریف‌شده برای فریم شامل نام منبع، وضعیت اتصال، عرض، ارتفاع، FPS، pixel format، color space، شمارهٔ فریم، timestamp دریافت و وجود/عدم وجود فریم است.
+- در \`InputSource/src/main.cpp\` وضعیت اتصال واقعی منابع به Adaptor فرستاده شده است؛ نام‌های مورد استفاده در سابقه \`Direct\`، \`Recorded\` و \`WEBCam\` بوده‌اند.
+- طبق آخرین گزارش ثبت‌شده، برنامهٔ اعتبارسنجی ساخته و اجرا شده و هر چهار تست زیر موفق بوده‌اند:
+  - \`FrameCoreUnitTests\`
+  - \`WebcamCaptureUnitTests\`
+  - \`RecordedFrameSourceUnitTests\`
+  - \`InputFrameAdapterUnitTests\`
+
+این موفقیت‌ها مربوط به آخرین اجرای گزارش‌شده‌اند؛ بعد از تغییر کد، تست‌ها را دوباره اجرا کن و موفقیت قبلی را به‌عنوان نتیجهٔ جدید جا نزن.
+
+## 5) ساخت، تست و اجرای برنامه
+
+دستورات زیر در سابقهٔ پروژه برای build اعتبارسنجی استفاده شده‌اند. ابتدا مطمئن شو مسیر مخزن و پوشهٔ build در سیستم فعلی وجود دارد.
+
+### ساخت
+
+\`\`\`powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
 cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
-```
+\`\`\`
 
-Test command:
+### اجرای تست‌ها
 
-```powershell
+\`\`\`powershell
 ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
-```
+\`\`\`
 
-Run the validated application:
+نتیجهٔ مورد انتظار در گزارش قبلی: چهار تست موفق و صفر تست ناموفق. اگر build directory موجود نیست یا پیکربندی آن به منبع/ابزار دیگری اشاره می‌کند، پیش از ساخت مجدد cache یا حذف پوشه، وضعیت را بررسی کن.
 
-```powershell
+### اجرای برنامهٔ GUI
+
+\`\`\`powershell
 & ".\InputSource\build-validation\Debug\InputSourceApp.exe"
-```
+\`\`\`
 
-Do not use `Lib\Windows\InputSourceApp.exe` as the validation build output; it is not the executable validated in the user's latest test.
+این مسیر، خروجی build اعتبارسنجی است. در گزارش قبلی تأکید شده بود که \`Lib\Windows\InputSourceApp.exe\` را به‌جای executable این build برای اعتبارسنجی استفاده نکن.
 
-## Preserve the local working tree
+### پیش‌نیازهای شناخته‌شده
 
-The last known local working tree had pre-existing modifications and an untracked `reports/` directory. The exact status may have changed since then. Before editing, run `git status --short --branch` and preserve every existing change. Never pull, reset, checkout, stash, or delete files as a shortcut.
+- Windows و toolchain سازگار C++/MSVC برای ورودی DirectCapture.
+- CMake و Visual Studio C++ build tools.
+- Qt 6 Widgets (و Core برای Adaptor).
+- OpenCV 4 با اجزای \`core\`، \`imgproc\`، \`highgui\` و \`videoio\` برای پروژهٔ InputSource.
+- نسخه‌ها و مسیرهای نصب واقعی را از cache و تنظیمات build همان کامپیوتر بررسی کن؛ از ایجاد cache تازه یا تغییر تنظیمات وابستگی‌ها بدون نیاز خودداری کن.
 
-Previously reported modified paths included:
-- `.gitignore`
-- `InputSource/DirectCapture/main.cpp`
-- `InputSource/FrameCore/include/FrameSource.h`
-- `InputSource/RecordedCapture/app/RecordedPlayerWindow.cpp`
-- `InputSource/RecordedCapture/app/RecordedPlayerWindow.h`
-- `InputSource/RecordedCapture/app/main.cpp`
-- `InputSource/RecordedCapture/include/RecordedFrameSource.h`
-- `InputSource/RecordedCapture/tests/RecordedFrameSourceTests.cpp`
-- `InputSource/WebcamCapture/app/WebcamFrameIntegrationTest.cpp`
-- `InputSource/WebcamCapture/app/main.cpp`
-- `InputSource/WebcamCapture/main.cpp`
-- `InputSource/cmake/DeployWindows.cmake`
+در ساختار فعلی فایل \`InputSource/CMakeLists.txt\` وجود دارد، نه \`CMakeLists.txt\` در ریشهٔ مخزن؛ بنابراین برنامهٔ اصلی از پوشهٔ \`InputSource\` پیکربندی می‌شود.
 
-This is a historical list, not a claim about the current status. Recheck Git before any local operation.
+## 6) وظایف پوشه‌ها و فایل‌های مهم
 
-## Folder and important-file responsibilities
+### \`Adaptor/\` — تمرکز فعلی توسعه
 
-### `Adaptor/`
-Independent Adaptor library module.
-- `CMakeLists.txt`: defines the Adaptor C++/Qt build target.
-- `include/Adaptor/AdaptorWindow.h`: public window/interface declaration, including input-frame metadata.
-- `src/AdaptorWindow.cpp`: Adaptor window and metadata display logic.
-- The metadata contract includes source name, connection status, width, height, FPS, pixel format, color space, frame number, capture timestamp, and whether a frame is available.
+- \`CMakeLists.txt\`: ساخت کتابخانهٔ static به نام Adaptor و executable تست آن؛ اتصال به Qt6 و FrameCore.
+- \`README.md\`: توضیح ماژول Adaptor.
+- \`include/Adaptor/AdaptorWindow.h\`: اعلان عمومی پنجرهٔ Adaptor و رابط نمایش metadata.
+- \`include/Adaptor/InputFrameAdapter.h\`: قرارداد/رابط adapter برای پذیرش یا تبدیل فریم ورودی به قالب مورد استفادهٔ Adaptor.
+- \`include/Adaptor/InputFrameInfo.h\`: ساختار metadata توصیفی فریم.
+- \`src/AdaptorWindow.cpp\`: پیاده‌سازی رابط کاربری و نمایش اطلاعات فریم.
+- \`src/InputFrameAdapter.cpp\`: پیاده‌سازی منطق adapter میان فریم ورودی و قرارداد موردنیاز Adaptor.
+- \`tests/InputFrameAdapterTests.cpp\`: تست‌های واحد برای adapter؛ تست‌های مربوط به قرارداد و حالت‌های مرزی را اینجا تکمیل کن.
 
-### `InputSource/`
-CMake project that assembles the shared frame contract, input sources, Adaptor, and main GUI.
-- `CMakeLists.txt`: top-level CMake orchestration; adds FrameCore, WebcamCapture, RecordedCapture, Windows-only DirectCapture, Adaptor, and InputSourceApp.
-- `src/main.cpp`: main input-source GUI/application entry point; passes each source's connection state into the frame adapter.
-- `FrameCore/`: shared frame types and contracts.
-- `DirectCapture/`: Windows Graphics Capture-based live game/window capture.
-- `RecordedCapture/`: recorded-video input/playback source and UI.
-- `WebcamCapture/`: webcam input using OpenCV.
-- `cmake/DeployWindows.cmake`: optional Windows deployment/package script. Deployment is controlled by `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT`, which defaults to OFF.
-- `build-validation/`: generated local Visual Studio build files, test binaries, and validated Debug executable. Do not manually edit generated files.
+### \`InputSource/\` — پروژهٔ اجرایی یکپارچه
 
-### `GUI/CppThreeOptions/`
-Legacy/standalone three-option GUI CMake area. Do not assume it is the primary application entry point; inspect its current role before changing it.
+- \`CMakeLists.txt\`: پروژهٔ CMake اصلی برای ترکیب FrameCore، WebcamCapture، RecordedCapture، DirectCapture در ویندوز، Adaptor و برنامهٔ GUI.
+- \`src/main.cpp\`: نقطهٔ ورود برنامه؛ اتصال رابط اصلی به منابع ورودی و Adaptor.
+- \`FrameCore/\`: قرارداد فریم مشترک.
+- \`DirectCapture/\`: منبع تصویر زنده در ویندوز.
+- \`RecordedCapture/\`: منبع ویدیوی ضبط‌شده و رابط کاربری آن.
+- \`WebcamCapture/\`: دریافت تصویر از وبکم.
+- \`cmake/DeployWindows.cmake\`: مراحل اختیاری آماده‌سازی/کپی فایل‌های لازم برای اجرای ویندوزی.
+- \`build-validation/\`: خروجی build محلی؛ فایل‌های تولیدشده هستند و نباید دستی ویرایش شوند.
 
-### `IO-control/`
-Existing directory containing older or separate input-control code. Its presence does not mean it is part of the current InputSource build. Do not remove or refactor it unless explicitly requested and dependencies have been checked.
+### \`InputSource/FrameCore/\`
 
-## Next development focus
+- \`CMakeLists.txt\`: تعریف هدف build کتابخانهٔ FrameCore و تست‌ها.
+- \`README.md\`: توضیح قرارداد و مسئولیت FrameCore.
+- \`include/FrameSource.h\`: رابط مشترک منبع تولیدکنندهٔ فریم.
+- \`include/StandardFrame.h\`: ساختار استاندارد فریم و داده‌های همراه آن.
+- \`include/FramePipeline.h\`: اعلان مسیر پردازش/عبور فریم بین اجزا.
+- \`include/FrameManager.h\`: اعلان مدیریت منبع و فریم.
+- \`src/FramePipeline.cpp\`: پیاده‌سازی pipeline.
+- \`src/FrameManager.cpp\`: پیاده‌سازی مدیریت فریم/منبع.
+- \`tests/FrameCoreTests.cpp\`: تست‌های قرارداد و رفتارهای پایهٔ FrameCore.
 
-Continue in:
-`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active\Adaptor`
+### \`InputSource/DirectCapture/\`
 
-The incoming-frame metadata display and source connection status are working. The next milestone is to design Adaptor's frame-normalization profile contract, then implement normalization in focused steps. First inspect the actual current Adaptor files and agree on the profile fields before changing code. Keep Adaptor independent of the three capture modules and of any specific vision algorithm.
+- \`CMakeLists.txt\`: تعریف هدف DirectCapture و وابستگی‌های ویندوزی.
+- \`include/DirectFrameSource.h\`: رابط منبع فریم مستقیم.
+- \`src/DirectFrameSource.cpp\`: پیاده‌سازی دریافت فریم.
+- \`main.cpp\`: نقطهٔ ورود برنامه/ابزار مستقل DirectCapture، در صورت ساخت آن هدف.
+- \`Portable/README.txt\`: راهنمای استفاده/بسته‌بندی portable.
+- این ماژول فقط مسئول capture است؛ نرمال‌سازی مختص الگوریتم را به آن اضافه نکن.
 
-At session start:
-1. Confirm repository path and branch.
-2. Run `git status --short --branch`; preserve all pre-existing changes.
-3. Inspect the current Adaptor header, implementation, and CMake file before editing.
-4. Make one focused change at a time; build and run the four tests after relevant changes.
-5. Report exact files changed. Do not publish other source changes without explicit user approval.
+### \`InputSource/RecordedCapture/\`
+
+- \`CMakeLists.txt\`: تعریف هدف RecordedCapture و تست‌ها.
+- \`include/RecordedFrameSource.h\`: رابط عمومی منبع ویدیوی ضبط‌شده.
+- \`src/RecordedFrameSource.cpp\`: منطق خواندن/ارائهٔ فریم از ویدیو.
+- \`app/RecordedPlayerWindow.h\`: اعلان پنجرهٔ پخش/انتخاب فایل.
+- \`app/RecordedPlayerWindow.cpp\`: پیاده‌سازی رابط پخش ویدیو.
+- \`app/main.cpp\`: نقطهٔ ورود برنامهٔ مستقل Recorded.
+- \`tests/RecordedFrameSourceTests.cpp\`: تست‌های منبع Recorded.
+
+### \`InputSource/WebcamCapture/\`
+
+- \`CMakeLists.txt\`: تعریف کتابخانهٔ WebcamCapture و تست‌ها با OpenCV.
+- \`include/WebcamCapture.h\`: رابط capture وبکم.
+- \`include/WebcamFrameSource.h\`: رابط ارائهٔ فریم به قرارداد مشترک.
+- \`include/WindowsCameraDeviceProvider.h\`: اعلان فراهم‌کننده/فهرست دستگاه‌های دوربین ویندوز.
+- \`src/WebcamCapture.cpp\`: پیاده‌سازی capture دوربین.
+- \`src/WebcamFrameSource.cpp\`: اتصال فریم وبکم به قرارداد FrameCore.
+- \`src/WindowsCameraDeviceProvider.cpp\`: پیاده‌سازی کشف دستگاه‌های دوربین.
+- \`main.cpp\` و \`app/main.cpp\`: نقاط ورود ابزارهای مستقل مربوط به وبکم.
+- \`app/WebcamFrameIntegrationTest.cpp\`: ابزار/تست یکپارچه‌سازی فریم وبکم.
+- \`tests/WebcamCaptureTests.cpp\`: تست‌های واحد وبکم.
+
+### پوشه‌های قدیمی/جدا از build فعلی
+
+- \`IO-control/FrameCore/\`: نسخهٔ جداگانه/قدیمی‌تر از قرارداد فریم، pipeline، manager و تست‌ها. وجود آن به معنی استفادهٔ آن در build اصلی فعلی نیست؛ نسخهٔ فعال در CMake فعلی \`InputSource/FrameCore\` است.
+- \`IO-control/Recorded/\`: پیاده‌سازی/برنامهٔ Recorded مستقل قدیمی‌تر؛ با \`InputSource/RecordedCapture\` اشتباه نشود.
+- \`IO-control/WoWDirectCapture/\`: نسخهٔ مستقل قدیمی‌تر DirectCapture؛ نسخهٔ متصل به برنامهٔ فعلی در \`InputSource/DirectCapture\` است.
+- \`IO-control/webcam/\`: نسخهٔ مستقل قدیمی‌تر وبکم؛ نسخهٔ متصل به برنامهٔ فعلی در \`InputSource/WebcamCapture\` است.
+- این پوشه‌ها را صرفاً برای یکسان‌سازی نام یا حذف کد تکراری تغییر نده. ابتدا dependencyها، وضعیت Git و هدف کاربر را بررسی کن.
+
+### \`GUI/CppThreeOptions/\`
+
+- \`CMakeLists.txt\`: تعریف build برای GUI سه‌گزینه‌ای.
+- \`main.cpp\`: نقطهٔ ورود GUI مستقل.
+- این مسیر میراثی/مستقل است و نباید بدون بررسی جایگزین \`InputSource/src/main.cpp\` فرض شود.
+
+### فایل راهنمای \`rmf.txt\`
+
+این سند زمینهٔ پروژه، وضعیت Git، روش build/test/run و نقشهٔ مسئولیت‌ها را نگه می‌دارد. بعد از تغییر مهم معماری، build یا تست، آن را به‌روزرسانی کن؛ SHA آخرین commit را فقط پس از تأیید واقعی تغییر بده.
+
+## 7) کارهای آینده (به‌ترتیب پیشنهادی)
+
+### اولویت 1 — تعریف قرارداد profile در Adaptor
+- پیش از کدنویسی، فیلدهای profile را مشخص کن: اندازهٔ خروجی، نسبت تصویر، سیاست حفظ/برش/letterbox، FPS هدف، pixel format، color space، نوع/عمق پیکسل و سیاست timestamp.
+- روشن کن هر فیلد «ورودی مورد انتظار»، «خروجی استاندارد» یا «اطلاعات صرفاً نمایشی» است.
+- رفتار برای مقدار نامعتبر، نبود فریم، افت فریم و عدم پشتیبانی فرمت را تعریف کن.
+
+### اولویت 2 — پیاده‌سازی نرمال‌سازی مستقل
+- تبدیل فریم را از UI جدا نگه دار.
+- اجرای profile را بدون وابستگی به Direct/Recorded/Webcam پیاده‌سازی کن.
+- از کپی‌های غیرضروری فریم و تبدیل‌های تکراری اجتناب کن.
+- وضعیت خطا و metadata خروجی را در قرارداد روشن کن.
+
+### اولویت 3 — تست‌های واحد و یکپارچه‌سازی
+- تست نسبت تصویر، resize، letterbox/crop، FPS، فرمت رنگ، timestamp و فریم خالی/نامعتبر.
+- تست کنید که هر سه منبع از یک قرارداد مشترک عبور کنند.
+- پس از هر تغییر، build و چهار تست CTest را اجرا کن.
+- تست سخت‌افزاری وبکم و DirectCapture را از تست‌های واحد مستقل نگه دار.
+
+### اولویت 4 — GUI و قابلیت مشاهده
+- نمایش profile فعال و metadata ورودی/خروجی.
+- نمایش وضعیت اتصال و خطاها بر اساس دادهٔ واقعی.
+- از اضافه‌کردن منطق تبدیل تصویر به کلاس پنجره خودداری کن.
+
+### اولویت 5 — اتصال به بینایی ماشین
+- پروژه‌های الگوریتمی را جداگانه ارزیابی کن.
+- برای هر الگوریتم profile مشخص تعریف کن.
+- در صورت تفاوت قراردادها، connector/adapter جداگانه بساز؛ Adaptor را به API داخلی یک الگوریتم وابسته نکن.
+
+### اولویت 6 — مستندسازی و بسته‌بندی
+- مستندات build و نیازمندی‌های هر ورودی را به‌روز نگه دار.
+- روش deploy را جدا از build اعتبارسنجی نگه دار.
+- پس از تأیید کاربر، تغییرات هر مرحله را در commitهای کوچک و معنادار ثبت کن.
+
+## 8) روال شروع هر نشست
+
+1. این فایل را بخوان.
+2. مسیر محلی، branch و HEAD را بررسی کن.
+3. \`git status --short --branch\` را بخوان و تغییرات محلی را حفظ کن.
+4. فایل‌های واقعی Adaptor را قبل از هر تغییر بازبینی کن.
+5. فقط یک تغییر متمرکز انجام بده؛ فایل کامل اصلاح‌شده را در صورت درخواست کاربر ارائه کن.
+6. build و تست را اجرا کن و نتیجهٔ واقعی را گزارش بده.
+7. فایل‌های تغییرکرده و هر commit ایجادشده را دقیق اعلام کن.
+8. بدون اجازهٔ روشن، تغییرات کد را stage، commit یا push نکن.
+
+## 9) نکتهٔ مهم دربارهٔ صحت اطلاعات
+
+این راهنما ترکیبی از وضعیت ثبت‌شدهٔ توسعه و ساختار شاخهٔ GitHub است. مسیر محلی، build directory، تغییرات working tree و نتیجهٔ تست‌ها ممکن است از زمان آخرین بررسی عوض شده باشند. در صورت تعارض، وضعیت واقعی سیستم و خروجی فرمان‌ها بر این سند اولویت دارد.
