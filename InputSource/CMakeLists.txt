@@ -90,23 +90,30 @@ if(WIN32)
             NOMINMAX
     )
 
-    # Deploy a self-contained Windows package after a successful build.
-    get_filename_component(INPUTSOURCE_DEPLOY_DIR
-        "${CMAKE_CURRENT_SOURCE_DIR}/../Lib/Windows"
-        ABSOLUTE
+    # Deployment is opt-in to protect the existing Lib/Windows package.
+    option(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT
+        "Deploy InputSourceApp to InputSource/build-package after building"
+        OFF
     )
 
-    set(INPUTSOURCE_QT_PLUGIN
-        "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/Qt6/plugins/platforms/qwindows.dll"
-    )
+    if(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT)
+        get_filename_component(INPUTSOURCE_DEPLOY_DIR
+            "${CMAKE_CURRENT_SOURCE_DIR}/build-package"
+            ABSOLUTE
+        )
 
-    add_custom_command(TARGET InputSourceApp POST_BUILD
-        COMMAND "${CMAKE_COMMAND}"
-            "-DAPP_DIR=$<TARGET_FILE_DIR:InputSourceApp>"
-            "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}"
-            "-DQT_PLUGIN_SOURCE=${INPUTSOURCE_QT_PLUGIN}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
-        VERBATIM
-        COMMENT "Deploying InputSourceApp to Lib/Windows"
-    )
+        set(INPUTSOURCE_QT_PLUGIN
+            "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/Qt6/plugins/platforms/qwindows.dll"
+        )
+
+        add_custom_command(TARGET InputSourceApp POST_BUILD
+            COMMAND "${CMAKE_COMMAND}"
+                "-DAPP_DIR=$<TARGET_FILE_DIR:InputSourceApp>"
+                "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}"
+                "-DQT_PLUGIN_SOURCE=${INPUTSOURCE_QT_PLUGIN}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
+            VERBATIM
+            COMMENT "Deploying InputSourceApp to InputSource/build-package"
+        )
+    endif()
 endif()

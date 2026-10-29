@@ -10,7 +10,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 
 if(NOT TARGET FrameCore)
     message(FATAL_ERROR
-        "Adaptor requires the FrameCore target. Add IO-control/webcam (which defines FrameCore) before Adaptor.")
+        "Adaptor requires the FrameCore target. Add InputSource/FrameCore before Adaptor.")
 endif()
 
 add_library(Adaptor STATIC

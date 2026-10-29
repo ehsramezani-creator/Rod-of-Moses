@@ -35,6 +35,7 @@
 #include "WebcamFrameSource.h"
 #include "RecordedFrameSource.h"
 #include "FrameManager.h"
+#include "Adaptor/InputFrameAdapter.h"
 #include "Adaptor/AdaptorWindow.h"
 
 #ifdef _WIN32
@@ -291,6 +292,10 @@ public:
         {
             if (!adaptorWindow_)
                 adaptorWindow_ = new adaptor::AdaptorWindow(this);
+            if (inputFrameAdapter_.hasFrame())
+                adaptorWindow_->setInputFrameInfo(inputFrameAdapter_.latestInfo());
+            else
+                adaptorWindow_->clearInputFrameInfo();
             adaptorWindow_->show();
             adaptorWindow_->raise();
             adaptorWindow_->activateWindow();
@@ -426,6 +431,7 @@ private:
     QPushButton* stopButton_ = nullptr;
     QPushButton* adaptorButton_ = nullptr;
     adaptor::AdaptorWindow* adaptorWindow_ = nullptr;
+    adaptor::InputFrameAdapter inputFrameAdapter_;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
     QPushButton* applyRangeButton_ = nullptr;
@@ -1041,6 +1047,13 @@ private:
         const cv::Mat& image = standardFrame.image;
         if (image.empty())
             return;
+
+        if (inputFrameAdapter_.submitFrame(standardFrame, sourceLabel, true)
+            && adaptorWindow_)
+        {
+            adaptorWindow_->setInputFrameInfo(inputFrameAdapter_.latestInfo());
+        }
+
         QImage frameImage(image.data, image.cols, image.rows,
             static_cast<qsizetype>(image.step), QImage::Format_BGR888);
         previewLabel_->setPixmap(QPixmap::fromImage(frameImage.copy()).scaled(
@@ -1052,6 +1065,13 @@ private:
         }
     }
 
+    void clearAdaptorFrameInfo()
+    {
+        inputFrameAdapter_.clear();
+        if (adaptorWindow_)
+            adaptorWindow_->clearInputFrameInfo();
+    }
+
     void stopCamera()
     {
         if (webcamSource_)
@@ -1059,6 +1079,8 @@ private:
             webcamSource_->close();
             webcamSource_.reset();
         }
+        if (!recordedSource_ && !directSourceActive())
+            clearAdaptorFrameInfo();
         if (frameTimer_ && !recordedSource_ && !directSourceActive())
             frameTimer_->stop();
         const bool selected = webcamOption_ && webcamOption_->isChecked();
@@ -1087,6 +1109,8 @@ private:
             recordedSource_->close();
             recordedSource_.reset();
         }
+        if (!webcamSource_ && !directSourceActive())
+            clearAdaptorFrameInfo();
         if (frameTimer_ && !webcamSource_ && !directSourceActive())
             frameTimer_->stop();
         activeRangeSpinBox_ = nullptr;
@@ -1141,6 +1165,8 @@ private:
             directSource_.reset();
         }
 #endif
+        if (!webcamSource_ && !recordedSource_)
+            clearAdaptorFrameInfo();
         if (frameTimer_ && !webcamSource_ && !recordedSource_)
             frameTimer_->stop();
         const bool selected = directOption_ && directOption_->isChecked();

@@ -16,7 +16,7 @@ include(CTest)
 
 # Shared frame-processing and input modules.
 add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/webcam"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../InputSource/WebcamCapture"
     "${CMAKE_CURRENT_BINARY_DIR}/webcam"
 )
 
@@ -27,14 +27,14 @@ add_subdirectory(
 )
 
 add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/Recorded"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../InputSource/RecordedCapture"
     "${CMAKE_CURRENT_BINARY_DIR}/recorded"
 )
 
 # Windows Graphics Capture is Windows-only. Keep the GUI buildable on Linux.
 if(WIN32)
     add_subdirectory(
-        "${CMAKE_CURRENT_SOURCE_DIR}/../../IO-control/WoWDirectCapture"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../InputSource/DirectCapture"
         "${CMAKE_CURRENT_BINARY_DIR}/directcapture"
     )
 endif()

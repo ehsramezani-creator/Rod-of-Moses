@@ -5,12 +5,19 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 namespace framecore
 {
 
-// Contract passed downstream to FramePipeline and computer-vision consumers:
-// CV_8UC3, BGR, configured dimensions, with capture metadata.
+// Standardized frame contract:
+// - CV_8UC3 image in BGR order
+// - configured dimensions
+// - capture and standardization timestamps
+// - source identity and sequence number
+//
+// Copying a StandardFrame creates an independent pixel buffer.
+// Moving a StandardFrame transfers its image storage.
 struct StandardFrame
 {
     cv::Mat image;
@@ -18,6 +25,36 @@ struct StandardFrame
     std::chrono::steady_clock::time_point standardizedAt{};
     std::string sourceName;
     std::uint64_t sequence = 0;
+
+    StandardFrame() = default;
+
+    StandardFrame(const StandardFrame& other)
+        : image(other.image.clone()),
+          capturedAt(other.capturedAt),
+          standardizedAt(other.standardizedAt),
+          sourceName(other.sourceName),
+          sequence(other.sequence)
+    {
+    }
+
+    StandardFrame& operator=(const StandardFrame& other)
+    {
+        if (this != &other)
+        {
+            cv::Mat independentImage = other.image.clone();
+
+            image = std::move(independentImage);
+            capturedAt = other.capturedAt;
+            standardizedAt = other.standardizedAt;
+            sourceName = other.sourceName;
+            sequence = other.sequence;
+        }
+
+        return *this;
+    }
+
+    StandardFrame(StandardFrame&&) noexcept = default;
+    StandardFrame& operator=(StandardFrame&&) noexcept = default;
 
     bool isValid() const noexcept
     {
