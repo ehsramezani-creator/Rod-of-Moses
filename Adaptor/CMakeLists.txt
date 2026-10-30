@@ -19,6 +19,7 @@ add_library(Adaptor STATIC
     src/AlgorithmInputSpec.cpp
     src/ProfileValidator.cpp
     src/FrameNormalizer.cpp
+    src/TemporalController.cpp
     src/AdaptorWindow.cpp
 )
 
@@ -131,5 +132,25 @@ if(BUILD_TESTING)
     add_test(
         NAME FrameNormalizerUnitTests
         COMMAND FrameNormalizerTests
+    )
+
+    # TemporalController is deterministic and independent of Qt/capture sources.
+    add_executable(TemporalControllerTests
+        tests/TemporalControllerTests.cpp
+        src/TemporalController.cpp
+        src/ProcessingProfile.cpp
+    )
+
+    target_include_directories(TemporalControllerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_link_libraries(TemporalControllerTests PRIVATE FrameCore)
+    target_compile_features(TemporalControllerTests PRIVATE cxx_std_20)
+
+    add_test(
+        NAME TemporalControllerUnitTests
+        COMMAND TemporalControllerTests
     )
 endif()
