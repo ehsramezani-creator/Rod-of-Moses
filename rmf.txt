@@ -2,19 +2,19 @@
 
 This file is the starting point for future development sessions. Read it first, then verify the actual Git state and source tree before changing code. The current development focus is the `Adaptor` module and its integration with `InputSource`.
 
-## 1. Repository, working directory, and latest commit
+## 1. Repository, working directory, and source baseline
 
 - **GitHub repository:** https://github.com/ehsramezani-creator/Rod-of-Moses
 - **Local working directory:** `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
 - **Active branch:** `refactor/adaptor-single-responsibility`
-- **Latest verified commit at the time this file was prepared:**
+- **Verified source baseline before the Windows deployment work documented below:**
   - **Full SHA:** `30f40483fe0c6d27461f072419f4ab3f4dd58f64`
   - **Short SHA:** `30f4048`
   - **Message:** `Remove legacy IO-control modules and update Adaptor`
   - **Commit date (UTC):** `2026-10-29 22:08:45 UTC`
   - **Commit URL:** https://github.com/ehsramezani-creator/Rod-of-Moses/commit/30f40483fe0c6d27461f072419f4ab3f4dd58f64
 - The commit removed the old, duplicated `IO-control/` tree, added the local `/rmf` ignore rule, and updated the Adaptor frame-copy implementation.
-- **Important:** This SHA describes the repository state before any subsequent edit to this handoff file. After this file is committed, update the “latest commit” section to the new SHA and message.
+- This is the source baseline for the deployment work recorded in this handoff. The handoff update and the local deployment implementation changes are recorded in subsequent commits.
 
 Start PowerShell with:
 
@@ -62,6 +62,10 @@ Verified from the current branch's source tree and recent commit history:
 - The main `InputSource/src/main.cpp` integrates the source-selection/preview UI with the Adaptor and submits incoming frame metadata.
 - Unit-test targets are declared for FrameCore, WebcamCapture, RecordedCapture, and InputFrameAdapter.
 - The duplicated legacy `IO-control/` tree was removed in commit `30f4048`; the active equivalents are under `InputSource/`.
+- Windows standalone deployment for InputSource has been implemented and validated for both Debug and Release configurations. The packages were launched independently and the user confirmed that all application functionality tests passed.
+- `InputSource/cmake/DeployWindows.cmake` performs package creation, selects the configuration-specific Qt platform plugin, copies the executable and resolved non-system runtime DLLs, excludes Windows system/API-set DLLs, generates `qt.conf`, and reports unresolved dependency-scan entries.
+- `InputSource/DEPLOYMENT.md` documents the validated Windows environment, configure/build/package/run commands, package layout, deployment behavior, and test results.
+- Deployment validation used Windows 11, Visual Studio 2026/MSVC 14.51, CMake 4.3.1, Qt 6 through vcpkg, OpenCV 4.12.0, and the `x64-windows` triplet.
 - The local root-level file named `rmf` (without an extension) is ignored by `.gitignore`. The tracked handoff file is `rmf.txt`.
 
 **Test status:** Earlier development notes reported that these four CTest targets passed at that time: `FrameCoreUnitTests`, `WebcamCaptureUnitTests`, `RecordedFrameSourceUnitTests`, and `InputFrameAdapterUnitTests`. This is historical information, not a claim that the current commit has just been built or tested. Run the commands below after relevant changes.
@@ -120,7 +124,42 @@ This is the expected executable path for the validation build. Do not substitute
 
 ### Optional Windows deployment
 
-`InputSource/cmake/DeployWindows.cmake` is used only when the CMake option `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT` is enabled. Deployment is opt-in and targets `InputSource/build-package`; leave it disabled unless packaging is the current task.
+Windows standalone deployment is implemented and validated. It remains opt-in through `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT`.
+
+Configure with deployment enabled (from the repository root):
+
+```powershell
+cmake -S ".\\InputSource" -B ".\\InputSource\\build-validation" -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+```
+
+Build and package Debug:
+
+```powershell
+cmake --build ".\\InputSource\\build-validation" --config Debug --parallel 4
+```
+
+Build and package Release:
+
+```powershell
+cmake --build ".\\InputSource\\build-validation" --config Release --parallel 4
+```
+
+Package output directories:
+
+- `InputSource/build-package/Debug/`
+- `InputSource/build-package/Release/`
+
+Run each standalone package from its own directory:
+
+```powershell
+$package = (Resolve-Path ".\\InputSource\\build-package\\Debug").Path
+Set-Location $package
+.\\InputSourceApp.exe
+```
+
+Use `Release` instead of `Debug` to launch the Release package. The Debug package uses `platforms/qwindowsd.dll`; Release uses `platforms/qwindows.dll`. Each package includes `qt.conf` so Qt loads its platform plugin from the package directory.
+
+See `InputSource/DEPLOYMENT.md` for the complete deployment guide and validation record.
 
 ## 5. Directory and file responsibility map
 
@@ -151,7 +190,8 @@ This is the expected executable path for the validation build. Do not substitute
 - **`DirectCapture/`** — live Windows window/game capture.
 - **`RecordedCapture/`** — video-file source and standalone playback/test UI.
 - **`WebcamCapture/`** — camera capture and camera-device discovery.
-- **`cmake/DeployWindows.cmake`** — optional Windows deployment file-copy/plugin setup.
+- **`cmake/DeployWindows.cmake`** — Windows standalone package generation, runtime dependency handling, Qt platform plugin deployment, and `qt.conf` generation.
+- **`DEPLOYMENT.md`** — Windows standalone deployment guide and Debug/Release validation results.
 - **`build-validation/`** — local generated build tree when present; do not manually edit generated files or commit the build output.
 
 ### `InputSource/FrameCore/`
@@ -248,9 +288,11 @@ Specify the profile fields and semantics before implementation:
 
 ### Priority 6 — Packaging and documentation
 
-- Keep build/test/run instructions current.
-- Verify deployment separately from source build validation.
-- Update this handoff after meaningful architecture, build, or test changes.
+- Windows standalone deployment for Debug and Release is implemented and has passed independent launch and application functionality checks.
+- Keep `InputSource/DEPLOYMENT.md` and this handoff synchronized with future deployment changes.
+- Verify deployment on a clean Windows machine without the development environment installed.
+- Investigate optional runtime dependencies only if a clean-machine test identifies missing components; the deployment script reports unresolved dependency-scan entries.
+- Keep Debug and Release packages separate.
 - Use small, descriptive commits and push only when requested.
 
 ## 7. Working procedure for future sessions
