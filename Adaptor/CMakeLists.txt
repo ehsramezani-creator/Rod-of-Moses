@@ -18,6 +18,7 @@ add_library(Adaptor STATIC
     src/ProcessingProfile.cpp
     src/AlgorithmInputSpec.cpp
     src/ProfileValidator.cpp
+    src/FrameNormalizer.cpp
     src/AdaptorWindow.cpp
 )
 
@@ -109,5 +110,26 @@ if(BUILD_TESTING)
     add_test(
         NAME ProfileValidatorUnitTests
         COMMAND ProfileValidatorTests
+    )
+
+    # FrameNormalizer uses FrameCore's public OpenCV dependency but does not
+    # require Qt or any capture-source implementation.
+    add_executable(FrameNormalizerTests
+        tests/FrameNormalizerTests.cpp
+        src/FrameNormalizer.cpp
+        src/ProcessingProfile.cpp
+    )
+
+    target_include_directories(FrameNormalizerTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_link_libraries(FrameNormalizerTests PRIVATE FrameCore)
+    target_compile_features(FrameNormalizerTests PRIVATE cxx_std_20)
+
+    add_test(
+        NAME FrameNormalizerUnitTests
+        COMMAND FrameNormalizerTests
     )
 endif()
