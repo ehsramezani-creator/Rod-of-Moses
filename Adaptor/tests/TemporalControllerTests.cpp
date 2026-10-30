@@ -87,8 +87,12 @@ void testLatestReplacesPendingAndLimitsDeliveryRate()
     expect(controller.tryGetNext(output, start + 100ms),
            "latest frame is delivered at target interval");
     expect(output.sequence == 3, "older pending frame was replaced by latest");
-    expect(controller.stats().replacedPending == 1,
+    const auto stats = controller.stats();
+    expect(stats.replacedPending == 1,
            "replacement of a pending frame is counted");
+    expect(stats.targetFps == 10.0, "configured target FPS is reported");
+    expect(stats.measuredInputFps == 50.0, "input FPS is measured from capture timestamps");
+    expect(stats.actualOutputFps == 10.0, "actual output FPS is measured from delivery timestamps");
 }
 
 void testFixedIntervalUsesScheduleAndSkipsMissedSlots()
@@ -179,7 +183,7 @@ void testResetClearsPendingButRetainsCounters()
 
     adaptor::NormalizedFrame output;
     expect(!controller.tryGetNext(output), "reset clears pending frame");
-    expect(!controller.stats().connected, "reset marks stream disconnected");
+    expect(!controller.stats().streamActive, "reset clears active stream state");
     expect(controller.stats().accepted == 1, "reset retains cumulative counters");
 }
 
