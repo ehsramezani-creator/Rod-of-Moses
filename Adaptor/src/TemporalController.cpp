@@ -170,12 +170,11 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
         && intervalClock > Clock::duration::zero()
         && nextFixedIntervalAt_)
     {
-        // Skip missed slots rather than emitting a burst of stale frames.
-        do
-        {
-            *nextFixedIntervalAt_ += intervalClock;
-        }
-        while (*nextFixedIntervalAt_ <= now);
+        // Skip missed slots in constant time rather than emitting a burst of
+        // stale frames or iterating once for every missed interval.
+        const auto elapsed = now - *nextFixedIntervalAt_;
+        const auto skippedIntervals = elapsed / intervalClock + 1;
+        *nextFixedIntervalAt_ += intervalClock * skippedIntervals;
     }
 
     return true;
