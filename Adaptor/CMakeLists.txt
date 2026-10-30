@@ -16,6 +16,7 @@ endif()
 add_library(Adaptor STATIC
     src/InputFrameAdapter.cpp
     src/ProcessingProfile.cpp
+    src/AlgorithmInputSpec.cpp
     src/AdaptorWindow.cpp
 )
 
@@ -67,5 +68,24 @@ if(BUILD_TESTING)
     add_test(
         NAME ProcessingProfileUnitTests
         COMMAND ProcessingProfileTests
+    )
+
+    # Compile AlgorithmInputSpec directly so its contract tests remain
+    # independent of Qt, FrameCore, and capture implementations.
+    add_executable(AlgorithmInputSpecTests
+        tests/AlgorithmInputSpecTests.cpp
+        src/AlgorithmInputSpec.cpp
+    )
+
+    target_include_directories(AlgorithmInputSpecTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_compile_features(AlgorithmInputSpecTests PRIVATE cxx_std_20)
+
+    add_test(
+        NAME AlgorithmInputSpecUnitTests
+        COMMAND AlgorithmInputSpecTests
     )
 endif()
