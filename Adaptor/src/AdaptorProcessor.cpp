@@ -130,7 +130,7 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         profile_, algorithmSpec_, makeSourceInfo(inputAdapter_.latestInfo()));
     if (!validation.isCompatible())
     {
-        temporalController_.reset();
+        temporalController_->reset();
         AdaptorProcessorResult result;
         result.errors = validation.errors;
         return result;
@@ -140,7 +140,7 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         *inputAdapter_.latestFrame(), profile_);
     if (!normalized.succeeded())
     {
-        temporalController_.reset();
+        temporalController_->reset();
         AdaptorProcessorResult result;
         appendErrors(result.errors, normalized.errors, "Normalization failed: ");
         return result;
@@ -148,7 +148,7 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
 
     if (!temporalController_->submit(normalized.frame))
     {
-        temporalController_.reset();
+        temporalController_->reset();
         return failure("TemporalController rejected the normalized frame.");
     }
 
@@ -167,7 +167,7 @@ void AdaptorProcessor::disconnectSource()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     inputAdapter_.clear();
-    temporalController_.reset();
+    temporalController_->reset();
 }
 
 bool AdaptorProcessor::hasInputFrame() const
