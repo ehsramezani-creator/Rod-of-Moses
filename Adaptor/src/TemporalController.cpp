@@ -123,7 +123,7 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
 {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    if (!pending_)
+    if (!pending_ || pending_->capturedAt > now)
         return false;
 
     const auto interval = frameInterval();
