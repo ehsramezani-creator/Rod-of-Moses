@@ -117,8 +117,15 @@ void testFixedIntervalUsesScheduleAndSkipsMissedSlots()
     expect(output.sequence == 3, "latest frame is selected at scheduled poll");
     expect(!controller.tryGetNext(output, start + 351ms),
            "missed slots do not cause a burst of duplicate deliveries");
+
+    expect(controller.submit(makeFrame(4, start + 360ms)),
+           "a fresh frame is accepted for the next schedule slot");
+    expect(!controller.tryGetNext(output, start + 399ms),
+           "next fixed interval is not delivered before its boundary");
     expect(controller.tryGetNext(output, start + 400ms),
            "next fixed schedule boundary is honored");
+    expect(output.sequence == 4,
+           "fresh frame is delivered at the next fixed schedule boundary");
 }
 
 void testZeroTargetFpsDisablesRateLimit()
