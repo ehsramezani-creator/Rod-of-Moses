@@ -20,7 +20,7 @@ AdaptorProcessorResult failure(std::string message)
 } // namespace
 
 AdaptorProcessor::AdaptorProcessor()
-    : temporalController_(profile_)
+    : temporalController_(std::make_unique<TemporalController>(profile_))
 {
 }
 
@@ -65,7 +65,7 @@ AdaptorProcessorResult AdaptorProcessor::configure(
 
     // Build a complete replacement off to the side. The active configuration
     // and pending stream remain untouched unless every step succeeds.
-    TemporalController replacementController(profile);
+    auto replacementController = std::make_unique<TemporalController>(profile);
 
     if (inputAdapter_.hasFrame())
     {
@@ -85,7 +85,7 @@ AdaptorProcessorResult AdaptorProcessor::configure(
             return result;
         }
 
-        if (!replacementController.submit(normalized.frame))
+        if (!replacementController->submit(normalized.frame))
         {
             result.errors.emplace_back(
                 "The latest normalized frame was rejected by the temporal controller.");
@@ -120,7 +120,7 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         inputAdapter_.latestInfo().sourceName != sourceLabel)
     {
         inputAdapter_.clear();
-        temporalController_.reset();
+        temporalController_->reset();
     }
 
     if (!inputAdapter_.submitFrame(frame, sourceLabel, sourceConnected))
@@ -145,7 +145,7 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         return result;
     }
 
-    if (!temporalController_.submit(normalized.frame))
+    if (!temporalController_->submit(normalized.frame))
     {
         temporalController_.reset();
         return failure("TemporalController rejected the normalized frame.");
@@ -159,7 +159,7 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
 bool AdaptorProcessor::tryGetNext(NormalizedFrame& output, TimePoint now)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return temporalController_.tryGetNext(output, now);
+    return temporalController_->tryGetNext(output, now);
 }
 
 void AdaptorProcessor::disconnectSource()
@@ -184,7 +184,7 @@ InputFrameInfo AdaptorProcessor::inputInfo() const
 TemporalController::Stats AdaptorProcessor::temporalStats() const
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return temporalController_.stats();
+    return temporalController_->stats();
 }
 
 ProcessingProfile AdaptorProcessor::profile() const
