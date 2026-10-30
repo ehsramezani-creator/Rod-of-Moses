@@ -135,6 +135,21 @@ void testZeroTargetFpsDisablesRateLimit()
     expect(output.sequence == 2, "latest pending frame is delivered");
 }
 
+void testFutureDatedFrameIsNotDeliveredEarly()
+{
+    const auto start = TimePoint{} + 45s;
+    adaptor::TemporalController controller(
+        makeProfile(adaptor::FrameSelectionPolicy::Latest, 0.0));
+
+    expect(controller.submit(makeFrame(1, start + 10ms)), "future-dated frame is accepted");
+    adaptor::NormalizedFrame output;
+    expect(!controller.tryGetNext(output, start),
+           "frame is not delivered before its capture timestamp");
+    expect(controller.tryGetNext(output, start + 10ms),
+           "frame becomes eligible at its capture timestamp");
+    expect(output.sequence == 1, "correct future-dated frame is delivered");
+}
+
 void testInvalidAndOutOfOrderFramesAreRejected()
 {
     const auto start = TimePoint{} + 50s;
@@ -195,6 +210,7 @@ int main()
     testLatestReplacesPendingAndLimitsDeliveryRate();
     testFixedIntervalUsesScheduleAndSkipsMissedSlots();
     testZeroTargetFpsDisablesRateLimit();
+    testFutureDatedFrameIsNotDeliveredEarly();
     testInvalidAndOutOfOrderFramesAreRejected();
     testSourceChangeStartsNewStream();
     testResetClearsPendingButRetainsCounters();
