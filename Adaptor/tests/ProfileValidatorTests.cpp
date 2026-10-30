@@ -102,6 +102,19 @@ void testUnknownSourceFpsCannotSatisfyMinimum()
     expect(!result.isCompatible(), "unknown preserved FPS cannot satisfy a minimum FPS requirement");
 }
 
+void testUnknownSourceFpsCannotSatisfyMaximumConstraint()
+{
+    adaptor::AlgorithmInputSpec spec;
+    expect(spec.setMaximumFps(60.0), "maximum FPS configured");
+
+    auto source = makeSource();
+    source.fps = 0.0;
+
+    const auto result = adaptor::ProfileValidator::validate(
+        adaptor::ProcessingProfile{}, spec, source);
+    expect(!result.isCompatible(), "unknown preserved FPS cannot be checked against a maximum FPS");
+}
+
 void testPixelFormatAndColorSpaceConstraints()
 {
     adaptor::AlgorithmInputSpec spec;
@@ -174,6 +187,7 @@ int main()
     testExplicitProfileDimensionsOverrideSourceDimensions();
     testPreservedAndExplicitFps();
     testUnknownSourceFpsCannotSatisfyMinimum();
+    testUnknownSourceFpsCannotSatisfyMaximumConstraint();
     testPixelFormatAndColorSpaceConstraints();
     testAspectRatioConstraints();
     testContiguousMemoryRequirement();
