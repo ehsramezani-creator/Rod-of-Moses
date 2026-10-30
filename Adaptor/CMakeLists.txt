@@ -15,6 +15,7 @@ endif()
 
 add_library(Adaptor STATIC
     src/InputFrameAdapter.cpp
+    src/ProcessingProfile.cpp
     src/AdaptorWindow.cpp
 )
 
@@ -47,5 +48,24 @@ if(BUILD_TESTING)
     add_test(
         NAME InputFrameAdapterUnitTests
         COMMAND InputFrameAdapterTests
+    )
+
+    # Compile ProcessingProfile directly into its test executable. This keeps
+    # the test independent of the Adaptor target's Qt and FrameCore linkage.
+    add_executable(ProcessingProfileTests
+        tests/ProcessingProfileTests.cpp
+        src/ProcessingProfile.cpp
+    )
+
+    target_include_directories(ProcessingProfileTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_compile_features(ProcessingProfileTests PRIVATE cxx_std_20)
+
+    add_test(
+        NAME ProcessingProfileUnitTests
+        COMMAND ProcessingProfileTests
     )
 endif()
