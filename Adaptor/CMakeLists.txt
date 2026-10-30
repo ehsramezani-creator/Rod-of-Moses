@@ -20,6 +20,7 @@ add_library(Adaptor STATIC
     src/ProfileValidator.cpp
     src/FrameNormalizer.cpp
     src/TemporalController.cpp
+    src/AdaptorProcessor.cpp
     src/AdaptorWindow.cpp
 )
 
@@ -152,5 +153,22 @@ if(BUILD_TESTING)
     add_test(
         NAME TemporalControllerUnitTests
         COMMAND TemporalControllerTests
+    )
+
+    # End-to-end Adaptor orchestration tests cover input acceptance, profile
+    # validation, spatial normalization, temporal delivery and reconfiguration.
+    add_executable(AdaptorProcessorTests
+        tests/AdaptorProcessorTests.cpp
+    )
+
+    target_link_libraries(AdaptorProcessorTests
+        PRIVATE
+            Adaptor
+            FrameCore
+    )
+
+    add_test(
+        NAME AdaptorProcessorUnitTests
+        COMMAND AdaptorProcessorTests
     )
 endif()
