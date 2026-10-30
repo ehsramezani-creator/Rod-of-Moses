@@ -136,7 +136,8 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         return result;
     }
 
-    const auto normalized = FrameNormalizer::normalize(frame, profile_);
+    const auto normalized = FrameNormalizer::normalize(
+        *inputAdapter_.latestFrame(), profile_);
     if (!normalized.succeeded())
     {
         temporalController_.reset();
