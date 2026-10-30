@@ -62,7 +62,7 @@ void testDropRejectsFramesAboveTargetRate()
            "frame arriving before the next interval is dropped");
 
     adaptor::NormalizedFrame output;
-    expect(controller.tryGetNext(output), "accepted frame can be pulled");
+    expect(controller.tryGetNext(output, start + 100ms), "accepted frame can be pulled");
     expect(output.sequence == 2, "pending frame is the latest accepted frame");
     const auto stats = controller.stats();
     expect(stats.droppedRateLimit == 1, "rate-limited frame is counted");
