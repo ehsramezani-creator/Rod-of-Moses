@@ -21,6 +21,7 @@ bool isSupported(PixelFormat format) noexcept
     case PixelFormat::RGB8:
     case PixelFormat::GRAY8:
     case PixelFormat::BGRA8:
+    case PixelFormat::HSV8:
         return true;
     }
 
