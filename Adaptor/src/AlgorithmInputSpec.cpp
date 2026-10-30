@@ -132,7 +132,7 @@ const std::vector<ColorSpace>& AlgorithmInputSpec::acceptedColorSpaces() const n
 
 bool AlgorithmInputSpec::setAcceptedPixelFormats(const std::vector<PixelFormat>& formats)
 {
-    if (!isValidAcceptedValues(formats, isSupported))
+    if (!isValidAcceptedValues(formats, [](PixelFormat value) { return isSupported(value); }))
         return false;
 
     acceptedPixelFormats_ = formats;
@@ -141,7 +141,7 @@ bool AlgorithmInputSpec::setAcceptedPixelFormats(const std::vector<PixelFormat>&
 
 bool AlgorithmInputSpec::setAcceptedColorSpaces(const std::vector<ColorSpace>& colorSpaces)
 {
-    if (!isValidAcceptedValues(colorSpaces, isSupported))
+    if (!isValidAcceptedValues(colorSpaces, [](ColorSpace value) { return isSupported(value); }))
         return false;
 
     acceptedColorSpaces_ = colorSpaces;
@@ -219,10 +219,10 @@ std::vector<std::string> AlgorithmInputSpec::validate() const
         errors.emplace_back("Minimum aspect ratio must not exceed maximum aspect ratio.");
     }
 
-    if (!isValidAcceptedValues(acceptedPixelFormats_, isSupported))
+    if (!isValidAcceptedValues(acceptedPixelFormats_, [](PixelFormat value) { return isSupported(value); }))
         errors.emplace_back("Accepted pixel formats must contain supported values.");
 
-    if (!isValidAcceptedValues(acceptedColorSpaces_, isSupported))
+    if (!isValidAcceptedValues(acceptedColorSpaces_, [](ColorSpace value) { return isSupported(value); }))
         errors.emplace_back("Accepted color spaces must contain supported values.");
 
     if (!std::isfinite(minimumFps_) || minimumFps_ < 0.0)
