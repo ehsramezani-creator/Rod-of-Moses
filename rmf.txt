@@ -4,13 +4,13 @@ This file is the starting point for future development sessions. Read it first, 
 
 ## 1. Repository and verified working state
 
-- GitHub repository: https://github.com/ehsr amezani-creator/Rod-of-Moses
+- GitHub repository: https://github.com/ehsramezani-creator/Rod-of-Moses
 - Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
 - Active branch: feature/adaptor-frame-normalization
-- Latest source commit confirmed by the user's successful pull on 2026-10-30, immediately before this documentation update:
-  - Short SHA: 3d5f1de
-  - The user's pull fast-forwarded the branch from a63faf4 to 3d5f1de.
-- The rmf.txt update is being committed separately after that source commit. Verify the resulting branch head and local synchronization before relying on a later SHA.
+- TemporalController implementation was added to this branch after the user's approval on 2026-10-30.
+- Latest implementation commit at the time of this handoff update: 1cd364f (test measured input and output frame rates).
+- Earlier commits in this implementation sequence added the public interface, implementation, deterministic tests, CMake registration, and FPS metrics.
+- The rmf.txt update is committed separately after these source changes. Verify the resulting branch head and local synchronization before relying on a later SHA.
 - Local build directory used for the latest Adaptor tests: build-adaptor-tests.
 - The user ran the build and tests from the repository root in PowerShell.
 
@@ -98,16 +98,36 @@ The following implementation is now present in Adaptor:
 
 Important boundary: FrameNormalizer currently performs spatial and pixel-format/color-space transformations. It does not enforce target FPS, schedule output frames, drop frames, or duplicate frames. Those temporal responsibilities are intentionally reserved for a separate TemporalController.
 
-### 3.5 Latest verified build and test results
+### 3.5 TemporalController
+
+A separate pull-driven TemporalController has now been implemented in Adaptor:
+
+- Input: valid NormalizedFrame objects; output: at most one fresh NormalizedFrame per pull request.
+- The producer calls submit(); the downstream consumer calls tryGetNext().
+- The controller owns at most one pending frame and is internally mutex-protected. It does not create threads, timers, or an unbounded queue.
+- Drop throttles at ingress using capture timestamps. A rate-limited input is rejected; if an accepted pending frame has not yet been consumed, a later eligible accepted frame replaces it.
+- Latest always retains the newest pending frame and limits delivery cadence using the configured target FPS.
+- FixedInterval uses the first frame's capture timestamp as the schedule origin, delivers only when a schedule boundary is due, and skips missed schedule slots rather than emitting bursts or duplicate frames.
+- targetFps = 0 disables temporal rate limiting for all three policies.
+- Invalid frames, non-increasing sequence numbers, and decreasing capture timestamps are rejected and counted.
+- A source-name change starts a new stream and resets pending/timing/sequence state. reset() explicitly clears stream state while retaining cumulative counters.
+- Statistics expose configured target FPS, measured input FPS, actual delivered FPS, accepted/submitted/delivered counts, rejection/replacement counts, pending state, and stream-active state.
+- The injectable tryGetNext(..., now) timestamp makes timing behavior deterministic in unit tests.
+- Frame ownership is transferred into and out of the controller using move semantics; no extra image clone is performed by the controller.
+
+The controller currently sits as a standalone Adaptor component. It is not yet wired into the InputSource application's live frame flow or Adaptor GUI.
+
+### 3.6 Latest verified build and test results
 
 On 2026-10-30, after pulling commit 3d5f1de, the user ran:
 
 - CMake successfully regenerated build-adaptor-tests.
 - FrameNormalizerTests built successfully in Release configuration.
 - FrameNormalizerUnitTests passed: 1/1.
-- The combined Adaptor test selection passed: 5/5, zero failures.
+- The combined Adaptor test selection passed: 5/5, zero failures. This result predates the TemporalController commits below.
+- TemporalController source and its test target have been added to CMake, but they have not yet been built or run locally. Do not report the new test as passing until the user runs it.
 
-The five successful test targets were:
+The five previously verified test targets were:
 
 1. InputFrameAdapterUnitTests
 2. ProcessingProfileUnitTests
@@ -200,17 +220,20 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 - include/Adaptor/ProfileValidator.h — profile/specification compatibility validation.
 - include/Adaptor/NormalizedFrame.h — normalized output-frame contract, metadata, validation, and ownership semantics.
 - include/Adaptor/FrameNormalizer.h — normalization result and FrameNormalizer interface.
+- include/Adaptor/TemporalController.h — pull-driven temporal gate, policy semantics, timing metrics, and stream statistics.
 - src/AdaptorWindow.cpp — GUI layout and display of input-frame information.
 - src/InputFrameAdapter.cpp — input validation, ownership/state handling, and metadata generation.
 - src/ProcessingProfile.cpp — profile settings and self-validation.
 - src/AlgorithmInputSpec.cpp — algorithm input-specification behavior.
 - src/ProfileValidator.cpp — compatibility checks between profile and algorithm requirements.
 - src/FrameNormalizer.cpp — image resizing, aspect-ratio handling, and supported pixel/color conversions.
+- src/TemporalController.cpp — bounded pending-frame management, temporal selection policies, FPS measurements, and stream reset behavior.
 - tests/InputFrameAdapterTests.cpp — adapter acceptance, rejection, metadata, state, and clearing tests.
 - tests/ProcessingProfileTests.cpp — profile defaults and validation tests.
 - tests/AlgorithmInputSpecTests.cpp — algorithm input-specification tests.
 - tests/ProfileValidatorTests.cpp — compatibility validation tests.
 - tests/FrameNormalizerTests.cpp — normalized image, conversion, resize-policy, error, and ownership tests.
+- tests/TemporalControllerTests.cpp — deterministic tests for Drop, Latest, FixedInterval, FPS measurements, timestamp/sequence validation, source changes, and reset behavior.
 
 ### InputSource/
 
@@ -264,18 +287,18 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 
 The following list reflects the implementation and test results recorded above. Do not treat a task as complete until its implementation and relevant tests are present.
 
-### Priority 1 — Implement temporal frame control
+### Priority 1 — Temporal frame control (implementation complete; local verification pending)
 
-Create a separate TemporalController (or equivalent component), keeping temporal behavior out of FrameNormalizer.
+Implemented as a separate pull-driven Adaptor component:
 
-- Define precise semantics for the profile's frame-selection policies: Drop, Latest, and FixedInterval.
-- Enforce target FPS through actual frame selection and/or scheduling, not by changing metadata alone.
-- Distinguish measured input FPS, configured target FPS, and actual output FPS.
-- Define timestamp, sequence, late-frame, missing-frame, and source-disconnect behavior.
-- Specify whether the controller is pull-driven or push/scheduler-driven and how it interacts with FramePipeline.
-- Avoid unnecessary frame copies while preserving output ownership guarantees.
-- Add deterministic unit tests for rate limiting, frame skipping/selection, timing boundaries, sequence behavior, and invalid/disconnected input.
-- Confirm the intended default policy against the real pipeline semantics before finalizing it.
+- Drop, Latest, and FixedInterval semantics are defined and implemented.
+- targetFps is enforced by ingress throttling or pull-time delivery gating, depending on policy.
+- Configured target FPS, measured input FPS, and actual delivered FPS are separate statistics.
+- Sequence/timestamp ordering, invalid frames, late polling, source-name changes, and explicit reset behavior are handled.
+- The controller accepts NormalizedFrame and owns at most one pending frame; it does not depend on FramePipeline, capture modules, GUI, or vision algorithms.
+- Deterministic tests cover policy timing boundaries, skipped schedule slots, FPS metrics, sequence/timestamp rejection, source changes, and reset.
+- Remaining for this priority: pull the changes locally, build TemporalControllerTests, run the new test and the full Adaptor test selection, then fix any failures before treating this priority as fully verified.
+- Future integration with FramePipeline/InputSource remains part of Priority 2/4; this component is not yet connected to the live application.
 
 ### Priority 2 — Integrate profile-driven normalization into the Adaptor workflow
 
@@ -331,7 +354,7 @@ The overall design is successful when:
 - ProfileValidator checks compatibility without depending on a particular algorithm implementation.
 - NormalizedFrame explicitly declares its pixel format, color space, metadata, validity, and ownership behavior.
 - FrameNormalizer performs generic spatial and pixel/color transformations only.
-- TemporalController enforces real output timing and frame-selection behavior.
+- TemporalController enforces real output timing and frame-selection behavior. Its standalone implementation exists; live InputSource integration and GUI exposure remain pending.
 - Each algorithm connector owns its project's API and data conversion.
 - A new algorithm can be integrated without modifying capture modules or adding algorithm-specific dependencies to core Adaptor.
 - Public contracts, tests, and documentation make formats, metadata, ownership, timing, and error behavior explicit.
