@@ -8,7 +8,7 @@ This file is the starting point for future development sessions. Read it first, 
 - Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
 - Active branch: feature/adaptor-frame-normalization
 - TemporalController implementation was added to this branch after the user's approval on 2026-10-30.
-- Latest implementation commit at the time of this handoff update: 1cd364f (test measured input and output frame rates).
+- Latest implementation commit at the time of this handoff update: the TemporalController future-frame guard and deterministic timing-test refinements are committed on this branch; verify the exact branch HEAD before local synchronization.
 - Earlier commits in this implementation sequence added the public interface, implementation, deterministic tests, CMake registration, and FPS metrics.
 - The rmf.txt update is committed separately after these source changes. Verify the resulting branch head and local synchronization before relying on a later SHA.
 - Local build directory used for the latest Adaptor tests: build-adaptor-tests.
