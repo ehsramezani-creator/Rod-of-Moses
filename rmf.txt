@@ -119,15 +119,14 @@ The controller currently sits as a standalone Adaptor component. It is not yet w
 
 ### 3.6 Latest verified build and test results
 
-On 2026-10-30, after pulling commit 3d5f1de, the user ran:
+On 2026-10-30, the user locally verified the six existing Adaptor test groups and TemporalController after pulling commit b3b3f39:
 
-- CMake successfully regenerated build-adaptor-tests.
-- FrameNormalizerTests built successfully in Release configuration.
-- FrameNormalizerUnitTests passed: 1/1.
-- The combined Adaptor test selection passed: 5/5, zero failures. This result predates the TemporalController commits below.
-- TemporalController source and its test target have been added to CMake, but they have not yet been built or run locally. Do not report the new test as passing until the user runs it.
+- TemporalControllerTests built successfully in Release configuration.
+- TemporalControllerUnitTests passed: 1/1.
+- The combined Adaptor test selection passed: 6/6, zero failures.
+- AdaptorProcessor implementation and its new integration test target have since been added. Their local build and test verification is pending; do not report those tests as passing until the user runs them.
 
-The five previously verified test targets were:
+The six previously verified test targets were:
 
 1. InputFrameAdapterUnitTests
 2. ProcessingProfileUnitTests
@@ -221,6 +220,7 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 - include/Adaptor/NormalizedFrame.h — normalized output-frame contract, metadata, validation, and ownership semantics.
 - include/Adaptor/FrameNormalizer.h — normalization result and FrameNormalizer interface.
 - include/Adaptor/TemporalController.h — pull-driven temporal gate, policy semantics, timing metrics, and stream statistics.
+- include/Adaptor/AdaptorProcessor.h — source-independent orchestration API for transactional profile configuration, frame submission, normalized output retrieval, disconnect handling, and statistics.
 - src/AdaptorWindow.cpp — GUI layout and display of input-frame information.
 - src/InputFrameAdapter.cpp — input validation, ownership/state handling, and metadata generation.
 - src/ProcessingProfile.cpp — profile settings and self-validation.
@@ -228,12 +228,14 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 - src/ProfileValidator.cpp — compatibility checks between profile and algorithm requirements.
 - src/FrameNormalizer.cpp — image resizing, aspect-ratio handling, and supported pixel/color conversions.
 - src/TemporalController.cpp — bounded pending-frame management, temporal selection policies, FPS measurements, and stream reset behavior.
+- src/AdaptorProcessor.cpp — coordinates input ownership, profile/algorithm validation, spatial normalization, temporal delivery, atomic profile replacement, and source disconnect handling.
 - tests/InputFrameAdapterTests.cpp — adapter acceptance, rejection, metadata, state, and clearing tests.
 - tests/ProcessingProfileTests.cpp — profile defaults and validation tests.
 - tests/AlgorithmInputSpecTests.cpp — algorithm input-specification tests.
 - tests/ProfileValidatorTests.cpp — compatibility validation tests.
 - tests/FrameNormalizerTests.cpp — normalized image, conversion, resize-policy, error, and ownership tests.
 - tests/TemporalControllerTests.cpp — deterministic tests for Drop, Latest, FixedInterval, FPS measurements, timestamp/sequence validation, source changes, and reset behavior.
+- tests/AdaptorProcessorTests.cpp — end-to-end tests for frame acceptance, profile validation, spatial/pixel normalization, temporal delivery, atomic profile changes, invalid input, and disconnect handling.
 
 ### InputSource/
 
@@ -287,7 +289,7 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 
 The following list reflects the implementation and test results recorded above. Do not treat a task as complete until its implementation and relevant tests are present.
 
-### Priority 1 — Temporal frame control (implementation complete; local verification pending)
+### Priority 1 — Temporal frame control (implementation and local verification complete)
 
 Implemented as a separate pull-driven Adaptor component:
 
@@ -297,24 +299,31 @@ Implemented as a separate pull-driven Adaptor component:
 - Sequence/timestamp ordering, invalid frames, late polling, source-name changes, and explicit reset behavior are handled.
 - The controller accepts NormalizedFrame and owns at most one pending frame; it does not depend on FramePipeline, capture modules, GUI, or vision algorithms.
 - Deterministic tests cover policy timing boundaries, skipped schedule slots, FPS metrics, sequence/timestamp rejection, source changes, and reset.
-- Remaining for this priority: pull the changes locally, build TemporalControllerTests, run the new test and the full Adaptor test selection, then fix any failures before treating this priority as fully verified.
-- Future integration with FramePipeline/InputSource remains part of Priority 2/4; this component is not yet connected to the live application.
+- Local verification on 2026-10-30: TemporalControllerTests built successfully; TemporalControllerUnitTests passed 1/1; the six existing Adaptor test groups passed 6/6.
+- The controller is now coordinated by AdaptorProcessor. Integration with the live InputSource application and GUI remains pending.
 
-### Priority 2 — Integrate profile-driven normalization into the Adaptor workflow
+### Priority 2 — Integrate profile-driven normalization into the Adaptor workflow (implementation complete; local verification pending)
 
-- Connect accepted InputFrameAdapter frames to FrameNormalizer.
-- Add profile selection/configuration to the Adaptor workflow.
-- Define how profile changes are applied while frames are arriving.
-- Define behavior for invalid profiles, unsupported conversions, source disconnection, and normalization errors.
-- Keep capture modules unaware of profiles and normalization internals.
-- Add end-to-end tests for input frame → profile validation → normalization → normalized output.
+Implemented through the new AdaptorProcessor class:
 
-### Priority 3 — Improve Adaptor GUI observability
+- Coordinates InputFrameAdapter → ProfileValidator → FrameNormalizer → TemporalController.
+- Keeps capture modules unaware of profiles, normalization, and algorithm requirements.
+- Applies profile/specification changes transactionally. If a source frame exists, the new profile is validated and the latest input frame is normalized into a fresh temporal stream before the configuration is committed.
+- A rejected profile change leaves the active profile and pending output unchanged.
+- Source identity changes reset the input adapter's capture-rate measurement and temporal stream.
+- Explicit disconnect clears the current input and pending normalized output while retaining cumulative temporal statistics.
+- Invalid input is rejected without corrupting an already pending valid output. Profile incompatibility or normalization failure clears pending temporal output to prevent stale delivery.
+- Added AdaptorProcessorTests for end-to-end normalization, format conversion, algorithm compatibility, transactional profile changes, invalid input, and disconnect handling.
+- Remaining: pull the changes locally, build AdaptorProcessorTests, run its test, then run all seven Adaptor test groups. Fix any failures before marking this priority verified.
 
+### Priority 3 — Integrate AdaptorProcessor and improve Adaptor GUI observability
+
+- Connect the live InputSource frame flow to AdaptorProcessor without introducing capture-module dependencies.
+- Add profile selection/configuration to the Adaptor GUI.
 - Display the active profile and its important settings.
 - Display both input and normalized-output metadata where useful.
 - Report real source connection state and actual processing/normalization errors rather than fixed placeholders.
-- When temporal control exists, display configured target FPS and measured/actual FPS as distinct values.
+- Display configured target FPS and measured/actual FPS as distinct values.
 - Keep GUI code separate from normalization and temporal-processing logic.
 
 ### Priority 4 — Verify source integration
