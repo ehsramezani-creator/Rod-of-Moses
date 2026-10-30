@@ -164,17 +164,17 @@ Run the main GUI after a successful Debug build:
 
 The currently validated local build directory is build-adaptor-tests.
 
-Build the FrameNormalizer test target:
+Build the TemporalController test target:
 
-    cmake --build ".\build-adaptor-tests" --config Release --target FrameNormalizerTests
+    cmake --build ".\build-adaptor-tests" --config Release --target TemporalControllerTests
 
-Run the FrameNormalizer test:
+Run the TemporalController test:
 
-    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R FrameNormalizerUnitTests
+    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R TemporalControllerUnitTests
 
-Run all five currently implemented Adaptor test groups:
+Run all six currently registered Adaptor test groups:
 
-    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R "InputFrameAdapterUnitTests|ProcessingProfileUnitTests|AlgorithmInputSpecUnitTests|ProfileValidatorUnitTests|FrameNormalizerUnitTests"
+    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R "InputFrameAdapterUnitTests|ProcessingProfileUnitTests|AlgorithmInputSpecUnitTests|ProfileValidatorUnitTests|FrameNormalizerUnitTests|TemporalControllerUnitTests"
 
 Do not assume tests passed unless the actual CTest output confirms it.
 
