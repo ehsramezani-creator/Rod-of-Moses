@@ -7,7 +7,7 @@ namespace adaptor
 namespace
 {
 
-bool isValid(AspectRatioPolicy policy) noexcept
+bool isSupported(AspectRatioPolicy policy) noexcept
 {
     switch (policy)
     {
@@ -20,7 +20,7 @@ bool isValid(AspectRatioPolicy policy) noexcept
     return false;
 }
 
-bool isValid(FrameSelectionPolicy policy) noexcept
+bool isSupported(FrameSelectionPolicy policy) noexcept
 {
     switch (policy)
     {
@@ -33,7 +33,7 @@ bool isValid(FrameSelectionPolicy policy) noexcept
     return false;
 }
 
-bool isValid(PixelFormat format) noexcept
+bool isSupported(PixelFormat format) noexcept
 {
     switch (format)
     {
@@ -47,7 +47,7 @@ bool isValid(PixelFormat format) noexcept
     return false;
 }
 
-bool isValid(ColorSpace colorSpace) noexcept
+bool isSupported(ColorSpace colorSpace) noexcept
 {
     switch (colorSpace)
     {
@@ -61,7 +61,7 @@ bool isValid(ColorSpace colorSpace) noexcept
     return false;
 }
 
-bool isValid(InterpolationMethod method) noexcept
+bool isSupported(InterpolationMethod method) noexcept
 {
     switch (method)
     {
@@ -142,7 +142,7 @@ bool ProcessingProfile::setTargetFps(double fps) noexcept
 
 bool ProcessingProfile::setAspectRatioPolicy(AspectRatioPolicy policy) noexcept
 {
-    if (!isValid(policy))
+    if (!isSupported(policy))
         return false;
 
     aspectRatioPolicy_ = policy;
@@ -151,7 +151,7 @@ bool ProcessingProfile::setAspectRatioPolicy(AspectRatioPolicy policy) noexcept
 
 bool ProcessingProfile::setFrameSelectionPolicy(FrameSelectionPolicy policy) noexcept
 {
-    if (!isValid(policy))
+    if (!isSupported(policy))
         return false;
 
     frameSelectionPolicy_ = policy;
@@ -160,7 +160,7 @@ bool ProcessingProfile::setFrameSelectionPolicy(FrameSelectionPolicy policy) noe
 
 bool ProcessingProfile::setPixelFormat(PixelFormat format) noexcept
 {
-    if (!isValid(format))
+    if (!isSupported(format))
         return false;
 
     pixelFormat_ = format;
@@ -169,7 +169,7 @@ bool ProcessingProfile::setPixelFormat(PixelFormat format) noexcept
 
 bool ProcessingProfile::setColorSpace(ColorSpace colorSpace) noexcept
 {
-    if (!isValid(colorSpace))
+    if (!isSupported(colorSpace))
         return false;
 
     colorSpace_ = colorSpace;
@@ -178,7 +178,7 @@ bool ProcessingProfile::setColorSpace(ColorSpace colorSpace) noexcept
 
 bool ProcessingProfile::setInterpolationMethod(InterpolationMethod method) noexcept
 {
-    if (!isValid(method))
+    if (!isSupported(method))
         return false;
 
     interpolationMethod_ = method;
@@ -208,19 +208,19 @@ std::vector<std::string> ProcessingProfile::validate() const
     if (!std::isfinite(targetFps_) || targetFps_ < 0.0)
         errors.emplace_back("Target FPS must be finite and non-negative.");
 
-    if (!isValid(aspectRatioPolicy_))
+    if (!isSupported(aspectRatioPolicy_))
         errors.emplace_back("Aspect ratio policy has an unsupported value.");
 
-    if (!isValid(frameSelectionPolicy_))
+    if (!isSupported(frameSelectionPolicy_))
         errors.emplace_back("Frame selection policy has an unsupported value.");
 
-    if (!isValid(pixelFormat_))
+    if (!isSupported(pixelFormat_))
         errors.emplace_back("Pixel format has an unsupported value.");
 
-    if (!isValid(colorSpace_))
+    if (!isSupported(colorSpace_))
         errors.emplace_back("Color space has an unsupported value.");
 
-    if (!isValid(interpolationMethod_))
+    if (!isSupported(interpolationMethod_))
         errors.emplace_back("Interpolation method has an unsupported value.");
 
     return errors;
