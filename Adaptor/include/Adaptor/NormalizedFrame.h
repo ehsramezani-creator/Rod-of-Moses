@@ -61,6 +61,16 @@ struct NormalizedFrame final
         if (image.empty() || sourceName.empty())
             return false;
 
+        const bool validFormatColorPair =
+            (pixelFormat == PixelFormat::BGR8 && colorSpace == ColorSpace::BGR) ||
+            (pixelFormat == PixelFormat::RGB8 && colorSpace == ColorSpace::RGB) ||
+            (pixelFormat == PixelFormat::GRAY8 && colorSpace == ColorSpace::Gray) ||
+            (pixelFormat == PixelFormat::BGRA8 && colorSpace == ColorSpace::BGR) ||
+            (pixelFormat == PixelFormat::HSV8 && colorSpace == ColorSpace::HSV);
+
+        if (!validFormatColorPair)
+            return false;
+
         switch (pixelFormat)
         {
         case PixelFormat::BGR8:
