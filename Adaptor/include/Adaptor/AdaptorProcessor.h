@@ -6,6 +6,7 @@
 #include "Adaptor/ProcessingProfile.h"
 #include "Adaptor/TemporalController.h"
 
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -75,7 +76,7 @@ private:
     InputFrameAdapter inputAdapter_;
     ProcessingProfile profile_;
     AlgorithmInputSpec algorithmSpec_;
-    TemporalController temporalController_;
+    std::unique_ptr<TemporalController> temporalController_;
 };
 
 } // namespace adaptor
