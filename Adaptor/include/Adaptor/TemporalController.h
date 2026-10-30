@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <string>
 
 namespace adaptor
 {
@@ -30,7 +31,10 @@ public:
         std::uint64_t replacedPending = 0;
         std::uint64_t droppedOutOfOrder = 0;
         bool hasPendingFrame = false;
-        bool connected = false;
+        double targetFps = 0.0;
+        double measuredInputFps = 0.0;
+        double actualOutputFps = 0.0;
+        bool streamActive = false;
     };
 
     explicit TemporalController(ProcessingProfile profile);
@@ -66,6 +70,8 @@ private:
     std::string sourceName_;
     std::optional<std::uint64_t> lastSubmittedSequence_;
     std::optional<TimePoint> lastSubmittedCaptureTime_;
+    std::optional<TimePoint> lastInputMeasurementAt_;
+    std::optional<TimePoint> lastOutputMeasurementAt_;
     std::optional<TimePoint> lastAcceptedCaptureTime_;
     std::optional<TimePoint> lastDeliveredAt_;
     std::optional<TimePoint> nextFixedIntervalAt_;
