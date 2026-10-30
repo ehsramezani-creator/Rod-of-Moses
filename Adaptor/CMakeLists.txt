@@ -17,6 +17,7 @@ add_library(Adaptor STATIC
     src/InputFrameAdapter.cpp
     src/ProcessingProfile.cpp
     src/AlgorithmInputSpec.cpp
+    src/ProfileValidator.cpp
     src/AdaptorWindow.cpp
 )
 
@@ -87,5 +88,26 @@ if(BUILD_TESTING)
     add_test(
         NAME AlgorithmInputSpecUnitTests
         COMMAND AlgorithmInputSpecTests
+    )
+
+    # Compile ProfileValidator directly to keep its contract tests independent
+    # of Qt, FrameCore, and capture implementations.
+    add_executable(ProfileValidatorTests
+        tests/ProfileValidatorTests.cpp
+        src/ProfileValidator.cpp
+        src/ProcessingProfile.cpp
+        src/AlgorithmInputSpec.cpp
+    )
+
+    target_include_directories(ProfileValidatorTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+
+    target_compile_features(ProfileValidatorTests PRIVATE cxx_std_20)
+
+    add_test(
+        NAME ProfileValidatorUnitTests
+        COMMAND ProfileValidatorTests
     )
 endif()
