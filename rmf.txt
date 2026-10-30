@@ -115,7 +115,7 @@ A separate pull-driven TemporalController has now been implemented in Adaptor:
 - The injectable tryGetNext(..., now) timestamp makes timing behavior deterministic in unit tests.
 - Frame ownership is transferred into and out of the controller using move semantics; no extra image clone is performed by the controller.
 
-The controller currently sits as a standalone Adaptor component. It is not yet wired into the InputSource application's live frame flow or Adaptor GUI.
+The TemporalController is now coordinated by AdaptorProcessor inside the Adaptor library. The combined workflow is not yet wired into the InputSource application's live frame flow or Adaptor GUI.
 
 ### 3.6 Latest verified build and test results
 
@@ -133,6 +133,7 @@ The six previously verified test targets were:
 3. AlgorithmInputSpecUnitTests
 4. ProfileValidatorUnitTests
 5. FrameNormalizerUnitTests
+6. TemporalControllerUnitTests
 
 These results apply to the tested local source state and Release build directory. They are not a claim that all InputSource, capture-module, hardware, GUI, or deployment tests were run in this session.
 
@@ -163,17 +164,17 @@ Run the main GUI after a successful Debug build:
 
 The currently validated local build directory is build-adaptor-tests.
 
-Build the TemporalController test target:
+Build the AdaptorProcessor integration test target:
 
-    cmake --build ".\build-adaptor-tests" --config Release --target TemporalControllerTests
+    cmake --build ".\build-adaptor-tests" --config Release --target AdaptorProcessorTests
 
-Run the TemporalController test:
+Run the AdaptorProcessor integration test:
 
-    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R TemporalControllerUnitTests
+    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R AdaptorProcessorUnitTests
 
-Run all six currently registered Adaptor test groups:
+Run all seven currently registered Adaptor test groups:
 
-    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R "InputFrameAdapterUnitTests|ProcessingProfileUnitTests|AlgorithmInputSpecUnitTests|ProfileValidatorUnitTests|FrameNormalizerUnitTests|TemporalControllerUnitTests"
+    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R "InputFrameAdapterUnitTests|ProcessingProfileUnitTests|AlgorithmInputSpecUnitTests|ProfileValidatorUnitTests|FrameNormalizerUnitTests|TemporalControllerUnitTests|AdaptorProcessorUnitTests"
 
 Do not assume tests passed unless the actual CTest output confirms it.
 
