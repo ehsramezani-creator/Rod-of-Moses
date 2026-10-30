@@ -122,13 +122,22 @@ ProfileValidationResult ProfileValidator::validate(
         result.errors.emplace_back("Effective output aspect ratio exceeds the algorithm maximum.");
     }
 
-    if (algorithmSpec.minimumFps() > 0.0 && outputFps == 0.0)
-        result.errors.emplace_back("Effective output FPS is unknown but the algorithm requires a minimum FPS.");
-    else if (algorithmSpec.minimumFps() > 0.0 && outputFps < algorithmSpec.minimumFps())
-        result.errors.emplace_back("Effective output FPS is below the algorithm minimum.");
+    const bool hasFpsConstraint =
+        algorithmSpec.minimumFps() > 0.0 || algorithmSpec.maximumFps() > 0.0;
 
-    if (algorithmSpec.maximumFps() > 0.0 && outputFps > algorithmSpec.maximumFps())
-        result.errors.emplace_back("Effective output FPS exceeds the algorithm maximum.");
+    if (outputFps == 0.0 && hasFpsConstraint)
+    {
+        result.errors.emplace_back(
+            "Effective output FPS is unknown but the algorithm defines FPS constraints.");
+    }
+    else
+    {
+        if (algorithmSpec.minimumFps() > 0.0 && outputFps < algorithmSpec.minimumFps())
+            result.errors.emplace_back("Effective output FPS is below the algorithm minimum.");
+
+        if (algorithmSpec.maximumFps() > 0.0 && outputFps > algorithmSpec.maximumFps())
+            result.errors.emplace_back("Effective output FPS exceeds the algorithm maximum.");
+    }
 
     const auto& acceptedFormats = algorithmSpec.acceptedPixelFormats();
     if (std::find(acceptedFormats.begin(), acceptedFormats.end(), profile.pixelFormat()) ==
