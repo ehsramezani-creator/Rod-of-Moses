@@ -34,7 +34,7 @@ bool InputFrameAdapter::submitFrame(
     info.sourceName = sourceLabel;
     info.connectionStatus = sourceConnected
         ? QStringLiteral("Connected")
-        : QStringLiteral("Source status unavailable");
+        : QStringLiteral("Disconnected");
     info.width = ownedFrame.image.cols;
     info.height = ownedFrame.image.rows;
     info.fps = nextMeasuredFps;
@@ -54,7 +54,6 @@ bool InputFrameAdapter::submitFrame(
     latestFrame_ = std::move(ownedFrame);
     latestInfo_ = std::move(info);
     previousCaptureTime_ = frame.capturedAt;
-    measuredFps_ = nextMeasuredFps;
 
     return true;
 }
@@ -79,7 +78,6 @@ void InputFrameAdapter::clear() noexcept
     latestFrame_ = framecore::StandardFrame{};
     latestInfo_ = InputFrameInfo{};
     previousCaptureTime_ = std::chrono::steady_clock::time_point{};
-    measuredFps_ = 0.0;
 }
 
 } // namespace adaptor
