@@ -4,6 +4,7 @@
 #include "Adaptor/InputFrameAdapter.h"
 #include "Adaptor/NormalizedFrame.h"
 #include "Adaptor/ProcessingProfile.h"
+#include "Adaptor/ProfileValidator.h"
 #include "Adaptor/TemporalController.h"
 
 #include <memory>
