@@ -1,0 +1,190 @@
+#include "Adaptor/AdaptorProcessor.h"
+
+#include <opencv2/core.hpp>
+
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace
+{
+
+using Clock = std::chrono::steady_clock;
+using namespace std::chrono_literals;
+
+void expect(bool condition, const std::string& message)
+{
+    if (!condition)
+    {
+        std::cerr << "FAILED: " << message << '\n';
+        std::exit(EXIT_FAILURE);
+    }
+}
+
+framecore::StandardFrame makeFrame(
+    std::uint64_t sequence,
+    Clock::time_point capturedAt,
+    int width = 4,
+    int height = 2)
+{
+    framecore::StandardFrame frame;
+    frame.image = cv::Mat(height, width, CV_8UC3, cv::Scalar(10, 20, 30));
+    frame.sourceName = "test-source";
+    frame.sequence = sequence;
+    frame.capturedAt = capturedAt;
+    frame.standardizedAt = capturedAt;
+    return frame;
+}
+
+void testEndToEndDefaultPipeline()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 10s;
+
+    const auto accepted = processor.submitFrame(
+        makeFrame(1, start), QStringLiteral("Direct"));
+    expect(accepted.succeeded(), "valid standardized frame passes the full pipeline");
+
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start), "normalized frame is available to downstream");
+    expect(output.isValid(), "pipeline output satisfies NormalizedFrame contract");
+    expect(output.sequence == 1 && output.sourceName == "test-source",
+           "pipeline preserves source identity and sequence");
+    expect(output.image.size() == cv::Size(4, 2),
+           "default profile preserves source dimensions");
+}
+
+void testProfileControlsSpatialAndPixelNormalization()
+{
+    adaptor::AdaptorProcessor processor;
+    adaptor::ProcessingProfile profile;
+    expect(profile.setTargetDimensions(8, 8), "target dimensions configured");
+    expect(profile.setAspectRatioPolicy(adaptor::AspectRatioPolicy::Stretch),
+           "aspect policy configured");
+    expect(profile.setPixelFormat(adaptor::PixelFormat::GRAY8), "gray format configured");
+    expect(profile.setColorSpace(adaptor::ColorSpace::Gray), "gray color space configured");
+
+    adaptor::AlgorithmInputSpec spec;
+    expect(spec.setMinimumDimensions(8, 8), "algorithm minimum dimensions configured");
+    expect(spec.setMaximumDimensions(8, 8), "algorithm maximum dimensions configured");
+    expect(spec.setAcceptedPixelFormats({adaptor::PixelFormat::GRAY8}),
+           "algorithm accepts gray frames");
+    expect(spec.setAcceptedColorSpaces({adaptor::ColorSpace::Gray}),
+           "algorithm accepts gray color space");
+
+    expect(processor.configure(profile, spec).succeeded(),
+           "compatible profile and algorithm specification are configured");
+
+    const auto start = Clock::time_point{} + 20s;
+    expect(processor.submitFrame(makeFrame(1, start), QStringLiteral("Recorded")).succeeded(),
+           "source frame is accepted under configured profile");
+
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start), "configured output is delivered");
+    expect(output.image.size() == cv::Size(8, 8), "profile target dimensions are applied");
+    expect(output.image.type() == CV_8UC1, "profile gray conversion is applied");
+    expect(output.pixelFormat == adaptor::PixelFormat::GRAY8,
+           "normalized pixel format is reported");
+}
+
+void testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile()
+{
+    adaptor::AdaptorProcessor processor;
+    adaptor::ProcessingProfile initial;
+    expect(initial.setTargetDimensions(4, 2), "initial profile configured");
+    expect(processor.configure(initial, adaptor::AlgorithmInputSpec{}).succeeded(),
+           "initial profile is active");
+
+    adaptor::ProcessingProfile incompatible;
+    expect(incompatible.setTargetDimensions(16, 16), "replacement dimensions configured");
+    adaptor::AlgorithmInputSpec restrictive;
+    expect(restrictive.setMaximumDimensions(8, 8), "algorithm maximum configured");
+
+    const auto start = Clock::time_point{} + 30s;
+    expect(processor.submitFrame(makeFrame(1, start), QStringLiteral("Direct")).succeeded(),
+           "source frame accepted under active profile");
+
+    const auto rejected = processor.configure(incompatible, restrictive);
+    expect(!rejected.succeeded(), "incompatible profile change is rejected");
+    expect(processor.profile().targetWidth() == 4 &&
+           processor.profile().targetHeight() == 2,
+           "rejected profile change leaves active profile unchanged");
+
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start), "old valid pending frame remains deliverable");
+    expect(output.image.size() == cv::Size(4, 2),
+           "pending frame retains the old active profile");
+}
+
+void testProfileChangeReplacesPendingFrameAndStream()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 40s;
+
+    expect(processor.submitFrame(makeFrame(1, start), QStringLiteral("Direct")).succeeded(),
+           "first frame accepted");
+
+    adaptor::ProcessingProfile replacement;
+    expect(replacement.setTargetDimensions(8, 4), "replacement dimensions configured");
+    expect(processor.configure(replacement, adaptor::AlgorithmInputSpec{}).succeeded(),
+           "profile change commits successfully");
+
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start), "latest source frame is re-normalized on profile change");
+    expect(output.image.size() == cv::Size(8, 4),
+           "no pending output from the previous profile is delivered");
+    expect(output.sequence == 1, "re-normalized latest frame keeps its source sequence");
+    expect(processor.temporalStats().accepted == 1,
+           "replacement temporal stream starts with one freshly normalized frame");
+}
+
+void testDisconnectClearsInputAndPendingOutput()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 50s;
+    expect(processor.submitFrame(makeFrame(1, start), QStringLiteral("Webcam")).succeeded(),
+           "webcam frame accepted");
+
+    processor.disconnectSource();
+
+    adaptor::NormalizedFrame output;
+    expect(!processor.hasInputFrame(), "disconnect clears current input frame");
+    expect(!processor.tryGetNext(output, start), "disconnect clears pending normalized output");
+    expect(!processor.temporalStats().streamActive,
+           "disconnect marks temporal stream inactive");
+    expect(processor.temporalStats().accepted == 1,
+           "disconnect retains cumulative temporal statistics");
+}
+
+void testInvalidFrameDoesNotCorruptPendingOutput()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 60s;
+    expect(processor.submitFrame(makeFrame(1, start), QStringLiteral("Direct")).succeeded(),
+           "valid frame accepted");
+
+    framecore::StandardFrame invalid;
+    expect(!processor.submitFrame(invalid, QStringLiteral("Direct")).succeeded(),
+           "invalid input is rejected");
+
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start),
+           "invalid input does not destroy the previous valid pending output");
+    expect(output.sequence == 1, "previous valid output remains intact");
+}
+
+} // namespace
+
+int main()
+{
+    testEndToEndDefaultPipeline();
+    testProfileControlsSpatialAndPixelNormalization();
+    testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile();
+    testProfileChangeReplacesPendingFrameAndStream();
+    testDisconnectClearsInputAndPendingOutput();
+    testInvalidFrameDoesNotCorruptPendingOutput();
+
+    std::cout << "All AdaptorProcessor tests passed.\n";
+    return EXIT_SUCCESS;
+}
