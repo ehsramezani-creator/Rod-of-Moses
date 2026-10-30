@@ -465,3 +465,236 @@ Tests must verify actual image properties and output behavior, not only metadata
 The existing InputFrameAdapter accepts and retains standardized BGR8 frames and exposes their metadata.
 
 FrameNormalizer, processing profiles, output-frame conversion, and target-FPS enforcement are proposed future work. They must not be described as implemented until their code and tests are completed.
+
+
+## 11. Approved Adaptor Architecture Decisions — 2026-10-30
+
+This section records the architecture decisions agreed for the next Adaptor development phase. It supplements the earlier normalization notes in this file. These items are design decisions and planned work; they must not be described as implemented until the corresponding source code and tests exist.
+
+### 11.1 Design Goal
+
+Adaptor must be a flexible, source-independent input-preparation layer capable of supplying suitable input data to different computer-vision and image-processing projects connected to Rod-of-Moses.
+
+The architecture must not assume that all GitHub projects use the same image dimensions, pixel representation, color space, tensor layout, numeric range, memory model, or API.
+
+The core Adaptor module must not depend on the internal implementation, framework, or API of any individual algorithm project. Project-specific integration belongs in a separate connector.
+
+### 11.2 ProcessingProfile — Independent Configuration Model
+
+Introduce `adaptor::ProcessingProfile` as an independent class in the Adaptor module.
+
+Responsibilities:
+
+- Store general output-frame preparation settings.
+- Provide safe setters and read-only accessors.
+- Validate its own configuration and report validation errors.
+- Remain independent of GUI code, Qt, OpenCV, capture-source implementations, and algorithm-specific APIs.
+- Perform no image processing itself.
+
+The initial public model should cover:
+
+| Setting | Initial type / options | Semantics |
+|---|---|---|
+| Target width | `int` | Zero is allowed only together with zero target height. |
+| Target height | `int` | Zero is allowed only together with zero target width. |
+| Aspect-ratio policy | `Preserve`, `Crop`, `Stretch` | Defines how input geometry is adapted to fixed output dimensions. |
+| Target FPS | `double` | Zero means no configured output-FPS limit. |
+| Frame-selection policy | `Drop`, `Latest`, `FixedInterval` | Selects the intended strategy for output frame selection/rate handling. |
+| Pixel format | Extensible enum | Initial common formats should include `BGR8`, `RGB8`, `GRAY8`, and `BGRA8`. |
+| Color space | Extensible enum | Kept conceptually separate from pixel storage/channel layout. Initial common spaces may include `BGR`, `RGB`, `Gray`, and `HSV`. |
+| Interpolation | `Nearest`, `Linear`, `Cubic`, `Area`, `Lanczos4` | Selects the resize interpolation method. |
+
+The format and color-space lists are extensible. Do not restrict the architecture to the initial values or assume that a pixel format and a color space are interchangeable.
+
+### 11.3 Dimension Modes
+
+Both output-dimension modes are required:
+
+1. **Preserve input dimensions:** target width and target height are both zero (`0 x 0`). The normalized output retains the input frame's dimensions.
+2. **Fixed dimensions:** target width and target height are both positive. The normalizer produces the configured output dimensions.
+
+Partial dimensions (for example, `0 x 720` or `1280 x 0`) and negative dimensions are invalid. A profile must never interpret one zero dimension as an instruction to infer the other dimension.
+
+### 11.4 Default Values and Validation Behavior
+
+Initial defaults:
+
+- Target dimensions: `0 x 0` (preserve input dimensions).
+- Target FPS: `0.0` (no configured FPS limit).
+- Aspect-ratio policy: `Preserve`.
+- Frame-selection policy: `Latest` as the proposed default; confirm this default against the eventual pipeline scheduling semantics before implementation.
+- Pixel format: `BGR8`.
+- Color space: `BGR`.
+- Interpolation: `Linear`.
+
+Validation rules:
+
+- Dimensions must be either both zero or both positive.
+- Negative dimensions are invalid.
+- Target FPS must be finite and greater than or equal to zero. Negative values, NaN, and positive/negative infinity are invalid.
+- Every enum value must be one of the values supported by the implementation.
+- Setters should reject invalid values and preserve the previous valid state.
+- Setters should return success/failure (for example, `bool`).
+- `isValid()` should provide a convenient validity check.
+- `validate()` should report all detected configuration errors using a standard-library type such as `std::vector<std::string>`.
+
+The model should not require Qt types such as `QStringList`. Avoid Qt and OpenCV dependencies in ProcessingProfile's public header and implementation.
+
+The exact operational semantics of frame-selection policies, aspect-ratio handling, and format conversion must be specified in the FrameNormalizer contract; ProcessingProfile only stores the selected configuration.
+
+### 11.5 Separate AlgorithmInputSpec
+
+Introduce a separate `AlgorithmInputSpec` model to describe the input requirements of a downstream algorithm.
+
+It must not be folded into ProcessingProfile.
+
+AlgorithmInputSpec may describe requirements such as:
+
+- Required or accepted image dimensions and dimension ranges.
+- Accepted pixel formats and color spaces.
+- Channel count, channel order, and bit depth.
+- Per-channel data type and numeric value range.
+- Whether scaling/normalization of pixel values is required.
+- Tensor layout, such as NCHW or NHWC, and batch requirements.
+- Stride/alignment constraints.
+- CPU or GPU memory requirements.
+- Timestamp, sequence, and other metadata requirements.
+
+These are capability/requirement declarations for a destination algorithm, not general output settings. Add fields only when supported by a real integration requirement; do not prematurely make every possible field mandatory.
+
+### 11.6 ProfileValidator and Compatibility
+
+Introduce a separate `ProfileValidator` (or equivalent validation service) to check whether a ProcessingProfile can produce output compatible with an AlgorithmInputSpec.
+
+Keep the responsibilities distinct:
+
+- ProcessingProfile validates its own configuration.
+- AlgorithmInputSpec describes the destination's accepted input contract.
+- ProfileValidator checks compatibility between the two.
+- FrameNormalizer performs the supported frame transformations.
+- The algorithm connector performs project-specific data/API adaptation.
+
+A profile being internally valid does not automatically mean it is compatible with every algorithm.
+
+### 11.7 NormalizedFrame and FrameNormalizer
+
+Define a dedicated normalized-output contract, tentatively named `NormalizedFrame`, rather than silently placing arbitrary output formats inside the existing `framecore::StandardFrame` contract.
+
+The current StandardFrame contract guarantees BGR8 / `CV_8UC3`. Preserve that guarantee unless a separately reviewed contract revision is approved.
+
+FrameNormalizer is responsible for applying a ProcessingProfile to an accepted input frame, including supported resizing, aspect-ratio handling, interpolation, pixel-format conversion, color-space conversion, and actual frame-rate selection/pacing.
+
+FrameNormalizer must remain independent of Direct, Recorded, Webcam, GUI code, and individual algorithm projects. It must report output metadata and errors clearly and preserve explicit buffer-ownership/lifetime guarantees.
+
+Measured input FPS, configured target FPS, and actual output FPS are distinct values. Changing FPS metadata alone does not enforce an output frame rate.
+
+### 11.8 Algorithm Connector Layer
+
+Algorithm-specific integration must live outside the core Adaptor module, in independent connectors (for example, under a future `ProcessingConnectors/` directory).
+
+A connector is responsible for:
+
+1. Declaring or exposing the destination algorithm's input requirements.
+2. Receiving the normalized frame through a stable contract.
+3. Converting it to the destination library/API representation (for example, `cv::Mat`, an ONNX tensor, or a project-specific structure).
+4. Handling project-specific dependencies and invocation.
+5. Reporting conversion and integration errors.
+
+Examples such as OpenCV, ONNX, YOLO, and custom GitHub projects are integration examples, not dependencies that should be added to Adaptor itself.
+
+Adding or replacing an algorithm should require a new or updated connector and its profile/specification, not changes to capture modules or the core Adaptor implementation.
+
+### 11.9 Planned Directory Organization
+
+The following is a future organizational direction, not a requirement to create all directories immediately:
+
+```text
+Adaptor/
+├── include/Adaptor/
+│   ├── ProcessingProfile.h
+│   ├── Input/
+│   │   ├── InputFrameAdapter.h
+│   │   └── InputFrameInfo.h
+│   ├── Normalization/
+│   │   ├── FrameNormalizer.h
+│   │   └── NormalizedFrame.h
+│   ├── Profile/
+│   │   ├── AlgorithmInputSpec.h
+│   │   └── ProfileValidator.h
+│   └── Types/
+│       ├── PixelFormat.h
+│       ├── ColorSpace.h
+│       └── FrameTypes.h
+├── src/
+│   ├── ProcessingProfile.cpp
+│   ├── Normalization/
+│   └── Profile/
+└── tests/
+    ├── ProcessingProfileTests.cpp
+    ├── ProfileValidatorTests.cpp
+    └── FrameNormalizerTests.cpp
+
+ProcessingConnectors/
+├── OpenCVConnector/
+├── ONNXConnector/
+├── YOLOConnector/
+└── CustomConnector/
+```
+
+Keep the existing repository structure intact while implementing incrementally. Do not create speculative connector projects before selecting and evaluating an actual algorithm.
+
+### 11.10 Approved Development Sequence
+
+Proceed in this order:
+
+1. Finalize and document the ProcessingProfile contract and validation rules.
+2. Implement only `ProcessingProfile.h`, `ProcessingProfile.cpp`, and `ProcessingProfileTests.cpp`.
+3. Define AlgorithmInputSpec based on concrete algorithm requirements.
+4. Implement ProfileValidator and compatibility tests.
+5. Define the NormalizedFrame output contract, including format, metadata, ownership, and error semantics.
+6. Implement FrameNormalizer and deterministic unit tests.
+7. Add one real algorithm connector as a proof of the integration architecture.
+8. Add further connectors without introducing algorithm-specific dependencies into Adaptor.
+9. Integrate profile selection and useful input/output observability into the GUI, keeping GUI code separate from processing logic.
+
+Do not begin the next stage until the current stage's interface and tests are reviewed.
+
+### 11.11 ProcessingProfile Test Requirements
+
+At minimum, test:
+
+- Default construction and default values.
+- The `0 x 0` preserve-input-dimensions mode.
+- Positive fixed dimensions.
+- Rejection of partial and negative dimensions.
+- Preservation of the previous values after an invalid setter call.
+- Target FPS zero and positive finite values.
+- Rejection of negative, NaN, and infinite FPS values.
+- Valid and invalid enum values where representable.
+- `isValid()` and complete `validate()` error reporting.
+- Independence from Qt, OpenCV, GUI, and capture-source headers.
+
+### 11.12 Architecture Acceptance Criteria
+
+The design is successful when:
+
+- Direct, Recorded, and Webcam continue to use the same source-independent input contract.
+- ProcessingProfile contains configuration only and performs no image processing.
+- AlgorithmInputSpec describes destination requirements independently of the profile.
+- ProfileValidator checks compatibility without depending on a specific algorithm implementation.
+- FrameNormalizer owns generic frame transformations and actual output-FPS behavior.
+- Each algorithm-specific connector owns its project's API and data conversion.
+- A new algorithm can be integrated without modifying capture modules or adding its dependencies to the core Adaptor module.
+- Public contracts, tests, and documentation make data format, metadata, ownership, and error behavior explicit.
+
+## 12. Git State at the Start of This Documentation Update
+
+The user verified the following local repository state in PowerShell on 2026-10-30 before requesting this documentation update:
+
+- **Local working directory:** `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
+- **Active local branch:** `feature/adaptor-frame-normalization`
+- **Latest local commit:** `94c88ac` — `Test retaining valid frames when source disconnects`
+- **Working tree:** clean.
+- **Upstream tracking branch:** `origin/feature/adaptor-frame-normalization`; the local status output showed no ahead/behind indication at the time of inspection.
+
+This is the state reported by the user's local Git commands before this documentation commit. The commit created by this update will become the new remote branch head. Verify local synchronization with `git pull` or `git fetch` and compare the branch after the documentation update.
