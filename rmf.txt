@@ -28,6 +28,23 @@ git rev-parse origin/refactor/adaptor-single-responsibility
 
 Preserve user changes. Never use `git reset --hard`, force checkout, or destructive cleanup to make the working tree look clean without explicit approval.
 
+## Current Git State (Verified: 2026-10-30)
+
+- **Active branch:** `refactor/adaptor-single-responsibility`
+- **Latest local commit:**
+  - **Full SHA:** `b4cbdd17ccd87ce81c547857cc4aececdbbcf9fe`
+  - **Short SHA:** `b4cbdd1`
+  - **Message:** `Add standalone Windows deployment for InputSource`
+  - **Commit date:** `2026-10-30 20:21:23 +03:30`
+- **Latest remote commit:**
+  - **Full SHA:** `3b455fd697ca9f5ea73002e7a525164420ab2c0a`
+  - **Short SHA:** `3b455fd`
+  - **Message:** `Document validated InputSource Windows deployment`
+- **Local branch status:** One commit ahead of `origin/refactor/adaptor-single-responsibility`.
+- **Push status:** The local deployment commit has not yet been pushed.
+- **Working-tree status at the time of verification:** Only `rmf.txt` was modified, and its changes were staged.
+
+These values describe the repository at the time of verification. Always check the actual Git state before relying on them.
 ## 2. Project purpose and architecture
 
 Rod-of-Moses is a modular C++/CMake/Qt application for obtaining video frames from different sources and preparing them for future computer-vision processing. The target game discussed for vision work is World of Warcraft: Wrath of the Lich King 3.3.5a.
@@ -309,3 +326,142 @@ Specify the profile fields and semantics before implementation:
 ## 8. Accuracy note
 
 The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. The actual Git state and current command output take precedence over this handoff. The latest-commit entry must be updated whenever a new commit is created.
+
+## Adaptor Architecture: Profiles and Frame Normalization
+
+### 1. Current StandardFrame Contract
+
+The current `framecore::StandardFrame` contract provides:
+
+- An image in `CV_8UC3` format with BGR channel ordering.
+- Configured image dimensions.
+- Capture timestamp (`capturedAt`).
+- Standardization timestamp (`standardizedAt`).
+- Source identity (`sourceName`).
+- Frame sequence number (`sequence`).
+- Independent image-buffer ownership when copied.
+
+The StandardFrame contract represents the standardized input exchanged between capture modules and downstream components. Its existing guarantees must remain stable unless an explicit contract revision is approved.
+
+### 2. InputFrameAdapter Responsibilities
+
+`adaptor::InputFrameAdapter` is responsible for:
+
+- Accepting standardized frames.
+- Validating incoming frames.
+- Maintaining independent ownership of the latest accepted frame.
+- Exposing the latest frame and its metadata.
+- Reporting source information and frame dimensions.
+- Measuring the incoming frame rate.
+- Clearing its current state when required.
+
+InputFrameAdapter must not capture images, depend on a specific capture source, implement image normalization, or contain GUI responsibilities.
+
+### 3. Proposed FrameNormalizer Component
+
+Introduce a separate `FrameNormalizer` component inside the Adaptor module.
+
+Its responsibilities should include:
+
+- Applying a selected processing profile to an accepted input frame.
+- Resizing images according to the configured output dimensions.
+- Applying the selected aspect-ratio policy.
+- Performing required pixel-format and color-space conversions.
+- Applying the selected interpolation method.
+- Enforcing the configured output frame-rate policy.
+- Producing a frame that satisfies the selected output contract.
+
+FrameNormalizer must not depend on Direct, Recorded, Webcam, or any specific image-processing algorithm.
+
+### 4. Processing Profiles
+
+A processing profile defines the output requirements of a downstream image-processing workflow.
+
+The initial profile configuration should consider:
+
+- Output Resolution: target width and height.
+- Aspect Ratio Policy: preserve, fit, crop, or stretch.
+- Resize Mode: the strategy used to adapt input dimensions.
+- Target FPS: desired output frame rate.
+- Frame Selection Policy: how frames are selected, skipped, or paced to meet the target FPS.
+- Pixel Format: required output pixel representation.
+- Color Space: required output color space.
+- Interpolation Method: resize interpolation algorithm.
+
+Profiles should be independent configuration data. They must not contain implementation details or dependencies belonging to individual image-processing algorithms.
+
+### 5. Frame-Rate Handling
+
+Target FPS must be enforced through an actual frame-selection or scheduling policy.
+
+Changing only the FPS metadata does not change the real output frame rate.
+
+The implementation must distinguish between:
+
+- Measured input FPS.
+- Configured target output FPS.
+- Actual output FPS.
+
+The selected policy should define how frames are selected, skipped, or paced when the input and target frame rates differ.
+
+### 6. Output Frame Contract
+
+The current StandardFrame contract guarantees BGR8 (`CV_8UC3`).
+
+If a processing profile requires a different pixel format or color space, the output representation must explicitly support that requirement.
+
+Do not silently place a non-BGR8 image inside a StandardFrame while retaining the existing contract.
+
+A dedicated normalized-frame type or an explicitly revised output contract should be considered if multiple output formats are required.
+
+### 7. Architectural Boundaries
+
+The intended processing flow is:
+
+1. Input Sources: Direct, Recorded, and Webcam capture modules.
+2. FrameCore: provides the standardized input-frame contract.
+3. InputFrameAdapter: validates and owns accepted standardized frames.
+4. FrameNormalizer: applies the selected processing profile.
+5. Output Contract: exposes the normalized frame according to its declared format and metadata.
+6. Algorithm Connector: adapts the normalized output to the stable API expected by a particular image-processing project.
+7. Image Processing Algorithm: processes the input without depending on capture-source or Adaptor internals.
+
+Each component must have an independent responsibility and a clear input/output contract. Modules should interact only through stable interfaces.
+
+Adaptor must not depend on the internal implementation of individual GitHub image-processing projects. Algorithm-specific API mapping belongs in a separate connector layer.
+
+### 8. Proposed Implementation Sequence
+
+1. Review and document the existing StandardFrame and InputFrameAdapter contracts.
+2. Define the processing-profile data structure and its validation rules.
+3. Define the normalized output-frame contract.
+4. Implement FrameNormalizer independently of capture sources.
+5. Implement resize and aspect-ratio policies.
+6. Implement pixel-format and color-space conversion where supported.
+7. Implement frame-rate selection and pacing policies.
+8. Integrate profile selection and normalization into the Adaptor workflow.
+9. Display relevant input and output metadata in the Adaptor GUI.
+10. Update module documentation and integration instructions.
+
+### 9. Required Tests
+
+The implementation should include tests for:
+
+- Profile validation and invalid configuration rejection.
+- Output dimensions and aspect-ratio behavior.
+- Resize modes and interpolation methods.
+- Pixel-format and color-space conversion.
+- Input FPS measurement and target FPS enforcement.
+- Frame selection and skipped-frame behavior.
+- Invalid input-frame handling.
+- Output-frame contract validation.
+- Repeated profile application.
+- Independence from capture-source implementations.
+
+Tests must verify actual image properties and output behavior, not only metadata values.
+
+### 10. Current Implementation Status
+
+The existing InputFrameAdapter accepts and retains standardized BGR8 frames and exposes their metadata.
+
+FrameNormalizer, processing profiles, output-frame conversion, and target-FPS enforcement are proposed future work. They must not be described as implemented until their code and tests are completed.
