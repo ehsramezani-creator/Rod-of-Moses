@@ -1,6 +1,5 @@
 #include "Adaptor/TemporalController.h"
 
-#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -29,11 +28,15 @@ void TemporalController::resetStreamStateLocked()
     sourceName_.clear();
     lastSubmittedSequence_.reset();
     lastSubmittedCaptureTime_.reset();
+    lastInputMeasurementAt_.reset();
+    lastOutputMeasurementAt_.reset();
     lastAcceptedCaptureTime_.reset();
     lastDeliveredAt_.reset();
     nextFixedIntervalAt_.reset();
     stats_.hasPendingFrame = false;
-    stats_.connected = false;
+    stats_.streamActive = false;
+    stats_.measuredInputFps = 0.0;
+    stats_.actualOutputFps = 0.0;
 }
 
 bool TemporalController::submit(NormalizedFrame frame)
@@ -70,6 +73,13 @@ bool TemporalController::submit(NormalizedFrame frame)
         return false;
     }
 
+    if (lastInputMeasurementAt_ && frame.capturedAt > *lastInputMeasurementAt_)
+    {
+        const std::chrono::duration<double> elapsed = frame.capturedAt - *lastInputMeasurementAt_;
+        stats_.measuredInputFps = elapsed.count() > 0.0 ? 1.0 / elapsed.count() : 0.0;
+    }
+    lastInputMeasurementAt_ = frame.capturedAt;
+
     const auto interval = frameInterval();
     if (profile_.frameSelectionPolicy() == FrameSelectionPolicy::Drop
         && interval.count() > 0.0
@@ -105,7 +115,7 @@ bool TemporalController::submit(NormalizedFrame frame)
 
     ++stats_.accepted;
     stats_.hasPendingFrame = true;
-    stats_.connected = true;
+    stats_.streamActive = true;
     return true;
 }
 
@@ -148,6 +158,12 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
     pending_.reset();
     ++stats_.delivered;
     stats_.hasPendingFrame = false;
+    if (lastOutputMeasurementAt_ && now > *lastOutputMeasurementAt_)
+    {
+        const std::chrono::duration<double> elapsed = now - *lastOutputMeasurementAt_;
+        stats_.actualOutputFps = elapsed.count() > 0.0 ? 1.0 / elapsed.count() : 0.0;
+    }
+    lastOutputMeasurementAt_ = now;
     lastDeliveredAt_ = now;
 
     if (profile_.frameSelectionPolicy() == FrameSelectionPolicy::FixedInterval
@@ -174,7 +190,9 @@ void TemporalController::reset()
 TemporalController::Stats TemporalController::stats() const
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return stats_;
+    Stats snapshot = stats_;
+    snapshot.targetFps = profile_.targetFps();
+    return snapshot;
 }
 
 } // namespace adaptor
