@@ -1,0 +1,80 @@
+#pragma once
+
+#include "Adaptor/ProcessingProfile.h"
+
+#include <opencv2/core/mat.hpp>
+
+#include <chrono>
+#include <cstdint>
+#include <string>
+#include <utility>
+
+namespace adaptor
+{
+
+// Output of FrameNormalizer. Unlike FrameCore::StandardFrame, this contract
+// supports multiple explicit pixel layouts and color spaces.
+struct NormalizedFrame final
+{
+    cv::Mat image;
+    PixelFormat pixelFormat = PixelFormat::BGR8;
+    ColorSpace colorSpace = ColorSpace::BGR;
+    std::chrono::steady_clock::time_point capturedAt{};
+    std::chrono::steady_clock::time_point normalizedAt{};
+    std::string sourceName;
+    std::uint64_t sequence = 0;
+
+    NormalizedFrame() = default;
+
+    NormalizedFrame(const NormalizedFrame& other)
+        : image(other.image.clone()),
+          pixelFormat(other.pixelFormat),
+          colorSpace(other.colorSpace),
+          capturedAt(other.capturedAt),
+          normalizedAt(other.normalizedAt),
+          sourceName(other.sourceName),
+          sequence(other.sequence)
+    {
+    }
+
+    NormalizedFrame& operator=(const NormalizedFrame& other)
+    {
+        if (this != &other)
+        {
+            cv::Mat independentImage = other.image.clone();
+            image = std::move(independentImage);
+            pixelFormat = other.pixelFormat;
+            colorSpace = other.colorSpace;
+            capturedAt = other.capturedAt;
+            normalizedAt = other.normalizedAt;
+            sourceName = other.sourceName;
+            sequence = other.sequence;
+        }
+        return *this;
+    }
+
+    NormalizedFrame(NormalizedFrame&&) noexcept = default;
+    NormalizedFrame& operator=(NormalizedFrame&&) noexcept = default;
+
+    bool isValid() const noexcept
+    {
+        if (image.empty() || sourceName.empty())
+            return false;
+
+        switch (pixelFormat)
+        {
+        case PixelFormat::BGR8:
+        case PixelFormat::RGB8:
+        case PixelFormat::HSV8:
+            return image.type() == CV_8UC3;
+        case PixelFormat::GRAY8:
+            return image.type() == CV_8UC1;
+        case PixelFormat::BGRA8:
+            return image.type() == CV_8UC4;
+        }
+
+        return false;
+    }
+};
+
+} // namespace adaptor
