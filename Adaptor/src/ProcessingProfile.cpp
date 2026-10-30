@@ -41,6 +41,7 @@ bool isSupported(PixelFormat format) noexcept
     case PixelFormat::RGB8:
     case PixelFormat::GRAY8:
     case PixelFormat::BGRA8:
+    case PixelFormat::HSV8:
         return true;
     }
 
@@ -222,6 +223,15 @@ std::vector<std::string> ProcessingProfile::validate() const
 
     if (!isSupported(interpolationMethod_))
         errors.emplace_back("Interpolation method has an unsupported value.");
+
+    const bool validFormatColorPair =
+        (pixelFormat_ == PixelFormat::BGR8 && colorSpace_ == ColorSpace::BGR) ||
+        (pixelFormat_ == PixelFormat::RGB8 && colorSpace_ == ColorSpace::RGB) ||
+        (pixelFormat_ == PixelFormat::GRAY8 && colorSpace_ == ColorSpace::Gray) ||
+        (pixelFormat_ == PixelFormat::BGRA8 && colorSpace_ == ColorSpace::BGR) ||
+        (pixelFormat_ == PixelFormat::HSV8 && colorSpace_ == ColorSpace::HSV);
+    if (isSupported(pixelFormat_) && isSupported(colorSpace_) && !validFormatColorPair)
+        errors.emplace_back("Pixel format and color space combination is not supported.");
 
     return errors;
 }
