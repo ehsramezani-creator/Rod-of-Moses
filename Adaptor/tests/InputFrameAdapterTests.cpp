@@ -42,6 +42,23 @@ void testSubmitFrameExposesFrameAndMetadata()
     assert(adapter.latestInfo().pixelFormat == QStringLiteral("BGR8 (CV_8UC3)"));
 }
 
+void testDisconnectedSourceCanRetainLastValidFrame()
+{
+    adaptor::InputFrameAdapter adapter;
+    const auto capturedAt = std::chrono::steady_clock::now();
+    const auto frame = makeFrame(7, capturedAt);
+
+    assert(adapter.submitFrame(frame, QStringLiteral("Direct"), false));
+
+    // Connection state and frame validity are independent pieces of information.
+    assert(adapter.hasFrame());
+    assert(adapter.latestFrame() != nullptr);
+    assert(adapter.latestFrame()->sequence == 7);
+    assert(adapter.latestInfo().frameAvailable);
+    assert(adapter.latestInfo().connectionStatus == QStringLiteral("Disconnected"));
+    assert(adapter.latestInfo().sourceName == QStringLiteral("Direct"));
+}
+
 void testSecondFrameUpdatesMeasuredFps()
 {
     adaptor::InputFrameAdapter adapter;
@@ -110,6 +127,7 @@ void testAdapterOwnsIndependentImageData()
 int main()
 {
     testSubmitFrameExposesFrameAndMetadata();
+    testDisconnectedSourceCanRetainLastValidFrame();
     testSecondFrameUpdatesMeasuredFps();
     testInvalidFrameIsRejected();
     testClearResetsAdapterState();
