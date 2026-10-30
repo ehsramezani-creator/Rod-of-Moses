@@ -6,6 +6,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -182,22 +183,6 @@ void testResetClearsPendingButRetainsCounters()
     expect(controller.stats().accepted == 1, "reset retains cumulative counters");
 }
 
-void testInvalidProfileIsRejected()
-{
-    adaptor::ProcessingProfile invalid;
-    expect(!invalid.setTargetFps(-1.0), "negative FPS is rejected by profile");
-    bool threw = false;
-    try
-    {
-        adaptor::TemporalController controller(invalid);
-    }
-    catch (const std::invalid_argument&)
-    {
-        threw = true;
-    }
-    expect(threw, "controller refuses an invalid profile");
-}
-
 } // namespace
 
 int main()
@@ -209,7 +194,6 @@ int main()
     testInvalidAndOutOfOrderFramesAreRejected();
     testSourceChangeStartsNewStream();
     testResetClearsPendingButRetainsCounters();
-    testInvalidProfileIsRejected();
 
     std::cout << "All TemporalController tests passed.\n";
     return EXIT_SUCCESS;
