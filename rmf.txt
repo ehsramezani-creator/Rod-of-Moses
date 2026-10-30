@@ -1,20 +1,19 @@
 # Rod-of-Moses — Development Handoff (RMF)
 
-This file is the starting point for future development sessions. Read it first, then verify the actual Git state and source tree before changing code. The current development focus is the Adaptor module and its integration with InputSource.
+This file is the starting point for future development sessions. Read it first, then verify the actual Git state and source tree before changing code. The current development focus is integrating the completed Adaptor processing pipeline into the live InputSource application.
 
-## 1. Repository and verified working state
+## 1. Repository and working-state reference
 
 - GitHub repository: https://github.com/ehsramezani-creator/Rod-of-Moses
-- Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
-- Active branch: feature/adaptor-frame-normalization
-- TemporalController implementation was added to this branch after the user's approval on 2026-10-30.
-- Latest implementation commit at the time of this handoff update: the TemporalController future-frame guard and deterministic timing-test refinements are committed on this branch; verify the exact branch HEAD before local synchronization.
-- Earlier commits in this implementation sequence added the public interface, implementation, deterministic tests, CMake registration, and FPS metrics.
-- The rmf.txt update is committed separately after these source changes. Verify the resulting branch head and local synchronization before relying on a later SHA.
-- Local build directory used for the latest Adaptor tests: build-adaptor-tests.
-- The user ran the build and tests from the repository root in PowerShell.
+- Local working directory used by the developer: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
+- Development branch: feature/adaptor-frame-normalization
+- Latest confirmed Adaptor verification date: 2026-10-30.
+- The AdaptorProcessor implementation and its integration tests are present on this branch.
+- Seven Adaptor unit-test groups have been built and passed in both Debug and Release configurations, based on the user's reported local build and CTest output on 2026-10-30.
+- Local Adaptor test build directory: build-adaptor-tests.
+- The user runs build and test commands from the repository root in PowerShell.
 
-Start a session by running these commands from the repository root:
+At the start of a future session, verify the actual Git state. Do not assume this document's branch-head SHA or the local checkout is current.
 
     Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
     git status --short --branch
@@ -43,8 +42,34 @@ Architectural boundaries:
 - Adaptor accepts standardized frames, validates and owns accepted data, applies source-independent profile-driven frame preparation, and exposes a clear normalized-output contract.
 - The main InputSource application connects the UI, available capture modules, and Adaptor.
 - Future vision algorithms remain independent of capture implementations and Adaptor internals. Algorithm-specific conversion and API integration belong in separate connectors.
+- A module should be replaceable without requiring unrelated modules to change.
+- UI code displays state; it must not own image-processing or normalization algorithms.
 
-A module should be replaceable without requiring unrelated modules to change. UI code displays state; it must not own image-processing or normalization algorithms.
+The intended processing flow is:
+
+    Direct / Recorded / Webcam
+                |
+                v
+             FrameCore
+                |
+                v
+           StandardFrame
+                |
+                v
+          AdaptorProcessor
+       (validation, normalization,
+         temporal frame control)
+                |
+                v
+          NormalizedFrame
+                |
+                v
+        Algorithm Connector
+                |
+                v
+          Vision Algorithm
+
+The live InputSource application has not yet been connected to this complete AdaptorProcessor workflow. Do not describe the diagram as an already completed runtime integration.
 
 ## 3. Work completed
 
@@ -54,10 +79,12 @@ A module should be replaceable without requiring unrelated modules to change. UI
 - The independent Adaptor module is included in the InputSource CMake build.
 - The active input types are Direct, Recorded, and Webcam.
 - The duplicated legacy IO-control/ tree was removed; active equivalents are under InputSource/.
-- The main InputSource application integrates source selection/preview with Adaptor and submits incoming frame metadata.
+- The main InputSource application integrates source selection and preview with the existing Adaptor input-metadata path.
 - Windows standalone deployment for Debug and Release was implemented and validated. The user confirmed independent package launch and application functionality checks.
 - InputSource/cmake/DeployWindows.cmake handles package creation, configuration-specific Qt platform plugins, runtime DLL copying, qt.conf generation, and unresolved dependency reporting.
 - InputSource/DEPLOYMENT.md documents the deployment process and validation.
+
+Important integration distinction: the current main.cpp path still uses a standalone InputFrameAdapter for incoming metadata. AdaptorProcessor is implemented and tested as a library component, but it is not yet the processor used by the live application frame flow.
 
 ### 3.2 InputFrameAdapter and metadata
 
@@ -72,17 +99,14 @@ A module should be replaceable without requiring unrelated modules to change. UI
 
 The following components have been implemented:
 
-- ProcessingProfile: stores general output-preparation configuration and validates its own settings.
-- AlgorithmInputSpec: describes destination algorithm input requirements independently of ProcessingProfile.
-- ProfileValidator: checks compatibility between a ProcessingProfile and an AlgorithmInputSpec.
-- PixelFormat and ColorSpace are separate concepts. The supported profile formats include BGR8, RGB8, GRAY8, BGRA8, and HSV8, with corresponding color-space compatibility validation.
+- ProcessingProfile stores general output-preparation configuration and validates its own settings.
+- AlgorithmInputSpec describes destination algorithm input requirements independently of ProcessingProfile.
+- ProfileValidator checks compatibility between a ProcessingProfile and an AlgorithmInputSpec.
+- PixelFormat and ColorSpace are separate concepts. Supported profile formats include BGR8, RGB8, GRAY8, BGRA8, and HSV8, with corresponding color-space compatibility validation.
 - ProcessingProfile includes target dimensions, aspect-ratio policy, target FPS configuration, frame-selection policy, pixel format, color space, and interpolation selection.
-
-The profile and compatibility components do not implement image processing and must remain independent of algorithm-specific APIs.
+- These profile and compatibility components do not implement image processing and remain independent of algorithm-specific APIs.
 
 ### 3.4 Normalized output and FrameNormalizer
-
-The following implementation is now present in Adaptor:
 
 - NormalizedFrame is a dedicated output type. It does not weaken or silently change the existing StandardFrame contract.
 - StandardFrame remains BGR8 / CV_8UC3.
@@ -96,11 +120,11 @@ The following implementation is now present in Adaptor:
 - Normalization reports errors through FrameNormalizationResult.
 - FrameNormalizer is independent of Direct, Recorded, Webcam, GUI code, and individual vision algorithms.
 
-Important boundary: FrameNormalizer currently performs spatial and pixel-format/color-space transformations. It does not enforce target FPS, schedule output frames, drop frames, or duplicate frames. Those temporal responsibilities are intentionally reserved for a separate TemporalController.
+FrameNormalizer performs spatial and pixel-format/color-space transformations. It does not enforce target FPS, schedule output frames, drop frames, or duplicate frames. Those temporal responsibilities belong to TemporalController.
 
 ### 3.5 TemporalController
 
-A separate pull-driven TemporalController has now been implemented in Adaptor:
+A separate pull-driven TemporalController has been implemented in Adaptor:
 
 - Input: valid NormalizedFrame objects; output: at most one fresh NormalizedFrame per pull request.
 - The producer calls submit(); the downstream consumer calls tryGetNext().
@@ -114,19 +138,31 @@ A separate pull-driven TemporalController has now been implemented in Adaptor:
 - Statistics expose configured target FPS, measured input FPS, actual delivered FPS, accepted/submitted/delivered counts, rejection/replacement counts, pending state, and stream-active state.
 - The injectable tryGetNext(..., now) timestamp makes timing behavior deterministic in unit tests.
 - Frame ownership is transferred into and out of the controller using move semantics; no extra image clone is performed by the controller.
+- TemporalController is coordinated by AdaptorProcessor inside the Adaptor library.
 
-The TemporalController is now coordinated by AdaptorProcessor inside the Adaptor library. The combined workflow is not yet wired into the InputSource application's live frame flow or Adaptor GUI.
+The standalone component and its unit tests are complete. Live InputSource integration and GUI exposure remain pending.
 
-### 3.6 Latest verified build and test results
+### 3.6 AdaptorProcessor
 
-On 2026-10-30, the user locally verified the six existing Adaptor test groups and TemporalController after pulling commit b3b3f39:
+AdaptorProcessor has been implemented and locally verified:
 
-- TemporalControllerTests built successfully in Release configuration.
-- TemporalControllerUnitTests passed: 1/1.
-- The combined Adaptor test selection passed: 6/6, zero failures.
-- AdaptorProcessor implementation and its new integration test target have since been added. Their local build and test verification is pending; do not report those tests as passing until the user runs them.
+- Coordinates InputFrameAdapter → ProfileValidator → FrameNormalizer → TemporalController.
+- Keeps capture modules unaware of profiles, normalization, and algorithm requirements.
+- Applies profile/specification changes transactionally. If a source frame exists, the new profile is validated and the latest input frame is normalized into a fresh temporal stream before the configuration is committed.
+- A rejected profile change leaves the active profile and pending output unchanged.
+- Source identity changes reset the input adapter's capture-rate measurement and temporal stream.
+- Explicit disconnect clears the current input and pending normalized output while retaining cumulative temporal statistics.
+- Invalid input is rejected without corrupting an already pending valid output.
+- Profile incompatibility or normalization failure clears pending temporal output to prevent stale delivery.
+- AdaptorProcessorTests cover frame acceptance, profile validation, spatial/pixel normalization, temporal delivery, transactional profile changes, invalid input, and disconnect handling.
 
-The six previously verified test targets were:
+AdaptorProcessor is not yet wired into the live InputSource application frame flow.
+
+### 3.7 Latest verified build and test results
+
+On 2026-10-30, the user reported successful Debug and Release builds and successful execution of all seven Adaptor test groups in both configurations.
+
+Verified test targets:
 
 1. InputFrameAdapterUnitTests
 2. ProcessingProfileUnitTests
@@ -134,8 +170,15 @@ The six previously verified test targets were:
 4. ProfileValidatorUnitTests
 5. FrameNormalizerUnitTests
 6. TemporalControllerUnitTests
+7. AdaptorProcessorUnitTests
 
-These results apply to the tested local source state and Release build directory. They are not a claim that all InputSource, capture-module, hardware, GUI, or deployment tests were run in this session.
+Reported result for the Release test run:
+
+    100% tests passed, 0 tests failed out of 7
+
+The user also reported that the Debug build and the seven corresponding Debug test groups passed.
+
+These results apply to the tested local source state and build directories. They are not a claim that all InputSource, capture-module, hardware, GUI, live end-to-end, or deployment tests were run in this session. Future sessions must rely on fresh command output rather than assuming these historical results still apply.
 
 ## 4. Build and test commands
 
@@ -162,7 +205,7 @@ Run the main GUI after a successful Debug build:
 
 ### 4.3 Build and test the Adaptor components
 
-The currently validated local build directory is build-adaptor-tests.
+The local Adaptor test build directory used for the latest verification is build-adaptor-tests.
 
 Build the AdaptorProcessor integration test target:
 
@@ -172,15 +215,19 @@ Run the AdaptorProcessor integration test:
 
     ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R AdaptorProcessorUnitTests
 
-Run all seven currently registered Adaptor test groups:
+Run all seven Adaptor test groups in Release:
 
     ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R "InputFrameAdapterUnitTests|ProcessingProfileUnitTests|AlgorithmInputSpecUnitTests|ProfileValidatorUnitTests|FrameNormalizerUnitTests|TemporalControllerUnitTests|AdaptorProcessorUnitTests"
+
+Run all seven Adaptor test groups in Debug:
+
+    ctest --test-dir ".\build-adaptor-tests" -C Debug --output-on-failure -R "InputFrameAdapterUnitTests|ProcessingProfileUnitTests|AlgorithmInputSpecUnitTests|ProfileValidatorUnitTests|FrameNormalizerUnitTests|TemporalControllerUnitTests|AdaptorProcessorUnitTests"
 
 Do not assume tests passed unless the actual CTest output confirms it.
 
 ### 4.4 Windows standalone deployment
 
-Windows standalone deployment is implemented and validated for Debug and Release. It is opt-in through INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT.
+Windows standalone deployment is implemented and was validated for Debug and Release. It is opt-in through INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT.
 
 Configure with deployment enabled:
 
@@ -196,7 +243,7 @@ Package output directories:
 - InputSource/build-package/Debug/
 - InputSource/build-package/Release/
 
-Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Release uses platforms/qwindows.dll. Each package includes qt.conf. See InputSource/DEPLOYMENT.md for the complete instructions.
+Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Release uses platforms/qwindows.dll. Each package includes qt.conf. See InputSource/DEPLOYMENT.md for complete instructions.
 
 ## 5. Directory and file responsibilities
 
@@ -204,7 +251,7 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 
 - .gitignore — excludes generated files and local-only items, including the extensionless /rmf file.
 - rmf.txt — this development handoff.
-- Adaptor/ — independent frame-adapter, profile, normalization, and metadata GUI module.
+- Adaptor/ — independent frame-adapter, profile, normalization, temporal-control, and metadata GUI module.
 - InputSource/ — primary CMake application and active input-source modules.
 - GUI/CppThreeOptions/ — separate/legacy GUI project; it is not the current InputSource application entry point.
 
@@ -236,12 +283,12 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 - tests/ProfileValidatorTests.cpp — compatibility validation tests.
 - tests/FrameNormalizerTests.cpp — normalized image, conversion, resize-policy, error, and ownership tests.
 - tests/TemporalControllerTests.cpp — deterministic tests for Drop, Latest, FixedInterval, FPS measurements, timestamp/sequence validation, source changes, and reset behavior.
-- tests/AdaptorProcessorTests.cpp — end-to-end tests for frame acceptance, profile validation, spatial/pixel normalization, temporal delivery, atomic profile changes, invalid input, and disconnect handling.
+- tests/AdaptorProcessorTests.cpp — tests for frame acceptance, profile validation, spatial/pixel normalization, temporal delivery, atomic profile changes, invalid input, and disconnect handling.
 
 ### InputSource/
 
 - CMakeLists.txt — top-level CMake configuration; finds Qt/OpenCV and adds FrameCore, capture modules, Adaptor, and InputSourceApp.
-- src/main.cpp — main GUI entry point; source selection/preview, source lifecycle, and passing frames/metadata to Adaptor.
+- src/main.cpp — main GUI entry point; source selection/preview, source lifecycle, and current frame/metadata handoff to Adaptor. The live path still needs to be migrated from its standalone InputFrameAdapter to AdaptorProcessor.
 - FrameCore/ — shared frame contracts and frame-management utilities.
 - DirectCapture/ — live Windows game/application window capture.
 - RecordedCapture/ — video-file source and playback/test UI.
@@ -288,51 +335,50 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 
 ## 6. Remaining work — updated priorities
 
-The following list reflects the implementation and test results recorded above. Do not treat a task as complete until its implementation and relevant tests are present.
+The following list reflects the latest confirmed implementation and test results. A task is complete only when its implementation and relevant verification are present.
 
-### Priority 1 — Temporal frame control (implementation and local verification complete)
+### Priority 1 — Integrate AdaptorProcessor into the live InputSource frame flow
 
-Implemented as a separate pull-driven Adaptor component:
+This is the immediate next development task.
 
-- Drop, Latest, and FixedInterval semantics are defined and implemented.
-- targetFps is enforced by ingress throttling or pull-time delivery gating, depending on policy.
-- Configured target FPS, measured input FPS, and actual delivered FPS are separate statistics.
-- Sequence/timestamp ordering, invalid frames, late polling, source-name changes, and explicit reset behavior are handled.
-- The controller accepts NormalizedFrame and owns at most one pending frame; it does not depend on FramePipeline, capture modules, GUI, or vision algorithms.
-- Deterministic tests cover policy timing boundaries, skipped schedule slots, FPS metrics, sequence/timestamp rejection, source changes, and reset.
-- Local verification on 2026-10-30: TemporalControllerTests built successfully; TemporalControllerUnitTests passed 1/1; the six existing Adaptor test groups passed 6/6.
-- The controller is now coordinated by AdaptorProcessor. Integration with the live InputSource application and GUI remains pending.
+- Replace the standalone InputFrameAdapter path in InputSource/src/main.cpp with the AdaptorProcessor workflow.
+- Submit each valid FrameCore StandardFrame to AdaptorProcessor.
+- Configure an initial ProcessingProfile and AlgorithmInputSpec suitable for a neutral/default downstream consumer; do not invent requirements for an unselected vision algorithm.
+- Retrieve NormalizedFrame through the processor's pull interface at an explicitly defined point in the application frame loop.
+- Decide and document how normalized output is delivered to the next consumer without coupling Adaptor to a specific algorithm.
+- Keep input metadata available to AdaptorWindow through AdaptorProcessor.
+- Preserve source-independent boundaries; capture modules must not depend on Adaptor profile or normalization types.
+- Handle source changes, disconnects, reconnects, invalid frames, and profile-configuration failures.
+- Ensure preview rendering and normalized algorithm output have clearly defined responsibilities and do not accidentally constrain each other's formats.
+- Add focused tests for the main application's processor handoff where practical.
 
-### Priority 2 — Integrate profile-driven normalization into the Adaptor workflow (implementation complete; local verification pending)
+### Priority 2 — Improve Adaptor GUI observability and profile configuration
 
-Implemented through the new AdaptorProcessor class:
-
-- Coordinates InputFrameAdapter → ProfileValidator → FrameNormalizer → TemporalController.
-- Keeps capture modules unaware of profiles, normalization, and algorithm requirements.
-- Applies profile/specification changes transactionally. If a source frame exists, the new profile is validated and the latest input frame is normalized into a fresh temporal stream before the configuration is committed.
-- A rejected profile change leaves the active profile and pending output unchanged.
-- Source identity changes reset the input adapter's capture-rate measurement and temporal stream.
-- Explicit disconnect clears the current input and pending normalized output while retaining cumulative temporal statistics.
-- Invalid input is rejected without corrupting an already pending valid output. Profile incompatibility or normalization failure clears pending temporal output to prevent stale delivery.
-- Added AdaptorProcessorTests for end-to-end normalization, format conversion, algorithm compatibility, transactional profile changes, invalid input, and disconnect handling.
-- Remaining: pull the changes locally, build AdaptorProcessorTests, run its test, then run all seven Adaptor test groups. Fix any failures before marking this priority verified.
-
-### Priority 3 — Integrate AdaptorProcessor and improve Adaptor GUI observability
-
-- Connect the live InputSource frame flow to AdaptorProcessor without introducing capture-module dependencies.
 - Add profile selection/configuration to the Adaptor GUI.
 - Display the active profile and its important settings.
 - Display both input and normalized-output metadata where useful.
 - Report real source connection state and actual processing/normalization errors rather than fixed placeholders.
-- Display configured target FPS and measured/actual FPS as distinct values.
+- Display configured target FPS, measured input FPS, and actual delivered FPS as distinct values.
 - Keep GUI code separate from normalization and temporal-processing logic.
+- Ensure GUI controls update AdaptorProcessor through its public contract rather than implementing processing in widgets.
 
-### Priority 4 — Verify source integration
+### Priority 3 — Verify the complete source-to-output integration
 
 - Add integration tests proving Direct, Recorded, and Webcam can all provide frames through the same FrameCore/Adaptor contracts.
+- Verify the path Capture → FrameCore → AdaptorProcessor → NormalizedFrame.
 - Keep hardware-dependent capture checks separate from deterministic unit tests.
 - Verify source start/stop, disconnection, reconnect, missing-frame, and state-clearing behavior.
 - Confirm that one source implementation can be replaced without changing Adaptor contracts.
+- Test profile changes while a source is active and while no frame is pending.
+- Test failure recovery so stale output is not delivered after source or configuration errors.
+
+### Priority 4 — Measure and validate runtime performance
+
+- Measure input FPS, normalized output FPS, and end-to-end frame latency during live operation.
+- Measure memory use and verify bounded pending-frame behavior under slow-consumer conditions.
+- Check CPU usage and frame-copy behavior for each source type.
+- Verify that temporal policies behave as expected under variable input rates and consumer delays.
+- Record test conditions and results; do not claim performance targets without measurements.
 
 ### Priority 5 — Select and integrate a real vision algorithm
 
@@ -364,9 +410,12 @@ The overall design is successful when:
 - ProfileValidator checks compatibility without depending on a particular algorithm implementation.
 - NormalizedFrame explicitly declares its pixel format, color space, metadata, validity, and ownership behavior.
 - FrameNormalizer performs generic spatial and pixel/color transformations only.
-- TemporalController enforces real output timing and frame-selection behavior. Its standalone implementation exists; live InputSource integration and GUI exposure remain pending.
+- TemporalController enforces real output timing and frame-selection behavior. Its standalone implementation and unit tests are complete; live InputSource integration and GUI exposure remain pending.
+- AdaptorProcessor coordinates input acceptance, compatibility validation, normalization, and temporal delivery. Its unit tests pass in Debug and Release; live application integration remains pending.
 - Each algorithm connector owns its project's API and data conversion.
 - A new algorithm can be integrated without modifying capture modules or adding algorithm-specific dependencies to core Adaptor.
+- The complete runtime path from each capture source to NormalizedFrame is verified.
+- Performance claims are backed by repeatable measurements.
 - Public contracts, tests, and documentation make formats, metadata, ownership, timing, and error behavior explicit.
 
 ## 8. Working procedure for future sessions
@@ -379,8 +428,8 @@ The overall design is successful when:
 6. Provide complete modified file contents when requested.
 7. Build and run the relevant tests; report actual results, not historical results.
 8. Summarize changed paths and the exact commit created.
-9. Do not stage, commit, or push code changes without explicit user approval. A documentation update requested by the user may be committed as that requested file update.
+9. Do not stage, commit, or push code changes without explicit user approval. A documentation update explicitly requested by the user may be committed as that requested file update.
 
 ## 9. Accuracy note
 
-The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. Actual Git state and current command output take precedence over this handoff. The Git state in Section 1 is a point-in-time record from immediately before this documentation update; verify the resulting commit and local synchronization before beginning further work.
+The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. Actual Git state and current command output take precedence over this handoff. The Debug and Release test results in Section 3.7 are a record of the user's reported local verification on 2026-10-30, not a guarantee about later source states or future builds.
