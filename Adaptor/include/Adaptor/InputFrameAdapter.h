@@ -29,14 +29,13 @@ public:
     bool hasFrame() const noexcept;
     const InputFrameInfo& latestInfo() const noexcept;
 
-    // Clears the current frame and resets measured frame-rate state.
+    // Clears the current frame and resets capture timing state.
     void clear() noexcept;
 
 private:
     framecore::StandardFrame latestFrame_;
     InputFrameInfo latestInfo_;
     std::chrono::steady_clock::time_point previousCaptureTime_{};
-    double measuredFps_ = 0.0;
 };
 
 } // namespace adaptor
