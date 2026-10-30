@@ -1,700 +1,353 @@
 # Rod-of-Moses — Development Handoff (RMF)
 
-This file is the starting point for future development sessions. Read it first, then verify the actual Git state and source tree before changing code. The current development focus is the `Adaptor` module and its integration with `InputSource`.
+This file is the starting point for future development sessions. Read it first, then verify the actual Git state and source tree before changing code. The current development focus is the Adaptor module and its integration with InputSource.
 
-## 1. Repository, working directory, and source baseline
+## 1. Repository and verified working state
 
-- **GitHub repository:** https://github.com/ehsramezani-creator/Rod-of-Moses
-- **Local working directory:** `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
-- **Active branch:** `refactor/adaptor-single-responsibility`
-- **Verified source baseline before the Windows deployment work documented below:**
-  - **Full SHA:** `30f40483fe0c6d27461f072419f4ab3f4dd58f64`
-  - **Short SHA:** `30f4048`
-  - **Message:** `Remove legacy IO-control modules and update Adaptor`
-  - **Commit date (UTC):** `2026-10-29 22:08:45 UTC`
-  - **Commit URL:** https://github.com/ehsramezani-creator/Rod-of-Moses/commit/30f40483fe0c6d27461f072419f4ab3f4dd58f64
-- The commit removed the old, duplicated `IO-control/` tree, added the local `/rmf` ignore rule, and updated the Adaptor frame-copy implementation.
-- This is the source baseline for the deployment work recorded in this handoff. The handoff update and the local deployment implementation changes are recorded in subsequent commits.
+- GitHub repository: https://github.com/ehsr amezani-creator/Rod-of-Moses
+- Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
+- Active branch: feature/adaptor-frame-normalization
+- Latest source commit confirmed by the user's successful pull on 2026-10-30, immediately before this documentation update:
+  - Short SHA: 3d5f1de
+  - The user's pull fast-forwarded the branch from a63faf4 to 3d5f1de.
+- The rmf.txt update is being committed separately after that source commit. Verify the resulting branch head and local synchronization before relying on a later SHA.
+- Local build directory used for the latest Adaptor tests: build-adaptor-tests.
+- The user ran the build and tests from the repository root in PowerShell.
 
-Start PowerShell with:
+Start a session by running these commands from the repository root:
 
-```powershell
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
-git status --short --branch
-git log -1 --format="%H%n%s%n%cI"
-git rev-parse HEAD
-git rev-parse origin/refactor/adaptor-single-responsibility
-```
+    Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+    git status --short --branch
+    git log -1 --format="%H%n%s%n%cI"
+    git rev-parse HEAD
+    git rev-parse origin/feature/adaptor-frame-normalization
 
-Preserve user changes. Never use `git reset --hard`, force checkout, or destructive cleanup to make the working tree look clean without explicit approval.
+Preserve user changes. Never use git reset --hard, force checkout, or destructive cleanup to make the working tree look clean without explicit approval.
 
-## Current Git State (Verified: 2026-10-30)
-
-- **Active branch:** `refactor/adaptor-single-responsibility`
-- **Latest local commit:**
-  - **Full SHA:** `b4cbdd17ccd87ce81c547857cc4aececdbbcf9fe`
-  - **Short SHA:** `b4cbdd1`
-  - **Message:** `Add standalone Windows deployment for InputSource`
-  - **Commit date:** `2026-10-30 20:21:23 +03:30`
-- **Latest remote commit:**
-  - **Full SHA:** `3b455fd697ca9f5ea73002e7a525164420ab2c0a`
-  - **Short SHA:** `3b455fd`
-  - **Message:** `Document validated InputSource Windows deployment`
-- **Local branch status:** One commit ahead of `origin/refactor/adaptor-single-responsibility`.
-- **Push status:** The local deployment commit has not yet been pushed.
-- **Working-tree status at the time of verification:** Only `rmf.txt` was modified, and its changes were staged.
-
-These values describe the repository at the time of verification. Always check the actual Git state before relying on them.
 ## 2. Project purpose and architecture
 
-Rod-of-Moses is a modular C++/CMake/Qt application for obtaining video frames from different sources and preparing them for future computer-vision processing. The target game discussed for vision work is World of Warcraft: Wrath of the Lich King 3.3.5a.
+Rod-of-Moses is a modular C++/CMake/Qt application for obtaining video frames from different sources and preparing them for computer-vision processing. The target game discussed for vision work is World of Warcraft: Wrath of the Lich King 3.3.5a.
 
 The three intended input types are:
 
-1. **Direct** — live capture of a Windows game/application window.
-2. **Recorded** — frames decoded from a recorded video file.
-3. **Webcam** — frames captured from a camera device.
+1. Direct — live capture of a Windows game/application window.
+2. Recorded — frames decoded from a recorded video file.
+3. Webcam — frames captured from a camera device.
 
-TightVNC is **not** a current input module. Do not reintroduce it as a fourth source.
+TightVNC is not a current input module. Do not reintroduce it as a fourth source.
 
-Module boundaries are intentional:
+Architectural boundaries:
 
-- **Capture modules** acquire frames from their own source and expose them through a stable interface.
-- **FrameCore** defines the shared frame/source contracts and reusable frame-management/pipeline behavior.
-- **Adaptor** accepts frames through those contracts, owns its adapter logic, and reports frame metadata. Its next major responsibility is configurable, source-independent normalization.
-- **The main InputSource application** connects the UI, available capture modules, and Adaptor.
-- **Future vision algorithms** must remain independent of the capture implementations. If an algorithm needs a different input contract, add a dedicated connector/adapter or profile rather than making Adaptor depend on that algorithm's internals.
+- Capture modules acquire frames from their own source and expose them through a stable interface.
+- FrameCore defines shared frame/source contracts and reusable frame-management/pipeline behavior.
+- Adaptor accepts standardized frames, validates and owns accepted data, applies source-independent profile-driven frame preparation, and exposes a clear normalized-output contract.
+- The main InputSource application connects the UI, available capture modules, and Adaptor.
+- Future vision algorithms remain independent of capture implementations and Adaptor internals. Algorithm-specific conversion and API integration belong in separate connectors.
 
-A module should be replaceable without requiring unrelated modules to change. UI code should display state; it should not become the owner of image-normalization algorithms.
+A module should be replaceable without requiring unrelated modules to change. UI code displays state; it must not own image-processing or normalization algorithms.
 
-## 3. Work completed so far
+## 3. Work completed
 
-Verified from the current branch's source tree and recent commit history:
+### 3.1 Application and capture architecture
 
-- The active application is organized under `InputSource/`, with the shared `FrameCore`, `DirectCapture`, `RecordedCapture`, and `WebcamCapture` modules.
-- The independent `Adaptor/` module is added to the `InputSource` CMake build.
-- `InputFrameAdapter` accepts a valid standardized frame, source label, and connection state; it exposes the latest frame and its metadata and can clear its state.
-- `InputFrameInfo` contains source name, connection status, width, height, measured FPS, pixel format, color space, frame number, capture timestamp, and a frame-available flag.
-- `AdaptorWindow` provides the GUI for displaying input-frame information.
-- The main `InputSource/src/main.cpp` integrates the source-selection/preview UI with the Adaptor and submits incoming frame metadata.
-- Unit-test targets are declared for FrameCore, WebcamCapture, RecordedCapture, and InputFrameAdapter.
-- The duplicated legacy `IO-control/` tree was removed in commit `30f4048`; the active equivalents are under `InputSource/`.
-- Windows standalone deployment for InputSource has been implemented and validated for both Debug and Release configurations. The packages were launched independently and the user confirmed that all application functionality tests passed.
-- `InputSource/cmake/DeployWindows.cmake` performs package creation, selects the configuration-specific Qt platform plugin, copies the executable and resolved non-system runtime DLLs, excludes Windows system/API-set DLLs, generates `qt.conf`, and reports unresolved dependency-scan entries.
-- `InputSource/DEPLOYMENT.md` documents the validated Windows environment, configure/build/package/run commands, package layout, deployment behavior, and test results.
-- Deployment validation used Windows 11, Visual Studio 2026/MSVC 14.51, CMake 4.3.1, Qt 6 through vcpkg, OpenCV 4.12.0, and the `x64-windows` triplet.
-- The local root-level file named `rmf` (without an extension) is ignored by `.gitignore`. The tracked handoff file is `rmf.txt`.
+- The active application is organized under InputSource/, with FrameCore, DirectCapture, RecordedCapture, and WebcamCapture.
+- The independent Adaptor module is included in the InputSource CMake build.
+- The active input types are Direct, Recorded, and Webcam.
+- The duplicated legacy IO-control/ tree was removed; active equivalents are under InputSource/.
+- The main InputSource application integrates source selection/preview with Adaptor and submits incoming frame metadata.
+- Windows standalone deployment for Debug and Release was implemented and validated. The user confirmed independent package launch and application functionality checks.
+- InputSource/cmake/DeployWindows.cmake handles package creation, configuration-specific Qt platform plugins, runtime DLL copying, qt.conf generation, and unresolved dependency reporting.
+- InputSource/DEPLOYMENT.md documents the deployment process and validation.
 
-**Test status:** Earlier development notes reported that these four CTest targets passed at that time: `FrameCoreUnitTests`, `WebcamCaptureUnitTests`, `RecordedFrameSourceUnitTests`, and `InputFrameAdapterUnitTests`. This is historical information, not a claim that the current commit has just been built or tested. Run the commands below after relevant changes.
+### 3.2 InputFrameAdapter and metadata
 
-## 4. Build, test, and run
+- InputFrameAdapter accepts and validates standardized frames.
+- It maintains independent ownership of the latest accepted frame and exposes the latest frame and metadata.
+- It supports clearing its current state.
+- InputFrameInfo includes source name, connection status, width, height, measured FPS, pixel format, color space, frame number, capture timestamp, and frame-available state.
+- AdaptorWindow provides the GUI for displaying incoming-frame information.
+- InputFrameAdapter remains independent of capture-source implementations and GUI responsibilities.
 
-The application CMake project is `InputSource/CMakeLists.txt`. There is no root-level `CMakeLists.txt` in the current repository tree.
+### 3.3 Profiles and compatibility models
 
-### Requirements
+The following components have been implemented:
 
-- Windows and a compatible MSVC/Visual Studio C++ toolchain for DirectCapture.
-- CMake 3.25 or newer for the top-level InputSource project.
-- Qt 6 Widgets; Adaptor also uses Qt 6 Core.
-- OpenCV 4 with `core`, `imgproc`, `highgui`, and `videoio`.
-- The dependencies must be discoverable by CMake. This machine has previously used vcpkg at `C:\Users\ehsra\Documents\GitHub\vcpkg` with the `x64-windows` triplet; verify that path exists before relying on it.
+- ProcessingProfile: stores general output-preparation configuration and validates its own settings.
+- AlgorithmInputSpec: describes destination algorithm input requirements independently of ProcessingProfile.
+- ProfileValidator: checks compatibility between a ProcessingProfile and an AlgorithmInputSpec.
+- PixelFormat and ColorSpace are separate concepts. The supported profile formats include BGR8, RGB8, GRAY8, BGRA8, and HSV8, with corresponding color-space compatibility validation.
+- ProcessingProfile includes target dimensions, aspect-ratio policy, target FPS configuration, frame-selection policy, pixel format, color space, and interpolation selection.
 
-### Configure (only if no usable build directory exists)
+The profile and compatibility components do not implement image processing and must remain independent of algorithm-specific APIs.
 
-First check whether the existing validation build is already configured. Do not delete its cache just to reconfigure it.
+### 3.4 Normalized output and FrameNormalizer
 
-```powershell
-Test-Path ".\InputSource\build-validation\CMakeCache.txt"
-```
+The following implementation is now present in Adaptor:
 
-If it returns `False`, configure using the installed dependencies. For this machine's known vcpkg location, the following is the expected starting command; adjust only if the actual toolchain or dependency paths differ:
+- NormalizedFrame is a dedicated output type. It does not weaken or silently change the existing StandardFrame contract.
+- StandardFrame remains BGR8 / CV_8UC3.
+- NormalizedFrame explicitly records image data, pixel format, color space, source identity, sequence information, and capture/normalization timestamps.
+- NormalizedFrame validates the relationship between pixel format, color space, and OpenCV matrix type.
+- NormalizedFrame copy operations preserve independent image-buffer ownership.
+- FrameNormalizer applies a ProcessingProfile to a valid StandardFrame.
+- Supported spatial policies are Stretch, Preserve (fit with padding), and Crop (cover with center crop).
+- Supported resize interpolation methods are Nearest, Linear, Cubic, Area, and Lanczos4.
+- Supported output conversions include BGR8, RGB8, GRAY8, BGRA8, and HSV8.
+- Normalization reports errors through FrameNormalizationResult.
+- FrameNormalizer is independent of Direct, Recorded, Webcam, GUI code, and individual vision algorithms.
 
-```powershell
-cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
-```
+Important boundary: FrameNormalizer currently performs spatial and pixel-format/color-space transformations. It does not enforce target FPS, schedule output frames, drop frames, or duplicate frames. Those temporal responsibilities are intentionally reserved for a separate TemporalController.
 
-If configuration fails to locate Qt or OpenCV, inspect the CMake error and existing dependency installation before changing paths or installing packages.
+### 3.5 Latest verified build and test results
 
-### Build
+On 2026-10-30, after pulling commit 3d5f1de, the user ran:
 
-```powershell
-cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
-```
+- CMake successfully regenerated build-adaptor-tests.
+- FrameNormalizerTests built successfully in Release configuration.
+- FrameNormalizerUnitTests passed: 1/1.
+- The combined Adaptor test selection passed: 5/5, zero failures.
 
-### Run automated tests
+The five successful test targets were:
 
-```powershell
-ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
-```
+1. InputFrameAdapterUnitTests
+2. ProcessingProfileUnitTests
+3. AlgorithmInputSpecUnitTests
+4. ProfileValidatorUnitTests
+5. FrameNormalizerUnitTests
 
-The test command should report the registered tests and their results. Do not assume all tests passed if CTest reports missing executables, skipped tests, or failures.
+These results apply to the tested local source state and Release build directory. They are not a claim that all InputSource, capture-module, hardware, GUI, or deployment tests were run in this session.
 
-### Run the main GUI
+## 4. Build and test commands
 
-After a successful Debug build:
+The main application CMake project is InputSource/CMakeLists.txt. There is no root-level CMakeLists.txt.
 
-```powershell
-& ".\InputSource\build-validation\Debug\InputSourceApp.exe"
-```
+### 4.1 Configure the main application
 
-This is the expected executable path for the validation build. Do not substitute `Lib\Windows\InputSourceApp.exe` when validating current source changes; that is a separate packaged executable.
+First check whether a usable build directory already exists. Do not delete its cache just to reconfigure it.
 
-### Optional Windows deployment
+    Test-Path ".\InputSource\build-validation\CMakeCache.txt"
 
-Windows standalone deployment is implemented and validated. It remains opt-in through `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT`.
+If it returns False, configure with the installed dependencies:
 
-Configure with deployment enabled (from the repository root):
+    cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
 
-```powershell
-cmake -S ".\\InputSource" -B ".\\InputSource\\build-validation" -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
-```
+### 4.2 Build and test the main application
 
-Build and package Debug:
+    cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
+    ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
 
-```powershell
-cmake --build ".\\InputSource\\build-validation" --config Debug --parallel 4
-```
+Run the main GUI after a successful Debug build:
 
-Build and package Release:
+    & ".\InputSource\build-validation\Debug\InputSourceApp.exe"
 
-```powershell
-cmake --build ".\\InputSource\\build-validation" --config Release --parallel 4
-```
+### 4.3 Build and test the Adaptor components
+
+The currently validated local build directory is build-adaptor-tests.
+
+Build the FrameNormalizer test target:
+
+    cmake --build ".\build-adaptor-tests" --config Release --target FrameNormalizerTests
+
+Run the FrameNormalizer test:
+
+    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R FrameNormalizerUnitTests
+
+Run all five currently implemented Adaptor test groups:
+
+    ctest --test-dir ".\build-adaptor-tests" -C Release --output-on-failure -R "InputFrameAdapterUnitTests|ProcessingProfileUnitTests|AlgorithmInputSpecUnitTests|ProfileValidatorUnitTests|FrameNormalizerUnitTests"
+
+Do not assume tests passed unless the actual CTest output confirms it.
+
+### 4.4 Windows standalone deployment
+
+Windows standalone deployment is implemented and validated for Debug and Release. It is opt-in through INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT.
+
+Configure with deployment enabled:
+
+    cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+
+Build/package Debug or Release:
+
+    cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
+    cmake --build ".\InputSource\build-validation" --config Release --parallel 4
 
 Package output directories:
 
-- `InputSource/build-package/Debug/`
-- `InputSource/build-package/Release/`
+- InputSource/build-package/Debug/
+- InputSource/build-package/Release/
 
-Run each standalone package from its own directory:
+Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Release uses platforms/qwindows.dll. Each package includes qt.conf. See InputSource/DEPLOYMENT.md for the complete instructions.
 
-```powershell
-$package = (Resolve-Path ".\\InputSource\\build-package\\Debug").Path
-Set-Location $package
-.\\InputSourceApp.exe
-```
-
-Use `Release` instead of `Debug` to launch the Release package. The Debug package uses `platforms/qwindowsd.dll`; Release uses `platforms/qwindows.dll`. Each package includes `qt.conf` so Qt loads its platform plugin from the package directory.
-
-See `InputSource/DEPLOYMENT.md` for the complete deployment guide and validation record.
-
-## 5. Directory and file responsibility map
+## 5. Directory and file responsibilities
 
 ### Repository root
 
-- **`.gitignore`** — excludes generated files and local-only items, including the extensionless `/rmf` file. Keep the tracked `rmf.txt` distinct from that ignored file.
-- **`rmf.txt`** — this development handoff: current branch/commit, architecture, build/test/run instructions, completed work, and future tasks.
-- **`Adaptor/`** — independent frame-adapter and metadata GUI module.
-- **`InputSource/`** — primary CMake application and its active input-source modules.
-- **`GUI/CppThreeOptions/`** — separate/legacy three-option GUI. Do not assume it is the current main application; the active application entry point is `InputSource/src/main.cpp`.
+- .gitignore — excludes generated files and local-only items, including the extensionless /rmf file.
+- rmf.txt — this development handoff.
+- Adaptor/ — independent frame-adapter, profile, normalization, and metadata GUI module.
+- InputSource/ — primary CMake application and active input-source modules.
+- GUI/CppThreeOptions/ — separate/legacy GUI project; it is not the current InputSource application entry point.
 
-### `Adaptor/`
+### Adaptor/
 
-- **`CMakeLists.txt`** — builds the static `Adaptor` library from the adapter and window sources and declares the `InputFrameAdapterTests` CTest target.
-- **`README.md`** — module-specific documentation.
-- **`include/Adaptor/AdaptorWindow.h`** — public declaration of the Adaptor information window.
-- **`include/Adaptor/InputFrameAdapter.h`** — source-independent adapter interface for accepting a standardized frame and exposing the latest accepted frame/metadata.
-- **`include/Adaptor/InputFrameInfo.h`** — plain metadata structure; intentionally contains no widgets or capture-source objects.
-- **`src/AdaptorWindow.cpp`** — GUI layout and display of incoming-frame information.
-- **`src/InputFrameAdapter.cpp`** — validation, ownership/state handling, and metadata generation for submitted frames.
-- **`tests/InputFrameAdapterTests.cpp`** — unit tests for accepted/rejected frames, metadata, state retention, and clearing behavior.
+- CMakeLists.txt — builds the Adaptor library and registers its unit-test targets.
+- README.md — module documentation.
+- include/Adaptor/AdaptorWindow.h — Adaptor information-window declaration.
+- include/Adaptor/InputFrameAdapter.h — source-independent interface for accepting standardized frames and exposing the latest accepted frame/metadata.
+- include/Adaptor/InputFrameInfo.h — metadata structure without widgets or capture-source objects.
+- include/Adaptor/ProcessingProfile.h — profile configuration and validation interface.
+- include/Adaptor/AlgorithmInputSpec.h — downstream algorithm input-requirement model.
+- include/Adaptor/ProfileValidator.h — profile/specification compatibility validation.
+- include/Adaptor/NormalizedFrame.h — normalized output-frame contract, metadata, validation, and ownership semantics.
+- include/Adaptor/FrameNormalizer.h — normalization result and FrameNormalizer interface.
+- src/AdaptorWindow.cpp — GUI layout and display of input-frame information.
+- src/InputFrameAdapter.cpp — input validation, ownership/state handling, and metadata generation.
+- src/ProcessingProfile.cpp — profile settings and self-validation.
+- src/AlgorithmInputSpec.cpp — algorithm input-specification behavior.
+- src/ProfileValidator.cpp — compatibility checks between profile and algorithm requirements.
+- src/FrameNormalizer.cpp — image resizing, aspect-ratio handling, and supported pixel/color conversions.
+- tests/InputFrameAdapterTests.cpp — adapter acceptance, rejection, metadata, state, and clearing tests.
+- tests/ProcessingProfileTests.cpp — profile defaults and validation tests.
+- tests/AlgorithmInputSpecTests.cpp — algorithm input-specification tests.
+- tests/ProfileValidatorTests.cpp — compatibility validation tests.
+- tests/FrameNormalizerTests.cpp — normalized image, conversion, resize-policy, error, and ownership tests.
 
-### `InputSource/`
+### InputSource/
 
-- **`CMakeLists.txt`** — top-level CMake configuration for the integrated application. Finds Qt/OpenCV and adds FrameCore, WebcamCapture, RecordedCapture, DirectCapture on Windows, Adaptor, and InputSourceApp.
-- **`src/main.cpp`** — main GUI entry point; source selection/preview, source lifecycle, frame processing, and passing frames/metadata to Adaptor.
-- **`FrameCore/`** — shared contracts and frame-management utilities.
-- **`DirectCapture/`** — live Windows window/game capture.
-- **`RecordedCapture/`** — video-file source and standalone playback/test UI.
-- **`WebcamCapture/`** — camera capture and camera-device discovery.
-- **`cmake/DeployWindows.cmake`** — Windows standalone package generation, runtime dependency handling, Qt platform plugin deployment, and `qt.conf` generation.
-- **`DEPLOYMENT.md`** — Windows standalone deployment guide and Debug/Release validation results.
-- **`build-validation/`** — local generated build tree when present; do not manually edit generated files or commit the build output.
+- CMakeLists.txt — top-level CMake configuration; finds Qt/OpenCV and adds FrameCore, capture modules, Adaptor, and InputSourceApp.
+- src/main.cpp — main GUI entry point; source selection/preview, source lifecycle, and passing frames/metadata to Adaptor.
+- FrameCore/ — shared frame contracts and frame-management utilities.
+- DirectCapture/ — live Windows game/application window capture.
+- RecordedCapture/ — video-file source and playback/test UI.
+- WebcamCapture/ — camera capture and camera-device discovery.
+- cmake/DeployWindows.cmake — Windows standalone package generation and runtime dependency handling.
+- DEPLOYMENT.md — Windows standalone deployment guide and validation record.
+- build-validation/ — generated local build tree when present; do not edit generated files or commit build output.
 
-### `InputSource/FrameCore/`
+### InputSource/FrameCore/
 
-- **`CMakeLists.txt`** — builds the FrameCore static library and its test target.
-- **`README.md`** — documents the shared frame contract and intended behavior.
-- **`include/FrameSource.h`** — source-independent interface and source/frame descriptors.
-- **`include/StandardFrame.h`** — standardized frame data, timestamps, source identity, sequence, and validity/ownership semantics.
-- **`include/FrameManager.h`** — configuration and public interface for converting/resizing raw frames.
-- **`include/FramePipeline.h`** — bounded thread-safe frame queue/pipeline interface.
-- **`src/FrameManager.cpp`** — frame conversion and resize/padding/cropping implementation.
-- **`src/FramePipeline.cpp`** — bounded queue and transfer implementation.
-- **`tests/FrameCoreTests.cpp`** — tests for standardization, ownership, and pipeline behavior.
+- CMakeLists.txt — FrameCore library and test target.
+- README.md — shared frame contract and behavior.
+- include/FrameSource.h — source-independent interface and source/frame descriptors.
+- include/StandardFrame.h — standardized frame data, timestamps, source identity, sequence, validity, and ownership semantics.
+- include/FrameManager.h and src/FrameManager.cpp — raw-frame conversion and resize/padding/cropping behavior.
+- include/FramePipeline.h and src/FramePipeline.cpp — bounded thread-safe frame queue and transfer behavior.
+- tests/FrameCoreTests.cpp — standardization, ownership, and pipeline tests.
 
-### `InputSource/DirectCapture/`
+### InputSource/DirectCapture/
 
-- **`CMakeLists.txt`** — defines the Windows DirectCapture target and platform dependencies.
-- **`include/DirectFrameSource.h`** — public Direct frame-source interface.
-- **`src/DirectFrameSource.cpp`** — Windows Graphics Capture implementation.
-- **`main.cpp`** — standalone DirectCapture entry point, if that target is built.
-- **`Portable/README.txt`** — portability/package notes.
-- This module captures frames; it should not contain vision-algorithm-specific normalization.
+- CMakeLists.txt — Windows DirectCapture target and platform dependencies.
+- include/DirectFrameSource.h — public Direct frame-source interface.
+- src/DirectFrameSource.cpp — Windows Graphics Capture implementation.
+- main.cpp — standalone DirectCapture entry point, if built.
+- Portable/README.txt — portability/package notes.
 
-### `InputSource/RecordedCapture/`
+### InputSource/RecordedCapture/
 
-- **`CMakeLists.txt`** — defines the Recorded source and its tests/application target.
-- **`include/RecordedFrameSource.h`** — public interface for reading recorded-video frames.
-- **`src/RecordedFrameSource.cpp`** — video decoding, seeking/range, and frame delivery implementation.
-- **`app/RecordedPlayerWindow.h`** — playback window declaration.
-- **`app/RecordedPlayerWindow.cpp`** — playback controls, timeline/range selection, preview, and status display.
-- **`app/main.cpp`** — standalone Recorded player entry point.
-- **`tests/RecordedFrameSourceTests.cpp`** — automated tests for recorded frame-source behavior.
+- CMakeLists.txt — Recorded source and its tests/application target.
+- include/RecordedFrameSource.h and src/RecordedFrameSource.cpp — video decoding, seeking/range, and frame delivery.
+- app/RecordedPlayerWindow.h and app/RecordedPlayerWindow.cpp — playback controls, timeline/range selection, preview, and status.
+- app/main.cpp — standalone Recorded player entry point.
+- tests/RecordedFrameSourceTests.cpp — automated recorded-source tests.
 
-### `InputSource/WebcamCapture/`
+### InputSource/WebcamCapture/
 
-- **`CMakeLists.txt`** — defines webcam targets and unit tests using OpenCV.
-- **`include/WebcamCapture.h`** — webcam capture interface.
-- **`include/WebcamFrameSource.h`** — wrapper exposing webcam frames through the shared FrameCore contract.
-- **`include/WindowsCameraDeviceProvider.h`** — interface for discovering Windows camera devices.
-- **`src/WebcamCapture.cpp`** — camera open/read/close behavior.
-- **`src/WebcamFrameSource.cpp`** — integration of webcam capture with FrameCore.
-- **`src/WindowsCameraDeviceProvider.cpp`** — Windows camera enumeration/provider implementation.
-- **`main.cpp`** — standalone webcam capture entry point.
-- **`app/main.cpp`** — app/tool entry point for webcam preview or integration.
-- **`app/WebcamFrameIntegrationTest.cpp`** — manual/integration-oriented frame flow test.
-- **`tests/WebcamCaptureTests.cpp`** — automated webcam capture/device-provider tests.
+- CMakeLists.txt — webcam targets and unit tests.
+- include/WebcamCapture.h and src/WebcamCapture.cpp — camera open/read/close behavior.
+- include/WebcamFrameSource.h and src/WebcamFrameSource.cpp — webcam integration with FrameCore.
+- include/WindowsCameraDeviceProvider.h and src/WindowsCameraDeviceProvider.cpp — Windows camera discovery/provider.
+- main.cpp and app/main.cpp — standalone capture/preview entry points.
+- app/WebcamFrameIntegrationTest.cpp — manual/integration-oriented frame-flow test.
+- tests/WebcamCaptureTests.cpp — automated webcam/device-provider tests.
 
-### `GUI/CppThreeOptions/`
+## 6. Remaining work — updated priorities
 
-This is a separate GUI project retained in the repository. Inspect its own CMake and source before using or modifying it. It is not the entry point used by the current `InputSource` build.
+The following list reflects the implementation and test results recorded above. Do not treat a task as complete until its implementation and relevant tests are present.
 
-## 6. Future tasks
+### Priority 1 — Implement temporal frame control
 
-Prioritize work in this order. Confirm each design choice before implementing behavior that changes the frame contract.
+Create a separate TemporalController (or equivalent component), keeping temporal behavior out of FrameNormalizer.
 
-### Priority 1 — Define Adaptor profiles
+- Define precise semantics for the profile's frame-selection policies: Drop, Latest, and FixedInterval.
+- Enforce target FPS through actual frame selection and/or scheduling, not by changing metadata alone.
+- Distinguish measured input FPS, configured target FPS, and actual output FPS.
+- Define timestamp, sequence, late-frame, missing-frame, and source-disconnect behavior.
+- Specify whether the controller is pull-driven or push/scheduler-driven and how it interacts with FramePipeline.
+- Avoid unnecessary frame copies while preserving output ownership guarantees.
+- Add deterministic unit tests for rate limiting, frame skipping/selection, timing boundaries, sequence behavior, and invalid/disconnected input.
+- Confirm the intended default policy against the real pipeline semantics before finalizing it.
 
-Specify the profile fields and semantics before implementation:
+### Priority 2 — Integrate profile-driven normalization into the Adaptor workflow
 
-- Target width/height and output aspect ratio.
-- Resize policy: preserve with padding, fill-and-crop, or stretch.
-- Target frame rate and policy for rate conversion/dropped frames.
-- Pixel format/channel order and color space.
-- Pixel depth/type, timestamp meaning, and frame sequence behavior.
-- Invalid-frame, unsupported-format, disconnected-source, and missing-frame behavior.
-- Which fields are input requirements, output guarantees, or display-only metadata.
+- Connect accepted InputFrameAdapter frames to FrameNormalizer.
+- Add profile selection/configuration to the Adaptor workflow.
+- Define how profile changes are applied while frames are arriving.
+- Define behavior for invalid profiles, unsupported conversions, source disconnection, and normalization errors.
+- Keep capture modules unaware of profiles and normalization internals.
+- Add end-to-end tests for input frame → profile validation → normalization → normalized output.
 
-### Priority 2 — Implement source-independent normalization
+### Priority 3 — Improve Adaptor GUI observability
 
-- Keep normalization logic outside GUI classes.
-- Apply profiles to frames using FrameCore contracts.
-- Avoid dependencies on Direct, Recorded, Webcam, or any particular vision algorithm.
-- Define clear output metadata and error reporting.
-- Avoid unnecessary frame copies while preserving the documented ownership contract.
+- Display the active profile and its important settings.
+- Display both input and normalized-output metadata where useful.
+- Report real source connection state and actual processing/normalization errors rather than fixed placeholders.
+- When temporal control exists, display configured target FPS and measured/actual FPS as distinct values.
+- Keep GUI code separate from normalization and temporal-processing logic.
 
-### Priority 3 — Expand tests
+### Priority 4 — Verify source integration
 
-- Add unit tests for resize/aspect ratio, padding/crop/stretch, FPS policy, color conversion, timestamps, invalid frames, and profile validation.
-- Add integration tests showing that Direct, Recorded, and Webcam use the same frame contract.
-- Rebuild and run CTest after each relevant change.
-- Keep hardware-dependent/manual capture checks distinct from deterministic unit tests.
+- Add integration tests proving Direct, Recorded, and Webcam can all provide frames through the same FrameCore/Adaptor contracts.
+- Keep hardware-dependent capture checks separate from deterministic unit tests.
+- Verify source start/stop, disconnection, reconnect, missing-frame, and state-clearing behavior.
+- Confirm that one source implementation can be replaced without changing Adaptor contracts.
 
-### Priority 4 — Improve Adaptor GUI observability
+### Priority 5 — Select and integrate a real vision algorithm
 
-- Display the active profile and, where useful, input and output metadata.
-- Report real source connection state and errors rather than fixed placeholders.
-- Keep UI code separate from frame processing and normalization logic.
+- Evaluate candidate computer-vision projects for World of Warcraft: WotLK 3.3.5a.
+- Verify source availability, license, dependencies, maintenance state, and Windows/C++ compatibility.
+- Derive AlgorithmInputSpec from the selected project's actual input requirements.
+- Define a matching ProcessingProfile.
+- Implement one independent Algorithm Connector as a proof of the architecture.
+- Keep algorithm-specific libraries, tensor conversion, API calls, and error handling outside the core Adaptor module.
+- Add connector tests and a small integration validation.
+- Add further connectors only when there is a real selected algorithm and a concrete need.
 
-### Priority 5 — Add vision-algorithm connectors
+### Priority 6 — Documentation and deployment validation
 
-- Evaluate candidate computer-vision projects for the target game and verify their licenses, dependencies, and Windows/C++ compatibility.
-- Define a profile for each algorithm's input requirements.
-- Add a separate connector when an algorithm has a different API or frame contract; do not embed algorithm-specific code in Adaptor.
-
-### Priority 6 — Packaging and documentation
-
-- Windows standalone deployment for Debug and Release is implemented and has passed independent launch and application functionality checks.
-- Keep `InputSource/DEPLOYMENT.md` and this handoff synchronized with future deployment changes.
-- Verify deployment on a clean Windows machine without the development environment installed.
-- Investigate optional runtime dependencies only if a clean-machine test identifies missing components; the deployment script reports unresolved dependency-scan entries.
+- Update Adaptor/README.md with the implemented profile, normalized-frame, and temporal-controller contracts as those components stabilize.
+- Keep this rmf.txt synchronized with actual source code, tests, and Git state.
+- Verify the standalone Debug and Release packages on a clean Windows machine without the development environment installed.
+- Investigate unresolved runtime dependencies only if clean-machine validation identifies missing components.
 - Keep Debug and Release packages separate.
-- Use small, descriptive commits and push only when requested.
 
-## 7. Working procedure for future sessions
+## 7. Architecture acceptance criteria
+
+The overall design is successful when:
+
+- Direct, Recorded, and Webcam use the same source-independent frame contract.
+- StandardFrame continues to guarantee BGR8 / CV_8UC3.
+- ProcessingProfile contains configuration only and performs no image processing.
+- AlgorithmInputSpec describes destination requirements independently of ProcessingProfile.
+- ProfileValidator checks compatibility without depending on a particular algorithm implementation.
+- NormalizedFrame explicitly declares its pixel format, color space, metadata, validity, and ownership behavior.
+- FrameNormalizer performs generic spatial and pixel/color transformations only.
+- TemporalController enforces real output timing and frame-selection behavior.
+- Each algorithm connector owns its project's API and data conversion.
+- A new algorithm can be integrated without modifying capture modules or adding algorithm-specific dependencies to core Adaptor.
+- Public contracts, tests, and documentation make formats, metadata, ownership, timing, and error behavior explicit.
+
+## 8. Working procedure for future sessions
 
 1. Read this file.
-2. Verify the working directory, branch, HEAD, and remote status.
-3. Inspect `git status --short --branch`; preserve any user changes.
-4. Inspect the actual files before making assumptions from this document.
-5. Keep changes focused on the requested module and provide complete file contents when requested.
-6. Run the relevant build and tests; report the actual results, not historical results.
-7. Summarize changed paths and any new commit precisely.
-8. Do not stage, commit, or push code changes without explicit user approval.
-
-## 8. Accuracy note
-
-The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. The actual Git state and current command output take precedence over this handoff. The latest-commit entry must be updated whenever a new commit is created.
-
-## Adaptor Architecture: Profiles and Frame Normalization
-
-### 1. Current StandardFrame Contract
-
-The current `framecore::StandardFrame` contract provides:
-
-- An image in `CV_8UC3` format with BGR channel ordering.
-- Configured image dimensions.
-- Capture timestamp (`capturedAt`).
-- Standardization timestamp (`standardizedAt`).
-- Source identity (`sourceName`).
-- Frame sequence number (`sequence`).
-- Independent image-buffer ownership when copied.
-
-The StandardFrame contract represents the standardized input exchanged between capture modules and downstream components. Its existing guarantees must remain stable unless an explicit contract revision is approved.
-
-### 2. InputFrameAdapter Responsibilities
-
-`adaptor::InputFrameAdapter` is responsible for:
-
-- Accepting standardized frames.
-- Validating incoming frames.
-- Maintaining independent ownership of the latest accepted frame.
-- Exposing the latest frame and its metadata.
-- Reporting source information and frame dimensions.
-- Measuring the incoming frame rate.
-- Clearing its current state when required.
-
-InputFrameAdapter must not capture images, depend on a specific capture source, implement image normalization, or contain GUI responsibilities.
-
-### 3. Proposed FrameNormalizer Component
-
-Introduce a separate `FrameNormalizer` component inside the Adaptor module.
-
-Its responsibilities should include:
-
-- Applying a selected processing profile to an accepted input frame.
-- Resizing images according to the configured output dimensions.
-- Applying the selected aspect-ratio policy.
-- Performing required pixel-format and color-space conversions.
-- Applying the selected interpolation method.
-- Enforcing the configured output frame-rate policy.
-- Producing a frame that satisfies the selected output contract.
-
-FrameNormalizer must not depend on Direct, Recorded, Webcam, or any specific image-processing algorithm.
-
-### 4. Processing Profiles
-
-A processing profile defines the output requirements of a downstream image-processing workflow.
-
-The initial profile configuration should consider:
-
-- Output Resolution: target width and height.
-- Aspect Ratio Policy: preserve, fit, crop, or stretch.
-- Resize Mode: the strategy used to adapt input dimensions.
-- Target FPS: desired output frame rate.
-- Frame Selection Policy: how frames are selected, skipped, or paced to meet the target FPS.
-- Pixel Format: required output pixel representation.
-- Color Space: required output color space.
-- Interpolation Method: resize interpolation algorithm.
-
-Profiles should be independent configuration data. They must not contain implementation details or dependencies belonging to individual image-processing algorithms.
-
-### 5. Frame-Rate Handling
-
-Target FPS must be enforced through an actual frame-selection or scheduling policy.
-
-Changing only the FPS metadata does not change the real output frame rate.
-
-The implementation must distinguish between:
-
-- Measured input FPS.
-- Configured target output FPS.
-- Actual output FPS.
-
-The selected policy should define how frames are selected, skipped, or paced when the input and target frame rates differ.
-
-### 6. Output Frame Contract
-
-The current StandardFrame contract guarantees BGR8 (`CV_8UC3`).
-
-If a processing profile requires a different pixel format or color space, the output representation must explicitly support that requirement.
-
-Do not silently place a non-BGR8 image inside a StandardFrame while retaining the existing contract.
-
-A dedicated normalized-frame type or an explicitly revised output contract should be considered if multiple output formats are required.
-
-### 7. Architectural Boundaries
-
-The intended processing flow is:
-
-1. Input Sources: Direct, Recorded, and Webcam capture modules.
-2. FrameCore: provides the standardized input-frame contract.
-3. InputFrameAdapter: validates and owns accepted standardized frames.
-4. FrameNormalizer: applies the selected processing profile.
-5. Output Contract: exposes the normalized frame according to its declared format and metadata.
-6. Algorithm Connector: adapts the normalized output to the stable API expected by a particular image-processing project.
-7. Image Processing Algorithm: processes the input without depending on capture-source or Adaptor internals.
-
-Each component must have an independent responsibility and a clear input/output contract. Modules should interact only through stable interfaces.
-
-Adaptor must not depend on the internal implementation of individual GitHub image-processing projects. Algorithm-specific API mapping belongs in a separate connector layer.
-
-### 8. Proposed Implementation Sequence
-
-1. Review and document the existing StandardFrame and InputFrameAdapter contracts.
-2. Define the processing-profile data structure and its validation rules.
-3. Define the normalized output-frame contract.
-4. Implement FrameNormalizer independently of capture sources.
-5. Implement resize and aspect-ratio policies.
-6. Implement pixel-format and color-space conversion where supported.
-7. Implement frame-rate selection and pacing policies.
-8. Integrate profile selection and normalization into the Adaptor workflow.
-9. Display relevant input and output metadata in the Adaptor GUI.
-10. Update module documentation and integration instructions.
-
-### 9. Required Tests
-
-The implementation should include tests for:
-
-- Profile validation and invalid configuration rejection.
-- Output dimensions and aspect-ratio behavior.
-- Resize modes and interpolation methods.
-- Pixel-format and color-space conversion.
-- Input FPS measurement and target FPS enforcement.
-- Frame selection and skipped-frame behavior.
-- Invalid input-frame handling.
-- Output-frame contract validation.
-- Repeated profile application.
-- Independence from capture-source implementations.
-
-Tests must verify actual image properties and output behavior, not only metadata values.
-
-### 10. Current Implementation Status
-
-The existing InputFrameAdapter accepts and retains standardized BGR8 frames and exposes their metadata.
-
-FrameNormalizer, processing profiles, output-frame conversion, and target-FPS enforcement are proposed future work. They must not be described as implemented until their code and tests are completed.
-
-
-## 11. Approved Adaptor Architecture Decisions — 2026-10-30
-
-This section records the architecture decisions agreed for the next Adaptor development phase. It supplements the earlier normalization notes in this file. These items are design decisions and planned work; they must not be described as implemented until the corresponding source code and tests exist.
-
-### 11.1 Design Goal
-
-Adaptor must be a flexible, source-independent input-preparation layer capable of supplying suitable input data to different computer-vision and image-processing projects connected to Rod-of-Moses.
-
-The architecture must not assume that all GitHub projects use the same image dimensions, pixel representation, color space, tensor layout, numeric range, memory model, or API.
-
-The core Adaptor module must not depend on the internal implementation, framework, or API of any individual algorithm project. Project-specific integration belongs in a separate connector.
-
-### 11.2 ProcessingProfile — Independent Configuration Model
-
-Introduce `adaptor::ProcessingProfile` as an independent class in the Adaptor module.
-
-Responsibilities:
-
-- Store general output-frame preparation settings.
-- Provide safe setters and read-only accessors.
-- Validate its own configuration and report validation errors.
-- Remain independent of GUI code, Qt, OpenCV, capture-source implementations, and algorithm-specific APIs.
-- Perform no image processing itself.
-
-The initial public model should cover:
-
-| Setting | Initial type / options | Semantics |
-|---|---|---|
-| Target width | `int` | Zero is allowed only together with zero target height. |
-| Target height | `int` | Zero is allowed only together with zero target width. |
-| Aspect-ratio policy | `Preserve`, `Crop`, `Stretch` | Defines how input geometry is adapted to fixed output dimensions. |
-| Target FPS | `double` | Zero means no configured output-FPS limit. |
-| Frame-selection policy | `Drop`, `Latest`, `FixedInterval` | Selects the intended strategy for output frame selection/rate handling. |
-| Pixel format | Extensible enum | Initial common formats should include `BGR8`, `RGB8`, `GRAY8`, and `BGRA8`. |
-| Color space | Extensible enum | Kept conceptually separate from pixel storage/channel layout. Initial common spaces may include `BGR`, `RGB`, `Gray`, and `HSV`. |
-| Interpolation | `Nearest`, `Linear`, `Cubic`, `Area`, `Lanczos4` | Selects the resize interpolation method. |
-
-The format and color-space lists are extensible. Do not restrict the architecture to the initial values or assume that a pixel format and a color space are interchangeable.
-
-### 11.3 Dimension Modes
-
-Both output-dimension modes are required:
-
-1. **Preserve input dimensions:** target width and target height are both zero (`0 x 0`). The normalized output retains the input frame's dimensions.
-2. **Fixed dimensions:** target width and target height are both positive. The normalizer produces the configured output dimensions.
-
-Partial dimensions (for example, `0 x 720` or `1280 x 0`) and negative dimensions are invalid. A profile must never interpret one zero dimension as an instruction to infer the other dimension.
-
-### 11.4 Default Values and Validation Behavior
-
-Initial defaults:
-
-- Target dimensions: `0 x 0` (preserve input dimensions).
-- Target FPS: `0.0` (no configured FPS limit).
-- Aspect-ratio policy: `Preserve`.
-- Frame-selection policy: `Latest` as the proposed default; confirm this default against the eventual pipeline scheduling semantics before implementation.
-- Pixel format: `BGR8`.
-- Color space: `BGR`.
-- Interpolation: `Linear`.
-
-Validation rules:
-
-- Dimensions must be either both zero or both positive.
-- Negative dimensions are invalid.
-- Target FPS must be finite and greater than or equal to zero. Negative values, NaN, and positive/negative infinity are invalid.
-- Every enum value must be one of the values supported by the implementation.
-- Setters should reject invalid values and preserve the previous valid state.
-- Setters should return success/failure (for example, `bool`).
-- `isValid()` should provide a convenient validity check.
-- `validate()` should report all detected configuration errors using a standard-library type such as `std::vector<std::string>`.
-
-The model should not require Qt types such as `QStringList`. Avoid Qt and OpenCV dependencies in ProcessingProfile's public header and implementation.
-
-The exact operational semantics of frame-selection policies, aspect-ratio handling, and format conversion must be specified in the FrameNormalizer contract; ProcessingProfile only stores the selected configuration.
-
-### 11.5 Separate AlgorithmInputSpec
-
-Introduce a separate `AlgorithmInputSpec` model to describe the input requirements of a downstream algorithm.
-
-It must not be folded into ProcessingProfile.
-
-AlgorithmInputSpec may describe requirements such as:
-
-- Required or accepted image dimensions and dimension ranges.
-- Accepted pixel formats and color spaces.
-- Channel count, channel order, and bit depth.
-- Per-channel data type and numeric value range.
-- Whether scaling/normalization of pixel values is required.
-- Tensor layout, such as NCHW or NHWC, and batch requirements.
-- Stride/alignment constraints.
-- CPU or GPU memory requirements.
-- Timestamp, sequence, and other metadata requirements.
-
-These are capability/requirement declarations for a destination algorithm, not general output settings. Add fields only when supported by a real integration requirement; do not prematurely make every possible field mandatory.
-
-### 11.6 ProfileValidator and Compatibility
-
-Introduce a separate `ProfileValidator` (or equivalent validation service) to check whether a ProcessingProfile can produce output compatible with an AlgorithmInputSpec.
-
-Keep the responsibilities distinct:
-
-- ProcessingProfile validates its own configuration.
-- AlgorithmInputSpec describes the destination's accepted input contract.
-- ProfileValidator checks compatibility between the two.
-- FrameNormalizer performs the supported frame transformations.
-- The algorithm connector performs project-specific data/API adaptation.
-
-A profile being internally valid does not automatically mean it is compatible with every algorithm.
-
-### 11.7 NormalizedFrame and FrameNormalizer
-
-Define a dedicated normalized-output contract, tentatively named `NormalizedFrame`, rather than silently placing arbitrary output formats inside the existing `framecore::StandardFrame` contract.
-
-The current StandardFrame contract guarantees BGR8 / `CV_8UC3`. Preserve that guarantee unless a separately reviewed contract revision is approved.
-
-FrameNormalizer is responsible for applying a ProcessingProfile to an accepted input frame, including supported resizing, aspect-ratio handling, interpolation, pixel-format conversion, color-space conversion, and actual frame-rate selection/pacing.
-
-FrameNormalizer must remain independent of Direct, Recorded, Webcam, GUI code, and individual algorithm projects. It must report output metadata and errors clearly and preserve explicit buffer-ownership/lifetime guarantees.
-
-Measured input FPS, configured target FPS, and actual output FPS are distinct values. Changing FPS metadata alone does not enforce an output frame rate.
-
-### 11.8 Algorithm Connector Layer
-
-Algorithm-specific integration must live outside the core Adaptor module, in independent connectors (for example, under a future `ProcessingConnectors/` directory).
-
-A connector is responsible for:
-
-1. Declaring or exposing the destination algorithm's input requirements.
-2. Receiving the normalized frame through a stable contract.
-3. Converting it to the destination library/API representation (for example, `cv::Mat`, an ONNX tensor, or a project-specific structure).
-4. Handling project-specific dependencies and invocation.
-5. Reporting conversion and integration errors.
-
-Examples such as OpenCV, ONNX, YOLO, and custom GitHub projects are integration examples, not dependencies that should be added to Adaptor itself.
-
-Adding or replacing an algorithm should require a new or updated connector and its profile/specification, not changes to capture modules or the core Adaptor implementation.
-
-### 11.9 Planned Directory Organization
-
-The following is a future organizational direction, not a requirement to create all directories immediately:
-
-```text
-Adaptor/
-├── include/Adaptor/
-│   ├── ProcessingProfile.h
-│   ├── Input/
-│   │   ├── InputFrameAdapter.h
-│   │   └── InputFrameInfo.h
-│   ├── Normalization/
-│   │   ├── FrameNormalizer.h
-│   │   └── NormalizedFrame.h
-│   ├── Profile/
-│   │   ├── AlgorithmInputSpec.h
-│   │   └── ProfileValidator.h
-│   └── Types/
-│       ├── PixelFormat.h
-│       ├── ColorSpace.h
-│       └── FrameTypes.h
-├── src/
-│   ├── ProcessingProfile.cpp
-│   ├── Normalization/
-│   └── Profile/
-└── tests/
-    ├── ProcessingProfileTests.cpp
-    ├── ProfileValidatorTests.cpp
-    └── FrameNormalizerTests.cpp
-
-ProcessingConnectors/
-├── OpenCVConnector/
-├── ONNXConnector/
-├── YOLOConnector/
-└── CustomConnector/
-```
-
-Keep the existing repository structure intact while implementing incrementally. Do not create speculative connector projects before selecting and evaluating an actual algorithm.
-
-### 11.10 Approved Development Sequence
-
-Proceed in this order:
-
-1. Finalize and document the ProcessingProfile contract and validation rules.
-2. Implement only `ProcessingProfile.h`, `ProcessingProfile.cpp`, and `ProcessingProfileTests.cpp`.
-3. Define AlgorithmInputSpec based on concrete algorithm requirements.
-4. Implement ProfileValidator and compatibility tests.
-5. Define the NormalizedFrame output contract, including format, metadata, ownership, and error semantics.
-6. Implement FrameNormalizer and deterministic unit tests.
-7. Add one real algorithm connector as a proof of the integration architecture.
-8. Add further connectors without introducing algorithm-specific dependencies into Adaptor.
-9. Integrate profile selection and useful input/output observability into the GUI, keeping GUI code separate from processing logic.
-
-Do not begin the next stage until the current stage's interface and tests are reviewed.
-
-### 11.11 ProcessingProfile Test Requirements
-
-At minimum, test:
-
-- Default construction and default values.
-- The `0 x 0` preserve-input-dimensions mode.
-- Positive fixed dimensions.
-- Rejection of partial and negative dimensions.
-- Preservation of the previous values after an invalid setter call.
-- Target FPS zero and positive finite values.
-- Rejection of negative, NaN, and infinite FPS values.
-- Valid and invalid enum values where representable.
-- `isValid()` and complete `validate()` error reporting.
-- Independence from Qt, OpenCV, GUI, and capture-source headers.
-
-### 11.12 Architecture Acceptance Criteria
-
-The design is successful when:
-
-- Direct, Recorded, and Webcam continue to use the same source-independent input contract.
-- ProcessingProfile contains configuration only and performs no image processing.
-- AlgorithmInputSpec describes destination requirements independently of the profile.
-- ProfileValidator checks compatibility without depending on a specific algorithm implementation.
-- FrameNormalizer owns generic frame transformations and actual output-FPS behavior.
-- Each algorithm-specific connector owns its project's API and data conversion.
-- A new algorithm can be integrated without modifying capture modules or adding its dependencies to the core Adaptor module.
-- Public contracts, tests, and documentation make data format, metadata, ownership, and error behavior explicit.
-
-## 12. Git State at the Start of This Documentation Update
-
-The user verified the following local repository state in PowerShell on 2026-10-30 before requesting this documentation update:
-
-- **Local working directory:** `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
-- **Active local branch:** `feature/adaptor-frame-normalization`
-- **Latest local commit:** `94c88ac` — `Test retaining valid frames when source disconnects`
-- **Working tree:** clean.
-- **Upstream tracking branch:** `origin/feature/adaptor-frame-normalization`; the local status output showed no ahead/behind indication at the time of inspection.
-
-This is the state reported by the user's local Git commands before this documentation commit. The commit created by this update will become the new remote branch head. Verify local synchronization with `git pull` or `git fetch` and compare the branch after the documentation update.
+2. Verify the working directory, branch, HEAD, upstream status, and working tree.
+3. Preserve all user changes; do not perform destructive Git operations without explicit approval.
+4. Inspect actual source files before relying on this document.
+5. Keep changes focused on the requested module.
+6. Provide complete modified file contents when requested.
+7. Build and run the relevant tests; report actual results, not historical results.
+8. Summarize changed paths and the exact commit created.
+9. Do not stage, commit, or push code changes without explicit user approval. A documentation update requested by the user may be committed as that requested file update.
+
+## 9. Accuracy note
+
+The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. Actual Git state and current command output take precedence over this handoff. The Git state in Section 1 is a point-in-time record from immediately before this documentation update; verify the resulting commit and local synchronization before beginning further work.
