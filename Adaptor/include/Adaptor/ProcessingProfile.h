@@ -25,7 +25,8 @@ enum class PixelFormat
     BGR8,
     RGB8,
     GRAY8,
-    BGRA8
+    BGRA8,
+    HSV8
 };
 
 enum class ColorSpace
