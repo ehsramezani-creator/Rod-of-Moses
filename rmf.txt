@@ -563,3 +563,84 @@ Metrics must be maintained per connector so that the performance or failure of o
 - Verify that a connector can be added, removed, or replaced without changing Adaptor or unrelated connectors.
 - Treat the overflow and scheduling behavior above as the default design. Any later change must be documented and tested explicitly.
 
+## 10.6 Agreed implementation-oriented performance decisions
+
+**Status: Agreed design specification only. None of the Dispatcher, worker, queue, scheduling, or metrics behavior below should be described as implemented until source code and tests confirm it.**
+
+The following decisions refine Sections 10.1–10.5 and are the baseline for the first Dispatcher implementation.
+
+#### Worker and execution model
+
+- Create one independent worker thread for each registered, running Algorithm Connector.
+- Each worker consumes only its connector's private queue and invokes that connector's `IAlgorithmConnector::process()`.
+- A connector's slow processing must not hold a Dispatcher-wide lock or block another connector's worker.
+- The initial implementation uses dedicated workers rather than a shared thread pool. This favors isolation and predictable scheduling for the expected small number of algorithms. Track active worker count and resource usage; revisit a pool only if measured thread overhead becomes material.
+- Do not hold a queue mutex while calling `process()`, initializing or shutting down a connector, or performing other potentially slow external work.
+
+#### Bounded queue and default capacity
+
+- Give every connector its own bounded queue. The default capacity is **3 frames per connector**; capacity is independently configurable and validated as a positive bounded value.
+- Use a fixed-capacity, preallocated ring-buffer structure (or an equivalent allocation-free bounded queue) so normal enqueue/dequeue operations do not allocate memory or grow the queue.
+- Queue operations on the producer/dispatch path must be short and non-blocking. The producer must never wait for a consumer to make room.
+- Queue synchronization protects only queue state and shared queue metadata. Release the lock before any image processing or connector callback.
+- Queue capacity bounds the number of queued frame references, not the memory used by a frame already being processed by its worker.
+
+#### Frame ownership and copy avoidance
+
+- Fan-out should share one immutable normalized-frame object among connector queues, preferably through `std::shared_ptr<const adaptor::NormalizedFrame>` or an equivalent explicit shared-ownership handle.
+- Do not clone the image buffer once per connector merely to enqueue the same frame. Enqueue/dequeue should copy or move only a small ownership handle.
+- The shared frame must remain alive until every queued or in-flight consumer releases its reference.
+- A const-qualified wrapper alone does not make OpenCV's underlying `cv::Mat` storage deeply immutable. The connector contract must prohibit mutation of shared pixels. If a connector requires writable input, it must make its own copy at its own boundary; one connector must never modify pixels visible to another connector.
+- Keep the existing Adaptor/NormalizedFrame ownership contract explicit and do not silently change its current copy semantics as part of Dispatcher work.
+
+#### Scheduling and frame selection
+
+- Keep target processing FPS independent for each connector. A target of 30 FPS, 10 FPS, or 2 FPS for different connectors must not change the upstream Adaptor rate or another connector's schedule.
+- Use `std::chrono::steady_clock` for elapsed-time scheduling and rate calculations; do not use wall-clock time for intervals.
+- Make waiting event-driven rather than polling: workers sleep while no eligible frame is available and are awakened when work arrives, when their state changes, or when shutdown is requested. Use a condition-variable design compatible with C++20 stop-token-aware shutdown where practical.
+- Preserve the selected policy semantics:
+  - `Latest`: keep the newest pending frames within the configured capacity; when full, evict the oldest queued frame to admit the newest.
+  - `FIFO`: preserve enqueue order; when full, reject the incoming frame without waiting.
+  - `FixedInterval`: admit only frames eligible under the configured sampling interval; when full, reject the eligible incoming frame without waiting.
+- Do not create catch-up bursts after a worker falls behind. Define and test how missed schedule slots are skipped.
+- Avoid unnecessary wakeups and repeated clock checks. Scheduling decisions should be made when work arrives and when the worker becomes eligible to process, not through a tight loop.
+
+#### Metrics, state, and failure isolation
+
+- Maintain lightweight per-connector counters and snapshots: received, enqueued/accepted, processed, replaced, dropped/rejected, current and maximum queue depth, queue capacity, configured target FPS, measured processing FPS, and relevant queue/processing latency.
+- Use atomics for independent counters where appropriate. Keep compound queue snapshots consistent without introducing a global hot lock. Metrics collection must not copy image data.
+- Report connector lifecycle state and the latest error independently for each connector.
+- Catch exceptions at the worker boundary. A connector failure must transition that connector to a faulted state and must not terminate the Dispatcher or other workers.
+- Make it possible to stop, remove, or replace one connector without disturbing unrelated connectors. Define safe synchronization for registration/removal so no worker or queued frame outlives the connector object it uses.
+
+#### Lifecycle and shutdown
+
+- Use C++20 `std::jthread` and stop tokens for worker lifetime management.
+- Stop accepting new work for the connector, request stop, wake any sleeping worker, and join it before destroying its connector, queue, or synchronization state. Release queued frame references during orderly teardown.
+- A stop token cannot forcibly interrupt arbitrary synchronous code inside `IAlgorithmConnector::process()`. A connector whose `process()` call blocks indefinitely can delay worker join and shutdown. Connector implementations should therefore provide bounded processing or their own cooperative cancellation strategy if they need prompt shutdown.
+- Connector initialization, processing, and shutdown must have a documented threading/lifecycle contract; do not call a connector concurrently unless its contract explicitly permits it.
+
+#### Responsibility boundaries
+
+- Adaptor remains responsible only for source-independent validation, normalization, and temporal frame preparation. It does not own algorithm queues, worker threads, algorithm registration, or algorithm-specific APIs.
+- AlgorithmDispatcher owns connector registration/lifecycle, fan-out, per-connector queues, scheduling, workers, overflow handling, and dispatcher-level metrics.
+- Each `IAlgorithmConnector` owns algorithm-specific conversion, invocation, and result/error interpretation. Its `process()` call operates on one delivered input and does not implement its own competing Dispatcher queue.
+- Keep AlgorithmConnector and Dispatcher contracts independent of any particular vision library. Do not add algorithm-specific dependencies to Adaptor or FrameCore.
+
+#### Initial implementation and verification requirements
+
+The first implementation should prioritize correctness and measured efficiency rather than speculative lock-free complexity. Start with a small, bounded, preallocated queue and short critical sections; introduce lock-free structures, thread pools, or custom allocators only if profiling demonstrates a real bottleneck.
+
+Add deterministic tests for:
+- independent workers and fan-out to multiple connectors;
+- independent target FPS and policy behavior;
+- default capacity of three and custom capacities;
+- full-queue behavior for Latest, FIFO, and FixedInterval;
+- producer non-blocking behavior under slow or stalled consumers;
+- shared-frame lifetime and prevention of cross-connector mutation;
+- connector exceptions and independent fault recovery/removal;
+- stop while idle, stop with queued frames, and stop while processing;
+- queue/worker/resource metrics and bounded queue memory.
+
+All performance claims must be supported by repeatable measurements (CPU, memory, queue latency, frame latency, and throughput) on the actual workload. These decisions define the intended baseline; they do not imply that the Dispatcher has been implemented or benchmarked.
+
