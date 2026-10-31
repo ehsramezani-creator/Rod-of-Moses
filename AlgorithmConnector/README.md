@@ -18,9 +18,13 @@ individual image-processing algorithms.
   implementations.
 - Algorithm-specific libraries and result payloads remain behind concrete
   connector implementations.
-- The interface is synchronous. A future Dispatcher owns fan-out, worker
-  threads, per-connector target FPS, bounded queues, overflow policies,
-  metrics, and failure isolation.
+- The interface is synchronous. The Dispatcher will own fan-out, worker
+  threads, per-connector target FPS, queue scheduling, metrics, and failure
+  isolation.
+- `BoundedFrameQueue` is the first implemented Dispatcher building block. It
+  provides a fixed-capacity ring buffer, independent queue instances, the
+  `Latest`, `FIFO`, and `FixedInterval` overflow behavior, and stop-token-aware
+  waiting. It does not create workers or implement FPS scheduling.
 
 ## Frame ownership
 
@@ -47,8 +51,23 @@ ctest --test-dir build -C Release --output-on-failure
 OpenCV core must be discoverable by CMake. The Adaptor public headers are
 referenced through the sibling `../Adaptor/include` directory.
 
-## Current scope
+## Current implementation scope
 
-This commit adds only the connector contracts and their fake-connector tests.
-It does not implement a Dispatcher, queues, scheduling, worker threads, or a
-production algorithm connector.
+Implemented:
+- Stable synchronous connector contracts.
+- Fake-connector contract tests.
+- A preallocated, fixed-capacity `BoundedFrameQueue` with a default capacity
+  of three frames.
+- `Latest` replacement and `FIFO` / `FixedInterval` reject-on-full behavior.
+- Queue close/wakeup behavior and deterministic unit tests.
+
+Not implemented yet:
+- Algorithm registration and removal.
+- Dispatcher fan-out.
+- Per-connector worker threads and lifecycle orchestration.
+- Target-FPS / FixedInterval scheduling.
+- Per-connector metrics and fault isolation at the worker boundary.
+- A production algorithm connector.
+
+The queue is a standalone building block; it must not be mistaken for a
+complete AlgorithmDispatcher.
