@@ -1,19 +1,19 @@
 # Rod-of-Moses — Development Handoff (RMF)
 
-This file is the starting point for future development sessions. Read it first, then verify the actual Git state and source tree before changing code. The current development focus is integrating the completed Adaptor processing pipeline into the live InputSource application.
+This file is the starting point for future development sessions. Read it first, then verify the actual Git state and source tree before changing code. The live InputSource application now submits captured StandardFrame objects to AdaptorProcessor and retrieves normalized output through its pull interface. The next focus is defining the stable contract for a separate Algorithm Connector.
 
 ## 1. Repository and working-state reference
 
 - GitHub repository: https://github.com/ehsramezani-creator/Rod-of-Moses
 - Local working directory used by the developer: `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-active`
 - Local development branch: `feature/adaptor-frame-normalization`
-- Published GitHub branch for the verified local history: `feature/adaptor-frame-normalization-local-9fb4293`
-- Latest confirmed commit on that published branch: `9fb4293` — `Fix ProcessingProfile color space test`.
-- The local development branch was pushed successfully to the published branch above, and its upstream was set accordingly.
-- The older remote branch `feature/adaptor-frame-normalization` had 54 divergent commits at the time of publication. Those commits were intentionally not merged, rebased, or pulled into the local development history. Do not incorporate them unless the user explicitly requests it after reviewing the divergence.
-- A local stash named `ProcessingProfile RGB test correction` was retained as a backup; do not drop it without permission.
-- At the time commit `9fb4293` was pushed, the local working tree was clean.
-- Latest full InputSource verification reported by the user: Debug build succeeded, all 10 CTest targets passed, and the standalone Debug package launched and passed the user's manual application checks on 2026-10-30.
+- Its configured upstream: `origin/feature/adaptor-frame-normalization-local-9fb4293`.
+- Local HEAD confirmed by the user: `9fb42938b009e73b6b7504bcd3dd2ea4c74190a2` — `Fix ProcessingProfile color space test`.
+- The GitHub branch `feature/adaptor-frame-normalization-local-9fb4293` is based directly on that local HEAD and currently contains a documentation-only `rmf.txt` update. It is the safe publication branch for this working history.
+- The separate GitHub branch `feature/adaptor-frame-normalization` contains 54 commits not present in the accepted local history. The user has explicitly stated that these commits break the project and must not be incorporated. Do not fetch/merge/rebase/cherry-pick/pull those commits into the working branch, and do not use that branch as the source of truth.
+- The local working tree is NOT clean. At the last user-provided status check it contained a modified `InputSource/src/main.cpp`, untracked `InputSource/src/MainWindow/`, an untracked backup `InputSource/src/main.cpp.before-adaptor-processor.bak`, and `recovery-backup-2026-10-30/`. Preserve all of them exactly; do not overwrite, delete, reset, clean, stash, or switch away from this state without explicit approval.
+- The user reports the current computer state is acceptable and is the baseline for all further development.
+- Latest reported verification after live AdaptorProcessor integration: Debug build succeeded, all 10 CTest targets passed, and the user manually confirmed Direct, Recorded, and Webcam all work in the application.
 - Seven Adaptor test groups had also passed in Debug and Release in the separate `build-adaptor-tests` tree.
 - These are historical local results, not a claim of clean-machine deployment validation.
 
@@ -73,7 +73,7 @@ The intended processing flow is:
                 v
           Vision Algorithm
 
-The live InputSource application has not yet been connected to this complete AdaptorProcessor workflow. Do not describe the diagram as an already completed runtime integration.
+The live InputSource application is now connected to this AdaptorProcessor workflow. The separate Algorithm Connector remains future work.
 
 ## 3. Work completed
 
@@ -83,12 +83,12 @@ The live InputSource application has not yet been connected to this complete Ada
 - The independent Adaptor module is included in the InputSource CMake build.
 - The active input types are Direct, Recorded, and Webcam.
 - The duplicated legacy IO-control/ tree was removed; active equivalents are under InputSource/.
-- The main InputSource application integrates source selection and preview with the existing Adaptor input-metadata path.
+- The main InputSource application integrates source selection, preview, AdaptorProcessor submission, normalized-frame retrieval, and Adaptor input-metadata display.
 - Windows standalone deployment for Debug and Release was implemented and validated. The user confirmed independent package launch and application functionality checks.
 - InputSource/cmake/DeployWindows.cmake handles package creation, configuration-specific Qt platform plugins, runtime DLL copying, qt.conf generation, and unresolved dependency reporting.
 - InputSource/DEPLOYMENT.md documents the deployment process and validation.
 
-Important integration distinction: the current main.cpp path still uses a standalone InputFrameAdapter for incoming metadata. AdaptorProcessor is implemented and tested as a library component, but it is not yet the processor used by the live application frame flow.
+Live integration is now implemented in the user's working tree: each accepted StandardFrame is submitted to `adaptor::AdaptorProcessor::submitFrame()`. The AdaptorWindow metadata view is refreshed from `AdaptorProcessor::inputInfo()`. Preview rendering continues to use the original StandardFrame, independently of the normalized output path.
 
 ### 3.2 InputFrameAdapter and metadata
 
@@ -160,14 +160,14 @@ AdaptorProcessor has been implemented and locally verified:
 - Profile incompatibility or normalization failure clears pending temporal output to prevent stale delivery.
 - AdaptorProcessorTests cover frame acceptance, profile validation, spatial/pixel normalization, temporal delivery, transactional profile changes, invalid input, and disconnect handling.
 
-AdaptorProcessor is not yet wired into the live InputSource application frame flow.
+AdaptorProcessor is wired into the live InputSource application frame flow in the current working tree. The GUI uses the processor's input metadata, while normalized output is retrieved independently through the pull interface.
 
 ### 3.7 Latest verified build and test results
 
-On 2026-10-30, the user reported the following successful verification from the repository root in PowerShell:
+After integrating AdaptorProcessor into the live InputSource application, the user reported a successful Debug build and the following successful test run from the current build tree:
 
-    cmake --build ".\\InputSource\\build-validation" --config Debug --parallel 4
-    ctest --test-dir ".\\InputSource\\build-validation" -C Debug --output-on-failure
+    cmake --build ".\\build-adaptor-current" --config Debug --parallel 4
+    ctest --test-dir ".\\build-adaptor-current" -C Debug --output-on-failure
 
 All 10 InputSource CTest targets passed (10/10):
 
@@ -182,11 +182,7 @@ All 10 InputSource CTest targets passed (10/10):
 9. TemporalControllerUnitTests
 10. AdaptorProcessorUnitTests
 
-The user then launched:
-
-    & ".\\InputSource\\build-package\\Debug\\InputSourceApp.exe"
-
-The user confirmed that the standalone Debug application launched and the manual application checks were successful. The package was generated under `InputSource/build-package/Debug`.
+The user also confirmed that the integrated application ran successfully and that all three active input sources — Direct, Recorded, and Webcam — worked in the GUI. The integration uses a separate 5 ms timer to poll `AdaptorProcessor::tryGetNext()` and stores the latest normalized frame in `latestNormalizedFrame_`. When the last active source disconnects, the application calls `disconnectSource()`, clears the latest normalized frame, and stops the polling timer. The initial ProcessingProfile and AlgorithmInputSpec use their default configurations (BGR8 output).
 
 Separately, the seven Adaptor test groups listed below had passed in both Debug and Release in the `build-adaptor-tests` build tree:
 
@@ -200,7 +196,7 @@ Separately, the seven Adaptor test groups listed below had passed in both Debug 
 
 Commit `9fb4293` updates the ProcessingProfile color-space test expectation to RGB, consistent with RGB8. It changes a test only; no production code was changed in that commit.
 
-These results are based on user-reported local command output on 2026-10-30. They do not establish clean-machine deployment validation, nor do they prove that AdaptorProcessor is already wired into the live InputSource frame flow. Future sessions must rely on fresh command output rather than assuming these historical results still apply.
+These results are based on user-reported local command output and manual checks on 2026-10-31. They establish successful local integration testing for the current working state, but do not establish clean-machine deployment validation. Future sessions must rely on fresh command output rather than assuming these historical results still apply.
 
 ## 4. Build and test commands
 
@@ -321,7 +317,7 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 ### InputSource/
 
 - CMakeLists.txt — top-level CMake configuration; finds Qt/OpenCV and adds FrameCore, capture modules, Adaptor, and InputSourceApp.
-- src/main.cpp — main GUI entry point; source selection/preview, source lifecycle, and current frame/metadata handoff to Adaptor. The live path still needs to be migrated from its standalone InputFrameAdapter to AdaptorProcessor.
+- src/main.cpp — main GUI entry point; source selection/preview, source lifecycle, submission of StandardFrame to AdaptorProcessor, metadata handoff to AdaptorWindow, and setup/cleanup of normalized-frame polling.
 - FrameCore/ — shared frame contracts and frame-management utilities.
 - DirectCapture/ — live Windows game/application window capture.
 - RecordedCapture/ — video-file source and playback/test UI.
@@ -370,22 +366,32 @@ Run each package from its own directory. Debug uses platforms/qwindowsd.dll; Rel
 
 The following list reflects the latest confirmed implementation and test results. A task is complete only when its implementation and relevant verification are present.
 
-### Priority 1 — Integrate AdaptorProcessor into the live InputSource frame flow
+### Priority 1 — Live AdaptorProcessor integration (completed in the current working tree)
 
-This is the immediate next development task.
+- Each incoming StandardFrame is submitted to AdaptorProcessor.
+- AdaptorWindow metadata is refreshed through `AdaptorProcessor::inputInfo()`.
+- A separate 5 ms timer polls `tryGetNext()` and retains the latest normalized output in `latestNormalizedFrame_`.
+- Preview rendering remains based on the original StandardFrame and is independent of normalized output.
+- When the last source disconnects, the application calls `disconnectSource()`, clears normalized output, and stops the polling timer.
+- Initial profile/specification use their default configuration; default normalized output is BGR8.
+- The user manually verified Direct, Recorded, and Webcam in the integrated application.
+- The current 10/10 Debug CTest run includes AdaptorProcessorUnitTests.
 
-- Replace the standalone InputFrameAdapter path in InputSource/src/main.cpp with the AdaptorProcessor workflow.
-- Submit each valid FrameCore StandardFrame to AdaptorProcessor.
-- Configure an initial ProcessingProfile and AlgorithmInputSpec suitable for a neutral/default downstream consumer; do not invent requirements for an unselected vision algorithm.
-- Retrieve NormalizedFrame through the processor's pull interface at an explicitly defined point in the application frame loop.
-- Decide and document how normalized output is delivered to the next consumer without coupling Adaptor to a specific algorithm.
-- Keep input metadata available to AdaptorWindow through AdaptorProcessor.
-- Preserve source-independent boundaries; capture modules must not depend on Adaptor profile or normalization types.
-- Handle source changes, disconnects, reconnects, invalid frames, and profile-configuration failures.
-- Ensure preview rendering and normalized algorithm output have clearly defined responsibilities and do not accidentally constrain each other's formats.
-- Add focused tests for the main application's processor handoff where practical.
+Do not redo this integration or replace the current working files without first inspecting them. Preserve the current local changes and backups.
 
-### Priority 2 — Improve Adaptor GUI observability and profile configuration
+### Priority 2 — Define the stable Algorithm Connector output contract
+
+Before implementing any algorithm-specific connector, define and document a technology-neutral contract for consuming NormalizedFrame. Resolve at least:
+
+- Image payload representation and supported pixel formats/color spaces.
+- Width, height, stride, and memory layout.
+- Buffer ownership, lifetime, and whether consumers receive immutable views or owned copies.
+- Capture timestamp, normalization timestamp, sequence number, and source identity.
+- Pull versus push delivery semantics and consumer pacing/back-pressure expectations.
+- Threading guarantees and synchronization responsibilities.
+- Error/status reporting and behavior after disconnect or invalid output.
+
+Keep this contract independent of any specific vision library or game-recognition algorithm.
 
 - Add profile selection/configuration to the Adaptor GUI.
 - Display the active profile and its important settings.
@@ -395,7 +401,7 @@ This is the immediate next development task.
 - Keep GUI code separate from normalization and temporal-processing logic.
 - Ensure GUI controls update AdaptorProcessor through its public contract rather than implementing processing in widgets.
 
-### Priority 3 — Verify the complete source-to-output integration
+### Priority 3 — Improve Adaptor GUI observability and profile configuration
 
 - Add integration tests proving Direct, Recorded, and Webcam can all provide frames through the same FrameCore/Adaptor contracts.
 - Verify the path Capture → FrameCore → AdaptorProcessor → NormalizedFrame.
@@ -405,7 +411,7 @@ This is the immediate next development task.
 - Test profile changes while a source is active and while no frame is pending.
 - Test failure recovery so stale output is not delivered after source or configuration errors.
 
-### Priority 4 — Measure and validate runtime performance
+### Priority 4 — Verify and strengthen the complete source-to-output integration
 
 - Measure input FPS, normalized output FPS, and end-to-end frame latency during live operation.
 - Measure memory use and verify bounded pending-frame behavior under slow-consumer conditions.
@@ -413,7 +419,7 @@ This is the immediate next development task.
 - Verify that temporal policies behave as expected under variable input rates and consumer delays.
 - Record test conditions and results; do not claim performance targets without measurements.
 
-### Priority 5 — Select and integrate a real vision algorithm
+### Priority 5 — Measure and validate runtime performance
 
 - Evaluate candidate computer-vision projects for World of Warcraft: WotLK 3.3.5a.
 - Verify source availability, license, dependencies, maintenance state, and Windows/C++ compatibility.
@@ -424,7 +430,7 @@ This is the immediate next development task.
 - Add connector tests and a small integration validation.
 - Add further connectors only when there is a real selected algorithm and a concrete need.
 
-### Priority 6 — Documentation and deployment validation
+### Priority 6 — Select and integrate a real vision algorithm
 
 - Update Adaptor/README.md with the implemented profile, normalized-frame, and temporal-controller contracts as those components stabilize.
 - Keep this rmf.txt synchronized with actual source code, tests, and Git state.
@@ -454,7 +460,7 @@ The overall design is successful when:
 ## 8. Working procedure for future sessions
 
 1. Read this file.
-2. Verify the working directory, branch, HEAD, upstream status, and working tree.
+2. Verify the working directory, branch, HEAD, upstream status, and working tree. The local working tree contains user changes and recovery backups; preserve them.
 3. Preserve all user changes; do not perform destructive Git operations without explicit approval.
 4. Inspect actual source files before relying on this document.
 5. Keep changes focused on the requested module.
@@ -462,12 +468,12 @@ The overall design is successful when:
 7. Build and run the relevant tests; report actual results, not historical results.
 8. Summarize changed paths and the exact commit created.
 9. Do not stage, commit, or push code changes without explicit user approval. A documentation update explicitly requested by the user may be committed as that requested file update.
-10. Do not pull, merge, or rebase the 54-commit divergent history from the old `origin/feature/adaptor-frame-normalization` branch unless the user explicitly authorizes that after reviewing the consequences.
+10. Never incorporate the 54-commit divergent history from GitHub branch `feature/adaptor-frame-normalization`. The user has explicitly rejected those changes because they damage the project. Treat the accepted local files and the publication branch `feature/adaptor-frame-normalization-local-9fb4293` as the source of truth.
 
 ## 9. Accuracy note
 
 The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. Actual Git state and current command output take precedence over this handoff.
 
-The latest recorded verification is the user's Debug InputSource build and 10/10 CTest pass, plus a successful manual launch/check of the standalone Debug package, on 2026-10-30. The seven Adaptor test groups were also reported passing in Debug and Release. These are records of local verification, not guarantees about later source states and not clean-machine deployment validation.
+The latest recorded verification for the integrated working tree is a successful Debug build, 10/10 CTest targets passing, and successful manual operation of Direct, Recorded, and Webcam, as reported by the user on 2026-10-31. These are records of local verification, not guarantees about later source states and not clean-machine deployment validation.
 
-The latest documented published commit is `9fb4293` on `feature/adaptor-frame-normalization-local-9fb4293`. Verify the branch head before relying on that reference.
+The accepted local code HEAD is `9fb4293` (`9fb42938b009e73b6b7504bcd3dd2ea4c74190a2`). The publication branch `feature/adaptor-frame-normalization-local-9fb4293` is directly based on that commit and carries a documentation update. The divergent 54-commit branch is explicitly excluded.
