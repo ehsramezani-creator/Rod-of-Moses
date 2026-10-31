@@ -18,13 +18,14 @@ individual image-processing algorithms.
   implementations.
 - Algorithm-specific libraries and result payloads remain behind concrete
   connector implementations.
-- The interface is synchronous. The Dispatcher will own fan-out, worker
-  threads, per-connector target FPS, queue scheduling, metrics, and failure
-  isolation.
-- `BoundedFrameQueue` is the first implemented Dispatcher building block. It
-  provides a fixed-capacity ring buffer, independent queue instances, the
-  `Latest`, `FIFO`, and `FixedInterval` overflow behavior, and stop-token-aware
-  waiting. It does not create workers or implement FPS scheduling.
+- The synchronous connector interface is consumed by `AlgorithmDispatcher`.
+- `BoundedFrameQueue` provides a fixed-capacity ring buffer, the `Latest`,
+  `FIFO`, and `FixedInterval` full-queue behavior, and stop-token-aware waiting.
+- `AlgorithmDispatcher` currently provides multi-connector fan-out, one
+  independent `std::jthread` worker and bounded queue per connector,
+  per-connector target-FPS admission, result callbacks, basic counters, and
+  exception isolation. FixedInterval eligibility is evaluated at dispatch time;
+  missed intervals are skipped rather than caught up.
 
 ## Frame ownership
 
@@ -54,20 +55,26 @@ referenced through the sibling `../Adaptor/include` directory.
 ## Current implementation scope
 
 Implemented:
-- Stable synchronous connector contracts.
-- Fake-connector contract tests.
-- A preallocated, fixed-capacity `BoundedFrameQueue` with a default capacity
-  of three frames.
+- Stable synchronous connector contracts and fake-connector contract tests.
+- A preallocated, fixed-capacity `BoundedFrameQueue` (default capacity: three).
 - `Latest` replacement and `FIFO` / `FixedInterval` reject-on-full behavior.
-- Queue close/wakeup behavior and deterministic unit tests.
+- `AlgorithmDispatcher::addConnector()`, start/stop lifecycle, and fan-out.
+- One independent `std::jthread` worker and bounded queue per connector.
+- Per-connector target-FPS admission using `steady_clock`; no catch-up bursts.
+- Per-connector counters for submissions, enqueue, replacement, rejection,
+  processing, failures, and exceptions.
+- Worker exception isolation and result-handler exception isolation.
+- Unit tests for fan-out, worker lifecycle, and connector fault isolation.
 
 Not implemented yet:
-- Algorithm registration and removal.
-- Dispatcher fan-out.
-- Per-connector worker threads and lifecycle orchestration.
-- Target-FPS / FixedInterval scheduling.
-- Per-connector metrics and fault isolation at the worker boundary.
-- A production algorithm connector.
+- Dynamic connector removal/replacement while the dispatcher is running.
+- Queue-depth/high-water, queue-wait, processing-latency, and measured-FPS metrics.
+- Cooperative cancellation inside a connector's synchronous `process()` call.
+- A production algorithm connector and end-to-end integration with AdaptorProcessor.
+
+The dispatcher is an initial implementation, not yet a production-complete
+runtime. Its build and tests must be run in the user's Windows environment
+before considering it verified.
 
 The queue is a standalone building block; it must not be mistaken for a
 complete AlgorithmDispatcher.
