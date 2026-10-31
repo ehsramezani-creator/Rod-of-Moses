@@ -73,7 +73,7 @@ The intended processing flow is:
                 v
           Vision Algorithm
 
-The live InputSource application is now connected to this AdaptorProcessor workflow. The AlgorithmConnector module now contains the synchronous connector contracts and a tested bounded frame-queue building block; the complete AlgorithmDispatcher remains future work.
+The live InputSource application is now connected to this AdaptorProcessor workflow. The AlgorithmConnector module now contains synchronous connector contracts, a tested bounded frame queue, and an initial AlgorithmDispatcher implementation with per-connector workers, fan-out, target-FPS admission, counters, and worker fault isolation. The dispatcher implementation has been added on the publication branch and still requires local build/test verification.
 
 ## 3. Work completed
 
@@ -480,7 +480,7 @@ The accepted local code HEAD is `9fb4293` (`9fb42938b009e73b6b7504bcd3dd2ea4c741
 
 ## 10. Future architecture — Multi-Algorithm Dispatcher and Connectors
 
-**Status: Architecture decisions agreed; implementation is future work.** The items in this section describe the intended design. They must not be interpreted as functionality that is already implemented.
+**Status: Initial implementation now exists; full acceptance and local verification are pending.** The items in this section describe the intended design and identify remaining work. Do not interpret unimplemented capabilities as complete.
 
 ### 10.1 Multi-algorithm fan-out
 
@@ -565,7 +565,7 @@ Metrics must be maintained per connector so that the performance or failure of o
 
 ## 10.6 Agreed implementation-oriented performance decisions
 
-**Status: Agreed design specification. Partial implementation update: `AlgorithmConnector/BoundedFrameQueue.h` now implements the bounded per-connector ring-buffer primitive and its queue overflow semantics, with deterministic tests. This does not constitute a complete Dispatcher. Worker orchestration, fan-out, per-connector scheduling, metrics, and worker-level fault isolation remain unimplemented.**
+**Status: Initial implementation added on the safe publication branch; Windows build and tests are pending.** `BoundedFrameQueue.h` provides the bounded queue primitive. `AlgorithmDispatcher.h` adds one worker and queue per connector, fan-out, target-FPS admission, basic per-connector counters, result callbacks, and exception isolation. `AlgorithmDispatcherTests.cpp` adds tests for fan-out, worker lifecycle, configuration validation, and fault isolation. Dynamic removal/replacement, queue-depth and latency metrics, measured FPS, full slow-consumer and concurrency stress tests, and end-to-end AdaptorProcessor integration remain outstanding.
 
 The following decisions refine Sections 10.1–10.5 and are the baseline for the first Dispatcher implementation.
 
