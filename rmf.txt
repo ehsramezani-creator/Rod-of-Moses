@@ -9,7 +9,7 @@ This file is the starting point for future development sessions. Read it first, 
 - Local development branch: `feature/adaptor-frame-normalization`
 - Its configured upstream: `origin/feature/adaptor-frame-normalization-local-9fb4293`.
 - Local HEAD confirmed by the user: `9fb42938b009e73b6b7504bcd3dd2ea4c74190a2` — `Fix ProcessingProfile color space test`.
-- The GitHub branch `feature/adaptor-frame-normalization-local-9fb4293` is based directly on that local HEAD and currently contains a documentation-only `rmf.txt` update. It is the safe publication branch for this working history.
+- The GitHub branch `feature/adaptor-frame-normalization-local-9fb4293` is based directly on that local HEAD and is the safe publication branch for this working history. Subsequent AlgorithmConnector and RMF commits are isolated to this branch.
 - The separate GitHub branch `feature/adaptor-frame-normalization` contains 54 commits not present in the accepted local history. The user has explicitly stated that these commits break the project and must not be incorporated. Do not fetch/merge/rebase/cherry-pick/pull those commits into the working branch, and do not use that branch as the source of truth.
 - The local working tree is NOT clean. At the last user-provided status check it contained a modified `InputSource/src/main.cpp`, untracked `InputSource/src/MainWindow/`, an untracked backup `InputSource/src/main.cpp.before-adaptor-processor.bak`, and `recovery-backup-2026-10-30/`. Preserve all of them exactly; do not overwrite, delete, reset, clean, stash, or switch away from this state without explicit approval.
 - The user reports the current computer state is acceptable and is the baseline for all further development.
@@ -73,7 +73,7 @@ The intended processing flow is:
                 v
           Vision Algorithm
 
-The live InputSource application is now connected to this AdaptorProcessor workflow. The separate Algorithm Connector remains future work.
+The live InputSource application is now connected to this AdaptorProcessor workflow. The AlgorithmConnector module now contains the synchronous connector contracts and a tested bounded frame-queue building block; the complete AlgorithmDispatcher remains future work.
 
 ## 3. Work completed
 
@@ -565,7 +565,7 @@ Metrics must be maintained per connector so that the performance or failure of o
 
 ## 10.6 Agreed implementation-oriented performance decisions
 
-**Status: Agreed design specification only. None of the Dispatcher, worker, queue, scheduling, or metrics behavior below should be described as implemented until source code and tests confirm it.**
+**Status: Agreed design specification. Partial implementation update: `AlgorithmConnector/BoundedFrameQueue.h` now implements the bounded per-connector ring-buffer primitive and its queue overflow semantics, with deterministic tests. This does not constitute a complete Dispatcher. Worker orchestration, fan-out, per-connector scheduling, metrics, and worker-level fault isolation remain unimplemented.**
 
 The following decisions refine Sections 10.1–10.5 and are the baseline for the first Dispatcher implementation.
 
