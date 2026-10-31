@@ -1,0 +1,162 @@
+#include "AlgorithmConnector/AlgorithmDispatcher.h"
+
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <memory>
+#include <thread>
+
+namespace
+{
+using namespace std::chrono_literals;
+
+void check(bool value)
+{
+    if (!value)
+        std::abort();
+}
+
+std::shared_ptr<const adaptor::NormalizedFrame> makeFrame(std::uint64_t sequence)
+{
+    auto frame = std::make_shared<adaptor::NormalizedFrame>();
+    frame->image = cv::Mat(2, 2, CV_8UC3, cv::Scalar(0, 0, 0));
+    frame->pixelFormat = adaptor::PixelFormat::BGR8;
+    frame->colorSpace = adaptor::ColorSpace::BGR;
+    frame->sourceName = "DispatcherTest";
+    frame->sequence = sequence;
+    return frame;
+}
+
+class CountingConnector final : public algorithm_connector::IAlgorithmConnector
+{
+public:
+    explicit CountingConnector(std::string id, bool shouldThrow = false)
+        : shouldThrow_(shouldThrow)
+    {
+        descriptor_.id = std::move(id);
+        descriptor_.displayName = descriptor_.id;
+    }
+
+    const algorithm_connector::AlgorithmDescriptor& descriptor() const noexcept override
+    {
+        return descriptor_;
+    }
+
+    bool initialize() override
+    {
+        initialized.store(true);
+        return true;
+    }
+
+    algorithm_connector::AlgorithmResult process(
+        const algorithm_connector::AlgorithmInput& input) override
+    {
+        if (shouldThrow_)
+            throw std::runtime_error("intentional test failure");
+
+        algorithm_connector::AlgorithmResult result;
+        result.algorithmId = descriptor_.id;
+        result.inputSequence = input.frame->sequence;
+        result.succeeded = true;
+        processed.fetch_add(1);
+        return result;
+    }
+
+    void shutdown() noexcept override
+    {
+        stopped.store(true);
+    }
+
+    algorithm_connector::AlgorithmStatus status() const noexcept override
+    {
+        return {};
+    }
+
+    std::atomic<bool> initialized{false};
+    std::atomic<bool> stopped{false};
+    std::atomic<std::uint64_t> processed{0};
+
+private:
+    algorithm_connector::AlgorithmDescriptor descriptor_;
+    bool shouldThrow_ = false;
+};
+
+bool waitFor(const std::function<bool()>& predicate)
+{
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        if (predicate())
+            return true;
+        std::this_thread::sleep_for(2ms);
+    }
+    return predicate();
+}
+
+void testFanOutAndIndependentWorkers()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto first = std::make_shared<CountingConnector>("first");
+    auto second = std::make_shared<CountingConnector>("second");
+
+    check(dispatcher.addConnector(first));
+    check(dispatcher.addConnector(second));
+    check(dispatcher.start());
+    check(first->initialized.load() && second->initialized.load());
+
+    check(dispatcher.submit(makeFrame(100)) == 2);
+    check(waitFor([&]
+    {
+        return first->processed.load() == 1 && second->processed.load() == 1;
+    }));
+
+    dispatcher.stop();
+    check(first->stopped.load() && second->stopped.load());
+    check(dispatcher.metrics("first").processed == 1);
+    check(dispatcher.metrics("second").processed == 1);
+    check(dispatcher.status("first").state == algorithm_connector::AlgorithmState::Stopped);
+}
+
+void testFaultIsolation()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto faulty = std::make_shared<CountingConnector>("faulty", true);
+    auto healthy = std::make_shared<CountingConnector>("healthy");
+
+    check(dispatcher.addConnector(faulty));
+    check(dispatcher.addConnector(healthy));
+    check(dispatcher.start());
+    check(dispatcher.submit(makeFrame(200)) == 2);
+
+    check(waitFor([&]
+    {
+        return dispatcher.status("faulty").state ==
+                   algorithm_connector::AlgorithmState::Faulted &&
+               healthy->processed.load() == 1;
+    }));
+
+    check(dispatcher.metrics("faulty").exceptions == 1);
+    check(dispatcher.metrics("healthy").processed == 1);
+    dispatcher.stop();
+}
+
+void testConfigurationValidation()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<CountingConnector>("invalid");
+    algorithm_connector::AlgorithmWorkerConfig config;
+    config.queueCapacity = 0;
+    check(!dispatcher.addConnector(connector, config));
+    config.queueCapacity = 3;
+    config.targetFps = -1.0;
+    check(!dispatcher.addConnector(connector, config));
+}
+} // namespace
+
+int main()
+{
+    testFanOutAndIndependentWorkers();
+    testFaultIsolation();
+    testConfigurationValidation();
+    return 0;
+}
