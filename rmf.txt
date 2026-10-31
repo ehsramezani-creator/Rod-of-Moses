@@ -477,3 +477,89 @@ The repository tree, local build cache, installed dependencies, working-tree sta
 The latest recorded verification for the integrated working tree is a successful Debug build, 10/10 CTest targets passing, and successful manual operation of Direct, Recorded, and Webcam, as reported by the user on 2026-10-31. These are records of local verification, not guarantees about later source states and not clean-machine deployment validation.
 
 The accepted local code HEAD is `9fb4293` (`9fb42938b009e73b6b7504bcd3dd2ea4c74190a2`). The publication branch `feature/adaptor-frame-normalization-local-9fb4293` is directly based on that commit and carries a documentation update. The divergent 54-commit branch is explicitly excluded.
+
+## 10. Future architecture — Multi-Algorithm Dispatcher and Connectors
+
+**Status: Architecture decisions agreed; implementation is future work.** The items in this section describe the intended design. They must not be interpreted as functionality that is already implemented.
+
+### 10.1 Multi-algorithm fan-out
+
+- One normalized frame stream from Adaptor must be distributable to multiple vision algorithms concurrently.
+- Adaptor remains algorithm-agnostic. It must not know how many algorithms exist, which algorithms are installed, or which algorithm-specific APIs they use.
+- A separate Algorithm Dispatcher receives the normalized-frame stream and distributes frames to independent Algorithm Connectors.
+- Each connector owns the integration with its own algorithm, including algorithm-specific input conversion, API calls, execution, and result/error handling.
+- A slow, stopped, or failing connector must not block or stop the Dispatcher, Adaptor, or other connectors.
+- Each connector must have independent lifecycle and status reporting.
+
+Intended flow:
+
+    Capture Sources
+          |
+          v
+    FrameCore / StandardFrame
+          |
+          v
+    AdaptorProcessor
+          |
+          v
+    NormalizedFrame stream
+          |
+          v
+    Algorithm Dispatcher
+       /      |      \
+      v       v       v
+    Connector A  Connector B  Connector C
+      |           |           |
+      v           v           v
+    Algorithm A Algorithm B Algorithm C
+
+### 10.2 Independent per-connector configuration
+
+Each Algorithm Connector must have its own independently configurable runtime settings:
+
+- Target processing FPS.
+- Bounded queue capacity.
+- Frame-selection / queue policy.
+- Connector-specific status and error reporting.
+
+The target FPS controls how frequently that algorithm should process frames. The queue policy controls which frames are retained or selected for processing. These are separate concerns and must not be conflated.
+
+The initial supported queue policies are:
+
+- `Latest`: retain the newest available frame. If the queue is full, replace the oldest queued frame with the new frame.
+- `FIFO`: preserve the order of queued frames. If the queue is full, reject the newly arriving frame; do not block the producer.
+- `FixedInterval`: accept frames only when they satisfy the connector's configured sampling interval. If the queue is full when an eligible frame arrives, reject that frame; do not block the producer.
+
+Each connector may use a different target FPS, queue capacity, and policy. For example, one algorithm may process at 30 FPS, another at 10 FPS, and another at 2 FPS, all consuming the same upstream normalized stream.
+
+### 10.3 Non-blocking operation and fault isolation
+
+- Queue operations on the Dispatcher/producer path must be bounded and non-blocking.
+- The frame-producing thread must never wait for a connector queue to become available.
+- A full or stalled connector queue must affect only that connector. It must not introduce back-pressure that stalls Adaptor or other connectors.
+- Queue memory must remain bounded; unbounded frame accumulation is not permitted.
+- Under the selected overflow behavior, `Latest` replaces the oldest queued frame, while `FIFO` and `FixedInterval` reject the incoming frame when their queues are full.
+- Connector failures must be isolated. One connector's exception, timeout, shutdown, or invalid result must not terminate other connectors.
+- Shutdown must be orderly: stop accepting new work, signal connector workers, and release queued frames and resources safely without leaving worker threads running.
+
+### 10.4 Monitoring and diagnostics
+
+The Dispatcher and each connector should expose enough metrics to diagnose overload and failures, including:
+
+- Frames received, accepted, processed, replaced, dropped, and rejected.
+- Current queue depth and configured queue capacity.
+- Queue waiting time / frame queue latency.
+- Configured target FPS and measured processing FPS.
+- Connector running/stopped/error state and the most recent error information.
+
+Metrics must be maintained per connector so that the performance or failure of one algorithm can be diagnosed without obscuring the behavior of the others.
+
+### 10.5 Implementation constraints and acceptance criteria
+
+- Keep Dispatcher and connector contracts independent of specific vision libraries.
+- Do not add algorithm-specific dependencies to Adaptor or FrameCore.
+- Use safe frame ownership and lifetime semantics when sharing normalized image data among connectors. A connector must not be able to mutate shared frame data in a way that affects another connector.
+- Add deterministic tests for fan-out, independent rates and policies, full-queue behavior, slow consumers, connector failures, and orderly shutdown.
+- Verify that a connector can be added, removed, or replaced without changing Adaptor or unrelated connectors.
+- Treat the overflow and scheduling behavior above as the default design. Any later change must be documented and tested explicitly.
+
