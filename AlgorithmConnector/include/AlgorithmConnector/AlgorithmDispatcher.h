@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -57,7 +58,8 @@ public:
     {
         if (!connector || !connector->descriptor().isValid())
             return false;
-        if (config.targetFps < 0.0 || config.queueCapacity == 0)
+        if (!std::isfinite(config.targetFps) || config.targetFps < 0.0 ||
+            config.queueCapacity == 0)
             return false;
 
         const std::string id = connector->descriptor().id;
