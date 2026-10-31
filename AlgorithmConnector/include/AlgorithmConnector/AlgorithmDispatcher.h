@@ -195,16 +195,26 @@ public:
 
     void stop() noexcept
     {
-        std::lock_guard lock(mutex_);
-        if (!started_)
-            return;
-
-        for (auto& [id, worker] : workers_)
+        std::vector<Worker*> stopping;
         {
-            worker->queue.close();
-            worker->thread.request_stop();
+            std::lock_guard lock(mutex_);
+            if (!started_)
+                return;
+
+            started_ = false;
+            stopping.reserve(workers_.size());
+            for (auto& [id, worker] : workers_)
+            {
+                stopping.push_back(worker.get());
+                // Closing wakes the worker and lets it drain queued frames.
+                // Do not request stop here: that would abandon pending items.
+                worker->queue.close();
+            }
         }
-        for (auto& [id, worker] : workers_)
+
+        // Join outside the registry lock so callbacks can safely query status
+        // or metrics while shutdown is waiting for in-flight processing.
+        for (auto* worker : stopping)
         {
             if (worker->thread.joinable())
                 worker->thread.join();
@@ -212,7 +222,6 @@ public:
             if (!worker->faulted.load(std::memory_order_relaxed))
                 worker->setStatus(AlgorithmState::Stopped, "Stopped");
         }
-        started_ = false;
     }
 
     AlgorithmMetrics metrics(const std::string& id) const
