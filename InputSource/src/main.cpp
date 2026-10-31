@@ -35,8 +35,12 @@
 #include "WebcamFrameSource.h"
 #include "RecordedFrameSource.h"
 #include "FrameManager.h"
-#include "Adaptor/InputFrameAdapter.h"
+#include "Adaptor/AdaptorProcessor.h"
+#include "Adaptor/AlgorithmInputSpec.h"
+#include "Adaptor/ProcessingProfile.h"
 #include "Adaptor/AdaptorWindow.h"
+#include "AlgorithmConnector/AlgorithmDispatcher.h"
+#include "FrameCountingConnector.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -244,6 +248,8 @@ public:
 
         statusLabel_ = new QLabel("Ready");
         mainLayout->addWidget(statusLabel_);
+        pipelineLabel_ = new QLabel("Pipeline: initializing");
+        mainLayout->addWidget(pipelineLabel_);
         auto* buttonLayout = new QHBoxLayout();
         confirmButton_ = new QPushButton("Confirm");
         stopButton_ = new QPushButton("Stop");
@@ -258,6 +264,7 @@ public:
         frameTimer_ = new QTimer(this);
         frameTimer_->setInterval(30);
         frameTimer_->setTimerType(Qt::PreciseTimer);
+        initializePipeline();
 
         startTimeSpinBox_->installEventFilter(this);
         endTimeSpinBox_->installEventFilter(this);
@@ -292,8 +299,8 @@ public:
         {
             if (!adaptorWindow_)
                 adaptorWindow_ = new adaptor::AdaptorWindow(this);
-            if (inputFrameAdapter_.hasFrame())
-                adaptorWindow_->setInputFrameInfo(inputFrameAdapter_.latestInfo());
+            if (adaptorProcessor_.hasInputFrame())
+                adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
             else
                 adaptorWindow_->clearInputFrameInfo();
             adaptorWindow_->show();
@@ -387,6 +394,7 @@ public:
 
     ~MainWindow() override
     {
+        algorithmDispatcher_.stop();
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -431,7 +439,10 @@ private:
     QPushButton* stopButton_ = nullptr;
     QPushButton* adaptorButton_ = nullptr;
     adaptor::AdaptorWindow* adaptorWindow_ = nullptr;
-    adaptor::InputFrameAdapter inputFrameAdapter_;
+    adaptor::AdaptorProcessor adaptorProcessor_;
+    algorithm_connector::AlgorithmDispatcher algorithmDispatcher_;
+    std::shared_ptr<inputsourcetest::FrameCountingConnector> frameCounter_;
+    QLabel* pipelineLabel_ = nullptr;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
     QPushButton* applyRangeButton_ = nullptr;
@@ -1042,6 +1053,34 @@ private:
     }
 #endif
 
+    void initializePipeline()
+    {
+        adaptor::ProcessingProfile profile;
+        adaptor::AlgorithmInputSpec inputSpec;
+        const auto configured = adaptorProcessor_.configure(profile, inputSpec);
+        if (!configured.succeeded())
+        {
+            pipelineLabel_->setText("Pipeline: Adaptor configuration failed");
+            return;
+        }
+
+        frameCounter_ = std::make_shared<inputsourcetest::FrameCountingConnector>();
+        if (!algorithmDispatcher_.addConnector(frameCounter_))
+        {
+            pipelineLabel_->setText("Pipeline: could not register diagnostic connector");
+            frameCounter_.reset();
+            return;
+        }
+
+        if (!algorithmDispatcher_.start())
+        {
+            pipelineLabel_->setText("Pipeline: could not start AlgorithmDispatcher");
+            return;
+        }
+
+        pipelineLabel_->setText("Pipeline: Adaptor and diagnostic connector ready");
+    }
+
     void showFrame(
         const framecore::StandardFrame& standardFrame,
         const QString& sourceLabel,
@@ -1051,10 +1090,34 @@ private:
         if (image.empty())
             return;
 
-        if (inputFrameAdapter_.submitFrame(standardFrame, sourceLabel, sourceConnected)
-            && adaptorWindow_)
+        const auto adaptorResult = adaptorProcessor_.submitFrame(
+            standardFrame, sourceLabel, sourceConnected);
+        if (adaptorResult.succeeded())
         {
-            adaptorWindow_->setInputFrameInfo(inputFrameAdapter_.latestInfo());
+            if (adaptorWindow_)
+                adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
+
+            adaptor::NormalizedFrame normalizedFrame;
+            while (adaptorProcessor_.tryGetNext(normalizedFrame))
+            {
+                auto sharedFrame = std::make_shared<adaptor::NormalizedFrame>(
+                    std::move(normalizedFrame));
+                algorithmDispatcher_.submit(std::move(sharedFrame));
+            }
+
+            if (frameCounter_)
+            {
+                const auto metrics = algorithmDispatcher_.metrics(
+                    frameCounter_->descriptor().id);
+                pipelineLabel_->setText(QString("Pipeline: normalized %1 | processed %2 | rejected %3")
+                    .arg(metrics.enqueued + metrics.replaced)
+                    .arg(metrics.processed)
+                    .arg(metrics.rejected));
+            }
+        }
+        else
+        {
+            pipelineLabel_->setText("Pipeline: Adaptor rejected frame");
         }
 
         QImage frameImage(image.data, image.cols, image.rows,
@@ -1070,7 +1133,7 @@ private:
 
     void clearAdaptorFrameInfo()
     {
-        inputFrameAdapter_.clear();
+        adaptorProcessor_.disconnectSource();
         if (adaptorWindow_)
             adaptorWindow_->clearInputFrameInfo();
     }
