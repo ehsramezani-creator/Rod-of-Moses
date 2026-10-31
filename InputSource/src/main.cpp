@@ -63,6 +63,7 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -1110,7 +1111,7 @@ private:
                 const auto metrics = algorithmDispatcher_.metrics(
                     frameCounter_->descriptor().id);
                 pipelineLabel_->setText(QString("Pipeline: normalized %1 | processed %2 | rejected %3")
-                    .arg(metrics.enqueued + metrics.replaced)
+                    .arg(metrics.enqueued)
                     .arg(metrics.processed)
                     .arg(metrics.rejected));
             }
