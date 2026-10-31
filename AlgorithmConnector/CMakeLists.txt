@@ -55,4 +55,18 @@ if(BUILD_TESTING)
         NAME BoundedFrameQueueUnitTests
         COMMAND BoundedFrameQueueTests
     )
+
+    add_executable(AlgorithmDispatcherTests
+        tests/AlgorithmDispatcherTests.cpp
+    )
+
+    target_link_libraries(AlgorithmDispatcherTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmDispatcherUnitTests
+        COMMAND AlgorithmDispatcherTests
+    )
 endif()
