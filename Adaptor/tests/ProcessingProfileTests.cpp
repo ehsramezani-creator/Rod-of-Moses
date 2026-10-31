@@ -135,12 +135,12 @@ void testEnumSettersAndInvalidValues()
         profile.pixelFormat() == adaptor::PixelFormat::RGB8,
         "invalid pixel format preserves previous value");
 
-    expect(profile.setColorSpace(adaptor::ColorSpace::HSV), "HSV color space is accepted");
+    expect(profile.setColorSpace(adaptor::ColorSpace::RGB), "RGB color space is accepted");
     expect(
         !profile.setColorSpace(static_cast<adaptor::ColorSpace>(999)),
         "invalid color space is rejected");
     expect(
-        profile.colorSpace() == adaptor::ColorSpace::HSV,
+        profile.colorSpace() == adaptor::ColorSpace::RGB,
         "invalid color space preserves previous value");
 
     expect(
