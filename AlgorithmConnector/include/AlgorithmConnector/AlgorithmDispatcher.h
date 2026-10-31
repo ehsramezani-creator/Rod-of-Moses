@@ -1,0 +1,344 @@
+#pragma once
+
+#include "AlgorithmConnector/BoundedFrameQueue.h"
+#include "AlgorithmConnector/IAlgorithmConnector.h"
+
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace algorithm_connector
+{
+
+struct AlgorithmWorkerConfig final
+{
+    double targetFps = 0.0; // 0 means process as fast as the worker can.
+    std::size_t queueCapacity = BoundedFrameQueue::DefaultCapacity;
+    AlgorithmQueuePolicy queuePolicy = AlgorithmQueuePolicy::Latest;
+};
+
+struct AlgorithmMetrics final
+{
+    std::uint64_t submitted = 0;
+    std::uint64_t enqueued = 0;
+    std::uint64_t replaced = 0;
+    std::uint64_t rejected = 0;
+    std::uint64_t processed = 0;
+    std::uint64_t failed = 0;
+    std::uint64_t exceptions = 0;
+};
+
+class AlgorithmDispatcher final
+{
+public:
+    using ResultHandler = std::function<void(const AlgorithmResult&)>;
+
+    AlgorithmDispatcher() = default;
+    AlgorithmDispatcher(const AlgorithmDispatcher&) = delete;
+    AlgorithmDispatcher& operator=(const AlgorithmDispatcher&) = delete;
+
+    ~AlgorithmDispatcher()
+    {
+        stop();
+    }
+
+    bool addConnector(std::shared_ptr<IAlgorithmConnector> connector,
+                      AlgorithmWorkerConfig config = {})
+    {
+        if (!connector || !connector->descriptor().isValid())
+            return false;
+        if (config.targetFps < 0.0 || config.queueCapacity == 0)
+            return false;
+
+        const std::string id = connector->descriptor().id;
+        std::lock_guard lock(mutex_);
+        if (started_ || workers_.contains(id))
+            return false;
+
+        auto worker = std::make_unique<Worker>(
+            std::move(connector), config, resultHandler_);
+        workers_.emplace(id, std::move(worker));
+        return true;
+    }
+
+    void setResultHandler(ResultHandler handler)
+    {
+        std::lock_guard lock(mutex_);
+        if (started_)
+            throw std::logic_error("Result handler must be set before start");
+        resultHandler_ = std::move(handler);
+        for (auto& [id, worker] : workers_)
+            worker->resultHandler = resultHandler_;
+    }
+
+    bool start()
+    {
+        std::lock_guard lock(mutex_);
+        if (started_ || workers_.empty())
+            return false;
+
+        std::vector<Worker*> initialized;
+        initialized.reserve(workers_.size());
+
+        try
+        {
+            for (auto& [id, worker] : workers_)
+            {
+                if (!worker->connector->initialize())
+                {
+                    worker->setStatus(AlgorithmState::Faulted,
+                                      "Connector initialization failed");
+                    for (auto* item : initialized)
+                        item->connector->shutdown();
+                    return false;
+                }
+                worker->setStatus(AlgorithmState::Ready, "Ready");
+                initialized.push_back(worker.get());
+            }
+
+            started_ = true;
+            for (auto& [id, worker] : workers_)
+            {
+                worker->thread = std::jthread(
+                    [item = worker.get()](std::stop_token token)
+                    {
+                        item->run(token);
+                    });
+            }
+        }
+        catch (...)
+        {
+            for (auto* item : initialized)
+                item->connector->shutdown();
+            started_ = false;
+            throw;
+        }
+        return true;
+    }
+
+    // Fan-out is non-blocking with respect to connector processing. Each
+    // worker owns its own bounded queue and scheduling clock.
+    std::size_t submit(std::shared_ptr<const adaptor::NormalizedFrame> frame)
+    {
+        if (!frame || !frame->isValid())
+            return 0;
+
+        std::lock_guard lock(mutex_);
+        if (!started_)
+            return 0;
+
+        const auto now = std::chrono::steady_clock::now();
+        std::size_t accepted = 0;
+
+        for (auto& [id, worker] : workers_)
+        {
+            if (worker->faulted.load(std::memory_order_relaxed))
+                continue;
+
+            worker->submitted.fetch_add(1, std::memory_order_relaxed);
+
+            if (!worker->connector->descriptor().accepts(
+                    frame->pixelFormat, frame->colorSpace))
+            {
+                worker->rejected.fetch_add(1, std::memory_order_relaxed);
+                continue;
+            }
+
+            if (worker->config.targetFps > 0.0 &&
+                now < worker->nextEligible)
+            {
+                worker->rejected.fetch_add(1, std::memory_order_relaxed);
+                continue;
+            }
+
+            if (worker->config.targetFps > 0.0)
+            {
+                const auto interval = std::chrono::duration<double>(
+                    1.0 / worker->config.targetFps);
+                worker->nextEligible = now +
+                    std::chrono::duration_cast<std::chrono::steady_clock::duration>(interval);
+            }
+
+            AlgorithmInput input;
+            input.frame = frame;
+            input.deliveredAt = now;
+
+            switch (worker->queue.push(std::move(input), worker->config.queuePolicy))
+            {
+            case QueuePushResult::Enqueued:
+                worker->enqueued.fetch_add(1, std::memory_order_relaxed);
+                ++accepted;
+                break;
+            case QueuePushResult::ReplacedOldest:
+                worker->enqueued.fetch_add(1, std::memory_order_relaxed);
+                worker->replaced.fetch_add(1, std::memory_order_relaxed);
+                ++accepted;
+                break;
+            case QueuePushResult::RejectedFull:
+            case QueuePushResult::Closed:
+                worker->rejected.fetch_add(1, std::memory_order_relaxed);
+                break;
+            }
+        }
+        return accepted;
+    }
+
+    void stop() noexcept
+    {
+        std::lock_guard lock(mutex_);
+        if (!started_)
+            return;
+
+        for (auto& [id, worker] : workers_)
+        {
+            worker->queue.close();
+            worker->thread.request_stop();
+        }
+        for (auto& [id, worker] : workers_)
+        {
+            if (worker->thread.joinable())
+                worker->thread.join();
+            worker->connector->shutdown();
+            if (!worker->faulted.load(std::memory_order_relaxed))
+                worker->setStatus(AlgorithmState::Stopped, "Stopped");
+        }
+        started_ = false;
+    }
+
+    AlgorithmMetrics metrics(const std::string& id) const
+    {
+        std::lock_guard lock(mutex_);
+        const auto it = workers_.find(id);
+        if (it == workers_.end())
+            return {};
+        return it->second->snapshot();
+    }
+
+    AlgorithmStatus status(const std::string& id) const
+    {
+        std::lock_guard lock(mutex_);
+        const auto it = workers_.find(id);
+        return it == workers_.end()
+            ? AlgorithmStatus{AlgorithmState::Stopped, "Unknown connector"}
+            : it->second->statusSnapshot();
+    }
+
+private:
+    struct Worker final
+    {
+        Worker(std::shared_ptr<IAlgorithmConnector> value,
+               AlgorithmWorkerConfig workerConfig,
+               ResultHandler handler)
+            : connector(std::move(value)),
+              config(workerConfig),
+              queue(workerConfig.queueCapacity),
+              resultHandler(std::move(handler))
+        {
+        }
+
+        void setStatus(AlgorithmState state, std::string message)
+        {
+            std::lock_guard lock(statusMutex);
+            currentStatus.state = state;
+            currentStatus.message = std::move(message);
+        }
+
+        AlgorithmStatus statusSnapshot() const
+        {
+            std::lock_guard lock(statusMutex);
+            return currentStatus;
+        }
+
+        AlgorithmMetrics snapshot() const noexcept
+        {
+            return {
+                submitted.load(std::memory_order_relaxed),
+                enqueued.load(std::memory_order_relaxed),
+                replaced.load(std::memory_order_relaxed),
+                rejected.load(std::memory_order_relaxed),
+                processed.load(std::memory_order_relaxed),
+                failed.load(std::memory_order_relaxed),
+                exceptions.load(std::memory_order_relaxed)
+            };
+        }
+
+        void run(std::stop_token token) noexcept
+        {
+            setStatus(AlgorithmState::Running, "Running");
+            AlgorithmInput input;
+
+            while (queue.waitPop(token, input))
+            {
+                if (token.stop_requested())
+                    break;
+
+                try
+                {
+                    AlgorithmResult result = connector->process(input);
+                    if (result.succeeded)
+                        processed.fetch_add(1, std::memory_order_relaxed);
+                    else
+                        failed.fetch_add(1, std::memory_order_relaxed);
+
+                    if (resultHandler)
+                    {
+                        try { resultHandler(result); }
+                        catch (...) { /* Result observers cannot terminate a worker. */ }
+                    }
+                }
+                catch (const std::exception& error)
+                {
+                    exceptions.fetch_add(1, std::memory_order_relaxed);
+                    faulted.store(true, std::memory_order_relaxed);
+                    setStatus(AlgorithmState::Faulted, error.what());
+                    queue.close();
+                    return;
+                }
+                catch (...)
+                {
+                    exceptions.fetch_add(1, std::memory_order_relaxed);
+                    faulted.store(true, std::memory_order_relaxed);
+                    setStatus(AlgorithmState::Faulted, "Unknown connector exception");
+                    queue.close();
+                    return;
+                }
+            }
+        }
+
+        std::shared_ptr<IAlgorithmConnector> connector;
+        AlgorithmWorkerConfig config;
+        BoundedFrameQueue queue;
+        ResultHandler resultHandler;
+        std::jthread thread;
+        std::chrono::steady_clock::time_point nextEligible{};
+
+        mutable std::mutex statusMutex;
+        AlgorithmStatus currentStatus{};
+
+        std::atomic<bool> faulted{false};
+        std::atomic<std::uint64_t> submitted{0};
+        std::atomic<std::uint64_t> enqueued{0};
+        std::atomic<std::uint64_t> replaced{0};
+        std::atomic<std::uint64_t> rejected{0};
+        std::atomic<std::uint64_t> processed{0};
+        std::atomic<std::uint64_t> failed{0};
+        std::atomic<std::uint64_t> exceptions{0};
+    };
+
+    mutable std::mutex mutex_;
+    std::unordered_map<std::string, std::unique_ptr<Worker>> workers_;
+    ResultHandler resultHandler_;
+    bool started_ = false;
+};
+
+} // namespace algorithm_connector
