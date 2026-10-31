@@ -62,7 +62,7 @@ public:
 
         const std::string id = connector->descriptor().id;
         std::lock_guard lock(mutex_);
-        if (started_ || workers_.contains(id))
+        if (started_ || stopping_ || workers_.contains(id))
             return false;
 
         auto worker = std::make_unique<Worker>(
@@ -84,7 +84,7 @@ public:
     bool start()
     {
         std::lock_guard lock(mutex_);
-        if (started_ || workers_.empty())
+        if (started_ || stopping_ || workers_.empty())
             return false;
 
         std::vector<Worker*> initialized;
@@ -202,6 +202,7 @@ public:
                 return;
 
             started_ = false;
+            stopping_ = true;
             stopping.reserve(workers_.size());
             for (auto& [id, worker] : workers_)
             {
@@ -218,9 +219,21 @@ public:
         {
             if (worker->thread.joinable())
                 worker->thread.join();
+
+            // A faulted worker exits immediately; release any frames left in
+            // its queue before releasing connector resources.
+            AlgorithmInput discarded;
+            while (worker->queue.tryPop(discarded))
+                discarded = AlgorithmInput{};
+
             worker->connector->shutdown();
             if (!worker->faulted.load(std::memory_order_relaxed))
                 worker->setStatus(AlgorithmState::Stopped, "Stopped");
+        }
+
+        {
+            std::lock_guard lock(mutex_);
+            stopping_ = false;
         }
     }
 
@@ -348,6 +361,7 @@ private:
     std::unordered_map<std::string, std::unique_ptr<Worker>> workers_;
     ResultHandler resultHandler_;
     bool started_ = false;
+    bool stopping_ = false;
 };
 
 } // namespace algorithm_connector
