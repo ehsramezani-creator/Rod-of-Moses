@@ -1,0 +1,44 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(AlgorithmConnector VERSION 1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# The connector contract consumes Adaptor's NormalizedFrame but does not link
+# to Adaptor itself or to any capture/algorithm implementation.
+find_package(OpenCV REQUIRED COMPONENTS core)
+
+add_library(AlgorithmConnector INTERFACE)
+
+target_include_directories(AlgorithmConnector
+    INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor/include
+        ${OpenCV_INCLUDE_DIRS}
+)
+
+target_link_libraries(AlgorithmConnector
+    INTERFACE
+        ${OpenCV_LIBS}
+)
+
+target_compile_features(AlgorithmConnector INTERFACE cxx_std_20)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(AlgorithmConnectorContractTests
+        tests/AlgorithmConnectorContractTests.cpp
+    )
+
+    target_link_libraries(AlgorithmConnectorContractTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmConnectorContractUnitTests
+        COMMAND AlgorithmConnectorContractTests
+    )
+endif()
