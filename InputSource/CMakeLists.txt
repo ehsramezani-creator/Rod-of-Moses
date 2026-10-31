@@ -27,6 +27,8 @@ endif()
 
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor"
                  "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../AlgorithmConnector"
+                 "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmConnector")
 
 qt_add_executable(InputSourceApp
     src/main.cpp
@@ -46,6 +48,7 @@ target_link_libraries(InputSourceApp PRIVATE
     WebcamCapture
     RecordedCapture
     Adaptor
+    AlgorithmConnector
     ${OpenCV_LIBS}
 )
 
