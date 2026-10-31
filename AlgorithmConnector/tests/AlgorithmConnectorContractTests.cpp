@@ -1,6 +1,6 @@
 #include "AlgorithmConnector/IAlgorithmConnector.h"
 
-#include <cassert>
+#include <cstdlib>
 #include <chrono>
 #include <memory>
 #include <string>
@@ -9,6 +9,12 @@
 
 namespace
 {
+
+void check(bool condition)
+{
+    if (!condition)
+        std::abort();
+}
 
 class FakeConnector final : public algorithm_connector::IAlgorithmConnector
 {
@@ -88,44 +94,44 @@ void testDescriptorAndCapabilities()
     FakeConnector connector;
     const auto& descriptor = connector.descriptor();
 
-    assert(descriptor.isValid());
-    assert(descriptor.id == "fake.detector");
-    assert(descriptor.accepts(adaptor::PixelFormat::BGR8, adaptor::ColorSpace::BGR));
-    assert(!descriptor.accepts(adaptor::PixelFormat::RGB8, adaptor::ColorSpace::RGB));
+    check(descriptor.isValid());
+    check(descriptor.id == "fake.detector");
+    check(descriptor.accepts(adaptor::PixelFormat::BGR8, adaptor::ColorSpace::BGR));
+    check(!descriptor.accepts(adaptor::PixelFormat::RGB8, adaptor::ColorSpace::RGB));
 }
 
 void testInputAndResultContract()
 {
     FakeConnector connector;
-    assert(connector.initialize());
-    assert(connector.status().state == algorithm_connector::AlgorithmState::Ready);
+    check(connector.initialize());
+    check(connector.status().state == algorithm_connector::AlgorithmState::Ready);
 
     algorithm_connector::AlgorithmInput input;
     input.frame = makeValidFrame();
     input.deliveredAt = std::chrono::steady_clock::now();
 
-    assert(input.isValid());
+    check(input.isValid());
 
     const auto result = connector.process(input);
-    assert(result.succeeded);
-    assert(result.algorithmId == "fake.detector");
-    assert(result.inputSequence == 42);
+    check(result.succeeded);
+    check(result.algorithmId == "fake.detector");
+    check(result.inputSequence == 42);
 
     connector.shutdown();
-    assert(connector.status().state == algorithm_connector::AlgorithmState::Stopped);
+    check(connector.status().state == algorithm_connector::AlgorithmState::Stopped);
 }
 
 void testInvalidInputIsRejected()
 {
     FakeConnector connector;
-    assert(connector.initialize());
+    check(connector.initialize());
 
     algorithm_connector::AlgorithmInput input;
     const auto result = connector.process(input);
 
-    assert(!result.succeeded);
-    assert(result.algorithmId == "fake.detector");
-    assert(result.message == "Invalid input");
+    check(!result.succeeded);
+    check(result.algorithmId == "fake.detector");
+    check(result.message == "Invalid input");
 }
 
 } // namespace
