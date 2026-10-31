@@ -5,21 +5,25 @@ This file is the starting point for future development sessions. Read it first, 
 ## 1. Repository and working-state reference
 
 - GitHub repository: https://github.com/ehsramezani-creator/Rod-of-Moses
-- Local working directory used by the developer: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
-- Development branch: feature/adaptor-frame-normalization
-- Latest confirmed Adaptor verification date: 2026-10-30.
-- The AdaptorProcessor implementation and its integration tests are present on this branch.
-- Seven Adaptor unit-test groups have been built and passed in both Debug and Release configurations, based on the user's reported local build and CTest output on 2026-10-30.
-- Local Adaptor test build directory: build-adaptor-tests.
-- The user runs build and test commands from the repository root in PowerShell.
+- Local working directory used by the developer: `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-active`
+- Local development branch: `feature/adaptor-frame-normalization`
+- Published GitHub branch for the verified local history: `feature/adaptor-frame-normalization-local-9fb4293`
+- Latest confirmed commit on that published branch: `9fb4293` — `Fix ProcessingProfile color space test`.
+- The local development branch was pushed successfully to the published branch above, and its upstream was set accordingly.
+- The older remote branch `feature/adaptor-frame-normalization` had 54 divergent commits at the time of publication. Those commits were intentionally not merged, rebased, or pulled into the local development history. Do not incorporate them unless the user explicitly requests it after reviewing the divergence.
+- A local stash named `ProcessingProfile RGB test correction` was retained as a backup; do not drop it without permission.
+- At the time commit `9fb4293` was pushed, the local working tree was clean.
+- Latest full InputSource verification reported by the user: Debug build succeeded, all 10 CTest targets passed, and the standalone Debug package launched and passed the user's manual application checks on 2026-10-30.
+- Seven Adaptor test groups had also passed in Debug and Release in the separate `build-adaptor-tests` tree.
+- These are historical local results, not a claim of clean-machine deployment validation.
 
 At the start of a future session, verify the actual Git state. Do not assume this document's branch-head SHA or the local checkout is current.
 
-    Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+    Set-Location "C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-active"
     git status --short --branch
     git log -1 --format="%H%n%s%n%cI"
     git rev-parse HEAD
-    git rev-parse origin/feature/adaptor-frame-normalization
+    git branch -vv
 
 Preserve user changes. Never use git reset --hard, force checkout, or destructive cleanup to make the working tree look clean without explicit approval.
 
@@ -160,9 +164,31 @@ AdaptorProcessor is not yet wired into the live InputSource application frame fl
 
 ### 3.7 Latest verified build and test results
 
-On 2026-10-30, the user reported successful Debug and Release builds and successful execution of all seven Adaptor test groups in both configurations.
+On 2026-10-30, the user reported the following successful verification from the repository root in PowerShell:
 
-Verified test targets:
+    cmake --build ".\\InputSource\\build-validation" --config Debug --parallel 4
+    ctest --test-dir ".\\InputSource\\build-validation" -C Debug --output-on-failure
+
+All 10 InputSource CTest targets passed (10/10):
+
+1. FrameCoreUnitTests
+2. WebcamCaptureUnitTests
+3. RecordedFrameSourceUnitTests
+4. InputFrameAdapterUnitTests
+5. ProcessingProfileUnitTests
+6. AlgorithmInputSpecUnitTests
+7. ProfileValidatorUnitTests
+8. FrameNormalizerUnitTests
+9. TemporalControllerUnitTests
+10. AdaptorProcessorUnitTests
+
+The user then launched:
+
+    & ".\\InputSource\\build-package\\Debug\\InputSourceApp.exe"
+
+The user confirmed that the standalone Debug application launched and the manual application checks were successful. The package was generated under `InputSource/build-package/Debug`.
+
+Separately, the seven Adaptor test groups listed below had passed in both Debug and Release in the `build-adaptor-tests` build tree:
 
 1. InputFrameAdapterUnitTests
 2. ProcessingProfileUnitTests
@@ -172,13 +198,9 @@ Verified test targets:
 6. TemporalControllerUnitTests
 7. AdaptorProcessorUnitTests
 
-Reported result for the Release test run:
+Commit `9fb4293` updates the ProcessingProfile color-space test expectation to RGB, consistent with RGB8. It changes a test only; no production code was changed in that commit.
 
-    100% tests passed, 0 tests failed out of 7
-
-The user also reported that the Debug build and the seven corresponding Debug test groups passed.
-
-These results apply to the tested local source state and build directories. They are not a claim that all InputSource, capture-module, hardware, GUI, live end-to-end, or deployment tests were run in this session. Future sessions must rely on fresh command output rather than assuming these historical results still apply.
+These results are based on user-reported local command output on 2026-10-30. They do not establish clean-machine deployment validation, nor do they prove that AdaptorProcessor is already wired into the live InputSource frame flow. Future sessions must rely on fresh command output rather than assuming these historical results still apply.
 
 ## 4. Build and test commands
 
@@ -196,12 +218,23 @@ If it returns False, configure with the installed dependencies:
 
 ### 4.2 Build and test the main application
 
-    cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
-    ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
+    cmake --build ".\\InputSource\\build-validation" --config Debug --parallel 4
+    ctest --test-dir ".\\InputSource\\build-validation" -C Debug --output-on-failure
 
-Run the main GUI after a successful Debug build:
+Run the main GUI from the build tree after a successful Debug build:
 
-    & ".\InputSource\build-validation\Debug\InputSourceApp.exe"
+    & ".\\InputSource\\build-validation\\Debug\\InputSourceApp.exe"
+
+For the standalone Debug package, after deployment has been configured and built:
+
+    & ".\\InputSource\\build-package\\Debug\\InputSourceApp.exe"
+
+The standalone package output directories are:
+
+- `InputSource/build-package/Debug/`
+- `InputSource/build-package/Release/`
+
+See `InputSource/DEPLOYMENT.md` for packaging details. A successful development-machine launch is not equivalent to clean-machine deployment validation.
 
 ### 4.3 Build and test the Adaptor components
 
@@ -429,7 +462,12 @@ The overall design is successful when:
 7. Build and run the relevant tests; report actual results, not historical results.
 8. Summarize changed paths and the exact commit created.
 9. Do not stage, commit, or push code changes without explicit user approval. A documentation update explicitly requested by the user may be committed as that requested file update.
+10. Do not pull, merge, or rebase the 54-commit divergent history from the old `origin/feature/adaptor-frame-normalization` branch unless the user explicitly authorizes that after reviewing the consequences.
 
 ## 9. Accuracy note
 
-The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. Actual Git state and current command output take precedence over this handoff. The Debug and Release test results in Section 3.7 are a record of the user's reported local verification on 2026-10-30, not a guarantee about later source states or future builds.
+The repository tree, local build cache, installed dependencies, working-tree state, and test results can change after this document is written. Actual Git state and current command output take precedence over this handoff.
+
+The latest recorded verification is the user's Debug InputSource build and 10/10 CTest pass, plus a successful manual launch/check of the standalone Debug package, on 2026-10-30. The seven Adaptor test groups were also reported passing in Debug and Release. These are records of local verification, not guarantees about later source states and not clean-machine deployment validation.
+
+The latest documented published commit is `9fb4293` on `feature/adaptor-frame-normalization-local-9fb4293`. Verify the branch head before relying on that reference.
