@@ -128,8 +128,13 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
 
     // A source identity change starts a new input and temporal stream. This
     // also prevents FPS measurement from spanning two different devices.
+    const QString descriptorSourceId = sourceDescriptor.sourceId.empty()
+        ? QStringLiteral("Unavailable")
+        : QString::fromUtf8(sourceDescriptor.sourceId.data(),
+            static_cast<qsizetype>(sourceDescriptor.sourceId.size()));
     if (inputAdapter_.hasFrame() &&
-        inputAdapter_.latestInfo().sourceName != sourceLabel)
+        (inputAdapter_.latestInfo().sourceName != sourceLabel ||
+         inputAdapter_.latestInfo().sourceId != descriptorSourceId))
     {
         inputAdapter_.clear();
         temporalController_->reset();
