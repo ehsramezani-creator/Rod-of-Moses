@@ -499,13 +499,38 @@ After the Adaptor flow is understood:
 - Verify connector exceptions/failures are isolated from Adaptor, the application, and other connectors.
 - Inspect metric definitions and whether queue depth, dropped/rejected frames, processing FPS, latency, and connector state are exposed consistently.
 
+### Confirmed issue: stale queued frames across source transitions (2026-11-03)
+
+- A deterministic standalone test was built and run from
+  `%TEMP%\RodOfMoses-K3Test`; no repository/application files were modified.
+- The test deliberately blocked an AlgorithmDispatcher connector while it was
+  processing A:1, queued A:2, simulated a source transition, then queued B:1
+  and B:2. After release, the observed order was A:1, A:2, B:1, B:2
+  (exit code 0).
+- This confirms that the dispatcher can process a frame from the previous
+  source after frames from the new source have been submitted. Its per-connector
+  queue has no source-generation/source-transition invalidation mechanism.
+- This is a confirmed isolation defect/risk, not merely an unverified suspicion.
+  It was reproduced at the dispatcher boundary; it was not a full GUI/source
+  lifecycle integration test.
+- **Deferred implementation task (not authorized or started):** design and
+  implement a safe source-transition boundary so queued frames from the previous
+  source cannot be delivered after the new source becomes active. Evaluate
+  queue clearing versus source-generation tagging/filtering, including races
+  with a frame already being processed, multiple connectors, and concurrent
+  submissions. Preserve bounded-queue behavior, worker isolation, and module
+  boundaries. Add deterministic regression tests for queued and in-flight
+  frames, then rerun the full Debug/Release suite and the relevant runtime tests.
+- Do not implement this during the remaining read-only validation unless the
+  user explicitly authorizes it.
+
 ### Runtime lifecycle tests
 
 When implementation inspection is complete, plan controlled manual tests for:
 - Source switch while frames are flowing.
 - Disconnect/reconnect for each source.
 - No-frame and invalid-frame behavior.
-- Old-source frame suppression after a switch.
+- Old-source frame suppression after a switch (known failing condition reproduced by the 2026-11-03 synthetic dispatcher test; remediation and regression test are deferred tasks).
 - Profile changes while connected and disconnected.
 - Slow downstream connector and GUI responsiveness.
 - Stop/shutdown with an idle worker, queued frames, and an in-progress frame.
@@ -618,3 +643,25 @@ As of 2026-11-02:
 - Development is paused.
 
 **Next action when development resumes:** perform a read-only trace of `StandardFrame` and the separate `SourceDescriptor` paths through `FrameManager`, `AdaptorProcessor`, `NormalizedFrame`, `AlgorithmDispatcher`, and `FrameCountingConnector`. Record exact functions and any gaps before proposing or making changes.
+
+
+## 12. 2026-11-03 architecture validation update
+
+- Read-only architecture review sections A-J and the applicable K tests are
+  recorded in the GitHub-only `temp.txt` checklist.
+- Release CTest in this review session passed 13/13 tests (0 failures).
+- Interactive GUI tests confirmed Direct -> Webcam -> Recorded switching,
+  webcam physical disconnect, device re-enumeration, and successful capture
+  resumption after reconnect.
+- A synthetic dispatcher queue-retention test reproduced stale-frame delivery
+  across a simulated source transition: A:1, A:2, B:1, B:2. This is a confirmed
+  defect/risk and is now recorded as a deferred implementation task above.
+- K3.2 is complete as a reproduction test; K3.3 is complete for the tested
+  webcam/workflow. K3.4 and overall K3 remain open because the no-stale-frame
+  requirement did not pass. Do not mark the overall lifecycle validation as
+  passed until the remediation is implemented and regression-tested.
+- No application source code was changed. The standalone test files/build are
+  under the user's Windows temporary directory, not in the repository.
+- The user's current plan is to finish any remaining applicable validation
+  without implementing the queue fix now, then address the confirmed issue as
+  a separate future task when explicitly authorized.
