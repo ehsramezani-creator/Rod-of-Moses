@@ -11,6 +11,7 @@ namespace adaptor
 struct InputFrameInfo
 {
     QString sourceName = QStringLiteral("Unknown");
+    QString sourceDisplayName = QStringLiteral("Unknown");
     QString connectionStatus = QStringLiteral("Not connected");
     QString sourceId = QStringLiteral("Unavailable");
     QString sourceKind = QStringLiteral("Unknown");
