@@ -312,3 +312,11 @@ Session log
   verified. Selected build-validation\Release\InputSourceApp.exe for practical
   validation. K3.2-K3.4 remain open; no application code was changed. K3 practical source-transition/disconnect/reconnect validation remains outstanding.
 - User confirmed temp.txt should remain GitHub-only and does not need local synchronization.
+
+
+2026-11-03 follow-up:
+- User reconfirmed the correct interactive application is
+  `InputSource\\build-package\\Release\\InputSourceApp.exe`; it opens the expected
+  three-source GUI. The authoritative `rmf.txt` launch instructions were corrected
+  to use this path and explicitly exclude the unrelated `Lib\\Windows` executable
+  and the incomplete standalone `build-validation\\Release` runtime directory.
