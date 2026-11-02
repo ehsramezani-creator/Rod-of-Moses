@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <utility>
+#include <filesystem>
 
 namespace recorded
 {
@@ -80,6 +81,21 @@ void RecordedFrameSource::close() noexcept
 std::string RecordedFrameSource::name() const
 {
     return "Recorded";
+}
+
+framecore::SourceDescriptor RecordedFrameSource::descriptor() const
+{
+    framecore::SourceDescriptor result;
+    result.sourceId = filePath_;
+    result.displayName = filePath_.empty()
+        ? name()
+        : std::filesystem::path(filePath_).filename().string();
+    result.sourceKind = framecore::SourceKind::RecordedFile;
+    result.connectionKind = framecore::ConnectionKind::File;
+    result.backendId = "OpenCV.VideoCapture";
+    result.available = capture_.isOpened();
+    result.identityStable = false;
+    return result;
 }
 
 std::string RecordedFrameSource::filePath() const
