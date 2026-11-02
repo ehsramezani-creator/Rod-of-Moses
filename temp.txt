@@ -351,3 +351,14 @@ Session log
   do not mark K3.2 complete based only on successful source switching.
 - K3.3 webcam physical disconnect/reconnect has not yet been tested.
 - No application code was changed.
+
+
+2026-11-03 webcam disconnect test:
+- During active Webcam capture, the user physically disconnected the webcam.
+- Observed behavior: the main preview stopped and returned to the idle prompt
+  "Select an input source. Use Browse to load a recorded video."
+- Adaptor reported Connection Status=Not connected and Frame Number=Not available.
+- This confirms the tested physical-disconnect path transitions the UI/Adaptor
+  to a disconnected state and no longer reports a current frame.
+- Reconnection has not yet been tested; K3.3 remains open pending reconnect
+  verification. No application code was changed.
