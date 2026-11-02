@@ -55,6 +55,35 @@ void testEndToEndDefaultPipeline()
            "default profile preserves source dimensions");
 }
 
+void testSourceDescriptorPassesThroughProcessor()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 15s;
+
+    framecore::SourceDescriptor descriptor;
+    descriptor.sourceId = "recording://session-17";
+    descriptor.displayName = "test-recording.mp4";
+    descriptor.sourceKind = framecore::SourceKind::RecordedFile;
+    descriptor.connectionKind = framecore::ConnectionKind::File;
+    descriptor.backendId = "OpenCV.VideoCapture";
+    descriptor.available = true;
+    descriptor.identityStable = false;
+
+    const auto result = processor.submitFrame(
+        makeFrame(5, start), descriptor, QStringLiteral("Recorded"));
+    expect(result.succeeded(), "frame with source descriptor passes the processor");
+
+    const auto info = processor.inputInfo();
+    expect(info.sourceId == QStringLiteral("recording://session-17"),
+           "source ID reaches Adaptor input metadata");
+    expect(info.sourceKind == QStringLiteral("RecordedFile"),
+           "source kind reaches Adaptor input metadata");
+    expect(info.connectionKind == QStringLiteral("File"),
+           "connection kind reaches Adaptor input metadata");
+    expect(info.backendId == QStringLiteral("OpenCV.VideoCapture"),
+           "backend ID reaches Adaptor input metadata");
+}
+
 void testProfileControlsSpatialAndPixelNormalization()
 {
     adaptor::AdaptorProcessor processor;
@@ -179,6 +208,7 @@ void testInvalidFrameDoesNotCorruptPendingOutput()
 int main()
 {
     testEndToEndDefaultPipeline();
+    testSourceDescriptorPassesThroughProcessor();
     testProfileControlsSpatialAndPixelNormalization();
     testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile();
     testProfileChangeReplacesPendingFrameAndStream();
