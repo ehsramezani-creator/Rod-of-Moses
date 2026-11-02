@@ -130,16 +130,49 @@ Status/evidence:
   from the previous source after a source switch. No runtime test was run.
 
 E. InputFrameAdapter, profiles, and validation
-[ ] E1. Trace StandardFrame + SourceDescriptor into InputFrameAdapter.
-[ ] E2. Inspect ProcessingProfile and AlgorithmInputSpec contracts and defaults.
-[ ] E3. Inspect ProfileValidator and determine which profile/source mismatches
+[x] E1. Trace StandardFrame + SourceDescriptor into InputFrameAdapter.
+[x] E2. Inspect ProcessingProfile and AlgorithmInputSpec contracts and defaults.
+[x] E3. Inspect ProfileValidator and determine which profile/source mismatches
         are rejected and how failures are surfaced.
-[ ] E4. Verify PixelFormat/ColorSpace pair validation and consistency with
+[x] E4. Verify PixelFormat/ColorSpace pair validation and consistency with
         algorithm connector acceptance rules.
 Status/evidence:
 - Initial observation: ProcessingProfile validation checks compatible pairs,
   including BGR8/BGR, RGB8/RGB, GRAY8/Gray, BGRA8/BGR, and HSV8/HSV. Confirm
   the full implementation and how this relates to AlgorithmDescriptor::accepts.
+- E1-E4 completed by read-only inspection of the current branch:
+  - SourceDescriptor is supplied separately by each IFrameSource::descriptor()
+    provider. InputSource passes it alongside StandardFrame into
+    AdaptorProcessor::submitFrame(); InputFrameAdapter maps its identity,
+    display name, source kind, connection kind, backend, stability, and
+    availability into InputFrameInfo. StandardFrame itself contains only
+    image/timestamps/sourceName/sequence; it does not embed SourceDescriptor.
+    The descriptor is therefore available to Adaptor GUI metadata, but is not
+    propagated through NormalizedFrame/AlgorithmInput to connectors.
+  - ProcessingProfile defaults: dimensions 0x0 (preserve received input size),
+    target FPS 0 (no configured limit), aspect Preserve, frame selection Latest,
+    BGR8/BGR, Linear interpolation. Valid dimensions are 0x0 or both positive;
+    FPS must be finite and non-negative.
+  - AlgorithmInputSpec defaults: no dimension/aspect/FPS bounds, contiguous
+    memory not required; accepted formats are BGR8/RGB8/GRAY8/BGRA8 and
+    accepted color spaces are BGR/RGB/Gray/HSV. The header comment says defaults
+    accept every supported value, but HSV8 is omitted from the default format
+    list even though it is a supported PixelFormat. This is a documented
+    default/comment inconsistency to resolve later, not changed in this review.
+  - ProfileValidator validates profile/spec configuration, source frame
+    availability, positive dimensions, finite non-negative FPS, supported
+    source format/color enums, effective output dimensions/aspect/FPS against
+    algorithm bounds, accepted output format and color space, and contiguous
+    memory requirements. It does not apply source-kind-specific constraints
+    or use SourceDescriptor identity/type when validating a profile.
+  - ProcessingProfile validates the allowed pairs:
+    BGR8/BGR, RGB8/RGB, GRAY8/Gray, BGRA8/BGR, HSV8/HSV. The validator then
+    checks accepted formats and color spaces independently. The current
+    StandardFrame contract and AdaptorProcessor source-info construction both
+    define the input as BGR8/BGR, so the current source path is consistent.
+    AlgorithmInputSpec has no pair-based accepted-format API; its independent
+    lists describe separate accepted dimensions of the output contract.
+  - Inspection only; no application code or tests were changed/run for E1-E4.
 
 F. FrameNormalizer
 [x] F1. Trace resize, aspect-ratio, padding/cropping, and interpolation behavior.
@@ -398,3 +431,8 @@ Session log
   control state; disabling buttons alone is not sufficient.
 - Recorded as a future implementation requirement only. No application code was
   changed, and the behavior has not yet been implemented or tested.
+
+2026-11-03 E1-E4 architecture review:
+- E1-E4 were completed by read-only inspection of the current GitHub branch.
+- Findings and the HSV8 default-list inconsistency are recorded in section E.
+- No source code was changed and no tests were run for this inspection.
