@@ -90,6 +90,27 @@ foreach(DLL IN LISTS RESOLVED_DLLS)
     list(APPEND COPIED_DLLS "${DLL_NAME}")
 endforeach()
 
+# Also copy DLLs already deployed beside the executable.
+# Some Qt dependencies are loaded dynamically and may not be reported by
+# GET_RUNTIME_DEPENDENCIES when scanning only the executable and platform plugin.
+file(GLOB APP_LOCAL_DLLS
+    "${APP_DIR}/*.dll"
+)
+
+foreach(DLL IN LISTS APP_LOCAL_DLLS)
+    get_filename_component(DLL_NAME "${DLL}" NAME)
+
+    file(COPY_FILE
+        "${DLL}"
+        "${PACKAGE_DIR}/${DLL_NAME}"
+        ONLY_IF_DIFFERENT
+    )
+
+    if(NOT DLL_NAME IN_LIST COPIED_DLLS)
+        list(APPEND COPIED_DLLS "${DLL_NAME}")
+    endif()
+endforeach()
+
 # Configure Qt to load plugins from the package directory.
 file(WRITE "${PACKAGE_DIR}/qt.conf"
     "[Paths]\nPrefix = .\nPlugins = platforms\n"
