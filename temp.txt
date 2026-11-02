@@ -16,7 +16,9 @@ Application HEAD before this checklist was added: 25f4edc3b7a28da29b63cadfad510e
 Application commit: "Improve Windows Qt runtime deployment"
 Note: this checklist is being committed separately on the same branch; check the current branch HEAD before local synchronization.
 Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
-Last reported local status: clean and synchronized with origin.
+Last reported local status before this checklist was added: clean and synchronized with origin.
+The checklist updates have since created new commits on the remote branch. Local status
+has not been rechecked; sync the local branch before running tests or editing files.
 
 Working rules
 -------------
@@ -212,28 +214,38 @@ Status/evidence:
   mismatched pairs should not enter through the standard dispatcher path.
 
 I. Source metadata propagation
-[ ] I1. Decide, based on actual consumer requirements, which SourceDescriptor
+[x] I1. Decide, based on actual consumer requirements, which SourceDescriptor
         fields must survive normalization and reach algorithm connectors.
-[ ] I2. Check whether retaining only NormalizedFrame::sourceName is intentional
+[x] I2. Check whether retaining only NormalizedFrame::sourceName is intentional
         and sufficient; do not change the data contract during this review.
-[ ] I3. Check stable/unstable identity behavior for Webcam, Recorded, and Direct.
+[x] I3. Check stable/unstable identity behavior for Webcam, Recorded, and Direct.
 Status/evidence:
-- Initial observation: NormalizedFrame currently appears to retain sourceName,
-  not the complete SourceDescriptor. Verify all fields and call sites before
-  deciding whether this matters.
+- I1-I3 completed by code inspection. The current diagnostic FrameCountingConnector
+  uses frame validity and sequence, not source identity. NormalizedFrame preserves
+  sourceName, sequence and timestamps, but not sourceId/sourceKind/connectionKind/
+  backendId/identityStable. The Adaptor GUI does receive the richer InputFrameInfo.
+  This is sufficient for the current diagnostic connector, but future algorithms or
+  logs that need provenance/device identity would not receive it through AlgorithmInput.
+  Treat full descriptor propagation as a future contract/design decision, not a bug.
 
 J. Diagnostics and performance visibility
-[ ] J1. Determine which FPS, latency, queue depth, dropped-frame, and processing
+[x] J1. Determine which FPS, latency, queue depth, dropped-frame, and processing
         duration metrics exist and where they are measured.
-[ ] J2. Check whether metrics distinguish source capture rate from normalized
+[x] J2. Check whether metrics distinguish source capture rate from normalized
         output rate and algorithm delivery rate.
-[ ] J3. Identify missing observability needed to diagnose stale frames or queue
+[x] J3. Identify missing observability needed to diagnose stale frames or queue
         congestion. Record recommendations only; do not implement them.
 Status/evidence:
-- Not yet completed in this session.
+- J1-J3 completed by code inspection. InputFrameAdapter measures FPS between capture
+  timestamps; TemporalController tracks input/output FPS and drop/replacement counters;
+  AlgorithmDispatcher reports enqueue/process/reject/failure/exception counts. The
+  active main.cpp displays only normalized/enqueued, processed, and rejected counts.
+  Dispatcher does not expose queue depth, queue wait time, frame age/latency, or
+  distinct rejection reasons. Capture FPS, temporal output FPS, and connector processing
+  rate are not presented together in the active UI.
 
 K. Validation and practical tests
-[ ] K1. Review existing tests for contracts, profile validation, normalization,
+[x] K1. Review existing tests for contracts, profile validation, normalization,
         temporal behavior, dispatcher/queue, and source transitions.
 [ ] K2. Run focused tests only after reviewing the available build/test setup
         and confirming the exact command; record command and output.
@@ -241,9 +253,19 @@ K. Validation and practical tests
         reconnect, and absence of frames from a previous source.
 [ ] K4. Distinguish tests run in this session from previously reported results.
 Status/evidence:
-- Previously reported, not rerun in this session: Debug and Release CTest
-  passed 13/13 each; manual Direct, Recorded, Webcam, and Adaptor GUI checks
-  passed.
+- K1 completed by reviewing test sources and CMake registration. Tests exist for
+  FrameManager/FramePipeline, InputFrameAdapter, ProcessingProfile, AlgorithmInputSpec,
+  ProfileValidator, FrameNormalizer, TemporalController, AdaptorProcessor,
+  AlgorithmConnector contracts, BoundedFrameQueue, and AlgorithmDispatcher. Coverage
+  includes normalizer format/policy behavior, temporal selection/reset, adaptor profile
+  reconfiguration/disconnect, queue overflow/close-drain, dispatcher fan-out and
+  exception isolation.
+- Identified coverage gaps: no test for dispatcher stop-then-start/restart; no integration
+  test that switches sources while a slow connector has old frames queued; no test for
+  physical webcam unplug/reconnect detection; and no test confirming source identity is
+  preserved into algorithm-facing inputs.
+- Previously reported, not rerun in this session: Debug and Release CTest each passed
+  13/13; manual Direct, Recorded, Webcam, and Adaptor GUI checks passed.
 
 L. Final review summary
 [ ] L1. Produce a concise confirmed data-flow diagram.
@@ -257,5 +279,5 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, and H1-H6 completed by code inspection. Tests and other sections remain open.
+- A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, H1-H6, I1-I3, J1-J3, and K1 completed by code inspection. K2-K4 and final summary remain open.
 - No application code was changed; no tests were run in this session.
