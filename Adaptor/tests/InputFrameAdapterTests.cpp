@@ -42,6 +42,31 @@ void testSubmitFrameExposesFrameAndMetadata()
     assert(adapter.latestInfo().pixelFormat == QStringLiteral("BGR8 (CV_8UC3)"));
 }
 
+void testSourceDescriptorIsPreservedAsMetadata()
+{
+    adaptor::InputFrameAdapter adapter;
+    const auto frame = makeFrame(11, std::chrono::steady_clock::now());
+
+    framecore::SourceDescriptor descriptor;
+    descriptor.sourceId = "camera://stable-device-42";
+    descriptor.displayName = "Example Camera";
+    descriptor.sourceKind = framecore::SourceKind::Camera;
+    descriptor.connectionKind = framecore::ConnectionKind::USB;
+    descriptor.backendId = "Media Foundation";
+    descriptor.available = true;
+    descriptor.identityStable = true;
+
+    assert(adapter.submitFrame(
+        frame, descriptor, QStringLiteral("WEBCam"), true));
+
+    const auto& info = adapter.latestInfo();
+    assert(info.sourceId == QStringLiteral("camera://stable-device-42"));
+    assert(info.sourceKind == QStringLiteral("Camera"));
+    assert(info.connectionKind == QStringLiteral("USB"));
+    assert(info.backendId == QStringLiteral("Media Foundation"));
+    assert(info.identityStable);
+}
+
 void testDisconnectedSourceCanRetainLastValidFrame()
 {
     adaptor::InputFrameAdapter adapter;
@@ -127,6 +152,7 @@ void testAdapterOwnsIndependentImageData()
 int main()
 {
     testSubmitFrameExposesFrameAndMetadata();
+    testSourceDescriptorIsPreservedAsMetadata();
     testDisconnectedSourceCanRetainLastValidFrame();
     testSecondFrameUpdatesMeasuredFps();
     testInvalidFrameIsRejected();
