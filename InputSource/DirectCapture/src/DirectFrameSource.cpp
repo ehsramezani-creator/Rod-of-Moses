@@ -235,7 +235,7 @@ SourceDescriptor DirectFrameSource::descriptor() const
         const int length = GetWindowTextLengthW(window_);
         if (length > 0)
         {
-            std::wstring title(static_cast<std::size_t>(length) + 1, L'\\0');
+            std::wstring title(static_cast<std::size_t>(length) + 1, L'\0');
             const int copied = GetWindowTextW(window_, title.data(), length + 1);
             if (copied > 0)
             {
