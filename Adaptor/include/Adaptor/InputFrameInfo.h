@@ -12,6 +12,11 @@ struct InputFrameInfo
 {
     QString sourceName = QStringLiteral("Unknown");
     QString connectionStatus = QStringLiteral("Not connected");
+    QString sourceId = QStringLiteral("Unavailable");
+    QString sourceKind = QStringLiteral("Unknown");
+    QString connectionKind = QStringLiteral("Unknown");
+    QString backendId = QStringLiteral("Unknown");
+    bool identityStable = false;
 
     int width = 0;
     int height = 0;
