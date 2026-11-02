@@ -1,456 +1,603 @@
 # Rod-of-Moses — Development Handoff (RMF)
 
-Last updated: 2026-11-01
+Last updated: 2026-11-02
 
-This file is the handoff for the next development session. Read it first, then verify the live Git state and source tree. Live command output takes precedence over this document.
+This document is the authoritative handoff for the next development session. Read it before continuing. It records the verified stopping point, exact local environment, build/test commands, current architecture, source-tree responsibilities, and the next inspection plan.
 
-## 1. Repository and Git checkpoint
+**Development status: PAUSED by user.** The current development and validation cycle is complete. Do not start new implementation work or change source code until requested.
 
-- GitHub repository: https://github.com/ehsramezani-creator/Rod-of-Moses
-- Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
-- Active branch: feature/adaptor-frame-normalization-local-9fb4293
-- Upstream: origin/feature/adaptor-frame-normalization-local-9fb4293
-- Last synchronized HEAD: cabca11 — Refine pipeline diagnostics and includes
-- On 2026-11-01, the active branch was fast-forwarded from cbd4286 to cabca11 (18 commits). The active branch and upstream were equal afterwards; working tree was clean.
-- refactor/adaptor-single-responsibility was pushed successfully. Local and remote HEAD: 72e72b7 — Update development handoff with Adaptor architecture.
-- Adaptor-Develop tracks origin/Adaptor-Develop; last reported HEAD: e8b10df — Add project session handoff instructions.
-- backup/before-return-17cdf72 points to af2949e, the same commit as origin/feature/adaptor-frame-normalization. Preserve this backup branch.
-- Do not merge, rebase, cherry-pick, or pull the divergent feature/adaptor-frame-normalization history into the active branch. The user previously identified that history as broken and explicitly excluded it.
-- Worktree: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-Adaptor-Develop on Adaptor-Develop.
-- Worktree: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-Queue-Test at detached HEAD cabca11. Do not remove either worktree without approval.
+## 1. Repository and exact checkpoint
 
-### Preserved local changes
+- Repository: https://github.com/ehsramezani-creator/Rod-of-Moses
+- Local working directory: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
+- Active local branch: `feature/source-descriptor-adaptor`
+- Upstream branch: `origin/feature/source-descriptor-adaptor`
+- Last verified synchronized commit: `25f4edc3b7a28da29b63cadfad510e2fa96f5c8b`
+- Commit subject: `Improve Windows Qt runtime deployment`
+- Commit date: 2026-11-02
+- Last observed `git status -sb`:
+  `## feature/source-descriptor-adaptor...origin/feature/source-descriptor-adaptor`
+- Last observed `git status --short`: no output (clean working tree).
+- Local and remote branch were equal: no ahead/behind indication.
+- Do not assume the state is unchanged when a future session starts; verify it first.
 
-Before synchronization, the user ran git stash push -u -m "backup-before-sync-2026-11-01". Both stashes remain preserved:
+### Pull request
 
-- stash@{0}: backup-before-sync-2026-11-01 — changes to InputSource/src/main.cpp, including an earlier AdaptorProcessor integration attempt. The current branch already contains AdaptorProcessor and AlgorithmDispatcher integration. Treat this stash as a recovery/reference copy; do not apply it blindly.
-- stash@{1}: ProcessingProfile RGB test correction — two-line HSV-to-RGB test expectation change. The current tracked test already contains RGB expectations; confirm redundancy before any cleanup.
+- PR #1: https://github.com/ehsramezani-creator/Rod-of-Moses/pull/1
+- Title: `Forward SourceDescriptor through the Adaptor pipeline`
+- Head: `feature/source-descriptor-adaptor`
+- Base: `feature/adaptor-frame-normalization-local-9fb4293`
+- Last known state: Draft / Open.
+- Do not merge or close it unless the user explicitly asks.
 
-Neither stash was applied, popped, or dropped. The working tree was clean after the fast-forward. Preserve both stashes and all backup branches.
+### Preserved recovery material
 
-### Verify at the start of the next session
+Earlier work involved backup branches, additional worktrees, and stashes. The previous handoff recorded:
+- `stash@{0}`: `backup-before-sync-2026-11-01` (earlier InputSource/src/main.cpp / AdaptorProcessor integration attempt).
+- `stash@{1}`: ProcessingProfile RGB test correction.
+- Backup branches and worktrees were explicitly to be preserved.
 
-Run from the repository root:
-
-    Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
-    git status --short --branch
-    git log -1 --format="%H%n%s%n%cI"
-    git branch -vv
-    git remote -v
-    git worktree list
-    git stash list
-    git fetch origin --prune
-    git status --short --branch
-
-Expected baseline is active HEAD cabca11 tracking origin/feature/adaptor-frame-normalization-local-9fb4293. The remote may have advanced; verify before editing.
-
-Never use git reset --hard, git clean, force checkout, forced branch updates, or destructive worktree/stash operations without explicit approval.
+Their present existence and exact contents have not been rechecked at this checkpoint. On the next session, inspect `git stash list`, `git branch -vv`, and `git worktree list` before any cleanup. Never apply/drop stashes, delete worktrees, or remove backup branches without approval. Do not use destructive Git commands such as `reset --hard` or `clean`.
 
 ## 2. Project purpose and architecture
 
-Rod-of-Moses is a modular C++20/CMake/Qt 6 application for acquiring video frames from different sources and preparing them for computer-vision algorithms. The target game is World of Warcraft: Wrath of the Lich King 3.3.5a.
+Rod-of-Moses is a modular C++20 / CMake / Qt 6 application for acquiring video frames from multiple sources and preparing them for computer-vision algorithms. The target game is World of Warcraft: Wrath of the Lich King 3.3.5a.
 
 Active input sources:
-1. Direct — live capture of a Windows application/game window.
-2. Recorded — frames decoded from a recorded video.
-3. Webcam — frames captured from a camera device.
+1. **Direct** — live capture of a Windows application/game window.
+2. **Recorded** — frames decoded from a video recording.
+3. **Webcam** — frames captured from a camera device.
 
-TightVNC is not an active input module. Do not reintroduce it as a current source.
+TightVNC is obsolete and is not an active input source.
 
-### Module-boundary rules
+### Non-negotiable module-boundary rules
 
-- Each module has a clear responsibility and stable public input/output contract.
-- Modules should be replaceable without requiring unrelated modules to change.
-- Capture modules acquire frames; they do not implement algorithm-specific processing.
-- FrameCore owns shared frame/source contracts and common frame infrastructure.
-- Adaptor validates, normalizes, and temporally prepares frames. It remains independent of individual vision algorithms.
-- AlgorithmConnector owns algorithm-facing contracts, queues, dispatching, and connector lifecycle. Each concrete connector owns algorithm-specific conversion and API calls.
-- UI displays state and user controls; it must not own capture or image-normalization algorithms.
-- Do not add vision-library dependencies to FrameCore or Adaptor.
+- Every module has a clear, independent responsibility and a stable input/output contract.
+- A module should be replaceable or internally reimplemented without requiring unrelated modules to change.
+- Capture modules acquire frames; they must not contain algorithm-specific vision processing.
+- FrameCore owns shared frame/source contracts and frame-management infrastructure.
+- Adaptor validates and prepares frames according to a processing profile. It must remain independent of individual vision algorithms.
+- AlgorithmConnector owns the algorithm-facing contract, bounded delivery queues, dispatching, and connector lifecycle. Algorithm-specific conversion/API calls belong inside the relevant concrete connector.
+- GUI code presents state and controls; it must not become the owner of capture or image-processing logic.
+- Do not add computer-vision-library dependencies to FrameCore or Adaptor.
 
-Intended flow:
+### Important division of responsibilities
 
-    Direct / Recorded / Webcam
-                |
-                v
-             FrameCore
-                |
-                v
-          StandardFrame
-                |
-                v
-          AdaptorProcessor
-    (validation, profile checking,
-     normalization, temporal control)
-                |
-                v
-           NormalizedFrame
-                |
-                v
-       AlgorithmDispatcher
-          /      |      \
-         v       v       v
-     Connector A ... Connector N
-         |               |
-         v               v
-     Vision algorithm implementations
+- `StandardFrame` is the shared image-frame contract. It carries the standardized image and frame metadata.
+- `SourceDescriptor` is a separate source-identity/availability contract. It is forwarded independently; do not embed it into `StandardFrame`.
+- Adaptor should depend on the shared `FrameCore::SourceDescriptor` contract, not on concrete Direct/Recorded/Webcam source classes.
+- FrameManager currently performs the capture-to-StandardFrame preparation, including BGR8 conversion and its current default output geometry/padding behavior. **Do not change FrameManager as part of the next inspection.** Its current default 1280x720 / fit-with-padding behavior is a known point to evaluate later, not authorization to modify it.
+- Adaptor's profile-driven normalization is responsible for algorithm-specific output dimensions, aspect-ratio policy, pixel format/color space, and temporal delivery.
+- AlgorithmConnector is a separate downstream layer. Adaptor must not depend on an algorithm's implementation or API.
 
-## 3. Work completed
+### Intended processing path
 
-### Input application and capture
+```
+Direct / Recorded / Webcam
+           |
+           v
+       FrameCore
+  (FrameSource / FrameManager)
+           |
+           v
+      StandardFrame  --------- SourceDescriptor
+           |                         |
+           v                         v
+       AdaptorProcessor <---- source metadata update
+           |
+           +-- InputFrameAdapter
+           +-- ProfileValidator
+           +-- FrameNormalizer
+           +-- TemporalController
+           |
+           v
+      NormalizedFrame
+           |
+           v
+    AlgorithmDispatcher
+           |
+      BoundedFrameQueue
+           |
+           v
+   IAlgorithmConnector implementation(s)
+           |
+           v
+   Computer-vision algorithm(s)
+```
 
-- The active application is built from InputSource/CMakeLists.txt.
-- InputSource integrates FrameCore, WebcamCapture, RecordedCapture, DirectCapture (Windows only), Adaptor, and AlgorithmConnector.
-- The GUI provides Direct, Recorded, and Webcam selection, preview, recorded-video controls, source start/stop, pipeline status, and an Open Adaptor window.
-- The user manually tested all three sources separately. Direct, Recorded, and Webcam each produced output; the application opened and the Adaptor window worked.
-- Current application entry point: InputSource/src/main.cpp.
-- GUI/CppThreeOptions is a legacy/reference GUI, not the current InputSource application entry point.
-- The former IO-control layout is not the active source tree; use modules under InputSource.
+This is the intended contract-level flow. The exact runtime call sequence and edge-case behavior are the next inspection task; do not treat the diagram as proof that every lifecycle path has already been verified.
 
-### Adaptor
+## 3. Work completed and verified
 
-Implemented components include:
+### 3.1 Input application and three capture sources
 
-- InputFrameAdapter: accepts standardized frames, validates them, and maintains the latest accepted frame and metadata.
-- InputFrameInfo: source name, connection state, dimensions, measured FPS, pixel format, color space, frame number, capture timestamp, and frame-available state.
-- ProcessingProfile: output dimensions, aspect-ratio policy, target FPS, frame-selection policy, pixel format, color space, and interpolation configuration.
-- AlgorithmInputSpec: downstream algorithm input requirements, independent of ProcessingProfile.
-- ProfileValidator: checks profile/specification compatibility.
-- NormalizedFrame: explicit output image, pixel/color-space information, source/sequence metadata, timestamps, and validity/ownership rules.
-- FrameNormalizer: spatial resizing and pixel/color conversion.
-- TemporalController: pull-driven temporal delivery and frame-selection behavior.
-- AdaptorProcessor: coordinates input acceptance, compatibility validation, normalization, and temporal delivery.
-- AdaptorWindow: displays incoming-frame metadata.
+- The active application is configured from `InputSource/CMakeLists.txt`.
+- It integrates FrameCore, DirectCapture (Windows), RecordedCapture, WebcamCapture, Adaptor, and AlgorithmConnector.
+- The application GUI exposes the three active source choices and opens the Adaptor window.
+- User manually launched the **Release deployment package** and tested Direct, Recorded, and Webcam separately.
+- User confirmed all three sources worked and produced output.
+- User confirmed the Adaptor window opened and displayed source/frame information correctly.
+- These are user-reported manual results, not automated GUI tests.
+- Debug package was built successfully, but a separate manual launch/test of the Debug package has not been reported.
 
-Important contracts:
-- StandardFrame remains BGR8 / OpenCV CV_8UC3.
-- Normalization is profile-driven and source-independent.
-- Spatial policies include Stretch, Preserve (fit with padding), and Crop (cover with center crop).
-- Interpolation choices include Nearest, Linear, Cubic, Area, and Lanczos4.
-- Normalized formats include BGR8, RGB8, GRAY8, BGRA8, and HSV8, subject to validation.
-- TemporalController is pull-driven; it does not create its own thread or an unbounded queue.
-- AdaptorProcessor applies profile/specification changes transactionally and clears stale pending output on disconnect or failed reconfiguration.
+### 3.2 SourceDescriptor forwarding
 
-### AlgorithmConnector and dispatcher
+- SourceDescriptor is part of the shared source contract and is forwarded separately from StandardFrame.
+- The current branch includes the SourceDescriptor-to-Adaptor integration and GUI/source metadata handling.
+- Source changes are keyed by source identity (including sourceId) rather than by coupling Adaptor to concrete capture-source classes.
+- The end-to-end behavior of source switching, disconnect/reconnect, and stale-frame rejection still needs a focused code trace and targeted runtime validation.
 
-The current branch contains an initial AlgorithmConnector implementation:
+### 3.3 Adaptor components present in the current source tree
 
-- IAlgorithmConnector contract and connector input/result structures.
-- BoundedFrameQueue with bounded capacity and queue-policy behavior.
-- AlgorithmDispatcher with connector registration, per-connector workers, fan-out, target-FPS admission, counters/metrics, and worker exception isolation.
-- FrameCountingConnector is the initial/test connector used by InputSource.
-- AlgorithmConnector is a CMake INTERFACE library; its tests are separate executables.
+- `InputFrameAdapter`: accepts standardized input frames and maintains accepted frame/metadata state.
+- `InputFrameInfo`: describes the most recently accepted frame for display, including source, connection, dimensions, FPS, pixel/color format, frame number, timestamp, and availability.
+- `ProcessingProfile`: describes the requested output dimensions, aspect policy, target FPS, frame selection, pixel format/color space, and interpolation configuration.
+- `AlgorithmInputSpec`: expresses downstream algorithm input requirements separately from a processing profile.
+- `ProfileValidator`: validates profile/specification compatibility.
+- `NormalizedFrame`: output frame contract with image and relevant metadata/validity.
+- `FrameNormalizer`: performs profile-driven spatial resizing and pixel/color conversion.
+- `TemporalController`: controls temporal admission/delivery using configured policy.
+- `AdaptorProcessor`: coordinates frame acceptance, validation, normalization, and temporal output.
+- `AdaptorWindow`: displays incoming-frame and source information.
 
-This implementation arrived in the 18-commit fast-forward. It has not yet been confirmed by a fresh build/test run on this computer after synchronization.
+The component unit tests passed in both configurations as recorded below. This does not replace the pending end-to-end trace of every call and lifecycle path.
 
-### Windows deployment
+### 3.4 AlgorithmConnector and dispatcher
 
-- InputSource/cmake/DeployWindows.cmake implements standalone Windows packaging.
-- INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT controls deployment and is ON by default on Windows in the current CMake file.
-- Debug and Release packages are generated separately under InputSource/build-package/Debug/ and InputSource/build-package/Release/.
-- The deployment script copies the executable, required runtime DLLs, the matching Qt platform plugin, and qt.conf, and reports unresolved dependencies.
-- InputSource/DEPLOYMENT.md documents the procedure.
-- Previous user-reported checks confirmed Debug and Release package generation and launch on the development computer. Clean-machine testing remains outstanding.
+The current branch contains:
+- `IAlgorithmConnector` and connector input/result/status/descriptor contracts.
+- `BoundedFrameQueue` for bounded frame delivery and queue policy.
+- `AlgorithmDispatcher` for connector registration, dispatch, worker lifecycle, fan-out, target-FPS admission, and metrics/diagnostics.
+- `FrameCountingConnector` as the initial integration/test connector used by InputSource.
 
-### Git synchronization completed 2026-11-01
+The complete registered test suite passed in Debug and Release. Real vision-algorithm integration and detailed end-to-end runtime/performance validation remain future work.
 
-- Active branch fast-forwarded from cbd4286 to cabca11; no merge commit.
-- refactor/adaptor-single-responsibility was pushed from 3b455fd to 72e72b7.
-- Adaptor-Develop was already tracking its remote.
-- Backup branch, worktrees, and both stashes were retained.
-- Active working tree was clean after synchronization.
+### 3.5 Windows runtime deployment
 
-## 4. Build, run, and test
+- `InputSource/cmake/DeployWindows.cmake` handles standalone Windows packaging.
+- Debug and Release deployment packages were generated successfully.
+- The deployment logic copies the application, Qt/runtime dependencies, platform plugin, and configuration files.
+- Release package verification confirmed the following DLLs were present:
+  - `z.dll`
+  - `harfbuzz.dll`
+  - `libpng16.dll`
+  - `md4c.dll`
+- Debug build output also showed the matching Debug Qt/OpenCV/runtime DLLs and Qt platform plugin being deployed.
+- User manually launched the Release package successfully.
+- Clean-machine testing on a Windows installation without the development toolchain is still outstanding.
 
-There is no root-level CMake project. The main application project is InputSource/CMakeLists.txt. Run commands from the repository root.
+## 4. Latest build and test record — 2026-11-02
 
-### Environment reference
+All commands below were run from the repository root on the local Windows 11 development computer.
 
-Previously reported environment:
+### Build results
+
+Debug:
+```powershell
+cmake --build .\InputSource\build-validation --config Debug --parallel 4
+```
+Result: **successful**. All listed libraries, application, test targets, and Debug deployment package were built.
+
+Release:
+```powershell
+cmake --build .\InputSource\build-validation --config Release --parallel 4
+```
+Result: **successful**. All listed libraries, application, test targets, and Release deployment package were built.
+
+### Automated test results
+
+Debug:
+```powershell
+ctest --test-dir .\InputSource\build-validation -C Debug --output-on-failure
+```
+Result: **13/13 passed, 0 failed**.
+
+Release:
+```powershell
+ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
+```
+Result: **13/13 passed, 0 failed**.
+
+The 13 registered test targets were:
+1. `FrameCoreUnitTests`
+2. `WebcamCaptureUnitTests`
+3. `RecordedFrameSourceUnitTests`
+4. `InputFrameAdapterUnitTests`
+5. `ProcessingProfileUnitTests`
+6. `AlgorithmInputSpecUnitTests`
+7. `ProfileValidatorUnitTests`
+8. `FrameNormalizerUnitTests`
+9. `TemporalControllerUnitTests`
+10. `AdaptorProcessorUnitTests`
+11. `AlgorithmConnectorContractUnitTests`
+12. `BoundedFrameQueueUnitTests`
+13. `AlgorithmDispatcherUnitTests`
+
+**Verified automated result: 26/26 test executions passed across Debug and Release.** Do not count the Debug and Release runs as 26 distinct test cases; they are 13 targets executed in each configuration.
+
+### Manual runtime record
+
+- Release deployment application launched successfully.
+- Direct source manually tested successfully.
+- Recorded source manually tested successfully.
+- Webcam source manually tested successfully.
+- Adaptor window opened and displayed the expected incoming source/frame information.
+- Debug deployment package has been built, but manual Debug package launch is not yet confirmed.
+- Clean-machine deployment has not been tested.
+
+## 5. Development environment and paths
+
+Previously reported local environment:
 - Windows 11 x64.
+- ASUS VivoBook X515EA.
 - Visual Studio Community 2026 / MSVC x64.
 - CMake 4.3.1-msvc1.
 - Qt 6 and OpenCV 4.12.0 through vcpkg.
-- vcpkg root: C:\Users\ehsra\Documents\GitHub\vcpkg
-- Toolchain: C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake
-- Triplet: x64-windows.
+- vcpkg root: `C:\Users\ehsra\Documents\GitHub\vcpkg`
+- vcpkg toolchain: `C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake`
+- Triplet: `x64-windows`
 
-Verify installed tools/dependencies if configuration fails.
+Build directories:
+- Validation/build tree: `InputSource\build-validation\`
+- Deployment output: `InputSource\build-package\Debug\`
+- Deployment output: `InputSource\build-package\Release\`
 
-### Check build caches before configuring
+Build directories are generated artifacts. Do not delete them as routine cleanup; inspect caches first.
 
-Do not delete existing CMake caches merely to reconfigure.
+## 6. Build, test, and run instructions
 
-    Test-Path ".\InputSource\build-validation\CMakeCache.txt"
-    Test-Path ".\InputSource\build-package\CMakeCache.txt"
-    Test-Path ".\build-adaptor-current\CMakeCache.txt"
-    Test-Path ".\build-adaptor-tests\CMakeCache.txt"
+All commands assume PowerShell opened at:
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
 
-If InputSource/build-validation has no usable cache, configure:
+### 6.1 Verify Git state first
 
-    cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+```powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+git status -sb
+git log -1 --format="%H%n%s%n%cI"
+git branch -vv
+git remote -v
+```
 
-If a cache exists, inspect its generator, toolchain, and triplet before changing configuration.
+Expected branch at this checkpoint:
+`feature/source-descriptor-adaptor`
 
-### Build
+Expected synchronized HEAD at this checkpoint:
+`25f4edc3b7a28da29b63cadfad510e2fa96f5c8b`
 
-Debug:
+If the remote has advanced, inspect the difference before pulling or changing anything. Never overwrite local work.
 
-    cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
+### 6.2 Configure only if needed
 
-Release:
+Check whether the existing CMake cache exists:
 
-    cmake --build ".\InputSource\build-validation" --config Release --parallel 4
+```powershell
+Test-Path ".\InputSource\build-validation\CMakeCache.txt"
+```
 
-### Discover and run current tests
+If it exists, inspect the generator/toolchain/triplet before reconfiguring. Do not delete it just to force a new configure.
 
-First enumerate tests registered in the configured build:
+If it does not exist or is unusable, configure:
 
-    ctest --test-dir ".\InputSource\build-validation" -N
+```powershell
+cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+```
 
-Then run Debug:
+### 6.3 Build Debug and Release
 
-    ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
+```powershell
+cmake --build .\InputSource\build-validation --config Debug --parallel 4
+cmake --build .\InputSource\build-validation --config Release --parallel 4
+```
 
-Run Release:
+### 6.4 Enumerate and run automated tests
 
-    ctest --test-dir ".\InputSource\build-validation" -C Release --output-on-failure
+```powershell
+ctest --test-dir .\InputSource\build-validation -N
+ctest --test-dir .\InputSource\build-validation -C Debug --output-on-failure
+ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
+```
 
-Historical result before the latest AlgorithmConnector integration: 10/10 CTest targets passed. The current CMake files register three additional AlgorithmConnector test groups:
-- AlgorithmConnectorContractUnitTests
-- BoundedFrameQueueUnitTests
-- AlgorithmDispatcherUnitTests
+Expected current inventory: 13 test targets. Re-check with `ctest -N` after future code changes; test inventory may grow.
 
-Therefore enumerate the current count with ctest -N. Do not report the old 10/10 result as the current complete test result.
+### 6.5 Run the application
 
-### Run application
+For direct execution from the validation build:
 
-After a successful Debug build:
+```powershell
+& ".\InputSource\build-validation\Debug\InputSourceApp.exe"
+```
 
-    & ".\InputSource\build-validation\Debug\InputSourceApp.exe"
+For the standalone Debug deployment package, run from its own directory so the executable resolves its app-local runtime files:
 
-Standalone Debug package:
+```powershell
+Set-Location ".\InputSource\build-package\Debug"
+.\InputSourceApp.exe
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+```
 
-    $package = (Resolve-Path ".\InputSource\build-package\Debug").Path
-    Set-Location $package
-    .\InputSourceApp.exe
-    Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+For the standalone Release deployment package:
 
-Standalone Release uses InputSource/build-package/Release/ in the same way.
+```powershell
+Set-Location ".\InputSource\build-package\Release"
+.\InputSourceApp.exe
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+```
 
-### Standalone deployment
+### 6.6 Manual source test checklist
 
-Deployment is enabled by default on Windows in the current InputSource CMake configuration. Explicit configuration:
+Test one source at a time:
+- Direct: enumerate/select target window, start capture, verify preview and Adaptor metadata, stop, reconnect.
+- Recorded: open a video, play/pause, seek, inspect frame number/timestamp, stop, reopen.
+- Webcam: refresh device list, open selected camera, verify stream, stop/reconnect, verify device list does not duplicate entries and handles disappeared devices.
+- For each source, open Adaptor and inspect source identity/name, connection state, dimensions, FPS, pixel format, color space, frame number, and capture timestamp.
+- Switch between sources and confirm that frames from the old source do not continue downstream.
+- Test disconnect/reconnect and no-frame conditions.
+- Record Debug and Release manual results separately.
 
-    cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+For deployment instructions and known packaging details, read `InputSource/DEPLOYMENT.md`.
 
-Build Debug and Release as above. Packages should be under:
-- InputSource/build-package/Debug/
-- InputSource/build-package/Release/
+## 7. Repository directory and file responsibility map
 
-Read InputSource/DEPLOYMENT.md before changing deployment behavior. Development-computer launch is not clean-machine validation.
-
-## 5. Directory and file responsibilities
-
-This is a responsibility map of the main project areas. Verify the current tree before relying on exact file names; generated build files are not source.
+This map follows the tracked source tree at commit `25f4edc`. Build directories are local generated outputs and are not source modules.
 
 ### Repository root
 
-- .gitignore — excludes generated build artifacts and local-only files.
-- rmf.txt — this development handoff.
-- Adaptor/ — frame acceptance, profile validation, normalization, temporal control, metadata GUI, and tests.
-- AlgorithmConnector/ — connector contracts, bounded queues, dispatcher, and tests.
-- InputSource/ — active application, capture modules, and Windows deployment.
-- GUI/CppThreeOptions/ — legacy/reference GUI; not the active application entry point.
-- recovery-backup-* directories, if present locally — recovery material; do not delete without approval.
+- `.gitignore` — excludes generated/local artifacts from Git.
+- `rmf.txt` — development handoff and restart checkpoint.
+- `Adaptor/` — independent frame-adaptation pipeline.
+- `AlgorithmConnector/` — downstream algorithm connector contracts, queues, dispatcher, and tests.
+- `InputSource/` — application, shared FrameCore, capture-source modules, and Windows deployment.
+- `GUI/CppThreeOptions/` — legacy/reference GUI; not the active application entry point.
 
 ### Adaptor/
 
-- CMakeLists.txt — builds Adaptor static library and registers test executables.
-- include/Adaptor/InputFrameAdapter.h — standardized input acceptance and metadata access.
-- include/Adaptor/ProcessingProfile.h — profile configuration.
-- include/Adaptor/AlgorithmInputSpec.h — downstream input requirements.
-- include/Adaptor/ProfileValidator.h — profile/specification validation.
-- include/Adaptor/FrameNormalizer.h — normalization interface.
-- include/Adaptor/TemporalController.h — pull-based temporal delivery interface.
-- include/Adaptor/AdaptorProcessor.h — orchestration interface.
-- include/Adaptor/AdaptorWindow.h — metadata GUI interface.
-- src/*.cpp — implementations corresponding to public interfaces.
-- tests/*Tests.cpp — component and contract tests.
+- `CMakeLists.txt` — Adaptor library and unit-test build definitions.
+- `README.md` — module overview.
+- `include/Adaptor/AdaptorProcessor.h` — public processing-pipeline orchestration interface.
+- `include/Adaptor/AdaptorWindow.h` — Adaptor metadata-window interface.
+- `include/Adaptor/AlgorithmInputSpec.h` — downstream algorithm input requirements.
+- `include/Adaptor/FrameNormalizer.h` — spatial/pixel normalization interface.
+- `include/Adaptor/InputFrameAdapter.h` — standardized input-frame acceptance interface.
+- `include/Adaptor/InputFrameInfo.h` — descriptive metadata for the most recently accepted frame.
+- `include/Adaptor/NormalizedFrame.h` — normalized output-frame contract.
+- `include/Adaptor/ProcessingProfile.h` — requested output and temporal processing configuration.
+- `include/Adaptor/ProfileValidator.h` — profile/input-spec validation interface.
+- `include/Adaptor/TemporalController.h` — temporal frame admission/delivery interface.
+- `src/AdaptorProcessor.cpp` — coordinates Adaptor processing components.
+- `src/AdaptorWindow.cpp` — constructs and updates the Adaptor GUI.
+- `src/AlgorithmInputSpec.cpp` — input-specification behavior.
+- `src/FrameNormalizer.cpp` — resize, aspect-ratio, and pixel/color conversion implementation.
+- `src/InputFrameAdapter.cpp` — frame acceptance and input metadata handling.
+- `src/ProcessingProfile.cpp` — profile behavior and configuration.
+- `src/ProfileValidator.cpp` — compatibility validation implementation.
+- `src/TemporalController.cpp` — temporal admission/delivery implementation.
+- `tests/AdaptorProcessorTests.cpp` — Adaptor orchestration tests.
+- `tests/AlgorithmInputSpecTests.cpp` — algorithm input-specification tests.
+- `tests/FrameNormalizerTests.cpp` — normalization tests.
+- `tests/InputFrameAdapterTests.cpp` — input acceptance tests.
+- `tests/ProcessingProfileTests.cpp` — profile tests.
+- `tests/ProfileValidatorTests.cpp` — validation tests.
+- `tests/TemporalControllerTests.cpp` — temporal-control tests.
 
 ### AlgorithmConnector/
 
-- CMakeLists.txt — interface target and contract, queue, and dispatcher test registration.
-- include/AlgorithmConnector/ — public connector contracts, bounded queue, and dispatcher.
-- tests/AlgorithmConnectorContractTests.cpp — connector contract tests.
-- tests/BoundedFrameQueueTests.cpp — queue capacity and policy tests.
-- tests/AlgorithmDispatcherTests.cpp — dispatcher lifecycle, fan-out, and worker tests.
+- `CMakeLists.txt` — connector interface target and test registration.
+- `README.md` — connector architecture and usage notes.
+- `include/AlgorithmConnector/AlgorithmDescriptor.h` — connector/algorithm description contract.
+- `include/AlgorithmConnector/AlgorithmDispatcher.h` — registration, dispatch, worker, and lifecycle orchestration.
+- `include/AlgorithmConnector/AlgorithmInput.h` — connector input contract.
+- `include/AlgorithmConnector/AlgorithmResult.h` — connector result contract.
+- `include/AlgorithmConnector/AlgorithmStatus.h` — connector status contract.
+- `include/AlgorithmConnector/BoundedFrameQueue.h` — bounded frame queue and queue policy.
+- `include/AlgorithmConnector/IAlgorithmConnector.h` — abstract connector interface.
+- `tests/AlgorithmConnectorContractTests.cpp` — connector contract tests.
+- `tests/AlgorithmDispatcherTests.cpp` — dispatcher tests.
+- `tests/BoundedFrameQueueTests.cpp` — queue tests.
 
 ### InputSource/
 
-- CMakeLists.txt — main build; adds FrameCore, WebcamCapture, RecordedCapture, DirectCapture on Windows, Adaptor, and AlgorithmConnector.
-- src/main.cpp — current GUI/application entry point and integration of sources, AdaptorProcessor, and AlgorithmDispatcher.
-- src/FrameCountingConnector.h — initial connector used for pipeline/dispatcher validation.
-- FrameCore/ — shared frame structures, source contracts, and frame management.
-- DirectCapture/ — Windows application/window capture.
-- RecordedCapture/ — recorded-video loading, decoding, seeking, and playback.
-- WebcamCapture/ — camera discovery and live capture.
-- cmake/DeployWindows.cmake — standalone Windows packaging.
-- DEPLOYMENT.md — deployment instructions and validation record.
-- build-validation/ and build-package/ — generated outputs, not source.
+- `CMakeLists.txt` — main application build; integrates FrameCore, capture modules, Adaptor, and AlgorithmConnector.
+- `DEPLOYMENT.md` — Windows standalone packaging instructions and validation notes.
+- `cmake/DeployWindows.cmake` — copies executable/runtime dependencies and Qt platform plugin into deployment output.
+- `src/main.cpp` — active GUI application entry point and integration of source selection, frame pipeline, Adaptor, and dispatcher.
+- `src/FrameCountingConnector.h` — initial counting/test connector used by the application pipeline.
+- `FrameCore/CMakeLists.txt` — shared frame-core target.
+- `FrameCore/README.md` — FrameCore contract and module notes.
+- `FrameCore/include/FrameManager.h` — frame-manager public interface.
+- `FrameCore/include/FramePipeline.h` — frame pipeline interface.
+- `FrameCore/include/FrameSource.h` — common capture-source interface and source metadata contracts.
+- `FrameCore/include/StandardFrame.h` — standardized image-frame contract.
+- `FrameCore/src/FrameManager.cpp` — frame management and standard-frame preparation.
+- `FrameCore/src/FramePipeline.cpp` — frame-pipeline implementation.
+- `FrameCore/tests/FrameCoreTests.cpp` — FrameCore unit tests.
+- `DirectCapture/CMakeLists.txt` — Direct capture build target.
+- `DirectCapture/include/DirectFrameSource.h` — Direct source public interface.
+- `DirectCapture/src/DirectFrameSource.cpp` — live Windows application/window capture implementation.
+- `DirectCapture/main.cpp` — DirectCapture standalone/test application entry point.
+- `DirectCapture/Portable/README.txt` — notes for the portable sub-area.
+- `RecordedCapture/CMakeLists.txt` — recorded-video capture build target.
+- `RecordedCapture/include/RecordedFrameSource.h` — recorded source public interface.
+- `RecordedCapture/src/RecordedFrameSource.cpp` — video decoding/frame retrieval implementation.
+- `RecordedCapture/app/RecordedPlayerWindow.h/.cpp` — recorded-player GUI.
+- `RecordedCapture/app/main.cpp` — recorded-player application entry point.
+- `RecordedCapture/tests/RecordedFrameSourceTests.cpp` — recorded-source tests.
+- `WebcamCapture/CMakeLists.txt` — webcam capture build target and dependencies.
+- `WebcamCapture/include/WebcamCapture.h` — camera discovery/capture interface.
+- `WebcamCapture/include/WebcamFrameSource.h` — webcam frame-source interface.
+- `WebcamCapture/include/WindowsCameraDeviceProvider.h` — Windows camera-device enumeration interface.
+- `WebcamCapture/src/WebcamCapture.cpp` — camera discovery and capture implementation.
+- `WebcamCapture/src/WebcamFrameSource.cpp` — webcam integration with the shared frame-source contract.
+- `WebcamCapture/src/WindowsCameraDeviceProvider.cpp` — Windows camera-device provider implementation.
+- `WebcamCapture/app/WebcamFrameIntegrationTest.cpp` — webcam/frame integration test application.
+- `WebcamCapture/app/main.cpp` — webcam standalone/test application entry point.
+- `WebcamCapture/tests/WebcamCaptureTests.cpp` — webcam unit tests.
 
-## 6. Remaining work — prioritized backlog
+### Legacy GUI
 
-Development is paused at this checkpoint. Do not begin new feature work until requested. The next session should verify and inspect, not immediately redesign.
+- `GUI/CppThreeOptions/CMakeLists.txt` and `main.cpp` — older three-option GUI retained in the repository for reference. Do not treat it as the current InputSource application or revive its obsolete TightVNC option.
 
-### Priority 1 — Verify the synchronized branch
+## 8. Outstanding work and future backlog
 
-- Confirm local HEAD and upstream match.
-- Confirm clean working tree while retaining both stashes and backup branches.
-- Enumerate current CTest targets with ctest -N.
-- Build current branch in Debug and run all CTest tests.
-- If Debug passes, repeat in Release.
-- Do not apply stashes during this verification.
+No items below should be started automatically. The user has paused development; continue only when asked.
 
-### Priority 2 — Verify AdaptorProcessor frame flow (next checkpoint)
+### Next task — inspect AdaptorProcessor and the full frame/source flow (no code changes)
 
-Inspect and trace actual code without modifying it initially:
+This is the exact next checkpoint. First inspect the code and document the actual call sequence and contracts. Do not refactor or edit while tracing.
 
-1. Direct, Recorded, and Webcam produce StandardFrame.
-2. All three submit through the same AdaptorProcessor public interface.
-3. AdaptorProcessor validates and accepts the frame.
-4. ProcessingProfile and AlgorithmInputSpec compatibility is checked.
-5. FrameNormalizer produces NormalizedFrame with the requested dimensions, aspect policy, pixel format, and color space.
-6. TemporalController applies the configured temporal policy.
-7. Consumer retrieves output through tryGetNext().
-8. Metadata, sequence numbers, and timestamps remain coherent from capture to normalized output.
-9. Disconnect, reconnect, source switching, invalid frames, and profile changes do not leak stale output.
+1. Trace how Direct, Recorded, and Webcam each produce `StandardFrame`.
+2. Identify the exact shared submission path from each source to AdaptorProcessor.
+3. Trace `InputFrameAdapter` acceptance, validation, ownership/lifetime, and metadata updates.
+4. Trace how `SourceDescriptor` is passed separately from `StandardFrame`; identify sourceId changes, availability transitions, and GUI updates.
+5. Trace profile selection and `AlgorithmInputSpec` compatibility validation.
+6. Trace `FrameNormalizer` output dimensions, aspect policy, interpolation, pixel format, and color space.
+7. Trace `TemporalController` target FPS and frame-selection behavior, including pull-driven retrieval.
+8. Trace how the consumer retrieves output (including `tryGetNext()`, if that remains the current API).
+9. Verify metadata continuity: source identity, sequence/frame number, capture timestamp, and standardization/processing timestamps.
+10. Trace disconnect, reconnect, source switch, invalid frame, profile reconfiguration, and stale-output clearing.
+11. Confirm all three sources produce the same Adaptor output contract, with no source-specific branches in the normalization contract.
+12. Record exact files/functions, observed behavior, and gaps. Do not change FrameManager or public contracts during this inspection.
 
-Record exact functions/files and findings. Do not change code until the trace and gaps are understood.
+Files to inspect first:
+- `InputSource/src/main.cpp`
+- `InputSource/src/FrameCountingConnector.h`
+- `InputSource/FrameCore/include/FrameSource.h`
+- `InputSource/FrameCore/include/StandardFrame.h`
+- `InputSource/FrameCore/src/FrameManager.cpp`
+- `Adaptor/include/Adaptor/AdaptorProcessor.h`
+- `Adaptor/src/AdaptorProcessor.cpp`
+- `Adaptor/src/InputFrameAdapter.cpp`
+- `Adaptor/src/FrameNormalizer.cpp`
+- `Adaptor/src/TemporalController.cpp`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h`
+- `AlgorithmConnector/include/AlgorithmConnector/BoundedFrameQueue.h`
 
-### Priority 3 — Verify AlgorithmDispatcher end-to-end
+### Following task — inspect AlgorithmDispatcher end-to-end
 
-- Confirm InputSource registers FrameCountingConnector.
-- Confirm normalized frames are submitted to AlgorithmDispatcher.
-- Verify dispatcher receives Adaptor output without changing Adaptor responsibilities.
-- Verify per-connector worker lifecycle and shutdown.
-- Verify frame counts/metrics and pipeline diagnostics.
-- Verify one connector failure does not stop the application, Adaptor, or other connectors.
-- Identify whether queue-depth, latency, measured processing FPS, and connector-state metrics are complete or missing.
+After the Adaptor flow is understood:
+- Confirm normalized frames are submitted to the dispatcher.
+- Verify connector registration and per-connector worker lifecycle/shutdown.
+- Verify fan-out behavior and independent connector queues/policies.
+- Verify bounded queue behavior under slow/stalled consumers.
+- Verify connector exceptions/failures are isolated from Adaptor, the application, and other connectors.
+- Inspect metric definitions and whether queue depth, dropped/rejected frames, processing FPS, latency, and connector state are exposed consistently.
 
-### Priority 4 — Complete deterministic dispatcher/queue tests
+### Runtime lifecycle tests
 
-Inspect current tests and add only missing coverage:
-- Independent workers and multi-connector fan-out.
+When implementation inspection is complete, plan controlled manual tests for:
+- Source switch while frames are flowing.
+- Disconnect/reconnect for each source.
+- No-frame and invalid-frame behavior.
+- Old-source frame suppression after a switch.
+- Profile changes while connected and disconnected.
+- Slow downstream connector and GUI responsiveness.
+- Stop/shutdown with an idle worker, queued frames, and an in-progress frame.
+- Webcam refresh, duplicate prevention, and disappearance handling.
+
+### Deterministic test coverage review
+
+Review current tests and add coverage only for confirmed gaps:
+- Multi-connector fan-out and independent workers.
 - Independent target FPS and queue policies.
-- Default capacity of three and custom capacities.
-- Latest replacement when full.
-- FIFO rejection when full.
-- FixedInterval admission and full-queue behavior.
-- Non-blocking producer behavior with slow/stalled consumers.
-- Shared-frame lifetime and prevention of cross-connector mutation.
+- Default/custom queue capacities.
+- Latest-frame replacement and FIFO rejection when full.
+- FixedInterval admission under queue pressure.
+- Non-blocking producer behavior with a slow consumer.
+- Shared-frame lifetime and protection against cross-connector mutation.
 - Connector exception/fault isolation and recovery/removal.
-- Stop while idle, with queued frames, and while processing.
-- Release of queued frames and worker resources.
-- Metrics consistency and bounded queue depth.
+- Stop while idle, queued, and processing.
+- Resource release and metric consistency.
 
-### Priority 5 — Runtime and source lifecycle validation
+### Performance and deployment
 
-Manually test each source separately:
-- Direct: enumerate windows, select target, start, inspect preview and Adaptor metadata, stop, reconnect.
-- Recorded: load video, play/pause, seek, set range, inspect frame numbering/timestamps, stop/reopen.
-- Webcam: refresh list, open camera, stream, stop, reconnect; verify no duplicate entries and correct removal of disappeared devices.
-- Switch between sources and confirm old-source frames are not delivered after switching.
-- Test no-frame, invalid-frame, disconnect, and reconnect cases.
-- Test profile changes with and without an active source.
-- Confirm GUI responsiveness under slow downstream processing.
+- Measure capture FPS, normalized output FPS, connector processing FPS, queue depth/latency, end-to-end latency, CPU, and memory.
+- Test bounded memory under slow consumers.
+- Launch and manually validate the Debug deployment package.
+- Test Release and Debug packages on a clean Windows machine without Visual Studio, vcpkg, or development PATH dependencies.
+- Record measured conditions; do not claim performance targets without measurements.
 
-### Priority 6 — Performance and deployment
+### Real computer-vision algorithm integration
 
-- Measure capture FPS, normalized output FPS, connector processing FPS, queue latency, end-to-end latency, CPU, and memory.
-- Test slow consumers and bounded memory.
-- Re-verify Debug and Release packages after the latest branch update.
-- Test package on a clean Windows machine without Visual Studio, vcpkg, or development PATH dependencies.
-- Record measured conditions; do not claim performance targets without data.
+- Evaluate suitable open-source computer-vision projects for WoW WotLK 3.3.5a.
+- Check source availability, license, maintenance, dependencies, Windows compatibility, and C++ integration.
+- Derive an `AlgorithmInputSpec` from the chosen algorithm's actual input API.
+- Define a matching `ProcessingProfile`.
+- Implement a dedicated connector without adding algorithm dependencies to Adaptor or FrameCore.
+- Add connector-specific tests and a minimal end-to-end validation.
 
-### Priority 7 — Select and integrate a real vision algorithm
+## 9. Exact resume procedure for the next session
 
-- Evaluate open-source computer-vision projects suitable for WoW WotLK 3.3.5a.
-- Verify source, license, dependencies, maintenance, Windows compatibility, and C++ integration.
-- Derive a concrete AlgorithmInputSpec from the selected algorithm's actual API.
-- Define the matching ProcessingProfile.
-- Implement one independent algorithm connector.
-- Add connector-specific tests and a small end-to-end validation.
+Follow this order. Work one step at a time and inspect output before proceeding if anything fails.
 
-## 7. Exact test plan for the next session
+### Step A — verify Git and preserved recovery material
 
-Follow this order and inspect output after each stage if a command fails.
+```powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+git status -sb
+git log -1 --format="%H%n%s%n%cI"
+git branch -vv
+git stash list
+git worktree list
+```
 
-### A. Git baseline
+Do not apply/drop stashes or delete worktrees/branches.
 
-    git status --short --branch
-    git log -1 --oneline --decorate
-    git branch -vv
-    git stash list
-    git worktree list
+### Step B — confirm test inventory and builds only if needed
 
-### B. Test inventory and Debug build
+```powershell
+ctest --test-dir ".\InputSource\build-validation" -N
+cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
+ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
+cmake --build ".\InputSource\build-validation" --config Release --parallel 4
+ctest --test-dir ".\InputSource\build-validation" -C Release --output-on-failure
+```
 
-    ctest --test-dir ".\InputSource\build-validation" -N
-    cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
-    ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
+The 2026-11-02 baseline already passed all 13 tests in both configurations. Re-run only if the branch/code changed or a fresh verification is requested.
 
-If build-validation is absent or its cache invalid, configure using Section 4 first. Do not delete an existing build directory.
+### Step C — resume with read-only source inspection
 
-### C. Release build and tests
+Start with the files listed under **Next task — inspect AdaptorProcessor and the full frame/source flow**. Trace actual implementations and call sites. Do not modify code until the user approves a specific change.
 
-    cmake --build ".\InputSource\build-validation" --config Release --parallel 4
-    ctest --test-dir ".\InputSource\build-validation" -C Release --output-on-failure
+### Step D — update this handoff at the end of future work
 
-### D. Manual application checks
+Record:
+- Actual branch and full HEAD SHA.
+- Local/remote synchronization and working-tree status.
+- Build/test results and test count.
+- Manual source/runtime results, distinguishing Debug and Release.
+- Files changed and commit/push details.
+- New decisions, unresolved risks, and the next exact task.
 
-    & ".\InputSource\build-validation\Debug\InputSourceApp.exe"
+## 10. Working rules
 
-Verify Direct, Recorded, and Webcam one at a time. Open Adaptor and inspect source, connection state, dimensions, FPS, pixel format, color space, frame number, and timestamp. Check pipeline/connector diagnostics and stop/reconnect behavior.
+- Work only in the repository/module/path requested by the user.
+- User prefers step-by-step commands, one at a time, waiting for output before the next step.
+- Before code changes, inspect the complete relevant files and call sites.
+- No source-code changes unless explicitly requested.
+- Do not alter FrameManager as part of the next Adaptor flow inspection.
+- Do not merge PR #1 unless explicitly requested.
+- Preserve branches, worktrees, and stashes.
+- Never use destructive Git commands without explicit approval.
+- Keep Adaptor independent of specific computer-vision algorithms.
+- Keep SourceDescriptor separate from StandardFrame.
+- Keep this document factual: clearly distinguish implemented, tested, manually verified, pending, and historical items.
+- Do not report planned tests as passed.
+- The user's current instruction is to pause development after this documentation checkpoint.
 
-### E. Source-flow inspection
+## 11. Final stopping point
 
-Inspect these files before editing:
-- InputSource/src/main.cpp
-- InputSource/src/FrameCountingConnector.h
-- Adaptor/include/Adaptor/AdaptorProcessor.h
-- Adaptor/src/AdaptorProcessor.cpp
-- Adaptor/src/FrameNormalizer.cpp
-- Adaptor/src/TemporalController.cpp
-- AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h
-- AlgorithmConnector/include/AlgorithmConnector/BoundedFrameQueue.h
+As of 2026-11-02:
+- Active branch: `feature/source-descriptor-adaptor`.
+- Local and remote branch were synchronized at `25f4edc`.
+- Working tree was clean.
+- Debug build: successful.
+- Release build: successful.
+- Debug CTest: 13/13 passed.
+- Release CTest: 13/13 passed.
+- Release package manually launched; Direct, Recorded, Webcam, and Adaptor GUI manually verified by the user.
+- Debug package manually launched: not yet confirmed.
+- Clean-machine deployment: pending.
+- PR #1 remains Draft/Open; not merged.
+- Development is paused.
 
-Trace the flow and record findings first. Do not refactor during inspection.
-
-### F. Stash review — only after current code is verified
-
-- Compare stash@{0} with current InputSource/src/main.cpp. Determine whether any unique, still-needed changes remain; it may overlap with current implementation.
-- Compare stash@{1} with current Adaptor/tests/ProcessingProfileTests.cpp. The current test already has RGB expectations, so this stash may be redundant.
-- Keep both stashes until the user explicitly approves deletion. Leaving them untouched is acceptable.
-
-## 8. Working rules
-
-- Work only in the module/path requested by the user.
-- Ask before changing architecture or public contracts.
-- Preserve all user changes and backups.
-- Do not merge the divergent feature/adaptor-frame-normalization history into the active branch.
-- Do not switch branches/worktrees casually; the active working directory is Rod-of-Moses-active.
-- Do not apply or drop stashes as cleanup.
-- Do not stage, commit, or push source changes without explicit approval. A documentation-only update explicitly requested by the user may be committed to the specified branch.
-- Prefer one small, verifiable step at a time. Show commands, wait for output, then choose the next step.
-- Inspect current full file contents and relevant call sites before modifying source.
-- Keep this RMF factual. Distinguish implemented, verified, pending, and historical work. Never report planned tests as passed.
-- At session end, update this file with actual branch, commit, working-tree state, test results, changed files, and next exact task.
-
-## 9. Current stopping point
-
-Development is intentionally paused. Git synchronization is complete for the active branch and the reviewed development branch. No source-code changes are requested at this point.
-
-**Next action:** verify the synchronized branch with a Debug build and the complete current CTest suite, then trace StandardFrame → AdaptorProcessor → NormalizedFrame → AlgorithmDispatcher → FrameCountingConnector without modifying code.
-
-Historical manual validation: on 2026-10-31 the user reported that the application opened, Direct, Recorded, and Webcam each produced output, and the Adaptor window worked. Historical tests before the latest AlgorithmConnector integration were 10/10 CTest targets passing. Three additional AlgorithmConnector test targets are now registered; their post-sync results are not yet confirmed.
+**Next action when development resumes:** perform a read-only trace of `StandardFrame` and the separate `SourceDescriptor` paths through `FrameManager`, `AdaptorProcessor`, `NormalizedFrame`, `AlgorithmDispatcher`, and `FrameCountingConnector`. Record exact functions and any gaps before proposing or making changes.
