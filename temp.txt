@@ -362,3 +362,13 @@ Session log
   to a disconnected state and no longer reports a current frame.
 - Reconnection has not yet been tested; K3.3 remains open pending reconnect
   verification. No application code was changed.
+
+
+2026-11-03 webcam reconnect test (device enumeration):
+- After the physical webcam was disconnected and the UI/Adaptor reported
+  Not connected with Frame Number=Not available, the user reconnected it.
+- Clicking Refresh Cameras caused the webcam to reappear in the camera list
+  under its previous displayed name.
+- This confirms device re-enumeration after reconnect. The user has not yet
+  confirmed that capture can be reopened and frames resume; K3.3 remains open
+  pending that final step. No application code was changed.
