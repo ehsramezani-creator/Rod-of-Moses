@@ -23,6 +23,11 @@ private:
 
     QLabel* sourceValueLabel_ = nullptr;
     QLabel* connectionValueLabel_ = nullptr;
+    QLabel* sourceKindValueLabel_ = nullptr;
+    QLabel* connectionKindValueLabel_ = nullptr;
+    QLabel* sourceIdValueLabel_ = nullptr;
+    QLabel* backendValueLabel_ = nullptr;
+    QLabel* identityValueLabel_ = nullptr;
     QLabel* resolutionValueLabel_ = nullptr;
     QLabel* fpsValueLabel_ = nullptr;
     QLabel* pixelFormatValueLabel_ = nullptr;
