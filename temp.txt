@@ -289,7 +289,7 @@ K. Validation and practical tests
         reconnect, and absence of frames from a previous source.
 [x] K3.1 Inspect the local checkout/build and identify the exact executable and
          available test controls before beginning interactive validation.
-    K3.2 Verify source switching while a connector can retain queued frames.
+[x] K3.2 Verify source switching while a connector can retain queued frames.
     K3.3 Verify webcam disconnect/reconnect behavior.
     K3.4 Record observed results and close K3 only when all applicable checks pass.
 [x] K4. Distinguish tests run in this session from previously reported results.
@@ -323,9 +323,10 @@ Status/evidence:
   ("Improve Windows Qt runtime deployment"), matching origin; working tree clean.
   Available executables include build-package\Debug and Release,
   build-validation\Debug and Release, and out\build\x64-Debug.
-  build-validation\Release\InputSourceApp.exe is selected for the next practical
-  checks because it corresponds to the CTest build used in K2.
-- K3.2-K3.4 remain open. No application code was changed.
+  The initial build-validation\Release executable was not suitable for GUI
+  validation because its standalone Qt runtime was incomplete. The correct GUI
+  executable was subsequently identified and used: build-package\Release\InputSourceApp.exe.
+- K3.2-K3.4 remained open at the time of the initial K3.1 inspection. No application code was changed.
 
 L. Final review summary
 [x] L1. Produce a concise confirmed data-flow diagram.
@@ -436,3 +437,36 @@ Session log
 - E1-E4 were completed by read-only inspection of the current GitHub branch.
 - Findings and the HSV8 default-list inconsistency are recorded in section E.
 - No source code was changed and no tests were run for this inspection.
+
+
+2026-11-03 K3.2 synthetic dispatcher queue-retention test:
+- A standalone test was created and built entirely under
+  %TEMP%\RodOfMoses-K3Test. No repository/application source files were changed.
+- The test used the current branch headers for AlgorithmDispatcher,
+  BoundedFrameQueue, IAlgorithmConnector, and NormalizedFrame. It configured
+  one connector with queue capacity 3 and Latest policy, then deliberately
+  blocked the worker while it processed frame A:1.
+- While the worker was blocked, the test submitted A:2, then simulated a source
+  transition and submitted B:1 and B:2. After releasing the worker, the observed
+  processing order was exactly:
+      A:1
+      A:2
+      B:1
+      B:2
+- The executable returned exit code 0. The test explicitly confirmed that
+  queued frame A:2 was processed after the simulated transition to source B.
+- K3.2 is now completed as a reproduction/verification of the queue-retention
+  condition, but the result is a confirmed stale-frame isolation defect/risk:
+  AlgorithmDispatcher has no source-transition queue-clear operation, and its
+  worker processes the old queued frame before the new source frames.
+- Scope limitation: this was a deterministic synthetic dispatcher-boundary
+  test, not a full GUI/source-manager integration test. It proves the queue
+  behavior of the current dispatcher contract; it does not test a proposed
+  remediation or prove source lifecycle integration clears queues.
+- K3.4 and overall K3 remain open. The no-stale-frame requirement did not pass;
+  record the confirmed finding and decide/implement an appropriate lifecycle
+  or queue-reset solution in a separately authorized change before closing K3.
+- CMake configure and Release build succeeded with MSVC 19.51 and OpenCV 4.12.0.
+  Build emitted MSB8029 warnings because the build directory is under the Windows
+  temporary directory; these warnings did not prevent building or execution.
+- No application code or repository files were changed.
