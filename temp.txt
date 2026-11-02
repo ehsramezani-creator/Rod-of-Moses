@@ -1,0 +1,171 @@
+Rod-of-Moses — Architecture Review and Test Checklist
+=====================================================
+
+Session purpose
+---------------
+Continue a read-only architecture review of the active frame path from Direct,
+Recorded, and Webcam sources through AdaptorProcessor to AlgorithmDispatcher.
+Record findings and mark each checklist item as completed only after the relevant
+code inspection or test has actually been performed.
+
+Repository
+---------
+GitHub repository: ehsramezani-creator/Rod-of-Moses
+Active branch: feature/source-descriptor-adaptor
+Last verified HEAD: 25f4edc3b7a28da29b63cadfad510e2fa96f5c8b
+Last verified commit: "Improve Windows Qt runtime deployment"
+Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
+Last reported local status: clean and synchronized with origin.
+
+Working rules
+-------------
+- Review and document first; do not change application code during this session.
+- Do not redesign FrameManager or public APIs as part of this review.
+- Do not delete, merge, or move branches, worktrees, or stashes.
+- Keep PR #1 in Draft state.
+- Inspect one logical step at a time and record evidence/findings here.
+- Mark an item [x] only when the inspection/test is complete; distinguish code
+  inspection from a test actually run.
+- Earlier reported result (not rerun in this session): Debug and Release CTest
+  each passed 13/13 tests; Direct, Recorded, Webcam and the Adaptor GUI were
+  manually verified to work.
+
+Checklist and progress
+----------------------
+
+A. Source-to-adaptor frame path
+[ ] A1. Trace Direct source: capture/read -> RawFrame -> FrameManager ->
+        StandardFrame -> AdaptorProcessor.
+[ ] A2. Trace Recorded source through the same stages, including seeking and
+        frame sequence behavior.
+[ ] A3. Trace Webcam source through the same stages, including device identity.
+[ ] A4. Verify the active call sites and confirm whether FramePipeline is used
+        on the active path or is currently separate/unused.
+Status/evidence:
+- Not yet completed in this session.
+
+B. FrameCore contracts and ownership
+[ ] B1. Inspect StandardFrame fields, pixel data ownership, timestamps, sequence
+        numbers, and validity guarantees.
+[ ] B2. Inspect SourceDescriptor fields and identity/availability semantics.
+[ ] B3. Verify whether source metadata remains associated with the correct frame
+        across the boundary into AdaptorProcessor.
+[ ] B4. Check lifetime/ownership assumptions and identify any stale-frame risk.
+Status/evidence:
+- Not yet completed in this session.
+
+C. FrameManager responsibilities
+[ ] C1. Record the actual size/resize/padding behavior applied before Adaptor.
+[ ] C2. Compare FrameManager's transformations with FrameNormalizer's intended
+        responsibility; document overlap without changing either component.
+[ ] C3. Check whether early resizing could discard information required by
+        downstream processing profiles.
+Status/evidence:
+- Initial observation from code read: FrameManager defaults to 1280x720 with
+  FitWithPadding and black padding. Confirm details and implications during C.
+
+D. AdaptorProcessor and source transitions
+[ ] D1. Trace input validation, state updates, output availability, and errors.
+[ ] D2. Verify source-change detection using sourceName/sourceId.
+[ ] D3. Review reset behavior when switching Direct / Recorded / Webcam.
+[ ] D4. Review disconnect, reconnect, device replacement, file close/reopen,
+        and invalid-window behavior.
+[ ] D5. Check whether old buffered frames can leak across a source transition.
+Status/evidence:
+- Initial observation: sourceName or sourceId changes trigger a reset in
+  AdaptorProcessor. This is not yet a conclusion about all transition cases.
+
+E. InputFrameAdapter, profiles, and validation
+[ ] E1. Trace StandardFrame + SourceDescriptor into InputFrameAdapter.
+[ ] E2. Inspect ProcessingProfile and AlgorithmInputSpec contracts and defaults.
+[ ] E3. Inspect ProfileValidator and determine which profile/source mismatches
+        are rejected and how failures are surfaced.
+[ ] E4. Verify PixelFormat/ColorSpace pair validation and consistency with
+        algorithm connector acceptance rules.
+Status/evidence:
+- Initial observation: ProcessingProfile validation checks compatible pairs,
+  including BGR8/BGR, RGB8/RGB, GRAY8/Gray, BGRA8/BGR, and HSV8/HSV. Confirm
+  the full implementation and how this relates to AlgorithmDescriptor::accepts.
+
+F. FrameNormalizer
+[ ] F1. Trace resize, aspect-ratio, padding/cropping, and interpolation behavior.
+[ ] F2. Trace pixel-format and color-space conversions, including failure paths.
+[ ] F3. Check output dimensions and metadata against the selected profile.
+[ ] F4. Identify duplicate work or conflicting responsibilities with FrameManager.
+Status/evidence:
+- Not yet completed in this session.
+
+G. TemporalController and frame-rate policy
+[ ] G1. Inspect Drop, Latest, and FixedInterval behavior.
+[ ] G2. Check timestamp/interval calculations and behavior for missing or invalid
+        timestamps and changing source frame rates.
+[ ] G3. Verify whether sequence gaps/dropped frames are observable and correctly
+        reflected in diagnostics.
+[ ] G4. Check reset behavior on profile changes and source transitions.
+Status/evidence:
+- Not yet completed in this session.
+
+H. AlgorithmDispatcher, queues, and connectors
+[ ] H1. Trace NormalizedFrame -> AlgorithmInput -> AlgorithmDispatcher ->
+        BoundedFrameQueue -> IAlgorithmConnector implementation.
+[ ] H2. Inspect queue capacity, overflow policy, blocking/non-blocking behavior,
+        and dropped-frame accounting.
+[ ] H3. Inspect worker start/stop, shutdown, restart, and queue draining/clearing.
+[ ] H4. Check connector errors/exceptions and whether they affect other
+        connectors or the capture/Adaptor path.
+[ ] H5. Verify read-only shared ownership and lifetime of NormalizedFrame after
+        enqueue and while the connector processes it.
+[ ] H6. Check whether AlgorithmDescriptor::accepts should validate paired
+        pixel-format/color-space combinations rather than independent lists.
+Status/evidence:
+- Initial observation: AlgorithmInput carries shared_ptr<const NormalizedFrame>
+  plus deliveredAt. Confirm dispatcher and queue lifecycle in H.
+
+I. Source metadata propagation
+[ ] I1. Decide, based on actual consumer requirements, which SourceDescriptor
+        fields must survive normalization and reach algorithm connectors.
+[ ] I2. Check whether retaining only NormalizedFrame::sourceName is intentional
+        and sufficient; do not change the data contract during this review.
+[ ] I3. Check stable/unstable identity behavior for Webcam, Recorded, and Direct.
+Status/evidence:
+- Initial observation: NormalizedFrame currently appears to retain sourceName,
+  not the complete SourceDescriptor. Verify all fields and call sites before
+  deciding whether this matters.
+
+J. Diagnostics and performance visibility
+[ ] J1. Determine which FPS, latency, queue depth, dropped-frame, and processing
+        duration metrics exist and where they are measured.
+[ ] J2. Check whether metrics distinguish source capture rate from normalized
+        output rate and algorithm delivery rate.
+[ ] J3. Identify missing observability needed to diagnose stale frames or queue
+        congestion. Record recommendations only; do not implement them.
+Status/evidence:
+- Not yet completed in this session.
+
+K. Validation and practical tests
+[ ] K1. Review existing tests for contracts, profile validation, normalization,
+        temporal behavior, dispatcher/queue, and source transitions.
+[ ] K2. Run focused tests only after reviewing the available build/test setup
+        and confirming the exact command; record command and output.
+[ ] K3. If practical testing is needed, verify source switching, disconnect/
+        reconnect, and absence of frames from a previous source.
+[ ] K4. Distinguish tests run in this session from previously reported results.
+Status/evidence:
+- Previously reported, not rerun in this session: Debug and Release CTest
+  passed 13/13 each; manual Direct, Recorded, Webcam, and Adaptor GUI checks
+  passed.
+
+L. Final review summary
+[ ] L1. Produce a concise confirmed data-flow diagram.
+[ ] L2. Separate confirmed defects, potential risks, design questions, and
+        recommendations; do not label unverified suspicions as bugs.
+[ ] L3. Summarize any tests actually run and their outcomes.
+[ ] L4. Update this checklist's statuses and findings before ending the session.
+[ ] L5. Do not modify application code unless the user separately authorizes it.
+
+Session log
+-----------
+2026-11-02:
+- Checklist created from the agreed review scope.
+- No application code was changed.
+- Review/test checklist items remain open until each is inspected or executed.
