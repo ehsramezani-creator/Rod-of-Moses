@@ -22,6 +22,7 @@ private:
     void updateInputInformationLabels();
 
     QLabel* sourceValueLabel_ = nullptr;
+    QLabel* sourceDisplayNameValueLabel_ = nullptr;
     QLabel* connectionValueLabel_ = nullptr;
     QLabel* sourceKindValueLabel_ = nullptr;
     QLabel* connectionKindValueLabel_ = nullptr;
