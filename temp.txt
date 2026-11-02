@@ -290,8 +290,8 @@ K. Validation and practical tests
 [x] K3.1 Inspect the local checkout/build and identify the exact executable and
          available test controls before beginning interactive validation.
 [x] K3.2 Verify source switching while a connector can retain queued frames.
-    K3.3 Verify webcam disconnect/reconnect behavior.
-    K3.4 Record observed results and close K3 only when all applicable checks pass.
+[x] K3.3 Verify webcam disconnect/reconnect behavior.
+[x] K3.4 Record observed results; close K3 only when all applicable checks pass.
 [x] K4. Distinguish tests run in this session from previously reported results.
 Status/evidence:
 - K1 completed by reviewing test sources and CMake registration. Tests exist for
@@ -326,7 +326,7 @@ Status/evidence:
   The initial build-validation\Release executable was not suitable for GUI
   validation because its standalone Qt runtime was incomplete. The correct GUI
   executable was subsequently identified and used: build-package\Release\InputSourceApp.exe.
-- K3.2-K3.4 remained open at the time of the initial K3.1 inspection. No application code was changed.
+- At the time of the initial K3.1 inspection, K3.2-K3.4 were still open. Subsequent K3.2-K3.4 results are recorded in the dated follow-up entries below. No application code was changed.
 
 L. Final review summary
 [x] L1. Produce a concise confirmed data-flow diagram.
@@ -470,3 +470,20 @@ Session log
   Build emitted MSB8029 warnings because the build directory is under the Windows
   temporary directory; these warnings did not prevent building or execution.
 - No application code or repository files were changed.
+
+
+2026-11-03 K3.4 result consolidation:
+- K3.4 is complete as a documentation/result-recording step. The observed
+  outcomes for source switching, webcam disconnect/reconnect, and the synthetic
+  queued-frame-retention test are recorded above.
+- K3.1, K3.2, K3.3, and K3.4 are individually checked. However, the parent K3
+  remains OPEN ([ ]) because the no-stale-frame condition failed: the synthetic
+  test confirmed that A:2 is processed after the simulated transition to B.
+- Do not interpret completion of K3.4 as a passing result for K3. The overall
+  lifecycle validation can be closed only after a separately authorized fix
+  prevents old-source queued frames from being delivered and a regression test
+  verifies that behavior.
+- Other K sections are complete; no additional uncompleted checklist tests
+  remain in this review scope. The stale-frame remediation is deferred to the
+  future-work list in rmf.txt.
+- No application code was changed.
