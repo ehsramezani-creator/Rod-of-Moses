@@ -31,6 +31,7 @@ public:
     bool isOpened() const override;
     void close() noexcept override;
     std::string name() const override;
+    SourceDescriptor descriptor() const override;
 
 private:
     void createD3DDevice();
