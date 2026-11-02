@@ -107,6 +107,17 @@ void AdaptorWindow::updateInputInformationLabels()
             ? QStringLiteral("Unknown")
             : inputFrameInfo_.connectionStatus);
 
+    sourceDisplayNameValueLabel_->setText(
+        inputFrameInfo_.sourceDisplayName.isEmpty()
+            ? QStringLiteral("Unknown")
+            : inputFrameInfo_.sourceDisplayName);
+    sourceKindValueLabel_->setText(inputFrameInfo_.sourceKind);
+    connectionKindValueLabel_->setText(inputFrameInfo_.connectionKind);
+    sourceIdValueLabel_->setText(inputFrameInfo_.sourceId);
+    backendValueLabel_->setText(inputFrameInfo_.backendId);
+    identityValueLabel_->setText(inputFrameInfo_.identityStable
+        ? QStringLiteral("Stable") : QStringLiteral("Not guaranteed"));
+
     if (inputFrameInfo_.frameAvailable
         && inputFrameInfo_.width > 0
         && inputFrameInfo_.height > 0)
