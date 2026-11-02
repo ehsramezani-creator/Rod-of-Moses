@@ -17,8 +17,9 @@ Application commit: "Improve Windows Qt runtime deployment"
 Note: this checklist is being committed separately on the same branch; check the current branch HEAD before local synchronization.
 Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
 Last reported local status before this checklist was added: clean and synchronized with origin.
-The checklist updates have since created new commits on the remote branch. Local status
-has not been rechecked; sync the local branch before running tests or editing files.
+The checklist is maintained on GitHub only by user preference. It does not need to be
+synchronized to the local computer for this session. Application code on the local branch
+is expected to remain unchanged; verify local application commit before interpreting tests.
 
 Working rules
 -------------
@@ -79,8 +80,10 @@ Status/evidence:
 - main.cpp passes each StandardFrame and its matching SourceDescriptor together
   to AdaptorProcessor::submitFrame(). InputFrameAdapter copies the frame and
   commits its frame and InputFrameInfo together after preparation.
-- B4 remains open because queue/connector ownership and stale-frame lifecycle
-  need to be checked alongside AlgorithmDispatcher and BoundedFrameQueue.
+- B4 completed by code inspection together with H: NormalizedFrame is held through
+  shared_ptr<const NormalizedFrame> in AlgorithmInput, preserving image lifetime while
+  queued/processed. The separate stale-frame risk is that queued items can belong to a
+  previous source; queue ownership itself does not prevent that semantic mix.
 
 C. FrameManager responsibilities
 [x] C1. Record the actual size/resize/padding behavior applied before Adaptor.
@@ -247,8 +250,8 @@ Status/evidence:
 K. Validation and practical tests
 [x] K1. Review existing tests for contracts, profile validation, normalization,
         temporal behavior, dispatcher/queue, and source transitions.
-[ ] K2. Run focused tests only after the local branch is synchronized with the
-        checklist commits; record exact command and output.
+[ ] K2. Run focused tests against the local application code; temp.txt does not need
+        to be synchronized locally. Record the exact command and output.
 [ ] K3. If practical testing is needed, verify source switching, disconnect/
         reconnect, and absence of frames from a previous source.
 [ ] K4. Distinguish tests run in this session from previously reported results.
@@ -279,5 +282,6 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, H1-H6, I1-I3, J1-J3, and K1 completed by code inspection. K2-K4 and final summary remain open.
+- A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, H1-H6, I1-I3, J1-J3, K1, and L1-L5 completed by code inspection/documentation. K2-K4 remain open.
 - No application code was changed; no tests were run in this session.
+- User confirmed temp.txt should remain GitHub-only and does not need local synchronization.
