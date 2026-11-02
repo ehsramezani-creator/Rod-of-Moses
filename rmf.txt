@@ -456,116 +456,93 @@ This map follows the tracked source tree at commit `25f4edc`. Build directories 
 
 ## 8. Outstanding work and future backlog
 
-No items below should be started automatically. The user has paused development; continue only when asked.
+The 2026-11-03 architecture-review and validation cycle is complete. Development is
+paused. The items below are future work, not tasks already started. Prioritize them
+only when the user explicitly resumes development.
 
-### Next task — inspect AdaptorProcessor and the full frame/source flow (no code changes)
+### Priority 1 — prevent stale frames across source transitions
 
-This is the exact next checkpoint. First inspect the code and document the actual call sequence and contracts. Do not refactor or edit while tracing.
+**Confirmed defect; remediation deferred and not implemented.**
 
-1. Trace how Direct, Recorded, and Webcam each produce `StandardFrame`.
-2. Identify the exact shared submission path from each source to AdaptorProcessor.
-3. Trace `InputFrameAdapter` acceptance, validation, ownership/lifetime, and metadata updates.
-4. Trace how `SourceDescriptor` is passed separately from `StandardFrame`; identify sourceId changes, availability transitions, and GUI updates.
-5. Trace profile selection and `AlgorithmInputSpec` compatibility validation.
-6. Trace `FrameNormalizer` output dimensions, aspect policy, interpolation, pixel format, and color space.
-7. Trace `TemporalController` target FPS and frame-selection behavior, including pull-driven retrieval.
-8. Trace how the consumer retrieves output (including `tryGetNext()`, if that remains the current API).
-9. Verify metadata continuity: source identity, sequence/frame number, capture timestamp, and standardization/processing timestamps.
-10. Trace disconnect, reconnect, source switch, invalid frame, profile reconfiguration, and stale-output clearing.
-11. Confirm all three sources produce the same Adaptor output contract, with no source-specific branches in the normalization contract.
-12. Record exact files/functions, observed behavior, and gaps. Do not change FrameManager or public contracts during this inspection.
+- A deterministic dispatcher-boundary test blocked a connector on A:1, queued A:2,
+  simulated transition to source B, then queued B:1 and B:2.
+- After release, processing order was A:1, A:2, B:1, B:2. The old-source queued
+  frame was delivered after the simulated transition.
+- This was a synthetic dispatcher-boundary test, not a full GUI/source-lifecycle
+  integration test. Ordinary GUI source switching worked, but did not exercise a
+  deliberately stalled connector/backlog.
+- Design and implement a safe transition boundary. Evaluate queue clearing versus
+  source-generation tagging/filtering. Account for already in-flight frames,
+  multiple connectors, concurrent submissions, queue policies/capacity, worker
+  isolation, and source lifecycle synchronization.
+- Add deterministic regression tests for queued and in-flight old-source frames.
+  Verify that no old-generation frame is delivered after the new source becomes
+  active. Then rerun Debug/Release builds and all automated/runtime tests.
+- Do not start without explicit user authorization.
 
-Files to inspect first:
-- `InputSource/src/main.cpp`
-- `InputSource/src/FrameCountingConnector.h`
-- `InputSource/FrameCore/include/FrameSource.h`
-- `InputSource/FrameCore/include/StandardFrame.h`
-- `InputSource/FrameCore/src/FrameManager.cpp`
-- `Adaptor/include/Adaptor/AdaptorProcessor.h`
-- `Adaptor/src/AdaptorProcessor.cpp`
-- `Adaptor/src/InputFrameAdapter.cpp`
-- `Adaptor/src/FrameNormalizer.cpp`
-- `Adaptor/src/TemporalController.cpp`
-- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h`
-- `AlgorithmConnector/include/AlgorithmConnector/BoundedFrameQueue.h`
+### Priority 2 — enforce source-selection navigation lifecycle
 
-### Following task — inspect AlgorithmDispatcher end-to-end
+- Implement the agreed requirement: once a source is confirmed and the application
+  enters the Adaptor stage, disable source-selection controls and reject source
+  changes at the application-state/lifecycle level.
+- Re-enable source selection only after leaving Adaptor and safely stopping/releasing
+  the previous source.
+- Test all three source types and attempts to change source through both GUI and
+  non-GUI/background paths. This requirement is documented but not implemented.
 
-After the Adaptor flow is understood:
-- Confirm normalized frames are submitted to the dispatcher.
-- Verify connector registration and per-connector worker lifecycle/shutdown.
-- Verify fan-out behavior and independent connector queues/policies.
-- Verify bounded queue behavior under slow/stalled consumers.
-- Verify connector exceptions/failures are isolated from Adaptor, the application, and other connectors.
-- Inspect metric definitions and whether queue depth, dropped/rejected frames, processing FPS, latency, and connector state are exposed consistently.
+### Priority 3 — remaining lifecycle and integration validation
 
-### Confirmed issue: stale queued frames across source transitions (2026-11-03)
+- Test profile changes while connected/disconnected, invalid/no-frame behavior,
+  source stop/reopen, and worker shutdown with idle, queued, and in-flight frames.
+- Add full source-manager/GUI integration coverage for source transitions under a
+  deliberately slow connector; the synthetic dispatcher test is not a substitute.
+- Test reconnect behavior for Direct and Recorded as applicable; the physical
+  webcam disconnect/reconnect workflow was manually verified for one tested device.
+- Verify webcam refresh duplicate prevention and disappearance handling in the
+  packaged application as a separate regression scenario if needed.
 
-- A deterministic standalone test was built and run from
-  `%TEMP%\RodOfMoses-K3Test`; no repository/application files were modified.
-- The test deliberately blocked an AlgorithmDispatcher connector while it was
-  processing A:1, queued A:2, simulated a source transition, then queued B:1
-  and B:2. After release, the observed order was A:1, A:2, B:1, B:2
-  (exit code 0).
-- This confirms that the dispatcher can process a frame from the previous
-  source after frames from the new source have been submitted. Its per-connector
-  queue has no source-generation/source-transition invalidation mechanism.
-- This is a confirmed isolation defect/risk, not merely an unverified suspicion.
-  It was reproduced at the dispatcher boundary; it was not a full GUI/source
-  lifecycle integration test.
-- **Deferred implementation task (not authorized or started):** design and
-  implement a safe source-transition boundary so queued frames from the previous
-  source cannot be delivered after the new source becomes active. Evaluate
-  queue clearing versus source-generation tagging/filtering, including races
-  with a frame already being processed, multiple connectors, and concurrent
-  submissions. Preserve bounded-queue behavior, worker isolation, and module
-  boundaries. Add deterministic regression tests for queued and in-flight
-  frames, then rerun the full Debug/Release suite and the relevant runtime tests.
-- Do not implement this during the remaining read-only validation unless the
-  user explicitly authorizes it.
+### Priority 4 — resolve documented contract/design questions
 
-### Runtime lifecycle tests
+- Evaluate the overlap between FrameManager's current 1280x720 spatial
+  standardization and FrameNormalizer's profile-driven resizing/aspect handling.
+  FrameManager currently transforms frames before algorithm-specific profiles see
+  them; decide whether original source geometry/detail must be preserved.
+- Resolve the HSV8 inconsistency: ProcessingProfile accepts HSV8/HSV, while the
+  AlgorithmInputSpec default accepted-format list omits HSV8 despite comments
+  suggesting all supported values are accepted.
+- Decide whether full SourceDescriptor identity/type/backend metadata should be
+  propagated through NormalizedFrame/AlgorithmInput for future algorithms/logging.
+  Current diagnostic connector does not require it.
+- Clarify FixedInterval behavior when targetFps=0; current zero interval means no
+  cadence gate.
+- Decide whether AlgorithmDispatcher is intended to support restart after stop.
+  Current stop permanently closes queues and does not recreate queues/reset fault
+  flags; a subsequent start is not a functional restart.
 
-When implementation inspection is complete, plan controlled manual tests for:
-- Source switch while frames are flowing.
-- Disconnect/reconnect for each source.
-- No-frame and invalid-frame behavior.
-- Old-source frame suppression after a switch (known failing condition reproduced by the 2026-11-03 synthetic dispatcher test; remediation and regression test are deferred tasks).
-- Profile changes while connected and disconnected.
-- Slow downstream connector and GUI responsiveness.
-- Stop/shutdown with an idle worker, queued frames, and an in-progress frame.
-- Webcam refresh, duplicate prevention, and disappearance handling.
+### Priority 5 — diagnostics, test coverage, and performance
 
-### Deterministic test coverage review
+- Add or expose queue depth, queue wait time, frame age/end-to-end latency, and
+  reason-specific rejection metrics. Present capture FPS, temporal output FPS,
+  and connector processing rate distinctly.
+- Consider tests for multi-connector fan-out/independent workers, independent FPS
+  and queue policies, custom capacities, Latest replacement, FIFO rejection,
+  FixedInterval under pressure, non-blocking producers, shared-frame immutability,
+  connector fault isolation/recovery, and stop during idle/queued/processing states.
+- Measure capture/normalized/connector FPS, queue depth/latency, end-to-end latency,
+  CPU, and memory under slow consumers. Do not claim performance targets without
+  measurements.
 
-Review current tests and add coverage only for confirmed gaps:
-- Multi-connector fan-out and independent workers.
-- Independent target FPS and queue policies.
-- Default/custom queue capacities.
-- Latest-frame replacement and FIFO rejection when full.
-- FixedInterval admission under queue pressure.
-- Non-blocking producer behavior with a slow consumer.
-- Shared-frame lifetime and protection against cross-connector mutation.
-- Connector exception/fault isolation and recovery/removal.
-- Stop while idle, queued, and processing.
-- Resource release and metric consistency.
+### Priority 6 — deployment and real algorithm integration
 
-### Performance and deployment
-
-- Measure capture FPS, normalized output FPS, connector processing FPS, queue depth/latency, end-to-end latency, CPU, and memory.
-- Test bounded memory under slow consumers.
-- Launch and manually validate the Debug deployment package.
-- Test Release and Debug packages on a clean Windows machine without Visual Studio, vcpkg, or development PATH dependencies.
-- Record measured conditions; do not claim performance targets without measurements.
-
-### Real computer-vision algorithm integration
-
-- Evaluate suitable open-source computer-vision projects for WoW WotLK 3.3.5a.
-- Check source availability, license, maintenance, dependencies, Windows compatibility, and C++ integration.
-- Derive an `AlgorithmInputSpec` from the chosen algorithm's actual input API.
-- Define a matching `ProcessingProfile`.
-- Implement a dedicated connector without adding algorithm dependencies to Adaptor or FrameCore.
-- Add connector-specific tests and a minimal end-to-end validation.
+- Manually launch and validate the Debug deployment package.
+- Test Debug and Release packages on a clean Windows machine without Visual Studio,
+  vcpkg, or development PATH dependencies.
+- Evaluate suitable open-source computer-vision projects for WoW WotLK 3.3.5a:
+  source availability, license, maintenance, dependencies, Windows compatibility,
+  and C++ integration.
+- Derive AlgorithmInputSpec and ProcessingProfile from the selected algorithm's
+  actual input API; implement a dedicated connector without adding algorithm
+  dependencies to Adaptor or FrameCore; add connector-specific and end-to-end tests.
 
 ## 9. Exact resume procedure for the next session
 
@@ -596,9 +573,12 @@ ctest --test-dir ".\InputSource\build-validation" -C Release --output-on-failure
 
 The 2026-11-02 baseline already passed all 13 tests in both configurations. Re-run only if the branch/code changed or a fresh verification is requested.
 
-### Step C — resume with read-only source inspection
+### Step C — select the next explicitly authorized task
 
-Start with the files listed under **Next task — inspect AdaptorProcessor and the full frame/source flow**. Trace actual implementations and call sites. Do not modify code until the user approves a specific change.
+The previous read-only architecture trace and validation checklist are complete.
+Do not repeat them by default. Choose a future task from Section 8 only after the
+user explicitly decides to resume; start with Priority 1 if the user chooses to
+address the confirmed stale-frame defect.
 
 ### Step D — update this handoff at the end of future work
 
@@ -626,42 +606,142 @@ Record:
 - Do not report planned tests as passed.
 - The user's current instruction is to pause development after this documentation checkpoint.
 
-## 11. Final stopping point
+## 11. Final stopping point — 2026-11-03
 
-As of 2026-11-02:
 - Active branch: `feature/source-descriptor-adaptor`.
-- Local and remote branch were synchronized at `25f4edc`.
-- Working tree was clean.
-- Debug build: successful.
-- Release build: successful.
-- Debug CTest: 13/13 passed.
-- Release CTest: 13/13 passed.
-- Release package manually launched; Direct, Recorded, Webcam, and Adaptor GUI manually verified by the user.
-- Debug package manually launched: not yet confirmed.
+- Last verified application commit: `25f4edc3b7a28da29b63cadfad510e2fa96f5c8b`
+  (`Improve Windows Qt runtime deployment`). The documentation commits to
+  `rmf.txt` and `temp.txt` are separate GitHub-only updates on this branch.
+- Local branch/working-tree state was last reported synchronized and clean before
+  the GitHub-only documentation updates. Those documentation updates were not
+  synchronized to the local computer.
+- Debug build: successful; Debug CTest: 13/13 passed (2026-11-02).
+- Release build: successful; Release CTest: 13/13 passed (2026-11-02).
+- Additional Release CTest during the 2026-11-02 review: 13/13 passed, 0 failures
+  (1.49 seconds).
+- Across Debug and Release, all 13 registered targets passed in each configuration
+  (26 successful test executions; 13 distinct test targets).
+- Manual Release GUI checks: Direct, Webcam, and Recorded each displayed frames;
+  Adaptor source/status/frame metadata updated and frame numbers advanced.
+- Interactive source transitions Direct -> Webcam -> Recorded worked without
+  manually pressing Stop between selections.
+- Webcam physical disconnect was reflected as Not connected / Frame Number
+  unavailable; reconnect, refresh, reselect, and confirm restored preview,
+  Connected status, and advancing frame number.
+- Synthetic dispatcher queue-retention test confirmed stale delivery order
+  A:1, A:2, B:1, B:2 after simulated source transition (exit code 0). This is
+  a confirmed defect, not a passing no-stale-frame test.
+- No application source code was changed during this review/validation cycle.
+  The synthetic test source/build remained under `%TEMP%\\RodOfMoses-K3Test`.
+- Debug package manual launch: not yet confirmed.
 - Clean-machine deployment: pending.
-- PR #1 remains Draft/Open; not merged.
-- Development is paused.
+- PR #1 remains Draft/Open and has not been merged.
+- Development is paused. Inspection and applicable validation activities are
+  complete; overall K3 remains open/failing until a separately authorized fix
+  and regression test pass.
 
-**Next action when development resumes:** perform a read-only trace of `StandardFrame` and the separate `SourceDescriptor` paths through `FrameManager`, `AdaptorProcessor`, `NormalizedFrame`, `AlgorithmDispatcher`, and `FrameCountingConnector`. Record exact functions and any gaps before proposing or making changes.
+**Next action:** wait for the user's direction. If development resumes to fix the
+confirmed stale-frame defect, begin with Priority 1 in Section 8 and inspect the
+current branch before changing code.
 
 
-## 12. 2026-11-03 architecture validation update
+## 12. Consolidated 2026-11-03 architecture review and test results
 
-- Read-only architecture review sections A-J and the applicable K tests are
-  recorded in the GitHub-only `temp.txt` checklist.
-- Release CTest in this review session passed 13/13 tests (0 failures).
-- Interactive GUI tests confirmed Direct -> Webcam -> Recorded switching,
-  webcam physical disconnect, device re-enumeration, and successful capture
-  resumption after reconnect.
-- A synthetic dispatcher queue-retention test reproduced stale-frame delivery
-  across a simulated source transition: A:1, A:2, B:1, B:2. This is a confirmed
-  defect/risk and is now recorded as a deferred implementation task above.
-- K3.2 is complete as a reproduction test; K3.3 is complete for the tested
-  webcam/workflow. K3.4 and overall K3 remain open because the no-stale-frame
-  requirement did not pass. Do not mark the overall lifecycle validation as
-  passed until the remediation is implemented and regression-tested.
-- No application source code was changed. The standalone test files/build are
-  under the user's Windows temporary directory, not in the repository.
-- The user's current plan is to finish any remaining applicable validation
-  without implementing the queue fix now, then address the confirmed issue as
-  a separate future task when explicitly authorized.
+The GitHub-only checklist in `temp.txt` has been consolidated into this handoff.
+The temporary checklist is being retired after this summary is saved.
+
+### Completed inspection sections
+
+- A — Direct/Recorded/Webcam frame paths and active call sites.
+- B — StandardFrame, SourceDescriptor, ownership, metadata association, and
+  stale-frame risk.
+- C — FrameManager resize/padding behavior and overlap with FrameNormalizer.
+- D — AdaptorProcessor validation, source transitions, disconnect behavior,
+  and pending-frame handling.
+- E — InputFrameAdapter, ProcessingProfile, AlgorithmInputSpec, ProfileValidator,
+  and format/color-space contracts.
+- F — FrameNormalizer spatial/pixel conversion and output metadata.
+- G — TemporalController selection, timestamps, sequence checks, FPS gating,
+  and reset behavior.
+- H — AlgorithmDispatcher, per-connector queues/workers, ownership, shutdown,
+  exception isolation, and connector acceptance.
+- I — SourceDescriptor propagation and identity availability to algorithm inputs.
+- J — Existing metrics and observability gaps.
+- K — Test inventory, focused tests, practical source tests, and result consolidation.
+- L — Final data-flow/findings summary and documentation.
+
+### Automated tests actually run
+
+Command executed in Release configuration:
+
+```powershell
+ctest --test-dir .\\InputSource\\build-validation -C Release --output-on-failure
+```
+
+Result: **13/13 passed, 0 failed; 1.49 seconds.**
+
+Passing targets:
+1. FrameCoreUnitTests
+2. WebcamCaptureUnitTests
+3. RecordedFrameSourceUnitTests
+4. InputFrameAdapterUnitTests
+5. ProcessingProfileUnitTests
+6. AlgorithmInputSpecUnitTests
+7. ProfileValidatorUnitTests
+8. FrameNormalizerUnitTests
+9. TemporalControllerUnitTests
+10. AdaptorProcessorUnitTests
+11. AlgorithmConnectorContractUnitTests
+12. BoundedFrameQueueUnitTests
+13. AlgorithmDispatcherUnitTests
+
+Earlier Debug and Release runs each passed the same 13 targets. Those earlier
+results were not rerun as part of the 2026-11-03 interactive tests.
+
+### Interactive tests actually performed
+
+- Direct baseline: preview visible; Adaptor reported Direct / Connected; frame
+  number increased.
+- Direct -> Webcam without pressing Stop: webcam preview appeared; Adaptor changed
+  to Webcam / Connected; frame number increased.
+- Webcam -> Recorded without pressing Stop: recorded preview appeared; Adaptor
+  changed to Recorded / Connected; frame number increased.
+- Physical webcam disconnect during capture: preview stopped; Adaptor reported
+  Not connected and Frame Number unavailable.
+- Webcam reconnect: Refresh Cameras rediscovered the device under its prior
+  displayed name; selecting and confirming it restored preview and Connected
+  status, and frame number increased again.
+- These checks validate the tested GUI/source workflows, not stale-frame
+  suppression under a deliberately stalled downstream connector.
+
+### Synthetic stale-frame test actually performed
+
+- Built and executed a standalone test under `%TEMP%\\RodOfMoses-K3Test`.
+- Blocked the connector while it processed A:1; queued A:2; simulated switching
+  to source B; queued B:1 and B:2; released the connector.
+- Observed order: A:1, A:2, B:1, B:2. Exit code: 0.
+- This confirms that the dispatcher can deliver a queued frame from the previous
+  source after the new source has been submitted.
+- The test was deterministic and scoped to the dispatcher boundary. It was not
+  a full GUI/source lifecycle integration test and did not test a proposed fix.
+- K3.2 is complete as a reproduction test; K3.3 webcam disconnect/reconnect and
+  K3.4 documentation consolidation are complete. Parent K3 remains open/failing
+  because the no-stale-frame condition was not satisfied.
+
+### Important architecture findings recorded for future work
+
+- FrameManager currently standardizes to 1280x720 with FitWithPadding before
+  Adaptor; FrameNormalizer can then resize/apply aspect policy again. This is
+  confirmed overlap and may hide original source geometry/detail from profiles.
+- AlgorithmInputSpec's default accepted-format list omits HSV8 even though HSV8/HSV
+  is supported by ProcessingProfile and comments imply all supported formats.
+- FixedInterval with targetFps=0 has no cadence gate.
+- AlgorithmDispatcher stop permanently closes queues and does not recreate them
+  or reset fault flags; restart is a lifecycle limitation if restart is required.
+- NormalizedFrame/AlgorithmInput preserve sourceName, sequence, and timestamps,
+  but not the full SourceDescriptor. The current diagnostic connector does not
+  require full source identity.
+- Current metrics omit queue depth, queue wait, frame age/latency, and
+  reason-specific rejection data; active GUI does not present capture, temporal
+  output, and connector processing rates together.
+- No application source code was modified during the review.
