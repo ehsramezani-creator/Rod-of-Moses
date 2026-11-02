@@ -385,3 +385,16 @@ Session log
   the GUI does not expose a way to deliberately retain queued frames in a slow
   connector; successful source switching alone does not verify that condition.
   K3 and K3.4 therefore remain open. No application code was changed.
+
+2026-11-03 GUI navigation design decision:
+- Agreed requirement: after the user selects/confirms one source (Direct, Recorded,
+  or Webcam) and enters the Adaptor window, source-selection controls in the
+  previous/main window must be disabled. The active source cannot be changed
+  while Adaptor is active.
+- To change source, the user must leave Adaptor and return to the source-selection
+  stage; controls are re-enabled only after returning and safely ending/releasing
+  the previous source lifecycle as appropriate.
+- This must be enforced by application state/lifecycle logic as well as GUI
+  control state; disabling buttons alone is not sufficient.
+- Recorded as a future implementation requirement only. No application code was
+  changed, and the behavior has not yet been implemented or tested.
