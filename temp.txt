@@ -250,11 +250,11 @@ Status/evidence:
 K. Validation and practical tests
 [x] K1. Review existing tests for contracts, profile validation, normalization,
         temporal behavior, dispatcher/queue, and source transitions.
-[ ] K2. Run focused tests against the local application code; temp.txt does not need
+[x] K2. Run focused tests against the local application code; temp.txt does not need
         to be synchronized locally. Record the exact command and output.
 [ ] K3. If practical testing is needed, verify source switching, disconnect/
         reconnect, and absence of frames from a previous source.
-[ ] K4. Distinguish tests run in this session from previously reported results.
+[x] K4. Distinguish tests run in this session from previously reported results.
 Status/evidence:
 - K1 completed by reviewing test sources and CMake registration. Tests exist for
   FrameManager/FramePipeline, InputFrameAdapter, ProcessingProfile, AlgorithmInputSpec,
@@ -267,8 +267,21 @@ Status/evidence:
   test that switches sources while a slow connector has old frames queued; no test for
   physical webcam unplug/reconnect detection; and no test confirming source identity is
   preserved into algorithm-facing inputs.
-- Previously reported, not rerun in this session: Debug and Release CTest each passed
-  13/13; manual Direct, Recorded, Webcam, and Adaptor GUI checks passed.
+- K2 executed locally in this session with:
+  ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
+  Result: all 13/13 tests passed (100%), zero failures; total test time 1.49 seconds.
+  Passing tests: FrameCoreUnitTests, WebcamCaptureUnitTests,
+  RecordedFrameSourceUnitTests, InputFrameAdapterUnitTests,
+  ProcessingProfileUnitTests, AlgorithmInputSpecUnitTests,
+  ProfileValidatorUnitTests, FrameNormalizerUnitTests,
+  TemporalControllerUnitTests, AdaptorProcessorUnitTests,
+  AlgorithmConnectorContractUnitTests, BoundedFrameQueueUnitTests,
+  AlgorithmDispatcherUnitTests.
+- K4 completed: this Release run is a new test result from 2026-11-02.
+  Earlier Debug/Release 13/13 and manual Direct/Recorded/Webcam/Adaptor GUI
+  checks remain historical results and were not rerun in this session.
+- K3 remains open: source-switching with a slow connector, physical webcam
+  disconnect/reconnect, and stale queued frames still need practical validation.
 
 L. Final review summary
 [x] L1. Produce a concise confirmed data-flow diagram.
@@ -282,6 +295,7 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, H1-H6, I1-I3, J1-J3, K1, and L1-L5 completed by code inspection/documentation. K2-K4 remain open.
-- No application code was changed; no tests were run in this session.
+- A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, H1-H6, I1-I3, J1-J3, K1, K2, K4, and L1-L5 completed by code inspection/documentation or the recorded Release test run. K3 remains open.
+- Release CTest run in this session: 13/13 passed, 0 failed (1.49 seconds).
+- No application code was changed. K3 practical source-transition/disconnect/reconnect validation remains outstanding.
 - User confirmed temp.txt should remain GitHub-only and does not need local synchronization.
