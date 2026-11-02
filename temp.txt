@@ -12,8 +12,9 @@ Repository
 ---------
 GitHub repository: ehsramezani-creator/Rod-of-Moses
 Active branch: feature/source-descriptor-adaptor
-Last verified HEAD: 25f4edc3b7a28da29b63cadfad510e2fa96f5c8b
-Last verified commit: "Improve Windows Qt runtime deployment"
+Application HEAD before this checklist was added: 25f4edc3b7a28da29b63cadfad510e2fa96f5c8b
+Application commit: "Improve Windows Qt runtime deployment"
+Note: this checklist is being committed separately on the same branch; check the current branch HEAD before local synchronization.
 Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
 Last reported local status: clean and synchronized with origin.
 
@@ -34,15 +35,24 @@ Checklist and progress
 ----------------------
 
 A. Source-to-adaptor frame path
-[ ] A1. Trace Direct source: capture/read -> RawFrame -> FrameManager ->
+[x] A1. Trace Direct source: capture/read -> RawFrame -> FrameManager ->
         StandardFrame -> AdaptorProcessor.
-[ ] A2. Trace Recorded source through the same stages, including seeking and
+[x] A2. Trace Recorded source through the same stages, including seeking and
         frame sequence behavior.
-[ ] A3. Trace Webcam source through the same stages, including device identity.
+[x] A3. Trace Webcam source through the same stages, including device identity.
 [ ] A4. Verify the active call sites and confirm whether FramePipeline is used
         on the active path or is currently separate/unused.
 Status/evidence:
-- Not yet completed in this session.
+- A1-A3 inspected in InputSource/src/main.cpp and the three source implementations.
+- All three active preview paths read RawFrame, increment the shared frameSequence_,
+  call FrameManager::process(...), validate StandardFrame, then call showFrame(...)
+  with the source's descriptor and connected/open state.
+- showFrame submits StandardFrame + SourceDescriptor + source label + connection
+  state to AdaptorProcessor, drains normalized outputs with tryGetNext(), then
+  submits them to AlgorithmDispatcher.
+- Recorded seek/range preview also calls showNextRecordedFrame(); frameSequence_
+  resets to zero when a source starts. No application code was changed.
+- A4 remains open: repository-wide FramePipeline call-site verification is pending.
 
 B. FrameCore contracts and ownership
 [ ] B1. Inspect StandardFrame fields, pixel data ownership, timestamps, sequence
@@ -167,5 +177,5 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- No application code was changed.
-- Review/test checklist items remain open until each is inspected or executed.
+- A1-A3 completed by code inspection; A4 and all later items remain open.
+- No application code was changed; no tests were run in this session.
