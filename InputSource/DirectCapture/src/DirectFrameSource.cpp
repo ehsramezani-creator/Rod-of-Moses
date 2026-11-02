@@ -13,6 +13,8 @@
 #include <opencv2/core.hpp>
 
 #include <chrono>
+#include <string>
+#include <vector>
 #include <utility>
 
 namespace framecore
@@ -222,6 +224,39 @@ void DirectFrameSource::close() noexcept
 std::string DirectFrameSource::name() const
 {
     return "Direct";
+}
+
+SourceDescriptor DirectFrameSource::descriptor() const
+{
+    SourceDescriptor result;
+    result.displayName = name();
+    if (window_ && IsWindow(window_))
+    {
+        const int length = GetWindowTextLengthW(window_);
+        if (length > 0)
+        {
+            std::wstring title(static_cast<std::size_t>(length) + 1, L'\\0');
+            const int copied = GetWindowTextW(window_, title.data(), length + 1);
+            if (copied > 0)
+            {
+                title.resize(static_cast<std::size_t>(copied));
+                const int bytes = WideCharToMultiByte(CP_UTF8, 0, title.data(),
+                    copied, nullptr, 0, nullptr, nullptr);
+                if (bytes > 0)
+                {
+                    result.displayName.resize(static_cast<std::size_t>(bytes));
+                    WideCharToMultiByte(CP_UTF8, 0, title.data(), copied,
+                        result.displayName.data(), bytes, nullptr, nullptr);
+                }
+            }
+        }
+    }
+    result.sourceKind = SourceKind::ScreenCapture;
+    result.connectionKind = ConnectionKind::LocalDevice;
+    result.backendId = "Windows.Graphics.Capture";
+    result.available = window_ && IsWindow(window_);
+    result.identityStable = false;
+    return result;
 }
 
 } // namespace framecore
