@@ -247,8 +247,8 @@ Status/evidence:
 K. Validation and practical tests
 [x] K1. Review existing tests for contracts, profile validation, normalization,
         temporal behavior, dispatcher/queue, and source transitions.
-[ ] K2. Run focused tests only after reviewing the available build/test setup
-        and confirming the exact command; record command and output.
+[ ] K2. Run focused tests only after the local branch is synchronized with the
+        checklist commits; record exact command and output.
 [ ] K3. If practical testing is needed, verify source switching, disconnect/
         reconnect, and absence of frames from a previous source.
 [ ] K4. Distinguish tests run in this session from previously reported results.
@@ -268,12 +268,12 @@ Status/evidence:
   13/13; manual Direct, Recorded, Webcam, and Adaptor GUI checks passed.
 
 L. Final review summary
-[ ] L1. Produce a concise confirmed data-flow diagram.
-[ ] L2. Separate confirmed defects, potential risks, design questions, and
+[x] L1. Produce a concise confirmed data-flow diagram.
+[x] L2. Separate confirmed defects, potential risks, design questions, and
         recommendations; do not label unverified suspicions as bugs.
-[ ] L3. Summarize any tests actually run and their outcomes.
-[ ] L4. Update this checklist's statuses and findings before ending the session.
-[ ] L5. Do not modify application code unless the user separately authorizes it.
+[x] L3. Summarize any tests actually run and their outcomes.
+[x] L4. Update this checklist's statuses and findings before ending the session.
+[x] L5. Do not modify application code unless the user separately authorizes it.
 
 Session log
 -----------
