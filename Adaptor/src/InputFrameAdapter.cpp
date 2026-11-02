@@ -2,11 +2,58 @@
 
 #include <utility>
 
+namespace
+{
+QString toQString(const std::string& value)
+{
+    return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
+}
+
+QString sourceKindName(framecore::SourceKind value)
+{
+    switch (value)
+    {
+    case framecore::SourceKind::Camera: return QStringLiteral("Camera");
+    case framecore::SourceKind::ScreenCapture: return QStringLiteral("ScreenCapture");
+    case framecore::SourceKind::RecordedFile: return QStringLiteral("RecordedFile");
+    case framecore::SourceKind::NetworkStream: return QStringLiteral("NetworkStream");
+    default: return QStringLiteral("Unknown");
+    }
+}
+
+QString connectionKindName(framecore::ConnectionKind value)
+{
+    switch (value)
+    {
+    case framecore::ConnectionKind::USB: return QStringLiteral("USB");
+    case framecore::ConnectionKind::WiFi: return QStringLiteral("WiFi");
+    case framecore::ConnectionKind::Network: return QStringLiteral("Network");
+    case framecore::ConnectionKind::VirtualDevice: return QStringLiteral("VirtualDevice");
+    case framecore::ConnectionKind::LocalDevice: return QStringLiteral("LocalDevice");
+    case framecore::ConnectionKind::File: return QStringLiteral("File");
+    default: return QStringLiteral("Unknown");
+    }
+}
+}
+
+
 namespace adaptor
 {
 
 bool InputFrameAdapter::submitFrame(
     const framecore::StandardFrame& frame,
+    const QString& sourceLabel,
+    bool sourceConnected)
+{
+    framecore::SourceDescriptor descriptor;
+    descriptor.displayName = sourceLabel.toStdString();
+    descriptor.available = sourceConnected;
+    return submitFrame(frame, descriptor, sourceLabel, sourceConnected);
+}
+
+bool InputFrameAdapter::submitFrame(
+    const framecore::StandardFrame& frame,
+    const framecore::SourceDescriptor& sourceDescriptor,
     const QString& sourceLabel,
     bool sourceConnected)
 {
