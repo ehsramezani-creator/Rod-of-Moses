@@ -40,7 +40,7 @@ A. Source-to-adaptor frame path
 [x] A2. Trace Recorded source through the same stages, including seeking and
         frame sequence behavior.
 [x] A3. Trace Webcam source through the same stages, including device identity.
-[ ] A4. Verify the active call sites and confirm whether FramePipeline is used
+[x] A4. Verify the active call sites and confirm whether FramePipeline is used
         on the active path or is currently separate/unused.
 Status/evidence:
 - A1-A3 inspected in InputSource/src/main.cpp and the three source implementations.
@@ -52,7 +52,13 @@ Status/evidence:
   submits them to AlgorithmDispatcher.
 - Recorded seek/range preview also calls showNextRecordedFrame(); frameSequence_
   resets to zero when a source starts. No application code was changed.
-- A4 remains open: repository-wide FramePipeline call-site verification is pending.
+- A4 completed for the active InputSourceApp path: main.cpp includes and calls
+  FrameManager, then sends frames directly through showFrame -> AdaptorProcessor ->
+  AlgorithmDispatcher. The inspected main.cpp does not instantiate or call
+  FramePipeline. FramePipeline is nevertheless compiled into FrameCore by
+  InputSource/FrameCore/CMakeLists.txt; it is a separate queue class with bounded
+  capacity and drop-oldest behavior. This confirms it is not on the visible active
+  main.cpp path, not that no other repository code can ever use it.
 
 B. FrameCore contracts and ownership
 [x] B1. Inspect StandardFrame fields, pixel data ownership, timestamps, sequence
@@ -75,14 +81,19 @@ Status/evidence:
   need to be checked alongside AlgorithmDispatcher and BoundedFrameQueue.
 
 C. FrameManager responsibilities
-[ ] C1. Record the actual size/resize/padding behavior applied before Adaptor.
+[x] C1. Record the actual size/resize/padding behavior applied before Adaptor.
 [ ] C2. Compare FrameManager's transformations with FrameNormalizer's intended
         responsibility; document overlap without changing either component.
 [ ] C3. Check whether early resizing could discard information required by
         downstream processing profiles.
 Status/evidence:
-- Initial observation from code read: FrameManager defaults to 1280x720 with
-  FitWithPadding and black padding. Confirm details and implications during C.
+- C1 completed: FrameManager defaults to 1280x720, FitWithPadding, black BGR
+  padding. It converts 8-bit 1/3/4-channel images to owned CV_8UC3 BGR, then
+  resizes before StandardFrame reaches Adaptor. FitWithPadding preserves the full
+  image and adds padding; FillAndCrop scales then center-crops; Stretch may distort
+  aspect ratio. Downscale uses INTER_AREA and upscale uses INTER_LINEAR except
+  Stretch, which uses INTER_AREA unconditionally.
+- C2-C3 remain open pending comparison with FrameNormalizer and profile contracts.
 
 D. AdaptorProcessor and source transitions
 [ ] D1. Trace input validation, state updates, output availability, and errors.
@@ -187,5 +198,5 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A3 and B1-B3 completed by code inspection. A4, B4, and all later items remain open.
+- A1-A4, B1-B3, and C1 completed by code inspection. B4 and all other items remain open.
 - No application code was changed; no tests were run in this session.
