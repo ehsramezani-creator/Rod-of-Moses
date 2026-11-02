@@ -23,6 +23,7 @@ public:
     bool isOpened() const override;
     void close() noexcept override;
     std::string name() const override;
+    framecore::SourceDescriptor descriptor() const override;
 
     std::string filePath() const;
     double fps() const;
