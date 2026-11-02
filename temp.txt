@@ -82,9 +82,9 @@ Status/evidence:
 
 C. FrameManager responsibilities
 [x] C1. Record the actual size/resize/padding behavior applied before Adaptor.
-[ ] C2. Compare FrameManager's transformations with FrameNormalizer's intended
+[x] C2. Compare FrameManager's transformations with FrameNormalizer's intended
         responsibility; document overlap without changing either component.
-[ ] C3. Check whether early resizing could discard information required by
+[x] C3. Check whether early resizing could discard information required by
         downstream processing profiles.
 Status/evidence:
 - C1 completed: FrameManager defaults to 1280x720, FitWithPadding, black BGR
@@ -93,7 +93,13 @@ Status/evidence:
   image and adds padding; FillAndCrop scales then center-crops; Stretch may distort
   aspect ratio. Downscale uses INTER_AREA and upscale uses INTER_LINEAR except
   Stretch, which uses INTER_AREA unconditionally.
-- C2-C3 remain open pending comparison with FrameNormalizer and profile contracts.
+- C2-C3 completed by code inspection. FrameManager spatially standardizes every source
+  to 1280x720 before Adaptor, while FrameNormalizer can independently apply the
+  profile's dimensions, Preserve/Crop/Stretch policy, and interpolation. Therefore
+  the Adaptor profile operates on an already transformed 1280x720 image, not the
+  source's original dimensions. This can make source detail/aspect information
+  unavailable to algorithm-specific profiles; record as an architectural trade-off
+  to discuss, not a confirmed defect or a change request.
 
 D. AdaptorProcessor and source transitions
 [ ] D1. Trace input validation, state updates, output availability, and errors.
@@ -119,12 +125,22 @@ Status/evidence:
   the full implementation and how this relates to AlgorithmDescriptor::accepts.
 
 F. FrameNormalizer
-[ ] F1. Trace resize, aspect-ratio, padding/cropping, and interpolation behavior.
-[ ] F2. Trace pixel-format and color-space conversions, including failure paths.
-[ ] F3. Check output dimensions and metadata against the selected profile.
-[ ] F4. Identify duplicate work or conflicting responsibilities with FrameManager.
+[x] F1. Trace resize, aspect-ratio, padding/cropping, and interpolation behavior.
+[x] F2. Trace pixel-format and color-space conversions, including failure paths.
+[x] F3. Check output dimensions and metadata against the selected profile.
+[x] F4. Identify duplicate work or conflicting responsibilities with FrameManager.
 Status/evidence:
-- Not yet completed in this session.
+- FrameNormalizer validates the profile and StandardFrame, uses profile dimensions
+  (0x0 means preserve the dimensions it receives), applies aspect policy and the
+  configured interpolation method, then converts BGR to BGR/RGB/GRAY/BGRA/HSV.
+- Output retains capture timestamp, sourceName, and sequence and records normalizedAt.
+  It does not propagate the full SourceDescriptor. Output image storage is owned:
+  same-size spatial path clones; resize/crop/pad and format conversion create owned
+  output; result is checked against NormalizedFrame::isValid. OpenCV/std exceptions
+  become errors and clear the output frame.
+- FrameManager and FrameNormalizer both do spatial resizing/aspect handling. The
+  overlap is confirmed; whether to preserve FrameManager's current role is a design
+  decision outside this read-only review.
 
 G. TemporalController and frame-rate policy
 [ ] G1. Inspect Drop, Latest, and FixedInterval behavior.
@@ -198,5 +214,5 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A4, B1-B3, and C1 completed by code inspection. B4 and all other items remain open.
+- A1-A4, B1-B3, C1-C3, and F1-F4 completed by code inspection. B4 and remaining items are open.
 - No application code was changed; no tests were run in this session.
