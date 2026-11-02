@@ -55,14 +55,24 @@ Status/evidence:
 - A4 remains open: repository-wide FramePipeline call-site verification is pending.
 
 B. FrameCore contracts and ownership
-[ ] B1. Inspect StandardFrame fields, pixel data ownership, timestamps, sequence
+[x] B1. Inspect StandardFrame fields, pixel data ownership, timestamps, sequence
         numbers, and validity guarantees.
-[ ] B2. Inspect SourceDescriptor fields and identity/availability semantics.
-[ ] B3. Verify whether source metadata remains associated with the correct frame
+[x] B2. Inspect SourceDescriptor fields and identity/availability semantics.
+[x] B3. Verify whether source metadata remains associated with the correct frame
         across the boundary into AdaptorProcessor.
 [ ] B4. Check lifetime/ownership assumptions and identify any stale-frame risk.
 Status/evidence:
-- Not yet completed in this session.
+- StandardFrame is CV_8UC3 BGR, carries capturedAt, standardizedAt, sourceName,
+  and sequence. Its copy constructor/assignment clone the cv::Mat; isValid checks
+  non-empty image, CV_8UC3, and non-empty sourceName.
+- SourceDescriptor carries sourceId, displayName, sourceKind, connectionKind,
+  backendId, available, and identityStable. The contract says transient camera
+  indices must not be used as stable IDs.
+- main.cpp passes each StandardFrame and its matching SourceDescriptor together
+  to AdaptorProcessor::submitFrame(). InputFrameAdapter copies the frame and
+  commits its frame and InputFrameInfo together after preparation.
+- B4 remains open because queue/connector ownership and stale-frame lifecycle
+  need to be checked alongside AlgorithmDispatcher and BoundedFrameQueue.
 
 C. FrameManager responsibilities
 [ ] C1. Record the actual size/resize/padding behavior applied before Adaptor.
@@ -177,5 +187,5 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A3 completed by code inspection; A4 and all later items remain open.
+- A1-A3 and B1-B3 completed by code inspection. A4, B4, and all later items remain open.
 - No application code was changed; no tests were run in this session.
