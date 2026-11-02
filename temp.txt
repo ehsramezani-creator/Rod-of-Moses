@@ -372,3 +372,16 @@ Session log
 - This confirms device re-enumeration after reconnect. The user has not yet
   confirmed that capture can be reopened and frames resume; K3.3 remains open
   pending that final step. No application code was changed.
+
+
+2026-11-03 webcam reconnect capture verification:
+- After reconnecting the physical webcam and refreshing the camera list, the
+  user selected the same webcam and confirmed the source.
+- The webcam preview reappeared; Adaptor Connection Status returned to
+  Connected; Frame Number resumed increasing.
+- This confirms the tested webcam disconnect -> re-enumeration -> reopen ->
+  capture-resume sequence works in the interactive GUI.
+- K3.3 completed for the tested device and workflow. K3.2 remains open because
+  the GUI does not expose a way to deliberately retain queued frames in a slow
+  connector; successful source switching alone does not verify that condition.
+  K3 and K3.4 therefore remain open. No application code was changed.
