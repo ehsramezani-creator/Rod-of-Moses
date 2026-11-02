@@ -320,3 +320,34 @@ Session log
   three-source GUI. The authoritative `rmf.txt` launch instructions were corrected
   to use this path and explicitly exclude the unrelated `Lib\\Windows` executable
   and the incomplete standalone `build-validation\\Release` runtime directory.
+
+
+2026-11-03 interactive validation update:
+- The correct GUI was launched from
+  `InputSource\\build-package\\Release\\InputSourceApp.exe`.
+  The user provided a screenshot showing the main CppThreeOptions window and
+  the Adaptor - Video Input window. The main window exposes Direct, Webcam,
+  and Recorded source selection, Confirm/Stop, and Open Adaptor. The Adaptor
+  window displays source identity/status, resolution, measured frame rate,
+  pixel/color format, frame number, and capture timestamp.
+- Baseline Direct test passed: the main preview displayed the source;
+  Adaptor showed Input Source=Direct and Connection Status=Connected;
+  Frame Number increased continuously.
+- Without pressing Stop, the user switched Direct -> Webcam. The webcam
+  preview appeared; Adaptor changed Input Source to Webcam, reported
+  Connected, and Frame Number increased.
+- Without pressing Stop, the user then switched Webcam -> Recorded, loaded
+  and played a video. The video preview appeared; Adaptor changed Input
+  Source to Recorded, reported Connected, and Frame Number increased.
+- Therefore, interactive source switching across Direct, Webcam, and
+  Recorded was observed to work in this sequence without manually stopping
+  the pipeline between selections.
+- Important limitation: this GUI exposes no visible connector selection,
+  processing-delay control, or slow-connector test control. The displayed
+  pipeline status identifies a diagnostic connector, but the interactive
+  test did not deliberately create connector backlog or prove whether queued
+  frames from the previous source are drained/processed after switching.
+  Thus K3.2's specific queued-frame-retention condition remains unverified;
+  do not mark K3.2 complete based only on successful source switching.
+- K3.3 webcam physical disconnect/reconnect has not yet been tested.
+- No application code was changed.
