@@ -254,6 +254,11 @@ K. Validation and practical tests
         to be synchronized locally. Record the exact command and output.
 [ ] K3. If practical testing is needed, verify source switching, disconnect/
         reconnect, and absence of frames from a previous source.
+    K3.1 Inspect the local checkout/build and identify the exact executable and
+         available test controls before beginning interactive validation.
+    K3.2 Verify source switching while a connector can retain queued frames.
+    K3.3 Verify webcam disconnect/reconnect behavior.
+    K3.4 Record observed results and close K3 only when all applicable checks pass.
 [x] K4. Distinguish tests run in this session from previously reported results.
 Status/evidence:
 - K1 completed by reviewing test sources and CMake registration. Tests exist for
@@ -280,8 +285,8 @@ Status/evidence:
 - K4 completed: this Release run is a new test result from 2026-11-02.
   Earlier Debug/Release 13/13 and manual Direct/Recorded/Webcam/Adaptor GUI
   checks remain historical results and were not rerun in this session.
-- K3 remains open: source-switching with a slow connector, physical webcam
-  disconnect/reconnect, and stale queued frames still need practical validation.
+- K3 remains open. Work has been split into K3.1-K3.4; begin with a read-only
+  inspection of the local checkout/build and executable before interactive tests.
 
 L. Final review summary
 [x] L1. Produce a concise confirmed data-flow diagram.
@@ -297,5 +302,6 @@ Session log
 - Checklist created from the agreed review scope.
 - A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, H1-H6, I1-I3, J1-J3, K1, K2, K4, and L1-L5 completed by code inspection/documentation or the recorded Release test run. K3 remains open.
 - Release CTest run in this session: 13/13 passed, 0 failed (1.49 seconds).
-- No application code was changed. K3 practical source-transition/disconnect/reconnect validation remains outstanding.
+- K3 practical validation initiated; first step is read-only local build/executable
+  identification. No application code was changed. K3 practical source-transition/disconnect/reconnect validation remains outstanding.
 - User confirmed temp.txt should remain GitHub-only and does not need local synchronization.
