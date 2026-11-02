@@ -79,7 +79,14 @@ bool InputFrameAdapter::submitFrame(
 
     InputFrameInfo info;
     info.sourceName = sourceLabel;
-    info.connectionStatus = sourceConnected
+    info.sourceId = sourceDescriptor.sourceId.empty()
+        ? QStringLiteral("Unavailable") : toQString(sourceDescriptor.sourceId);
+    info.sourceKind = sourceKindName(sourceDescriptor.sourceKind);
+    info.connectionKind = connectionKindName(sourceDescriptor.connectionKind);
+    info.backendId = sourceDescriptor.backendId.empty()
+        ? QStringLiteral("Unknown") : toQString(sourceDescriptor.backendId);
+    info.identityStable = sourceDescriptor.identityStable;
+    info.connectionStatus = sourceConnected && sourceDescriptor.available
         ? QStringLiteral("Connected")
         : QStringLiteral("Disconnected");
     info.width = ownedFrame.image.cols;
