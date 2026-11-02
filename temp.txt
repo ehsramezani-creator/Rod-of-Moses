@@ -143,14 +143,27 @@ Status/evidence:
   decision outside this read-only review.
 
 G. TemporalController and frame-rate policy
-[ ] G1. Inspect Drop, Latest, and FixedInterval behavior.
-[ ] G2. Check timestamp/interval calculations and behavior for missing or invalid
+[x] G1. Inspect Drop, Latest, and FixedInterval behavior.
+[x] G2. Check timestamp/interval calculations and behavior for missing or invalid
         timestamps and changing source frame rates.
-[ ] G3. Verify whether sequence gaps/dropped frames are observable and correctly
+[x] G3. Verify whether sequence gaps/dropped frames are observable and correctly
         reflected in diagnostics.
-[ ] G4. Check reset behavior on profile changes and source transitions.
+[x] G4. Check reset behavior on profile changes and source transitions.
 Status/evidence:
-- Not yet completed in this session.
+- G1-G4 completed by code inspection of TemporalController and AdaptorProcessor.
+- The controller owns at most one pending frame. Drop applies an ingress FPS gate;
+  Latest keeps replacing pending frames and gates delivery cadence; FixedInterval
+  schedules deliveries and skips missed intervals rather than emitting a burst.
+- It rejects invalid frames, non-increasing sequence numbers, and capture timestamps
+  earlier than the last submitted timestamp. Missing capture timestamps fall back to
+  normalizedAt or Clock::now(). Stats expose submitted/accepted/delivered, invalid,
+  rate-limited, replaced-pending and out-of-order counts plus measured input/output FPS.
+- AdaptorProcessor resets temporal state when sourceName/sourceId changes, when
+  validation/normalization/submission fails, and on disconnectSource(). configure()
+  installs a new controller; pending state is not carried into the new configuration.
+- Design question to verify against intended semantics: FixedInterval with targetFps=0
+  has a zero interval, so it has no cadence gate and behaves like an ungated one-slot
+  latest-frame handoff. No tests were run to determine whether this is intended.
 
 H. AlgorithmDispatcher, queues, and connectors
 [ ] H1. Trace NormalizedFrame -> AlgorithmInput -> AlgorithmDispatcher ->
@@ -214,5 +227,5 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A4, B1-B3, C1-C3, and F1-F4 completed by code inspection. B4 and remaining items are open.
+- A1-A4, B1-B3, C1-C3, F1-F4, and G1-G4 completed by code inspection. B4 and remaining items are open.
 - No application code was changed; no tests were run in this session.
