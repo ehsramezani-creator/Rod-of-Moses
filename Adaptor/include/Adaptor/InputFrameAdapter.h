@@ -2,6 +2,7 @@
 
 #include "Adaptor/InputFrameInfo.h"
 #include "StandardFrame.h"
+#include "FrameSource.h"
 
 #include <QString>
 
@@ -18,6 +19,13 @@ public:
     InputFrameAdapter() = default;
 
     // Returns false and leaves the previous state unchanged for invalid frames.
+    bool submitFrame(
+        const framecore::StandardFrame& frame,
+        const framecore::SourceDescriptor& sourceDescriptor,
+        const QString& sourceLabel,
+        bool sourceConnected);
+
+    // Compatibility overload for callers that only have a display label.
     bool submitFrame(
         const framecore::StandardFrame& frame,
         const QString& sourceLabel,
