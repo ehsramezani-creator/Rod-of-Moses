@@ -59,6 +59,15 @@ TightVNC is obsolete and is not an active input source.
 - Adaptor validates and prepares frames according to a processing profile. It must remain independent of individual vision algorithms.
 - AlgorithmConnector owns the algorithm-facing contract, bounded delivery queues, dispatching, and connector lifecycle. Algorithm-specific conversion/API calls belong inside the relevant concrete connector.
 - GUI code presents state and controls; it must not become the owner of capture or image-processing logic.
+
+### GUI navigation and source-selection lifecycle (agreed 2026-11-03)
+
+- The user selects and confirms exactly one input source (Direct, Recorded, or Webcam) in the main/source-selection window.
+- After the application transitions to the Adaptor window, source-selection controls in the previous/main window must be disabled. The active source must not be changed while the user is in the Adaptor stage.
+- To select a different source, the user must leave/close the Adaptor stage and return to the source-selection window. Source-selection controls are re-enabled only after returning to that stage and the previous source lifecycle has been safely stopped/released as appropriate.
+- Enforce this rule in application state/lifecycle logic as well as in the GUI; merely disabling visible buttons is insufficient. Prevent background callbacks or other paths from changing the active source while Adaptor is active.
+- Treat this as an agreed design requirement for a future implementation task. It has not yet been implemented or tested. Do not change code until the user explicitly starts implementation.
+
 - Do not add computer-vision-library dependencies to FrameCore or Adaptor.
 
 ### Important division of responsibilities
