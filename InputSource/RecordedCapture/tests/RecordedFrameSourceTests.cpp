@@ -35,6 +35,23 @@ void testSourceNameAndPath()
           "Source starts closed");
 }
 
+void testDescriptorIdentifiesRecordedFileSource()
+{
+    recorded::RecordedFrameSource source("videos/sample.mp4");
+    const auto descriptor = source.descriptor();
+
+    check(descriptor.sourceKind == framecore::SourceKind::RecordedFile,
+          "Descriptor identifies a recorded-file source");
+    check(descriptor.connectionKind == framecore::ConnectionKind::File,
+          "Descriptor identifies file-based connection");
+    check(descriptor.sourceId == "videos/sample.mp4",
+          "Descriptor preserves the selected file path");
+    check(descriptor.backendId == "OpenCV.VideoCapture",
+          "Descriptor identifies the capture backend");
+    check(!descriptor.identityStable,
+          "File path is not reported as a stable physical identity");
+}
+
 void testEmptyPath()
 {
     recorded::RecordedFrameSource source("");
@@ -73,6 +90,7 @@ void testCloseWhileClosed()
 int main()
 {
     testSourceNameAndPath();
+    testDescriptorIdentifiesRecordedFileSource();
     testEmptyPath();
     testInvalidPath();
     testCloseWhileClosed();
