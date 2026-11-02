@@ -953,7 +953,7 @@ private:
                 statusLabel_->setText("Invalid frame received.");
                 return;
             }
-            showFrame(standardFrame, "WEBCam", webcamSource_->isOpened());
+            showFrame(standardFrame, webcamSource_->descriptor(), "WEBCam", webcamSource_->isOpened());
         }
         catch (const std::exception& error)
         {
@@ -989,7 +989,7 @@ private:
                 statusLabel_->setText("Invalid recorded video frame received.");
                 return;
             }
-            showFrame(standardFrame, "Recorded", recordedSource_->isOpened());
+            showFrame(standardFrame, recordedSource_->descriptor(), "Recorded", recordedSource_->isOpened());
             if (!isSeeking_ && !activeRangeSpinBox_)
                 setSliderToCurrentPosition();
             const double pos = recordedSource_->positionMilliseconds() / 1000.0;
@@ -1037,7 +1037,7 @@ private:
                 statusLabel_->setText("Invalid Direct frame received.");
                 return;
             }
-            showFrame(standardFrame, "Direct", directSource_->isOpened());
+            showFrame(standardFrame, directSource_->descriptor(), "Direct", directSource_->isOpened());
         }
         catch (const std::exception& error)
         {
@@ -1084,6 +1084,7 @@ private:
 
     void showFrame(
         const framecore::StandardFrame& standardFrame,
+        const framecore::SourceDescriptor& sourceDescriptor,
         const QString& sourceLabel,
         bool sourceConnected)
     {
@@ -1092,7 +1093,7 @@ private:
             return;
 
         const auto adaptorResult = adaptorProcessor_.submitFrame(
-            standardFrame, sourceLabel, sourceConnected);
+            standardFrame, sourceDescriptor, sourceLabel, sourceConnected);
         if (adaptorResult.succeeded())
         {
             if (adaptorWindow_)
