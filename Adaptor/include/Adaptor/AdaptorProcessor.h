@@ -6,6 +6,7 @@
 #include "Adaptor/ProcessingProfile.h"
 #include "Adaptor/ProfileValidator.h"
 #include "Adaptor/TemporalController.h"
+#include "FrameSource.h"
 
 #include <memory>
 #include <mutex>
@@ -47,6 +48,13 @@ public:
 
     // Accepts one standardized frame, validates the active contract, performs
     // spatial/pixel normalization, then submits the result to temporal control.
+    AdaptorProcessorResult submitFrame(
+        const framecore::StandardFrame& frame,
+        const framecore::SourceDescriptor& sourceDescriptor,
+        const QString& sourceLabel,
+        bool sourceConnected = true);
+
+    // Compatibility overload for callers without source metadata.
     AdaptorProcessorResult submitFrame(
         const framecore::StandardFrame& frame,
         const QString& sourceLabel,
