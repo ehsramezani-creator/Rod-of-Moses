@@ -1,6 +1,6 @@
 # Rod-of-Moses — Development Handoff (RMF)
 
-Last updated: 2026-11-02
+Last updated: 2026-11-03
 
 This document is the authoritative handoff for the next development session. Read it before continuing. It records the verified stopping point, exact local environment, build/test commands, current architecture, source-tree responsibilities, and the next inspection plan.
 
@@ -164,6 +164,14 @@ The complete registered test suite passed in Debug and Release. Real vision-algo
   - `md4c.dll`
 - Debug build output also showed the matching Debug Qt/OpenCV/runtime DLLs and Qt platform plugin being deployed.
 - User manually launched the Release package successfully.
+- On 2026-11-03, the user reconfirmed that `InputSource\\build-package\\Release\\InputSourceApp.exe`
+  opens the expected previously developed GUI with Direct, Recorded, and Webcam.
+- `Lib\\Windows\\InputSourceApp.exe` also launches, but the user confirmed it is not
+  the intended/current InputSource GUI; do not use it for project validation.
+- Running `InputSource\\build-validation\\Release\\InputSourceApp.exe` standalone
+  fails because its output directory does not contain Qt's Windows platform plugin
+  (`platforms\\qwindows.dll`) or `qt.conf`. The complete Qt runtime files are present
+  under `Lib\\Windows`, but that executable is not the correct application build.
 - Clean-machine testing on a Windows installation without the development toolchain is still outstanding.
 
 ## 4. Latest build and test record — 2026-11-02
