@@ -34,6 +34,11 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
 
     sourceValueLabel_ = new QLabel(inputGroup);
     connectionValueLabel_ = new QLabel(inputGroup);
+    sourceKindValueLabel_ = new QLabel(inputGroup);
+    connectionKindValueLabel_ = new QLabel(inputGroup);
+    sourceIdValueLabel_ = new QLabel(inputGroup);
+    backendValueLabel_ = new QLabel(inputGroup);
+    identityValueLabel_ = new QLabel(inputGroup);
     resolutionValueLabel_ = new QLabel(inputGroup);
     fpsValueLabel_ = new QLabel(inputGroup);
     pixelFormatValueLabel_ = new QLabel(inputGroup);
@@ -42,7 +47,14 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     timestampValueLabel_ = new QLabel(inputGroup);
 
     formLayout->addRow("Input Source:", sourceValueLabel_);
+    sourceDisplayNameValueLabel_ = new QLabel(inputGroup);
+    formLayout->addRow("Source Display Name:", sourceDisplayNameValueLabel_);
     formLayout->addRow("Connection Status:", connectionValueLabel_);
+    formLayout->addRow("Source Kind:", sourceKindValueLabel_);
+    formLayout->addRow("Connection Kind:", connectionKindValueLabel_);
+    formLayout->addRow("Source ID:", sourceIdValueLabel_);
+    formLayout->addRow("Capture Backend:", backendValueLabel_);
+    formLayout->addRow("Stable Identity:", identityValueLabel_);
     formLayout->addRow("Resolution:", resolutionValueLabel_);
     formLayout->addRow("Measured Frame Rate:", fpsValueLabel_);
     formLayout->addRow("Pixel Format:", pixelFormatValueLabel_);
