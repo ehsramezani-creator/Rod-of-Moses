@@ -66,7 +66,7 @@ B. FrameCore contracts and ownership
 [x] B2. Inspect SourceDescriptor fields and identity/availability semantics.
 [x] B3. Verify whether source metadata remains associated with the correct frame
         across the boundary into AdaptorProcessor.
-[ ] B4. Check lifetime/ownership assumptions and identify any stale-frame risk.
+[x] B4. Check lifetime/ownership assumptions and identify any stale-frame risk.
 Status/evidence:
 - StandardFrame is CV_8UC3 BGR, carries capturedAt, standardizedAt, sourceName,
   and sequence. Its copy constructor/assignment clone the cv::Mat; isValid checks
@@ -102,15 +102,27 @@ Status/evidence:
   to discuss, not a confirmed defect or a change request.
 
 D. AdaptorProcessor and source transitions
-[ ] D1. Trace input validation, state updates, output availability, and errors.
-[ ] D2. Verify source-change detection using sourceName/sourceId.
-[ ] D3. Review reset behavior when switching Direct / Recorded / Webcam.
-[ ] D4. Review disconnect, reconnect, device replacement, file close/reopen,
+[x] D1. Trace input validation, state updates, output availability, and errors.
+[x] D2. Verify source-change detection using sourceName/sourceId.
+[x] D3. Review reset behavior when switching Direct / Recorded / Webcam.
+[x] D4. Review disconnect, reconnect, device replacement, file close/reopen,
         and invalid-window behavior.
-[ ] D5. Check whether old buffered frames can leak across a source transition.
+[x] D5. Check whether old buffered frames can leak across a source transition.
 Status/evidence:
-- Initial observation: sourceName or sourceId changes trigger a reset in
-  AdaptorProcessor. This is not yet a conclusion about all transition cases.
+- D1-D5 completed by code inspection of AdaptorProcessor, InputFrameAdapter,
+  TemporalController, and main.cpp source lifecycle methods.
+- AdaptorProcessor resets input/temporal state on sourceName/sourceId change and
+  disconnectSource(); main.cpp's stop methods call disconnectSource when the last
+  active source is stopped. Starting another source stops the previous source first.
+- Direct detects a closed window before read; Recorded EOF stops playback but leaves
+  the file source open for replay. Webcam read failure only updates status to
+  'Waiting for a frame' and does not detect a physical disconnect; descriptor()
+  reports available=true and main passes isOpened(), which may remain true after a
+  device is unplugged. Reconnect detection is not explicit in the inspected path.
+- Potential stale-frame risk confirmed by architecture inspection: source stop/reset
+  clears AdaptorProcessor's pending frame but does not clear per-connector queues in
+  AlgorithmDispatcher. A slow connector may still process queued NormalizedFrames
+  from the previous source after a source switch. No runtime test was run.
 
 E. InputFrameAdapter, profiles, and validation
 [ ] E1. Trace StandardFrame + SourceDescriptor into InputFrameAdapter.
@@ -166,20 +178,38 @@ Status/evidence:
   latest-frame handoff. No tests were run to determine whether this is intended.
 
 H. AlgorithmDispatcher, queues, and connectors
-[ ] H1. Trace NormalizedFrame -> AlgorithmInput -> AlgorithmDispatcher ->
+[x] H1. Trace NormalizedFrame -> AlgorithmInput -> AlgorithmDispatcher ->
         BoundedFrameQueue -> IAlgorithmConnector implementation.
-[ ] H2. Inspect queue capacity, overflow policy, blocking/non-blocking behavior,
+[x] H2. Inspect queue capacity, overflow policy, blocking/non-blocking behavior,
         and dropped-frame accounting.
-[ ] H3. Inspect worker start/stop, shutdown, restart, and queue draining/clearing.
-[ ] H4. Check connector errors/exceptions and whether they affect other
+[x] H3. Inspect worker start/stop, shutdown, restart, and queue draining/clearing.
+[x] H4. Check connector errors/exceptions and whether they affect other
         connectors or the capture/Adaptor path.
-[ ] H5. Verify read-only shared ownership and lifetime of NormalizedFrame after
+[x] H5. Verify read-only shared ownership and lifetime of NormalizedFrame after
         enqueue and while the connector processes it.
-[ ] H6. Check whether AlgorithmDescriptor::accepts should validate paired
+[x] H6. Check whether AlgorithmDescriptor::accepts should validate paired
         pixel-format/color-space combinations rather than independent lists.
 Status/evidence:
-- Initial observation: AlgorithmInput carries shared_ptr<const NormalizedFrame>
-  plus deliveredAt. Confirm dispatcher and queue lifecycle in H.
+- H1-H6 completed by code inspection. AlgorithmDispatcher fans out to one bounded
+  queue/worker per connector; default queue capacity is 3 and default policy Latest.
+  Latest replaces the oldest queued item; FIFO and FixedInterval reject when full.
+  Worker processing is asynchronous and does not block the capture call on processing.
+- AlgorithmInput holds shared_ptr<const NormalizedFrame> plus deliveredAt. The
+  const shared pointer preserves frame lifetime and communicates read-only use;
+  queue operations move handles without cloning image pixels.
+- Expected failed results increment failed; thrown exceptions fault and close only
+  the affected worker queue, and later submissions skip faulted workers. Result-handler
+  exceptions are swallowed so they cannot terminate a worker.
+- Stop closes queues, wakes workers, drains queued work during normal shutdown, joins
+  workers, and shuts down connectors. However, queue close is permanent and stop does
+  not recreate queues/reset faulted flags. A later start may report success but workers
+  immediately exit on their already-closed queues; restartability is therefore a
+  confirmed lifecycle limitation if restart is intended.
+- Metrics include submitted/enqueued/replaced/rejected/processed/failed/exceptions,
+  but do not expose queue depth, queue wait time, frame age/latency, or a distinct
+  reason for rejection. AlgorithmDescriptor::accepts checks format and color-space
+  lists independently; NormalizedFrame::isValid currently enforces valid pairs, so
+  mismatched pairs should not enter through the standard dispatcher path.
 
 I. Source metadata propagation
 [ ] I1. Decide, based on actual consumer requirements, which SourceDescriptor
@@ -227,5 +257,5 @@ Session log
 -----------
 2026-11-02:
 - Checklist created from the agreed review scope.
-- A1-A4, B1-B3, C1-C3, F1-F4, and G1-G4 completed by code inspection. B4 and remaining items are open.
+- A1-A4, B1-B4, C1-C3, D1-D5, F1-F4, G1-G4, and H1-H6 completed by code inspection. Tests and other sections remain open.
 - No application code was changed; no tests were run in this session.
