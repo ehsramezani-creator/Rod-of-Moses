@@ -27,6 +27,7 @@ endif()
 
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor"
                  "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
+
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../AlgorithmConnector"
                  "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmConnector")
 
@@ -57,7 +58,9 @@ if(WIN32)
         "${CMAKE_CURRENT_SOURCE_DIR}/DirectCapture/include"
     )
 
-    target_link_libraries(InputSourceApp PRIVATE DirectCapture)
+    target_link_libraries(InputSourceApp PRIVATE
+        DirectCapture
+    )
 
     target_compile_definitions(InputSourceApp PRIVATE
         WIN32_LEAN_AND_MEAN
@@ -80,6 +83,7 @@ if(WIN32)
                 "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}"
                 "-DCONFIG=$<CONFIG>"
                 "-DQT_PLUGIN_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/,>Qt6/plugins"
+                "-DQT_DLL_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/bin,bin>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
             VERBATIM
             COMMENT "Deploying standalone InputSourceApp"

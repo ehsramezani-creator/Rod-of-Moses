@@ -1,9 +1,12 @@
-
-foreach(required_var APP_DIR PACKAGE_DIR CONFIG QT_PLUGIN_DIR)
+foreach(required_var APP_DIR PACKAGE_DIR CONFIG QT_PLUGIN_DIR QT_DLL_DIR)
     if(NOT DEFINED ${required_var} OR "${${required_var}}" STREQUAL "")
         message(FATAL_ERROR "Missing required variable: ${required_var}")
     endif()
 endforeach()
+
+if(NOT IS_DIRECTORY "${QT_DLL_DIR}")
+    message(FATAL_ERROR "Qt DLL directory not found: ${QT_DLL_DIR}")
+endif()
 
 set(APP_SOURCE "${APP_DIR}/InputSourceApp.exe")
 
@@ -12,10 +15,13 @@ if(NOT EXISTS "${APP_SOURCE}")
 endif()
 
 # Select the Qt platform plugin for the active configuration.
+
 if(CONFIG STREQUAL "Debug")
     set(QT_PLUGIN_NAME "qwindowsd.dll")
+    set(QT_RUNTIME_SUFFIX "d")
 else()
     set(QT_PLUGIN_NAME "qwindows.dll")
+    set(QT_RUNTIME_SUFFIX "")
 endif()
 
 set(QT_PLUGIN_SOURCE "${QT_PLUGIN_DIR}/platforms/${QT_PLUGIN_NAME}")
@@ -25,6 +31,7 @@ if(NOT EXISTS "${QT_PLUGIN_SOURCE}")
 endif()
 
 # Start with a clean package directory.
+
 if(EXISTS "${PACKAGE_DIR}")
     file(REMOVE_RECURSE "${PACKAGE_DIR}")
 endif()
@@ -33,21 +40,39 @@ file(MAKE_DIRECTORY "${PACKAGE_DIR}")
 file(MAKE_DIRECTORY "${PACKAGE_DIR}/platforms")
 
 # Copy the application executable.
+
 file(COPY_FILE
     "${APP_SOURCE}"
     "${PACKAGE_DIR}/InputSourceApp.exe"
 )
 
 # Copy the Qt platform plugin.
+
 file(COPY_FILE
     "${QT_PLUGIN_SOURCE}"
     "${PACKAGE_DIR}/platforms/${QT_PLUGIN_NAME}"
 )
 
-# Scan dependencies of both the executable and Qt platform plugin.
+# Use normalized paths when processing runtime dependencies.
+
+if(POLICY CMP0207)
+    cmake_policy(SET CMP0207 NEW)
+endif()
+
+# Scan dependencies of the executable and Qt platform plugin.
+
 file(GET_RUNTIME_DEPENDENCIES
     EXECUTABLES "${APP_SOURCE}"
     MODULES "${QT_PLUGIN_SOURCE}"
+    DIRECTORIES "${QT_DLL_DIR}"
+
+    PRE_EXCLUDE_REGEXES
+        "^api-ms-.*"
+        "^ext-ms-.*"
+
+    POST_EXCLUDE_REGEXES
+        "^[A-Za-z]:/[Ww][Ii][Nn][Dd][Oo][Ww][Ss]/.*"
+
     RESOLVED_DEPENDENCIES_VAR RESOLVED_DLLS
     UNRESOLVED_DEPENDENCIES_VAR UNRESOLVED_DLLS
     CONFLICTING_DEPENDENCIES_PREFIX CONFLICTS
@@ -56,31 +81,39 @@ file(GET_RUNTIME_DEPENDENCIES
 set(COPIED_DLLS "")
 set(SKIPPED_SYSTEM_DLLS "")
 
+# Copy resolved runtime dependencies.
+
 foreach(DLL IN LISTS RESOLVED_DLLS)
+
     file(TO_CMAKE_PATH "${DLL}" DLL_NORMALIZED)
     string(TOLOWER "${DLL_NORMALIZED}" DLL_LOWER)
 
     # Exclude Windows system directories.
+
     if(DLL_LOWER MATCHES "^[a-z]:/windows/"
        OR DLL_LOWER MATCHES "^/windows/"
        OR DLL_LOWER MATCHES "/windows/system32/"
        OR DLL_LOWER MATCHES "/windows/syswow64/"
        OR DLL_LOWER MATCHES "/windows/winsxs/"
        OR DLL_LOWER MATCHES "/windows/servicing/")
+
         list(APPEND SKIPPED_SYSTEM_DLLS "${DLL}")
         continue()
     endif()
 
     # Exclude Windows API-set contract DLLs.
+
     get_filename_component(DLL_NAME "${DLL}" NAME)
     string(TOLOWER "${DLL_NAME}" DLL_NAME_LOWER)
 
-    if(DLL_NAME_LOWER MATCHES "^(api-ms-win-|ext-ms-win-)")
+    if(DLL_NAME_LOWER MATCHES "^(api-ms-|ext-ms-)")
+
         list(APPEND SKIPPED_SYSTEM_DLLS "${DLL}")
         continue()
     endif()
 
     # Copy application runtime dependencies.
+
     file(COPY_FILE
         "${DLL}"
         "${PACKAGE_DIR}/${DLL_NAME}"
@@ -88,6 +121,32 @@ foreach(DLL IN LISTS RESOLVED_DLLS)
     )
 
     list(APPEND COPIED_DLLS "${DLL_NAME}")
+
+endforeach()
+
+# Explicitly copy Qt Core and Gui runtime libraries.
+
+foreach(QT_MODULE Core Gui)
+
+    set(QT_DLL_NAME "Qt6${QT_MODULE}${QT_RUNTIME_SUFFIX}.dll")
+    set(QT_DLL_SOURCE "${QT_DLL_DIR}/${QT_DLL_NAME}")
+
+    if(NOT EXISTS "${QT_DLL_SOURCE}")
+        message(FATAL_ERROR "Required Qt DLL not found: ${QT_DLL_SOURCE}")
+    endif()
+
+    file(COPY_FILE
+        "${QT_DLL_SOURCE}"
+        "${PACKAGE_DIR}/${QT_DLL_NAME}"
+        ONLY_IF_DIFFERENT
+    )
+
+    list(FIND COPIED_DLLS "${QT_DLL_NAME}" QT_DLL_INDEX)
+
+    if(QT_DLL_INDEX EQUAL -1)
+        list(APPEND COPIED_DLLS "${QT_DLL_NAME}")
+    endif()
+
 endforeach()
 
 # Also copy DLLs already deployed beside the executable.
@@ -112,11 +171,13 @@ foreach(DLL IN LISTS APP_LOCAL_DLLS)
 endforeach()
 
 # Configure Qt to load plugins from the package directory.
+
 file(WRITE "${PACKAGE_DIR}/qt.conf"
     "[Paths]\nPrefix = .\nPlugins = platforms\n"
 )
 
 # Report unresolved dependencies.
+
 if(UNRESOLVED_DLLS)
     message(WARNING
         "Unresolved runtime dependencies: ${UNRESOLVED_DLLS}"
@@ -125,6 +186,7 @@ endif()
 
 message(STATUS "Standalone package: ${PACKAGE_DIR}")
 message(STATUS "Configuration: ${CONFIG}")
+message(STATUS "Qt DLL directory: ${QT_DLL_DIR}")
 message(STATUS "Qt plugin: ${QT_PLUGIN_NAME}")
 message(STATUS "Copied runtime DLLs: ${COPIED_DLLS}")
 message(STATUS "Skipped Windows DLLs: ${SKIPPED_SYSTEM_DLLS}")
