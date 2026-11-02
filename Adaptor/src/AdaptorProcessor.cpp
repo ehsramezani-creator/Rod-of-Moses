@@ -106,6 +106,18 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
     const QString& sourceLabel,
     bool sourceConnected)
 {
+    framecore::SourceDescriptor descriptor;
+    descriptor.displayName = sourceLabel.toStdString();
+    descriptor.available = sourceConnected;
+    return submitFrame(frame, descriptor, sourceLabel, sourceConnected);
+}
+
+AdaptorProcessorResult AdaptorProcessor::submitFrame(
+    const framecore::StandardFrame& frame,
+    const framecore::SourceDescriptor& sourceDescriptor,
+    const QString& sourceLabel,
+    bool sourceConnected)
+{
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (!frame.isValid())
@@ -123,7 +135,7 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         temporalController_->reset();
     }
 
-    if (!inputAdapter_.submitFrame(frame, sourceLabel, sourceConnected))
+    if (!inputAdapter_.submitFrame(frame, sourceDescriptor, sourceLabel, sourceConnected))
         return failure("InputFrameAdapter rejected the standardized frame.");
 
     const auto validation = ProfileValidator::validate(
