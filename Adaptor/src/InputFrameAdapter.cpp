@@ -79,6 +79,8 @@ bool InputFrameAdapter::submitFrame(
 
     InputFrameInfo info;
     info.sourceName = sourceLabel;
+    info.sourceDisplayName = sourceDescriptor.displayName.empty()
+        ? sourceLabel : toQString(sourceDescriptor.displayName);
     info.sourceId = sourceDescriptor.sourceId.empty()
         ? QStringLiteral("Unavailable") : toQString(sourceDescriptor.sourceId);
     info.sourceKind = sourceKindName(sourceDescriptor.sourceKind);
