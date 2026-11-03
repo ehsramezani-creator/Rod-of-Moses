@@ -745,3 +745,28 @@ results were not rerun as part of the 2026-11-03 interactive tests.
   reason-specific rejection data; active GUI does not present capture, temporal
   output, and connector processing rates together.
 - No application source code was modified during the review.
+
+## 13. CMake build-directory clarification — 2026-11-03
+
+- `InputSource/build-package/` is the Windows deployment-output directory, not the configured CMake build tree. It may contain packaged Debug/Release executables and runtime files without containing a `CMakeCache.txt`.
+- Therefore, running
+  ```powershell
+  cmake --build .\\InputSource\\build-package --config Release
+  ```
+  can fail with:
+  `Error: not a CMake build directory (missing CMakeCache.txt)`.
+- Use `InputSource/build-validation/` as the configured CMake build directory for compilation and tests:
+  ```powershell
+  cmake --build .\\InputSource\\build-validation --config Release --parallel 4
+  ```
+- The standalone Release deployment executable is then launched from:
+  ```powershell
+  Set-Location .\\InputSource\\build-package\\Release
+  .\\InputSourceApp.exe
+  ```
+- Before building, verify the validation build tree exists and is configured:
+  ```powershell
+  Test-Path .\\InputSource\\build-validation\\CMakeCache.txt
+  ```
+- If the cache is absent, configure the validation build tree first using the configure command in Section 6.2. Do not run `cmake --build` against `build-package`.
+- This clarification was added after the user attempted the incorrect build command and received the missing-`CMakeCache.txt` error. No build or test result is implied by this documentation note.
