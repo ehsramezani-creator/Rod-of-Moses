@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(InputSource VERSION 1.0 LANGUAGES CXX)
+project(InputSource VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +33,10 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../AlgorithmConnector"
 
 qt_add_executable(InputSourceApp
     src/main.cpp
+)
+
+target_compile_definitions(InputSourceApp PRIVATE
+    INPUTSOURCE_APP_VERSION="${PROJECT_VERSION}"
 )
 
 target_include_directories(InputSourceApp PRIVATE
