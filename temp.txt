@@ -11,6 +11,33 @@ This file is a temporary working checklist for today's session. Work step by ste
 
 Address the highest-priority correctness and lifecycle issues before proceeding to real computer-vision algorithm integration.
 
+## Session progress — 2026-11-03
+
+### Versioning and Release verification
+
+- [x] Adopt semantic versioning format MAJOR.MINOR.PATCH; current application version: 1.0.0.
+- [x] Centralize the version definition in InputSource/CMakeLists.txt using project(InputSource VERSION 1.0.0 LANGUAGES CXX).
+- [x] Pass PROJECT_VERSION to InputSourceApp as INPUTSOURCE_APP_VERSION.
+- [x] Display the application version in the main application window; do not display it in the Adaptor window.
+- [x] Cherry-pick the two versioning commits onto the local working branch:
+  - bc369c6 — Define centralized application version 1.0.0
+  - 5a4bb27 — Display application version in main window
+- [x] Build Release successfully using:
+  `cmake --build .\InputSource\build-validation --config Release --parallel 4`
+- [x] Confirm the build deployed the standalone Release package to InputSource/build-package/Release.
+- [x] Run Release automated tests:
+  `ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure`
+  Result: 13/13 passed, 0 failed; total test time 0.79 seconds.
+- [x] Manually launch InputSource/build-package/Release/InputSourceApp.exe and verify Direct, Recorded, and Webcam independently.
+- [x] Confirm the Adaptor window displayed the expected information and behaved correctly.
+- [x] Record Release 1.0.0 as build-tested, automated-tested, and manually-tested in this session.
+
+Notes:
+- The initial attempt to build InputSource/build-package failed because that folder is a deployment-output directory, not a configured CMake build tree. The correct build directory is InputSource/build-validation.
+- The build-validation CMake cache was present, and the subsequent Release build completed successfully.
+- This session's successful build and test results apply to the local working tree containing the two cherry-picked versioning commits.
+- Local branch status after cherry-picking was ahead 2, behind 3 relative to origin. Do not pull, rebase, merge, or push until the divergence and remote-only commits are reviewed. In particular, do not copy temp.txt into the local working tree.
+
 ## Priority 1 — Prevent stale frames across source transitions
 
 - [ ] Inspect the current AlgorithmDispatcher, BoundedFrameQueue, and source-transition call sites.
@@ -60,13 +87,13 @@ Address the highest-priority correctness and lifecycle issues before proceeding 
 - [ ] Preserve branches, worktrees, and stashes; do not use destructive Git commands.
 - [ ] Do not merge or close PR #1 without explicit approval.
 - [ ] Distinguish implemented, built, automated-tested, and manually-tested results.
-- [ ] Update this checklist and rmf.txt at the end of the session with actual outcomes, changed files, commit SHA, and remaining work.
+- [ ] At the end of the session, transfer verified outcomes from this temporary checklist into rmf.txt.
 
 ## Current status at session start
 
 - Development was paused after the architecture review.
 - 13/13 registered tests previously passed in Debug and Release.
-- Direct, Recorded, and Webcam were manually verified in the Release deployment package.
+- Direct, Recorded, and Webcam had been manually verified in the Release deployment package.
 - A synthetic dispatcher test confirmed stale queued frames can be delivered after a simulated source transition (observed order: A:1, A:2, B:1, B:2).
 - The stale-frame defect and source-selection lifecycle requirement are not yet fixed.
-- No implementation work for this checklist has started.
+- No implementation work for the Priority 1–4 checklist has started.
