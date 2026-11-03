@@ -1,0 +1,72 @@
+# Rod-of-Moses — Today's Session Checklist
+
+Date: 2026-11-03
+Repository: ehsramezani-creator/Rod-of-Moses
+Branch: feature/source-descriptor-adaptor
+Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
+
+This file is a temporary working checklist for today's session. Work step by step, inspect before changing code, and update this checklist as tasks are completed and tested.
+
+## Session goal
+
+Address the highest-priority correctness and lifecycle issues before proceeding to real computer-vision algorithm integration.
+
+## Priority 1 — Prevent stale frames across source transitions
+
+- [ ] Inspect the current AlgorithmDispatcher, BoundedFrameQueue, and source-transition call sites.
+- [ ] Trace how a source change is communicated to downstream dispatch.
+- [ ] Evaluate a safe transition design (source-generation tagging/filtering and/or queue invalidation).
+- [ ] Account for queued and already in-flight frames, concurrent submissions, multiple connectors, and worker synchronization.
+- [ ] Implement the approved fix only after the design and affected files are understood.
+- [ ] Add deterministic regression tests proving that no old-source queued frame is delivered after the new source becomes active.
+- [ ] Test in-flight old-source frame behavior and multiple-connector behavior.
+- [ ] Build Debug and Release; run the complete automated test suite in both configurations.
+- [ ] Record exact commands and results.
+
+## Priority 2 — Enforce source-selection lifecycle while Adaptor is active
+
+- [ ] Inspect the main GUI state transitions and source start/stop/release paths.
+- [ ] Disable source-selection controls while the application is in the Adaptor stage.
+- [ ] Enforce the restriction in application state/lifecycle logic, not only by disabling GUI controls.
+- [ ] Prevent background callbacks or alternate code paths from changing the active source during the Adaptor stage.
+- [ ] On leaving Adaptor, stop/release the previous source safely before allowing another selection.
+- [ ] Re-enable source selection only after returning to the source-selection stage and completing the required release.
+- [ ] Test Direct, Recorded, and Webcam, including attempts to change source while Adaptor is active.
+
+## Priority 3 — Lifecycle and integration regression tests
+
+- [ ] Test source transitions with a deliberately slow/blocking connector.
+- [ ] Test profile changes while connected and disconnected.
+- [ ] Test no-frame and invalid-input behavior.
+- [ ] Test source stop/reopen and reconnect behavior for Direct and Recorded where applicable.
+- [ ] Test dispatcher/worker shutdown with idle, queued, and in-flight frames.
+- [ ] Re-test Webcam disconnect/reconnect and device refresh behavior.
+- [ ] Confirm all regression tests pass after the fixes.
+
+## Priority 4 — Architecture questions (only after priorities 1–3)
+
+- [ ] Review FrameManager 1280x720 FitWithPadding behavior versus FrameNormalizer profile-based normalization; do not modify FrameManager without a separate decision.
+- [ ] Resolve HSV8 support consistency between ProcessingProfile and AlgorithmInputSpec.
+- [ ] Decide whether full SourceDescriptor should propagate through NormalizedFrame/AlgorithmInput.
+- [ ] Clarify FixedInterval behavior when targetFps=0.
+- [ ] Decide whether AlgorithmDispatcher must support restart after stop.
+
+## Working rules
+
+- [ ] Work only in the requested Rod-of-Moses repository and relevant modules.
+- [ ] Proceed one command/inspection step at a time and wait for its output.
+- [ ] Inspect complete relevant files and call sites before editing.
+- [ ] Do not modify unrelated modules or FrameManager as part of the initial stale-frame fix.
+- [ ] Preserve branches, worktrees, and stashes; do not use destructive Git commands.
+- [ ] Do not merge or close PR #1 without explicit approval.
+- [ ] Distinguish implemented, built, automated-tested, and manually-tested results.
+- [ ] Update this checklist and rmf.txt at the end of the session with actual outcomes, changed files, commit SHA, and remaining work.
+
+## Current status at session start
+
+- Development was paused after the architecture review.
+- 13/13 registered tests previously passed in Debug and Release.
+- Direct, Recorded, and Webcam were manually verified in the Release deployment package.
+- A synthetic dispatcher test confirmed stale queued frames can be delivered after a simulated source transition (observed order: A:1, A:2, B:1, B:2).
+- The stale-frame defect and source-selection lifecycle requirement are not yet fixed.
+- No implementation work for this checklist has started.
