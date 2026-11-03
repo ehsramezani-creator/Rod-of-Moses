@@ -3,13 +3,13 @@
 Date: 2026-11-03
 Repository: ehsramezani-creator/Rod-of-Moses
 Branch: feature/source-descriptor-adaptor
-Local working directory: C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
+Local working directory: C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-active
 
 This file is a temporary working checklist for today's session. Work step by step, inspect before changing code, and update this checklist as tasks are completed and tested.
 
 ## Session goal
 
-Address the highest-priority correctness and lifecycle issues before proceeding to real computer-vision algorithm integration.
+Address the highest-priority correctness and lifecycle issues before proceeding to real computer-vision algorithm integration. The explicit session target is to complete and verify Priorities 1–3 in this session, and document any remaining Priority 4 decisions without starting algorithm integration.
 
 ## Session progress — 2026-11-03
 
@@ -23,10 +23,10 @@ Address the highest-priority correctness and lifecycle issues before proceeding 
   - bc369c6 — Define centralized application version 1.0.0
   - 5a4bb27 — Display application version in main window
 - [x] Build Release successfully using:
-  `cmake --build .\InputSource\build-validation --config Release --parallel 4`
+  `cmake --build .\\InputSource\\build-validation --config Release --parallel 4`
 - [x] Confirm the build deployed the standalone Release package to InputSource/build-package/Release.
 - [x] Run Release automated tests:
-  `ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure`
+  `ctest --test-dir .\\InputSource\\build-validation -C Release --output-on-failure`
   Result: 13/13 passed, 0 failed; total test time 0.79 seconds.
 - [x] Manually launch InputSource/build-package/Release/InputSourceApp.exe and verify Direct, Recorded, and Webcam independently.
 - [x] Confirm the Adaptor window displayed the expected information and behaved correctly.
@@ -40,15 +40,41 @@ Notes:
 
 ## Priority 1 — Prevent stale frames across source transitions
 
-- [ ] Inspect the current AlgorithmDispatcher, BoundedFrameQueue, and source-transition call sites.
-- [ ] Trace how a source change is communicated to downstream dispatch.
-- [ ] Evaluate a safe transition design (source-generation tagging/filtering and/or queue invalidation).
-- [ ] Account for queued and already in-flight frames, concurrent submissions, multiple connectors, and worker synchronization.
-- [ ] Implement the approved fix only after the design and affected files are understood.
-- [ ] Add deterministic regression tests proving that no old-source queued frame is delivered after the new source becomes active.
-- [ ] Test in-flight old-source frame behavior and multiple-connector behavior.
+### Approved transition policy — Option A
+
+The user explicitly selected Option A:
+
+- An old frame already executing inside a connector's process() is not forcibly cancelled; it is allowed to finish.
+- Its input/result must remain associated with the old source generation and must never be mistaken for a result belonging to the new source.
+- All queued frames from the previous generation must be discarded at the transition.
+- After the transition boundary, no old-generation frame may newly enter connector process().
+- The transition must account for the race between a worker's generation check and its actual entry into process(). A check followed by an unlocked process() call is insufficient.
+- Use a synchronization gate or an equivalently rigorous mechanism. For example, workers may hold a shared processing gate across generation validation and process(); a transition obtains exclusive access, waits for already-running calls to finish, advances the generation, and clears each worker queue. This lets in-flight work finish before the new generation becomes active, without cancellation.
+- Keep concurrent submit, multiple worker/connector, result callback, fault, and shutdown behavior safe. Avoid deadlocks and do not hold the dispatcher-wide mutex while waiting for long-running connector processing unless the design proves that safe.
+- Generation identity must be independent of SourceDescriptor.sourceId: reconnect/restart of the same device/file is a new session even if sourceId is unchanged or empty.
+
+### Implementation and verification tasks
+
+- [x] Inspect AlgorithmDispatcher, BoundedFrameQueue, AlgorithmInput, source-transition call sites, and existing tests; document findings before implementation.
+- [x] Trace source changes from MainWindow start/stop paths to AdaptorProcessor and dispatcher submission.
+- [x] Select Option A as the required behavior.
+- [ ] Finalize the synchronization design, including the exact lock/gate lifetime and lock ordering for worker processing, transition, submit, stop, and callbacks.
+- [ ] Add a monotonically advancing source-generation/session identifier to dispatcher inputs and preserve it through result delivery where required.
+- [ ] Add a queue clear/invalidate operation that discards pending items without closing the queue or breaking subsequent submissions.
+- [ ] Implement an atomic transition boundary: prevent old queued work from starting after the boundary, safely handle work already in process(), advance generation, and invalidate all connector queues.
+- [ ] Reject stale-generation submissions and stale queued work.
+- [ ] Ensure an old in-flight result is explicitly identifiable as old-generation; prevent it from being applied as current-source output wherever results are consumed.
+- [ ] Connect the transition API to the correct MainWindow source-session start/stop boundaries. A new start/reconnect must create a new generation even for the same source identity.
+- [ ] Ensure stopping the final active source invalidates the active generation/queued work.
+- [ ] Avoid creating redundant generations during the sequence of stop calls used to switch sources.
+- [ ] Do not treat Recorded pause, seek preview, or range adjustment as a new source session unless code inspection establishes that it truly opens a new session.
+- [ ] Add deterministic queue-clear tests, including clear while open and successful push/pop afterward.
+- [ ] Add deterministic dispatcher regression tests proving queued old-source frames are never delivered to process() after the new generation becomes active.
+- [ ] Add a blocking/slow connector test proving Option A semantics: an already-running old call may finish before transition completes; after transition returns, no old call can newly start.
+- [ ] Verify stale old-generation results remain distinguishable and cannot be accepted as current-generation results.
+- [ ] Test multiple connectors, concurrent submissions, repeated transitions, empty/unstable source IDs, and connector fault isolation.
 - [ ] Build Debug and Release; run the complete automated test suite in both configurations.
-- [ ] Record exact commands and results.
+- [ ] Record exact commands, test counts, and results.
 
 ## Priority 2 — Enforce source-selection lifecycle while Adaptor is active
 
@@ -69,6 +95,7 @@ Notes:
 - [ ] Test dispatcher/worker shutdown with idle, queued, and in-flight frames.
 - [ ] Re-test Webcam disconnect/reconnect and device refresh behavior.
 - [ ] Confirm all regression tests pass after the fixes.
+- [ ] Manually run the application and verify Direct, Recorded, and Webcam transitions and Adaptor behavior after the changes.
 
 ## Priority 4 — Architecture questions (only after priorities 1–3)
 
@@ -87,6 +114,7 @@ Notes:
 - [ ] Preserve branches, worktrees, and stashes; do not use destructive Git commands.
 - [ ] Do not merge or close PR #1 without explicit approval.
 - [ ] Distinguish implemented, built, automated-tested, and manually-tested results.
+- [ ] Do not start real algorithm integration until Priorities 1–3 are completed and verified.
 - [ ] At the end of the session, transfer verified outcomes from this temporary checklist into rmf.txt.
 
 ## Current status at session start
@@ -96,4 +124,5 @@ Notes:
 - Direct, Recorded, and Webcam had been manually verified in the Release deployment package.
 - A synthetic dispatcher test confirmed stale queued frames can be delivered after a simulated source transition (observed order: A:1, A:2, B:1, B:2).
 - The stale-frame defect and source-selection lifecycle requirement are not yet fixed.
+- Priority 1 code inspection and transition-path analysis are complete; Option A is approved, but its synchronization design and implementation are still pending.
 - No implementation work for the Priority 1–4 checklist has started.
