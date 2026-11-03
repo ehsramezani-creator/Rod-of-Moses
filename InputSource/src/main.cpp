@@ -159,12 +159,12 @@ public:
     explicit MainWindow(QWidget* parent = nullptr)
         : QWidget(parent)
     {
-        setWindowTitle("CppThreeOptions");
+        setWindowTitle(QStringLiteral("Rod of Moses — v") + QString::fromLatin1(INPUTSOURCE_APP_VERSION));
         resize(1000, 800);
         setMinimumSize(760, 620);
 
         auto* mainLayout = new QVBoxLayout(this);
-        auto* title = new QLabel("Select Input Source");
+        auto* title = new QLabel(QStringLiteral("Select Input Source — v") + QString::fromLatin1(INPUTSOURCE_APP_VERSION));
         title->setStyleSheet("font-size: 18px; font-weight: bold;");
         mainLayout->addWidget(title);
 
