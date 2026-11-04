@@ -4,6 +4,8 @@
 #include <chrono>
 #include <condition_variable>
 #include <future>
+#include <iostream>
+#include <source_location>
 #include <mutex>
 #include <vector>
 #include <cstdlib>
@@ -14,10 +16,14 @@ namespace
 {
 using namespace std::chrono_literals;
 
-void check(bool value)
+void check(bool value, const std::source_location location = std::source_location::current())
 {
     if (!value)
+    {
+        std::cerr << "AlgorithmDispatcherTests check failed at line "
+                  << location.line() << " in " << location.file_name() << '\\n';
         std::abort();
+    }
 }
 
 std::shared_ptr<const adaptor::NormalizedFrame> makeFrame(std::uint64_t sequence)
