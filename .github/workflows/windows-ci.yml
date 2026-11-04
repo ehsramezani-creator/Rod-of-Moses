@@ -31,6 +31,11 @@ jobs:
           cmake --version
           & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
 
+      - name: Fetch vcpkg manifest baseline
+        shell: pwsh
+        run: |
+          git -C "$env:VCPKG_INSTALLATION_ROOT" fetch --no-tags origin a4f7741c53c97354fc43222fea17955c657dd549
+
       - name: Configure with vcpkg manifest
         shell: pwsh
         run: |
