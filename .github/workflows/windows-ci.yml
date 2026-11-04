@@ -29,13 +29,13 @@ jobs:
         shell: pwsh
         run: |
           cmake --version
-          & "$env:VCPKG_ROOT/vcpkg.exe" version
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
 
       - name: Configure with vcpkg manifest
         shell: pwsh
         run: |
           cmake -S InputSource -B build/ci `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
             -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
 
