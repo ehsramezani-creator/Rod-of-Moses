@@ -465,6 +465,7 @@ private:
     std::uint64_t frameSequence_ = 0;
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
+    bool sourceSessionActive_ = false;
 
     bool directSourceActive() const
     {
@@ -478,6 +479,21 @@ private:
     bool anySourceActive() const
     {
         return static_cast<bool>(webcamSource_) || static_cast<bool>(recordedSource_) || directSourceActive();
+    }
+
+    void beginSourceSession()
+    {
+        algorithmDispatcher_.beginSourceSession();
+        sourceSessionActive_ = true;
+    }
+
+    void endSourceSessionIfIdle()
+    {
+        if (sourceSessionActive_ && !anySourceActive())
+        {
+            algorithmDispatcher_.endSourceSession();
+            sourceSessionActive_ = false;
+        }
     }
 
     double positionToMilliseconds(int sliderPosition) const
@@ -610,6 +626,7 @@ private:
                 QMessageBox::critical(this, "Camera Error", "Could not open the selected webcam.");
                 return;
             }
+            beginSourceSession();
             frameSequence_ = 0;
             previewLabel_->setText("Starting video...");
             statusLabel_->setText("WEBCam running.");
@@ -665,6 +682,7 @@ private:
                     "Could not start Windows Graphics Capture. Check Windows support and the selected window.");
                 return;
             }
+            beginSourceSession();
             frameSequence_ = 0;
             previewLabel_->setText("Starting Direct capture...");
             statusLabel_->setText("Direct capture running.");
@@ -742,6 +760,7 @@ private:
                     "The video duration could not be determined, so timeline and range controls cannot be initialized.");
                 return;
             }
+            beginSourceSession();
             frameSequence_ = 0;
             activeRangeSpinBox_ = nullptr;
             startTimeSpinBox_->setRange(0.0, duration);
@@ -1147,6 +1166,7 @@ private:
             webcamSource_->close();
             webcamSource_.reset();
         }
+        endSourceSessionIfIdle();
         if (!recordedSource_ && !directSourceActive())
             clearAdaptorFrameInfo();
         if (frameTimer_ && !recordedSource_ && !directSourceActive())
@@ -1177,6 +1197,7 @@ private:
             recordedSource_->close();
             recordedSource_.reset();
         }
+        endSourceSessionIfIdle();
         if (!webcamSource_ && !directSourceActive())
             clearAdaptorFrameInfo();
         if (frameTimer_ && !webcamSource_ && !directSourceActive())
@@ -1233,6 +1254,7 @@ private:
             directSource_.reset();
         }
 #endif
+        endSourceSessionIfIdle();
         if (!webcamSource_ && !recordedSource_)
             clearAdaptorFrameInfo();
         if (frameTimer_ && !webcamSource_ && !recordedSource_)
