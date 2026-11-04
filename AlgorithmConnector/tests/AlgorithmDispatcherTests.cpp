@@ -130,11 +130,15 @@ public:
         return result;
     }
 
-    void shutdown() noexcept override {}
+    void shutdown() noexcept override
+    {
+        shutdownCalled.store(true, std::memory_order_release);
+    }
     algorithm_connector::AlgorithmStatus status() const noexcept override { return {}; }
 
     std::atomic<bool> entered{false};
     std::atomic<bool> release{false};
+    std::atomic<bool> shutdownCalled{false};
     std::mutex mutex;
     std::vector<std::uint64_t> sequences;
     std::vector<std::uint64_t> generations;
@@ -316,6 +320,42 @@ void testEndSessionDrainsQueuedFramesAndAllowsNextSession()
     dispatcher.stop();
 }
 
+void testStopWaitsForInFlightWorkAndDrainsQueuedFrames()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<BlockingConnector>();
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+
+    const auto generation = dispatcher.beginSourceSession();
+    check(generation == 1);
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->entered.load(std::memory_order_acquire); }));
+
+    check(dispatcher.submit(makeFrame(2)) == 1);
+    auto stopping = std::async(std::launch::async, [&]
+    {
+        dispatcher.stop();
+    });
+
+    check(stopping.wait_for(30ms) == std::future_status::timeout);
+    connector->release.store(true, std::memory_order_release);
+    stopping.get();
+
+    {
+        std::lock_guard lock(connector->mutex);
+        check(connector->sequences.size() == 2);
+        check(connector->sequences[0] == 1);
+        check(connector->sequences[1] == 2);
+        check(connector->generations[0] == generation);
+        check(connector->generations[1] == generation);
+    }
+
+    check(connector->shutdownCalled.load(std::memory_order_acquire));
+    check(dispatcher.metrics("blocking").processed == 2);
+    check(dispatcher.status("blocking").state == algorithm_connector::AlgorithmState::Stopped);
+}
+
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -335,6 +375,7 @@ int main()
     testFaultIsolation();
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
+    testStopWaitsForInFlightWorkAndDrainsQueuedFrames();
     testConfigurationValidation();
     return 0;
 }
