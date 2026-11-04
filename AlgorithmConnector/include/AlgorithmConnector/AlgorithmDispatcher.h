@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -37,6 +38,7 @@ struct AlgorithmMetrics final
     std::uint64_t processed = 0;
     std::uint64_t failed = 0;
     std::uint64_t exceptions = 0;
+    std::uint64_t staleDiscarded = 0;
 };
 
 class AlgorithmDispatcher final
@@ -114,7 +116,7 @@ public:
                 worker->thread = std::jthread(
                     [item = worker.get()](std::stop_token token)
                     {
-                        item->run(token);
+                        item->run(token, &processingGate_, &generation_);
                     });
             }
         }
@@ -128,13 +130,33 @@ public:
         return true;
     }
 
+    // Start a new input-source session. The exclusive gate waits for every
+    // already-started process/callback to finish, then invalidates queued work.
+    std::uint64_t beginSourceSession()
+    {
+        return transitionSourceSession();
+    }
+
+    // Invalidate the final source session when its source is stopped.
+    std::uint64_t endSourceSession()
+    {
+        return transitionSourceSession();
+    }
+
+    std::uint64_t currentGeneration() const noexcept
+    {
+        return generation_.load(std::memory_order_acquire);
+    }
+
     // Fan-out is non-blocking with respect to connector processing. Each
-    // worker owns its own bounded queue and scheduling clock.
+    // worker owns its own bounded queue and scheduling clock. The shared gate
+    // makes generation stamping atomic with respect to source transitions.
     std::size_t submit(std::shared_ptr<const adaptor::NormalizedFrame> frame)
     {
         if (!frame || !frame->isValid())
             return 0;
 
+        std::shared_lock generationLock(processingGate_);
         std::lock_guard lock(mutex_);
         if (!started_)
             return 0;
@@ -174,6 +196,7 @@ public:
             AlgorithmInput input;
             input.frame = frame;
             input.deliveredAt = now;
+            input.generation = generation_.load(std::memory_order_acquire);
 
             switch (worker->queue.push(std::move(input), worker->config.queuePolicy))
             {
@@ -258,6 +281,19 @@ public:
     }
 
 private:
+    std::uint64_t transitionSourceSession()
+    {
+        std::unique_lock generationLock(processingGate_);
+        const std::uint64_t next = generation_.fetch_add(1, std::memory_order_acq_rel) + 1;
+
+        // Lock order is processing gate -> dispatcher registry -> queue.
+        // The worker never holds a queue lock while acquiring the gate.
+        std::lock_guard lock(mutex_);
+        for (auto& [id, worker] : workers_)
+            worker->staleDiscarded.fetch_add(worker->queue.clear(), std::memory_order_relaxed);
+        return next;
+    }
+
     struct Worker final
     {
         Worker(std::shared_ptr<IAlgorithmConnector> value,
@@ -292,12 +328,17 @@ private:
                 rejected.load(std::memory_order_relaxed),
                 processed.load(std::memory_order_relaxed),
                 failed.load(std::memory_order_relaxed),
-                exceptions.load(std::memory_order_relaxed)
+                exceptions.load(std::memory_order_relaxed),
+                staleDiscarded.load(std::memory_order_relaxed)
             };
         }
 
-        void run(std::stop_token token) noexcept
+        void run(std::stop_token token,
+                 std::shared_mutex* gate,
+                 const std::atomic<std::uint64_t>* activeGeneration) noexcept
         {
+            processingGate = gate;
+            generation = activeGeneration;
             setStatus(AlgorithmState::Running, "Running");
             AlgorithmInput input;
 
@@ -306,9 +347,21 @@ private:
                 if (token.stop_requested())
                     break;
 
+                // A worker may have popped an item just before a transition.
+                // Acquire the shared gate before validating and hold it through
+                // synchronous processing and result delivery. A transition that
+                // wins the gate first makes this item stale and it is discarded.
+                std::shared_lock generationLock(*processingGate);
+                if (input.generation != generation->load(std::memory_order_acquire))
+                {
+                    staleDiscarded.fetch_add(1, std::memory_order_relaxed);
+                    continue;
+                }
+
                 try
                 {
                     AlgorithmResult result = connector->process(input);
+                    result.generation = input.generation;
                     if (result.succeeded)
                         processed.fetch_add(1, std::memory_order_relaxed);
                     else
@@ -339,6 +392,9 @@ private:
             }
         }
 
+        std::shared_mutex* processingGate = nullptr;
+        const std::atomic<std::uint64_t>* generation = nullptr;
+
         std::shared_ptr<IAlgorithmConnector> connector;
         AlgorithmWorkerConfig config;
         BoundedFrameQueue queue;
@@ -357,9 +413,12 @@ private:
         std::atomic<std::uint64_t> processed{0};
         std::atomic<std::uint64_t> failed{0};
         std::atomic<std::uint64_t> exceptions{0};
+        std::atomic<std::uint64_t> staleDiscarded{0};
     };
 
     mutable std::mutex mutex_;
+    mutable std::shared_mutex processingGate_;
+    std::atomic<std::uint64_t> generation_{0};
     std::unordered_map<std::string, std::unique_ptr<Worker>> workers_;
     ResultHandler resultHandler_;
     bool started_ = false;
