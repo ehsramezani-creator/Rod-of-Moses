@@ -116,9 +116,10 @@ public:
             {
                 worker->thread = std::jthread(
                     [item = worker.get(), gate = &processingGate_,
-                     activeGeneration = &generation_](std::stop_token token)
+                     activeGeneration = &generation_,
+                     transitionPending = &transitionPending_](std::stop_token token)
                     {
-                        item->run(token, gate, activeGeneration);
+                        item->run(token, gate, activeGeneration, transitionPending);
                     });
             }
         }
@@ -285,18 +286,37 @@ public:
 private:
     std::uint64_t transitionSourceSession()
     {
+        // Serialize transitions and announce intent before waiting for the
+        // exclusive gate. Workers that have not started processing must yield
+        // while a transition is pending, avoiding shared_mutex writer starvation.
+        std::lock_guard transitionLock(transitionMutex_);
+        transitionPending_.store(true, std::memory_order_release);
+
         std::unique_lock generationLock(processingGate_);
         const std::uint64_t current = generation_.load(std::memory_order_relaxed);
         if (current == std::numeric_limits<std::uint64_t>::max())
+        {
+            generationLock.unlock();
+            transitionPending_.store(false, std::memory_order_release);
+            transitionPending_.notify_all();
             throw std::overflow_error("Source generation counter exhausted");
+        }
+
         const std::uint64_t next = current + 1;
         generation_.store(next, std::memory_order_release);
 
         // Lock order is processing gate -> dispatcher registry -> queue.
         // The worker never holds a queue lock while acquiring the gate.
-        std::lock_guard lock(mutex_);
-        for (auto& [id, worker] : workers_)
-            worker->staleDiscarded.fetch_add(worker->queue.clear(), std::memory_order_relaxed);
+        {
+            std::lock_guard lock(mutex_);
+            for (auto& [id, worker] : workers_)
+                worker->staleDiscarded.fetch_add(
+                    worker->queue.clear(), std::memory_order_relaxed);
+        }
+
+        generationLock.unlock();
+        transitionPending_.store(false, std::memory_order_release);
+        transitionPending_.notify_all();
         return next;
     }
 
@@ -341,7 +361,8 @@ private:
 
         void run(std::stop_token token,
                  std::shared_mutex* gate,
-                 const std::atomic<std::uint64_t>* activeGeneration) noexcept
+                 const std::atomic<std::uint64_t>* activeGeneration,
+                 const std::atomic<bool>* transitionPending) noexcept
         {
             processingGate = gate;
             generation = activeGeneration;
@@ -357,7 +378,19 @@ private:
                 // Acquire the shared gate before validating and hold it through
                 // synchronous processing and result delivery. A transition that
                 // wins the gate first makes this item stale and it is discarded.
-                std::shared_lock generationLock(*processingGate);
+                std::shared_lock generationLock(*processingGate, std::defer_lock);
+                for (;;)
+                {
+                    while (transitionPending->load(std::memory_order_acquire))
+                        transitionPending->wait(true, std::memory_order_acquire);
+
+                    generationLock.lock();
+                    if (!transitionPending->load(std::memory_order_acquire))
+                        break;
+
+                    generationLock.unlock();
+                }
+
                 if (input.generation != generation->load(std::memory_order_acquire))
                 {
                     staleDiscarded.fetch_add(1, std::memory_order_relaxed);
@@ -424,6 +457,8 @@ private:
 
     mutable std::mutex mutex_;
     mutable std::shared_mutex processingGate_;
+    std::mutex transitionMutex_;
+    std::atomic<bool> transitionPending_{false};
     std::atomic<std::uint64_t> generation_{0};
     std::unordered_map<std::string, std::unique_ptr<Worker>> workers_;
     ResultHandler resultHandler_;
