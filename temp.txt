@@ -63,24 +63,23 @@ integration yet.
 The 13 registered targets passed in each configuration (26 successful test
 executions across Debug and Release; 13 distinct targets).
 
-## Deferred work — Priority 4 architecture decisions
+## Priority 4 — Architecture decisions [COMPLETED]
 
-- [ ] Review FrameManager 1280x720 FitWithPadding behavior versus
-  FrameNormalizer profile-based normalization. Do not modify FrameManager
-  without a separate decision.
-- [ ] Resolve HSV8 support consistency between ProcessingProfile and
-  AlgorithmInputSpec.
-- [ ] Decide whether full SourceDescriptor should propagate through
-  NormalizedFrame/AlgorithmInput.
-- [ ] Clarify FixedInterval behavior when targetFps=0.
-- [ ] Decide whether AlgorithmDispatcher must support restart after stop.
+- [x] Separate natural input dimensions from spatial normalization; FrameManager
+  must not impose algorithm-specific dimensions before FrameNormalizer.
+- [x] Resolve HSV8 support consistency; HSV8 is accepted by default.
+- [x] Propagate SourceDescriptor through NormalizedFrame and AlgorithmInput.
+- [x] Define FixedInterval with targetFps=0 as unlimited rate.
+- [x] Support AlgorithmDispatcher restart after stop().
 
-## Later priorities
+Debug and Release builds/tests for TemporalController and AlgorithmDispatcher
+passed. Priority 4 was completed on 2026-11-04; changes were local and not
+committed or pushed at that checkpoint.
 
-- [ ] Priority 5: diagnostics, queue/latency metrics, and performance measurements.
-- [ ] Priority 6: clean-machine deployment validation.
-- [ ] Select and integrate a real computer-vision algorithm only after its
-  input contract, license, dependencies, and Windows compatibility are reviewed.
+## Remaining work
+
+- [ ] Select a real computer-vision algorithm and review its input contract,
+  license, dependencies, and Windows compatibility before integration.
 
 ## Git and safety notes
 
