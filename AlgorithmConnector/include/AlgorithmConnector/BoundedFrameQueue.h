@@ -98,6 +98,19 @@ public:
         return popLocked(output);
     }
 
+    // Discard pending items without changing the queue's open/closed state.
+    // A source transition uses this to remove frames from the previous session.
+    std::size_t clear() noexcept
+    {
+        std::lock_guard lock(mutex_);
+        const std::size_t discarded = size_;
+        for (auto& slot : slots_)
+            slot = AlgorithmInput{};
+        head_ = 0;
+        size_ = 0;
+        return discarded;
+    }
+
     void close() noexcept
     {
         {
