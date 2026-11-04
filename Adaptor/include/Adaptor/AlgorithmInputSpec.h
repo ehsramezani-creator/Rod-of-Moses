@@ -64,7 +64,8 @@ private:
         PixelFormat::BGR8,
         PixelFormat::RGB8,
         PixelFormat::GRAY8,
-        PixelFormat::BGRA8
+        PixelFormat::BGRA8,
+        PixelFormat::HSV8
     };
 
     std::vector<ColorSpace> acceptedColorSpaces_{
