@@ -1,6 +1,9 @@
-﻿#include "RecordedFrameSource.h"
+#include "RecordedFrameSource.h"
 
 #include <iostream>
+#include <chrono>
+#include <filesystem>
+#include <opencv2/videoio.hpp>
 #include <string>
 
 namespace
@@ -85,6 +88,57 @@ void testCloseWhileClosed()
           "Closing an already closed source is safe");
 }
 
+
+void testOpenReadCloseAndReopenSameFile()
+{
+    const auto uniqueSuffix = std::to_string(
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto videoPath = std::filesystem::temp_directory_path() /
+        ("RodOfMoses_RecordedLifecycle_" + uniqueSuffix + ".avi");
+
+    {
+        cv::VideoWriter writer(
+            videoPath.string(),
+            cv::VideoWriter::fourcc('M', 'J', 'P', 'G'),
+            10.0,
+            cv::Size(16, 12));
+
+        check(writer.isOpened(),
+              "Temporary lifecycle video can be created");
+        if (!writer.isOpened())
+            return;
+
+        for (int index = 0; index < 3; ++index)
+        {
+            cv::Mat image(12, 16, CV_8UC3,
+                          cv::Scalar(index * 40, 80, 120));
+            writer.write(image);
+        }
+        writer.release();
+    }
+
+    recorded::RecordedFrameSource source(videoPath.string());
+    framecore::RawFrame frame;
+
+    check(source.open(), "Valid recorded file opens");
+    check(source.isOpened(), "Source reports opened after first open");
+    check(source.read(frame) && !frame.image.empty(),
+          "A frame can be read after first open");
+
+    source.close();
+    check(!source.isOpened(), "Source closes after first playback");
+
+    check(source.open(), "Same recorded file reopens after close");
+    check(source.isOpened(), "Source reports opened after reopening");
+    check(source.read(frame) && !frame.image.empty(),
+          "A frame can be read after reopening");
+
+    source.close();
+    std::error_code removeError;
+    std::filesystem::remove(videoPath, removeError);
+    check(!removeError, "Temporary lifecycle video is removed");
+}
+
 } // namespace
 
 int main()
@@ -94,6 +148,7 @@ int main()
     testEmptyPath();
     testInvalidPath();
     testCloseWhileClosed();
+    testOpenReadCloseAndReopenSameFile();
 
     if (failures != 0)
     {
