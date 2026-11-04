@@ -26,3 +26,23 @@ Goal: Reduce repeated Git synchronization and manual coordination with the Windo
 - Preserve local changes and stashes; never assume the local checkout is synchronized.
 - Prefer GitHub-based inspection and changes; use the Windows PC for hardware-dependent validation.
 - Do not integrate an external CV algorithm as part of this task.
+
+## GitHub Free plan — workflow and repository safeguards
+Date: 2026-11-04
+Account plan: GitHub Free
+Repository visibility: Private
+
+### Proposed tasks
+- [ ] Use GitHub Actions on the Free plan to implement Windows CI for InputSourceApp and CTest Debug/Release; check the current included usage limits and monitor consumption before expanding the workflow.
+- [ ] Add or review Dependabot configuration for dependency update checks and security alerts available to this private repository under the current plan.
+- [ ] Adopt a Pull Request workflow for changes targeting master, even though private-repository branch protection/rulesets are not enforced on this plan.
+- [ ] Establish a documented manual safeguard for master: do day-to-day work on feature branches; inspect the diff and CI result before merging a PR; avoid direct commits, force pushes, and branch deletion; retain recoverable local backups.
+- [ ] Review which security features (Dependabot alerts/updates, secret scanning, code scanning) are actually available for this private repository on GitHub Free before enabling or relying on them.
+- [ ] Revisit branch protection/rulesets only if repository visibility or account plan changes; do not make either change just to obtain protection.
+
+### Constraints and rationale
+- Do not upgrade the GitHub plan or make the repository public for this work.
+- GitHub Actions CI and PR-based collaboration can still be used, subject to Free-plan usage limits.
+- A PR workflow is a team/process safeguard, not an enforced branch rule: without supported branch protection, GitHub may still permit direct updates to master.
+- Keep required status checks and mandatory PR enforcement out of the plan until the repository's plan supports enforcement.
+
