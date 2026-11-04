@@ -46,6 +46,35 @@ int main()
     check(!camera.read(frame), "Reading after release fails");
     check(frame.empty(), "Frame is empty after reading following release");
 
+    const auto zeroLimitCameras = WebcamCapture::discover(0);
+    check(zeroLimitCameras.empty(),
+          "Camera discovery with a zero limit returns an empty list");
+
+    const auto negativeLimitCameras = WebcamCapture::discover(-1);
+    check(negativeLimitCameras.empty(),
+          "Camera discovery with a negative limit returns an empty list");
+
+    // Discovery is a refresh operation: repeated calls must remain safe.
+    // A machine without cameras may legitimately return an empty list.
+    const auto firstDiscovery = WebcamCapture::discover(10);
+    const auto refreshedDiscovery = WebcamCapture::discover(10);
+    check(firstDiscovery.size() <= 10 && refreshedDiscovery.size() <= 10,
+          "Repeated camera discovery respects the requested device limit");
+
+#ifdef _WIN32
+    bool discoveredDevicesHaveStableIdentity = true;
+    for (const auto& device : refreshedDiscovery)
+    {
+        if (device.symbolicLink.empty() || device.displayName.empty())
+        {
+            discoveredDevicesHaveStableIdentity = false;
+            break;
+        }
+    }
+    check(discoveredDevicesHaveStableIdentity,
+          "Discovered Windows cameras expose a name and stable symbolic link");
+#endif
+
     WebcamCapture::CameraInfo cameraInfo;
     cameraInfo.index = 3;
     cameraInfo.backendName = "TestBackend";
