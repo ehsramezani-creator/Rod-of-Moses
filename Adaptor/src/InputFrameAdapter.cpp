@@ -109,6 +109,7 @@ bool InputFrameAdapter::submitFrame(
     // Commit the frame and its metadata together after preparation succeeds.
     latestFrame_ = std::move(ownedFrame);
     latestInfo_ = std::move(info);
+    latestSourceDescriptor_ = sourceDescriptor;
     previousCaptureTime_ = frame.capturedAt;
 
     return true;
@@ -129,10 +130,16 @@ const InputFrameInfo& InputFrameAdapter::latestInfo() const noexcept
     return latestInfo_;
 }
 
+const framecore::SourceDescriptor& InputFrameAdapter::latestSourceDescriptor() const noexcept
+{
+    return latestSourceDescriptor_;
+}
+
 void InputFrameAdapter::clear() noexcept
 {
     latestFrame_ = framecore::StandardFrame{};
     latestInfo_ = InputFrameInfo{};
+    latestSourceDescriptor_ = framecore::SourceDescriptor{};
     previousCaptureTime_ = std::chrono::steady_clock::time_point{};
 }
 
