@@ -1,0 +1,28 @@
+# GitHub workflow improvements — investigation checklist
+Date: 2026-11-04
+Branch: feature/source-descriptor-adaptor
+
+Goal: Reduce repeated Git synchronization and manual coordination with the Windows PC. Use GitHub as the main source for code review and automated validation.
+
+## Proposed tasks
+- [ ] Windows GitHub Actions CI: configure and build InputSourceApp; run CTest in Debug and Release; validate Qt, OpenCV, MSVC, and vcpkg setup.
+- [ ] Keep hardware-dependent checks (GUI, webcam, DirectCapture) as documented manual tests.
+- [ ] Inspect CMake structure and introduce CMakePresets.json if appropriate, with consistent configure/build/test presets.
+- [ ] Inspect dependency management; evaluate vcpkg.json manifest and version/baseline pinning for required Qt6 and OpenCV components.
+- [ ] Review branch and Pull Request workflow; consider PR-based integration and required CI checks. Do not change repository protection settings without approval.
+- [ ] Document standard configure, build, test, and deploy commands, separating CI checks from hardware-dependent local checks.
+
+## Suggested order
+1. Inspect repository structure, CMake files, vcpkg configuration, and GitHub branch setup.
+2. Design and implement Windows CI.
+3. Validate CI, then standardize CMake presets and dependency management.
+4. Review PR safeguards and apply repository-setting changes only with explicit approval.
+5. Update concise workflow documentation.
+
+## Constraints
+- Inspect contracts, call sites, build configuration, and tests before changes.
+- Preserve modular architecture and Direct, Recorded, and Webcam sources.
+- Do not merge, rebase, reset, clean, force-push, or change branch protection without explicit approval.
+- Preserve local changes and stashes; never assume the local checkout is synchronized.
+- Prefer GitHub-based inspection and changes; use the Windows PC for hardware-dependent validation.
+- Do not integrate an external CV algorithm as part of this task.
