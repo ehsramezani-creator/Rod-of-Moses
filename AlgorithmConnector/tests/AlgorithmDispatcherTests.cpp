@@ -269,6 +269,53 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
     dispatcher.stop();
 }
 
+void testEndSessionDrainsQueuedFramesAndAllowsNextSession()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<BlockingConnector>();
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+
+    const auto firstGeneration = dispatcher.beginSourceSession();
+    check(firstGeneration == 1);
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->entered.load(std::memory_order_acquire); }));
+
+    check(dispatcher.submit(makeFrame(2)) == 1);
+    auto ending = std::async(std::launch::async, [&]
+    {
+        return dispatcher.endSourceSession();
+    });
+
+    check(ending.wait_for(30ms) == std::future_status::timeout);
+    connector->release.store(true, std::memory_order_release);
+    const auto endedGeneration = ending.get();
+    check(endedGeneration == 2);
+
+    // A subsequent source starts a distinct generation after the end transition.
+    const auto nextGeneration = dispatcher.beginSourceSession();
+    check(nextGeneration == 3);
+    check(dispatcher.submit(makeFrame(3)) == 1);
+
+    check(waitFor([&]
+    {
+        std::lock_guard lock(connector->mutex);
+        return connector->sequences.size() == 2;
+    }));
+
+    {
+        std::lock_guard lock(connector->mutex);
+        check(connector->sequences.size() == 2);
+        check(connector->sequences[0] == 1);
+        check(connector->sequences[1] == 3);
+        check(connector->generations[0] == firstGeneration);
+        check(connector->generations[1] == nextGeneration);
+    }
+
+    check(dispatcher.metrics("blocking").staleDiscarded == 1);
+    dispatcher.stop();
+}
+
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -287,6 +334,7 @@ int main()
     testFanOutAndIndependentWorkers();
     testFaultIsolation();
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
+    testEndSessionDrainsQueuedFramesAndAllowsNextSession();
     testConfigurationValidation();
     return 0;
 }
