@@ -142,6 +142,20 @@ void testZeroTargetFpsDisablesRateLimit()
     expect(output.sequence == 2, "latest pending frame is delivered");
 }
 
+void testFixedIntervalZeroTargetFpsDisablesSchedule()
+{
+    const auto start = TimePoint{} + 42s;
+    adaptor::TemporalController controller(
+        makeProfile(adaptor::FrameSelectionPolicy::FixedInterval, 0.0));
+
+    expect(controller.submit(makeFrame(1, start)), "first fixed-interval frame accepted");
+    expect(controller.submit(makeFrame(2, start + 1ms)), "second fixed-interval frame accepted");
+
+    adaptor::NormalizedFrame output;
+    expect(controller.tryGetNext(output, start + 1ms),
+           "zero target FPS disables fixed-interval waiting");
+    expect(output.sequence == 2, "latest pending frame is delivered without a schedule delay");
+}
 void testFutureDatedFrameIsNotDeliveredEarly()
 {
     const auto start = TimePoint{} + 45s;
@@ -217,6 +231,7 @@ int main()
     testLatestReplacesPendingAndLimitsDeliveryRate();
     testFixedIntervalUsesScheduleAndSkipsMissedSlots();
     testZeroTargetFpsDisablesRateLimit();
+    testFixedIntervalZeroTargetFpsDisablesSchedule();
     testFutureDatedFrameIsNotDeliveredEarly();
     testInvalidAndOutOfOrderFramesAreRejected();
     testSourceChangeStartsNewStream();

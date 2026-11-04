@@ -120,6 +120,17 @@ public:
         notEmpty_.notify_all();
     }
 
+    // Reopen the queue for a new dispatcher run, discarding stale pending work.
+    void reopen() noexcept
+    {
+        std::lock_guard lock(mutex_);
+        for (auto& slot : slots_)
+            slot = AlgorithmInput{};
+        head_ = 0;
+        size_ = 0;
+        closed_ = false;
+    }
+
     std::size_t size() const noexcept
     {
         std::lock_guard lock(mutex_);

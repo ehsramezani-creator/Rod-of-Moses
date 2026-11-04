@@ -14,11 +14,9 @@ using namespace framecore;
 namespace
 {
 
-void testBgrFrameKeepsConfiguredSize()
+void testBgrFramePreservesNativeSize()
 {
-    FrameManager::Config config;
-    config.targetSize = cv::Size(320, 180);
-    FrameManager manager(config);
+    FrameManager manager;
 
     RawFrame input;
     input.image = cv::Mat(100, 200, CV_8UC3, cv::Scalar(10, 20, 30));
@@ -26,8 +24,8 @@ void testBgrFrameKeepsConfiguredSize()
     const auto output = manager.process(input, "test", 7);
 
     assert(output.isValid());
-    assert(output.image.cols == 320);
-    assert(output.image.rows == 180);
+    assert(output.image.cols == 200);
+    assert(output.image.rows == 100);
     assert(output.image.type() == CV_8UC3);
     assert(output.sequence == 7);
     assert(output.sourceName == "test");
@@ -35,9 +33,7 @@ void testBgrFrameKeepsConfiguredSize()
 
 void testFrameManagerOwnsIndependentImageData()
 {
-    FrameManager::Config config;
-    config.targetSize = cv::Size(80, 60);
-    FrameManager manager(config);
+    FrameManager manager;
 
     RawFrame input;
     input.image = cv::Mat(60, 80, CV_8UC3, cv::Scalar(10, 20, 30));
@@ -54,9 +50,7 @@ void testFrameManagerOwnsIndependentImageData()
 
 void testGrayFrameConvertsToBgr()
 {
-    FrameManager::Config config;
-    config.targetSize = cv::Size(80, 60);
-    FrameManager manager(config);
+    FrameManager manager;
 
     RawFrame input;
     input.image = cv::Mat(60, 80, CV_8UC1, cv::Scalar(127));
@@ -64,6 +58,8 @@ void testGrayFrameConvertsToBgr()
     const auto output = manager.process(input, "gray-test", 1);
 
     assert(output.image.type() == CV_8UC3);
+    assert(output.image.cols == 80);
+    assert(output.image.rows == 60);
     const cv::Vec3b pixel = output.image.at<cv::Vec3b>(30, 40);
     assert(pixel[0] == 127 && pixel[1] == 127 && pixel[2] == 127);
 }
@@ -145,7 +141,7 @@ void testEmptyInputIsRejected()
 
 int main()
 {
-    testBgrFrameKeepsConfiguredSize();
+    testBgrFramePreservesNativeSize();
     testFrameManagerOwnsIndependentImageData();
     testGrayFrameConvertsToBgr();
     testPipelineDropsOldestFrameWhenFull();

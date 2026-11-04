@@ -99,6 +99,9 @@ public:
         {
             for (auto& [id, worker] : workers_)
             {
+                worker->queue.reopen();
+                worker->faulted.store(false, std::memory_order_relaxed);
+                worker->nextEligible = {};
                 if (!worker->connector->initialize())
                 {
                     worker->setStatus(AlgorithmState::Faulted,

@@ -1,4 +1,4 @@
-#include "RecordedFrameSource.h"
+﻿#include "RecordedFrameSource.h"
 
 #include <iostream>
 #include <chrono>
@@ -99,9 +99,10 @@ void testOpenReadCloseAndReopenSameFile()
     {
         cv::VideoWriter writer(
             videoPath.string(),
+            cv::CAP_OPENCV_MJPEG,
             cv::VideoWriter::fourcc('M', 'J', 'P', 'G'),
             10.0,
-            cv::Size(16, 12));
+            cv::Size(64, 48));
 
         check(writer.isOpened(),
               "Temporary lifecycle video can be created");
@@ -110,7 +111,7 @@ void testOpenReadCloseAndReopenSameFile()
 
         for (int index = 0; index < 3; ++index)
         {
-            cv::Mat image(12, 16, CV_8UC3,
+            cv::Mat image(48, 64, CV_8UC3,
                           cv::Scalar(index * 40, 80, 120));
             writer.write(image);
         }
@@ -160,3 +161,6 @@ int main()
     std::cout << "\nAll RecordedFrameSource tests passed.\n";
     return 0;
 }
+
+
+

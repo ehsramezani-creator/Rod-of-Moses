@@ -356,6 +356,27 @@ void testStopWaitsForInFlightWorkAndDrainsQueuedFrames()
     check(dispatcher.status("blocking").state == algorithm_connector::AlgorithmState::Stopped);
 }
 
+void testDispatcherCanRestartAfterStop()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<CountingConnector>("restart");
+
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->processed.load() == 1; }));
+
+    dispatcher.stop();
+    check(dispatcher.status("restart").state ==
+          algorithm_connector::AlgorithmState::Stopped);
+
+    check(dispatcher.start());
+    check(dispatcher.submit(makeFrame(2)) == 1);
+    check(waitFor([&] { return connector->processed.load() == 2; }));
+
+    dispatcher.stop();
+    check(dispatcher.metrics("restart").processed == 2);
+}
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -377,5 +398,6 @@ int main()
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
     testStopWaitsForInFlightWorkAndDrainsQueuedFrames();
     testConfigurationValidation();
+    testDispatcherCanRestartAfterStop();
     return 0;
 }
