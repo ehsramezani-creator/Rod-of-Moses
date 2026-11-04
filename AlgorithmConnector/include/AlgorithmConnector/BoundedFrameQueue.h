@@ -72,7 +72,7 @@ public:
         slots_[tail] = std::move(input);
         ++size_;
         if (size_ > highWaterMark_)
-        highWaterMark_ = size_;
+            highWaterMark_ = size_;
         notEmpty_.notify_one();
         return QueuePushResult::Enqueued;
     }
@@ -140,13 +140,9 @@ public:
     }
 
     std::size_t highWaterMark() const noexcept
-
     {
-
         std::lock_guard lock(mutex_);
-
         return highWaterMark_;
-
     }
 
 

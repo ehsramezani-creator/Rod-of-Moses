@@ -1,4 +1,4 @@
-﻿#include "RecordedFrameSource.h"
+#include "RecordedFrameSource.h"
 
 #include <iostream>
 #include <chrono>
@@ -161,6 +161,3 @@ int main()
     std::cout << "\nAll RecordedFrameSource tests passed.\n";
     return 0;
 }
-
-
-
