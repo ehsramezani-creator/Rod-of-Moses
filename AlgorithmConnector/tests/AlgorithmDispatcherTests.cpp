@@ -246,6 +246,14 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
 
     {
         std::lock_guard lock(connector->mutex);
+        std::cerr << "Observed connector sequences:";
+        for (const auto sequence : connector->sequences)
+            std::cerr << ' ' << sequence;
+        std::cerr << "\\nObserved connector generations:";
+        for (const auto generation : connector->generations)
+            std::cerr << ' ' << generation;
+        std::cerr << "\\nExpected generations: " << firstGeneration
+                  << ' ' << secondGeneration << '\\n';
         check(connector->sequences.size() == 2);
         check(connector->sequences[0] == 1);
         check(connector->sequences[1] == 3);
