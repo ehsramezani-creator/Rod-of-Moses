@@ -2,6 +2,10 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <future>
+#include <mutex>
+#include <vector>
 #include <cstdlib>
 #include <memory>
 #include <thread>
@@ -81,6 +85,58 @@ private:
     bool shouldThrow_ = false;
 };
 
+class BlockingConnector final : public algorithm_connector::IAlgorithmConnector
+{
+public:
+    BlockingConnector()
+    {
+        descriptor_.id = "blocking";
+        descriptor_.displayName = descriptor_.id;
+    }
+
+    const algorithm_connector::AlgorithmDescriptor& descriptor() const noexcept override
+    {
+        return descriptor_;
+    }
+
+    bool initialize() override { return true; }
+
+    algorithm_connector::AlgorithmResult process(
+        const algorithm_connector::AlgorithmInput& input) override
+    {
+        if (input.frame->sequence == 1)
+        {
+            entered.store(true, std::memory_order_release);
+            while (!release.load(std::memory_order_acquire))
+                std::this_thread::sleep_for(1ms);
+        }
+
+        {
+            std::lock_guard lock(mutex);
+            sequences.push_back(input.frame->sequence);
+            generations.push_back(input.generation);
+        }
+
+        algorithm_connector::AlgorithmResult result;
+        result.algorithmId = descriptor_.id;
+        result.inputSequence = input.frame->sequence;
+        result.succeeded = true;
+        return result;
+    }
+
+    void shutdown() noexcept override {}
+    algorithm_connector::AlgorithmStatus status() const noexcept override { return {}; }
+
+    std::atomic<bool> entered{false};
+    std::atomic<bool> release{false};
+    std::mutex mutex;
+    std::vector<std::uint64_t> sequences;
+    std::vector<std::uint64_t> generations;
+
+private:
+    algorithm_connector::AlgorithmDescriptor descriptor_;
+};
+
 bool waitFor(const std::function<bool()>& predicate)
 {
     const auto deadline = std::chrono::steady_clock::now() + 2s;
@@ -140,6 +196,48 @@ void testFaultIsolation()
     dispatcher.stop();
 }
 
+void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<BlockingConnector>();
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+
+    const auto firstGeneration = dispatcher.beginSourceSession();
+    check(firstGeneration == 1);
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->entered.load(std::memory_order_acquire); }));
+
+    check(dispatcher.submit(makeFrame(2)) == 1);
+    auto transition = std::async(std::launch::async, [&]
+    {
+        return dispatcher.beginSourceSession();
+    });
+
+    check(transition.wait_for(30ms) == std::future_status::timeout);
+    connector->release.store(true, std::memory_order_release);
+    const auto secondGeneration = transition.get();
+    check(secondGeneration == 2);
+
+    check(dispatcher.submit(makeFrame(3)) == 1);
+    check(waitFor([&]
+    {
+        std::lock_guard lock(connector->mutex);
+        return connector->sequences.size() == 2;
+    }));
+
+    {
+        std::lock_guard lock(connector->mutex);
+        check(connector->sequences.size() == 2);
+        check(connector->sequences[0] == 1);
+        check(connector->sequences[1] == 3);
+        check(connector->generations[0] == firstGeneration);
+        check(connector->generations[1] == secondGeneration);
+    }
+
+    dispatcher.stop();
+}
+
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -157,6 +255,7 @@ int main()
 {
     testFanOutAndIndependentWorkers();
     testFaultIsolation();
+    testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testConfigurationValidation();
     return 0;
 }
