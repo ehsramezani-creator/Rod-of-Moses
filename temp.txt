@@ -102,3 +102,18 @@ executions across Debug and Release; 13 distinct targets).
 Priority 1–3 validation is complete. Verify Git state and preserve the local
 Recorded test modification before choosing a deferred Priority 4 task. Do not
 start real algorithm integration without explicit authorization.
+
+## Priority 5 — Diagnostics and performance metrics [COMPLETED]
+
+- [x] Queue high-water mark, current depth, and capacity metrics.
+- [x] Queue wait latency: total and maximum nanoseconds.
+- [x] Processing duration: total and maximum nanoseconds, excluding callbacks.
+- [x] Processing attempts counter.
+- [x] Dedicated dispatcher metrics regression assertions.
+- [x] Metrics test in Release: passed.
+- [x] Metrics test in Debug: passed.
+- [x] Full Release CTest suite: 13/13 passed.
+- [x] Full Debug CTest suite: 13/13 passed.
+
+Priority 5 completed on 2026-11-04.
+Priority 6 is next: clean-machine deployment validation.
