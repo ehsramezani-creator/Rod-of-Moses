@@ -117,3 +117,13 @@ start real algorithm integration without explicit authorization.
 
 Priority 5 completed on 2026-11-04.
 Priority 6 is next: clean-machine deployment validation.
+
+## Priority 6 — Clean-machine deployment validation [COMPLETED]
+
+- [x] Copied the standalone Release package to a temporary directory outside the repository.
+- [x] Launched InputSourceApp.exe from that external directory.
+- [x] User manually confirmed all application functions worked correctly.
+- [x] Direct, Recorded, and Webcam workflows validated in the standalone copy.
+
+Clean-directory deployment validation completed on 2026-11-04.
+Remaining: evaluate and select a real computer-vision algorithm; review its input contract, license, dependencies, and Windows compatibility before integration.
