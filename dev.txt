@@ -1,0 +1,67 @@
+ROD OF MOSES — DEVELOPMENT WORKFLOW
+===================================
+
+1. BRANCH RESPONSIBILITIES
+
+hardstone
+- The trusted, stable project branch.
+- Contains only changes that have passed the required build, automated tests, and applicable manual validation.
+- At the beginning of each development session, use this branch as the verified project baseline and review its project state and architecture.
+- Do not perform experimental or unfinished development directly on this branch.
+
+develop
+- The active development branch.
+- All implementation, refactoring, experiments, and session tasks are performed here.
+- Before a new session begins, synchronize it with the latest verified hardstone state, while preserving any unfinished work.
+
+2. DEVELOPMENT SESSION WORKFLOW
+
+1. Review the latest verified project state from hardstone.
+2. Confirm develop is based on the latest hardstone state.
+3. Define the session objectives and ordered task list in temp.txt.
+4. Perform the listed work on develop.
+5. Build the affected targets and run the relevant automated tests.
+6. Perform manual validation when required by the change.
+7. If any check fails, continue fixing and validating on develop; do not promote the unverified changes.
+8. Once all session tasks and required checks pass, record completed work, decisions, validation results, and remaining tasks in rmf.txt.
+9. Integrate the verified develop changes into hardstone.
+10. Synchronize develop with the updated hardstone baseline before the next development cycle.
+
+3. PROJECT DOCUMENTATION
+
+dev.txt
+- Permanent description of this workflow and branch responsibilities.
+- Must remain tracked in Git.
+
+temp.txt
+- Working checklist for the current development session.
+- List tasks before implementation and update their status as work progresses.
+- After the session is completed, transfer lasting results and relevant remaining work to rmf.txt, then clear the temporary task list.
+- Must remain tracked in Git.
+
+rmf.txt
+- Permanent project handoff and status record.
+- Maintain architecture, important decisions, completed work, validation results, and remaining tasks.
+- Must remain tracked in Git.
+
+4. GIT SAFETY AND INTEGRATION RULES
+
+- Never delete rmf.txt, temp.txt, or dev.txt from Git.
+- Never delete existing branches or worktrees without explicit permission.
+- Preserve stashes; never apply or drop them without explicit permission.
+- Do not run pull, merge, rebase, reset, clean, or push without explicit permission.
+- The normal promotion direction is develop -> hardstone.
+- Only verified changes may be promoted to hardstone.
+- Inspect repository status and relevant branch history before branch operations.
+- Preserve unrelated work and avoid overwriting changes made on either branch.
+
+5. VALIDATION REQUIREMENTS FOR hardstone
+
+Before promotion, confirm:
+- Relevant build succeeds.
+- Relevant automated tests pass.
+- Manual validation succeeds when applicable.
+- No known unresolved regression is introduced.
+- The session's lasting results and outstanding work are documented in rmf.txt.
+
+END OF WORKFLOW
