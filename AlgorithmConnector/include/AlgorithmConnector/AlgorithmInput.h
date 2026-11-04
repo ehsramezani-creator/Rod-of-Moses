@@ -3,6 +3,7 @@
 #include "Adaptor/NormalizedFrame.h"
 
 #include <chrono>
+#include <cstdint>
 #include <memory>
 
 namespace algorithm_connector
@@ -15,6 +16,7 @@ struct AlgorithmInput final
 {
     std::shared_ptr<const adaptor::NormalizedFrame> frame;
     std::chrono::steady_clock::time_point deliveredAt{};
+    std::uint64_t generation = 0;
 
     bool isValid() const noexcept
     {

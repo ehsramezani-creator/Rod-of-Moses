@@ -15,6 +15,7 @@ struct AlgorithmResult final
     bool succeeded = false;
     std::string algorithmId;
     std::uint64_t inputSequence = 0;
+    std::uint64_t generation = 0;
 
     std::chrono::steady_clock::time_point startedAt{};
     std::chrono::steady_clock::time_point completedAt{};
