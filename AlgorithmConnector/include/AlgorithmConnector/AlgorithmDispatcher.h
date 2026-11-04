@@ -114,9 +114,10 @@ public:
             for (auto& [id, worker] : workers_)
             {
                 worker->thread = std::jthread(
-                    [item = worker.get()](std::stop_token token)
+                    [item = worker.get(), gate = &processingGate_,
+                     activeGeneration = &generation_](std::stop_token token)
                     {
-                        item->run(token, &processingGate_, &generation_);
+                        item->run(token, gate, activeGeneration);
                     });
             }
         }
