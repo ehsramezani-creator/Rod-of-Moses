@@ -78,7 +78,8 @@ AdaptorProcessorResult AdaptorProcessor::configure(
             return result;
 
         const auto normalized = FrameNormalizer::normalize(
-            *inputAdapter_.latestFrame(), profile);
+            *inputAdapter_.latestFrame(), profile,
+            inputAdapter_.latestSourceDescriptor());
         if (!normalized.succeeded())
         {
             appendErrors(result.errors, normalized.errors, "Normalization failed: ");
@@ -154,7 +155,8 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
     }
 
     const auto normalized = FrameNormalizer::normalize(
-        *inputAdapter_.latestFrame(), profile_);
+        *inputAdapter_.latestFrame(), profile_,
+        inputAdapter_.latestSourceDescriptor());
     if (!normalized.succeeded())
     {
         temporalController_->reset();
