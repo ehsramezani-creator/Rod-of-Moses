@@ -6,22 +6,19 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# The connector contract consumes Adaptor's NormalizedFrame but does not link
-# to Adaptor itself or to any capture/algorithm implementation.
-find_package(OpenCV REQUIRED COMPONENTS core)
-
+# The connector contract consumes Adaptor's NormalizedFrame and FrameCore's
+# source descriptor contract, without linking to Adaptor or capture backends.
 add_library(AlgorithmConnector INTERFACE)
 
 target_include_directories(AlgorithmConnector
     INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor/include
-        ${OpenCV_INCLUDE_DIRS}
 )
 
 target_link_libraries(AlgorithmConnector
     INTERFACE
-        ${OpenCV_LIBS}
+        FrameCore
 )
 
 target_compile_features(AlgorithmConnector INTERFACE cxx_std_20)
