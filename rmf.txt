@@ -886,3 +886,12 @@ The user authorized the following FrameManager/FrameNormalizer responsibility ch
 - After changes, run focused FrameCore tests first, then Adaptor/FrameNormalizer tests, then full Debug and Release CTest and application builds as appropriate. Report only results actually observed.
 
 This section records the user's working rules and the current authorized implementation direction; it is not a claim that the code change or tests have already been completed.
+
+## 16. Temporary checklist and handoff file update protocol — 2026-11-04
+
+- During an active development session, do not modify either `temp.txt` or `rmf.txt` while any item in the `temp.txt` task list remains unfinished.
+- Complete the entire active `temp.txt` task list first. Keep interim findings in the conversation/session workflow; do not write them into either file mid-session.
+- Only after all items in `temp.txt` are complete, consolidate the session's verified results into `temp.txt` in one update.
+- After that consolidation, transfer the relevant final results and any new permanent development rules into `rmf.txt` in one update.
+- The user may explicitly override this sequence and request an earlier documentation update. In that case, follow the latest explicit instruction, update the requested GitHub file, and then resume the agreed development workflow.
+- These rules govern the repository copies on GitHub as well as any local copies; do not create or edit local copies as an intermediate workaround.
