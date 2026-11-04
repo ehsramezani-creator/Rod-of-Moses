@@ -180,6 +180,19 @@ void testFanOutAndIndependentWorkers()
     check(first->stopped.load() && second->stopped.load());
     check(dispatcher.metrics("first").processed == 1);
     check(dispatcher.metrics("second").processed == 1);
+    const auto firstMetrics = dispatcher.metrics("first");
+    const auto secondMetrics = dispatcher.metrics("second");
+    for (const auto& metrics : { firstMetrics, secondMetrics })
+    {
+        check(metrics.processingAttempts == 1);
+        check(metrics.queueCapacity > 0);
+        check(metrics.queueDepth == 0);
+        check(metrics.queueHighWaterMark >= 1);
+        check(metrics.totalQueueWaitNanoseconds > 0);
+        check(metrics.maxQueueWaitNanoseconds > 0);
+        check(metrics.totalProcessingNanoseconds > 0);
+        check(metrics.maxProcessingNanoseconds > 0);
+    }
     check(dispatcher.status("first").state == algorithm_connector::AlgorithmState::Stopped);
 }
 

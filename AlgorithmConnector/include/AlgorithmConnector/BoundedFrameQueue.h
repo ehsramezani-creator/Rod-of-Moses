@@ -71,6 +71,8 @@ public:
         const std::size_t tail = (head_ + size_) % slots_.size();
         slots_[tail] = std::move(input);
         ++size_;
+        if (size_ > highWaterMark_)
+        highWaterMark_ = size_;
         notEmpty_.notify_one();
         return QueuePushResult::Enqueued;
     }
@@ -137,6 +139,17 @@ public:
         return size_;
     }
 
+    std::size_t highWaterMark() const noexcept
+
+    {
+
+        std::lock_guard lock(mutex_);
+
+        return highWaterMark_;
+
+    }
+
+
     std::size_t capacity() const noexcept
     {
         return slots_.size();
@@ -166,6 +179,7 @@ private:
     std::vector<AlgorithmInput> slots_;
     std::size_t head_ = 0;
     std::size_t size_ = 0;
+    std::size_t highWaterMark_ = 0;
     bool closed_ = false;
 };
 

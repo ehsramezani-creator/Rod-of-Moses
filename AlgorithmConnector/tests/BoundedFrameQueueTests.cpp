@@ -151,6 +151,27 @@ void testClearDiscardsPendingItemsAndQueueRemainsUsable()
     check(!queue.tryPop(output));
 }
 
+
+void testHighWaterMarkTracksPeakDepth()
+{
+    algorithm_connector::BoundedFrameQueue queue(2);
+    check(queue.highWaterMark() == 0);
+
+    check(queue.push(makeInput(80), algorithm_connector::AlgorithmQueuePolicy::FIFO)
+          == algorithm_connector::QueuePushResult::Enqueued);
+    check(queue.push(makeInput(81), algorithm_connector::AlgorithmQueuePolicy::FIFO)
+          == algorithm_connector::QueuePushResult::Enqueued);
+    check(queue.highWaterMark() == 2);
+
+    algorithm_connector::AlgorithmInput output;
+    check(queue.tryPop(output));
+    check(queue.push(makeInput(82), algorithm_connector::AlgorithmQueuePolicy::Latest)
+          == algorithm_connector::QueuePushResult::Enqueued);
+    check(queue.highWaterMark() == 2);
+
+    queue.clear();
+    check(queue.highWaterMark() == 2);
+}
 void testZeroCapacityIsRejected()
 {
     bool threw = false;
@@ -176,6 +197,7 @@ int main()
     testWrapAroundAndCustomCapacity();
     testCloseDrainsPendingItemsAndRejectsNewInput();
     testClearDiscardsPendingItemsAndQueueRemainsUsable();
+    testHighWaterMarkTracksPeakDepth();
     testZeroCapacityIsRejected();
     return 0;
 }

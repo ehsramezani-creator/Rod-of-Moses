@@ -40,6 +40,14 @@ struct AlgorithmMetrics final
     std::uint64_t failed = 0;
     std::uint64_t exceptions = 0;
     std::uint64_t staleDiscarded = 0;
+    std::uint64_t queueHighWaterMark = 0;
+    std::uint64_t queueDepth = 0;
+    std::uint64_t queueCapacity = 0;
+    std::uint64_t processingAttempts = 0;
+    std::uint64_t totalQueueWaitNanoseconds = 0;
+    std::uint64_t maxQueueWaitNanoseconds = 0;
+    std::uint64_t totalProcessingNanoseconds = 0;
+    std::uint64_t maxProcessingNanoseconds = 0;
 };
 
 class AlgorithmDispatcher final
@@ -358,8 +366,22 @@ private:
                 processed.load(std::memory_order_relaxed),
                 failed.load(std::memory_order_relaxed),
                 exceptions.load(std::memory_order_relaxed),
-                staleDiscarded.load(std::memory_order_relaxed)
+                staleDiscarded.load(std::memory_order_relaxed),
+                static_cast<std::uint64_t>(queue.highWaterMark()),
+                static_cast<std::uint64_t>(queue.size()),
+                static_cast<std::uint64_t>(queue.capacity()),
+                processingAttempts.load(std::memory_order_relaxed),
+                totalQueueWaitNanoseconds.load(std::memory_order_relaxed),
+                maxQueueWaitNanoseconds.load(std::memory_order_relaxed),
+                totalProcessingNanoseconds.load(std::memory_order_relaxed),
+                maxProcessingNanoseconds.load(std::memory_order_relaxed)
             };
+        }
+
+        static void updateMaximum(std::atomic<std::uint64_t>& target, std::uint64_t value) noexcept
+        {
+            auto current = target.load(std::memory_order_relaxed);
+            while (current < value && !target.compare_exchange_weak(current, value, std::memory_order_relaxed)) {}
         }
 
         void run(std::stop_token token,
@@ -400,9 +422,22 @@ private:
                     continue;
                 }
 
+                const auto processStart = std::chrono::steady_clock::now();
+                const auto waitCount = std::chrono::duration_cast<std::chrono::nanoseconds>(processStart - input.deliveredAt).count();
+                const auto waitNs = static_cast<std::uint64_t>(waitCount > 0 ? waitCount : 0);
+                processingAttempts.fetch_add(1, std::memory_order_relaxed);
+                totalQueueWaitNanoseconds.fetch_add(waitNs, std::memory_order_relaxed);
+                updateMaximum(maxQueueWaitNanoseconds, waitNs);
+                const auto recordDuration = [this, &processStart]() {
+                    const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - processStart).count();
+                    const auto ns = static_cast<std::uint64_t>(elapsed > 0 ? elapsed : 0);
+                    totalProcessingNanoseconds.fetch_add(ns, std::memory_order_relaxed);
+                    updateMaximum(maxProcessingNanoseconds, ns);
+                };
                 try
                 {
                     AlgorithmResult result = connector->process(input);
+                    recordDuration();
                     result.generation = input.generation;
                     if (result.succeeded)
                         processed.fetch_add(1, std::memory_order_relaxed);
@@ -417,6 +452,7 @@ private:
                 }
                 catch (const std::exception& error)
                 {
+                    recordDuration();
                     exceptions.fetch_add(1, std::memory_order_relaxed);
                     faulted.store(true, std::memory_order_relaxed);
                     setStatus(AlgorithmState::Faulted, error.what());
@@ -425,6 +461,7 @@ private:
                 }
                 catch (...)
                 {
+                    recordDuration();
                     exceptions.fetch_add(1, std::memory_order_relaxed);
                     faulted.store(true, std::memory_order_relaxed);
                     setStatus(AlgorithmState::Faulted, "Unknown connector exception");
@@ -456,6 +493,11 @@ private:
         std::atomic<std::uint64_t> failed{0};
         std::atomic<std::uint64_t> exceptions{0};
         std::atomic<std::uint64_t> staleDiscarded{0};
+        std::atomic<std::uint64_t> processingAttempts{0};
+        std::atomic<std::uint64_t> totalQueueWaitNanoseconds{0};
+        std::atomic<std::uint64_t> maxQueueWaitNanoseconds{0};
+        std::atomic<std::uint64_t> totalProcessingNanoseconds{0};
+        std::atomic<std::uint64_t> maxProcessingNanoseconds{0};
     };
 
     mutable std::mutex mutex_;
