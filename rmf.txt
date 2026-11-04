@@ -860,3 +860,29 @@ configurations; physical reconnect/disconnect remains hardware-dependent.
    without an explicit decision.
 4. Select a deferred Priority 4 decision only when the user authorizes the next
    implementation/review task. Do not begin real algorithm integration yet.
+
+## 15. Working protocol and Priority 4 implementation — 2026-11-04
+
+### Mandatory file-reading and command workflow
+
+- Before reading a repository file locally, compare its content with the corresponding Git version on the active branch.
+- If the local file is identical to Git, read/use the GitHub version directly; do not redundantly read the local copy.
+- If the local file differs from Git, inspect the local version and preserve its changes. Do not overwrite or discard local work.
+- Work step by step: provide one PowerShell command at a time and wait for the user's output before giving the next command.
+- Inspect relevant call sites, tests, and contracts before changing implementation.
+- Preserve unrelated local modifications and do not synchronize divergent branches automatically.
+
+### Priority 4 decision authorized by the user
+
+The user authorized the following FrameManager/FrameNormalizer responsibility change:
+
+- FrameManager must preserve the source frame's native width and height; it must no longer resize, crop, stretch, or pad frames to a fixed 1280x720 geometry.
+- FrameManager remains responsible for validating input, converting supported input to BGR8, ensuring independent/owned image memory, and attaching the shared frame metadata (source identity/name, sequence, and timestamps).
+- FrameNormalizer becomes the sole spatial normalization stage. It applies ProcessingProfile target dimensions and aspect-ratio policy before downstream algorithm delivery.
+- ProcessingProfile dimensions of 0x0 continue to mean preserve the incoming frame dimensions. Do not silently introduce a default 1280x720 resize in Adaptor.
+- Update FrameCore tests to assert native-resolution preservation and retain coverage for BGR8 conversion, ownership, invalid input, and metadata.
+- Before implementation, inspect all uses of FrameManager::Config, ResizeMode, targetSize, and paddingColor. Remove or redesign obsolete resize configuration only after confirming no external contract depends on it.
+- This decision supersedes the earlier note that FrameManager geometry was only to be inspected and not changed. Implementation and regression tests are now explicitly authorized, but must proceed incrementally.
+- After changes, run focused FrameCore tests first, then Adaptor/FrameNormalizer tests, then full Debug and Release CTest and application builds as appropriate. Report only results actually observed.
+
+This section records the user's working rules and the current authorized implementation direction; it is not a claim that the code change or tests have already been completed.
