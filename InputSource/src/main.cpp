@@ -168,8 +168,8 @@ public:
         title->setStyleSheet("font-size: 18px; font-weight: bold;");
         mainLayout->addWidget(title);
 
-        auto* sourceGroupBox = new QGroupBox("Input Source");
-        auto* sourceLayout = new QGridLayout(sourceGroupBox);
+        sourceGroupBox_ = new QGroupBox("Input Source");
+        auto* sourceLayout = new QGridLayout(sourceGroupBox_);
         sourceLayout->setColumnStretch(2, 1);
         sourceGroup_ = new QButtonGroup(this);
         directOption_ = new QRadioButton("Direct");
@@ -236,7 +236,7 @@ public:
         timelineSlider_->setToolTip(
             "Drag to seek. Focus Start or End time first to select a range endpoint.");
         sourceLayout->addWidget(timelineSlider_, 3, 1, 1, 3);
-        mainLayout->addWidget(sourceGroupBox);
+        mainLayout->addWidget(sourceGroupBox_);
 
         previewLabel_ = new QLabel(
             "Select an input source. Use Browse to load a recorded video.");
@@ -299,7 +299,11 @@ public:
         connect(adaptorButton_, &QPushButton::clicked, this, [this]()
         {
             if (!adaptorWindow_)
+            {
                 adaptorWindow_ = new adaptor::AdaptorWindow(this);
+                adaptorWindow_->installEventFilter(this);
+            }
+            sourceGroupBox_->setEnabled(false);
             if (adaptorProcessor_.hasInputFrame())
                 adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
             else
@@ -404,6 +408,9 @@ public:
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
+        if (watched == adaptorWindow_ && event->type() == QEvent::Hide)
+            sourceGroupBox_->setEnabled(true);
+
         if (event->type() == QEvent::FocusIn &&
             (watched == startTimeSpinBox_ || watched == endTimeSpinBox_) &&
             recordedSource_ && recordedSource_->isOpened())
@@ -428,6 +435,7 @@ protected:
     }
 
 private:
+    QGroupBox* sourceGroupBox_ = nullptr;
     QButtonGroup* sourceGroup_ = nullptr;
     QRadioButton* directOption_ = nullptr;
     QRadioButton* recordedOption_ = nullptr;
