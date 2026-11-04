@@ -770,3 +770,93 @@ results were not rerun as part of the 2026-11-03 interactive tests.
   ```
 - If the cache is absent, configure the validation build tree first using the configure command in Section 6.2. Do not run `cmake --build` against `build-package`.
 - This clarification was added after the user attempted the incorrect build command and received the missing-`CMakeCache.txt` error. No build or test result is implied by this documentation note.
+
+## 14. Final Priority 1–3 validation checkpoint — 2026-11-04
+
+This section supersedes earlier validation counts and pending items where they
+conflict with the results below. It records the completed 2026-11-04 regression
+cycle; it does not imply that all future architecture or algorithm-integration
+work is complete.
+
+### Final automated validation
+
+- The Webcam discovery-refresh regression test was added to
+  `InputSource/WebcamCapture/tests/WebcamCaptureTests.cpp`.
+  It checks empty results for invalid discovery limits, performs repeated
+  discovery calls, bounds the result count, and on Windows checks that returned
+  camera descriptors have non-empty symbolic links and display names. It does
+  not require a physical camera to be attached.
+- The Webcam test target built successfully in Debug and Release.
+- `WebcamCaptureUnitTests` passed in Debug: 1/1.
+- `WebcamCaptureUnitTests` passed in Release: 1/1.
+- Full Debug CTest suite: **13/13 passed, 0 failed** (2.60 seconds).
+- Full Release CTest suite: **13/13 passed, 0 failed** (2.37 seconds).
+- These are 13 distinct registered test targets run in both configurations,
+  for 26 successful test executions; they are not 26 distinct test cases.
+- Full Release `InputSourceApp` target built successfully.
+- Standalone Release deployment completed successfully at
+  `InputSource/build-package/Release`. Qt, OpenCV, and supporting runtime DLLs
+  were copied; no build or deployment error was reported.
+
+### Final manual Release verification
+
+The user launched the standalone executable
+`InputSource/build-package/Release/InputSourceApp.exe` and reported that
+everything ran correctly and normally.
+
+The manual verification covers the Direct, Recorded, and Webcam workflows,
+the Adaptor stage, and the source-selection lock while Adaptor is open, based
+on the user's confirmation. This is a user-reported manual result, not an
+automated GUI test. The new Webcam discovery unit test also passed in both
+configurations; physical reconnect/disconnect remains hardware-dependent.
+
+### Git checkpoint and preservation
+
+- Active branch: `feature/source-descriptor-adaptor`.
+- Latest locally observed short HEAD: `a709e11`
+  (`Test webcam discovery refresh behavior`).
+- Immediately preceding local documentation/test commits include
+  `cd672e8` (`Update lifecycle validation checklist for Nov 4`) and
+  `053d644` (`Test recorded source close and reopen lifecycle`).
+- Last observed branch relation: `ahead 17, behind 3`.
+- Last observed working-tree change:
+  `M InputSource/RecordedCapture/tests/RecordedFrameSourceTests.cpp`.
+  Its functional test adjustments (forced `cv::CAP_OPENCV_MJPEG` backend and
+  64x48 test video/frame dimensions) must be preserved. Do not discard this
+  modification. A BOM/trailing-blank-line cleanup may be considered separately.
+- The equivalent remote Recorded lifecycle test and the Webcam refresh test
+  were cherry-picked locally under new commit identities; the ahead/behind
+  counts therefore do not mean the file contents are missing.
+- No merge, rebase, reset, pull, push, stash mutation, or worktree deletion was
+  performed during this validation sequence. Preserve the existing stashes and
+  worktrees.
+
+### Remaining work after this checkpoint
+
+- Priority 1–3 regression validation is complete for the current test suite and
+  the tested Release GUI workflows.
+- Do not claim that the earlier synthetic stale-frame reproduction is resolved
+  beyond the implemented generation/session protections and passing regression
+  tests; continue to distinguish the deterministic dispatcher tests from a
+  full slow-connector GUI/source integration test.
+- Priority 4 architecture decisions remain deferred: FrameManager versus
+  FrameNormalizer geometry responsibility; HSV8 accepted-format consistency;
+  SourceDescriptor propagation into downstream contracts; FixedInterval when
+  targetFps=0; and whether dispatcher restart after stop is required.
+- Priority 5 diagnostics/performance work remains deferred.
+- Priority 6 clean-machine deployment and real computer-vision algorithm
+  selection/integration remain deferred.
+- Before any Git synchronization, inspect the current graph and working tree.
+  Do not resolve the observed divergence automatically.
+
+### Updated next-session starting point
+
+1. Verify `git status -sb`, full HEAD, `git branch -vv`,
+   `git stash list`, and `git worktree list`; preserve all local changes.
+2. Review the outstanding local modification in
+   `InputSource/RecordedCapture/tests/RecordedFrameSourceTests.cpp` and keep
+   the required MJPEG/64x48 changes.
+3. Review the Git graph before any synchronization. Do not pull/merge/rebase/push
+   without an explicit decision.
+4. Select a deferred Priority 4 decision only when the user authorizes the next
+   implementation/review task. Do not begin real algorithm integration yet.
