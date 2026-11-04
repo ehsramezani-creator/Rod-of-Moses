@@ -895,3 +895,106 @@ This section records the user's working rules and the current authorized impleme
 - After that consolidation, transfer the relevant final results and any new permanent development rules into `rmf.txt` in one update.
 - The user may explicitly override this sequence and request an earlier documentation update. In that case, follow the latest explicit instruction, update the requested GitHub file, and then resume the agreed development workflow.
 - These rules govern the repository copies on GitHub as well as any local copies; do not create or edit local copies as an intermediate workaround.
+
+## 17. Consolidated completion checkpoint — 2026-11-04
+
+This section supersedes earlier pending-status statements in historical sections
+where they conflict with the verified results below. Earlier entries are retained
+as historical records, not as the current task status.
+
+### Completed priorities
+
+- **Priority 1 — source generations and stale-frame protection:** completed.
+  Generation metadata, queue clearing, source-session transitions, worker
+  synchronization, stale-generation checks, lifecycle integration for Direct,
+  Recorded, and Webcam, overflow handling, and regression coverage are recorded
+  in the completed Priority 1 checklist.
+- **Priority 2 — source-selection lifecycle:** completed. Source selection is
+  locked while Adaptor is open and restored after leaving that stage; the user
+  manually verified the behavior.
+- **Priority 3 — regression coverage:** completed. Recorded close/reopen and
+  Webcam discovery-refresh regressions were added and tested. The complete
+  13-target CTest suite passed in Debug and Release.
+- **Priority 4 — architecture decisions and implementation:** completed.
+  - FrameManager preserves native input dimensions; spatial normalization belongs
+    to FrameNormalizer.
+  - HSV8 support is consistent between ProcessingProfile and AlgorithmInputSpec.
+  - SourceDescriptor is forwarded through NormalizedFrame and AlgorithmInput.
+  - FixedInterval with targetFps=0 means no FPS throttling (unlimited admission).
+  - AlgorithmDispatcher supports restart after stop().
+  - Focused TemporalController and AlgorithmDispatcher tests/builds passed in
+    Debug and Release. The broader full-suite result is recorded below.
+- **Priority 5 — diagnostics and performance metrics:** completed.
+  - BoundedFrameQueue tracks lifetime high-water mark.
+  - Dispatcher metrics expose queue depth/capacity/high-water mark, processing
+    attempts, total/max queue-wait nanoseconds, and total/max connector-processing
+    nanoseconds. Connector processing duration excludes callbacks.
+  - Dedicated metrics assertions passed in Debug and Release.
+- **Priority 6 — standalone deployment validation:** completed.
+  The Release deployment directory was copied to a temporary directory outside
+  the repository and launched from there. The user manually confirmed that all
+  application functions worked, including Direct, Recorded, and Webcam.
+
+### Latest complete automated validation
+
+On 2026-11-04, after Priority 5 changes:
+- Full Release CTest: **13/13 passed, 0 failed**.
+- Full Debug CTest: **13/13 passed, 0 failed**.
+- Dispatcher metrics-specific test: **1/1 passed in Release and 1/1 in Debug**.
+- These results represent 13 distinct registered test targets executed in each
+  configuration, not 26 distinct test targets.
+
+The user also confirmed successful manual operation of the standalone Release
+application copied outside the repository. This is a user-reported manual test.
+
+### Remaining work
+
+- [ ] Select and evaluate a real computer-vision algorithm suitable for the
+  World of Warcraft 3.3.5a project.
+- [ ] Before integration, inspect its actual input contract (dimensions,
+  channels, color space, data type, frame rate/temporal assumptions), license,
+  dependencies/build requirements, and Windows compatibility.
+- [ ] Compare the algorithm requirements with ProcessingProfile,
+  AlgorithmInputSpec, NormalizedFrame, and the connector contract; document
+  any required adapter/conversion boundary.
+- [ ] Only after review and explicit user authorization, plan and implement a
+  dedicated AlgorithmConnector integration with focused tests. Do not add
+  algorithm-specific dependencies to FrameCore or Adaptor.
+
+No real CV algorithm has yet been selected or integrated. Do not mark this
+remaining work complete until the candidate and its compatibility review are
+documented and the user authorizes integration.
+
+### Current working protocol — reaffirmed 2026-11-04
+
+- Keep work concise and fast. Give exactly one PowerShell command at a time and
+  wait for its output before proceeding.
+- For repository files, read the active GitHub branch directly first. If local
+  and remote versions are identical, use the GitHub copy. If they differ, the
+  local copy is authoritative for ongoing local work and its changes must be
+  preserved; never overwrite them merely to match GitHub.
+- Before implementation changes, inspect relevant contracts, complete files,
+  call sites, and tests.
+- Work incrementally and run focused tests before broader validation.
+- Do not claim an edit, build, test, or manual check occurred unless it actually
+  did; distinguish automated results from user-reported manual verification.
+- Do not pull, merge, rebase, reset, clean, or otherwise rewrite/discard Git
+  history or working-tree changes without explicit authorization.
+- Preserve all stashes, branches, worktrees, and unrelated local modifications.
+  Never apply/drop stashes or delete worktrees/branches without approval.
+- Never push commits unless the user explicitly authorizes pushing.
+- Keep module boundaries stable: capture sources acquire frames; FrameCore owns
+  shared frame/source contracts; Adaptor performs profile-driven preparation
+  without algorithm-specific dependencies; AlgorithmConnector owns downstream
+  delivery and algorithm-specific adaptation; GUI code does not own capture or
+  vision-processing logic.
+- Keep SourceDescriptor separate from StandardFrame.
+- Do not use temp.txt as an active checklist after this consolidation. rmf.txt
+  is the authoritative handoff. Recreate/repurpose temp.txt only when the user
+  requests it for a later task.
+
+### Documentation state
+
+This handoff consolidates the completed work previously listed in temp.txt.
+After this rmf.txt update succeeds, temp.txt is to be emptied on the same branch
+so it is ready for the next explicitly defined temporary task.
