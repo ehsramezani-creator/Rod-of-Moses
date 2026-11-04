@@ -200,6 +200,13 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
     auto connector = std::make_shared<BlockingConnector>();
+    std::mutex resultMutex;
+    std::vector<std::uint64_t> resultGenerations;
+    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmResult& result)
+    {
+        std::lock_guard lock(resultMutex);
+        resultGenerations.push_back(result.generation);
+    });
     check(dispatcher.addConnector(connector));
     check(dispatcher.start());
 
@@ -225,6 +232,11 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
         std::lock_guard lock(connector->mutex);
         return connector->sequences.size() == 2;
     }));
+    check(waitFor([&]
+    {
+        std::lock_guard lock(resultMutex);
+        return resultGenerations.size() == 2;
+    }));
 
     {
         std::lock_guard lock(connector->mutex);
@@ -233,6 +245,11 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
         check(connector->sequences[1] == 3);
         check(connector->generations[0] == firstGeneration);
         check(connector->generations[1] == secondGeneration);
+    }
+    {
+        std::lock_guard lock(resultMutex);
+        check(resultGenerations[0] == firstGeneration);
+        check(resultGenerations[1] == secondGeneration);
     }
 
     dispatcher.stop();
