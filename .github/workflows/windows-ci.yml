@@ -1,0 +1,59 @@
+name: Windows CI
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        shell: pwsh
+        run: |
+          cmake --version
+          & "$env:VCPKG_ROOT/vcpkg.exe" version
+
+      - name: Configure with vcpkg manifest
+        shell: pwsh
+        run: |
+          cmake -S InputSource -B build/ci `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+
+      - name: Build Debug
+        run: cmake --build build/ci --config Debug --parallel
+
+      - name: Test Debug
+        run: ctest --test-dir build/ci -C Debug --output-on-failure
+
+      - name: Build Release
+        run: cmake --build build/ci --config Release --parallel
+
+      - name: Test Release
+        run: ctest --test-dir build/ci -C Release --output-on-failure
+
+      - name: Upload standalone Release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rod-of-Moses-InputSource-Windows-Release
+          path: InputSource/build-package/Release/
+          if-no-files-found: error
