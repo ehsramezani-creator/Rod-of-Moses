@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Adaptor/ProcessingProfile.h"
+#include "FrameSource.h"
 
 #include <opencv2/core/mat.hpp>
 
@@ -22,6 +23,7 @@ struct NormalizedFrame final
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point normalizedAt{};
     std::string sourceName;
+    framecore::SourceDescriptor sourceDescriptor;
     std::uint64_t sequence = 0;
 
     NormalizedFrame() = default;
@@ -33,6 +35,7 @@ struct NormalizedFrame final
           capturedAt(other.capturedAt),
           normalizedAt(other.normalizedAt),
           sourceName(other.sourceName),
+          sourceDescriptor(other.sourceDescriptor),
           sequence(other.sequence)
     {
     }
@@ -48,6 +51,7 @@ struct NormalizedFrame final
             capturedAt = other.capturedAt;
             normalizedAt = other.normalizedAt;
             sourceName = other.sourceName;
+            sourceDescriptor = other.sourceDescriptor;
             sequence = other.sequence;
         }
         return *this;

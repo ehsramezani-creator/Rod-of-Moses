@@ -129,6 +129,19 @@ void testPixelFormatAndColorSpaceConstraints()
     expect(!result.isCompatible(), "profile output format and color space must be accepted");
 }
 
+void testHsvProfileIsAcceptedByDefaultAlgorithmSpec()
+{
+    adaptor::ProcessingProfile profile;
+    expect(profile.setPixelFormat(adaptor::PixelFormat::HSV8), "HSV8 format configured");
+    expect(profile.setColorSpace(adaptor::ColorSpace::HSV), "HSV color space configured");
+
+    const auto result = adaptor::ProfileValidator::validate(
+        profile, adaptor::AlgorithmInputSpec{}, makeSource());
+
+    expect(result.isCompatible(),
+           "default algorithm input specification accepts HSV8/HSV output");
+}
+
 void testAspectRatioConstraints()
 {
     adaptor::AlgorithmInputSpec spec;
@@ -189,6 +202,7 @@ int main()
     testUnknownSourceFpsCannotSatisfyMinimum();
     testUnknownSourceFpsCannotSatisfyMaximumConstraint();
     testPixelFormatAndColorSpaceConstraints();
+    testHsvProfileIsAcceptedByDefaultAlgorithmSpec();
     testAspectRatioConstraints();
     testContiguousMemoryRequirement();
     testMissingOrInvalidSourceIsRejected();

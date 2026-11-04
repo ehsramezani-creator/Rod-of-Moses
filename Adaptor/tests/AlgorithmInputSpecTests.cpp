@@ -1,5 +1,6 @@
 #include "Adaptor/AlgorithmInputSpec.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -31,8 +32,12 @@ void testDefaults()
            "aspect ratio bounds are unbounded by default");
     expect(spec.minimumFps() == 0.0 && spec.maximumFps() == 0.0,
            "FPS bounds are unbounded by default");
-    expect(spec.acceptedPixelFormats().size() == 4,
+    expect(spec.acceptedPixelFormats().size() == 5,
            "all supported pixel formats are accepted by default");
+    expect(std::find(spec.acceptedPixelFormats().begin(),
+                     spec.acceptedPixelFormats().end(),
+                     adaptor::PixelFormat::HSV8) != spec.acceptedPixelFormats().end(),
+           "HSV8 is accepted by default");
     expect(spec.acceptedColorSpaces().size() == 4,
            "all supported color spaces are accepted by default");
     expect(!spec.requiresContiguousMemory(),

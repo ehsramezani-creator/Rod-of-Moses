@@ -47,6 +47,35 @@ void testDefaultProfilePreservesBgrFrame()
            "source identity metadata is preserved");
 }
 
+void testSourceDescriptorIsPreserved()
+{
+    auto descriptor = framecore::SourceDescriptor{};
+    descriptor.sourceId = "camera://device-42";
+    descriptor.displayName = "Test Camera";
+    descriptor.sourceKind = framecore::SourceKind::Camera;
+    descriptor.connectionKind = framecore::ConnectionKind::USB;
+    descriptor.backendId = "MediaFoundation";
+    descriptor.available = true;
+    descriptor.identityStable = true;
+
+    const auto result = adaptor::FrameNormalizer::normalize(
+        makeSource(), adaptor::ProcessingProfile{}, descriptor);
+    expect(result.succeeded(), "normalization with source descriptor succeeds");
+    expect(result.frame.sourceDescriptor.sourceId == descriptor.sourceId &&
+           result.frame.sourceDescriptor.displayName == descriptor.displayName &&
+           result.frame.sourceDescriptor.sourceKind == descriptor.sourceKind &&
+           result.frame.sourceDescriptor.connectionKind == descriptor.connectionKind &&
+           result.frame.sourceDescriptor.backendId == descriptor.backendId &&
+           result.frame.sourceDescriptor.available == descriptor.available &&
+           result.frame.sourceDescriptor.identityStable == descriptor.identityStable,
+           "all source descriptor fields survive normalization");
+
+    adaptor::NormalizedFrame copy = result.frame;
+    expect(copy.sourceDescriptor.sourceId == descriptor.sourceId &&
+           copy.sourceDescriptor.backendId == descriptor.backendId,
+           "copying NormalizedFrame preserves source descriptor");
+}
+
 void testStretchResizesToExactDimensions()
 {
     adaptor::ProcessingProfile profile;
@@ -177,6 +206,7 @@ void testNormalizedFrameCopyOwnsIndependentPixels()
 int main()
 {
     testDefaultProfilePreservesBgrFrame();
+    testSourceDescriptorIsPreserved();
     testStretchResizesToExactDimensions();
     testPreserveFitsAndPads();
     testCropFillsTargetWithoutPadding();

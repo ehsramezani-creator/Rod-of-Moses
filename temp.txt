@@ -6,11 +6,14 @@ Branch: feature/source-descriptor-adaptor
 Local working directory: C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-active
 Build directory: InputSource\\build-validation
 
-This checklist tracks the remaining work before starting real computer-vision algorithm integration. Work one step at a time. Do not mark a task complete without build/test/manual evidence.
+This temporary checklist records the completed Priority 1–3 validation.
+The authoritative development handoff is rmf.txt.
 
 ## Session goal
 
-Complete final regression validation for Priorities 1–3. Keep Priority 4 architecture decisions separate. Do not start algorithm integration yet.
+Complete final regression validation for Priorities 1–3 before moving to
+deferred architecture decisions. Do not start real computer-vision algorithm
+integration yet.
 
 ## Completed and verified
 
@@ -25,59 +28,77 @@ Complete final regression validation for Priorities 1–3. Keep Priority 4 archi
 - [x] Connect source-session lifecycle to Direct, Recorded, and Webcam paths.
 - [x] Handle generation overflow defensively.
 - [x] Add queue and dispatcher transition regression tests.
-- [x] Add deterministic blocking-connector test for end-session/restart behavior.
+- [x] Add deterministic blocking-connector test for end-session/restart.
 - [x] Add deterministic blocking-connector test for stop with queued and in-flight work.
-- [x] Build and test Debug and Release: 13/13 tests passed in each configuration (before the latest Recorded close/reopen test was added).
-- [x] Run the dispatcher unit tests repeatedly (20 consecutive successful runs).
+- [x] Run AlgorithmDispatcherUnitTests repeatedly: 20 consecutive successful runs.
 
 ### Priority 2 — Source-selection lifecycle while Adaptor is open
 
 - [x] Disable source-selection controls while the Adaptor window is open.
 - [x] Re-enable source selection when the Adaptor window closes/hides.
 - [x] Build InputSourceApp successfully.
-- [x] Manually verify the behavior with Direct, Recorded, and Webcam; source selection is locked while Adaptor is open and available again after it closes.
+- [x] Manually verify Direct, Recorded, and Webcam; selection is locked while
+  Adaptor is open and available again after it closes.
 
-### Priority 3 — Regression coverage and manual integration checks
+### Priority 3 — Regression coverage and final validation
 
 - [x] Verify ProcessingProfileUnitTests and AdaptorProcessorUnitTests: 2/2 passed.
-- [x] Verify dispatcher end-session/restart test, including 20 repeated runs.
-- [x] Verify dispatcher stop test with queued and in-flight work.
-- [x] Build the complete Release configuration successfully, including InputSourceApp and standalone deployment.
-- [x] Run the complete Release test suite: 13/13 passed before the new Recorded lifecycle test was added.
-- [x] Manually verify the Release application with Direct, Recorded, and Webcam.
-- [x] Verify Adaptor source name, connection status, and increasing frame number for all three input sources.
-- [x] Verify disconnected Adaptor state after stopping the source.
-- [x] Add Recorded close/reopen lifecycle regression test: create a temporary video, open/read, close, reopen the same file, read again, and clean up the temporary file.
-- [x] Cherry-pick the Recorded lifecycle test onto the local branch as commit 053d644 (original GitHub commit 38090e8).
-- [x] Build target RecordedFrameSourceTests successfully in Debug.
+- [x] Verify dispatcher end-session/restart and stop lifecycle tests.
+- [x] Add Recorded close/reopen lifecycle regression test using a temporary
+  64x48 MJPEG/AVI video.
+- [x] Build RecordedFrameSourceTests in Debug.
+- [x] Run RecordedFrameSourceUnitTests in Debug and Release: 1/1 passed each.
+- [x] Add Webcam discovery-refresh regression coverage.
+- [x] Build WebcamCaptureTests in Debug and Release.
+- [x] Run WebcamCaptureUnitTests in Debug and Release: 1/1 passed each.
+- [x] Run full Debug CTest suite: 13/13 passed, 0 failed (2.60 sec).
+- [x] Run full Release CTest suite: 13/13 passed, 0 failed (2.37 sec).
+- [x] Build complete Release InputSourceApp successfully.
+- [x] Deploy standalone Release package successfully to
+  InputSource\\build-package\\Release.
+- [x] Manually launch the standalone Release application; user confirmed
+  everything ran correctly and normally, including the three input-source
+  workflows and Adaptor behavior.
 
-## Remaining work — next steps
+The 13 registered targets passed in each configuration (26 successful test
+executions across Debug and Release; 13 distinct targets).
 
-### Immediate validation
+## Deferred work — Priority 4 architecture decisions
 
-- [ ] Run the new RecordedFrameSourceTests test:
-  `ctest --test-dir "$repo\\InputSource\\build-validation" -C Debug -R RecordedFrameSourceTests --output-on-failure`
-- [ ] If it passes, run the complete Debug CTest suite and record the updated test count.
-- [ ] Build the complete Release configuration after the latest test change.
-- [ ] Run the complete Release CTest suite and record the updated test count.
-- [ ] Review whether Webcam disconnect/reconnect and device refresh have sufficient automated coverage. Add a test only if a meaningful gap exists.
-- [ ] Review whether AdaptorProcessor profile changes while disconnected need a dedicated test. Existing ProcessingProfile and AdaptorProcessor suites already pass; add coverage only if justified.
-- [ ] Perform any final manual checks required after the latest changes.
-- [ ] Update this checklist and transfer verified final outcomes to rmf.txt.
-
-### Priority 4 — architecture decisions (deferred)
-
-- [ ] Review FrameManager 1280x720 FitWithPadding behavior versus FrameNormalizer profile-based normalization; do not modify FrameManager without a separate decision.
-- [ ] Resolve HSV8 support consistency between ProcessingProfile and AlgorithmInputSpec.
-- [ ] Decide whether full SourceDescriptor should propagate through NormalizedFrame/AlgorithmInput.
+- [ ] Review FrameManager 1280x720 FitWithPadding behavior versus
+  FrameNormalizer profile-based normalization. Do not modify FrameManager
+  without a separate decision.
+- [ ] Resolve HSV8 support consistency between ProcessingProfile and
+  AlgorithmInputSpec.
+- [ ] Decide whether full SourceDescriptor should propagate through
+  NormalizedFrame/AlgorithmInput.
 - [ ] Clarify FixedInterval behavior when targetFps=0.
 - [ ] Decide whether AlgorithmDispatcher must support restart after stop.
 
+## Later priorities
+
+- [ ] Priority 5: diagnostics, queue/latency metrics, and performance measurements.
+- [ ] Priority 6: clean-machine deployment validation.
+- [ ] Select and integrate a real computer-vision algorithm only after its
+  input contract, license, dependencies, and Windows compatibility are reviewed.
+
 ## Git and safety notes
 
-- Preserve all existing branches, worktrees, and stashes. Do not reset, rebase, drop stashes, or delete worktrees.
-- The local branch contains 15 commits not on origin and origin has one commit not on the local branch at the time this checklist was updated. The Recorded lifecycle test was cherry-picked locally as 053d644; it is not the same commit ID as remote 38090e8.
-- Do not pull, merge, rebase, or push until the local/remote history and intended synchronization are reviewed.
-- The last observed local status was clean: feature/source-descriptor-adaptor [ahead 15, behind 1].
-- Keep temp.txt as a temporary checklist; transfer final verified project status to rmf.txt when validation is complete.
-- Do not start real algorithm integration until Priorities 1–3 are fully validated.
+- Preserve all existing branches, worktrees, and stashes.
+- Do not reset, rebase, drop stashes, delete worktrees, or clean generated files.
+- Last observed local HEAD: a709e11 (Test webcam discovery refresh behavior).
+- Last observed branch relation: ahead 17, behind 3.
+- Last observed working-tree modification:
+  InputSource/RecordedCapture/tests/RecordedFrameSourceTests.cpp.
+  Preserve the functional cv::CAP_OPENCV_MJPEG backend and 64x48 test dimensions.
+- Recorded lifecycle and Webcam refresh commits were cherry-picked locally under
+  different commit identities from their remote counterparts. Review the graph
+  before any synchronization; do not pull, merge, rebase, or push automatically.
+- rmf.txt contains the authoritative final validation checkpoint and next-session
+  instructions.
+
+## Next action
+
+Priority 1–3 validation is complete. Verify Git state and preserve the local
+Recorded test modification before choosing a deferred Priority 4 task. Do not
+start real algorithm integration without explicit authorization.

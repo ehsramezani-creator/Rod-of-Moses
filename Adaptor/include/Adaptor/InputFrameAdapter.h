@@ -36,6 +36,7 @@ public:
 
     bool hasFrame() const noexcept;
     const InputFrameInfo& latestInfo() const noexcept;
+    const framecore::SourceDescriptor& latestSourceDescriptor() const noexcept;
 
     // Clears the current frame and resets capture timing state.
     void clear() noexcept;
@@ -43,6 +44,7 @@ public:
 private:
     framecore::StandardFrame latestFrame_;
     InputFrameInfo latestInfo_;
+    framecore::SourceDescriptor latestSourceDescriptor_;
     std::chrono::steady_clock::time_point previousCaptureTime_{};
 };
 

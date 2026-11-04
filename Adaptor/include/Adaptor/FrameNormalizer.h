@@ -29,7 +29,8 @@ class FrameNormalizer final
 public:
     static FrameNormalizationResult normalize(
         const framecore::StandardFrame& source,
-        const ProcessingProfile& profile);
+        const ProcessingProfile& profile,
+        const framecore::SourceDescriptor& sourceDescriptor = {});
 };
 
 } // namespace adaptor

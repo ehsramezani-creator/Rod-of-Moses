@@ -82,6 +82,27 @@ void testSourceDescriptorPassesThroughProcessor()
            "connection kind reaches Adaptor input metadata");
     expect(info.backendId == QStringLiteral("OpenCV.VideoCapture"),
            "backend ID reaches Adaptor input metadata");
+
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start), "descriptor-bearing normalized output is delivered");
+    expect(output.sourceDescriptor.sourceId == descriptor.sourceId &&
+           output.sourceDescriptor.displayName == descriptor.displayName &&
+           output.sourceDescriptor.sourceKind == descriptor.sourceKind &&
+           output.sourceDescriptor.connectionKind == descriptor.connectionKind &&
+           output.sourceDescriptor.backendId == descriptor.backendId &&
+           output.sourceDescriptor.available == descriptor.available &&
+           output.sourceDescriptor.identityStable == descriptor.identityStable,
+           "all descriptor fields reach the algorithm-facing normalized frame");
+
+    adaptor::ProcessingProfile replacement;
+    expect(replacement.setTargetDimensions(8, 4), "replacement profile dimensions configured");
+    expect(processor.configure(replacement, adaptor::AlgorithmInputSpec{}).succeeded(),
+           "profile reconfiguration succeeds with the latest source descriptor");
+    expect(processor.tryGetNext(output, start), "reconfigured normalized output is delivered");
+    expect(output.sourceDescriptor.sourceId == descriptor.sourceId &&
+           output.sourceDescriptor.backendId == descriptor.backendId &&
+           output.sourceDescriptor.identityStable == descriptor.identityStable,
+           "source descriptor survives profile re-normalization");
 }
 
 void testProfileControlsSpatialAndPixelNormalization()

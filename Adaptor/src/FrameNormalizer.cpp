@@ -102,7 +102,8 @@ cv::Mat convertOutput(const cv::Mat& bgr, PixelFormat format)
 
 FrameNormalizationResult FrameNormalizer::normalize(
     const framecore::StandardFrame& source,
-    const ProcessingProfile& profile)
+    const ProcessingProfile& profile,
+    const framecore::SourceDescriptor& sourceDescriptor)
 {
     FrameNormalizationResult result;
 
@@ -135,6 +136,7 @@ FrameNormalizationResult FrameNormalizer::normalize(
         result.frame.capturedAt = source.capturedAt;
         result.frame.normalizedAt = std::chrono::steady_clock::now();
         result.frame.sourceName = source.sourceName;
+        result.frame.sourceDescriptor = sourceDescriptor;
         result.frame.sequence = source.sequence;
 
         if (!result.frame.isValid())
