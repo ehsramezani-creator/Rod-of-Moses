@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <limits>
 #include <mutex>
 #include <shared_mutex>
 #include <stdexcept>
@@ -285,7 +286,11 @@ private:
     std::uint64_t transitionSourceSession()
     {
         std::unique_lock generationLock(processingGate_);
-        const std::uint64_t next = generation_.fetch_add(1, std::memory_order_acq_rel) + 1;
+        const std::uint64_t current = generation_.load(std::memory_order_relaxed);
+        if (current == std::numeric_limits<std::uint64_t>::max())
+            throw std::overflow_error("Source generation counter exhausted");
+        const std::uint64_t next = current + 1;
+        generation_.store(next, std::memory_order_release);
 
         // Lock order is processing gate -> dispatcher registry -> queue.
         // The worker never holds a queue lock while acquiring the gate.
