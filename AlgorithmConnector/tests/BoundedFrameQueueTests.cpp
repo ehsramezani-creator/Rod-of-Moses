@@ -134,6 +134,23 @@ void testCloseDrainsPendingItemsAndRejectsNewInput()
     check(!queue.waitPop(std::stop_token{}, output));
 }
 
+void testClearDiscardsPendingItemsAndQueueRemainsUsable()
+{
+    algorithm_connector::BoundedFrameQueue queue(3);
+    check(queue.push(makeInput(70), algorithm_connector::AlgorithmQueuePolicy::FIFO)
+          == algorithm_connector::QueuePushResult::Enqueued);
+    check(queue.push(makeInput(71), algorithm_connector::AlgorithmQueuePolicy::FIFO)
+          == algorithm_connector::QueuePushResult::Enqueued);
+    check(queue.clear() == 2);
+    check(queue.size() == 0);
+    check(!queue.isClosed());
+    check(queue.push(makeInput(72), algorithm_connector::AlgorithmQueuePolicy::FIFO)
+          == algorithm_connector::QueuePushResult::Enqueued);
+    algorithm_connector::AlgorithmInput output;
+    check(queue.tryPop(output) && output.frame->sequence == 72);
+    check(!queue.tryPop(output));
+}
+
 void testZeroCapacityIsRejected()
 {
     bool threw = false;
@@ -158,6 +175,7 @@ int main()
     testFixedIntervalRejectsWhenFull();
     testWrapAroundAndCustomCapacity();
     testCloseDrainsPendingItemsAndRejectsNewInput();
+    testClearDiscardsPendingItemsAndQueueRemainsUsable();
     testZeroCapacityIsRejected();
     return 0;
 }
