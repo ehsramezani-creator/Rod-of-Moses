@@ -25,6 +25,21 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Free disk space and report capacity
+        shell: pwsh
+        run: |
+          Write-Host "Disk space before cleanup:"
+          Get-PSDrive -Name C,D | Select-Object Name, Used, Free | Format-Table -AutoSize
+
+          $androidSdk = "C:\Program Files\Android"
+          if (Test-Path $androidSdk) {
+            Write-Host "Removing unused Android SDK to free runner disk space..."
+            Remove-Item -LiteralPath $androidSdk -Recurse -Force
+          }
+
+          Write-Host "Disk space after cleanup:"
+          Get-PSDrive -Name C,D | Select-Object Name, Used, Free | Format-Table -AutoSize
+
       - name: Show toolchain versions
         shell: pwsh
         run: |
