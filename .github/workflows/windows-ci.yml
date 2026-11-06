@@ -46,10 +46,22 @@ jobs:
           cmake --version
           & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
 
-      - name: Fetch vcpkg manifest baseline
+      - name: Synchronize vcpkg with manifest baseline
         shell: pwsh
         run: |
-          git -C "$env:VCPKG_INSTALLATION_ROOT" fetch --no-tags origin a4f7741c53c97354fc43222fea17955c657dd549
+          $baseline = "a4f7741c53c97354fc43222fea17955c657dd549"
+          git -C "$env:VCPKG_INSTALLATION_ROOT" fetch --no-tags origin $baseline
+          git -C "$env:VCPKG_INSTALLATION_ROOT" checkout --detach $baseline
+
+          & "$env:VCPKG_INSTALLATION_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+
+          $actual = git -C "$env:VCPKG_INSTALLATION_ROOT" rev-parse HEAD
+          if ($actual -ne $baseline) {
+            throw "vcpkg checkout does not match manifest baseline. Expected $baseline, got $actual"
+          }
+
+          Write-Host "vcpkg baseline checkout: $actual"
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
 
       - name: Configure with vcpkg manifest
         shell: pwsh
