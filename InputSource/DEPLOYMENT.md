@@ -1,16 +1,10 @@
-﻿# InputSource - Windows Deployment Guide
+# InputSource - Windows Deployment Guide
 
 ## 1. Overview
 
-InputSource integrates three input sources:
+InputSource integrates three input sources: Direct, Recorded, and Webcam.
 
-- Direct
-- Recorded
-- Webcam
-
-The application is built using C++20, Qt 6, and OpenCV.
-
-This document describes how to configure, build, package, and run InputSource independently on Windows.
+The application is built using C++20, Qt 6, and OpenCV. This guide describes how to configure, build, test, package, and run the Windows application independently.
 
 ## 2. Validated Build Environment
 
@@ -22,9 +16,14 @@ This document describes how to configure, build, package, and run InputSource in
 - vcpkg triplet: x64-windows
 - Architecture: x64
 
-vcpkg installation:
+Set VCPKG_ROOT to the root of your vcpkg checkout before configuring. Do not hard-code a developer-specific installation path into project commands.
 
-C:/Users/ehsra/Documents/GitHub/vcpkg/installed
+```powershell
+$env:VCPKG_ROOT = "C:\path\to\vcpkg"
+if (-not (Test-Path "$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake")) {
+    throw "VCPKG_ROOT does not point to a valid vcpkg checkout."
+}
+```
 
 ## 3. Project Structure
 
@@ -43,70 +42,72 @@ C:/Users/ehsra/Documents/GitHub/vcpkg/installed
 
 ## 4. CMake Configuration
 
-Run from the repository root:
+Run from the repository root. The vcpkg toolchain must be selected on the first configure:
 
 ```powershell
-cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+cmake -S ".\InputSource" -B ".\InputSource\build-validation" `
+  -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  -DVCPKG_TARGET_TRIPLET=x64-windows `
+  -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
 ```
+
+The project uses manifest mode through InputSource/vcpkg.json. The manifest pins the builtin baseline and declares Qt/OpenCV dependencies.
 
 ## 5. Build Commands
 
 ### Debug
+
 ```powershell
 cmake --build ".\InputSource\build-validation" --config Debug --parallel 4
 ```
 
-Package output: `InputSource/build-package/Debug/`
+Package output: InputSource/build-package/Debug/
 
 ### Release
+
 ```powershell
 cmake --build ".\InputSource\build-validation" --config Release --parallel 4
 ```
 
-Package output: `InputSource/build-package/Release/`
+Package output: InputSource/build-package/Release/
 
 Debug and Release packages use their respective runtime DLLs and Qt platform plugins.
 
 ## 6. Automated Tests (CTest)
 
-Run these commands from the repository root after configuring and building the project. The same test suite is run separately for each configuration.
+Run after building the corresponding configuration. Run these commands from the repository root.
 
 ### Debug
+
 ```powershell
-ctest --test-dir ".\\InputSource\\build-validation" -C Debug --output-on-failure
+ctest --test-dir ".\InputSource\build-validation" -C Debug --output-on-failure
 ```
 
 ### Release
+
 ```powershell
-ctest --test-dir ".\\InputSource\\build-validation" -C Release --output-on-failure
+ctest --test-dir ".\InputSource\build-validation" -C Release --output-on-failure
 ```
 
-The current Windows CI workflow runs both configurations and fails the job if any test fails. Hardware-dependent checks (GUI interaction, Direct capture, and physical webcam operation) remain manual and must be validated on a Windows machine with the required devices and environment.
+The hosted Windows CI runs both configurations and fails if a build or test fails. Hardware-dependent checks (GUI interaction, Direct capture, and physical webcam operation) remain manual and must be performed on a Windows machine with the required devices and environment.
 
 ## 7. Package Structure
 
-Each package contains:
-
-- InputSourceApp.exe
-- Required non-system runtime DLLs
-- Qt platform plugin
-- qt.conf
-
-The Qt platform plugin is configuration-specific:
+Each generated package is expected to contain InputSourceApp.exe, required non-system runtime DLLs, the Qt platform plugin, and qt.conf.
 
 | Configuration | Plugin |
 |---|---|
 | Debug | qwindowsd.dll |
 | Release | qwindows.dll |
 
-The plugin is stored in the `platforms/` directory.
-The generated `qt.conf` configures Qt to load plugins from the package directory.
+The plugin is stored in the platforms/ directory. The generated qt.conf configures Qt to load plugins from the package directory.
 
 ## 8. Running the Standalone Application
 
 Run the application from its package directory.
 
 ### Debug
+
 ```powershell
 $package = (Resolve-Path ".\InputSource\build-package\Debug").Path
 Set-Location $package
@@ -114,6 +115,7 @@ Set-Location $package
 ```
 
 ### Release
+
 ```powershell
 $package = (Resolve-Path ".\InputSource\build-package\Release").Path
 Set-Location $package
@@ -124,50 +126,27 @@ The executable must run independently of the original build directory.
 
 ## 9. Deployment Implementation
 
-Implementation file: `cmake/DeployWindows.cmake`
+Implementation file: cmake/DeployWindows.cmake
 
-The deployment script performs the following tasks:
+The deployment script validates arguments, locates the executable, selects the configuration-specific Qt plugin, creates a clean package, copies runtime dependencies, excludes Windows system/API-set DLLs, generates qt.conf, and reports unresolved dependencies.
 
-1. Validates deployment arguments.
-2. Locates the application executable.
-3. Selects the Qt platform plugin for the active configuration.
-4. Creates a clean package directory.
-5. Copies the executable and Qt platform plugin.
-6. Scans runtime dependencies.
-7. Copies resolved non-system DLL dependencies.
-8. Excludes Windows system DLLs and API-set contract DLLs.
-9. Generates qt.conf.
-10. Reports unresolved runtime dependencies.
-
-Windows system DLLs are provided by the operating system and are not copied into the package.
-
-## 10. Validation Results
+## 10. Validation Record
 
 | Validation | Result |
 |---|---|
 | CMake configuration | Passed |
 | Debug build | Passed |
 | Debug package generation | Passed |
-| Debug standalone execution | Passed |
+| Debug standalone execution | Not separately confirmed |
 | Release build | Passed |
 | Release package generation | Passed |
 | Release standalone execution | Passed |
-| Application functionality tests | Passed |
+| Direct, Recorded, and Webcam manual operation | Passed |
 
-Both Debug and Release packages were launched independently. The user confirmed that all tests passed.
+The hosted Windows CI run 42370959261 completed successfully on 2026-11-07 for commit ebd1f8d: Debug 13/13 and Release 13/13 tests passed, and the standalone Release artifact was uploaded. This result applies to that commit; the workflow changes in the current commit require their own CI run.
 
-## 11. Current Status
+## 11. Current Status and Future Validation
 
-Windows standalone deployment for InputSource is complete.
+Windows standalone Release deployment has been validated on the development computer.
 
-Generated package directories:
-
-- `build-package/Debug/`
-- `build-package/Release/`
-
-## 12. Future Considerations
-
-- Verify deployment on a clean Windows machine without the development environment installed.
-- Investigate optional runtime dependencies if a clean-machine test identifies missing components.
-- Keep Debug and Release deployment configurations separate.
-- Update this document when deployment behavior or package structure changes.
+A clean-machine test remains outstanding. Run the Release package on a Windows machine that does not have the development toolchain, vcpkg, Qt, or OpenCV installed. Record any missing runtime dependencies and update the deployment script only if the test demonstrates a real packaging gap.

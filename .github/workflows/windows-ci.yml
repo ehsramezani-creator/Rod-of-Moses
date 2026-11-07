@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - develop
+      - hardstone
   pull_request:
     branches:
       - develop
+      - hardstone
   workflow_dispatch:
 
 permissions:
@@ -23,7 +25,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Free disk space and report capacity
         shell: pwsh
@@ -84,7 +86,7 @@ jobs:
         run: ctest --test-dir build/ci -C Release --output-on-failure
 
       - name: Upload standalone Release package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Rod-of-Moses-InputSource-Windows-Release
           path: InputSource/build-package/Release/
