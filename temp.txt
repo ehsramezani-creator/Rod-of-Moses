@@ -26,11 +26,12 @@ Repository default branch: master
 - [x] Evaluate CMakePresets.json. Not added: existing direct CMake/CTest commands are simple, documented, and used by CI; presets would duplicate rather than simplify this workflow.
 - [x] Keep rmf.txt, temp.txt, and dev.txt tracked; no branch protection or repository visibility changes.
 
-## Validation still required for this change set
-- [ ] Confirm the single Windows CI run triggered by this commit succeeds (Debug and Release build/test, artifact upload).
-- [ ] Confirm the new workflow runs for push to develop. PR-target behavior for develop/hardstone should be verified on the next corresponding PR; no PR is created by this task.
+## Validation of the current change set
+- [x] Confirm the Windows CI run triggered by this commit succeeds: run 42384502129 completed successfully.
+- [x] Confirm the workflow runs on push to develop; run 42384502129 was triggered by the develop commit and completed successfully.
+- [ ] Verify PR-target behavior for develop and hardstone on the next corresponding PR; no PR is created solely for this check.
 
-## Actions outside this file-only change
+## Remaining actions outside this file-only change
 - [ ] Enable/verify Dependency Graph and Dependabot alerts/security updates in repository Settings. These are repository settings, not controlled by dependabot.yml.
 - [ ] Promote the Dependabot configuration through the approved branch path to the repository default branch master. Dependabot reads its configuration from the default branch; until then, the new file is staged on develop but version updates will not start.
 - [ ] Perform the clean-machine Windows Release deployment test.
@@ -41,7 +42,7 @@ Repository default branch: master
 - Branches observed: develop, hardstone, master.
 - Repository default branch: master.
 - The branch listing reported protected=false for all three branches. This does not prove that no repository rulesets or other restrictions exist.
-- The current Windows CI baseline run was successful; this change set has not yet been validated by CI.
+- The current change set was validated successfully by Windows CI run 42384502129.
 
 ## Constraints
 - Preserve modular architecture and Direct, Recorded, and Webcam sources.
