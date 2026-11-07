@@ -1072,3 +1072,25 @@ deleted or repaired. Preserve the local branch, backup branch, stashes, and
 working tree. Before the next development operation, inspect the local Git
 state and explicitly establish the intended transition to `develop`; do not
 change branches or upstream configuration automatically.
+
+## 19. خلاصه وضعیت پروژه — 2026-11-07
+
+### کارهای انجام‌شده
+- [x] اولویت ۱: حفاظت از نسل‌های منبع و جلوگیری از پردازش فریم‌های قدیمی.
+- [x] اولویت ۲: مدیریت چرخه‌عمر Direct، Recorded و Webcam و قفل انتخاب منبع هنگام بازبودن Adaptor.
+- [x] اولویت ۳: تست‌های رگرسیون چرخه‌عمر و پایداری.
+- [x] اولویت ۴: اصلاحات و تثبیت مرزهای معماری FrameCore، Adaptor و AlgorithmConnector.
+- [x] اولویت ۵: معیارهای تشخیصی و عملکردی Queue و Dispatcher.
+- [x] اولویت ۶: اعتبارسنجی بسته مستقل Windows و اجرای آن خارج از پوشه پروژه.
+- [x] اعتبارسنجی کامل: ۱۳/۱۳ تست Debug و ۱۳/۱۳ تست Release موفق.
+- [x] اجرای Windows CI: هر دو پیکربندی موفق و بسته Release تولید شد.
+- [x] اجرای دستی نسخه مستقل Release و بررسی سه منبع ورودی تأیید شد.
+
+### کارهای باقیمانده
+- [ ] شناسایی و انتخاب الگوریتم واقعی Computer Vision مناسب برای WoW 3.3.5a.
+- [ ] بررسی قرارداد ورودی، مجوز، وابستگی‌ها و سازگاری الگوریتم با Windows.
+- [ ] تطبیق نیازمندی‌های الگوریتم با قراردادهای Adaptor و AlgorithmConnector.
+- [ ] طراحی اتصال مستقل الگوریتم و تست‌های اختصاصی.
+- [ ] دریافت تأیید صریح کاربر و سپس اجرای پیاده‌سازی و اعتبارسنجی.
+
+**وضعیت فعلی:** اولویت‌های زیرساختی ۱ تا ۶ تکمیل شده‌اند. هیچ الگوریتم واقعی هنوز انتخاب یا متصل نشده است. تا پیش از بررسی و تأیید کاربر، تغییری برای اتصال الگوریتم انجام نشود.
