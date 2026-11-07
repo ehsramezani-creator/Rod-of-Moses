@@ -31,10 +31,19 @@ Repository default branch: master
 - [x] Confirm the workflow runs on push to develop; run 42384502129 was triggered by the develop commit and completed successfully.
 - [ ] Verify PR-target behavior for develop and hardstone on the next corresponding PR; no PR is created solely for this check.
 
+## Repository security settings — verified in GitHub UI on 2026-11-07
+- [x] Dependency Graph: ON.
+- [x] Dependabot alerts: ON.
+- [x] Dependabot security updates: ON.
+- [x] Automatic dependency submission: intentionally left Disabled.
+- [x] Grouped security updates: intentionally left OFF.
+- [x] Malware alerts: intentionally left OFF.
+- [x] Dependabot auto-triage: 0 rules enabled; no rules added.
+
 ## Remaining actions outside this file-only change
-- [ ] Enable/verify Dependency Graph and Dependabot alerts/security updates in repository Settings. These are repository settings, not controlled by dependabot.yml.
 - [ ] Promote the Dependabot configuration through the approved branch path to the repository default branch master. Dependabot reads its configuration from the default branch; until then, the new file is staged on develop but version updates will not start.
 - [ ] Perform the clean-machine Windows Release deployment test.
+- [ ] Verify PR-target behavior for develop and hardstone when the next corresponding PRs naturally occur.
 - [ ] Promote develop to hardstone only after review and successful CI. No PR is created or merged automatically.
 - [ ] Any later hardstone-to-master release promotion requires a separate explicit decision.
 
