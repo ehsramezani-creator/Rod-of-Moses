@@ -1,23 +1,43 @@
 # GitHub workflow improvements — investigation checklist
-Date: 2026-11-04
-Branch: feature/source-descriptor-adaptor
+Review date: 2026-11-07
+Current branch reviewed: develop (commit 9c4243e8c44710a238bff9342385ecc6cde0a860)
 
 Goal: Reduce repeated Git synchronization and manual coordination with the Windows PC. Use GitHub as the main source for code review and automated validation.
 
-## Proposed tasks
-- [ ] Windows GitHub Actions CI: configure and build InputSourceApp; run CTest in Debug and Release; validate Qt, OpenCV, MSVC, and vcpkg setup.
-- [ ] Keep hardware-dependent checks (GUI, webcam, DirectCapture) as documented manual tests.
-- [ ] Inspect CMake structure and introduce CMakePresets.json if appropriate, with consistent configure/build/test presets.
-- [ ] Inspect dependency management; evaluate vcpkg.json manifest and version/baseline pinning for required Qt6 and OpenCV components.
-- [ ] Review branch and Pull Request workflow; consider PR-based integration and required CI checks. Do not change repository protection settings without approval.
-- [ ] Document standard configure, build, test, and deploy commands, separating CI checks from hardware-dependent local checks.
+## Verified work completed
+- [x] Windows GitHub Actions CI builds InputSourceApp and runs CTest in Debug and Release.
+- [x] CI uses the vcpkg manifest with a pinned builtin baseline and synchronizes the runner's vcpkg checkout to that baseline.
+- [x] CI disk cleanup and standalone Release artifact upload are configured.
+- [x] vcpkg manifest is present at InputSource/vcpkg.json and pins Qt/OpenCV dependencies and baseline.
+- [x] Windows deployment guide documents configure, build, package, and standalone run commands.
+- [x] Added Debug and Release CTest commands to InputSource/DEPLOYMENT.md.
+- [x] Hardware-dependent application checks have been performed manually in the Windows environment; these checks cannot be fully replaced by hosted CI.
 
-## Suggested order
-1. Inspect repository structure, CMake files, vcpkg configuration, and GitHub branch setup.
-2. Design and implement Windows CI.
-3. Validate CI, then standardize CMake presets and dependency management.
-4. Review PR safeguards and apply repository-setting changes only with explicit approval.
-5. Update concise workflow documentation.
+## Remaining work
+- [ ] Evaluate and add CMakePresets.json only if it improves the existing workflow; none is present at the reviewed develop commit.
+- [ ] Add/review .github/dependabot.yml; no Dependabot configuration file is present.
+- [ ] Check repository settings to confirm Dependency Graph and Dependabot alerts/security updates are enabled. The repository configuration state was not available through the inspected API.
+- [ ] Establish a consistent PR-based workflow for changes targeting master. The current Windows CI pull_request trigger targets develop only.
+- [ ] Define and follow a manual review safeguard for master: work on feature branches, inspect diffs and CI before integration, and avoid direct commits or force pushes.
+- [ ] Revisit branch protection only if the plan/visibility supports it; do not change repository visibility or upgrade the plan for this task.
+- [ ] Keep the clean-machine deployment check as a future validation item.
+
+## Repository and plan findings
+- Repository is private; account plan recorded as GitHub Free.
+- Current remote branches observed: develop, hardstone, master. The branch listing reports protected=false.
+- One historical PR (#1) was closed without being merged; no open PR was found in the inspected PR listing.
+- Windows CI workflow triggers on push to develop, pull requests targeting develop, and manual dispatch.
+- The latest run for commit 4ebf605 was still in progress at the time of review. The previous run for d677117 completed successfully, with Debug and Release each passing 13/13 tests and a standalone Release artifact uploaded.
+- GitHub's current plan documentation lists 2,000 Actions minutes/month for Free. Monitor usage for this private repository.
+- GitHub documentation states Dependabot alerts and security updates are available across plans/repositories, subject to enabling Dependency Graph and alerts. Version-update automation is configured through dependabot.yml; no such file currently exists here.
+- The private repository's branch-protection API could not be read by the connected integration. The branch listing reports protected=false; do not assume required checks or mandatory PR reviews are enforced.
+
+## Suggested next order
+1. Review the latest Windows CI run and confirm success for commit 4ebf605.
+2. Configure Dependabot deliberately for the vcpkg manifest and GitHub Actions workflow, then verify repository-level alerts settings.
+3. Decide whether CMakePresets.json adds value over the now-documented direct commands.
+4. Document and consistently use the feature-branch/PR review process for master.
+5. Consider clean-machine deployment validation.
 
 ## Constraints
 - Inspect contracts, call sites, build configuration, and tests before changes.
@@ -26,23 +46,4 @@ Goal: Reduce repeated Git synchronization and manual coordination with the Windo
 - Preserve local changes and stashes; never assume the local checkout is synchronized.
 - Prefer GitHub-based inspection and changes; use the Windows PC for hardware-dependent validation.
 - Do not integrate an external CV algorithm as part of this task.
-
-## GitHub Free plan — workflow and repository safeguards
-Date: 2026-11-04
-Account plan: GitHub Free
-Repository visibility: Private
-
-### Proposed tasks
-- [ ] Use GitHub Actions on the Free plan to implement Windows CI for InputSourceApp and CTest Debug/Release; check the current included usage limits and monitor consumption before expanding the workflow.
-- [ ] Add or review Dependabot configuration for dependency update checks and security alerts available to this private repository under the current plan.
-- [ ] Adopt a Pull Request workflow for changes targeting master, even though private-repository branch protection/rulesets are not enforced on this plan.
-- [ ] Establish a documented manual safeguard for master: do day-to-day work on feature branches; inspect the diff and CI result before merging a PR; avoid direct commits, force pushes, and branch deletion; retain recoverable local backups.
-- [ ] Review which security features (Dependabot alerts/updates, secret scanning, code scanning) are actually available for this private repository on GitHub Free before enabling or relying on them.
-- [ ] Revisit branch protection/rulesets only if repository visibility or account plan changes; do not make either change just to obtain protection.
-
-### Constraints and rationale
 - Do not upgrade the GitHub plan or make the repository public for this work.
-- GitHub Actions CI and PR-based collaboration can still be used, subject to Free-plan usage limits.
-- A PR workflow is a team/process safeguard, not an enforced branch rule: without supported branch protection, GitHub may still permit direct updates to master.
-- Keep required status checks and mandatory PR enforcement out of the plan until the repository's plan supports enforcement.
-
