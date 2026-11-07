@@ -67,7 +67,23 @@ Package output: `InputSource/build-package/Release/`
 
 Debug and Release packages use their respective runtime DLLs and Qt platform plugins.
 
-## 6. Package Structure
+## 6. Automated Tests (CTest)
+
+Run these commands from the repository root after configuring and building the project. The same test suite is run separately for each configuration.
+
+### Debug
+```powershell
+ctest --test-dir ".\\InputSource\\build-validation" -C Debug --output-on-failure
+```
+
+### Release
+```powershell
+ctest --test-dir ".\\InputSource\\build-validation" -C Release --output-on-failure
+```
+
+The current Windows CI workflow runs both configurations and fails the job if any test fails. Hardware-dependent checks (GUI interaction, Direct capture, and physical webcam operation) remain manual and must be validated on a Windows machine with the required devices and environment.
+
+## 7. Package Structure
 
 Each package contains:
 
@@ -86,7 +102,7 @@ The Qt platform plugin is configuration-specific:
 The plugin is stored in the `platforms/` directory.
 The generated `qt.conf` configures Qt to load plugins from the package directory.
 
-## 7. Running the Standalone Application
+## 8. Running the Standalone Application
 
 Run the application from its package directory.
 
@@ -106,7 +122,7 @@ Set-Location $package
 
 The executable must run independently of the original build directory.
 
-## 8. Deployment Implementation
+## 9. Deployment Implementation
 
 Implementation file: `cmake/DeployWindows.cmake`
 
@@ -125,7 +141,7 @@ The deployment script performs the following tasks:
 
 Windows system DLLs are provided by the operating system and are not copied into the package.
 
-## 9. Validation Results
+## 10. Validation Results
 
 | Validation | Result |
 |---|---|
@@ -140,7 +156,7 @@ Windows system DLLs are provided by the operating system and are not copied into
 
 Both Debug and Release packages were launched independently. The user confirmed that all tests passed.
 
-## 10. Current Status
+## 11. Current Status
 
 Windows standalone deployment for InputSource is complete.
 
@@ -149,7 +165,7 @@ Generated package directories:
 - `build-package/Debug/`
 - `build-package/Release/`
 
-## 11. Future Considerations
+## 12. Future Considerations
 
 - Verify deployment on a clean Windows machine without the development environment installed.
 - Investigate optional runtime dependencies if a clean-machine test identifies missing components.
