@@ -52,7 +52,7 @@ Repository default branch: master
 - Repository default branch: master.
 - The branch listing previously reported protected=false for all three branches. This does not prove that no repository rulesets or other restrictions exist.
 - Promotion PR #2 (develop → hardstone) was merged successfully after CI review; merge commit: abb7a0a444f9b4ab42321d91811de017b022dd30.
-- Current comparison (hardstone as base, develop as head) reports one commit on each side after merge base 05fd2402bbe5f072a84d74e9c38b708199d9d416. The only file difference reported is temp.txt. The hardstone-only commit is the promotion merge commit; the develop-only commit contains the newer checklist update. No application source or workflow file differences were reported. Do not merge, rebase, or move either branch as part of this checklist update; review the branch graph again before any future synchronization.
+- Current comparison (hardstone as base, develop as head) reports two commits on develop and one commit on hardstone after merge base 05fd2402bbe5f072a84d74e9c38b708199d9d416. The only file difference reported is temp.txt. The hardstone-only commit is the promotion merge commit; the develop-only commit contains the newer checklist update. No application source or workflow file differences were reported. Do not merge, rebase, or move either branch as part of this checklist update; review the branch graph again before any future synchronization.
 
 ## Constraints
 - Preserve modular architecture and Direct, Recorded, and Webcam sources.
