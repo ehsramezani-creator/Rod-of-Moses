@@ -1073,24 +1073,66 @@ working tree. Before the next development operation, inspect the local Git
 state and explicitly establish the intended transition to `develop`; do not
 change branches or upstream configuration automatically.
 
-## 19. خلاصه وضعیت پروژه — 2026-11-07
+## 19. Project status summary — 2026-11-07
 
-### کارهای انجام‌شده
-- [x] اولویت ۱: حفاظت از نسل‌های منبع و جلوگیری از پردازش فریم‌های قدیمی.
-- [x] اولویت ۲: مدیریت چرخه‌عمر Direct، Recorded و Webcam و قفل انتخاب منبع هنگام بازبودن Adaptor.
-- [x] اولویت ۳: تست‌های رگرسیون چرخه‌عمر و پایداری.
-- [x] اولویت ۴: اصلاحات و تثبیت مرزهای معماری FrameCore، Adaptor و AlgorithmConnector.
-- [x] اولویت ۵: معیارهای تشخیصی و عملکردی Queue و Dispatcher.
-- [x] اولویت ۶: اعتبارسنجی بسته مستقل Windows و اجرای آن خارج از پوشه پروژه.
-- [x] اعتبارسنجی کامل: ۱۳/۱۳ تست Debug و ۱۳/۱۳ تست Release موفق.
-- [x] اجرای دستی نسخه مستقل Release و بررسی سه منبع ورودی تأیید شد.
+### Completed work
+- [x] Priority 1: Source-generation protection and prevention of stale-frame processing.
+- [x] Priority 2: Direct, Recorded, and Webcam lifecycle management, including locking source selection while Adaptor is open.
+- [x] Priority 3: Lifecycle and stability regression tests.
+- [x] Priority 4: Architecture improvements and stabilization of the FrameCore, Adaptor, and AlgorithmConnector boundaries.
+- [x] Priority 5: Queue and Dispatcher diagnostics and performance metrics.
+- [x] Priority 6: Windows standalone deployment validation, including execution outside the project directory.
+- [x] Full validation: 13/13 Debug tests and 13/13 Release tests passed.
+- [x] Manual execution of the standalone Release application and verification of all three input sources were confirmed by the user.
 
-### کارهای باقیمانده
-- [ ] شناسایی و انتخاب الگوریتم واقعی Computer Vision مناسب برای WoW 3.3.5a.
-- [ ] بررسی قرارداد ورودی، مجوز، وابستگی‌ها و سازگاری الگوریتم با Windows.
-- [ ] تطبیق نیازمندی‌های الگوریتم با قراردادهای Adaptor و AlgorithmConnector.
-- [ ] طراحی اتصال مستقل الگوریتم و تست‌های اختصاصی.
-- [ ] دریافت تأیید صریح کاربر و سپس اجرای پیاده‌سازی و اعتبارسنجی.
+### Remaining work
+- [ ] Identify and select a real computer-vision algorithm suitable for WoW 3.3.5a.
+- [ ] Review the algorithm's input contract, license, dependencies, and Windows compatibility.
+- [ ] Compare the algorithm requirements with the Adaptor and AlgorithmConnector contracts.
+- [ ] Design an independent algorithm connector and dedicated tests.
+- [ ] Obtain the user's explicit approval before implementation and validation.
 
-**وضعیت فعلی:** اولویت‌های زیرساختی ۱ تا ۶ تکمیل شده‌اند. هیچ الگوریتم واقعی هنوز انتخاب یا متصل نشده است. تا پیش از بررسی و تأیید کاربر، تغییری برای اتصال الگوریتم انجام نشود.
+**Current status:** Infrastructure priorities 1–6 are complete. No real algorithm has been selected or integrated. Do not begin algorithm integration until the candidate has been reviewed and the user has approved the work.
 
+
+
+## 20. Windows standalone deployment — MSVC Release runtime — 2026-11-08
+
+### Completed changes
+- [x] The local `develop` branch was synchronized with `origin/develop`, and the deployment changes were recovered without conflicts.
+- [x] Updated `InputSource/cmake/DeployWindows.cmake` to copy the official MSVC Release C Runtime (CRT) DLLs into the standalone package.
+- [x] Added and verified these seven DLLs in the Release package:
+  - `msvcp140.dll`
+  - `msvcp140_1.dll`
+  - `msvcp140_2.dll`
+  - `msvcp140_atomic_wait.dll`
+  - `msvcp140_codecvt_ids.dll`
+  - `vcruntime140.dll`
+  - `vcruntime140_1.dll`
+- [x] Release CRT DLL copying is not performed for the Debug configuration.
+- [x] Deployment fails with a clear error if `VCToolsRedistDir`, the expected CRT directory, or any required DLL is missing.
+
+### Build and validation
+- [x] Successfully built `InputSourceApp` in Release configuration.
+- [x] Generated the standalone package in `InputSource/build-package/Release`.
+- [x] Verified the presence and file sizes of all seven DLLs beside the packaged executable.
+- [x] All 13 CTest tests passed in Release; 0 tests failed.
+- [x] The user launched the standalone package after the build. This record does not claim any specific manual test results beyond that report.
+
+### Git record
+- [x] Only `InputSource/cmake/DeployWindows.cmake` was included in the deployment commit.
+- [x] `InputSource/cmake/DeployWindows.cmake.bak` remained untracked and was not committed.
+- [x] Deployment commit:
+  - SHA: `525057bbbffae575154e450c68e3dd3ddaafef6b`
+  - Message: `Deploy MSVC Release runtime DLLs in standalone package`
+- [x] The commit was successfully pushed to `origin/develop`.
+- [x] The validated `develop` changes were subsequently merged into `hardstone` in commit `febf7b5` and pushed to `origin/hardstone`.
+
+### Preserved items and scope
+- [x] The `DeployWindows.cmake.bak` backup file was neither deleted nor committed.
+- [x] The stash `backup-deploy-msvc-runtime-before-develop-sync-2026-11-08` was preserved.
+- [x] No changes were made to `rmf.txt` or `dev.txt` during the original deployment work on `develop`.
+- [x] No GitHub Actions or automation infrastructure was developed as part of this deployment task.
+
+### Standalone executable
+`InputSource/build-package/Release/InputSourceApp.exe`
