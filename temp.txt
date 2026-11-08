@@ -1,5 +1,5 @@
 # GitHub workflow improvements — implementation checklist
-Review date: 2026-11-07
+Review date: 2026-11-08
 Target branch: develop
 Repository default branch: master
 
@@ -27,9 +27,11 @@ Repository default branch: master
 - [x] Keep rmf.txt, temp.txt, and dev.txt tracked; no branch protection or repository visibility changes.
 
 ## Validation of the current change set
-- [x] Confirm the Windows CI run triggered by this commit succeeds: run 42384502129 completed successfully.
-- [x] Confirm the workflow runs on push to develop; run 42384502129 was triggered by the develop commit and completed successfully.
-- [ ] Verify PR-target behavior for develop and hardstone on the next corresponding PR; no PR is created solely for this check.
+- [x] Windows CI run 42384502129 completed successfully.
+- [x] Push-triggered CI on develop was verified by run 42384502129.
+- [x] PR-target CI for hardstone was verified by promotion PR #2 (develop → hardstone); CI completed successfully in the reviewed runs.
+- [ ] Verify PR-target CI for develop on the next naturally occurring PR; do not create a PR solely for this check.
+- [x] Standalone Windows Release artifact from run 42406372078 was downloaded, extracted, and launched by the user on a clean Windows environment; the user confirmed that everything ran correctly.
 
 ## Repository security settings — verified in GitHub UI on 2026-11-07
 - [x] Dependency Graph: ON.
@@ -40,23 +42,22 @@ Repository default branch: master
 - [x] Malware alerts: intentionally left OFF.
 - [x] Dependabot auto-triage: 0 rules enabled; no rules added.
 
-## Remaining actions outside this file-only change
-- [ ] Promote the Dependabot configuration through the approved branch path to the repository default branch master. Dependabot reads its configuration from the default branch; until then, the new file is staged on develop but version updates will not start.
-- [ ] Perform the clean-machine Windows Release deployment test.
-- [ ] Verify PR-target behavior for develop and hardstone when the next corresponding PRs naturally occur.
-- [ ] Promote develop to hardstone only after review and successful CI. No PR is created or merged automatically.
+## Remaining actions
+- [ ] Promote the Dependabot configuration through the approved branch path to repository default branch master. Dependabot reads its configuration from the default branch. BLOCKED: the user explicitly prohibited any change to master; do not proceed without separate explicit authorization.
+- [ ] Verify PR-target CI for develop when the next natural PR occurs.
 - [ ] Any later hardstone-to-master release promotion requires a separate explicit decision.
 
 ## Branch and repository findings
 - Branches observed: develop, hardstone, master.
 - Repository default branch: master.
 - The branch listing reported protected=false for all three branches. This does not prove that no repository rulesets or other restrictions exist.
-- The current change set was validated successfully by Windows CI run 42384502129.
+- Promotion PR #2 (develop → hardstone) was merged successfully after CI review; merge commit: abb7a0a444f9b4ab42321d91811de017b022dd30.
+- Current branch comparison: hardstone is one merge commit ahead of develop; there are zero file differences and the merge base is develop HEAD. This is expected after a merge-based promotion; no reverse merge or history rewrite is needed.
 
 ## Constraints
 - Preserve modular architecture and Direct, Recorded, and Webcam sources.
 - Do not integrate an external Computer Vision algorithm as part of this workflow task.
 - Do not change branch protection, repository visibility, or GitHub plan.
-- Do not merge branches, create PRs, or alter hardstone/master as part of this commit.
+- Do not merge branches, create PRs, or alter hardstone/master as part of this checklist update.
 - Preserve local changes, stashes, backup branches, and worktrees.
 - Keep rmf.txt, temp.txt, and dev.txt tracked in Git.
