@@ -1,0 +1,42 @@
+# گزارش تکمیل بسته مستقل Windows — MSVC Release Runtime
+تاریخ: 2026-11-08
+شاخه: develop
+مخزن: ehsramezani-creator/Rod-of-Moses
+
+## تغییرات انجام‌شده
+- [x] شاخه محلی develop با origin/develop همگام شد و تغییرات Deployment بدون تعارض بازیابی شدند.
+- [x] فایل InputSource/cmake/DeployWindows.cmake برای کپی DLLهای رسمی MSVC Release CRT به بسته مستقل به‌روزرسانی شد.
+- [x] کپی این هفت DLL در بسته Release اضافه و بررسی شد:
+  - msvcp140.dll
+  - msvcp140_1.dll
+  - msvcp140_2.dll
+  - msvcp140_atomic_wait.dll
+  - msvcp140_codecvt_ids.dll
+  - vcruntime140.dll
+  - vcruntime140_1.dll
+- [x] در زمان پیکربندی Debug، کپی DLLهای Release CRT اجرا نمی‌شود.
+- [x] در صورت نبود VCToolsRedistDir، نبود پوشه CRT مورد انتظار یا نبود هر DLL ضروری، مرحله Deployment با خطای مشخص متوقف می‌شود.
+
+## ساخت و اعتبارسنجی
+- [x] ساخت InputSourceApp در پیکربندی Release با موفقیت انجام شد.
+- [x] بسته مستقل در مسیر InputSource/build-package/Release تولید شد.
+- [x] وجود هر هفت DLL در کنار فایل اجرایی بسته و اندازه فایل‌ها بررسی شد.
+- [x] تمام ۱۳ تست CTest در پیکربندی Release موفق شدند؛ ۰ تست ناموفق.
+- [x] کاربر اجرای بسته مستقل را پس از ساخت انجام داد. جزئیات نتایج آزمون دستی در این گزارش ادعا نشده است.
+
+## ثبت در Git
+- [x] فقط InputSource/cmake/DeployWindows.cmake وارد Commit شد.
+- [x] فایل پشتیبان InputSource/cmake/DeployWindows.cmake.bak به‌صورت Untracked باقی ماند و وارد Commit نشد.
+- [x] Commit ثبت‌شده:
+  - شناسه: 525057bbbffae575154e450c68e3dd3ddaafef6b
+  - پیام: Deploy MSVC Release runtime DLLs in standalone package
+- [x] Commit با موفقیت به origin/develop ارسال شد.
+
+## موارد حفظ‌شده و محدودیت‌ها
+- [x] فایل پشتیبان DeployWindows.cmake.bak حذف یا وارد Git نشد.
+- [x] Stash با عنوان backup-deploy-msvc-runtime-before-develop-sync-2026-11-08 حفظ شد.
+- [x] هیچ تغییری در rmf.txt یا dev.txt در این مرحله انجام نشد.
+- [x] هیچ توسعه‌ای در زیرساخت GitHub Actions/automation انجام نشد.
+
+## مسیر اجرای بسته مستقل
+`InputSource/build-package/Release/InputSourceApp.exe`
