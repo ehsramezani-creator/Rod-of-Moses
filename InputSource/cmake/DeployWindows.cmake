@@ -149,6 +149,50 @@ foreach(QT_MODULE Core Gui)
 
 endforeach()
 
+# Deploy the official x64 MSVC Release runtime DLLs.
+if(NOT CONFIG STREQUAL "Debug")
+    if("$ENV{VCToolsRedistDir}" STREQUAL "")
+        message(FATAL_ERROR "VCToolsRedistDir is not defined; cannot locate the MSVC Redistributable.")
+    endif()
+
+    file(GLOB MSVC_CRT_DIRS
+        LIST_DIRECTORIES true
+        "$ENV{VCToolsRedistDir}/x64/Microsoft.VC*.CRT"
+    )
+
+    list(LENGTH MSVC_CRT_DIRS MSVC_CRT_DIR_COUNT)
+    if(NOT MSVC_CRT_DIR_COUNT EQUAL 1)
+        message(FATAL_ERROR
+            "Expected exactly one MSVC CRT directory; found: ${MSVC_CRT_DIRS}"
+        )
+    endif()
+
+    list(GET MSVC_CRT_DIRS 0 MSVC_CRT_DIR)
+
+    foreach(MSVC_DLL
+        msvcp140.dll
+        msvcp140_1.dll
+        msvcp140_2.dll
+        msvcp140_atomic_wait.dll
+        msvcp140_codecvt_ids.dll
+        vcruntime140.dll
+        vcruntime140_1.dll
+    )
+        set(MSVC_DLL_SOURCE "${MSVC_CRT_DIR}/${MSVC_DLL}")
+
+        if(NOT EXISTS "${MSVC_DLL_SOURCE}")
+            message(FATAL_ERROR "Required MSVC Release runtime DLL not found: ${MSVC_DLL_SOURCE}")
+        endif()
+
+        file(COPY_FILE
+            "${MSVC_DLL_SOURCE}"
+            "${PACKAGE_DIR}/${MSVC_DLL}"
+            ONLY_IF_DIFFERENT
+        )
+
+        list(APPEND COPIED_DLLS "${MSVC_DLL}")
+    endforeach()
+endif()
 # Also copy DLLs already deployed beside the executable.
 # Some Qt dependencies are loaded dynamically and may not be reported by
 # GET_RUNTIME_DEPENDENCIES when scanning only the executable and platform plugin.
