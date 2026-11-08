@@ -1,63 +1,42 @@
-# GitHub workflow improvements — implementation checklist
-Review date: 2026-11-08
-Target branch: develop
-Repository default branch: master
+# گزارش تکمیل بسته مستقل Windows — MSVC Release Runtime
+تاریخ: 2026-11-08
+شاخه: develop
+مخزن: ehsramezani-creator/Rod-of-Moses
 
-## Previously verified baseline
-- [x] Windows CI builds InputSourceApp and runs CTest in Debug and Release.
-- [x] CI uses the vcpkg manifest with a pinned builtin baseline.
-- [x] CI performs runner disk cleanup and uploads the standalone Release artifact.
-- [x] The 2026-11-07 run 42370959261 for commit ebd1f8d completed successfully.
-- [x] Baseline Debug tests: 13/13 passed.
-- [x] Baseline Release tests: 13/13 passed.
-- [x] Release artifact uploaded successfully.
-- [x] Direct, Recorded, and Webcam manual operation was confirmed on the Windows development PC.
+## تغییرات انجام‌شده
+- [x] شاخه محلی develop با origin/develop همگام شد و تغییرات Deployment بدون تعارض بازیابی شدند.
+- [x] فایل InputSource/cmake/DeployWindows.cmake برای کپی DLLهای رسمی MSVC Release CRT به بسته مستقل به‌روزرسانی شد.
+- [x] کپی این هفت DLL در بسته Release اضافه و بررسی شد:
+  - msvcp140.dll
+  - msvcp140_1.dll
+  - msvcp140_2.dll
+  - msvcp140_atomic_wait.dll
+  - msvcp140_codecvt_ids.dll
+  - vcruntime140.dll
+  - vcruntime140_1.dll
+- [x] در زمان پیکربندی Debug، کپی DLLهای Release CRT اجرا نمی‌شود.
+- [x] در صورت نبود VCToolsRedistDir، نبود پوشه CRT مورد انتظار یا نبود هر DLL ضروری، مرحله Deployment با خطای مشخص متوقف می‌شود.
 
-## Prepared in the current change set
-- [x] Align CI push triggers with develop and hardstone.
-- [x] Run CI for Pull Requests targeting develop (including Dependabot update PRs) and hardstone (promotion PRs).
-- [x] Keep master outside the CI PR target list; do not add a direct develop-to-master path.
-- [x] Upgrade actions/checkout and actions/upload-artifact to current Node 24-compatible major versions.
-- [x] Add Dependabot version-update configuration for GitHub Actions and the vcpkg manifest under InputSource.
-- [x] Configure Dependabot version-update PRs to target develop.
-- [x] Correct the deployment guide to use VCPKG_ROOT and the vcpkg toolchain on first configure.
-- [x] Correct the CTest PowerShell paths and distinguish confirmed Release standalone validation from unconfirmed Debug standalone execution.
-- [x] Update dev.txt with branch responsibilities, PR flow, and manual review safeguards.
-- [x] Evaluate CMakePresets.json. Not added: existing direct CMake/CTest commands are simple, documented, and used by CI; presets would duplicate rather than simplify this workflow.
-- [x] Keep rmf.txt, temp.txt, and dev.txt tracked; no branch protection or repository visibility changes.
+## ساخت و اعتبارسنجی
+- [x] ساخت InputSourceApp در پیکربندی Release با موفقیت انجام شد.
+- [x] بسته مستقل در مسیر InputSource/build-package/Release تولید شد.
+- [x] وجود هر هفت DLL در کنار فایل اجرایی بسته و اندازه فایل‌ها بررسی شد.
+- [x] تمام ۱۳ تست CTest در پیکربندی Release موفق شدند؛ ۰ تست ناموفق.
+- [x] کاربر اجرای بسته مستقل را پس از ساخت انجام داد. جزئیات نتایج آزمون دستی در این گزارش ادعا نشده است.
 
-## Validation of the current change set
-- [x] Windows CI run 42384502129 completed successfully.
-- [x] Push-triggered CI on develop was verified by run 42384502129.
-- [x] PR-target CI for hardstone was verified by promotion PR #2 (develop → hardstone); the reviewed CI runs completed successfully.
-- [ ] Verify PR-target CI for develop on the next naturally occurring PR; do not create a PR solely for this check.
-- [x] Standalone Windows Release artifact from run 42406372078 was downloaded, extracted, and launched by the user on a clean Windows environment; the user confirmed that everything ran correctly.
+## ثبت در Git
+- [x] فقط InputSource/cmake/DeployWindows.cmake وارد Commit شد.
+- [x] فایل پشتیبان InputSource/cmake/DeployWindows.cmake.bak به‌صورت Untracked باقی ماند و وارد Commit نشد.
+- [x] Commit ثبت‌شده:
+  - شناسه: 525057bbbffae575154e450c68e3dd3ddaafef6b
+  - پیام: Deploy MSVC Release runtime DLLs in standalone package
+- [x] Commit با موفقیت به origin/develop ارسال شد.
 
-## Repository security settings — verified in GitHub UI on 2026-11-07
-- [x] Dependency Graph: ON.
-- [x] Dependabot alerts: ON.
-- [x] Dependabot security updates: ON.
-- [x] Automatic dependency submission: intentionally left Disabled.
-- [x] Grouped security updates: intentionally left OFF.
-- [x] Malware alerts: intentionally left OFF.
-- [x] Dependabot auto-triage: 0 rules enabled; no rules added.
+## موارد حفظ‌شده و محدودیت‌ها
+- [x] فایل پشتیبان DeployWindows.cmake.bak حذف یا وارد Git نشد.
+- [x] Stash با عنوان backup-deploy-msvc-runtime-before-develop-sync-2026-11-08 حفظ شد.
+- [x] هیچ تغییری در rmf.txt یا dev.txt در این مرحله انجام نشد.
+- [x] هیچ توسعه‌ای در زیرساخت GitHub Actions/automation انجام نشد.
 
-## Remaining actions
-- [ ] Promote the Dependabot configuration through the approved branch path to repository default branch master. Dependabot reads its configuration from the default branch. BLOCKED: the user explicitly prohibited any change to master; do not proceed without separate explicit authorization.
-- [ ] Verify PR-target CI for develop when the next natural PR occurs. A repository-wide search found no PR targeting develop at this review time; do not create a test PR.
-- [ ] Any later hardstone-to-master release promotion requires a separate explicit decision.
-
-## Branch and repository findings
-- Branches observed: develop, hardstone, master.
-- Repository default branch: master.
-- The branch listing previously reported protected=false for all three branches. This does not prove that no repository rulesets or other restrictions exist.
-- Promotion PR #2 (develop → hardstone) was merged successfully after CI review; merge commit: abb7a0a444f9b4ab42321d91811de017b022dd30.
-- Current comparison (hardstone as base, develop as head) reports two commits on develop and one commit on hardstone after merge base 05fd2402bbe5f072a84d74e9c38b708199d9d416. The only file difference reported is temp.txt. The hardstone-only commit is the promotion merge commit; the develop-only commit contains the newer checklist update. No application source or workflow file differences were reported. Do not merge, rebase, or move either branch as part of this checklist update; review the branch graph again before any future synchronization.
-
-## Constraints
-- Preserve modular architecture and Direct, Recorded, and Webcam sources.
-- Do not integrate an external Computer Vision algorithm as part of this workflow task.
-- Do not change branch protection, repository visibility, or GitHub plan.
-- Do not merge branches, create PRs, or alter hardstone/master as part of this checklist update.
-- Preserve local changes, stashes, backup branches, and worktrees.
-- Keep rmf.txt, temp.txt, and dev.txt tracked in Git.
+## مسیر اجرای بسته مستقل
+`InputSource/build-package/Release/InputSourceApp.exe`
