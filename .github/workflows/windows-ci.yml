@@ -1,0 +1,93 @@
+name: Windows CI
+
+on:
+  push:
+    branches:
+      - develop
+      - hardstone
+  pull_request:
+    branches:
+      - develop
+      - hardstone
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Free disk space and report capacity
+        shell: pwsh
+        run: |
+          Write-Host "Disk space before cleanup:"
+          Get-PSDrive -Name C,D | Select-Object Name, Used, Free | Format-Table -AutoSize
+
+          $androidSdk = "C:\Program Files\Android"
+          if (Test-Path $androidSdk) {
+            Write-Host "Removing unused Android SDK to free runner disk space..."
+            Remove-Item -LiteralPath $androidSdk -Recurse -Force
+          }
+
+          Write-Host "Disk space after cleanup:"
+          Get-PSDrive -Name C,D | Select-Object Name, Used, Free | Format-Table -AutoSize
+
+      - name: Show toolchain versions
+        shell: pwsh
+        run: |
+          cmake --version
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
+
+      - name: Synchronize vcpkg with manifest baseline
+        shell: pwsh
+        run: |
+          $baseline = "a4f7741c53c97354fc43222fea17955c657dd549"
+          git -C "$env:VCPKG_INSTALLATION_ROOT" fetch --no-tags origin $baseline
+          git -C "$env:VCPKG_INSTALLATION_ROOT" checkout --detach $baseline
+
+          & "$env:VCPKG_INSTALLATION_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+
+          $actual = git -C "$env:VCPKG_INSTALLATION_ROOT" rev-parse HEAD
+          if ($actual -ne $baseline) {
+            throw "vcpkg checkout does not match manifest baseline. Expected $baseline, got $actual"
+          }
+
+          Write-Host "vcpkg baseline checkout: $actual"
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
+
+      - name: Configure with vcpkg manifest
+        shell: pwsh
+        run: |
+          cmake -S InputSource -B build/ci `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+
+      - name: Build Debug
+        run: cmake --build build/ci --config Debug --parallel
+
+      - name: Test Debug
+        run: ctest --test-dir build/ci -C Debug --output-on-failure
+
+      - name: Build Release
+        run: cmake --build build/ci --config Release --parallel
+
+      - name: Test Release
+        run: ctest --test-dir build/ci -C Release --output-on-failure
+
+      - name: Upload standalone Release package
+        uses: actions/upload-artifact@v7
+        with:
+          name: Rod-of-Moses-InputSource-Windows-Release
+          path: InputSource/build-package/Release/
+          if-no-files-found: error

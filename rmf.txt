@@ -998,3 +998,99 @@ documented and the user authorizes integration.
 This handoff consolidates the completed work previously listed in temp.txt.
 After this rmf.txt update succeeds, temp.txt is to be emptied on the same branch
 so it is ready for the next explicitly defined temporary task.
+
+## 18. Branch strategy and standard development workflow — 2026-11-04
+
+This section records the repository workflow defined in `dev.txt` and is the
+current operational rule for future development sessions.
+
+### Branch responsibilities
+
+- `hardstone` is the stable, validated branch. Only changes that have completed
+  the required build, automated tests, and applicable manual validation may be
+  incorporated here.
+- `develop` is the active development branch. New implementation, experiments,
+  and development tests are performed here.
+- `master` is the primary repository branch. Do not assume that it is the
+  active development branch; follow the explicit branch workflow and the user's
+  instructions.
+- The intended remote branch set is exactly `master`, `develop`, and
+  `hardstone`. Do not create or delete branches without the user's explicit
+  authorization.
+
+### Standard session workflow
+
+1. Inspect the current Git state and the latest verified state of `hardstone`.
+2. Confirm that `develop` is based on the latest accepted `hardstone` state.
+   If it is not, inspect the graph and differences; do not synchronize
+   automatically.
+3. Record the session's prioritized tasks in `temp.txt`.
+4. Perform implementation and development validation on `develop`.
+5. Run focused tests first, followed by the relevant full Debug/Release builds
+   and test suites. Perform manual validation when applicable.
+6. Finish every item in the active `temp.txt` checklist before consolidating
+   the session results.
+7. Update `temp.txt` with the verified outcomes, then transfer permanent
+   results, remaining work, and durable workflow/architecture rules into
+   `rmf.txt`.
+8. Only after validation, move the approved changes from `develop` to
+   `hardstone`.
+9. Reconcile `develop` with the newly validated `hardstone` state before
+   beginning the next development cycle. Inspect differences first; do not
+   merge, rebase, or otherwise synchronize without explicit authorization.
+
+### Git safety and documentation rules
+
+- Before any Git operation, inspect the working tree, current branch, commit,
+  upstream configuration, branch graph, and relevant stashes/worktrees.
+- Never run `pull`, `merge`, `rebase`, `reset`, `clean`, push, branch
+  deletion, worktree deletion, or stash mutation without explicit user
+  authorization for that operation.
+- Preserve local modifications, backup branches, stashes, and worktrees.
+  Never apply or drop a stash without permission.
+- Keep `dev.txt`, `temp.txt`, and `rmf.txt` tracked in Git; never delete
+  them.
+- `dev.txt` is the permanent description of the development workflow.
+  `temp.txt` is the temporary, active-session task checklist.
+  `rmf.txt` is the permanent development handoff: verified checkpoint,
+  results, remaining tasks, and durable decisions.
+- Do not update `rmf.txt` or consolidate the active checklist while any
+  `temp.txt` task remains unfinished, unless the user explicitly overrides
+  this sequence. An explicit request to update a file is such an override for
+  that requested update only.
+- Work command-by-command: provide one PowerShell command, wait for its output,
+  then decide the next step.
+- Never report a build, test, manual check, synchronization, or file update as
+  completed unless its result has actually been observed.
+
+### Current branch-state caution
+
+The remote feature branch `feature/source-descriptor-adaptor` was deleted after
+its validated project content was promoted to `master`. The local branch with
+that name and its upstream configuration must not be assumed to have been
+deleted or repaired. Preserve the local branch, backup branch, stashes, and
+working tree. Before the next development operation, inspect the local Git
+state and explicitly establish the intended transition to `develop`; do not
+change branches or upstream configuration automatically.
+
+## 19. خلاصه وضعیت پروژه — 2026-11-07
+
+### کارهای انجام‌شده
+- [x] اولویت ۱: حفاظت از نسل‌های منبع و جلوگیری از پردازش فریم‌های قدیمی.
+- [x] اولویت ۲: مدیریت چرخه‌عمر Direct، Recorded و Webcam و قفل انتخاب منبع هنگام بازبودن Adaptor.
+- [x] اولویت ۳: تست‌های رگرسیون چرخه‌عمر و پایداری.
+- [x] اولویت ۴: اصلاحات و تثبیت مرزهای معماری FrameCore، Adaptor و AlgorithmConnector.
+- [x] اولویت ۵: معیارهای تشخیصی و عملکردی Queue و Dispatcher.
+- [x] اولویت ۶: اعتبارسنجی بسته مستقل Windows و اجرای آن خارج از پوشه پروژه.
+- [x] اعتبارسنجی کامل: ۱۳/۱۳ تست Debug و ۱۳/۱۳ تست Release موفق.
+- [x] اجرای Windows CI: هر دو پیکربندی موفق و بسته Release تولید شد.
+- [x] اجرای دستی نسخه مستقل Release و بررسی سه منبع ورودی تأیید شد.
+
+### کارهای باقیمانده
+- [ ] شناسایی و انتخاب الگوریتم واقعی Computer Vision مناسب برای WoW 3.3.5a.
+- [ ] بررسی قرارداد ورودی، مجوز، وابستگی‌ها و سازگاری الگوریتم با Windows.
+- [ ] تطبیق نیازمندی‌های الگوریتم با قراردادهای Adaptor و AlgorithmConnector.
+- [ ] طراحی اتصال مستقل الگوریتم و تست‌های اختصاصی.
+- [ ] دریافت تأیید صریح کاربر و سپس اجرای پیاده‌سازی و اعتبارسنجی.
+
+**وضعیت فعلی:** اولویت‌های زیرساختی ۱ تا ۶ تکمیل شده‌اند. هیچ الگوریتم واقعی هنوز انتخاب یا متصل نشده است. تا پیش از بررسی و تأیید کاربر، تغییری برای اتصال الگوریتم انجام نشود.
