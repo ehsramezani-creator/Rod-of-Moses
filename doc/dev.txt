@@ -1,0 +1,102 @@
+ROD OF MOSES — DEVELOPMENT WORKFLOW
+===================================
+
+1. BRANCH RESPONSIBILITIES
+
+develop
+- Active development and integration branch.
+- Perform implementation, refactoring, and experiments here.
+- Every push runs Windows CI (Debug and Release build/test).
+- Pull requests targeting develop also run CI; this includes Dependabot update PRs.
+- A successful CI run does not replace hardware-dependent manual validation.
+
+hardstone
+- Stable, verified promotion branch.
+- Promote completed work from develop to hardstone through a reviewed Pull Request.
+- CI runs for pushes and Pull Requests targeting hardstone.
+- Merge only after reviewing the diff, successful CI, and applicable manual validation.
+- Do not perform experimental or unfinished development directly here.
+
+master
+- Final/release branch.
+- Never promote develop directly to master.
+- Any future promotion to master must originate from the already-reviewed hardstone state and requires an explicit release decision.
+- The Windows CI workflow does not target master; the develop-to-hardstone workflow does not require a protected-master rule.
+- Do not assume branch protection or required status checks are enforced.
+
+2. DEVELOPMENT SESSION WORKFLOW
+
+1. Inspect the current repository and branch state before beginning.
+2. Review the latest verified hardstone baseline and compare it with develop.
+3. Define the session objectives and ordered task list in temp.txt.
+4. Perform development work on develop.
+5. Build affected targets and run focused tests, then the relevant Debug and Release suites.
+6. Perform manual validation when required by the change.
+7. If a check fails, fix and validate on develop; do not promote unverified changes.
+8. Record durable results, decisions, validation outcomes, and remaining work in rmf.txt.
+9. Open a Pull Request from develop to hardstone. Review the complete diff and wait for Windows CI to pass.
+10. Merge only after the required review and validation. Reconcile develop with the new hardstone baseline before the next development cycle, after inspecting differences.
+
+3. DEPENDENCY UPDATES
+
+- Dependabot version-update PRs are configured to target develop.
+- Review dependency changes and release notes; never merge them automatically.
+- The Windows CI workflow validates Dependabot PRs targeting develop.
+- Dependabot reads its configuration from the repository default branch. The current default branch is master, so the configuration becomes active only after it is promoted through the approved branch path to master.
+- vcpkg baseline updates can introduce breaking dependency changes and require full Debug/Release validation.
+
+4. PROJECT DOCUMENTATION
+
+dev.txt
+- Permanent description of this workflow and branch responsibilities.
+- Must remain tracked in Git.
+
+temp.txt
+- Working checklist for the current development session.
+- List tasks before implementation and update their status as work progresses.
+- After the session is completed, transfer lasting results and relevant remaining work to rmf.txt, then clear the temporary task list.
+- Must remain tracked in Git.
+
+rmf.txt
+- Permanent project handoff and status record.
+- Maintain architecture, important decisions, completed work, validation results, and remaining tasks.
+- Must remain tracked in Git.
+
+5. GIT SAFETY AND INTEGRATION RULES
+
+- Never delete rmf.txt, temp.txt, or dev.txt from Git.
+- Never delete existing branches or worktrees without explicit permission.
+- Preserve stashes; never apply or drop them without explicit permission.
+- Do not run pull, merge, rebase, reset, clean, force-push, or push local changes without explicit authorization.
+- The normal promotion direction is develop -> hardstone.
+- Do not create an automatic PR to master or merge branches without explicit approval.
+- Inspect repository status, branch heads, and relevant history before branch operations.
+- Preserve unrelated work and avoid overwriting changes made on any branch.
+
+6. VALIDATION REQUIREMENTS FOR hardstone
+
+Before promotion, confirm:
+- Relevant build succeeds.
+- Relevant automated tests pass.
+- Windows CI succeeds for Debug and Release.
+- Manual validation succeeds when applicable.
+- No known unresolved regression is introduced.
+- The session's lasting results and outstanding work are documented in rmf.txt.
+
+END OF WORKFLOW
+
+## Supplemental working rules retained from the previous RMF
+
+- Work only in the repository/module/path requested by the user.
+- User prefers step-by-step commands, one at a time, waiting for output before the next step.
+- Before code changes, inspect the complete relevant files and call sites.
+- No source-code changes unless explicitly requested.
+- Do not alter FrameManager as part of the next Adaptor flow inspection.
+- Do not merge PR #1 unless explicitly requested.
+- Preserve branches, worktrees, and stashes.
+- Never use destructive Git commands without explicit approval.
+- Keep Adaptor independent of specific computer-vision algorithms.
+- Keep SourceDescriptor separate from StandardFrame.
+- Keep this document factual: clearly distinguish implemented, tested, manually verified, pending, and historical items.
+- Do not report planned tests as passed.
+- The user's current instruction is to pause development after this documentation checkpoint.
