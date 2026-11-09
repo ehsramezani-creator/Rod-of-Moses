@@ -1,217 +1,175 @@
-گفتگوی دوشنبه ۱۸-۰۸-۱۴۰۵
-===========================
+# Discussion record — Monday, 18-08-1405
 
-موضوع: مهارت‌ها و معماری موردنیاز برای ساخت عامل هوش مصنوعی کنترل‌کننده بازی، با تمرکز بر World of Warcraft
+**Subject:** Skills and architecture required to build an AI agent that controls a game, with a focus on World of Warcraft.
 
-تاریخ: دوشنبه ۱۸ آبان ۱۴۰۵ (۹ نوامبر ۲۰۲۶)
-مخزن مرتبط: Rod-of-Moses
-شاخه مستندسازی: hardstone
+**Date:** Monday, 18 Aban 1405 (9 November 2026)  
+**Related repository:** Rod-of-Moses  
+**Documentation branch:** hardstone
 
-یادداشت درباره منبع و دقت
--------------------------
-این سند بازسازی مستندِ محتوای قابل بازیابی از گفتگو و پیام‌های موجود است، نه رونوشت کامل و کلمه‌به‌کلمه تمام پیام‌ها. بخش‌هایی که متن دقیق آن‌ها در دسترس نبوده، به‌صورت خلاصه و بدون جعل نقل‌قول ثبت شده‌اند. فهرست ۱۲ قابلیت و ۹ جزء فنی در ادامه، بر اساس متنی است که کاربر در همین گفتگو مجدداً ارائه و تأیید کرد.
+## Source and accuracy note
 
-۱. پرسش آغازین: مهارت‌های لازم برای کنترل مستقل بازی
-----------------------------------------------------
-پرسش کاربر:
-«حالا در اینترنت جستجو کن و پیدا کن که یک عامل هوش مصنوعی اگر بخواهد یک بازی را کنترل کند به چه مهارت یا ویژگی یا هر چیز دیگری نیاز دارد؟ یک لیست مختصر و مفید برام چاپ کن»
+This document is a reconstructed record of the recoverable discussion and messages, not a complete verbatim transcript of every message. Where exact wording was unavailable, the content is summarized without fabricated quotations. The list of 12 capabilities and 9 technical components below is based on text the user supplied again and confirmed in the discussion.
 
-پاسخ، بر پایه پژوهش‌های مربوط به Game-playing AI Agents، مجموعه قابلیت‌های زیر را به‌عنوان چارچوب مفهومی معرفی کرد:
+## 1. Initial question: skills required to control a game autonomously
 
-فهرست ۱۲ مهارت و قابلیت ضروری
------------------------------
-۱. Visual Perception
-   درک تصویر بازی و تشخیص محیط، اشیا، شخصیت‌ها و موانع.
+The user asked for a concise list of the skills or characteristics an AI agent would need to control a game.
 
-۲. Game State Understanding
-   تشخیص وضعیت بازی، موقعیت بازیکن، امتیاز، سلامتی و منابع.
+Based on research about game-playing AI agents, the following capabilities were introduced as a conceptual framework.
 
-۳. Goal Understanding
-   فهم هدف بازی و دستور بازیکن.
+### Twelve essential skills and capabilities
 
-۴. Planning & Reasoning
-   برنامه‌ریزی برای رسیدن به هدف و انتخاب مسیر یا توالی اقدامات مناسب.
+1. **Visual Perception** — Understand game images and recognize the environment, objects, characters, and obstacles.
+2. **Game State Understanding** — Determine the game state, player position, score, health, and resources.
+3. **Goal Understanding** — Understand the game objective and the player's instruction.
+4. **Planning & Reasoning** — Plan how to reach a goal and choose an appropriate route or action sequence.
+5. **Decision Making** — Select an appropriate action in different circumstances.
+6. **Action Control** — Control the keyboard, mouse, gamepad, or a game-specific interface.
+7. **Real-time Response** — React quickly and accurately to game events.
+8. **Memory** — Retain information about previous stages, maps, events, and experience.
+9. **Learning & Adaptation** — Learn from experience and adapt to new games and conditions.
+10. **Prediction** — Predict enemy and obstacle movement and the consequences of actions.
+11. **Error Detection & Recovery** — Detect mistakes and correct behavior.
+12. **Task Verification** — Determine success or failure and verify task completion.
 
-۵. Decision Making
-   انتخاب اقدام مناسب در شرایط مختلف.
+This list was presented as a design and analysis framework, not as a claim that a single existing agent fully implements every capability.
 
-۶. Action Control
-   کنترل صفحه‌کلید، ماوس، دسته بازی یا رابط اختصاصی بازی.
+## 2. Proposed technical components of a game agent
 
-۷. Real-time Response
-   واکنش سریع و دقیق به رویدادهای بازی.
+In addition to an AI model, the following software components were proposed:
 
-۸. Memory
-   نگهداری اطلاعات مراحل قبلی، نقشه، رویدادها و تجربه‌ها.
+1. **Game Capture** — Acquire game images or game-state information.
+2. **Perception Engine** — Analyze images and extract information about the environment.
+3. **World State Model** — Build an understandable model of the current game state.
+4. **AI Reasoning Engine** — Analyze conditions and make decisions.
+5. **Planner** — Determine a sequence of actions to achieve a goal.
+6. **Action Controller** — Send commands to the game.
+7. **Memory System** — Store previous experience and states.
+8. **Feedback Loop** — Check the result of each action and adjust the next decision.
+9. **Evaluation System** — Measure performance and success.
 
-۹. Learning & Adaptation
-   یادگیری از تجربه و سازگارشدن با بازی‌ها و شرایط جدید.
+The main agent cycle is:
 
-۱۰. Prediction
-    پیش‌بینی حرکت دشمنان، موانع و پیامد اقدامات.
+**Observation → State understanding → Decision → Planning → Execution → Outcome evaluation → Behavior correction**
 
-۱۱. Error Detection & Recovery
-    تشخیص اشتباه و اصلاح رفتار.
+The discussion noted that speed and control accuracy are especially important in fast-paced games, while memory and long-term planning are more important in open-world and strategy games.
 
-۱۲. Task Verification
-    تشخیص موفقیت یا شکست و تأیید انجام مأموریت.
+## 3. Comparing research games with World of Warcraft
 
-این دسته‌بندی به‌عنوان یک چارچوب طراحی و تحلیل معرفی شد و نه به‌عنوان ادعای وجود یک عامل واحد که همه این قابلیت‌ها را به‌طور کامل دارد.
+The user asked which games mentioned in the research sources were similar to WoW.
 
-۲. اجزای فنی پیشنهادی برای عامل بازی
-------------------------------------
-برای پیاده‌سازی چنین عاملی، علاوه بر مدل هوش مصنوعی، اجزای نرم‌افزاری زیر پیشنهاد شدند:
+The following games were discussed as examples sharing some characteristics with WoW:
 
-۱. Game Capture
-   دریافت تصویر یا اطلاعات وضعیت بازی.
+- **Valheim:** A 3D world, free movement, combat, resource gathering, exploration, and construction. It was described as the closest option in that list when considering the combination of these features.
+- **No Man's Sky:** Exploration of large environments, missions, environmental interaction, and resource management.
+- **Minecraft:** Movement, exploration, combat, resource gathering, and multi-stage objectives.
+- **Goat Simulator 3:** An open world and environmental interaction, but substantially different from WoW's RPG and combat structure.
 
-۲. Perception Engine
-   تحلیل تصاویر و استخراج اطلاعات محیط.
+It was also clarified that these games are not true substitutes for evaluating a WoW-specific agent. Benchmarks such as GameWorld do not necessarily provide a game with WoW's complete structure. Similarity here means sharing some skills and mechanics, not having identical gameplay.
 
-۳. World State Model
-   ساخت مدل قابل‌فهم از وضعیت فعلی بازی.
+## 4. The user's conclusion about WoW combining multiple skills
 
-۴. AI Reasoning Engine
-   تحلیل شرایط و تصمیم‌گیری.
+The user suggested that WoW combines many skills, while different machine-learning projects may demonstrate one or more of those skills in different games.
 
-۵. Planner
-   تعیین اقدامات متوالی برای رسیدن به هدف.
+The response considered this broadly correct, with an important refinement: WoW is not merely a collection of independent skills. It is a complex environment in which multiple skills must operate together and remain coordinated.
 
-۶. Action Controller
-   ارسال فرمان به بازی.
+Examples of skills associated with WoW activities:
 
-۷. Memory System
-   ذخیره تجربه‌ها و وضعیت‌های قبلی.
+- Recognizing the environment and objects: Visual Perception
+- Movement and pathfinding: Navigation
+- Choosing an enemy or target: Target Selection
+- Combat and ability use: Action Control and Decision Making
+- Completing quests: Goal Understanding and Planning
+- Managing inventory: Resource Management
+- Interacting with NPCs: Object Interaction
+- Predicting enemy behavior: Prediction
+- Adapting to new conditions: Learning & Adaptation
+- Completing long tasks: Long-term Planning and Memory
 
-۸. Feedback Loop
-   بررسی نتیجه هر حرکت و اصلاح تصمیم بعدی.
+Important qualification: strong performance by an agent on one skill or in one game does not by itself guarantee that the same agent can perform that skill in WoW. Differences in environment, control interface, camera, game rules, timing, and the combination of skills must be considered.
 
-۹. Evaluation System
-   اندازه‌گیری عملکرد و میزان موفقیت.
+## 5. Separating the actual status of Rod-of-Moses from the target Game Agent architecture
 
-چرخه اصلی عملکرد عامل:
-مشاهده ← درک وضعیت ← تصمیم‌گیری ← برنامه‌ریزی ← اجرا ← ارزیابی نتیجه ← اصلاح رفتار
+The discussion then examined how much of the proposed system had actually been implemented. An earlier response incorrectly attributed capabilities such as YOLO, OCR, game-state analysis, and game control to the project.
 
-در پاسخ توضیح داده شد که سرعت و دقت کنترل در بازی‌های سریع اهمیت زیادی دارد و حافظه و برنامه‌ریزی بلندمدت در بازی‌های جهان‌باز و استراتژیک اهمیت بیشتری پیدا می‌کنند.
+The user corrected this attribution:
 
-۳. مقایسه بازی‌های پژوهشی با World of Warcraft
-----------------------------------------------
-پرسش کاربر:
-«کدام بازی که در منابع چاپ کردی به بازی wow شباهت دارد؟»
+> In the Rod-of-Moses project, we have only written a program that reads images from different inputs. We have done nothing else.
 
-در پاسخ مقایسه‌ای، بازی‌های زیر به‌عنوان نمونه‌هایی با بعضی ویژگی‌های مشترک با WoW مطرح شدند:
+That correction was accepted. Rod-of-Moses must not be confused with another project or example involving Computer Vision and WoW.
 
-- Valheim: جهان سه‌بعدی، حرکت آزاد، مبارزه، جمع‌آوری منابع، اکتشاف و ساخت‌وساز؛ از نظر مجموعه این ویژگی‌ها نزدیک‌ترین گزینه در آن فهرست معرفی شد.
-- No Man's Sky: اکتشاف محیط‌های بزرگ، مأموریت، تعامل با محیط و مدیریت منابع.
-- Minecraft: حرکت، اکتشاف، مبارزه، جمع‌آوری منابع و انجام اهداف چندمرحله‌ای.
-- Goat Simulator 3: جهان باز و تعامل با محیط، اما با فاصله زیاد از ساختار RPG و مبارزه WoW.
+The correct project status, based on the user's clarification and project documentation, is:
 
-همچنین تصریح شد که این بازی‌ها جایگزین واقعی WoW برای ارزیابی نهایی یک عامل مخصوص WoW نیستند و بنچمارک‌هایی مانند GameWorld لزوماً بازی‌ای با ساختار کامل مشابه WoW ارائه نمی‌کنند. شباهت در اینجا به معنی اشتراک بعضی مهارت‌ها و مکانیک‌هاست، نه یکسان‌بودن گیم‌پلی.
+- The application acquires images/frames from multiple input sources.
+- Current sources are Direct, Recorded, and Webcam.
+- Infrastructure exists for source and frame lifecycle management, frame preparation and normalization, and contracts for connecting external algorithms.
+- This infrastructure provides a foundation for receiving images and delivering them to future processing components.
 
-۴. جمع‌بندی کاربر درباره ترکیبی‌بودن WoW
-----------------------------------------
-پرسش کاربر:
-«پس بازی wow ترکیبی از مهارت های مختلف است که در سایر پروژهای یادگیری ماشین هر بازی توانسته مشابه یکی از این مهارت ها به خوبی عمل کند. آیا درست میگم یا اشتباه میکنم؟ در صورت نیاز گفته من را اصلاح کن»
+The following must not be described as implemented Rod-of-Moses capabilities:
 
-جمع‌بندی پاسخ:
-برداشت کاربر در اساس درست ارزیابی شد، با این اصلاح که WoW صرفاً مجموعه‌ای از مهارت‌های مستقل نیست؛ محیطی پیچیده است که در آن چندین مهارت باید هم‌زمان و هماهنگ عمل کنند.
+- Object detection or analysis of game-image content.
+- Extraction or understanding of WoW game state.
+- Target recognition or quest planning.
+- Intelligent decision-making.
+- Autonomous character control or ability execution.
+- Agent experiential memory or learning.
 
-نمونه تطبیق مهارت‌ها با فعالیت‌های WoW:
-- تشخیص محیط و اشیا: Visual Perception
-- حرکت و مسیریابی: Navigation
-- انتخاب دشمن یا هدف: Target Selection
-- مبارزه و استفاده از Ability: Action Control و Decision Making
-- انجام Quest: Goal Understanding و Planning
-- مدیریت Inventory: Resource Management
-- تعامل با NPCها: Object Interaction
-- پیش‌بینی رفتار دشمن: Prediction
-- سازگاری با شرایط جدید: Learning & Adaptation
-- انجام مأموریت‌های طولانی: Long-term Planning و Memory
+Therefore, Rod-of-Moses is currently an image-input acquisition and preparation infrastructure, not a Game Agent and not a complete Computer Vision system for WoW.
 
-نکته اصلاحی مهم:
-عملکرد خوب یک عامل در یک مهارت یا بازی، به‌تنهایی تضمین نمی‌کند که همان عامل بتواند آن مهارت را در WoW نیز انجام دهد. تفاوت محیط، رابط کنترل، دوربین، قواعد بازی، زمان‌بندی و ترکیب مهارت‌ها باید در نظر گرفته شود.
+## 6. Target conceptual architecture and its distinction from the current project
 
-۵. تفکیک وضعیت واقعی Rod-of-Moses از معماری هدف Game Agent
-----------------------------------------------------------
-در ادامه گفتگو، درباره میزان پیشرفت پروژه سؤال شد. ابتدا پاسخی اشتباه ارائه شد که قابلیت‌هایی مانند YOLO، OCR، تحلیل وضعیت و کنترل بازی را به پروژه نسبت می‌داد.
+The user supplied the list of 12 capabilities and 9 technical components again and asked that it be retained as a reference.
 
-کاربر این نسبت‌دادن را اصلاح کرد و توضیح داد:
-«ما در پروژه Rod-of-Moses فقط یک برنامه نوشتیم که تصاویر را از ورودی های مختلف میخونه
-کار دیگه ای نکردیم»
+The required distinction is:
 
-این اصلاح پذیرفته شد. وضعیت Rod-of-Moses نباید با پروژه یا نمونه‌کار دیگری درباره Computer Vision و WoW اشتباه گرفته شود.
+- **Target architecture:** The 12 capabilities and 9 technical components recorded in this document.
+- **Current Rod-of-Moses status:** Image acquisition from multiple inputs and infrastructure for frame preparation/delivery.
+- **Future stages:** Development and connection of Perception, game-state understanding, decision-making, planning, control, memory, learning, and evaluation capabilities.
 
-وضعیت صحیح Rod-of-Moses بر اساس توضیح کاربر و مستندات پروژه:
-- برنامه تصاویر/فریم‌ها را از ورودی‌های مختلف دریافت می‌کند.
-- ورودی‌های فعلی عبارت‌اند از Direct، Recorded و Webcam.
-- زیرساخت مدیریت منبع و فریم، آماده‌سازی و نرمال‌سازی فریم و قراردادهای اتصال به الگوریتم‌های خارجی وجود دارد.
-- این زیرساخت، بستر دریافت و تحویل تصویر به پردازشگرهای آینده است.
+This list is the conceptual target framework. It does not mean those components have been implemented in Rod-of-Moses.
 
-مواردی که نباید به‌عنوان قابلیت پیاده‌سازی‌شده Rod-of-Moses معرفی شوند:
-- تشخیص اشیا یا تحلیل محتوای تصویر بازی؛
-- استخراج و فهم وضعیت WoW؛
-- تشخیص هدف یا برنامه‌ریزی Quest؛
-- تصمیم‌گیری هوشمند؛
-- کنترل مستقل شخصیت یا اجرای Ability؛
-- حافظه تجربی یا یادگیری عامل.
+## 7. Research sources mentioned in the discussion
 
-بنابراین Rod-of-Moses در وضعیت فعلی یک زیرساخت دریافت و آماده‌سازی ورودی تصویر است، نه Game Agent و نه سامانه کامل Computer Vision برای WoW.
+The following sources were introduced in the initial research response:
 
-۶. معماری مفهومی هدف و مرز آن با وضعیت فعلی
--------------------------------------------
-کاربر متن فهرست ۱۲ قابلیت و ۹ جزء فنی را مجدداً ارائه کرد و خواست آن را به خاطر بسپارم. این فهرست باید مرجع مفهومی طراحی عامل بازی در گفتگوهای بعدی باشد.
-
-تفکیک لازم:
-- معماری هدف: ۱۲ قابلیت و ۹ جزء فنی ثبت‌شده در این سند.
-- وضعیت فعلی Rod-of-Moses: دریافت تصویر از ورودی‌های گوناگون و زیرساخت آماده‌سازی/انتقال فریم.
-- مراحل آینده: توسعه و اتصال قابلیت‌های Perception، فهم وضعیت بازی، تصمیم‌گیری، برنامه‌ریزی، کنترل، حافظه، یادگیری و ارزیابی.
-
-این فهرست نقشه مفهومی هدف است و به معنی پیاده‌سازی‌شدن آن اجزا در Rod-of-Moses نیست.
-
-۷. منابع پژوهشی معرفی‌شده در گفتگو
-----------------------------------
-منابعی که در پاسخ پژوهشی اولیه معرفی شدند:
-
-- A Survey on Large Language Model-Based Game Agents:
+- A Survey on Large Language Model-Based Game Agents:  
   https://doi.org/10.48550/ARXIV.2404.02039
-
-- Google DeepMind — SIMA:
+- Google DeepMind — SIMA:  
   https://deepmind.google/blog/sima-generalist-ai-agent-for-3d-virtual-environments/
-
-- Google DeepMind — SIMA 2:
+- Google DeepMind — SIMA 2:  
   https://deepmind.google/blog/sima-2-an-agent-that-plays-reasons-and-learns-with-you-in-virtual-3d-worlds/
-
-- GameWorld Benchmark:
+- GameWorld Benchmark:  
   https://gameworld-project.github.io/
-
-- پژوهش/منبع مرتبط با برنامه‌ریزی در بازی‌ها:
+- Research/source related to planning in games:  
   https://www.mdpi.com/2076-3417/10/13/4529
 
-این پیوندها به‌عنوان منابعی که در گفتگو معرفی شدند ثبت شده‌اند؛ ثبت آن‌ها به معنی بازبینی مستقل و مجدد همه جزئیات صفحات در زمان ایجاد این سند نیست.
+These links are recorded as sources mentioned in the discussion. Their inclusion does not mean that every detail on each page was independently rechecked when this document was created.
 
-۸. نتیجه و اصل راهنما برای ادامه کار
------------------------------------
-هدف بلندمدت مورد بحث، ساخت عاملی است که بتواند در WoW یا بازی‌های دیگر به‌صورت مستقل عمل کند. برای رسیدن به آن، می‌توان قابلیت‌ها را به اجزای تخصصی تفکیک و هرکدام را جداگانه ارزیابی کرد، اما در نهایت عامل باید آن‌ها را در یک چرخه هماهنگ و یکپارچه به کار گیرد.
+## 8. Conclusion and guiding principle for future work
 
-اصل معماری پیشنهادی:
-مهارت‌های تخصصی و ماژولار + قراردادهای روشن ورودی/خروجی + یک هماهنگ‌کننده مرکزی برای انتخاب و توالی اقدامات + حلقه بازخورد و ارزیابی.
+The long-term goal discussed is an agent that can operate autonomously in WoW or other games. Reaching that goal may require separating capabilities into specialized components and evaluating each independently. Ultimately, however, the agent must use them together in a coordinated, integrated cycle.
 
-این اصل یک پیشنهاد معماری برای آینده است، نه تصمیمی برای شروع فوری پیاده‌سازی همه اجزا.
+Proposed architectural principle:
 
-۹. تفکیک Computer Vision Algorithms از Game Skills
---------------------------------------------------
-در گفتگوی بعدی، کاربر دو دسته را از یکدیگر تفکیک کرد:
+**Specialized modular skills + clear input/output contracts + a central coordinator for selecting and sequencing actions + a feedback and evaluation loop.**
 
-- Computer Vision Algorithms: الگوریتم‌هایی که از تصویر، اطلاعات یا ویژگی‌های موردنیاز را استخراج می‌کنند یا تصویر را پردازش و تبدیل می‌کنند.
-- Game Skills: ماژول‌هایی که با استفاده از اطلاعات درک‌شده از بازی، وظایف مشخص بازی را انجام می‌دهند.
+This is a future architectural proposal, not a decision to begin implementing every component immediately.
 
-این دو دسته از نظر مفهومی متفاوت‌اند:
-- الگوریتم بینایی ماشین ابزار ادراک و پردازش تصویر است؛ برای مثال Object Detection می‌تواند مکان دشمن را تشخیص دهد.
-- مهارت بازی از اطلاعات حاصل برای انجام یک وظیفه استفاده می‌کند؛ برای مثال Combat می‌تواند با توجه به موقعیت دشمن و وضعیت بازیکن، درباره مبارزه یا عقب‌نشینی تصمیم بگیرد.
+## 9. Distinguishing Computer Vision Algorithms from Game Skills
 
-بنابراین تشخیص دشمن با تصمیم‌گیری برای مبارزه یک کار واحد نیستند و نباید در یک دسته قرار گیرند.
+In the next discussion, the user separated two categories:
 
-نمونه‌هایی از Computer Vision Algorithms:
+- **Computer Vision Algorithms:** Algorithms that extract required information or features from an image, or process and transform the image.
+- **Game Skills:** Modules that use the understood game information to perform specific game tasks.
+
+These categories are conceptually different:
+
+- A Computer Vision algorithm is a tool for image perception and processing. For example, Object Detection can identify an enemy's location.
+- A Game Skill uses the resulting information to perform a task. For example, Combat can decide whether to fight or retreat based on the enemy's location and the player's state.
+
+Therefore, detecting an enemy and deciding to fight it are not the same task and should not be placed in the same category.
+
+Examples of Computer Vision Algorithms:
+
 - Object Detection
 - Object Tracking
 - OCR
@@ -222,7 +180,8 @@
 - Template Matching
 - Image Registration
 
-نمونه‌هایی از Game Skills:
+Examples of Game Skills:
+
 - Navigation
 - Combat
 - Target Selection
@@ -230,18 +189,19 @@
 - Inventory Management
 - Object Interaction
 
-این فهرست‌ها نمونه اولیه‌اند و فهرست نهایی مهارت‌ها و الگوریتم‌ها باید از بررسی پروژه‌های واقعی استخراج شود.
+These are initial examples. The final lists of skills and algorithms must be derived from examining real projects.
 
-۱۰. ماتریس ارتباط Computer Vision Algorithms و Game Skills
-----------------------------------------------------------
-کاربر تأیید کرد که هدف، ساخت ماتریسی است که یک محور آن Computer Vision Algorithms و محور دیگر آن Game Skills باشد.
+## 10. Matrix connecting Computer Vision Algorithms and Game Skills
 
-ساختار مفهومی ماتریس:
-- سطرها: الگوریتم‌های Computer Vision
-- ستون‌ها: مهارت‌های Game Skills
-- هر خانه: مشخص می‌کند آیا یک مهارت از خروجی یک الگوریتم استفاده می‌کند یا خیر؛ در صورت نیاز، نوع و جزئیات این استفاده نیز ثبت می‌شود.
+The user confirmed the goal of building a matrix with Computer Vision Algorithms on one axis and Game Skills on the other.
 
-نمونه صرفاً نمایشی از ماتریس:
+Conceptual matrix structure:
+
+- Rows: Computer Vision algorithms.
+- Columns: Game Skills.
+- Each cell: Indicates whether a skill uses the output of an algorithm; where necessary, the type and details of that use should also be recorded.
+
+Illustrative example only:
 
 | Computer Vision Algorithms | Navigation | Combat | Target Selection | Quest | Inventory |
 |---|---|---|---|---|---|
@@ -254,83 +214,75 @@
 | Optical Flow | ✓ | ✓ | | | |
 | Template Matching | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-علامت‌ها در این جدول فقط برای توضیح شکل ماتریس هستند و وابستگی‌های تأییدشده یا قابلیت‌های پیاده‌سازی‌شده محسوب نمی‌شوند. خانه‌های ماتریس باید پس از بررسی شواهد هر پروژه تکمیل شوند.
+The marks in this table only explain the matrix format. They are not verified dependencies or implemented capabilities. Matrix cells must be completed after examining evidence from each project.
 
-رابطه دو محور الزاماً یک‌به‌یک نیست:
-- یک Game Skill ممکن است برای انجام وظیفه خود به چند الگوریتم CV نیاز داشته باشد.
-- یک الگوریتم CV ممکن است خروجی موردنیاز چند Game Skill را فراهم کند.
-- ممکن است یک پروژه برای بخشی از اطلاعات از رابط یا API بازی، داده متنی یا داده ساختاریافته استفاده کند؛ این ورودی‌ها باید جدا از الگوریتم‌های CV ثبت شوند.
+The relationship between the axes is not necessarily one-to-one:
 
-۱۱. نقش World State Model در ارتباط دو محور
--------------------------------------------
-ماتریس، ارتباط و میزان استفاده مهارت‌ها از خروجی الگوریتم‌ها را نشان می‌دهد؛ اما پیشنهاد معماری این است که Game Skills مستقیماً به جزئیات پیاده‌سازی الگوریتم‌های CV وابسته نشوند.
+- A Game Skill may require several Computer Vision algorithms to perform its task.
+- A Computer Vision algorithm may provide information used by several Game Skills.
+- A project may obtain some information from a game interface/API, textual data, or structured data. These sources must be recorded separately from Computer Vision algorithms.
 
-جریان مفهومی پیشنهادی:
+## 11. Role of the World State Model between the two axes
 
-Game Capture
-    ↓
-Computer Vision Algorithms / سایر منابع اطلاعاتی
-    ↓
-World State Model
-    ↓
-Game Skills
-    ↓
-Reasoning / Planning و Action Controller
+The matrix represents the relationship and use of algorithm outputs by skills. However, the proposed architecture is that Game Skills should not depend directly on the implementation details of individual Computer Vision algorithms.
 
-World State Model اطلاعات حاصل از منابع مختلف را تجمیع و به شکل وضعیت قابل‌فهم و منسجم بازی ارائه می‌کند. در نتیجه، Game Skills به اطلاعات معنایی و وضعیت بازی تکیه می‌کنند، نه به خروجی خام یا رابط اختصاصی یک الگوریتم.
+Proposed conceptual flow:
 
-این ساختار یک پیشنهاد معماری برای سامانه هدف است و نباید با وضعیت فعلی کد Rod-of-Moses اشتباه گرفته شود.
+Game Capture  
+↓  
+Computer Vision Algorithms / other information sources  
+↓  
+World State Model  
+↓  
+Game Skills  
+↓  
+Reasoning / Planning and Action Controller
 
-۱۲. روش اجرایی ساخت ماتریس از پروژه‌های واقعی
-----------------------------------------------
-کاربر روش زیر را برای تکمیل تدریجی ماتریس انتخاب کرد:
+The World State Model combines information from different sources and presents a coherent, understandable game state. Game Skills therefore rely on semantic information and game state, rather than raw outputs or an algorithm-specific interface.
 
-۱. استخراج Game Skills:
-   پروژه‌هایی که قبلاً انجام شده‌اند یا عامل‌های بازی موجود بررسی می‌شوند. وظایف واقعی آن‌ها شناسایی و به مهارت‌های مستقل و قابل‌تعریف تقسیم می‌شوند.
+This is an architectural proposal for the target system and must not be confused with the current Rod-of-Moses codebase.
 
-۲. استخراج الگوریتم‌ها و منابع ادراک:
-   برای هر پروژه بررسی می‌شود از چه الگوریتم‌های Computer Vision استفاده کرده، هر الگوریتم چه ورودی و خروجی‌ای دارد و چه اطلاعاتی فراهم می‌کند.
+## 12. Practical method for building the matrix from real projects
 
-۳. بازیابی الگوریتم‌های موردنیاز:
-   الگوریتم‌ها می‌توانند از خود پروژه‌های بررسی‌شده استخراج شوند یا در صورت نیاز از مخازن GitHub و منابع معتبر دیگر پیدا و ارزیابی شوند.
+The user selected the following method for gradually completing the matrix:
 
-۴. ثبت ارتباط‌ها:
-   مشخص می‌شود هر Game Skill از کدام الگوریتم‌ها یا منابع اطلاعاتی استفاده می‌کند. ارتباط‌ها باید بر اساس کد، مستندات یا شواهد قابل بررسی ثبت شوند، نه صرفاً بر اساس حدس.
+1. **Extract Game Skills:** Examine previously completed projects and existing game agents. Identify their actual tasks and divide them into independent, clearly defined skills.
+2. **Extract algorithms and perception sources:** For each project, determine which Computer Vision algorithms it uses, what input and output each algorithm has, and what information it provides.
+3. **Find required algorithms:** Algorithms may be obtained from the projects under examination or, when needed, found and evaluated in GitHub repositories and other reliable sources.
+4. **Record relationships:** Determine which algorithms or information sources each Game Skill uses. Record relationships based on code, documentation, or verifiable evidence—not assumption alone.
+5. **Complete and review the matrix:** Expand the matrix gradually as more projects are examined. Mark uncertain items as “needs review” rather than incorrectly recording them as confirmed dependencies.
 
-۵. تکمیل و بازبینی ماتریس:
-   ماتریس به‌تدریج و با بررسی پروژه‌های بیشتر کامل می‌شود. موارد نامشخص باید با وضعیت «نیازمند بررسی» مشخص شوند و به‌اشتباه وابستگی قطعی ثبت نشوند.
+## 13. Proposed template for recording project information
 
-۱۳. قالب پیشنهادی ثبت اطلاعات هر پروژه
----------------------------------------
-برای اینکه نتایج پروژه‌های مختلف قابل مقایسه و ادغام در ماتریس باشند، برای هر پروژه این اطلاعات ثبت شود:
+To make results from different projects comparable and suitable for consolidation into the matrix, record the following for each project:
 
-- نام پروژه و نشانی مخزن یا منبع
-- نسخه، شاخه یا commit بررسی‌شده، در صورت دسترسی
-- هدف و شرح کوتاه پروژه
-- Game Skills شناسایی‌شده و شواهد پیاده‌سازی هر مهارت
-- الگوریتم‌های Computer Vision استفاده‌شده
-- اطلاعاتی که هر الگوریتم از تصویر استخراج یا پردازش می‌کند
-- ورودی و خروجی هر الگوریتم
-- کتابخانه‌ها، چارچوب‌ها و وابستگی‌ها
-- منابع غیرتصویری اطلاعات، مانند API بازی یا داده ساختاریافته
-- ارتباط هر مهارت با الگوریتم‌ها و منابع اطلاعاتی
-- وضعیت کد، تست‌ها و امکان استفاده مجدد
-- محدودیت‌ها، پیش‌نیازها و موارد نیازمند بررسی
+- Project name and repository/source URL.
+- Examined version, branch, or commit, when available.
+- Project objective and brief description.
+- Identified Game Skills and evidence of each skill's implementation.
+- Computer Vision algorithms used.
+- Information extracted or processed by each algorithm.
+- Input and output of each algorithm.
+- Libraries, frameworks, and dependencies.
+- Non-visual information sources, such as a game API or structured data.
+- Relationship of each skill to algorithms and information sources.
+- Code and test status, and potential for reuse.
+- Limitations, prerequisites, and items requiring further review.
 
-نکته دقت: وجود نام یک الگوریتم در توضیحات پروژه به‌تنهایی اثبات نمی‌کند که آن الگوریتم واقعاً در کد استفاده شده است. تا حد امکان باید کد، مستندات فنی و روش اجرای پروژه بررسی شوند.
+Accuracy note: the presence of an algorithm's name in a project's description does not by itself prove that the algorithm is actually used in the code. Where possible, inspect the code, technical documentation, and execution method.
 
-۱۴. اصل راهنمای ادامه پژوهش
-----------------------------
-هدف، ساخت یک ماتریس مبتنی بر شواهد است؛ نه تهیه یک جدول فرضی از تمام مهارت‌ها و الگوریتم‌های ممکن.
+## 14. Guiding principle for continued research
 
-ابتدا Game Skills از پروژه‌های انجام‌شده و واقعی استخراج می‌شوند. سپس الگوریتم‌های CV مورد استفاده یا موردنیاز هر مهارت شناسایی می‌شوند؛ این الگوریتم‌ها می‌توانند از همان پروژه‌ها یا از مخازن مستقل GitHub به دست آیند. در نهایت ارتباط‌ها با واسطه مفهومی World State Model سازمان‌دهی می‌شوند.
+The goal is to build an evidence-based matrix, not a hypothetical table of every possible skill and algorithm.
 
-در این فرایند:
-- فهرست مهارت‌ها و الگوریتم‌ها باز و قابل توسعه باقی می‌ماند.
-- یک الگوریتم می‌تواند به چند مهارت خدمت کند و یک مهارت می‌تواند چند الگوریتم را به کار گیرد.
-- منابع اطلاعاتی غیرتصویری با الگوریتم‌های Computer Vision مخلوط نمی‌شوند.
-- هر ارتباط ثبت‌شده باید منبع و شواهد داشته باشد.
-- این روش پژوهشی و معماری هدف است و به معنی اضافه‌شدن قابلیت‌های CV یا Game Skills به کد فعلی Rod-of-Moses نیست.
+First, extract Game Skills from real, completed projects. Then identify the Computer Vision algorithms used or required by each skill. These algorithms may come from the same projects or from independent GitHub repositories. Finally, organize the relationships using the conceptual World State Model as an intermediary.
 
-پایان افزوده‌های گفتگوی بعدی
+Throughout this process:
 
+- Keep the lists of skills and algorithms open and extensible.
+- One algorithm may support multiple skills, and one skill may use multiple algorithms.
+- Keep non-visual information sources separate from Computer Vision algorithms.
+- Every recorded relationship must have a source and supporting evidence.
+- This is a research method and target architecture; it does not mean Computer Vision or Game Skills capabilities have been added to the current Rod-of-Moses code.
+
+**End of the additions from the subsequent discussion.**
