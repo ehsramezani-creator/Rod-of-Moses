@@ -3,7 +3,7 @@
   "name": "rod-of-moses-input-source",
   "version-string": "1.0.0",
   "description": "Dependencies for the Rod of Moses Windows input and adaptor application",
-  "builtin-baseline": "a4f7741c53c97354fc43222fea17955c657dd549",
+  "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
   "dependencies": [
     {
       "name": "qtbase",
