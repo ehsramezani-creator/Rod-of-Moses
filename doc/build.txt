@@ -1,0 +1,115 @@
+# Rod-of-Moses — Development Environment and Build Guide
+
+Recorded development environment, local paths, and PowerShell instructions for Git inspection, CMake configuration, builds, tests, application execution, and manual source validation. Verify local paths and tool versions before use.
+
+## 5. Development environment and paths
+
+Previously reported local environment:
+- Windows 11 x64.
+- ASUS VivoBook X515EA.
+- Visual Studio Community 2026 / MSVC x64.
+- CMake 4.3.1-msvc1.
+- Qt 6 and OpenCV 4.12.0 through vcpkg.
+- vcpkg root: `C:\Users\ehsra\Documents\GitHub\vcpkg`
+- vcpkg toolchain: `C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake`
+- Triplet: `x64-windows`
+
+Build directories:
+- Validation/build tree: `InputSource\build-validation\`
+- Deployment output: `InputSource\build-package\Debug\`
+- Deployment output: `InputSource\build-package\Release\`
+
+Build directories are generated artifacts. Do not delete them as routine cleanup; inspect caches first.
+
+## 6. Build, test, and run instructions
+
+All commands assume PowerShell opened at:
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
+
+### 6.1 Verify Git state first
+
+```powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+git status -sb
+git log -1 --format="%H%n%s%n%cI"
+git branch -vv
+git remote -v
+```
+
+Expected branch at this checkpoint:
+`feature/source-descriptor-adaptor`
+
+Expected synchronized HEAD at this checkpoint:
+`25f4edc3b7a28da29b63cadfad510e2fa96f5c8b`
+
+If the remote has advanced, inspect the difference before pulling or changing anything. Never overwrite local work.
+
+### 6.2 Configure only if needed
+
+Check whether the existing CMake cache exists:
+
+```powershell
+Test-Path ".\InputSource\build-validation\CMakeCache.txt"
+```
+
+If it exists, inspect the generator/toolchain/triplet before reconfiguring. Do not delete it just to force a new configure.
+
+If it does not exist or is unusable, configure:
+
+```powershell
+cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+```
+
+### 6.3 Build Debug and Release
+
+```powershell
+cmake --build .\InputSource\build-validation --config Debug --parallel 4
+cmake --build .\InputSource\build-validation --config Release --parallel 4
+```
+
+### 6.4 Enumerate and run automated tests
+
+```powershell
+ctest --test-dir .\InputSource\build-validation -N
+ctest --test-dir .\InputSource\build-validation -C Debug --output-on-failure
+ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
+```
+
+Expected current inventory: 13 test targets. Re-check with `ctest -N` after future code changes; test inventory may grow.
+
+### 6.5 Run the application
+
+For direct execution from the validation build:
+
+```powershell
+& ".\InputSource\build-validation\Debug\InputSourceApp.exe"
+```
+
+For the standalone Debug deployment package, run from its own directory so the executable resolves its app-local runtime files:
+
+```powershell
+Set-Location ".\InputSource\build-package\Debug"
+.\InputSourceApp.exe
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+```
+
+For the standalone Release deployment package:
+
+```powershell
+Set-Location ".\InputSource\build-package\Release"
+.\InputSourceApp.exe
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+```
+
+### 6.6 Manual source test checklist
+
+Test one source at a time:
+- Direct: enumerate/select target window, start capture, verify preview and Adaptor metadata, stop, reconnect.
+- Recorded: open a video, play/pause, seek, inspect frame number/timestamp, stop, reopen.
+- Webcam: refresh device list, open selected camera, verify stream, stop/reconnect, verify device list does not duplicate entries and handles disappeared devices.
+- For each source, open Adaptor and inspect source identity/name, connection state, dimensions, FPS, pixel format, color space, frame number, and capture timestamp.
+- Switch between sources and confirm that frames from the old source do not continue downstream.
+- Test disconnect/reconnect and no-frame conditions.
+- Record Debug and Release manual results separately.
+
+For deployment instructions and known packaging details, read `InputSource/DEPLOYMENT.md`.
