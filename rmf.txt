@@ -2,45 +2,96 @@
 
 Last updated: 2026-11-09
 
-This is the concise entry point for resuming work. Read this file first, then consult the topic-specific documents under doc/. Verify Git state and the current branch before relying on historical checkpoints.
+This file is the concise entry point for resuming work and the index to the project's documentation. Read it first, then consult the relevant topic documents under `doc/`. Verify the actual repository state before relying on any dated or historical checkpoint.
 
-## Repository
+## Repository and documentation layout
+
 - Repository: https://github.com/ehsramezani-creator/Rod-of-Moses
-- Documentation branch updated by this reorganization: hardstone.
-- This file remains at the repository root as rmf.txt.
-- All other project text documentation, workflow, and task-list files are stored under doc/.
+- This documentation update is on branch `hardstone`.
+- `rmf.txt` remains at the repository root as the concise handoff and documentation index.
+- All other project text documentation, workflow records, and task-list files are stored under `doc/`.
+- The `doc/` directory contains 18 text files: 9 English documents and their 9 Persian counterparts. Each Persian counterpart uses the `-FA.txt` suffix.
 
-## Documentation index
+## Documentation index — contents of every file in doc/
 
-| File | Contents |
-|---|---|
-| doc/dev.txt | Permanent development workflow: branch responsibilities, Git/GitHub process, validation and documentation rules, and working protocol. |
-| doc/temp.txt | Temporary task list for the active session; currently records that there are no active tasks. |
-| doc/history.txt | Historical development record: completed work, build/test outcomes, manual verification, architecture-review checkpoints, deployment milestones, branch-strategy snapshots, and dated status reports. Historical entries retain their original dates and are not automatically current. |
-| doc/architecture.txt | Project purpose, module boundaries, source and GUI lifecycle architecture, processing pipeline, source-tree responsibility map, and computer-vision taxonomy/specification architecture. |
-| doc/build.txt | Development environment and local paths, Git-state inspection, CMake configuration, Debug/Release builds, CTest, application launch, and manual source-validation instructions. Verify paths and tool versions before use. |
-| doc/decisions.txt | Decision register covering adopted architectural rules, agreed requirements, proposed directions, unresolved design questions, decision status, dates, and references. |
-| doc/algorithms.txt | CV01–CV15 catalog, algorithm identity/category/input/output specifications, license/dependency/build/integration requirements, architectural constraints, and selection/integration sequence. It does not imply any concrete algorithm is integrated. |
+The descriptions below are based on reading and reviewing the corresponding files on `hardstone`, not merely on their filenames.
 
-## Current handoff
+| File | Language | Contents |
+|---|---|---|
+| [doc/dev.txt](doc/dev.txt) | English | Permanent development workflow. Defines the responsibilities of `develop`, `hardstone`, and `master`; the development-session sequence; dependency-update/Dependabot handling; Git safety and branch-promotion rules; documentation roles; and validation requirements before promotion to `hardstone`. |
+| [doc/dev-FA.txt](doc/dev-FA.txt) | Persian | Persian counterpart of `dev.txt`. Describes the same branch strategy, development workflow, dependency-update process, Git safeguards, documentation responsibilities, and validation requirements. |
+| [doc/temp.txt](doc/temp.txt) | English | Temporary checklist for the active work session. Its current content says that there are no active tasks. It is not the permanent project-status record. |
+| [doc/temp-FA.txt](doc/temp-FA.txt) | Persian | Persian counterpart of `temp.txt`. The current list is empty and states that there are no active tasks. |
+| [doc/history.txt](doc/history.txt) | English | Detailed chronological development record. Covers completed implementation, capture sources, Adaptor and AlgorithmConnector, build/test results, manual verification, architecture reviews, historical defects and their later status, deployment milestones, Git checkpoints, completed priorities, and remaining work. Dates and evidence are retained; older checkpoints are historical and must not automatically be treated as current. |
+| [doc/history-FA.txt](doc/history-FA.txt) | Persian | Persian counterpart of `history.txt`, covering the same development chronology, implementation and deployment milestones, test evidence, dated checkpoints, decisions, and outstanding work. |
+| [doc/architecture.txt](doc/architecture.txt) | English | Architecture and module reference. Explains project purpose, active input sources, module boundaries, GUI/source lifecycle, the intended frame-processing path, and the responsibilities/files in Adaptor, AlgorithmConnector, FrameCore, DirectCapture, RecordedCapture, WebcamCapture, and the legacy GUI. Also records the CV01–CV15 taxonomy and proposed algorithm category/input/output specification architecture. Its source-tree map is explicitly tied to commit `25f4edc`; verify the current tree before treating that map as an exact inventory. |
+| [doc/architecture-FA.txt](doc/architecture-FA.txt) | Persian | Persian counterpart of `architecture.txt`, including project/module architecture, source responsibilities, processing flow, source-tree map, and the computer-vision taxonomy/specification direction. The source-tree map retains the same historical commit reference. |
+| [doc/build.txt](doc/build.txt) | English | Development environment and build guide. Records previously reported Windows/Visual Studio/MSVC/CMake/Qt/OpenCV/vcpkg versions and local paths, Git-state inspection commands, CMake configuration, Debug/Release build and CTest commands, application launch commands, and a manual checklist for Direct, Recorded, Webcam, and Adaptor. Local paths and tool versions must be checked before reuse. |
+| [doc/build-FA.txt](doc/build-FA.txt) | Persian | Persian counterpart of `build.txt`, with the same environment notes, local paths, Git/CMake/CTest commands, application launch instructions, and manual source-validation checklist. |
+| [doc/decisions.txt](doc/decisions.txt) | English | Architecture and technical decision register. Separates adopted module-boundary rules and agreed requirements from proposals and unresolved questions. Includes source-selection lifecycle, StandardFrame/SourceDescriptor separation, the intended processing flow, working rules, and the CV taxonomy/specification direction. Some entries are dated snapshots; consult the later checkpoints in `history.txt` when an older status conflicts with a later result. |
+| [doc/decisions-FA.txt](doc/decisions-FA.txt) | Persian | Persian counterpart of `decisions.txt`. Records the same architectural rules, agreed requirements, proposals, unresolved questions, decision-status distinctions, and references to the detailed history. Historical status notes should be interpreted using their dates. |
+| [doc/algorithms.txt](doc/algorithms.txt) | English | Computer-vision algorithm catalog and specification reference. Defines categories CV01–CV15 and the per-algorithm category, input, and output information to record; sets architectural rules for keeping Adaptor algorithm-independent and algorithm-specific adaptation inside connectors; and proposes a registry/specification/integration sequence. This is a planning document: it does not claim that an Algorithm Registry or any real CV algorithm has been implemented or selected. |
+| [doc/algorithms-FA.txt](doc/algorithms-FA.txt) | Persian | Persian counterpart of `algorithms.txt`. Contains the CV01–CV15 catalog, algorithm category/input/output specification requirements, architectural boundaries, and proposed selection/integration process. It likewise does not imply that a real algorithm or registry is implemented. |
+| [doc/GitHubActions.txt](doc/GitHubActions.txt) | English | GitHub Actions and repository-automation record. Documents CI push/PR triggers, Actions version updates, Dependabot configuration and security settings, deployment-guide/CTest workflow corrections, verified CI and standalone-artifact runs, branch snapshots, and outstanding CI/security/release checks. Its run IDs and branch heads are dated evidence, not live status. |
+| [doc/GitHubActions-FA.txt](doc/GitHubActions-FA.txt) | Persian | Persian counterpart of `GitHubActions.txt`. Records the same CI triggers, Actions/Dependabot configuration, security settings, CI and deployment validation evidence, branch snapshots, and outstanding checks. |
+| [doc/ap.txt](doc/ap.txt) | English | Reconstructed record of the discussion dated 18 Aban 1405 (9 November 2026), not a verbatim transcript. Covers the 12 capabilities and 9 technical components of a target game-playing AI agent; comparison of research games with WoW; the distinction between the target agent and the actual Rod-of-Moses implementation; Computer Vision Algorithms versus Game Skills; the many-to-many relationship matrix; the World State Model's intermediary role; and an evidence-based method/template for analyzing real projects. |
+| [doc/ap-FA.txt](doc/ap-FA.txt) | Persian | Persian counterpart of `ap.txt`. Records the same reconstructed discussion, including the 12 agent capabilities, 9 software components, WoW comparisons, current-project limitations, CV Algorithms/Game Skills distinction, relationship matrix, World State Model, and research methodology. It is also a reconstructed discussion record, not a word-for-word transcript. |
 
-The latest detailed historical project checkpoint is preserved in doc/history.txt. Its branch and local-environment observations are historical and must be revalidated. Do not infer that the current hardstone branch is the same as the previously recorded local development branch.
+## Current project handoff
 
-Development was explicitly paused at the previous checkpoint. Do not start implementation or change source code unless the user authorizes it. The future-work backlog, including stale-frame handling, source-selection lifecycle, integration validation, design questions, diagnostics, deployment checks, and real algorithm integration, is preserved in doc/history.txt.
+### Project scope and actual capability
+
+Rod-of-Moses is a modular C++20/CMake/Qt 6 application for acquiring image/video frames from multiple sources and preparing/delivering them through defined module contracts.
+
+Active input sources:
+- **Direct** — live capture from a Windows application/game window.
+- **Recorded** — frames decoded from a recorded video.
+- **Webcam** — frames captured from a camera device.
+
+TightVNC is obsolete and is not an active input source.
+
+The project currently provides capture, shared frame/source management, profile-driven frame preparation, and connector/dispatcher infrastructure. It is not yet a Game-playing AI Agent and does not currently implement game understanding, object recognition, quest/combat skills, planning, intelligent decisions, autonomous game control, or agent learning. The 12 capabilities and 9 components in `doc/ap.txt` are a target conceptual framework, not implemented Rod-of-Moses features.
+
+### Latest documented status
+
+According to the latest dated project summary in `doc/history.txt`:
+- Infrastructure priorities 1–6 were recorded as complete by 2026-11-07, including source-generation/stale-frame protections, source-selection lifecycle, regression coverage, architecture/contract work, queue/dispatcher diagnostics, and standalone deployment validation.
+- The 2026-11-08 deployment record documents the MSVC Release CRT DLL packaging update, a successful Release build and 13/13 Release CTest result, and the related Git history.
+- No real computer-vision algorithm has been selected or integrated. The next major project direction is to identify and evaluate a suitable algorithm, inspect its actual input contract, license, dependencies, build requirements, and Windows compatibility, then compare it with the Adaptor/AlgorithmConnector contracts.
+- Algorithm Registry, versioned algorithm-specification management, and explicit output-processing subsystems are architectural proposals in `doc/algorithms.txt`, not completed implementation.
+
+These are documented checkpoints, not a substitute for checking the current branch, source tree, CI runs, or local build state.
+
+## Branch and development workflow
+
+Use `doc/dev.txt` as the authoritative detailed workflow:
+- `develop`: active implementation and integration branch.
+- `hardstone`: stable branch for reviewed and validated promotions from `develop`.
+- `master`: final/release branch; any promotion requires a separate explicit release decision.
+
+Do not infer current branch heads or synchronization from old documentation. Before repository operations, inspect the actual working tree, current branch/HEAD, upstreams, branch graph, stashes, and worktrees. Do not perform pull, merge, rebase, reset, clean, push, branch/worktree deletion, or stash mutation without the user's explicit authorization for that operation. Preserve unrelated work.
 
 ## Resume procedure
-1. Read doc/dev.txt for branch and workflow rules.
-2. Inspect git status -sb, full HEAD, git branch -vv, remotes, stashes, and worktrees before synchronization or cleanup.
-3. Read doc/history.txt for the latest dated checkpoint and outstanding work; verify it against the actual repository state.
-4. Read doc/architecture.txt and doc/decisions.txt before architecture changes.
-5. Read doc/algorithms.txt before evaluating or integrating an external algorithm.
-6. Read doc/build.txt before configuring, building, testing, running, or packaging; verify local paths and tool versions first.
-7. Use doc/temp.txt only for the active session task list.
-8. Obtain explicit user authorization before source-code changes, implementation of pending work, PR merges, or destructive Git operations.
+
+1. Read this `rmf.txt` first.
+2. Read `doc/dev.txt` for branch responsibilities, the development-session workflow, and Git safeguards.
+3. Inspect the actual repository state: `git status -sb`, full HEAD, `git branch -vv`, remotes, stashes, and worktrees. Do not assume a historical branch state is current.
+4. Read `doc/history.txt` for the latest dated checkpoint, verified evidence, completed work, and remaining tasks. Use later sections to resolve older historical status notes.
+5. Read `doc/architecture.txt` and `doc/decisions.txt` before architecture or module-boundary work.
+6. Read `doc/algorithms.txt` before researching, evaluating, selecting, or integrating a computer-vision algorithm.
+7. Read `doc/build.txt` before configuring, building, testing, running, or packaging. Verify local paths and tool versions first.
+8. Read `doc/GitHubActions.txt` before changing CI, Dependabot, or repository automation.
+9. Read `doc/ap.txt` when continuing the game-agent capability framework, Game Skills/CV Algorithms analysis, or the project-research matrix.
+10. Use `doc/temp.txt` only as the temporary checklist for a newly authorized active session. It currently has no active tasks.
+11. Obtain explicit authorization before source-code changes, algorithm integration, PR merges, or destructive Git operations.
 
 ## Documentation maintenance rules
-- Keep rmf.txt at the repository root as the concise handoff and index.
-- Keep all other project .txt documentation/task/workflow files in doc/.
-- Update the appropriate topic document when permanent information changes, then update this index if responsibilities or handoff pointers change.
+
+- Keep `rmf.txt` at the repository root as the concise handoff and complete index of the `doc/` text files.
+- Keep the topic-specific documents and their Persian `-FA.txt` counterparts in `doc/`.
+- When adding or renaming a document, update this index so that every English and Persian file is listed with an accurate description.
+- Read and review a document before describing its contents here; do not infer its scope from its filename alone.
+- Update the appropriate topic document when permanent information changes, then update this handoff/index if the document inventory, responsibilities, or resume pointers change.
 - Preserve historical dates, evidence, commit identifiers, test counts, and the distinction between implemented, tested, manually verified, pending, proposed, and unresolved.
-- Do not delete doc/dev.txt, doc/temp.txt, or other documentation files as routine cleanup.
+- Do not treat old checkpoint statements as current when a later dated section supersedes them.
+- Keep `doc/dev.txt`, `doc/temp.txt`, and `rmf.txt` tracked in Git. Do not delete documentation files as routine cleanup.
