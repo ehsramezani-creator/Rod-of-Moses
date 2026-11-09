@@ -1,0 +1,115 @@
+# رود آو موزس — راهنمای محیط توسعه و ساخت
+
+این سند محیط توسعه گزارش‌شده، مسیرهای محلی و دستورهای PowerShell برای بررسی Git، پیکربندی CMake، ساخت، اجرای آزمون‌ها، اجرای برنامه و اعتبارسنجی دستی منابع ورودی را ثبت می‌کند. پیش از استفاده، مسیرهای محلی و نسخه ابزارها را بررسی کنید.
+
+## ۵. محیط توسعه و مسیرها
+
+محیط محلی گزارش‌شده در گذشته:
+- Windows 11 نسخه x64.
+- ASUS VivoBook X515EA.
+- Visual Studio Community 2026 / MSVC x64.
+- CMake 4.3.1-msvc1.
+- Qt 6 و OpenCV 4.12.0 از طریق vcpkg.
+- ریشه vcpkg: `C:\Users\ehsra\Documents\GitHub\vcpkg`
+- فایل toolchain مربوط به vcpkg: `C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake`
+- Triplet: `x64-windows`
+
+پوشه‌های ساخت:
+- درخت اعتبارسنجی/ساخت: `InputSource\build-validation\`
+- خروجی استقرار: `InputSource\build-package\Debug\`
+- خروجی استقرار: `InputSource\build-package\Release\`
+
+پوشه‌های ساخت خروجی‌های تولیدشده هستند. آن‌ها را به‌عنوان پاک‌سازی معمول حذف نکنید؛ ابتدا cacheها را بررسی کنید.
+
+## ۶. دستورهای پیکربندی، ساخت، آزمون و اجرا
+
+تمام دستورها با فرض بازبودن PowerShell در مسیر زیر نوشته شده‌اند:
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
+
+### ۶.۱ ابتدا وضعیت Git را بررسی کنید
+
+```powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+git status -sb
+git log -1 --format="%H%n%s%n%cI"
+git branch -vv
+git remote -v
+```
+
+شاخه مورد انتظار در آن checkpoint:
+`feature/source-descriptor-adaptor`
+
+HEAD همگام‌شده مورد انتظار در آن checkpoint:
+`25f4edc3b7a28da29b63cadfad510e2fa96f5c8b`
+
+اگر remote جلوتر رفته است، پیش از pull یا هر تغییر دیگری اختلاف را بررسی کنید. هرگز کار محلی را بازنویسی نکنید.
+
+### ۶.۲ فقط در صورت نیاز پیکربندی کنید
+
+وجود cache فعلی CMake را بررسی کنید:
+
+```powershell
+Test-Path ".\InputSource\build-validation\CMakeCache.txt"
+```
+
+اگر وجود دارد، پیش از پیکربندی مجدد، generator، toolchain و triplet را بررسی کنید. صرفاً برای اجبار به پیکربندی تازه آن را حذف نکنید.
+
+اگر وجود ندارد یا قابل استفاده نیست، پیکربندی کنید:
+
+```powershell
+cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+```
+
+### ۶.۳ ساخت Debug و Release
+
+```powershell
+cmake --build .\InputSource\build-validation --config Debug --parallel 4
+cmake --build .\InputSource\build-validation --config Release --parallel 4
+```
+
+### ۶.۴ فهرست‌کردن و اجرای آزمون‌های خودکار
+
+```powershell
+ctest --test-dir .\InputSource\build-validation -N
+ctest --test-dir .\InputSource\build-validation -C Debug --output-on-failure
+ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
+```
+
+فهرست مورد انتظار در checkpoint فعلی: ۱۳ هدف آزمون. پس از تغییرات بعدی کد، با `ctest -N` دوباره تعداد را بررسی کنید؛ تعداد آزمون‌ها ممکن است افزایش یابد.
+
+### ۶.۵ اجرای برنامه
+
+برای اجرای مستقیم از درخت ساخت اعتبارسنجی:
+
+```powershell
+& ".\InputSource\build-validation\Debug\InputSourceApp.exe"
+```
+
+برای بسته مستقل Debug، برنامه را از پوشه خودش اجرا کنید تا فایل‌های runtime محلی برنامه پیدا شوند:
+
+```powershell
+Set-Location ".\InputSource\build-package\Debug"
+.\InputSourceApp.exe
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+```
+
+برای بسته مستقل Release:
+
+```powershell
+Set-Location ".\InputSource\build-package\Release"
+.\InputSourceApp.exe
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+```
+
+### ۶.۶ چک‌لیست آزمون دستی منابع
+
+هر بار فقط یک منبع را آزمایش کنید:
+- Direct: فهرست پنجره‌های هدف را دریافت و یکی را انتخاب کنید، capture را شروع کنید، پیش‌نمایش و metadata در Adaptor را بررسی کنید، توقف و اتصال مجدد را آزمایش کنید.
+- Recorded: یک ویدئو باز کنید، پخش/مکث، جابه‌جایی زمانی، شماره فریم و timestamp را بررسی کنید؛ سپس توقف و بازگشایی را آزمایش کنید.
+- Webcam: فهرست دستگاه‌ها را تازه‌سازی کنید، دوربین انتخاب‌شده را باز کنید، جریان تصویر را بررسی کنید، توقف/اتصال مجدد را آزمایش کنید و مطمئن شوید فهرست دستگاه‌ها ورودی تکراری ندارد و ناپدیدشدن دستگاه را مدیریت می‌کند.
+- برای هر منبع، Adaptor را باز کنید و هویت/نام منبع، وضعیت اتصال، ابعاد، FPS، قالب پیکسل، فضای رنگ، شماره فریم و timestamp دریافت را بررسی کنید.
+- بین منابع جابه‌جا شوید و تأیید کنید فریم‌های منبع قبلی به مسیر پایین‌دستی ادامه نمی‌یابند.
+- قطع/اتصال مجدد و وضعیت نبود فریم را آزمایش کنید.
+- نتایج دستی Debug و Release را جداگانه ثبت کنید.
+
+برای دستورهای استقرار و جزئیات شناخته‌شده بسته‌بندی، فایل `InputSource/DEPLOYMENT.md` را بخوانید.
