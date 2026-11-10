@@ -31,6 +31,8 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor"
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../AlgorithmConnector"
                  "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmConnector")
 
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/TemplateMatching")
+
 qt_add_executable(InputSourceApp
     src/main.cpp
 )
@@ -54,6 +56,7 @@ target_link_libraries(InputSourceApp PRIVATE
     RecordedCapture
     Adaptor
     AlgorithmConnector
+    TemplateMatching
     ${OpenCV_LIBS}
 )
 
