@@ -85,6 +85,150 @@ Do not infer current branch heads or synchronization from old documentation. Bef
 10. Use `doc/temp.txt` only as the temporary checklist for a newly authorized active session. It currently has no active tasks.
 11. Obtain explicit authorization before source-code changes, algorithm integration, PR merges, or destructive Git operations.
 
+
+## Current local session entry point — verified 2026-11-10
+
+This section records the fresh-clone validation performed on 2026-11-10. It supersedes older local-path/build checkpoints below and in `doc/build.txt` for the current working copy. It does not change the permanent branch strategy above.
+
+### Primary working copy
+
+Start a PowerShell session in this directory:
+
+```powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
+```
+
+| Item | Current path / value |
+|---|---|
+| Working repository | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses` |
+| Git remote | `https://github.com/ehsramezani-creator/Rod-of-Moses.git` |
+| Branch at fresh clone | `develop` |
+| HEAD at fresh clone | `3b5032b` — `Add WoW and computer vision project registry` |
+| CMake source directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource` |
+| Validation build directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-validation-baseline` |
+| Standalone deployment directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-package` |
+| Standalone Release executable | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-package\Release\InputSourceApp.exe` |
+| Release executable in build tree | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-validation-baseline\Release\InputSourceApp.exe` |
+
+The branch and short commit above identify the starting point of the fresh clone validation, not a promise that `develop` still points to that commit. Always inspect the live local and remote Git state at the start of a later session.
+
+### Dependency manager and CMake toolchain
+
+The original vcpkg checkout was intentionally preserved. The project-required baseline was checked out in a separate worktree:
+
+| Item | Current path / value |
+|---|---|
+| Preserved/original vcpkg checkout | `C:\Users\ehsra\Documents\GitHub\vcpkg` |
+| Separate baseline vcpkg worktree | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741` |
+| Shared vcpkg download cache | `C:\Users\ehsra\Documents\GitHub\vcpkg\downloads` |
+| vcpkg baseline | `a4f7741c53c97354fc43222fea17955c657dd549` |
+| Toolchain file | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\scripts\buildsystems\vcpkg.cmake` |
+| Project manifest | `InputSource\vcpkg.json` (relative to repository root) |
+| Triplet | `x64-windows` |
+| Manifest Qt version | `qtbase 6.11.3` |
+| Manifest OpenCV version | `4.14.0` |
+
+Set these environment variables before running CMake/vcpkg commands in a new PowerShell session:
+
+```powershell
+$env:VCPKG_ROOT = "C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741"
+$env:VCPKG_DOWNLOADS = "C:\Users\ehsra\Documents\GitHub\vcpkg\downloads"
+```
+
+A large OpenGL Registry archive was manually downloaded successfully to work around a curl/HTTP2 download failure. It is retained in the shared cache:
+
+```
+C:\Users\ehsra\Documents\GitHub\vcpkg\downloads\KhronosGroup-OpenGL-Registry-e8f7cd0e35ac8d6f5667a021ff83d04b1fec41ef.tar.gz
+```
+
+Do not remove the original vcpkg checkout, the separate baseline worktree, or the shared downloads cache as routine cleanup. The original checkout contains unrelated local/untracked work (including the previously noted `ports/wdbreader/`); keep it intact.
+
+### Start-of-session checks
+
+Run these first, before building or changing files:
+
+```powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
+
+Write-Host "`n--- Git status ---"
+git status -sb
+
+Write-Host "`n--- Current branch ---"
+git branch --show-current
+
+Write-Host "`n--- Current commit ---"
+git log -1 --format="%H%n%s%n%cI"
+
+Write-Host "`n--- Remotes ---"
+git remote -v
+
+Write-Host "`n--- Build artifacts ---"
+Test-Path ".\InputSource\build-validation-baseline\Debug\InputSourceApp.exe"
+Test-Path ".\InputSource\build-validation-baseline\Release\InputSourceApp.exe"
+Test-Path ".\InputSource\build-package\Debug\InputSourceApp.exe"
+Test-Path ".\InputSource\build-package\Release\InputSourceApp.exe"
+```
+
+Interpret Git status before proceeding. If the working tree is dirty, the branch differs from the expected branch, or local/remote commits have diverged, stop and inspect; do not pull, reset, clean, rebase, merge, switch branches, or discard files without explicit authorization. Do not assume the old clone HEAD remains current.
+
+### Initial validation checklist
+
+The fresh clone was fully validated on 2026-11-10 with the following results:
+
+1. CMake configure using the separate baseline vcpkg worktree: passed.
+2. Debug build: passed.
+3. Release build: passed.
+4. Debug CTest: **13/13 passed**.
+5. Release CTest: **13/13 passed**.
+6. Both Debug and Release standalone executables existed.
+7. Standalone Release application launched correctly, without missing Qt/DLL errors.
+8. Manual GUI/source tests all passed:
+   - Direct source capture and display.
+   - Recorded video source capture and display.
+   - Webcam capture and display.
+   - Adaptor opens and processes the selected source correctly.
+   - Source selection is locked while Adaptor is open.
+   - Source selection becomes available again after Adaptor closes.
+
+Re-run the automated tests at the beginning of a session when validating the current checkout/build artifacts:
+
+```powershell
+ctest --test-dir ".\InputSource\build-validation-baseline" -N
+ctest --test-dir ".\InputSource\build-validation-baseline" -C Debug --output-on-failure
+ctest --test-dir ".\InputSource\build-validation-baseline" -C Release --output-on-failure
+```
+
+If a build is needed, use the existing build tree after inspecting its CMake cache; do not delete it or configure over it blindly:
+
+```powershell
+cmake --build ".\InputSource\build-validation-baseline" --config Debug --parallel 4
+cmake --build ".\InputSource\build-validation-baseline" --config Release --parallel 4
+```
+
+For a practical startup smoke test, run the standalone Release executable:
+
+```powershell
+Start-Process ".\InputSource\build-package\Release\InputSourceApp.exe"
+```
+
+Then manually check the GUI and all three sources (Direct, Recorded, Webcam), followed by Adaptor source-lock/unlock behavior. The 2026-11-10 results are a known-good baseline; they do not replace re-testing after code, dependency, or deployment changes.
+
+### Archived paths and historical backup locations — do not use as current defaults
+
+The following paths belong to earlier working copies or earlier dependency/build setups. They are retained for recovery, comparison, or locating older work only. Do not silently switch to them as the active project location.
+
+| Archived item | Historical path / value | Purpose / note |
+|---|---|---|
+| Previous project working copy | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` | Earlier active clone; preserve as a historical reference if it still exists. |
+| Previous validation build tree | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active\InputSource\build-validation` | Build directory associated with the older working copy. |
+| Previous vcpkg toolchain | `C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake` | Toolchain from the original vcpkg checkout; it did not match the new manifest baseline used in the 2026-11-10 fresh-clone validation. |
+| Previous build checkpoint | Branch `feature/source-descriptor-adaptor`, commit `25f4edc3b7a28da29b63cadfad510e2fa96f5c8b` | Historical checkpoint only; do not treat as the current branch or HEAD. |
+| Previous project branch | `feature/source-descriptor-adaptor` | Historical development branch from the earlier working copy. |
+| Previous separate development worktree | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-Adaptor-Develop` | Earlier Adaptor development worktree; inspect its Git/worktree state before any recovery action. |
+| Earlier stash references | `backup-before-sync-2026-11-01`; `ProcessingProfile RGB test correction` | Historical stash labels; inspect `git stash list` in the relevant old repository before attempting recovery. |
+
+Older environment notes in `doc/build.txt` (including Qt 6 / OpenCV 4.12.0, the old `build-validation` directory, and the earlier vcpkg toolchain) are archival and must not override the current manifest/baseline configuration above. Retain those records for troubleshooting and historical reproducibility.
+
 ## Documentation maintenance rules
 
 - Keep `rmf.txt` at the repository root as the concise handoff and complete index of the `doc/` text files.
