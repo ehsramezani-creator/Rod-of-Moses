@@ -266,3 +266,17 @@ Connector مربوط به Template Matching، payload/پیکربندی آن و �
 ### گام فوری بعدی
 
 پیش از انتقال ResultHandler به AlgorithmExecution، پیاده‌سازی فعلی Dispatcher به واحدهای مستقل تقسیم شود. زمان‌بندی، تخلیه صف، قفل generation نشست منبع، مدیریت خطای Worker و semantics توقف باید حفظ شوند. فقط در صورت وجود محیط متصل و مجاز از ابزارهای محلی OpenCode/Windows برای Build استفاده شود؛ در غیر این صورت اعتبارسنجی CI پشتیبانی‌شده اجرا شود و موفقیت Build بدون اجرا ادعا نشود.
+
+### اعتبارسنجی تکمیل شد: خط مبنای قرارداد اجرای الگوریتم (2026-11-10)
+پس از همگام‌سازی Fast-forward شاخه محلی `develop` با `origin/develop` روی کامیت `3170a74`، تغییرات فعلی در محیط Windows/MSVC اعتبارسنجی شدند:
+- Build نسخه Release: موفق؛ شامل ساخت `AlgorithmExecutionTests.exe` و بسته مستقل `InputSourceApp`.
+- Build نسخه Debug: موفق؛ شامل ساخت `AlgorithmExecutionTests.exe` و بسته مستقل `InputSourceApp`.
+- CTest در Debug: هر ۱۴ تست از ۱۴ تست موفق شدند؛ شامل `AlgorithmExecutionUnitTests`.
+- CTest در Release: هر ۱۴ تست از ۱۴ تست موفق شدند؛ شامل `AlgorithmExecutionUnitTests`.
+- اجرای دستی نسخه مستقل Release: کاربر تأیید کرد پنجره اصلی، منابع Direct و Recorded و Webcam، جریان فریم Adaptor، قفل انتخاب منبع هنگام باز بودن Adaptor و فعال‌شدن دوباره انتخاب منبع پس از بستن Adaptor همگی صحیح هستند.
+
+در زمان اعتبارسنجی هیچ تغییر دیگری در کد منبع ایجاد نشد. زیرساخت فعلی execution envelope از نظر Build، تست و اجرای عملی تأیید شده است. این نتیجه هنوز به معنی اعتبارسنجی یک connector واقعی پردازش تصویر یا اتصال Template Matching نیست.
+
+### گام بعدی
+
+تقسیم‌بندی Dispatcher و انتقال قرارداد اجرای الگوریتم طبق طرح تأییدشده انجام شود؛ هر فایل کد حداکثر ۱۵۰ خط و semantics اجرایی فعلی حفظ شود. پس از تغییرات کد، تست‌های متمرکز و اعتبارسنجی کامل Debug/Release دوباره اجرا شوند.
