@@ -3,8 +3,10 @@
 #include "AlgorithmConnector/AlgorithmWorker.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
 
+#include <atomic>
 #include <memory>
 #include <mutex>
+#include <stop_token>
 #include <string>
 #include <thread>
 #include <unordered_map>
