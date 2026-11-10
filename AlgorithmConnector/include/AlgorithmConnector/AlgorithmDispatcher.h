@@ -1,8 +1,8 @@
 #pragma once
 
+#include "AlgorithmConnector/BoundedFrameQueue.h"
 #include "AlgorithmConnector/IAlgorithmConnector.h"
 #include "AlgorithmConnector/AlgorithmMetrics.h"
-#include "AlgorithmConnector/AlgorithmWorkerMetricsState.h"
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/AlgorithmWorker.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
@@ -285,7 +285,6 @@ private:
     }
 
     using Worker = AlgorithmWorker;
-
 
     mutable std::mutex mutex_;
     SourceSessionGate sessionGate_;
