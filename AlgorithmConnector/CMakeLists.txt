@@ -81,6 +81,20 @@ if(BUILD_TESTING)
         COMMAND BoundedFrameQueueTests
     )
 
+    add_executable(AlgorithmWorkerMetricsStateTests
+        tests/AlgorithmWorkerMetricsStateTests.cpp
+    )
+
+    target_link_libraries(AlgorithmWorkerMetricsStateTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmWorkerMetricsStateUnitTests
+        COMMAND AlgorithmWorkerMetricsStateTests
+    )
+
     add_executable(AlgorithmDispatcherTests
         tests/AlgorithmDispatcherTests.cpp
     )
