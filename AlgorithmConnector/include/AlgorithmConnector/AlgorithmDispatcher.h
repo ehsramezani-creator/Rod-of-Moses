@@ -5,6 +5,7 @@
 #include "AlgorithmConnector/AlgorithmMetrics.h"
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/AlgorithmWorker.h"
+#include "AlgorithmConnector/AlgorithmWorkerSubmission.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
 
 #include <atomic>
@@ -138,9 +139,8 @@ public:
         return sessionGate_.generation().load(std::memory_order_acquire);
     }
 
-    // Fan-out is non-blocking with respect to connector processing. Each
-    // worker owns its own bounded queue and scheduling clock. The shared gate
-    // makes generation stamping atomic with respect to source transitions.
+    // Fan-out is non-blocking with respect to connector processing.
+    // Each worker applies its own acceptance, rate-limit, and queue policy.
     std::size_t submit(std::shared_ptr<const adaptor::NormalizedFrame> frame)
     {
         if (!frame || !frame->isValid())
@@ -156,54 +156,10 @@ public:
 
         for (auto& [id, worker] : workers_)
         {
-            if (worker->faulted.load(std::memory_order_relaxed))
-                continue;
-
-            worker->metrics.recordSubmitted();
-
-            if (!worker->connector->descriptor().accepts(
-                    frame->pixelFormat, frame->colorSpace))
-            {
-                worker->metrics.recordRejected();
-                continue;
-            }
-
-            if (worker->config.targetFps > 0.0 &&
-                now < worker->nextEligible)
-            {
-                worker->metrics.recordRejected();
-                continue;
-            }
-
-            if (worker->config.targetFps > 0.0)
-            {
-                const auto interval = std::chrono::duration<double>(
-                    1.0 / worker->config.targetFps);
-                worker->nextEligible = now +
-                    std::chrono::duration_cast<std::chrono::steady_clock::duration>(interval);
-            }
-
-            AlgorithmInput input;
-            input.frame = frame;
-            input.deliveredAt = now;
-            input.generation = sessionGate_.generation().load(std::memory_order_acquire);
-
-            switch (worker->queue.push(std::move(input), worker->config.queuePolicy))
-            {
-            case QueuePushResult::Enqueued:
-                worker->metrics.recordEnqueued();
+            if (submitFrameToWorker(
+                    *worker, frame, now,
+                    sessionGate_.generation().load(std::memory_order_acquire)))
                 ++accepted;
-                break;
-            case QueuePushResult::ReplacedOldest:
-                worker->metrics.recordEnqueued();
-                worker->metrics.recordReplaced();
-                ++accepted;
-                break;
-            case QueuePushResult::RejectedFull:
-            case QueuePushResult::Closed:
-                worker->metrics.recordRejected();
-                break;
-            }
         }
         return accepted;
     }
