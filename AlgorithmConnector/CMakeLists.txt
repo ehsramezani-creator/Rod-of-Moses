@@ -128,4 +128,11 @@ if(BUILD_TESTING)
     )
     target_link_libraries(AlgorithmDispatcherExecutionTests PRIVATE AlgorithmConnector)
     add_test(NAME AlgorithmDispatcherExecutionUnitTests COMMAND AlgorithmDispatcherExecutionTests)
+
+    add_executable(AlgorithmDispatcherConnectorReplacementTests
+        tests/AlgorithmDispatcherConnectorReplacementTests.cpp
+    )
+    target_link_libraries(AlgorithmDispatcherConnectorReplacementTests PRIVATE AlgorithmConnector)
+    add_test(NAME AlgorithmDispatcherConnectorReplacementUnitTests
+        COMMAND AlgorithmDispatcherConnectorReplacementTests)
 endif()
