@@ -95,6 +95,20 @@ if(BUILD_TESTING)
         COMMAND AlgorithmWorkerMetricsStateTests
     )
 
+    add_executable(AlgorithmWorkerSubmissionTests
+        tests/AlgorithmWorkerSubmissionTests.cpp
+    )
+
+    target_link_libraries(AlgorithmWorkerSubmissionTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmWorkerSubmissionUnitTests
+        COMMAND AlgorithmWorkerSubmissionTests
+    )
+
     add_executable(AlgorithmDispatcherTests
         tests/AlgorithmDispatcherTests.cpp
     )
