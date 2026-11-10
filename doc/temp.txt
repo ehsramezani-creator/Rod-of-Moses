@@ -40,5 +40,47 @@
 - Do not change CI/automation infrastructure or unrelated documentation.
 - Do not commit or push implementation changes without explicit approval.
 
+## Architecture review progress — 2026-11-10
+
+### Step 1 completed: current frame-to-connector path inspected
+
+Reviewed the current `develop` branch implementation, including:
+- `InputSource/src/main.cpp`: `initializePipeline()` configures Adaptor, registers `FrameCountingConnector`, and starts `AlgorithmDispatcher`; `showFrame()` submits source frames to Adaptor, drains `tryGetNext()`, and submits immutable shared normalized frames to the dispatcher.
+- `Adaptor/include/Adaptor/NormalizedFrame.h`: frame image, pixel format/color space, `capturedAt`, `normalizedAt`, source metadata, and sequence are present. The frame validates the OpenCV matrix type against its declared pixel layout.
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmInput.h`: connector input owns a `shared_ptr<const NormalizedFrame>`, delivery time, and source-session generation.
+- `IAlgorithmConnector.h`, `AlgorithmDescriptor.h`, `AlgorithmDispatcher.h`, and `BoundedFrameQueue.h`: connector lifecycle, accepted image layouts, per-connector queues/workers, generation filtering, and result observation were inspected.
+- `InputSource/src/FrameCountingConnector.h` and the contract/dispatcher tests: the current runtime connector is diagnostic; tests exercise the generic connector contract and dispatcher behavior, not an image algorithm.
+
+Confirmed: Adaptor is algorithm-independent; Template Matching-specific template loading and matching must remain in its concrete connector/configuration. OpenCV is already a project dependency and `InputSource/CMakeLists.txt` requests the `imgproc` component.
+
+### Step 2 completed: output-contract gap and proposed direction
+
+Current facts:
+- `AlgorithmResult` deliberately contains common execution metadata only: success flag, algorithm ID, input sequence, generation, processing times, and message.
+- `AlgorithmDispatcher::ResultHandler` receives `const AlgorithmResult&`; it is set before dispatcher start. The worker calls the handler after processing while holding the source-generation shared gate. Observer exceptions are swallowed so they cannot terminate the worker.
+- `AlgorithmResult` currently has no capture timestamp or typed algorithm payload. The dispatcher stamps the generation, while each connector currently fills its own input sequence.
+- `NormalizedFrame::capturedAt` is available to preserve capture-time correlation. `sequence` identifies the frame. The dispatcher generation identifies the source session.
+- `main.cpp` currently does not register a result handler or consume algorithm output in the GUI.
+
+Proposed minimal contract for Template Matching (design proposal only; not implemented):
+1. Keep `AlgorithmInput` and `NormalizedFrame` generic. Use BGR8/BGR initially; declare that accepted layout in the connector descriptor. Do not add template fields or matching options to Adaptor.
+2. Keep the reference template and matching configuration in a Template-Matching-specific configuration object owned by the concrete connector. Validate that the template is non-empty, has a supported type/layout, and does not exceed the input frame dimensions.
+3. Define a versioned, algorithm-specific output payload containing: match state (matched / no match / invalid configuration or processing failure), best raw OpenCV score, score interpretation/method, and rectangle (x, y, width, height) in normalized-frame pixel coordinates. A no-match is a valid completed execution, not a connector exception.
+4. Correlate each output with the common result's algorithm ID, input sequence, source generation, and capture timestamp. The rectangle is relative to the exact normalized input frame; consumers must not treat it as original desktop/window coordinates without a separate transform.
+5. Preserve the separation between common execution metadata and algorithm-specific output. Preferred design to validate next: a small type-erased/polymorphic output-payload interface referenced by the common result, with the concrete connector returning its own versioned payload. This avoids putting Template Matching fields into shared contracts. Do not adopt this design until checking its ABI/lifetime/threading implications and alternatives.
+6. Treat result observation as asynchronous worker-thread delivery. Any Qt GUI update must be marshalled to the GUI thread; do not update widgets directly from the dispatcher callback.
+
+Open design questions before implementation:
+- Whether the common result should gain a generic typed-payload handle, or whether a separate connector-specific output channel is cleaner and safer.
+- Whether capture timestamp should become common result metadata or be obtained by correlating sequence/generation with the retained input frame.
+- How to make payload lifetime and callback ownership explicit, and how to prevent stale-session output from being displayed after source transitions.
+- How score semantics should be represented across OpenCV matching methods (raw score plus method/direction; avoid assuming all methods use a higher-is-better score).
+
+### Next steps
+1. Compare output-delivery alternatives against the current dispatcher lifecycle, worker-thread callback, source-generation gate, and GUI threading model.
+2. Select the smallest stable output contract and document its ownership, versioning, frame correlation, coordinate space, and no-match/error semantics.
+3. Present the proposed contract and exact files/types that would change for approval. Continue to make no application-source or test changes until the user approves the design.
+4. After approval, implement the connector and focused synthetic-image tests; then build/test Debug and Release on Windows.
+
 ### Current status
-Planned — not started. No code or architecture changes have been made.
+Architecture path inspection: complete. Output-contract investigation: in progress; a minimal design proposal is recorded above. No application source, tests, or build configuration have been changed, and no tests/builds were run during this review. Implementation remains behind the explicit design-approval gate.
