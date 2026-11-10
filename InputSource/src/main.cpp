@@ -43,6 +43,7 @@
 #include "TemplateMatching/TemplateMatchingConnector.h"
 #include "TemplateImageLoader.h"
 #include "TemplateMatchingResultHandler.h"
+#include "TemplateMatchingRuntime.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -1126,25 +1127,20 @@ private:
             return;
         }
 
-        templatematching::TemplateMatchingConfig config;
-        config.templateImage = std::move(templateImage);
-        templateMatchingConnector_ =
-            std::make_shared<templatematching::TemplateMatchingConnector>(std::move(config));
-
-        TemplateMatchingResultHandler::install(
-            algorithmDispatcher_, this, algorithmResultLabel_);
-
-        if (!algorithmDispatcher_.addConnector(templateMatchingConnector_) ||
-            !algorithmDispatcher_.start())
+        if (!TemplateMatchingRuntime::replace(
+                algorithmDispatcher_, templateMatchingConnector_, std::move(templateImage),
+                this, algorithmResultLabel_, error))
         {
-            pipelineLabel_->setText("Pipeline: could not start Template Matching");
-            algorithmResultLabel_->setText("Template Matching: initialization failed");
-            selectTemplateButton_->setEnabled(false);
+            templateStatusLabel_->setText("Template: replacement failed");
+            pipelineLabel_->setText("Pipeline: Template Matching replacement failed");
+            algorithmResultLabel_->setText(
+                QString("Template Matching: %1").arg(error));
+            selectTemplateButton_->setEnabled(true);
             return;
         }
 
         templateStatusLabel_->setText(QString("Template: %1").arg(selectedPath));
-        selectTemplateButton_->setEnabled(false);
+        selectTemplateButton_->setEnabled(true);
         pipelineLabel_->setText("Pipeline: Adaptor and Template Matching ready");
         algorithmResultLabel_->setText("Template Matching: waiting for frames");
     }
