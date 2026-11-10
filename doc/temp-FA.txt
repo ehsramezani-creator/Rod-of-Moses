@@ -238,3 +238,20 @@ Connector مربوط به Template Matching، payload/پیکربندی آن و �
 6. نمایش نتیجه در GUI به main.cpp اضافه نشود؛ در صورت نیاز یک مؤلفه مستقل Qt برای observer نتیجه طراحی شود و فقط پس از یافتن مرز استخراج ایمن، با حداقل نقطه اتصال یکپارچه شود.
 
 در این مرحله هیچ فایل source، تست یا build تغییر نکرده است. گام کدنویسی بعدی، طراحی استخراج Dispatcher است؛ نه ویرایش مستقیم header پانصد و پانزده خطی.
+## پیشرفت پیاده‌سازی — انواع مشترک اجرای الگوریتم
+
+### گام ۱ تکمیل شد (2026-11-10)
+
+دو header مستقل در شاخه develop ایجاد، دوباره دریافت و تأیید شدند:
+- `AlgorithmConnector/include/AlgorithmConnector/IAlgorithmOutput.h` (۲۳ خط): کلاس پایه چندریخت و تغییرناپذیر payload با `typeId()` پایدار و `schemaVersion()`.
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmExecution.h` (۱۹ خط): بسته اجرای الگوریتم شامل metadata عمومی `AlgorithmResult` و payload اختیاری از نوع `shared_ptr<const IAlgorithmOutput>`.
+
+هر دو فایل کمتر از ۱۵۰ خط هستند و هرکدام فقط یک مسئولیت دارند. در این گام هیچ فایل source موجود، Dispatcher، Connector، تست یا CMake تغییر نکرد؛ بنابراین قرارداد اجرایی فعلی هنوز بدون تغییر است.
+
+### گام‌های بعدی
+
+1. یک فایل تست مستقل برای نوع/نسخه خروجی و طول عمر payload مشترک اضافه و آن را در بخش تست CMake موجود ثبت کنیم.
+2. timestamp فریم را به‌عنوان provenance به AlgorithmResult اضافه و رابط Connector و Connector تشخیصی را به AlgorithmExecution منتقل کنیم.
+3. پیش از تغییر رفتار Dispatcher، پیاده‌سازی ۵۱۵ خطی آن را به واحدهای تک‌وظیفه‌ای حداکثر ۱۵۰ خطی تقسیم کنیم؛ منطق اجرای envelope به header بزرگ فعلی اضافه نشود.
+4. تست‌های متمرکز Dispatcher در فایل‌های جدید اضافه شوند، نه در فایل تست ۴۱۷ خطی موجود.
+5. پیش از ورود به Template Matching، Build و تست‌های متمرکز اجرا شوند.
