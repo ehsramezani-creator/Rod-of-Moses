@@ -10,7 +10,7 @@ This file is the concise entry point for resuming work and the index to the proj
 - This documentation update is on branch `develop`.
 - `rmf.txt` remains at the repository root as the concise handoff and documentation index.
 - All other project text documentation, workflow records, and task-list files are stored under `doc/`.
-- The `doc/` directory contains 24 text documents: 13 English documents and 11 Persian documents. Bilingual documents use paired files; the Persian counterpart uses the `-FA.txt` suffix.
+- The `doc/` directory contains 26 text documents: 14 English documents and 12 Persian documents. Bilingual documents use paired files; the Persian counterpart uses the `-FA.txt` suffix.
 
 ## Documentation index — contents of every file in doc/
 
@@ -44,6 +44,8 @@ The descriptions below are based on reading and reviewing the corresponding file
 | [doc/project-analysis/_template-FA.txt](doc/project-analysis/_template-FA.txt) | Persian | Persian counterpart of the mandatory project-analysis template; preserves the same structure, tables, evaluation vocabulary, and evidence requirements. |
 | [doc/project-analysis/wow_bot.txt](doc/project-analysis/wow_bot.txt) | English | Static analysis of Bourn23/wow_bot, covering game skills, YOLO/SAM2/FastSAM/DINOv2/MineCLIP/OCR experiments, action recording, technical defects, macOS coupling, licensing, and fit for Rod-of-Moses. |
 | [doc/project-analysis/wow_bot-FA.txt](doc/project-analysis/wow_bot-FA.txt) | Persian | Persian counterpart of the Bourn23/wow_bot analysis, with equivalent findings, evidence, status tables, limitations, and conclusions. |
+| [doc/project-analysis/project-comparison.txt](doc/project-analysis/project-comparison.txt) | English | Comparative table of reviewed external projects, Game Skills, CV algorithms, non-visual sources, technical suitability, and recommended project/report to inspect for each capability. Update it whenever a new project analysis is completed. |
+| [doc/project-analysis/project-comparison-FA.txt](doc/project-analysis/project-comparison-FA.txt) | Persian | Persian counterpart of the cross-project comparison table, with equivalent comparisons, recommendations, evidence boundaries, and update rules. |
 
 ## Documentation language and filename protocol
 
@@ -66,6 +68,20 @@ The following rules are mandatory for every new or updated document under `doc/`
 | Standard analysis template | [doc/project-analysis/_template.txt](doc/project-analysis/_template.txt) | [doc/project-analysis/_template-FA.txt](doc/project-analysis/_template-FA.txt) |
 | doaneruby970-hub/wow-bot analysis | [doc/project-analysis/wow-bot.txt](doc/project-analysis/wow-bot.txt) | [doc/project-analysis/wow-bot-FA.txt](doc/project-analysis/wow-bot-FA.txt) |
 | Bourn23/wow_bot analysis (initial static review recorded) | [doc/project-analysis/wow_bot.txt](doc/project-analysis/wow_bot.txt) | [doc/project-analysis/wow_bot-FA.txt](doc/project-analysis/wow_bot-FA.txt) |
+| Cross-project comparison | [doc/project-analysis/project-comparison.txt](doc/project-analysis/project-comparison.txt) | [doc/project-analysis/project-comparison-FA.txt](doc/project-analysis/project-comparison-FA.txt) |
+
+## External project research session sequence
+
+For every session focused on researching or comparing external projects, follow this order:
+
+1. Read `rmf.txt` first for repository context, documentation rules, and the current handoff.
+2. Read `doc/project-analysis/project-comparison.txt` (and its Persian counterpart when preferred) to identify the project and capability most relevant to the session goal.
+3. Read the selected project's detailed report pair under `doc/project-analysis/`. Use the report's exact reviewed branch and commit as the evidence boundary; do not assume the external repository has remained unchanged.
+4. Define the session's concrete objectives and record them in `doc/temp.txt` and `doc/temp-FA.txt` before starting the detailed work. Keep both temporary checklists equivalent.
+5. After reviewing a new external project, create/update its dedicated English/Persian analysis pair, update `doc/WoW_CV_Project_Registry.csv`, and update both cross-project comparison files. Keep the two comparison versions synchronized and preserve earlier project findings.
+6. Update this `rmf.txt` index and document counts whenever files are added, removed, or renamed.
+
+The comparison table is the navigation layer; project-specific reports remain the source for detailed evidence. Do not duplicate entire project reports into the comparison table.
 
 ## Current project handoff
 
