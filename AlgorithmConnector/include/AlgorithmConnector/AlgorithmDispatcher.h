@@ -3,6 +3,7 @@
 #include "AlgorithmConnector/BoundedFrameQueue.h"
 #include "AlgorithmConnector/IAlgorithmConnector.h"
 #include "AlgorithmConnector/AlgorithmMetrics.h"
+#include "AlgorithmConnector/AlgorithmWorkerMetricsState.h"
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
 
@@ -158,19 +159,19 @@ public:
             if (worker->faulted.load(std::memory_order_relaxed))
                 continue;
 
-            worker->submitted.fetch_add(1, std::memory_order_relaxed);
+            worker->metrics.recordSubmitted();
 
             if (!worker->connector->descriptor().accepts(
                     frame->pixelFormat, frame->colorSpace))
             {
-                worker->rejected.fetch_add(1, std::memory_order_relaxed);
+                worker->metrics.recordRejected();
                 continue;
             }
 
             if (worker->config.targetFps > 0.0 &&
                 now < worker->nextEligible)
             {
-                worker->rejected.fetch_add(1, std::memory_order_relaxed);
+                worker->metrics.recordRejected();
                 continue;
             }
 
@@ -190,17 +191,17 @@ public:
             switch (worker->queue.push(std::move(input), worker->config.queuePolicy))
             {
             case QueuePushResult::Enqueued:
-                worker->enqueued.fetch_add(1, std::memory_order_relaxed);
+                worker->metrics.recordEnqueued();
                 ++accepted;
                 break;
             case QueuePushResult::ReplacedOldest:
-                worker->enqueued.fetch_add(1, std::memory_order_relaxed);
-                worker->replaced.fetch_add(1, std::memory_order_relaxed);
+                worker->metrics.recordEnqueued();
+                worker->metrics.recordReplaced();
                 ++accepted;
                 break;
             case QueuePushResult::RejectedFull:
             case QueuePushResult::Closed:
-                worker->rejected.fetch_add(1, std::memory_order_relaxed);
+                worker->metrics.recordRejected();
                 break;
             }
         }
@@ -278,8 +279,8 @@ private:
         {
             std::lock_guard lock(mutex_);
             for (auto& [id, worker] : workers_)
-                worker->staleDiscarded.fetch_add(
-                    worker->queue.clear(), std::memory_order_relaxed);
+                worker->metrics.recordStaleDiscarded(
+                    static_cast<std::uint64_t>(worker->queue.clear()));
         });
     }
 
@@ -310,30 +311,8 @@ private:
 
         AlgorithmMetrics snapshot() const noexcept
         {
-            return {
-                submitted.load(std::memory_order_relaxed),
-                enqueued.load(std::memory_order_relaxed),
-                replaced.load(std::memory_order_relaxed),
-                rejected.load(std::memory_order_relaxed),
-                processed.load(std::memory_order_relaxed),
-                failed.load(std::memory_order_relaxed),
-                exceptions.load(std::memory_order_relaxed),
-                staleDiscarded.load(std::memory_order_relaxed),
-                static_cast<std::uint64_t>(queue.highWaterMark()),
-                static_cast<std::uint64_t>(queue.size()),
-                static_cast<std::uint64_t>(queue.capacity()),
-                processingAttempts.load(std::memory_order_relaxed),
-                totalQueueWaitNanoseconds.load(std::memory_order_relaxed),
-                maxQueueWaitNanoseconds.load(std::memory_order_relaxed),
-                totalProcessingNanoseconds.load(std::memory_order_relaxed),
-                maxProcessingNanoseconds.load(std::memory_order_relaxed)
-            };
-        }
-
-        static void updateMaximum(std::atomic<std::uint64_t>& target, std::uint64_t value) noexcept
-        {
-            auto current = target.load(std::memory_order_relaxed);
-            while (current < value && !target.compare_exchange_weak(current, value, std::memory_order_relaxed)) {}
+            return metrics.snapshot(queue.highWaterMark(), queue.size(),
+                                    queue.capacity());
         }
 
         void run(std::stop_token token,
@@ -370,31 +349,25 @@ private:
 
                 if (input.generation != generation->load(std::memory_order_acquire))
                 {
-                    staleDiscarded.fetch_add(1, std::memory_order_relaxed);
+                    metrics.recordStaleDiscarded();
                     continue;
                 }
 
                 const auto processStart = std::chrono::steady_clock::now();
                 const auto waitCount = std::chrono::duration_cast<std::chrono::nanoseconds>(processStart - input.deliveredAt).count();
                 const auto waitNs = static_cast<std::uint64_t>(waitCount > 0 ? waitCount : 0);
-                processingAttempts.fetch_add(1, std::memory_order_relaxed);
-                totalQueueWaitNanoseconds.fetch_add(waitNs, std::memory_order_relaxed);
-                updateMaximum(maxQueueWaitNanoseconds, waitNs);
+                metrics.recordProcessingAttempt(waitNs);
                 const auto recordDuration = [this, &processStart]() {
                     const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - processStart).count();
                     const auto ns = static_cast<std::uint64_t>(elapsed > 0 ? elapsed : 0);
-                    totalProcessingNanoseconds.fetch_add(ns, std::memory_order_relaxed);
-                    updateMaximum(maxProcessingNanoseconds, ns);
+                    metrics.recordProcessingDuration(ns);
                 };
                 try
                 {
                     AlgorithmResult result = connector->process(input);
                     recordDuration();
                     result.generation = input.generation;
-                    if (result.succeeded)
-                        processed.fetch_add(1, std::memory_order_relaxed);
-                    else
-                        failed.fetch_add(1, std::memory_order_relaxed);
+                    metrics.recordProcessed(result.succeeded);
 
                     if (resultHandler)
                     {
@@ -405,7 +378,7 @@ private:
                 catch (const std::exception& error)
                 {
                     recordDuration();
-                    exceptions.fetch_add(1, std::memory_order_relaxed);
+                    metrics.recordException();
                     faulted.store(true, std::memory_order_relaxed);
                     setStatus(AlgorithmState::Faulted, error.what());
                     queue.close();
@@ -414,7 +387,7 @@ private:
                 catch (...)
                 {
                     recordDuration();
-                    exceptions.fetch_add(1, std::memory_order_relaxed);
+                    metrics.recordException();
                     faulted.store(true, std::memory_order_relaxed);
                     setStatus(AlgorithmState::Faulted, "Unknown connector exception");
                     queue.close();
@@ -437,19 +410,7 @@ private:
         AlgorithmStatus currentStatus{};
 
         std::atomic<bool> faulted{false};
-        std::atomic<std::uint64_t> submitted{0};
-        std::atomic<std::uint64_t> enqueued{0};
-        std::atomic<std::uint64_t> replaced{0};
-        std::atomic<std::uint64_t> rejected{0};
-        std::atomic<std::uint64_t> processed{0};
-        std::atomic<std::uint64_t> failed{0};
-        std::atomic<std::uint64_t> exceptions{0};
-        std::atomic<std::uint64_t> staleDiscarded{0};
-        std::atomic<std::uint64_t> processingAttempts{0};
-        std::atomic<std::uint64_t> totalQueueWaitNanoseconds{0};
-        std::atomic<std::uint64_t> maxQueueWaitNanoseconds{0};
-        std::atomic<std::uint64_t> totalProcessingNanoseconds{0};
-        std::atomic<std::uint64_t> maxProcessingNanoseconds{0};
+        AlgorithmWorkerMetricsState metrics;
     };
 
     mutable std::mutex mutex_;
