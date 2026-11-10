@@ -53,6 +53,13 @@ public:
         return true;
     }
 
+    bool removeConnector(const std::string& id)
+    {
+        std::lock_guard lock(mutex_);
+        if (started_ || stopping_) return false;
+        return workers_.erase(id) == 1;
+    }
+
     void setResultHandler(ResultHandler handler)
     {
         std::lock_guard lock(mutex_);
