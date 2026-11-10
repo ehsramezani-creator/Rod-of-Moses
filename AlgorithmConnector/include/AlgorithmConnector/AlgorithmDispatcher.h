@@ -2,6 +2,8 @@
 
 #include "AlgorithmConnector/BoundedFrameQueue.h"
 #include "AlgorithmConnector/IAlgorithmConnector.h"
+#include "AlgorithmConnector/AlgorithmMetrics.h"
+#include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 
 #include <atomic>
 #include <chrono>
@@ -22,33 +24,6 @@
 
 namespace algorithm_connector
 {
-
-struct AlgorithmWorkerConfig final
-{
-    double targetFps = 0.0; // 0 means process as fast as the worker can.
-    std::size_t queueCapacity = BoundedFrameQueue::DefaultCapacity;
-    AlgorithmQueuePolicy queuePolicy = AlgorithmQueuePolicy::Latest;
-};
-
-struct AlgorithmMetrics final
-{
-    std::uint64_t submitted = 0;
-    std::uint64_t enqueued = 0;
-    std::uint64_t replaced = 0;
-    std::uint64_t rejected = 0;
-    std::uint64_t processed = 0;
-    std::uint64_t failed = 0;
-    std::uint64_t exceptions = 0;
-    std::uint64_t staleDiscarded = 0;
-    std::uint64_t queueHighWaterMark = 0;
-    std::uint64_t queueDepth = 0;
-    std::uint64_t queueCapacity = 0;
-    std::uint64_t processingAttempts = 0;
-    std::uint64_t totalQueueWaitNanoseconds = 0;
-    std::uint64_t maxQueueWaitNanoseconds = 0;
-    std::uint64_t totalProcessingNanoseconds = 0;
-    std::uint64_t maxProcessingNanoseconds = 0;
-};
 
 class AlgorithmDispatcher final
 {
