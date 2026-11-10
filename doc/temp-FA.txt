@@ -298,3 +298,11 @@ Connector مربوط به Template Matching، payload/پیکربندی آن و �
 فایل تست مستقل `SourceSessionGateTests.cpp` با ۵۲ خط برای افزایش generation، اجرای callback و انتظار transition برای پایان پردازش درحال اجرا اضافه شد. تست `SourceSessionGateUnitTests` در `AlgorithmConnector/CMakeLists.txt` با ۹۸ خط ثبت شد. اکنون Dispatcher شروع/پایان نشست منبع و دسترسی به generation را به gate واگذار می‌کند و حجم آن از ۴۹۰ به ۴۶۴ خط کاهش یافته است.
 
 تمام فایل‌های کد تازه ایجادشده کمتر از ۱۵۰ خط هستند. فایل Dispatcher هنوز بیش از ۱۵۰ خط دارد و برای تکمیل تفکیک به استخراج مسئولیت‌محور بیشتری نیاز دارد؛ این گام به‌معنای تکمیل تفکیک نیست. فایل‌ها دوباره از `develop` دریافت و تعداد خطوط بررسی شد. Build و تست این گام هنوز در انتظار اجرا هستند.
+
+### تفکیک Dispatcher — گام ۳: وضعیت معیارهای Worker (2026-11-10)
+
+شمارنده‌های اتمیک و تجمیع زمان‌های Worker به فایل مستقل `AlgorithmWorkerMetricsState.h` منتقل شدند. این واحد مالک شمارنده‌های submitted/enqueued/replaced/rejected/processed/failed/exception/stale، مجموع و بیشینه زمان انتظار صف و پردازش، و ساخت snapshot معیارها است. Worker در Dispatcher ثبت معیارها و ساخت snapshot را به این واحد واگذار می‌کند؛ اندازه فعلی صف، ظرفیت و بیشینه عمق همچنان هنگام snapshot از خود صف خوانده می‌شوند.
+
+فایل تست مستقل `AlgorithmWorkerMetricsStateTests.cpp` برای شمارنده‌ها، مقادیر snapshot صف، مجموع زمان‌ها و بیشینه‌ها اضافه شد و با نام `AlgorithmWorkerMetricsStateUnitTests` در CMake ثبت شد. حجم پیاده‌سازی Dispatcher از 463 به 424 خط کاهش یافت. هیچ API عمومی Connector، زمان‌بندی، سیاست صف، دروازه generation، ترتیب callback یا رفتار توقف عمداً تغییر نکرده است.
+
+فایل‌های کد و تست جدید هرکدام کمتر از ۱۵۰ خط هستند. Build و تست پس از اجرای کاربر در انتظار اعتبارسنجی است.
