@@ -151,3 +151,59 @@ The review supports keeping Adaptor and AlgorithmResult free of algorithm-specif
 ### Current status
 
 Output-delivery and threading review: complete. A deadlock hazard in synchronous callback re-entry is confirmed by the current lock scope. The recommended design is a separate, versioned, shared-ownership output envelope/channel while preserving metadata-only AlgorithmResult. No application source, tests, or build configuration have been changed; no build or test was run during this review. Implementation remains blocked on explicit approval.
+
+
+## Architecture review — final recommendation and implementation boundary
+
+### Final decision recommended for approval
+
+Use an execution envelope returned directly by the connector's existing synchronous process() call. Do not add a second output side-channel or per-connector observer registry.
+
+Proposed common types:
+- Keep AlgorithmResult metadata-only, preserving its current documented invariant.
+- Add IAlgorithmOutput as a small immutable polymorphic base exposing a stable type identifier and payload schema version.
+- Add AlgorithmExecution containing AlgorithmResult result and shared_ptr<const IAlgorithmOutput> output.
+- Change IAlgorithmConnector::process(const AlgorithmInput&) to return AlgorithmExecution.
+- Change AlgorithmDispatcher::ResultHandler to receive const AlgorithmExecution&.
+
+Why this is the smallest fit:
+- The output is produced by the same process call and naturally belongs to that execution; no mutable last-output state, second callback, output registry, or ordering protocol is needed.
+- shared_ptr<const IAlgorithmOutput> gives explicit ownership beyond the callback lifetime.
+- A concrete consumer validates type identifier/version and then safely casts to its known payload type. Algorithm-specific fields remain outside the common contract.
+- A separate dispatcher output channel would add registration, routing, and lifecycle complexity without a current need for multiple output streams per single frame execution.
+
+For Template Matching, define a concrete immutable TemplateMatchingOutputV1 with state Matched or NoMatch, raw score and OpenCV matching method, and a rectangle in normalized-frame pixel coordinates. Invalid configuration or processing failure belongs in AlgorithmResult.succeeded=false/message; NoMatch is a successful execution with a valid output payload.
+
+### Common metadata ownership
+
+The dispatcher, not individual connectors, should stamp inputSequence from input.frame->sequence, generation from input.generation, and capturedAt from input.frame->capturedAt. Add capturedAt to AlgorithmResult as common frame provenance and preserve steady_clock semantics. Connector implementations should not set correlation fields themselves.
+
+### Concurrency and UI contract
+
+Keep the current generation gate across processing and the short result-publication callback to preserve transition ordering. The callback must only copy the AlgorithmResult value, retain the shared output handle, enqueue a Qt queued invocation, and return. It must never synchronously call source-session transitions or dispatcher.stop(), and must not access widgets.
+
+The queued GUI-thread handler compares the copied result generation with dispatcher.currentGeneration() and drops stale results. A QObject receiver/context owns queued-event lifetime. A source transition waits for the callback to return before incrementing generation, and the GUI handler rechecks generation, so stale results are not applied after a completed transition.
+
+### Exact framework/application files expected to change after approval
+
+1. NEW AlgorithmConnector/include/AlgorithmConnector/IAlgorithmOutput.h
+2. NEW AlgorithmConnector/include/AlgorithmConnector/AlgorithmExecution.h
+3. AlgorithmConnector/include/AlgorithmConnector/AlgorithmResult.h — add capturedAt only; keep metadata-only.
+4. AlgorithmConnector/include/AlgorithmConnector/IAlgorithmConnector.h — process() returns AlgorithmExecution.
+5. AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h — handler takes AlgorithmExecution; dispatcher stamps sequence/generation/capturedAt; preserve gate and isolate observer exceptions.
+6. InputSource/src/FrameCountingConnector.h — adapt diagnostic connector to return AlgorithmExecution; remove connector-owned correlation stamping.
+7. InputSource/src/main.cpp — install a non-blocking queued result observer and stale-generation check; no direct worker-thread widget access.
+8. AlgorithmConnector/tests/AlgorithmConnectorContractTests.cpp — update connector contract and verify metadata/payload ownership.
+9. AlgorithmConnector/tests/AlgorithmDispatcherTests.cpp — update test connectors/handlers; test central metadata stamping, payload lifetime, stale generation, observer exception isolation, and ensure callback re-entry is not used.
+10. AlgorithmConnector/CMakeLists.txt and/or InputSource/CMakeLists.txt only if the new headers or algorithm implementation require source/build registration; inspect actual target structure before editing.
+
+The Template Matching connector and its payload/configuration/tests should be added as a separate algorithm-specific unit after the shared contract is approved. Its final folder and CMake target will be selected after a quick inspection of the existing repository target layout; it must not be placed in Adaptor.
+
+### Approval gate and immediate practical sequence
+
+1. Approve the common execution-envelope contract and the listed framework changes.
+2. Implement the shared contract and adapt the diagnostic connector/tests first; build and run focused connector/dispatcher tests.
+3. Only after that boundary passes, add TemplateMatchingConnector and deterministic synthetic-image tests.
+4. Run the full Windows Debug and Release test suites, then validate the packaged application.
+
+No source, test, or build files have been changed as part of this review. The next action requires approval of the contract above.
