@@ -1,3 +1,44 @@
 # Temporary task list
 
-No active tasks.
+## Task: First external algorithm integration — UI element detection with Template Matching
+
+### Two objectives
+1. **Primary — integration validation:** Verify that an independently implemented/external algorithm can be connected to Rod-of-Moses through the existing frame and AlgorithmConnector contracts without introducing algorithm-specific dependencies into Adaptor.
+2. **Secondary — usable skill:** Add a basic UI-element detection capability that can locate a known visual element (for example, a button or fixed interface icon) in an input frame.
+
+### Why this is the first candidate
+- UI element detection with OpenCV Template Matching is a comparatively small, deterministic task.
+- The reviewed `doaneruby970-hub/wow-bot` project uses template matching for UI element location; see its analysis report, sections 3, 4, 5, and 7.
+- OpenCV is already part of the Rod-of-Moses technology stack, avoiding an immediate deep-learning runtime/model dependency.
+- This is a connector/integration experiment, not an attempt to import the external bot or copy its source. The reviewed repository has no identified LICENSE; do not copy/adapt its code unless reuse permission is established.
+
+### Work sequence
+1. Inspect the current `AlgorithmConnector`, algorithm input/output types, dispatcher, queue, frame metadata, and existing tests on `develop`. Record the actual contracts before proposing changes.
+2. Trace one normalized frame from Adaptor to the algorithm boundary. Confirm that Adaptor remains algorithm-independent and that algorithm-specific preparation stays in the connector.
+3. Define the smallest versioned contract for this experiment:
+   - Input: normalized image/frame, frame ID and timestamp, reference-template image, matching method, and threshold.
+   - Output: frame ID/timestamp, match-found status, best score, matched rectangle (x, y, width, height), and explicit no-match/error status.
+   - Specify image pixel format/channel order, coordinate space, template validation, and ownership/lifetime of image data.
+4. Implement or adapt a small OpenCV Template Matching algorithm behind a dedicated connector. Do not add UI/game actions, input control, target selection, or game-specific logic.
+5. Keep template loading/configuration outside Adaptor. Handle invalid templates, unsupported formats, low-confidence/no-match results, and algorithm errors explicitly.
+6. Add focused contract and integration tests using deterministic synthetic frames/templates, including positive match, no match, threshold boundary, invalid template, and repeated frames. Verify frame identity/timestamp propagation and that queue/dispatcher behavior remains correct.
+7. Build and test Debug and Release on the supported Windows toolchain; run the existing full test suite and a packaged-app smoke test if the integration reaches the application.
+8. Review the diff and report whether the existing architecture supported the connection cleanly or required a justified contract adjustment. Do not broaden the architecture or modify unrelated modules.
+
+### Acceptance criteria
+- The algorithm receives frames only through the agreed connector boundary; Adaptor has no Template Matching knowledge.
+- The result is typed, deterministic, traceable to its input frame, and distinguishes match / no match / error.
+- Tests cover the cases listed above and existing tests remain passing in Debug and Release.
+- No unapproved external source code, model, or asset is copied into the repository.
+- Any required architecture/contract change is explained and approved before implementation.
+- The capability is demonstrated on a controlled UI-template example; this does not yet claim reliable recognition across arbitrary game UI layouts.
+
+### Scope and approval gates
+- First perform architecture and dependency inspection without changing code.
+- Present the proposed contract and any required changes for approval before implementation.
+- Keep all work on `develop`; do not merge to another branch.
+- Do not change CI/automation infrastructure or unrelated documentation.
+- Do not commit or push implementation changes without explicit approval.
+
+### Current status
+Planned — not started. No code or architecture changes have been made.
