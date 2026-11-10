@@ -5,6 +5,7 @@
 #include "AlgorithmConnector/AlgorithmMetrics.h"
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/AlgorithmWorker.h"
+#include "AlgorithmConnector/AlgorithmWorkerLifecycle.h"
 #include "AlgorithmConnector/AlgorithmWorkerSubmission.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
 
@@ -19,10 +20,8 @@
 #include <shared_mutex>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <unordered_map>
 #include <utility>
-#include <vector>
 
 namespace algorithm_connector
 {
@@ -73,52 +72,8 @@ public:
 
     bool start()
     {
-        std::lock_guard lock(mutex_);
-        if (started_ || stopping_ || workers_.empty())
-            return false;
-
-        std::vector<Worker*> initialized;
-        initialized.reserve(workers_.size());
-
-        try
-        {
-            for (auto& [id, worker] : workers_)
-            {
-                worker->queue.reopen();
-                worker->faulted.store(false, std::memory_order_relaxed);
-                worker->nextEligible = {};
-                if (!worker->connector->initialize())
-                {
-                    worker->setStatus(AlgorithmState::Faulted,
-                                      "Connector initialization failed");
-                    for (auto* item : initialized)
-                        item->connector->shutdown();
-                    return false;
-                }
-                worker->setStatus(AlgorithmState::Ready, "Ready");
-                initialized.push_back(worker.get());
-            }
-
-            started_ = true;
-            for (auto& [id, worker] : workers_)
-            {
-                worker->thread = std::jthread(
-                    [item = worker.get(), gate = &sessionGate_.processingMutex(),
-                     activeGeneration = &sessionGate_.generation(),
-                     transitionPending = &sessionGate_.transitionPending()](std::stop_token token)
-                    {
-                        item->run(token, gate, activeGeneration, transitionPending);
-                    });
-            }
-        }
-        catch (...)
-        {
-            for (auto* item : initialized)
-                item->connector->shutdown();
-            started_ = false;
-            throw;
-        }
-        return true;
+        return AlgorithmWorkerLifecycle::start(
+            workers_, mutex_, started_, stopping_, sessionGate_);
     }
 
     // Start a new input-source session. The exclusive gate waits for every
@@ -166,46 +121,7 @@ public:
 
     void stop() noexcept
     {
-        std::vector<Worker*> stopping;
-        {
-            std::lock_guard lock(mutex_);
-            if (!started_)
-                return;
-
-            started_ = false;
-            stopping_ = true;
-            stopping.reserve(workers_.size());
-            for (auto& [id, worker] : workers_)
-            {
-                stopping.push_back(worker.get());
-                // Closing wakes the worker and lets it drain queued frames.
-                // Do not request stop here: that would abandon pending items.
-                worker->queue.close();
-            }
-        }
-
-        // Join outside the registry lock so callbacks can safely query status
-        // or metrics while shutdown is waiting for in-flight processing.
-        for (auto* worker : stopping)
-        {
-            if (worker->thread.joinable())
-                worker->thread.join();
-
-            // A faulted worker exits immediately; release any frames left in
-            // its queue before releasing connector resources.
-            AlgorithmInput discarded;
-            while (worker->queue.tryPop(discarded))
-                discarded = AlgorithmInput{};
-
-            worker->connector->shutdown();
-            if (!worker->faulted.load(std::memory_order_relaxed))
-                worker->setStatus(AlgorithmState::Stopped, "Stopped");
-        }
-
-        {
-            std::lock_guard lock(mutex_);
-            stopping_ = false;
-        }
+        AlgorithmWorkerLifecycle::stop(workers_, mutex_, started_, stopping_);
     }
 
     AlgorithmMetrics metrics(const std::string& id) const
