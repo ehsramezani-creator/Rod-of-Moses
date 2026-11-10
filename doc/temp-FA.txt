@@ -334,3 +334,7 @@ Connector مربوط به Template Matching، payload/پیکربندی آن و �
 این تغییر صرفاً استخراج مسئولیت است: امضای process مربوط به connector، قرارداد result handler، سیاست صف، دروازه generation، محدوده قفل پردازش/callback، رفتار خطا و ترتیب توقف عمداً تغییر نکرده‌اند. فایل header جدید در سقف ۱۵۰ خط باقی مانده است. به تغییر CMake نیازی نبود، زیرا واحد استخراج‌شده header-only است و از Dispatcher موجود include می‌شود. فایل‌های منبع پس از commitها دوباره از develop دریافت شدند. برای این استخراج هنوز Build یا تست اجرا نشده است؛ پیش از انتقال قرارداد AlgorithmExecution باید اعتبارسنجی Windows در Debug و Release انجام شود.
 
 Dispatcher هنوز بیش از ۱۵۰ خط دارد. منطق جدیدی به آن اضافه نشود؛ فقط حداقل استخراج تکمیلی لازم برای رعایت سقف اندازه فایل و اجرای امن انتقال قرارداد AlgorithmExecution تأییدشده ادامه یابد.
+
+### اعتبارسنجی پس از استخراج AlgorithmWorker — 2026-11-11
+
+کاربر تأیید کرد اعتبارسنجی Windows با موفقیت انجام شده است. خروجی ارائه‌شده از CTest در Release نشان می‌دهد **هر ۱۶ تست از ۱۶ تست موفق بوده‌اند**؛ از جمله تست‌های AlgorithmExecution، SourceSessionGate، BoundedFrameQueue، AlgorithmWorkerMetricsState و AlgorithmDispatcher. هدف Release مربوط به InputSourceApp با موفقیت build شد و مرحله deploy نسخه مستقل نیز با فهرست DLLهای موردنیاز Qt/OpenCV کامل شد. فایل اجرایی مستقل وجود داشت و دستور کاربر آن را اجرا کرد. کاربر صحیح بودن همه تست‌ها را تأیید کرده است. متن کامل CTest در Debug در این پیام ارائه نشده؛ بنابراین تأیید کلی کاربر ثبت شود، اما تعداد جداگانه‌ای برای تست‌های Debug حدس زده نشود.
