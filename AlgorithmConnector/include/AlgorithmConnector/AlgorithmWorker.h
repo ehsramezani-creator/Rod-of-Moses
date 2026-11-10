@@ -2,8 +2,8 @@
 
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/AlgorithmWorkerMetricsState.h"
+#include "AlgorithmConnector/BoundedFrameQueue.h"
 #include "AlgorithmConnector/IAlgorithmConnector.h"
-
 #include <atomic>
 #include <chrono>
 #include <cstdint>
