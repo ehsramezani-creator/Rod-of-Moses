@@ -53,6 +53,20 @@ if(BUILD_TESTING)
         COMMAND AlgorithmExecutionTests
     )
 
+    add_executable(SourceSessionGateTests
+        tests/SourceSessionGateTests.cpp
+    )
+
+    target_link_libraries(SourceSessionGateTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME SourceSessionGateUnitTests
+        COMMAND SourceSessionGateTests
+    )
+
     add_executable(BoundedFrameQueueTests
         tests/BoundedFrameQueueTests.cpp
     )
