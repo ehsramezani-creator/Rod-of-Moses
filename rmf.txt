@@ -1,20 +1,20 @@
 # Rod-of-Moses — Development Handoff
 
-Last updated: 2026-11-09
+Last updated: 2026-11-10
 
 This file is the concise entry point for resuming work and the index to the project's documentation. Read it first, then consult the relevant topic documents under `doc/`. Verify the actual repository state before relying on any dated or historical checkpoint.
 
 ## Repository and documentation layout
 
 - Repository: https://github.com/ehsramezani-creator/Rod-of-Moses
-- This documentation update is on branch `hardstone`.
+- This documentation update is on branch `develop`.
 - `rmf.txt` remains at the repository root as the concise handoff and documentation index.
 - All other project text documentation, workflow records, and task-list files are stored under `doc/`.
-- The `doc/` directory contains 22 text documents: 12 English documents and 10 Persian documents. Bilingual documents use paired files; the Persian counterpart uses the `-FA.txt` suffix. Persian counterparts use the `-FA.txt` suffix.
+- The `doc/` directory contains 24 text documents: 13 English documents and 11 Persian documents. Bilingual documents use paired files; the Persian counterpart uses the `-FA.txt` suffix.
 
 ## Documentation index — contents of every file in doc/
 
-The descriptions below are based on reading and reviewing the corresponding files on `hardstone`, not merely on their filenames.
+The descriptions below are based on reading and reviewing the corresponding files on `develop`, not merely on their filenames.
 
 | File | Language | Contents |
 |---|---|---|
@@ -42,6 +42,8 @@ The descriptions below are based on reading and reviewing the corresponding file
 | [doc/project-analysis/wow-bot-FA.txt](doc/project-analysis/wow-bot-FA.txt) | Persian | Persian counterpart of the wow-bot analysis, with equivalent findings, evidence, tables, limitations, and conclusions. |
 | [doc/project-analysis/_template.txt](doc/project-analysis/_template.txt) | English | Mandatory standardized template for comparable external-project analyses. Defines metadata, Game Skills, CV algorithms, non-visual sources, relationship matrix, contracts, evidence, risks, and evaluation. |
 | [doc/project-analysis/_template-FA.txt](doc/project-analysis/_template-FA.txt) | Persian | Persian counterpart of the mandatory project-analysis template; preserves the same structure, tables, evaluation vocabulary, and evidence requirements. |
+| [doc/project-analysis/wow_bot.txt](doc/project-analysis/wow_bot.txt) | English | Static analysis of Bourn23/wow_bot, covering game skills, YOLO/SAM2/FastSAM/DINOv2/MineCLIP/OCR experiments, action recording, technical defects, macOS coupling, licensing, and fit for Rod-of-Moses. |
+| [doc/project-analysis/wow_bot-FA.txt](doc/project-analysis/wow_bot-FA.txt) | Persian | Persian counterpart of the Bourn23/wow_bot analysis, with equivalent findings, evidence, status tables, limitations, and conclusions. |
 
 ## Documentation language and filename protocol
 
@@ -63,7 +65,7 @@ The following rules are mandatory for every new or updated document under `doc/`
 |---|---|---|
 | Standard analysis template | [doc/project-analysis/_template.txt](doc/project-analysis/_template.txt) | [doc/project-analysis/_template-FA.txt](doc/project-analysis/_template-FA.txt) |
 | doaneruby970-hub/wow-bot analysis | [doc/project-analysis/wow-bot.txt](doc/project-analysis/wow-bot.txt) | [doc/project-analysis/wow-bot-FA.txt](doc/project-analysis/wow-bot-FA.txt) |
-| Bourn23/wow_bot analysis (reserved) | [doc/project-analysis/wow_bot.txt](doc/project-analysis/wow_bot.txt) | [doc/project-analysis/wow_bot-FA.txt](doc/project-analysis/wow_bot-FA.txt) |
+| Bourn23/wow_bot analysis (initial static review recorded) | [doc/project-analysis/wow_bot.txt](doc/project-analysis/wow_bot.txt) | [doc/project-analysis/wow_bot-FA.txt](doc/project-analysis/wow_bot-FA.txt) |
 
 ## Current project handoff
 
@@ -276,12 +278,13 @@ Analyses of external GitHub projects are stored under `doc/project-analysis/`, w
 1. **Game Skills:** which game-control skills the project implements, with code/documentation evidence and an implementation-status qualification.
 2. **Computer Vision algorithms and information sources:** which visual algorithms or image-processing methods it uses, what information each extracts, and which non-visual sources (such as game Addons or SavedVariables) it relies on. Record the relationship between the two groups without treating every information source as Computer Vision.
 
-Do not infer implementation from a README alone when code can be inspected. Mark unverified behavior, missing model/data artifacts, license status, and test limitations explicitly. Add one project-named report for each analyzed repository.
+Do not infer implementation from a README alone when code can be inspected. Mark unverified behavior, missing model/data artifacts, license status, and test limitations explicitly. Add a paired project-named English and Persian report for each analyzed repository, using the -FA suffix for the Persian file.
 
 Initial report:
-- `doc/project-analysis/wow-bot.txt` — `doaneruby970-hub/wow-bot`.
+- `doc/project-analysis/wow-bot.txt` and `doc/project-analysis/wow-bot-FA.txt` — `doaneruby970-hub/wow-bot`.
+- `doc/project-analysis/wow_bot.txt` and `doc/project-analysis/wow_bot-FA.txt` — `Bourn23/wow_bot` (initial static review at commit `d7f373c894a18779b5c5369ee3a5a161732ef67b`).
 
 
 ### Standardized external-project analysis format
 
-Use `doc/project-analysis/_template.txt` as the mandatory structure for every project report. Keep the same section order, metadata, status vocabulary, Game Skills reference list, CV-method/source separation, relationship matrix, and final comparison table. Add project-specific rows/columns only when needed; do not remove common comparison fields. The registry `doc/WoW_CV_Project_Registry.csv` must record each project's analysis-file path and analysis status.
+Use `doc/project-analysis/_template.txt` and its Persian counterpart `doc/project-analysis/_template-FA.txt` as the mandatory bilingual structures for every project report. Keep the same section order, metadata, status vocabulary, Game Skills reference list, CV-method/source separation, relationship matrix, and final comparison table. Add project-specific rows/columns only when needed; do not remove common comparison fields. The registry `doc/WoW_CV_Project_Registry.csv` must record each project's analysis-file path and analysis status.
