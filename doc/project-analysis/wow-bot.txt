@@ -4,7 +4,7 @@
 - Project name: wow-bot
 - Repository: https://github.com/doaneruby970-hub/wow-bot
 - Reviewed branch: master
-- Reviewed commit SHA: Not recorded in the original review; must be captured on the next source re-check.
+- Reviewed commit SHA: `3ef5bf2dd73eaed300708ffb7473e2dfa46b484d` (tip of `master`, verified on 2026-11-10).
 - Review date: 2026-11-10
 - Review method: Static inspection of repository documentation and source files on GitHub.
 - Scope: README, main automation/FSM scripts, YOLO scripts, image-processing scripts, Addon, SavedVariables readers, and .gitignore.
