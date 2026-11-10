@@ -122,4 +122,10 @@ if(BUILD_TESTING)
         NAME AlgorithmDispatcherUnitTests
         COMMAND AlgorithmDispatcherTests
     )
+
+    add_executable(AlgorithmDispatcherExecutionTests
+        tests/AlgorithmDispatcherExecutionTests.cpp
+    )
+    target_link_libraries(AlgorithmDispatcherExecutionTests PRIVATE AlgorithmConnector)
+    add_test(NAME AlgorithmDispatcherExecutionUnitTests COMMAND AlgorithmDispatcherExecutionTests)
 endif()
