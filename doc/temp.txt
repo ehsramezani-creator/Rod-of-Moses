@@ -426,3 +426,12 @@ The current GUI initializes the dispatcher in `InputSource/src/main.cpp`, regist
 2. Run the full CTest suite in both configurations.
 3. Launch the app, select a known template image, then exercise Direct, Recorded and Webcam sources. Verify matched/no-match text, sequence/score/rectangle, and that switching/stopping sources suppresses queued results from prior generations.
 4. Build and launch the standalone package to check runtime deployment after adding the imgcodecs dependency.
+
+
+### Runtime Template replacement — implementation (2026-11-11)
+
+The GUI now keeps **Select Template** enabled after a successful selection. Selecting a replacement first loads and validates the new image; cancelling the file dialog or failing to decode an image leaves the currently active connector untouched. When a valid replacement is selected, the application advances the dispatcher source generation to invalidate queued results from the previous template, stops and joins the old worker, removes its stopped connector, registers a new TemplateMatchingConnector, and starts it. The active Direct, Recorded, or Webcam capture source and Adaptor pipeline are not stopped or recreated.
+
+AlgorithmDispatcher::removeConnector() is restricted to the stopped state. A focused regression test verifies that removal is rejected while running, succeeds after stop, and permits a new connector with the same ID to be registered and started. The GUI replacement lifecycle is isolated in TemplateMatchingRuntime.h; main.cpp delegates the operation to this helper. The existing Qt result handler continues to check result generation on the GUI thread, so already queued results from the previous template are discarded.
+
+Implementation is committed to develop. Windows Debug/Release builds, full CTest, standalone package deployment, and manual reselection testing are pending; no validation success is claimed yet. The next validation should include selecting a second template while each of Direct, Recorded, and Webcam is actively supplying frames, confirming that capture continues and only results for the latest template appear.
