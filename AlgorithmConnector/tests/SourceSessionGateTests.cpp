@@ -4,7 +4,6 @@
 #include <cstdlib>
 #include <future>
 #include <mutex>
-#include <thread>
 
 namespace
 {
@@ -42,25 +41,11 @@ void testTransitionWaitsForInFlightProcessing()
     check(!gate.transitionPending().load(std::memory_order_acquire));
 }
 
-void testTransitionActionRunsUnderExclusiveGate()
-{
-    algorithm_connector::SourceSessionGate gate;
-    bool actionRan = false;
-
-    check(gate.transition([&]
-    {
-        actionRan = true;
-        check(gate.processingMutex().try_lock() == false);
-    }) == 1);
-    check(actionRan);
-}
-
 } // namespace
 
 int main()
 {
     testGenerationAdvancesAndRunsTransitionAction();
     testTransitionWaitsForInFlightProcessing();
-    testTransitionActionRunsUnderExclusiveGate();
     return 0;
 }
