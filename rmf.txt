@@ -39,6 +39,7 @@ The descriptions below are based on reading and reviewing the corresponding file
 | [doc/adm.txt](doc/adm.txt) | English | Development automation plan. Defines the coordinated GitHub Actions and local Windows build/test/run workflow, six implementation priorities, operational safeguards, and approval requirements. Its original local path and status notes are historical and must be checked against the current repository. |
 | [doc/opencode.txt](doc/opencode.txt) | English | Model-independent AI development policy. Defines the roles of OpenCode, cloud/local models, ChatGPT, GitHub, and Windows; engineering source-of-truth requirements; authorization levels; testing, review, Git, security, and implementation-roadmap rules. |
 | [doc/project-analysis/wow-bot.txt](doc/project-analysis/wow-bot.txt) | Persian | Evidence-based analysis of doaneruby-hub/wow-bot, separated into Game Skills and Computer Vision algorithms/information sources, with a skills-to-algorithms matrix, technical limitations, and potential fit with Rod-of-Moses. |
+| [doc/project-analysis/_template.txt](doc/project-analysis/_template.txt) | Persian | Mandatory standardized template for comparable external-project analyses, including common metadata, Game Skills, Computer Vision algorithms and extracted information, non-visual sources, relationship matrix, evidence, compatibility, risks, and evaluation summary. |
 
 ## Current project handoff
 
@@ -255,3 +256,8 @@ Do not infer implementation from a README alone when code can be inspected. Mark
 
 Initial report:
 - `doc/project-analysis/wow-bot.txt` — `doaneruby970-hub/wow-bot`.
+
+
+### Standardized external-project analysis format
+
+Use `doc/project-analysis/_template.txt` as the mandatory structure for every project report. Keep the same section order, metadata, status vocabulary, Game Skills reference list, CV-method/source separation, relationship matrix, and final comparison table. Add project-specific rows/columns only when needed; do not remove common comparison fields. The registry `doc/WoW_CV_Project_Registry.csv` must record each project's analysis-file path and analysis status.
