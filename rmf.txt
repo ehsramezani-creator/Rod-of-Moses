@@ -38,8 +38,32 @@ The descriptions below are based on reading and reviewing the corresponding file
 | [doc/ap-FA.txt](doc/ap-FA.txt) | Persian | Persian counterpart of `ap.txt`. Records the same reconstructed discussion, including the 12 agent capabilities, 9 software components, WoW comparisons, current-project limitations, CV Algorithms/Game Skills distinction, relationship matrix, World State Model, and research methodology. It is also a reconstructed discussion record, not a word-for-word transcript. |
 | [doc/adm.txt](doc/adm.txt) | English | Development automation plan. Defines the coordinated GitHub Actions and local Windows build/test/run workflow, six implementation priorities, operational safeguards, and approval requirements. Its original local path and status notes are historical and must be checked against the current repository. |
 | [doc/opencode.txt](doc/opencode.txt) | English | Model-independent AI development policy. Defines the roles of OpenCode, cloud/local models, ChatGPT, GitHub, and Windows; engineering source-of-truth requirements; authorization levels; testing, review, Git, security, and implementation-roadmap rules. |
-| [doc/project-analysis/wow-bot.txt](doc/project-analysis/wow-bot.txt) | Persian | Evidence-based analysis of doaneruby-hub/wow-bot, separated into Game Skills and Computer Vision algorithms/information sources, with a skills-to-algorithms matrix, technical limitations, and potential fit with Rod-of-Moses. |
-| [doc/project-analysis/_template.txt](doc/project-analysis/_template.txt) | Persian | Mandatory standardized template for comparable external-project analyses, including common metadata, Game Skills, Computer Vision algorithms and extracted information, non-visual sources, relationship matrix, evidence, compatibility, risks, and evaluation summary. |
+| [doc/project-analysis/wow-bot.txt](doc/project-analysis/wow-bot.txt) | English | Evidence-based analysis of doaneruby970-hub/wow-bot, covering game skills, CV methods, non-visual information sources, the relationship matrix, technical limitations, and fit for Rod-of-Moses. |
+| [doc/project-analysis/wow-bot-FA.txt](doc/project-analysis/wow-bot-FA.txt) | Persian | Persian counterpart of the wow-bot analysis, with equivalent findings, evidence, tables, limitations, and conclusions. |
+| [doc/project-analysis/_template.txt](doc/project-analysis/_template.txt) | English | Mandatory standardized template for comparable external-project analyses. Defines metadata, Game Skills, CV algorithms, non-visual sources, relationship matrix, contracts, evidence, risks, and evaluation. |
+| [doc/project-analysis/_template-FA.txt](doc/project-analysis/_template-FA.txt) | Persian | Persian counterpart of the mandatory project-analysis template; preserves the same structure, tables, evaluation vocabulary, and evidence requirements. |
+
+## Documentation language and filename protocol
+
+The following rules are mandatory for every new or updated document under `doc/`, including all files in `doc/project-analysis/`:
+
+1. Maintain two separate, complete files for every document intended to be bilingual: an English version and a Persian version. Do not combine both languages in one file.
+2. The English file uses the canonical base filename, for example `analysis.txt` or `_template.txt`.
+3. The Persian counterpart uses the exact same filename stem with the suffix `-FA` immediately before the extension, for example `analysis-FA.txt` or `_template-FA.txt`.
+4. Both versions must contain equivalent information, section order, headings, tables, evidence, status, and conclusions. Translation may adapt phrasing but must not omit or add technical findings in only one language.
+5. When creating a new bilingual document, create both language files in the same directory in the same work item. When updating either language, review and update its counterpart so they remain synchronized.
+6. Project-analysis reports must use the standard structure in `doc/project-analysis/_template.txt` (English) and `doc/project-analysis/_template-FA.txt` (Persian). Use one shared project filename stem for both language files.
+7. The project registry must record both paths separately: English analysis file and Persian analysis file. A project must not be marked reviewed until both report files exist.
+8. Preserve established naming conventions and do not rename unrelated documents. Existing documents with a Persian unsuffixed filename should be normalized to the paired convention when they are next intentionally updated.
+9. Keep code identifiers, API names, paths, commands, URLs, and exact technical values unchanged between translations. Record the reviewed repository branch, exact commit SHA, and review date in both report versions.
+
+## Project-analysis language pairs
+
+| Document | English | Persian |
+|---|---|---|
+| Standard analysis template | [doc/project-analysis/_template.txt](doc/project-analysis/_template.txt) | [doc/project-analysis/_template-FA.txt](doc/project-analysis/_template-FA.txt) |
+| doaneruby970-hub/wow-bot analysis | [doc/project-analysis/wow-bot.txt](doc/project-analysis/wow-bot.txt) | [doc/project-analysis/wow-bot-FA.txt](doc/project-analysis/wow-bot-FA.txt) |
+| Bourn23/wow_bot analysis (reserved) | [doc/project-analysis/wow_bot.txt](doc/project-analysis/wow_bot.txt) | [doc/project-analysis/wow_bot-FA.txt](doc/project-analysis/wow_bot-FA.txt) |
 
 ## Current project handoff
 
