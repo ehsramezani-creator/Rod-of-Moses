@@ -113,10 +113,10 @@ void testInputAndResultContract()
 
     check(input.isValid());
 
-    const auto result = connector.process(input);
-    check(result.result.succeeded);
-    check(result.result.algorithmId == "fake.detector");
-    check(result.result.inputSequence == 42);
+    const auto execution = connector.process(input);
+    check(execution.result.succeeded);
+    check(execution.result.algorithmId == "fake.detector");
+    check(execution.result.inputSequence == 42);
 
     connector.shutdown();
     check(connector.status().state == algorithm_connector::AlgorithmState::Stopped);
@@ -128,11 +128,11 @@ void testInvalidInputIsRejected()
     check(connector.initialize());
 
     algorithm_connector::AlgorithmInput input;
-    const auto result = connector.process(input);
+    const auto execution = connector.process(input);
 
-    check(!result.result.succeeded);
-    check(result.algorithmId == "fake.detector");
-    check(result.result.message == "Invalid input");
+    check(!execution.result.succeeded);
+    check(execution.result.algorithmId == "fake.detector");
+    check(execution.result.message == "Invalid input");
 }
 
 } // namespace
