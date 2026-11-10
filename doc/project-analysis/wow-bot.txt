@@ -1,217 +1,197 @@
-# تحلیل استاندارد پروژه: doaneruby970-hub/wow-bot
+# Project Analysis: doaneruby970-hub/wow-bot
 
-تاریخ بررسی: 2026-11-10
-مخزن: https://github.com/doaneruby970-hub/wow-bot
-شاخه بررسی‌شده: master
-نسخه/Commit دقیق بررسی‌شده: در این نوبت SHA شاخه ثبت نشده است؛ برای بازتولید تحلیل، ابتدا HEAD شاخه master بررسی شود.
-دامنه بررسی: README و فایل‌های اصلی مربوط به ربات، مسیریابی، تشخیص تصویری، خواندن وضعیت بازی، زمان‌بند و اسکریپت‌های وابسته. این گزارش بر پایه بررسی ایستا است و به معنی اجرای عملی یا اعتبارسنجی دقت مدل‌ها نیست.
-وضعیت بررسی: تکمیل بررسی ایستای اولیه؛ آزمون اجرایی انجام نشده است.
-وضعیت نامزدی: پژوهشی؛ انتخاب و ادغام نشده.
-مهارت‌های اصلی مشاهده‌شده: Navigation، Target Selection، Combat، Looting، Recovery، اجرای وظایف اسکریپتی.
-روش‌های اصلی تصویری: YOLOv8، YOLO-World آزمایشی، Template Matching، Pixel-color Decoding.
-منابع اطلاعات غیرتصویری: Addonهای WoW، SavedVariables و فایل‌های مسیر/وظیفه.
-نتیجه اولیه تناسب: ارزش پژوهشی مناسب؛ اتصال مستقیم نامناسب تا زمان جداسازی و تعریف قرارداد.
+## Metadata and project identity
+- Project name: wow-bot
+- Repository: https://github.com/doaneruby970-hub/wow-bot
+- Reviewed branch: master
+- Reviewed commit SHA: Not recorded in the original review; must be captured on the next source re-check.
+- Review date: 2026-11-10
+- Review method: Static inspection of repository documentation and source files on GitHub.
+- Scope: README, main automation/FSM scripts, YOLO scripts, image-processing scripts, Addon, SavedVariables readers, and .gitignore.
+- Review type: Initial static review only; no practical execution or independent model test.
+- Review status: Initial static review.
+- Candidate status: Research candidate; not selected or integrated.
 
+## Comparable summary
+- Purpose: World of Warcraft automation bot with navigation, targeting, combat, looting, recovery, and scripted task execution.
+- Main game skills: Navigation, target selection, combat, target alignment, looting, recovery, UI interaction, inventory checks, death recovery, and flight-point awareness.
+- Visual methods: YOLOv8 object detection, experimental YOLO-World, template matching, custom pixel-color decoding, and temporal median/majority filtering.
+- Non-visual sources: WoW Addon API data, SavedVariables, waypoint files, and task/sequence files.
+- Main inputs: Full-screen or region screenshots, model weights, Addon data, and structured task files.
+- Main outputs: Object classes/bounding boxes, player/target state values, world coordinates and heading, FSM actions, and mouse/keyboard commands.
+- License: No LICENSE file was found in the reviewed branch; reuse permission is unknown.
+- Windows compatibility: README claims Windows 10/11 support; not independently tested.
+- Models/datasets: Required trained weights and datasets were not available in the reviewed repository scope.
+- Evidence: Static code/documentation inspection only; no runtime evidence or quantitative model metrics.
+- Initial fit for Rod-of-Moses: Low for direct integration; useful as a research reference.
 
-## 1. شناسنامه و دامنه بررسی
+## 1. Identity, scope, and project overview
+The repository is not merely an object-detection example. It is a game-automation system combining image-based perception, Addon-derived state information, predefined routes/sequences, an FSM, and mouse/keyboard control. A substantial portion of behavior is script- and rule-driven. README claims must not be treated as independently verified behavior.
 
-این پروژه یک ربات خودکار برای World of Warcraft Classic است. طبق README، هدف آن اجرای چرخه‌ای شامل حرکت روی مسیرهای از پیش ثبت‌شده، پیدا کردن دشمن، انتخاب هدف، مبارزه، جمع‌آوری Loot، بازیابی منابع و اجرای برنامه‌های سطح/ماموریت است.
+## 2. Group One — Game-control skills
 
-پروژه چند زیرسامانه متفاوت را ترکیب می‌کند:
-- دریافت تصویر از صفحه بازی و تشخیص اشیاء با مدل‌های YOLO.
-- دریافت داده‌های بازی از Addon اختصاصی WoW و رمزگشایی رنگ پیکسل‌ها.
-- خواندن داده‌های ساختاریافته Addonها از فایل‌های SavedVariables.
-- تطبیق الگوی تصویر برای شناسایی عناصر رابط کاربری.
-- اجرای مسیرها و توالی عملیات از طریق کلیدها، ماوس و ماشین حالت.
-
-نکته مهم: همه این روش‌ها Computer Vision نیستند. داده‌های Addon و فایل‌های SavedVariables باید به‌عنوان منابع اطلاعاتی جدا از الگوریتم‌های بینایی ماشین ثبت شوند.
-
-## 2. گروه اول — مهارت‌های کنترل بازی (Game Skills)
-
-وضعیت‌ها در این گزارش:
-- «تأییدشده در کد»: منطق مربوطه در فایل بررسی‌شده مشاهده شده است؛ به معنی اثبات عملکرد عملی نیست.
-- «موجود در طراحی/اسکریپت، نیازمند آزمون»: ساختار یا مسیر اجرایی دیده شده، اما اجرای واقعی و صحت آن آزمایش نشده است.
-- «محدود/ناقص»: بخشی از مهارت وجود دارد، اما قابلیت کامل یا عمومی نیست.
-
-| مهارت استاندارد | شواهد کد/فایل | روش اجرا و تصمیم‌گیری | وضعیت پیاده‌سازی | میزان خودکاربودن | محدودیت/نیاز به آزمون |
+| Standard skill | Code/file evidence | Execution and decision method | Implementation status | Autonomy level | Limitations/testing needed |
 |---|---|---|---|---|---|
-| Navigation / Path Following | ثبت و بازپخش Waypoint؛ خواندن X/Y، جهت و Map ID؛ حرکت با W و چرخش با A/D در AAwow111/Master.py | بازپخش مسیر و کنترل حرکت بر اساس نقاط از پیش تعریف‌شده | تأییدشده در کد | نیمه‌خودکار/اسکریپت‌محور | مسیریابی آزاد و پویا اثبات نشده است |
-| Target Acquisition / Target Selection | YOLO نوار سلامتی قرمز دشمن را تشخیص می‌دهد؛ مرکز Bounding Box برای انتخاب هدف استفاده می‌شود؛ FSM شامل FOUND_TARGET و CHECK_SELECTION است | تشخیص هدف و کلیک/انتخاب آن با ماوس و FSM | تأییدشده در کد | خودکار مبتنی بر مدل/یادگیری | دقت مدل و نرخ انتخاب اشتباه آزمون نشده است |
-| Combat | FSM شامل COMBAT؛ استفاده از فاصله، وضعیت Combat و HP هدف؛ نزدیک‌شدن و فشردن کلید حمله | کنترل قاعده‌محور بر اساس فاصله و وضعیت/سلامتی هدف | تأییدشده در کد | خودکار مبتنی بر قواعد | تاکتیک‌ها و سازگاری با کلاس‌ها/نسخه‌ها آزمون نشده است |
-| Target Alignment | محاسبه اختلاف مرکز هدف با مرکز صفحه؛ چرخش مرحله‌ای و Dead Zone | تنظیم جهت کاراکتر با بازخورد موقعیت هدف | تأییدشده در کد | خودکار مبتنی بر قواعد | کالیبراسیون به رزولوشن و میدان دید وابسته است |
-| Stuck / Combat Recovery | اگر هدف نزدیک طی چند ثانیه آسیب نبیند، کاراکتر عقب می‌رود | بازیابی ساده بر اساس شرط زمان و تغییر HP | محدود/ناقص | خودکار مبتنی بر قواعد | فقط یک سناریوی بازیابی مشاهده شد |
-| Looting | YOLO جداگانه جسد را تشخیص می‌دهد؛ مرکز Bounding Box برای کلیک راست استفاده می‌شود | تشخیص جسد و اجرای کلیک Loot | تأییدشده در کد | خودکار مبتنی بر مدل/یادگیری | وزن مدل و دقت تشخیص در دسترس/آزموده نشد |
-| Health/Mana Recovery | خواندن HP/MP؛ توقف Patrol در آستانه کم؛ استفاده از کلیدهای بازیابی/غذا | قواعد آستانه‌ای برای بازیابی منابع | تأییدشده در کد | خودکار مبتنی بر قواعد | رفتار وابسته به تنظیمات و وضعیت بازی است |
-| Quest Handling / Scripted Tasks | توالی‌های TXT، RUN_QUEST و tasks.txt؛ برخی مراحل با تطبیق تصویر | اجرای اسکریپت و توالی‌های از پیش تعریف‌شده | محدود/ناقص | نیمه‌خودکار/اسکریپت‌محور | فهم عمومی Quest یا حل مستقل اثبات نشده است |
-| UI / Object Interaction | پیدا کردن تصویر مرجع و کلیک روی مرکز آن؛ CLICK_OCR/CLICK_IMG/WAIT_IMG | Template Matching و زمان‌بندی تعامل | تأییدشده در کد | نیمه‌خودکار/اسکریپت‌محور | OCR متنی واقعی مشاهده نشد |
-| Inventory Monitoring | خواندن MyBag.lua و استخراج خانه‌های آزاد/کل و فهرست اقلام | خواندن SavedVariables و Parse ساختاریافته | محدود/ناقص | نیمه‌خودکار/اسکریپت‌محور | خروجی تابع read_bag.py احتمالاً با مصرف‌کننده ناسازگار است |
-| Town Return / Resupply | Master.py شرط پر بودن کیف یا HP پایین را بررسی و توالی شهر را اجرا می‌کند | تصمیم قاعده‌محور با اتکا به وضعیت Inventory/HP | محدود/ناقص | خودکار مبتنی بر قواعد | به‌علت ایراد احتمالی قرارداد read_bag، شرط کیف ممکن است عمل نکند |
-| Death Recovery | تشخیص HP صفر برای مدت مشخص و اجرای death sequence | قانون زمانی و توالی از پیش تعریف‌شده | تأییدشده در کد | خودکار مبتنی بر قواعد | اجرای عملی آزمون نشده است |
-| Flight Point Awareness | FPTracker.py نام Flight Pointهای بازشده را از SavedVariables می‌خواند؛ Master.py دارای CHECK_FP است | استخراج داده ساختاریافته Addon | تأییدشده در کد | نیمه‌خودکار/اسکریپت‌محور | این قابلیت Computer Vision نیست |
+| Navigation / Path Following | Master.py and waypoint/task files | Executes predefined routes and sequences | Confirmed in code | Semi-automatic/script-driven | Robustness to obstacles and route changes not tested |
+| Target Acquisition / Selection | YOLO scripts and Master.py | Detects enemy health bars/targets and selects by script logic | Confirmed in code | Hybrid | Model weights and selection accuracy unavailable |
+| Target Tracking | No stable multi-frame object identity confirmed | Repeated detections may be used, but persistent tracking was not established | Not observed | — | Requires explicit tracking evidence |
+| Combat | Master.py and botAIclaude11.py | FSM/rule-based actions using target and player state | Confirmed in code | Rule-based automatic | In-game execution and recovery not tested |
+| Target Alignment | YOLO bounding-box center and coordinate/heading data | Geometric alignment and character heading | Confirmed in code | Hybrid | Coordinate calibration and accuracy not tested |
+| Looting | shitidianji.py and corpse YOLO path | Detects corpse and runs loot actions | Confirmed in code | Rule-based automatic | Detection model and practical success not tested |
+| Health/Mana/Resource Recovery | xueliangshuzhi.py and Master.py | Reads HP/MP and triggers configured recovery behavior | Confirmed in code | Rule-based automatic | Potion/skill behavior not tested |
+| Quest / Scripted Tasks | Master.py and task/sequence files | Executes predefined task sequences | Present in design/script; testing required | Semi-automatic/script-driven | General quest understanding not demonstrated |
+| UI/Object Interaction | wow11ocr.py and Master.py | Template matching locates UI elements; scripts issue interactions | Confirmed in code | Hybrid | UI scaling/layout sensitivity |
+| Inventory Management | read_bag.py and MyBag SavedVariables | Reads bag capacity/item data | Limited/incomplete | Semi-automatic/script-driven | Potential parser/consumer return-contract mismatch |
+| Town Return / Resupply | Master.py | Rules trigger town sequence based on HP/inventory conditions | Limited/incomplete | Rule-based automatic | Inventory parser issue may prevent bag-full condition |
+| Death Recovery | Master.py death sequence | Detects zero HP for a configured period and runs a predefined sequence | Confirmed in code | Rule-based automatic | Practical death/recovery test not performed |
+| Flight Point Awareness | FPTracker.py and EnhancedFlightMap SavedVariables | Reads unlocked flight points from saved data | Confirmed in code | Semi-automatic/script-driven | Addon and file-format dependency |
 
-### جمع‌بندی مهارت‌ها
+### Game-skills summary
+The project covers a broad set of automation skills, but many behaviors rely on predefined paths and sequences. Code evidence for a feature does not prove reliability or successful operation in the live game.
 
-این پروژه صرفاً یک نمونه Object Detection نیست؛ یک سامانه اتوماسیون بازی با Navigation، انتخاب هدف، Combat، Loot، Recovery و اجرای وظایف اسکریپتی است. با این حال، بخش زیادی از رفتار آن مبتنی بر مسیرها و توالی‌های از پیش تعریف‌شده است. وجود یک مهارت در کد، به‌تنهایی اثبات‌کننده پایداری یا موفقیت آن در بازی واقعی نیست.
+## 3. Group Two — Computer-vision algorithms and extracted information
 
-## 3. گروه دوم — الگوریتم‌های بینایی ماشین و اطلاعات استخراج‌شده
+### 3.1 Visual algorithms and methods
 
-### 3.1 الگوریتم‌ها و روش‌های تصویری
-
-| نام الگوریتم/روش | دسته/نوع | وضعیت استفاده (اصلی/آزمایشی) | ورودی | اطلاعات استخراج‌شده | خروجی ساختاریافته | فایل/ماژول | مدل/دیتاست |
+| Algorithm/method | Category/type | Usage status | Input | Extracted information | Structured output | File/module | Model/dataset |
 |---|---|---|---|---|---|---|---|
-| YOLOv8 Object Detection | تشخیص شیء مبتنی بر یادگیری عمیق | اصلی | Screenshot کامل/فریم | نوار سلامتی دشمن؛ کلاس و Bounding Box | Class ID/label، confidence و bounding box | aiyolo.py و botAIclaude11.py؛ trainyolo8.py | وزن و دیتاست در مخزن موجود نیست/در دسترس این بررسی نبود |
-| YOLOv8 Object Detection — Corpse Model | تشخیص شیء مبتنی بر یادگیری عمیق | اصلی برای Loot | Screenshot بازی | جسد برای Loot و موقعیت آن | Class و bounding box/مرکز جعبه | shitidianji.py و مسیر Loot | مدل جداگانه؛ وزن/دقت قابل بررسی نبود |
-| YOLO-World | تشخیص شیء با واژگان/توصیف متنی | آزمایشی | تصویر و نام کلاس‌های متنی | اشیاء مطابق توصیف متنی | کلاس و bounding box | wowyolo.py | استفاده در مسیر اصلی تأیید نشد |
-| Template Matching | تطبیق الگوی تصویری | اصلی در تعامل UI | تصویر مرجع و Screenshot صفحه | موقعیت عناصر/دکمه‌های UI | مستطیل تطبیق و مرکز | wow11ocr.py و Master.py | آستانه و حساسیت به ظاهر/مقیاس UI نیازمند بررسی |
-| Pixel-color Anchor Detection and Decoding | پردازش سفارشی رنگ پیکسل | اصلی در خواندن وضعیت | Screenshot ناحیه مشخص صفحه | HP/MP، درصدها، وضعیت هدف/Combat، فاصله، مختصات، جهت و Map ID | مقادیر عددی و وضعیت‌های رمزگشایی‌شده | xueliangshuzhi.py و zuobiaoxianshi.py؛ MyMonitor.lua | وابسته به Addon، محل ثابت، DPI و وضوح |
-| Temporal Median / Majority Filtering | فیلتر زمانی روی داده استخراج‌شده | اصلی/کمکی | سه نمونه متوالی داده رمزگشایی‌شده | پایدارسازی مقادیر عددی و Boolean | میانه و رأی اکثریت | botAIclaude11.py | پس‌پردازش زمانی است، نه مدل CV مستقل |
+| YOLOv8 Object Detection | Deep-learning object detection | Primary | Full screenshot/frame | Enemy health bars, classes, bounding boxes | Class ID/label, confidence, bounding box | aiyolo.py, botAIclaude11.py; trainyolo8.py | Weights/dataset not available in reviewed repository scope |
+| YOLOv8 Corpse Model | Deep-learning object detection | Primary for looting | Game screenshot | Corpse presence and location | Class and bounding box/center | shitidianji.py and loot path | Separate model; weights/accuracy unavailable |
+| YOLO-World | Text-prompt/open-vocabulary detection | Experimental | Image and text class prompts | Objects matching text prompts | Class and bounding box | wowyolo.py | Main-path use not confirmed |
+| Template Matching | Image-template matching | Primary for UI interaction | Reference image and screen screenshot | UI element/button locations | Match rectangle and center | wow11ocr.py and Master.py | Threshold and sensitivity to UI scale/appearance require testing |
+| Pixel-color anchor detection and decoding | Custom pixel-color processing | Primary for state reading | Screenshot region | HP/MP, percentages, target/combat state, distance, coordinates, heading, Map ID | Decoded numeric values and Boolean states | xueliangshuzhi.py, zuobiaoxianshi.py; MyMonitor.lua | Depends on Addon, fixed locations, DPI, and resolution |
+| Temporal median / majority filtering | Temporal filtering of decoded values | Primary/supporting | Three consecutive decoded samples | Stabilized numeric and Boolean values | Median and majority vote | botAIclaude11.py | Postprocessing, not an independent CV model |
 
-### 3.1 منابع اطلاعات غیرتصویری
+### 3.1 Non-visual information sources
 
-| منبع | داده‌های فراهم‌شده | روش دسترسی | فایل/ماژول | وابستگی/محدودیت |
+| Source | Information provided | Access method | File/module | Dependency/limitation |
 |---|---|---|---|---|
-| WoW Addon API از طریق MyMonitor | HP/MP، درصدها، وضعیت Combat/Target، فاصله و مختصات/جهت/Map ID | Addon داده را به بلوک‌های رنگی روی صفحه کد می‌کند؛ برنامه آن را از Screenshot می‌خواند | MyMonitor.lua و اسکریپت‌های رمزگشایی | داده معنایی از API بازی است؛ پیکسل فقط کانال انتقال است |
-| SavedVariables افزونه MyBag | تعداد خانه‌های آزاد/کل و اطلاعات اقلام | خواندن و Parse فایل Lua ذخیره‌شده | read_bag.py | قرارداد خروجی تابع احتمالاً ناسازگار است |
-| SavedVariables افزونه EnhancedFlightMap | Flight Pointهای بازشده | خواندن فایل ذخیره‌شده | FPTracker.py | وابسته به افزونه و ساختار فایل |
-| فایل‌های Waypoint و Task/Sequence | مسیرها و توالی‌های اجرای وظیفه | خواندن فایل‌های JSON/TXT | Master.py و فایل‌های مسیر/وظیفه | از پیش تعریف‌شده و وابسته به اسکریپت |
+| WoW Addon API via MyMonitor | HP/MP, percentages, combat/target state, distance, coordinates/heading/Map ID | Addon encodes game API data into colored blocks; application decodes pixels from screenshots | MyMonitor.lua and decoder scripts | Semantic source is the game API; pixels are only the transport channel |
+| MyBag Addon SavedVariables | Free/total bag slots and item information | Reads and parses saved Lua file | read_bag.py | Function output contract may be inconsistent |
+| EnhancedFlightMap SavedVariables | Unlocked flight points | Reads saved file | FPTracker.py | Addon and file-format dependency |
+| Waypoint and task/sequence files | Routes and predefined task sequences | Reads JSON/TXT files | Master.py and route/task files | Predefined and script-dependent |
 
-### 3.2 جزئیات اطلاعات استخراج‌شده از Pixel-color Encoding
+### 3.2 Details of pixel-color encoded information
+The custom MyMonitor.lua Addon uses in-game APIs and renders information as ten colored blocks. Python code reads and decodes those colors.
 
-Addon اختصاصی MyMonitor.lua با استفاده از APIهای درون بازی، اطلاعات را در قالب 10 بلوک رنگی روی صفحه رسم می‌کند. کد Python رنگ این بلوک‌ها را می‌خواند و رمزگشایی می‌کند.
+The state-reading path can provide:
+- Player numeric HP and MP
+- Player HP/MP percentages
+- Target HP percentage and level
+- Combat state
+- Whether the target is attackable, dead, or present
+- Target distance
 
-اطلاعات قابل استخراج در مسیر خواندن وضعیت:
-- HP و MP عددی بازیکن
-- درصد HP و MP بازیکن
-- درصد HP هدف
-- سطح هدف
-- وضعیت حضور در Combat
-- قابل حمله بودن هدف
-- مرده بودن هدف
-- وجود هدف
-- فاصله هدف
-
-Addon/مسیر مختصات نیز چهار بلوک رنگی را برای استخراج این موارد رمزگشایی می‌کند:
-- مختصات X
-- مختصات Y
-- جهت/زاویه نگاه کاراکتر
+A coordinate-related Addon path uses four colored blocks to encode:
+- World X coordinate
+- World Y coordinate
+- Character heading/angle
 - Map ID
 
-این روش را نباید به اشتباه YOLO، OCR یا Object Detection نامید. Addon با دسترسی به API بازی داده ساختاریافته را به رنگ تبدیل می‌کند و برنامه آن رنگ‌ها را از Screenshot می‌خواند. بنابراین منبع معنایی اطلاعات، API/Addon بازی است؛ تصویر فقط کانال انتقال داده است.
+This must not be mislabeled as YOLO, OCR, or object detection. The Addon obtains structured game data through the game API and encodes it into colors; the screenshot is only the transport channel.
 
-### 3.3 روش‌های پردازش کمکی که نباید الگوریتم مستقل CV شمرده شوند
+### 3.3 Supporting processing that should not be counted as independent CV algorithms
+- PyAutoGUI Screenshot and PIL ImageGrab: image/region acquisition, not detection.
+- OpenCV RGB-to-BGR: channel-order conversion.
+- Drawing rectangles, circles, and guide lines with OpenCV: visualization/debugging.
+- Bounding-box center calculation: geometric postprocessing of detection output.
+- Median and majority vote: temporal stabilization, not a separate image-recognition model.
 
-- PyAutoGUI Screenshot و PIL ImageGrab: دریافت تصویر/ناحیه صفحه، نه الگوریتم تشخیص.
-- OpenCV RGB-to-BGR: تبدیل ترتیب کانال‌های رنگی.
-- رسم Rectangle، Circle و خطوط راهنما با OpenCV: نمایش و عیب‌یابی خروجی.
-- محاسبه مرکز Bounding Box: پس‌پردازش هندسی خروجی Object Detection.
-- Median و Majority Vote: پایدارسازی زمانی داده‌ها، نه یک مدل تشخیص تصویر.
+### 3.4 Relevant capabilities not observed
+- No genuine free-text OCR was observed; despite its filename, wow11ocr.py uses template matching.
+- No persistent multi-frame object tracking identity was confirmed.
+- Image segmentation, pose estimation, optical flow, and depth estimation were not observed.
+- YOLO-World appears in an experimental script; use in the main FSM path was not confirmed.
 
-### 3.4 الگوریتم‌هایی که در کد بررسی‌شده مشاهده نشدند
+## 4. Relationship matrix: game skills versus algorithms and information sources
 
-- OCR واقعی برای خواندن متن آزاد صفحه مشاهده نشد؛ نام فایل wow11ocr.py گمراه‌کننده است و کد آن از Template Matching استفاده می‌کند.
-- Object Tracking با شناسه پایدار هدف در چند فریم مشاهده نشد.
-- Image Segmentation، Pose Estimation، Optical Flow و Depth Estimation مشاهده نشدند.
-- YOLO-World در یک اسکریپت آزمایشی دیده شد؛ استفاده از آن در مسیر اصلی FSM تأیید نشد.
+✓ indicates a directly observed relationship; △ indicates a limited/indirect relationship or one requiring testing; — indicates no evidence in the reviewed scope.
 
-## 4. ماتریس ارتباط مهارت‌ها با الگوریتم‌ها و منابع اطلاعاتی
-
-علامت‌ها بر اساس شواهد کد هستند؛ «✓» یعنی رابطه در کد مشاهده شده، «△» یعنی رابطه محدود/غیرمستقیم یا نیازمند آزمون است، و «—» یعنی در بررسی فعلی شواهدی مشاهده نشد.
-
-| مهارت بازی | YOLO Object Detection | Template Matching | Pixel-color Encoding | SavedVariables / فایل ساختاریافته |
+| Game skill | YOLO detection | Template matching | Pixel-color encoding | SavedVariables / structured files |
 |---|---:|---:|---:|---:|
-| Navigation | — | — | ✓ مختصات، جهت و Map ID | △ فایل‌های Waypoint |
-| Target Selection | ✓ نوار سلامتی دشمن | — | △ وضعیت هدف و دشمن | — |
-| Combat | ✓ موقعیت هدف | — | ✓ HP، فاصله و وضعیت Combat | — |
-| Target Alignment | ✓ مرکز Bounding Box | — | ✓ جهت کاراکتر | — |
-| Looting | ✓ تشخیص جسد | — | △ وضعیت هدف/بازی | — |
-| Health/Mana Recovery | — | — | ✓ HP/MP و وضعیت | — |
-| Quest / Scripted Tasks | — | ✓ شناسایی عناصر UI | △ سطح/موقعیت/وضعیت | ✓ فایل‌های Sequence و Task |
-| UI Interaction | — | ✓ یافتن تصویر دکمه/عنصر | — | △ پارامترهای توالی |
-| Inventory Management | — | — | — | ✓ MyBag.lua |
-| Flight Point Awareness | — | — | — | ✓ SavedVariables افزونه |
-| Death Recovery | — | — | ✓ HP و وضعیت بازیکن | △ Death Sequence |
+| Navigation | — | — | ✓ coordinates, heading, Map ID | △ waypoint files |
+| Target selection | ✓ enemy health bar | — | △ target/enemy state | — |
+| Combat | ✓ target location | — | ✓ HP, distance, combat state | — |
+| Target alignment | ✓ bounding-box center | — | ✓ character heading | — |
+| Looting | ✓ corpse detection | — | △ target/game state | — |
+| Health/Mana recovery | — | — | ✓ HP/MP and state | — |
+| Quest/scripted tasks | — | ✓ UI element matching | △ level/location/state | ✓ sequence/task files |
+| UI interaction | — | ✓ button/element location | — | △ sequence parameters |
+| Inventory management | — | — | — | ✓ MyBag.lua |
+| Flight-point awareness | — | — | — | ✓ Addon SavedVariables |
+| Death recovery | — | — | ✓ player HP/state | △ death sequence |
 
-این ماتریس نشان می‌دهد که تمام اطلاعات موردنیاز مهارت‌ها از Computer Vision به دست نمی‌آیند. بخشی از آن‌ها از Addon و فایل‌های ساختاریافته بازی دریافت می‌شوند؛ این منابع باید در مدل اطلاعاتی پروژه جدا نگه داشته شوند.
+Not all information required by game skills comes from Computer Vision. Some comes from Addons and structured files and must remain separately classified in the information model.
 
-## 5. قراردادهای ورودی/خروجی و ساختار فنی
+## 5. Input/output contracts and technical structure
 
-### ورودی‌ها
-- Screenshot تمام صفحه با PyAutoGUI برای YOLO و Template Matching.
-- Screenshot ناحیه مشخص صفحه با PyAutoGUI یا PIL ImageGrab برای رمزگشایی بلوک‌های رنگی.
-- فایل‌های SavedVariables از Addonهای WoW.
-- فایل‌های JSON مسیرها و TXT توالی عملیات.
-- داده‌های مدل YOLO و تصویرهای آموزش.
+### Inputs
+- Full-screen screenshots via PyAutoGUI for YOLO and template matching.
+- Screen-region screenshots via PyAutoGUI or PIL ImageGrab for color-block decoding.
+- SavedVariables files from WoW Addons.
+- JSON waypoint files and TXT operation sequences.
+- YOLO model data and training images.
 
-### خروجی‌ها
-- کلاس تشخیص و Bounding Box.
-- مختصات مرکز هدف/جسد در فضای پیکسل صفحه.
-- وضعیت و مقادیر عددی بازیکن/هدف.
-- مختصات جهان بازی، جهت و Map ID.
-- فرمان‌های ماوس و صفحه‌کلید و مراحل FSM.
-- وضعیت آیتم‌ها و Flight Pointهای بازشده.
+### Outputs
+- Detection classes and bounding boxes.
+- Target/corpse center coordinates in screen-pixel space.
+- Player/target states and numeric values.
+- In-game world coordinates, heading, and Map ID.
+- Mouse/keyboard commands and FSM steps.
+- Item and unlocked-flight-point state.
 
-### وابستگی‌های اصلی
-- Python
-- Ultralytics / YOLO
-- OpenCV
-- NumPy
-- PyAutoGUI
-- Pillow
-- PyDirectInput
-- keyboard
-- pywin32
-- افزونه‌های WoW مانند MyMonitor و وابستگی RangeDisplay
+### Main dependencies
+Python; Ultralytics/YOLO; OpenCV; NumPy; PyAutoGUI; Pillow; PyDirectInput; keyboard; pywin32; and WoW Addons such as MyMonitor and its RangeDisplay dependency.
 
-README پشتیبانی Windows 10/11 را اعلام می‌کند. این مورد سازگاری اعلام‌شده پروژه است، نه نتیجه Build/Test مستقل در این بررسی.
+The README states Windows 10/11 support. This is a project claim, not an independently verified build/test result.
 
-## 6. کیفیت شواهد، محدودیت‌ها و ریسک‌ها
+## 6. Evidence quality, limitations, and risks
 
-1. **وزن مدل‌ها و دیتاست:** فایل‌های *.pt، پوشه datasets و runs در .gitignore مستثنا شده‌اند؛ README نیز نیاز به دو مدل آموزش‌دیده را بیان می‌کند. بنابراین اجرای بازتولیدپذیر مدل‌ها از محتوای Git به‌تنهایی تضمین نشده است.
-2. **مجوز:** فایل LICENSE در شاخه بررسی‌شده پیدا نشد. تا زمان روشن شدن مجوز، انتقال یا استفاده مجدد از کد پروژه را مجاز فرض نکنیم.
-3. **قرارداد ورودی/خروجی:** اسکریپت‌ها مستقیماً Screenshot می‌گیرند و از متغیرهای سراسری/ساختارهای داخلی استفاده می‌کنند. قرارداد مستقل و عمومی برای دریافت Frame و تحویل Detection Result مشاهده نشد.
-4. **وابستگی به رابط بازی:** رمزگشایی رنگ‌ها به Addon، مختصات، DPI، وضوح و جایگاه ثابت نوار رنگی وابسته است.
-5. **وابستگی به نسخه/ظاهر بازی:** YOLO باید با تصاویر مناسب آموزش داده شود؛ README نیز تفاوت ظاهر نسخه‌ها را یادآور می‌شود.
-6. **عدم وجود ارزیابی کمی:** در فایل‌های بررسی‌شده گزارش معیارهایی مانند Precision، Recall، mAP، نرخ خطا یا تست مستقل برای مدل‌ها مشاهده نشد.
-7. **ایراد احتمالی Inventory:** تابع parse_wow_data در AAwow111/scripts/read_bag.py اطلاعات را چاپ می‌کند، اما مقدار ساختاریافته برنمی‌گرداند؛ در حالی که Master.py خروجی آن را به‌صورت dict استفاده می‌کند. در نتیجه bag_free ممکن است همیشه مقدار پیش‌فرض 99 بگیرد و شرط بازگشت به شهر هنگام پر شدن کیف عمل نکند.
-8. **وضعیت آزمون:** این بررسی فقط ایستای کد و مستندات GitHub است؛ اجرای WoW، آزمون واقعی مدل‌ها و صحت رفتار FSM انجام نشده است.
-9. **شرایط استفاده از بازی:** README پروژه هشدار می‌دهد که اتوماسیون در سرورهای رسمی ممکن است ناقض شرایط استفاده Blizzard باشد و به مسدود شدن حساب منجر شود.
+1. **Model weights and datasets:** *.pt files, datasets, and runs are excluded by .gitignore; the README also requires two trained models. Reproducible model execution cannot be guaranteed from the reviewed Git contents alone.
+2. **License:** No LICENSE file was found in the reviewed branch. Do not assume code reuse is permitted until licensing is clarified.
+3. **Input/output contract:** Scripts capture screenshots directly and rely on globals/internal structures. No independent, general-purpose frame-input and DetectionResult-output contract was identified.
+4. **Game UI dependency:** Color decoding depends on the Addon, screen coordinates, DPI, resolution, and fixed color-block placement.
+5. **Game version/appearance:** YOLO requires suitable training images; the README notes appearance differences across game versions.
+6. **No quantitative evaluation:** No Precision, Recall, mAP, error-rate report, or independent model test was found in the reviewed files.
+7. **Potential inventory defect:** parse_wow_data in AAwow111/scripts/read_bag.py appears to print data without returning a structured value, while Master.py consumes its result as a dict. Consequently, bag_free may remain at its default value of 99 and the bag-full return-to-town condition may not work.
+8. **Testing status:** This is static code/documentation review only. WoW execution, model testing, and FSM behavior were not tested.
+9. **Game terms of use:** The README warns that automation on official servers may violate Blizzard's terms and lead to account suspension.
 
-## 7. ارزیابی تناسب و قابلیت استفاده در Rod-of-Moses
+## 7. Fit and reuse potential in Rod-of-Moses
 
-### اجزای قابل مطالعه برای استفاده مستقل
-- YOLO Object Detection به‌عنوان یک نمونه الگوریتم CV02.
-- خروجی Bounding Box و Class برای تعریف یک قرارداد عمومی DetectionResult.
-- جداسازی مدل تشخیص دشمن از مدل تشخیص جسد به‌عنوان دو وظیفه/مدل مستقل.
-- Template Matching به‌عنوان یک روش تصویری جدا از YOLO.
-- تفکیک داده‌های تصویری از داده‌های ساختاریافته Addon.
+### Components worth studying independently
+- YOLO object detection as an example of CV02.
+- Bounding-box/class output as a reference for a generic DetectionResult contract.
+- Separate enemy and corpse detection models as distinct tasks/models.
+- Template matching as a method separate from YOLO.
+- Explicit separation of visual data and structured Addon data.
 
-### اجزایی که نباید مستقیماً وارد Adaptor شوند
-- PyAutoGUI Screenshot و مدیریت پنجره بازی.
-- کد انتخاب هدف، Combat، Navigation و کلید/ماوس.
-- منطق FSM و زمان‌بند.
-- مسیرهای مختص بازی و وابستگی‌های Addon.
+### Components that should not be placed inside Adaptor
+- PyAutoGUI screenshot capture and game-window management.
+- Target selection, combat, navigation, and keyboard/mouse control.
+- FSM and scheduling logic.
+- Game-specific routes and Addon dependencies.
 
-Adaptor باید تنها فریم را مطابق ProcessingProfile و AlgorithmInputSpec آماده کند. دریافت فریم از Rod-of-Moses و تبدیل آن به ورودی مدل باید در AlgorithmConnector مشخص انجام شود. خروجی مناسب برای اتصال اولیه می‌تواند شامل موارد زیر باشد:
-- frame identifier / timestamp
-- class id و class label
-- confidence
-- bounding box در مختصات تصویر
-- وضعیت خطا یا نتیجه خالی
+Adaptor should prepare frames according to ProcessingProfile and AlgorithmInputSpec only. Algorithm-specific conversion from a Rod-of-Moses frame to model input belongs in AlgorithmConnector. A possible initial output contract could contain:
+- Frame identifier/timestamp
+- Class ID and class label
+- Confidence
+- Bounding box in image coordinates
+- Error state or empty-result state
 
-این فقط طرح قرارداد پیشنهادی است و هنوز در Rod-of-Moses پیاده‌سازی نشده است.
+This is a proposed contract only; it has not been implemented in Rod-of-Moses.
 
-## 8. نتیجه ارزیابی و وضعیت نامزدی
+## 8. Evaluation result and candidate status
+- Game-skill coverage: Broad; includes navigation, target selection, combat, looting, recovery, and scripted tasks.
+- Visual methods observed: YOLOv8, experimental YOLO-World, template matching, and custom pixel-color decoding.
+- Important non-visual sources: WoW Addon API, SavedVariables, and structured task data.
+- Direct integration fit: Low; strong game/screen coupling and no independent algorithm contract.
+- Research value: Good, particularly for enemy/corpse detection requirements and object-detection output design.
+- Selection status: Not selected or approved.
+- Rod-of-Moses integration: Not performed.
+- Next action: Re-check exact source commit; inspect YOLO contracts, weight/dataset availability, and license; compare with Bourn23/wow_bot.
 
-- پوشش Game Skills: گسترده؛ شامل Navigation، Target Selection، Combat، Looting، Recovery و اجرای وظایف اسکریپتی.
-- روش‌های بینایی ماشین مشاهده‌شده: YOLOv8 Object Detection، YOLO-World آزمایشی، Template Matching و Pixel-color decoding سفارشی.
-- منابع غیرتصویری مهم: WoW Addon API از طریق SavedVariables و داده‌های ساختاریافته.
-- تناسب معماری برای اتصال مستقیم: پایین؛ وابستگی شدید به صفحه/بازی و نبود قرارداد مستقل.
-- ارزش پژوهشی: خوب؛ به‌ویژه برای استخراج نیازمندی‌های الگوریتم تشخیص دشمن/جسد و نمونه‌سازی خروجی Object Detection.
-- وضعیت انتخاب: هنوز انتخاب یا تأیید نشده است.
-- وضعیت ادغام در Rod-of-Moses: انجام نشده است.
-- اقدام بعدی: بررسی عمیق‌تر کیفیت/قرارداد YOLO، دسترسی به وزن‌ها و دیتاست، روشن کردن مجوز، و مقایسه با پروژه دوم یعنی Bourn23/wow_bot.
-
-## 9. شواهد و منابع بررسی‌شده
+## 9. Evidence and reviewed sources
 
 - README.md — https://github.com/doaneruby970-hub/wow-bot/blob/master/README.md
 - AAwow111/Master.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/Master.py
@@ -226,19 +206,19 @@ Adaptor باید تنها فریم را مطابق ProcessingProfile و Algorith
 - wowyolo.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/wowyolo.py
 - .gitignore — https://github.com/doaneruby970-hub/wow-bot/blob/master/.gitignore
 
-## 10. نتیجه نهایی در یک نگاه
+## 10. At-a-glance result
 
-| معیار مقایسه | نتیجه |
+| Comparison criterion | Result |
 |---|---|
-| پوشش مهارت‌های بازی | گسترده؛ Navigation، Target Selection، Combat، Looting، Recovery و وظایف اسکریپتی |
-| تنوع/ارزش الگوریتم‌های CV | YOLOv8، Template Matching و Pixel-color decoding؛ YOLO-World آزمایشی |
-| کیفیت قرارداد ورودی/خروجی | پایین؛ وابسته به Screenshot و ساختارهای داخلی |
-| دسترسی به مدل و دیتاست | ناکافی؛ وزن‌ها و دیتاست در مخزن بررسی‌شده موجود نبودند |
-| تست و شواهد اجرایی | بررسی ایستای کد؛ اجرای عملی و معیار کمی ثبت نشده |
-| مجوز و امکان استفاده | نامشخص؛ مجوز مشخصی در مخزن یافت نشد |
-| سازگاری Windows | Windows 10/11 در README اعلام شده؛ مستقل آزمایش نشده |
-| تناسب با Rod-of-Moses | ارزش پژوهشی مناسب؛ اتصال مستقیم فعلاً پایین |
-| وضعیت نامزدی | پژوهشی؛ انتخاب و ادغام نشده |
+| Game-skill coverage | Broad: navigation, target selection, combat, looting, recovery, and scripted tasks |
+| CV algorithm diversity/value | YOLOv8, template matching, pixel-color decoding; experimental YOLO-World |
+| Input/output contract quality | Low; screenshot-dependent and internally coupled |
+| Model/dataset availability | Insufficient; weights and dataset were not available in reviewed repository scope |
+| Tests/execution evidence | Static review only; no practical execution or quantitative metrics |
+| License/reuse feasibility | Unknown; no license found |
+| Windows compatibility | Windows 10/11 claimed in README; not independently tested |
+| Fit for Rod-of-Moses | Useful research reference; direct integration currently low |
+| Candidate status | Research candidate; not selected or integrated |
 
 ---
-پایان تحلیل پروژه wow-bot
+End of wow-bot analysis
