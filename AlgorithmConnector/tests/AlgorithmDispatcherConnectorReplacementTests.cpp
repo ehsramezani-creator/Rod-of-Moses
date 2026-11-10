@@ -55,6 +55,7 @@ std::shared_ptr<const adaptor::NormalizedFrame> makeFrame()
     frame->image = cv::Mat(2, 2, CV_8UC3, cv::Scalar(0, 0, 0));
     frame->pixelFormat = adaptor::PixelFormat::BGR8;
     frame->colorSpace = adaptor::ColorSpace::BGR;
+    frame->sourceName = "ReplacementTest";
     frame->sequence = 1;
     return frame;
 }
