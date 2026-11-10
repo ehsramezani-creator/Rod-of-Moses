@@ -280,3 +280,13 @@ No further source changes were made during validation. The current execution-env
 ### Next step
 
 Proceed with the planned Dispatcher decomposition and execution-contract migration, keeping each code file at or below 150 lines and preserving the existing runtime semantics. Run focused tests and the full Debug/Release validation again after those code changes.
+
+
+### Dispatcher decomposition — step 1 (2026-11-10)
+Extracted the public worker configuration and metrics snapshot declarations from the 515-line `AlgorithmDispatcher.h` into two single-purpose headers:
+- `AlgorithmWorkerConfig.h` (19 lines): target FPS, queue capacity, and queue policy.
+- `AlgorithmMetrics.h` (30 lines): immutable-by-convention metrics snapshot fields.
+
+`AlgorithmDispatcher.h` now includes these headers and is 490 lines. The original public type names and fields are unchanged; this is a structural-only extraction with no intended runtime behavior change. Both new files and the updated dispatcher were re-fetched from `develop` and verified. Build and tests have not yet been run for this extraction.
+
+Next: continue extracting worker lifecycle/execution and source-session synchronization into focused units, preserving the public `AlgorithmDispatcher` facade and existing concurrency semantics. Validate after each cohesive extraction.
