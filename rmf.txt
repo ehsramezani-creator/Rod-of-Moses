@@ -38,6 +38,7 @@ The descriptions below are based on reading and reviewing the corresponding file
 | [doc/ap-FA.txt](doc/ap-FA.txt) | Persian | Persian counterpart of `ap.txt`. Records the same reconstructed discussion, including the 12 agent capabilities, 9 software components, WoW comparisons, current-project limitations, CV Algorithms/Game Skills distinction, relationship matrix, World State Model, and research methodology. It is also a reconstructed discussion record, not a word-for-word transcript. |
 | [doc/adm.txt](doc/adm.txt) | English | Development automation plan. Defines the coordinated GitHub Actions and local Windows build/test/run workflow, six implementation priorities, operational safeguards, and approval requirements. Its original local path and status notes are historical and must be checked against the current repository. |
 | [doc/opencode.txt](doc/opencode.txt) | English | Model-independent AI development policy. Defines the roles of OpenCode, cloud/local models, ChatGPT, GitHub, and Windows; engineering source-of-truth requirements; authorization levels; testing, review, Git, security, and implementation-roadmap rules. |
+| [doc/project-analysis/wow-bot.txt](doc/project-analysis/wow-bot.txt) | Persian | Evidence-based analysis of doaneruby-hub/wow-bot, separated into Game Skills and Computer Vision algorithms/information sources, with a skills-to-algorithms matrix, technical limitations, and potential fit with Rod-of-Moses. |
 
 ## Current project handoff
 
@@ -241,3 +242,16 @@ Older environment notes in `doc/build.txt` (including Qt 6 / OpenCV 4.12.0, the 
 - Preserve historical dates, evidence, commit identifiers, test counts, and the distinction between implemented, tested, manually verified, pending, proposed, and unresolved.
 - Do not treat old checkpoint statements as current when a later dated section supersedes them.
 - Keep `doc/dev.txt`, `doc/temp.txt`, and `rmf.txt` tracked in Git. Do not delete documentation files as routine cleanup.
+
+
+## External project analysis records
+
+Analyses of external GitHub projects are stored under `doc/project-analysis/`, with one text file per project. Each report must keep two independent evidence-based groups:
+
+1. **Game Skills:** which game-control skills the project implements, with code/documentation evidence and an implementation-status qualification.
+2. **Computer Vision algorithms and information sources:** which visual algorithms or image-processing methods it uses, what information each extracts, and which non-visual sources (such as game Addons or SavedVariables) it relies on. Record the relationship between the two groups without treating every information source as Computer Vision.
+
+Do not infer implementation from a README alone when code can be inspected. Mark unverified behavior, missing model/data artifacts, license status, and test limitations explicitly. Add one project-named report for each analyzed repository.
+
+Initial report:
+- `doc/project-analysis/wow-bot.txt` — `doaneruby970-hub/wow-bot`.
