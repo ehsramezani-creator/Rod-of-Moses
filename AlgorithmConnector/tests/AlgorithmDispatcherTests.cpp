@@ -58,18 +58,19 @@ public:
         return true;
     }
 
-    algorithm_connector::AlgorithmResult process(
+    algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
         if (shouldThrow_)
             throw std::runtime_error("intentional test failure");
 
-        algorithm_connector::AlgorithmResult result;
+        algorithm_connector::AlgorithmExecution execution;
+        auto& result = execution.result;
         result.algorithmId = descriptor_.id;
         result.inputSequence = input.frame->sequence;
         result.succeeded = true;
         processed.fetch_add(1);
-        return result;
+        return execution;
     }
 
     void shutdown() noexcept override
@@ -107,7 +108,7 @@ public:
 
     bool initialize() override { return true; }
 
-    algorithm_connector::AlgorithmResult process(
+    algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
         if (input.frame->sequence == 1)
@@ -123,11 +124,12 @@ public:
             generations.push_back(input.generation);
         }
 
-        algorithm_connector::AlgorithmResult result;
+        algorithm_connector::AlgorithmExecution execution;
+        auto& result = execution.result;
         result.algorithmId = descriptor_.id;
         result.inputSequence = input.frame->sequence;
         result.succeeded = true;
-        return result;
+        return execution;
     }
 
     void shutdown() noexcept override
@@ -225,10 +227,10 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
     auto connector = std::make_shared<BlockingConnector>();
     std::mutex resultMutex;
     std::vector<std::uint64_t> resultGenerations;
-    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmResult& result)
+    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmExecution& execution)
     {
         std::lock_guard lock(resultMutex);
-        resultGenerations.push_back(result.generation);
+        resultGenerations.push_back(execution.result.generation);
     });
     check(dispatcher.addConnector(connector));
     check(dispatcher.start());
