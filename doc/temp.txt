@@ -290,3 +290,11 @@ Extracted the public worker configuration and metrics snapshot declarations from
 `AlgorithmDispatcher.h` now includes these headers and is 490 lines. The original public type names and fields are unchanged; this is a structural-only extraction with no intended runtime behavior change. Both new files and the updated dispatcher were re-fetched from `develop` and verified. Build and tests have not yet been run for this extraction.
 
 Next: continue extracting worker lifecycle/execution and source-session synchronization into focused units, preserving the public `AlgorithmDispatcher` facade and existing concurrency semantics. Validate after each cohesive extraction.
+
+
+### Dispatcher decomposition — step 2: source-session gate (2026-11-10)
+Extracted source-session synchronization and generation ownership from `AlgorithmDispatcher.h` into `SourceSessionGate.h` (85 lines). The new unit owns the processing shared mutex, transition serialization, pending-transition notification, and monotonic generation counter. Its transition callback runs while the exclusive processing gate is held, allowing the dispatcher to clear queued frames under the existing lock order.
+
+Added `SourceSessionGateTests.cpp` (52 lines) for generation advancement, transition callback invocation, and waiting for in-flight processing. Registered the new test as `SourceSessionGateUnitTests` in `AlgorithmConnector/CMakeLists.txt` (98 lines). `AlgorithmDispatcher.h` now delegates begin/end source transitions and generation access to the gate and is reduced from 490 to 464 lines.
+
+All newly created code files are below 150 lines. The dispatcher remains above 150 lines and will require further responsibility-based extraction; this step does not claim to complete the decomposition. Files were re-fetched from `develop` and line counts verified. Build and tests for this step are pending.
