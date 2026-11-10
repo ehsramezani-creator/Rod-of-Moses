@@ -266,3 +266,17 @@ Both new/updated files were re-fetched from develop and verified. Tests have not
 ### Immediate next step
 
 Decompose the existing Dispatcher implementation into focused units before migrating its result handler to AlgorithmExecution. Preserve current scheduling, queue draining, source-generation gate, worker fault handling, and shutdown semantics. Use local OpenCode/Windows build tools only if available through an explicitly connected environment; otherwise request/run the repository's supported CI validation rather than claiming a build.
+
+### Validation completed: execution contract baseline (2026-11-10)
+After fast-forwarding the local `develop` branch to `origin/develop` at `3170a74`, the current changes were validated on Windows/MSVC:
+- Release build: succeeded, including `AlgorithmExecutionTests.exe` and standalone `InputSourceApp` deployment.
+- Debug build: succeeded, including `AlgorithmExecutionTests.exe` and standalone `InputSourceApp` deployment.
+- CTest Debug: 14/14 passed, including `AlgorithmExecutionUnitTests`.
+- CTest Release: 14/14 passed, including `AlgorithmExecutionUnitTests`.
+- Manual standalone Release run: user confirmed the main window, Direct, Recorded, Webcam, Adaptor frame flow, source-selection lock while Adaptor is open, and source-selection re-enable after Adaptor closes all work correctly.
+
+No further source changes were made during validation. The current execution-envelope foundation is build-, test-, and runtime-validated. This does not yet validate a real image-processing connector or Template Matching integration.
+
+### Next step
+
+Proceed with the planned Dispatcher decomposition and execution-contract migration, keeping each code file at or below 150 lines and preserving the existing runtime semantics. Run focused tests and the full Debug/Release validation again after those code changes.
