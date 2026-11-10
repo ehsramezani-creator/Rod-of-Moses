@@ -10,6 +10,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 find_package(OpenCV 4 REQUIRED COMPONENTS
     core
     imgproc
+    imgcodecs
     highgui
     videoio
 )
