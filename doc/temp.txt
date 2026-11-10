@@ -255,3 +255,14 @@ Both files are below the 150-line limit and each has one responsibility. No exis
 3. Before changing Dispatcher behavior, decompose the 515-line implementation into single-purpose units no larger than 150 lines; do not append execution logic to the oversized header.
 4. Add dispatcher-focused tests in new files rather than expanding the 417-line existing dispatcher test file.
 5. Build and run focused tests before proceeding to Template Matching.
+### Step 2 completed: focused execution-contract test added (2026-11-10)
+
+Created `AlgorithmConnector/tests/AlgorithmExecutionTests.cpp` (61 lines). It verifies stable output type ID/schema version and that AlgorithmExecution's shared payload handle keeps the payload alive until the execution envelope is destroyed.
+
+Registered `AlgorithmExecutionTests` as `AlgorithmExecutionUnitTests` in `AlgorithmConnector/CMakeLists.txt`. The CMake file was checked at 70 lines before editing and is 84 lines afterward, below the 150-line limit.
+
+Both new/updated files were re-fetched from develop and verified. Tests have not yet been built or run; this GitHub-only step confirms repository contents, not compilation.
+
+### Immediate next step
+
+Decompose the existing Dispatcher implementation into focused units before migrating its result handler to AlgorithmExecution. Preserve current scheduling, queue draining, source-generation gate, worker fault handling, and shutdown semantics. Use local OpenCode/Windows build tools only if available through an explicitly connected environment; otherwise request/run the repository's supported CI validation rather than claiming a build.
