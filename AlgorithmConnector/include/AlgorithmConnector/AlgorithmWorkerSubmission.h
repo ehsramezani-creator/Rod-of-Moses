@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AlgorithmConnector/AlgorithmWorker.h"
+#include "AlgorithmConnector/BoundedFrameQueue.h"
 
 #include <atomic>
 #include <chrono>
