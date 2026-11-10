@@ -365,3 +365,12 @@ Migrated `IAlgorithmConnector::process()` to return `AlgorithmExecution`, and ch
 Adapted the diagnostic `FrameCountingConnector`, connector contract tests, and dispatcher regression tests. Added `AlgorithmDispatcherExecutionTests.cpp` to prove that connector-supplied correlation fields cannot override dispatcher-owned values and that capture time is propagated unchanged. The CMake test registration was added without changing or removing existing tests. `AlgorithmWorker.h` is now 131 lines and `AlgorithmDispatcher.h` is 121 lines.
 
 The result callback remains synchronous on the worker thread and receives a const reference valid only for the callback duration; observers must retain a shared payload if they need it afterward. Existing source-generation gate behavior, queue policy, fault isolation, worker scheduling, and stop sequencing are unchanged. No GUI-thread delivery was added in this migration. Code has been committed to `develop` and must now be validated by Windows Debug/Release builds and CTest; no compile or test success is claimed yet. The latest user-provided validation before this migration was Release CTest 17/17, with no separate Debug output in that report.
+
+
+### Build validation findings and test compatibility correction — 2026-11-11
+
+The user's Windows validation exposed two test sources that had not been migrated with the new `AlgorithmExecution` contract:
+- `AlgorithmConnectorContractTests.cpp` accessed `algorithmId` on the execution wrapper instead of `execution.result.algorithmId`.
+- `AlgorithmWorkerSubmissionTests.cpp` still implemented the connector test double with the old `AlgorithmResult process(...)` return type.
+
+Both test sources were corrected on `develop` to use the new contract. No production behavior, assertions, or test registrations were intentionally changed. The user's transcript shows Release CTest reporting 18/18 passed, but the Debug and Release builds both reported compilation failures; therefore the overall validation is **not passed**. The transcript also shows a CMake configuration failure message, but not the underlying CMake diagnostic. Re-run configuration and both builds after syncing these corrections; if configuration still fails, capture the actual CMake error lines before drawing a conclusion. Do not treat CTest results from partially built/stale executables as proof of a successful build.
