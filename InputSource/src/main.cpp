@@ -31,6 +31,7 @@
 #include <QPen>
 #include <QRect>
 #include <QPoint>
+#include <QMetaObject>
 
 #include "WebcamFrameSource.h"
 #include "RecordedFrameSource.h"
@@ -40,7 +41,9 @@
 #include "Adaptor/ProcessingProfile.h"
 #include "Adaptor/AdaptorWindow.h"
 #include "AlgorithmConnector/AlgorithmDispatcher.h"
-#include "FrameCountingConnector.h"
+#include "TemplateMatching/TemplateMatchingConnector.h"
+#include "TemplateMatching/TemplateMatchingOutputV1.h"
+#include "TemplateImageLoader.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -249,9 +252,15 @@ public:
 
         statusLabel_ = new QLabel("Ready");
         mainLayout->addWidget(statusLabel_);
+        algorithmResultLabel_ = new QLabel("Template Matching: waiting for template");
+        mainLayout->addWidget(algorithmResultLabel_);
         pipelineLabel_ = new QLabel("Pipeline: initializing");
         mainLayout->addWidget(pipelineLabel_);
         auto* buttonLayout = new QHBoxLayout();
+        selectTemplateButton_ = new QPushButton("Select Template");
+        templateStatusLabel_ = new QLabel("Template: not selected");
+        buttonLayout->addWidget(selectTemplateButton_);
+        buttonLayout->addWidget(templateStatusLabel_, 1);
         confirmButton_ = new QPushButton("Confirm");
         stopButton_ = new QPushButton("Stop");
         stopButton_->setEnabled(false);
@@ -294,6 +303,8 @@ public:
             if (!checked && directSourceActive())
                 stopDirect();
         });
+        connect(selectTemplateButton_, &QPushButton::clicked,
+                this, [this]() { selectTemplate(); });
         connect(confirmButton_, &QPushButton::clicked,
                 this, [this]() { confirmSelection(); });
         connect(adaptorButton_, &QPushButton::clicked, this, [this]()
@@ -450,7 +461,10 @@ private:
     adaptor::AdaptorWindow* adaptorWindow_ = nullptr;
     adaptor::AdaptorProcessor adaptorProcessor_;
     algorithm_connector::AlgorithmDispatcher algorithmDispatcher_;
-    std::shared_ptr<inputsourcetest::FrameCountingConnector> frameCounter_;
+    std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
+    QPushButton* selectTemplateButton_ = nullptr;
+    QLabel* templateStatusLabel_ = nullptr;
+    QLabel* algorithmResultLabel_ = nullptr;
     QLabel* pipelineLabel_ = nullptr;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
@@ -1089,24 +1103,87 @@ private:
         if (!configured.succeeded())
         {
             pipelineLabel_->setText("Pipeline: Adaptor configuration failed");
+            selectTemplateButton_->setEnabled(false);
             return;
         }
 
-        frameCounter_ = std::make_shared<inputsourcetest::FrameCountingConnector>();
-        if (!algorithmDispatcher_.addConnector(frameCounter_))
+        pipelineLabel_->setText("Pipeline: Adaptor ready; select a template");
+    }
+
+
+    void selectTemplate()
+    {
+        cv::Mat templateImage;
+        QString selectedPath;
+        QString error;
+        if (!TemplateImageLoader::load(this, templateImage, selectedPath, error))
         {
-            pipelineLabel_->setText("Pipeline: could not register diagnostic connector");
-            frameCounter_.reset();
+            if (!error.isEmpty())
+                QMessageBox::warning(this, "Template Loading Failed", error);
             return;
         }
 
-        if (!algorithmDispatcher_.start())
+        templatematching::TemplateMatchingConfig config;
+        config.templateImage = std::move(templateImage);
+        templateMatchingConnector_ =
+            std::make_shared<templatematching::TemplateMatchingConnector>(std::move(config));
+
+        algorithmDispatcher_.setResultHandler(
+            [this](const algorithm_connector::AlgorithmExecution& execution)
+            {
+                const auto result = execution.result;
+                const auto output = execution.output;
+                QMetaObject::invokeMethod(this, [this, result, output]()
+                {
+                    if (result.generation != algorithmDispatcher_.currentGeneration())
+                        return;
+
+                    if (!result.succeeded)
+                    {
+                        algorithmResultLabel_->setText(
+                            QString("Template Matching failed: %1")
+                                .arg(QString::fromStdString(result.message)));
+                        return;
+                    }
+
+                    const auto match =
+                        std::dynamic_pointer_cast<const templatematching::TemplateMatchingOutputV1>(output);
+                    if (!match)
+                    {
+                        algorithmResultLabel_->setText("Template Matching: invalid output payload");
+                        return;
+                    }
+
+                    if (match->state == templatematching::TemplateMatchState::Matched)
+                    {
+                        const auto& rect = match->rectangle;
+                        algorithmResultLabel_->setText(
+                            QString("Matched | frame %1 | score %2 | rect (%3, %4, %5, %6)")
+                                .arg(result.inputSequence).arg(match->score, 0, 'f', 3)
+                                .arg(rect.x).arg(rect.y).arg(rect.width).arg(rect.height));
+                    }
+                    else
+                    {
+                        algorithmResultLabel_->setText(
+                            QString("No match | frame %1 | best score %2")
+                                .arg(result.inputSequence).arg(match->score, 0, 'f', 3));
+                    }
+                }, Qt::QueuedConnection);
+            });
+
+        if (!algorithmDispatcher_.addConnector(templateMatchingConnector_) ||
+            !algorithmDispatcher_.start())
         {
-            pipelineLabel_->setText("Pipeline: could not start AlgorithmDispatcher");
+            pipelineLabel_->setText("Pipeline: could not start Template Matching");
+            algorithmResultLabel_->setText("Template Matching: initialization failed");
+            selectTemplateButton_->setEnabled(false);
             return;
         }
 
-        pipelineLabel_->setText("Pipeline: Adaptor and diagnostic connector ready");
+        templateStatusLabel_->setText(QString("Template: %1").arg(selectedPath));
+        selectTemplateButton_->setEnabled(false);
+        pipelineLabel_->setText("Pipeline: Adaptor and Template Matching ready");
+        algorithmResultLabel_->setText("Template Matching: waiting for frames");
     }
 
     void showFrame(
@@ -1134,11 +1211,11 @@ private:
                 algorithmDispatcher_.submit(std::move(sharedFrame));
             }
 
-            if (frameCounter_)
+            if (templateMatchingConnector_)
             {
                 const auto metrics = algorithmDispatcher_.metrics(
-                    frameCounter_->descriptor().id);
-                pipelineLabel_->setText(QString("Pipeline: normalized %1 | processed %2 | rejected %3")
+                    templateMatchingConnector_->descriptor().id);
+                pipelineLabel_->setText(QString("Pipeline: queued %1 | processed %2 | rejected %3")
                     .arg(metrics.enqueued)
                     .arg(metrics.processed)
                     .arg(metrics.rejected));
