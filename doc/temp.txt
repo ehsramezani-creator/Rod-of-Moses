@@ -326,3 +326,11 @@ The recent AlgorithmExecution, IAlgorithmOutput, and AlgorithmExecutionTests wor
 - Keep the primary success measure explicit: a real algorithm crosses the existing connector boundary correctly without introducing algorithm-specific knowledge into Adaptor. The secondary success measure is a working controlled UI-template detection example.
 
 No Template Matching connector has been implemented yet. The architecture work remains preparatory and must now converge on the algorithm integration rather than expand in scope.
+
+### Dispatcher decomposition — step 4: dedicated worker unit (2026-11-11)
+
+Moved the per-connector worker implementation out of AlgorithmDispatcher.h into AlgorithmWorker.h (150 lines). The extracted unit owns the worker queue, connector/configuration handles, thread, status snapshot, fault state, metrics state, generation-gate processing loop, exception isolation, and synchronous result notification. AlgorithmDispatcher retains its public facade and manages worker registration, initialization, scheduling/fan-out, source transitions, metrics/status lookup, and shutdown. The Dispatcher header was reduced from 425 to 298 lines.
+
+This is a responsibility-based extraction only: the connector process signature, result-handler contract, queue policy, generation gate, processing/callback lock scope, fault behavior, and shutdown ordering were not intentionally changed. The new header remains within the 150-line file limit. No CMake change was needed because the extracted unit is header-only and is included by the existing dispatcher. Source files were re-fetched from develop after the commits. Build and tests have not yet been run for this extraction; Windows Debug/Release validation is required before proceeding to the execution-contract migration.
+
+The Dispatcher still exceeds 150 lines. Do not add new behavior to it; continue only with the minimum additional extraction needed to satisfy the file-size rule and safely perform the already-approved AlgorithmExecution migration.
