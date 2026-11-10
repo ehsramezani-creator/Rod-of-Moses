@@ -6,6 +6,8 @@
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/AlgorithmWorker.h"
 #include "AlgorithmConnector/AlgorithmWorkerLifecycle.h"
+#include "AlgorithmConnector/AlgorithmWorkerQueries.h"
+#include "AlgorithmConnector/AlgorithmWorkerSessionTransition.h"
 #include "AlgorithmConnector/AlgorithmWorkerSubmission.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
 
@@ -80,7 +82,7 @@ public:
     // already-started process/callback to finish, then invalidates queued work.
     std::uint64_t beginSourceSession()
     {
-        return transitionSourceSession();
+        return AlgorithmWorkerSessionTransition::apply(sessionGate_, workers_, mutex_);
     }
 
     // Invalidate the final source session when its source is stopped.
@@ -126,41 +128,18 @@ public:
 
     AlgorithmMetrics metrics(const std::string& id) const
     {
-        std::lock_guard lock(mutex_);
-        const auto it = workers_.find(id);
-        if (it == workers_.end())
-            return {};
-        return it->second->snapshot();
+        return AlgorithmWorkerQueries::metrics(workers_, mutex_, id);
     }
 
     AlgorithmStatus status(const std::string& id) const
     {
-        std::lock_guard lock(mutex_);
-        const auto it = workers_.find(id);
-        return it == workers_.end()
-            ? AlgorithmStatus{AlgorithmState::Stopped, "Unknown connector"}
-            : it->second->statusSnapshot();
+        return AlgorithmWorkerQueries::status(workers_, mutex_, id);
     }
 
 private:
-    std::uint64_t transitionSourceSession()
-    {
-        // The gate waits for in-flight processing, advances the generation,
-        // then clears queued frames under the established lock order.
-        return sessionGate_.transition([this]
-        {
-            std::lock_guard lock(mutex_);
-            for (auto& [id, worker] : workers_)
-                worker->metrics.recordStaleDiscarded(
-                    static_cast<std::uint64_t>(worker->queue.clear()));
-        });
-    }
-
-    using Worker = AlgorithmWorker;
-
     mutable std::mutex mutex_;
     SourceSessionGate sessionGate_;
-    std::unordered_map<std::string, std::unique_ptr<Worker>> workers_;
+    std::unordered_map<std::string, std::unique_ptr<AlgorithmWorker>> workers_;
     ResultHandler resultHandler_;
     bool started_ = false;
     bool stopping_ = false;
