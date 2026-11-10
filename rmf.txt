@@ -10,7 +10,7 @@ This file is the concise entry point for resuming work and the index to the proj
 - This documentation update is on branch `hardstone`.
 - `rmf.txt` remains at the repository root as the concise handoff and documentation index.
 - All other project text documentation, workflow records, and task-list files are stored under `doc/`.
-- The `doc/` directory contains 20 text files: 11 English documents and 9 Persian documents. Persian counterparts use the `-FA.txt` suffix.
+- The `doc/` directory contains 22 text documents: 12 English documents and 10 Persian documents. Bilingual documents use paired files; the Persian counterpart uses the `-FA.txt` suffix. Persian counterparts use the `-FA.txt` suffix.
 
 ## Documentation index — contents of every file in doc/
 
