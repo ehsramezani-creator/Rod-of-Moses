@@ -298,3 +298,11 @@ Extracted source-session synchronization and generation ownership from `Algorith
 Added `SourceSessionGateTests.cpp` (52 lines) for generation advancement, transition callback invocation, and waiting for in-flight processing. Registered the new test as `SourceSessionGateUnitTests` in `AlgorithmConnector/CMakeLists.txt` (98 lines). `AlgorithmDispatcher.h` now delegates begin/end source transitions and generation access to the gate and is reduced from 490 to 464 lines.
 
 All newly created code files are below 150 lines. The dispatcher remains above 150 lines and will require further responsibility-based extraction; this step does not claim to complete the decomposition. Files were re-fetched from `develop` and line counts verified. Build and tests for this step are pending.
+
+### Dispatcher decomposition — step 3: worker metrics state (2026-11-10)
+
+Extracted the worker's atomic counters and timing aggregates into `AlgorithmWorkerMetricsState.h`. The new unit owns submitted/enqueued/replaced/rejected/processed/failed/exception/stale counters, queue-wait and processing-duration aggregates, maximum tracking, and metrics snapshot composition. The Dispatcher Worker now delegates metric recording and snapshot creation to this unit; queue depth/capacity/high-water measurements are still sampled from the queue at snapshot time.
+
+Added `AlgorithmWorkerMetricsStateTests.cpp` with focused checks for counters, queue snapshot values, timing totals, and maximums. Registered it as `AlgorithmWorkerMetricsStateUnitTests` in the connector CMake file. The Dispatcher implementation was reduced from 463 to 424 lines. No public connector API, scheduling, queue policy, generation gate, callback ordering, or shutdown behavior was intentionally changed.
+
+New code/test files are each below 150 lines. Build and test validation are pending user execution.
