@@ -4,6 +4,7 @@
 #include "AlgorithmConnector/IAlgorithmConnector.h"
 #include "AlgorithmConnector/AlgorithmMetrics.h"
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
+#include "AlgorithmConnector/SourceSessionGate.h"
 
 #include <atomic>
 #include <chrono>
@@ -12,7 +13,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <limits>
 #include <mutex>
 #include <shared_mutex>
 #include <stdexcept>
@@ -101,9 +101,9 @@ public:
             for (auto& [id, worker] : workers_)
             {
                 worker->thread = std::jthread(
-                    [item = worker.get(), gate = &processingGate_,
-                     activeGeneration = &generation_,
-                     transitionPending = &transitionPending_](std::stop_token token)
+                    [item = worker.get(), gate = &sessionGate_.processingMutex(),
+                     activeGeneration = &sessionGate_.generation(),
+                     transitionPending = &sessionGate_.transitionPending()](std::stop_token token)
                     {
                         item->run(token, gate, activeGeneration, transitionPending);
                     });
@@ -134,7 +134,7 @@ public:
 
     std::uint64_t currentGeneration() const noexcept
     {
-        return generation_.load(std::memory_order_acquire);
+        return sessionGate_.generation().load(std::memory_order_acquire);
     }
 
     // Fan-out is non-blocking with respect to connector processing. Each
@@ -145,7 +145,7 @@ public:
         if (!frame || !frame->isValid())
             return 0;
 
-        std::shared_lock generationLock(processingGate_);
+        std::shared_lock generationLock(sessionGate_.processingMutex());
         std::lock_guard lock(mutex_);
         if (!started_)
             return 0;
@@ -185,7 +185,7 @@ public:
             AlgorithmInput input;
             input.frame = frame;
             input.deliveredAt = now;
-            input.generation = generation_.load(std::memory_order_acquire);
+            input.generation = sessionGate_.generation().load(std::memory_order_acquire);
 
             switch (worker->queue.push(std::move(input), worker->config.queuePolicy))
             {
@@ -272,38 +272,15 @@ public:
 private:
     std::uint64_t transitionSourceSession()
     {
-        // Serialize transitions and announce intent before waiting for the
-        // exclusive gate. Workers that have not started processing must yield
-        // while a transition is pending, avoiding shared_mutex writer starvation.
-        std::lock_guard transitionLock(transitionMutex_);
-        transitionPending_.store(true, std::memory_order_release);
-
-        std::unique_lock generationLock(processingGate_);
-        const std::uint64_t current = generation_.load(std::memory_order_relaxed);
-        if (current == std::numeric_limits<std::uint64_t>::max())
-        {
-            generationLock.unlock();
-            transitionPending_.store(false, std::memory_order_release);
-            transitionPending_.notify_all();
-            throw std::overflow_error("Source generation counter exhausted");
-        }
-
-        const std::uint64_t next = current + 1;
-        generation_.store(next, std::memory_order_release);
-
-        // Lock order is processing gate -> dispatcher registry -> queue.
-        // The worker never holds a queue lock while acquiring the gate.
+        // The gate waits for in-flight processing, advances the generation,
+        // then clears queued frames under the established lock order.
+        return sessionGate_.transition([this]
         {
             std::lock_guard lock(mutex_);
             for (auto& [id, worker] : workers_)
                 worker->staleDiscarded.fetch_add(
                     worker->queue.clear(), std::memory_order_relaxed);
-        }
-
-        generationLock.unlock();
-        transitionPending_.store(false, std::memory_order_release);
-        transitionPending_.notify_all();
-        return next;
+        });
     }
 
     struct Worker final
@@ -476,10 +453,7 @@ private:
     };
 
     mutable std::mutex mutex_;
-    mutable std::shared_mutex processingGate_;
-    std::mutex transitionMutex_;
-    std::atomic<bool> transitionPending_{false};
-    std::atomic<std::uint64_t> generation_{0};
+    SourceSessionGate sessionGate_;
     std::unordered_map<std::string, std::unique_ptr<Worker>> workers_;
     ResultHandler resultHandler_;
     bool started_ = false;
