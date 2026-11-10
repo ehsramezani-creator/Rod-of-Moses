@@ -39,6 +39,20 @@ if(BUILD_TESTING)
         COMMAND AlgorithmConnectorContractTests
     )
 
+    add_executable(AlgorithmExecutionTests
+        tests/AlgorithmExecutionTests.cpp
+    )
+
+    target_link_libraries(AlgorithmExecutionTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmExecutionUnitTests
+        COMMAND AlgorithmExecutionTests
+    )
+
     add_executable(BoundedFrameQueueTests
         tests/BoundedFrameQueueTests.cpp
     )
