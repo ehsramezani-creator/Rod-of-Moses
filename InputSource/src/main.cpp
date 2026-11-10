@@ -31,7 +31,6 @@
 #include <QPen>
 #include <QRect>
 #include <QPoint>
-#include <QMetaObject>
 
 #include "WebcamFrameSource.h"
 #include "RecordedFrameSource.h"
@@ -44,6 +43,7 @@
 #include "TemplateMatching/TemplateMatchingConnector.h"
 #include "TemplateMatching/TemplateMatchingOutputV1.h"
 #include "TemplateImageLoader.h"
+#include "TemplateMatchingResultHandler.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -1128,48 +1128,8 @@ private:
         templateMatchingConnector_ =
             std::make_shared<templatematching::TemplateMatchingConnector>(std::move(config));
 
-        algorithmDispatcher_.setResultHandler(
-            [this](const algorithm_connector::AlgorithmExecution& execution)
-            {
-                const auto result = execution.result;
-                const auto output = execution.output;
-                QMetaObject::invokeMethod(this, [this, result, output]()
-                {
-                    if (result.generation != algorithmDispatcher_.currentGeneration())
-                        return;
-
-                    if (!result.succeeded)
-                    {
-                        algorithmResultLabel_->setText(
-                            QString("Template Matching failed: %1")
-                                .arg(QString::fromStdString(result.message)));
-                        return;
-                    }
-
-                    const auto match =
-                        std::dynamic_pointer_cast<const templatematching::TemplateMatchingOutputV1>(output);
-                    if (!match)
-                    {
-                        algorithmResultLabel_->setText("Template Matching: invalid output payload");
-                        return;
-                    }
-
-                    if (match->state == templatematching::TemplateMatchState::Matched)
-                    {
-                        const auto& rect = match->rectangle;
-                        algorithmResultLabel_->setText(
-                            QString("Matched | frame %1 | score %2 | rect (%3, %4, %5, %6)")
-                                .arg(result.inputSequence).arg(match->score, 0, 'f', 3)
-                                .arg(rect.x).arg(rect.y).arg(rect.width).arg(rect.height));
-                    }
-                    else
-                    {
-                        algorithmResultLabel_->setText(
-                            QString("No match | frame %1 | best score %2")
-                                .arg(result.inputSequence).arg(match->score, 0, 'f', 3));
-                    }
-                }, Qt::QueuedConnection);
-            });
+        TemplateMatchingResultHandler::install(
+            algorithmDispatcher_, this, algorithmResultLabel_);
 
         if (!algorithmDispatcher_.addConnector(templateMatchingConnector_) ||
             !algorithmDispatcher_.start())
