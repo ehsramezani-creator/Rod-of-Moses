@@ -238,3 +238,20 @@ The user approved the AlgorithmExecution contract and added a mandatory file-str
 6. Keep GUI result presentation out of main.cpp; design a focused Qt result-observer component as a separate unit, then integrate with the smallest possible call site only after checking a safe extraction boundary.
 
 No source, test, or build files have been changed in this step. The next coding step is the Dispatcher decomposition design, not a direct edit to the 515-line header.
+## Implementation progress — shared execution types
+
+### Step 1 completed (2026-11-10)
+
+Created and re-fetched two focused headers on develop:
+- `AlgorithmConnector/include/AlgorithmConnector/IAlgorithmOutput.h` (23 lines): immutable polymorphic payload base with stable `typeId()` and `schemaVersion()`.
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmExecution.h` (19 lines): execution envelope containing common `AlgorithmResult` metadata and an optional `shared_ptr<const IAlgorithmOutput>` payload.
+
+Both files are below the 150-line limit and each has one responsibility. No existing source, dispatcher, connector, tests, or CMake files were changed in this step. The current runtime contract therefore remains unchanged.
+
+### Next steps
+
+1. Add a focused test translation unit for output type/version and shared payload lifetime; register it in the existing AlgorithmConnector CMake test section.
+2. Add capture timestamp provenance to AlgorithmResult and migrate the connector interface/diagnostic connector to AlgorithmExecution.
+3. Before changing Dispatcher behavior, decompose the 515-line implementation into single-purpose units no larger than 150 lines; do not append execution logic to the oversized header.
+4. Add dispatcher-focused tests in new files rather than expanding the 417-line existing dispatcher test file.
+5. Build and run focused tests before proceeding to Template Matching.
