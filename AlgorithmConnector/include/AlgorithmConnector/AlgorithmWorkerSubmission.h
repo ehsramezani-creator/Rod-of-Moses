@@ -2,9 +2,11 @@
 
 #include "AlgorithmConnector/AlgorithmWorker.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <utility>
 
 namespace algorithm_connector
 {
