@@ -30,7 +30,7 @@ public:
         return descriptor_;
     }
     bool initialize() override { return true; }
-    algorithm_connector::AlgorithmResult process(
+    algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput&) override { return {}; }
     void shutdown() noexcept override {}
     algorithm_connector::AlgorithmStatus status() const noexcept override { return {}; }
