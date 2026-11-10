@@ -41,7 +41,6 @@
 #include "Adaptor/AdaptorWindow.h"
 #include "AlgorithmConnector/AlgorithmDispatcher.h"
 #include "TemplateMatching/TemplateMatchingConnector.h"
-#include "TemplateMatching/TemplateMatchingOutputV1.h"
 #include "TemplateImageLoader.h"
 #include "TemplateMatchingResultHandler.h"
 
@@ -507,6 +506,8 @@ private:
     {
         algorithmDispatcher_.beginSourceSession();
         sourceSessionActive_ = true;
+        if (templateMatchingConnector_)
+            algorithmResultLabel_->setText("Template Matching: waiting for current source");
     }
 
     void endSourceSessionIfIdle()
@@ -515,6 +516,8 @@ private:
         {
             algorithmDispatcher_.endSourceSession();
             sourceSessionActive_ = false;
+            if (templateMatchingConnector_)
+                algorithmResultLabel_->setText("Template Matching: source stopped");
         }
     }
 
