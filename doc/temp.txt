@@ -84,3 +84,70 @@ Open design questions before implementation:
 
 ### Current status
 Architecture path inspection: complete. Output-contract investigation: in progress; a minimal design proposal is recorded above. No application source, tests, or build configuration have been changed, and no tests/builds were run during this review. Implementation remains behind the explicit design-approval gate.
+
+## Architecture review progress — 2026-11-10 (continued)
+
+### Step 3 completed: output delivery, worker lifecycle, and threading comparison
+
+Inspected the current AlgorithmDispatcher.h, AlgorithmResult.h, IAlgorithmConnector.h, main.cpp, and the dispatcher/connector contract tests.
+
+#### Confirmed lifecycle and concurrency behavior
+
+- Worker::run() acquires processingGate_ in shared mode before checking the input generation. It keeps that shared lock through connector->process(input) and the synchronous resultHandler(result) call.
+- transitionSourceSession() marks transitionPending_, waits for the exclusive processingGate_, increments the generation, clears queued frames, and releases the gate. If a result callback synchronously calls beginSourceSession() or endSourceSession(), it waits for an exclusive lock that cannot be acquired until that same callback returns and releases its shared lock. This is a self-deadlock.
+- Calling dispatcher.stop() synchronously from the result callback is also unsafe: stop() attempts to join every worker, including the current worker thread. The callback must not call dispatcher lifecycle/transition operations.
+- The callback runs on a connector Worker thread, not the Qt GUI thread. Direct widget access from it would violate Qt thread-affinity rules.
+- stop() closes queues and joins workers outside the registry mutex; it waits for in-flight processing and callbacks to finish, then shuts down connectors. MainWindow stops the dispatcher in its destructor. Source start/stop and generation transitions are initiated by GUI-side source lifecycle methods.
+- Current tests verify that a source transition waits for in-flight processing, queued old-generation frames are discarded, and stop waits for active work. They do not test callback re-entrancy/deadlock or queued Qt result delivery.
+- ResultHandler receives const AlgorithmResult&; retaining that reference after callback return is invalid. An asynchronous consumer must copy metadata and retain output through an owning value such as shared_ptr<const ...>.
+
+#### Output-delivery alternatives
+
+| Option | Benefits | Costs / risks | Assessment |
+|---|---|---|---|
+| std::any in AlgorithmResult | Small apparent API change; arbitrary payload types | Runtime casts; no discoverable common type/version contract; less explicit ownership; errors move to consumers | Not recommended |
+| std::variant of algorithm outputs in AlgorithmResult | Compile-time type checking | Every new algorithm expands a central variant and creates cross-algorithm coupling | Reject |
+| shared_ptr<const IAlgorithmOutput> directly in AlgorithmResult | Explicit shared ownership; extensible polymorphic payload | Changes the explicit metadata-only invariant; consumers still need type/version validation; common result now carries payload semantics | Technically viable, but not preferred first change |
+| Metadata-only AlgorithmResult plus a separate output envelope/channel | Preserves the stated contract; separates execution status from algorithm data; supports typed, versioned payloads and explicit ownership | Requires a small output abstraction and dispatcher routing/registration; observer ordering and stale-result policy must be defined | Preferred direction |
+
+#### Recommended direction (proposal only; not implemented)
+
+Keep AlgorithmResult metadata-only as its current comment promises. Introduce a separate output-delivery abstraction rather than adding std::any, a growing std::variant, or Template Matching fields to the common result.
+
+Candidate shape: a small AlgorithmExecution/output envelope carrying:
+- unchanged common AlgorithmResult metadata;
+- an optional shared_ptr<const IAlgorithmOutput> opaque payload handle;
+- a versioned concrete payload owned by the algorithm connector, such as TemplateMatchingOutputV1.
+
+The dispatcher would route the envelope to an output observer associated with the connector ID. The common interface would expose only stable identity/version information; algorithm-specific fields remain in the concrete payload. A typed consumer/adapter validates payload type and version before use. This preserves metadata-only AlgorithmResult while providing explicit shared ownership beyond callback lifetime. Before approval, decide whether the envelope is the return type of process() or a distinct dispatcher output channel; avoid a mutable takeLastOutput() side channel.
+
+For Template Matching, the concrete payload should include match state, raw OpenCV score, matching method (so score direction is unambiguous), and a rectangle in normalized-frame pixel coordinates. NoMatch is a valid successful execution state; invalid configuration/processing failure remains distinct. The connector owns its template/configuration.
+
+#### Generation safety and Qt delivery
+
+- Do not release the generation gate before a potentially stateful observer and assume a pre-callback generation check is sufficient: a source transition can race immediately after that check, allowing an old result to be published after the transition.
+- Preserve the in-flight guarantee by keeping the worker gate through a short, non-blocking publication step only. The observer copies common metadata, retains the shared payload handle, enqueues a Qt event (for example QMetaObject::invokeMethod with Qt::QueuedConnection and the window as receiver), and returns immediately.
+- In the queued GUI-thread handler, compare result generation with AlgorithmDispatcher::currentGeneration() before applying it. Drop stale queued results. The receiver/context object should govern queued-event lifetime; do not retain a raw widget pointer in the worker callback.
+- The callback must not synchronously call beginSourceSession(), endSourceSession(), stop(), or any operation that waits for the current worker. Source transitions remain GUI-thread lifecycle actions.
+- The dispatcher should centrally stamp inputSequence, generation, and capturedAt from the exact AlgorithmInput/NormalizedFrame, rather than relying on each connector to copy correlation fields correctly. capturedAt is common frame metadata; preserve its steady-clock semantics.
+- The payload handle must be immutable (shared_ptr<const ...>), and its lifetime must not depend on the temporary const AlgorithmResult& callback argument.
+
+#### Design decision still required
+
+The review supports keeping Adaptor and AlgorithmResult free of algorithm-specific fields. The separate output envelope/channel is a proposal, not an approved implementation decision. Before coding, settle:
+1. Whether process() returns an execution envelope or the dispatcher receives output through a separately registered per-connector channel.
+2. The minimal stable IAlgorithmOutput identity/version contract and typed consumer strategy.
+3. Whether output observers are registered per connector and how callback exceptions are isolated.
+4. The exact Qt queued-delivery and generation-filtering integration point.
+5. The exact metadata fields stamped centrally by the dispatcher.
+
+### Next steps
+
+1. Present the final recommended contract and exact source/test files that would change, including the trade-off between an execution-envelope return type and a separate output channel.
+2. Obtain explicit user approval before modifying application code, tests, or build configuration.
+3. After approval, implement the output contract and Template Matching connector with synthetic-image tests for no-match, invalid template, score/method semantics, ownership, generation transitions, and callback re-entrancy protections.
+4. Validate Windows Debug and Release builds/tests and the packaged application only after implementation approval.
+
+### Current status
+
+Output-delivery and threading review: complete. A deadlock hazard in synchronous callback re-entry is confirmed by the current lock scope. The recommended design is a separate, versioned, shared-ownership output envelope/channel while preserving metadata-only AlgorithmResult. No application source, tests, or build configuration have been changed; no build or test was run during this review. Implementation remains blocked on explicit approval.
