@@ -56,7 +56,7 @@ public:
         if (started_ || stopping_ || workers_.contains(id))
             return false;
 
-        auto worker = std::make_unique<Worker>(
+        auto worker = std::make_unique<AlgorithmWorker>(
             std::move(connector), config, resultHandler_);
         workers_.emplace(id, std::move(worker));
         return true;
@@ -88,7 +88,7 @@ public:
     // Invalidate the final source session when its source is stopped.
     std::uint64_t endSourceSession()
     {
-        return transitionSourceSession();
+        return AlgorithmWorkerSessionTransition::apply(sessionGate_, workers_, mutex_);
     }
 
     std::uint64_t currentGeneration() const noexcept
