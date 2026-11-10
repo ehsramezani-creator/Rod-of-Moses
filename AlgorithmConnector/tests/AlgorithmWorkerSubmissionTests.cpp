@@ -1,5 +1,7 @@
 #include "AlgorithmConnector/AlgorithmWorkerSubmission.h"
 
+#include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 
