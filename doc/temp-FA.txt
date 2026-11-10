@@ -151,3 +151,59 @@ Dispatcher، envelope را به observer مربوط به شناسه Connector ت
 ### وضعیت فعلی
 
 بررسی تحویل خروجی و هم‌روندی: تکمیل شد. خطر deadlock ناشی از re-entry همزمان callback بر اساس محدوده واقعی قفل تأیید شد. طرح پیشنهادی، کانال/envelope خروجی جداگانه با نسخه‌بندی و مالکیت مشترک است و AlgorithmResult را metadata-only نگه می‌دارد. هیچ کد برنامه، تست یا تنظیم ساخت تغییر نکرده و در این بررسی هیچ Build یا تستی اجرا نشده است. پیاده‌سازی همچنان منوط به تأیید صریح است.
+
+
+## بررسی معماری — پیشنهاد نهایی و محدوده پیاده‌سازی
+
+### تصمیم نهایی پیشنهادی برای تأیید
+
+از یک envelope اجرای الگوریتم استفاده کنیم که مستقیماً از همان فراخوانی همزمان process() توسط Connector برگردانده شود. فعلاً کانال خروجی جانبی دوم یا رجیستری observer جداگانه برای هر Connector اضافه نکنیم.
+
+انواع مشترک پیشنهادی:
+- AlgorithmResult فقط metadata عمومی باقی بماند و تعهد فعلی آن حفظ شود.
+- IAlgorithmOutput به‌عنوان یک کلاس پایه چندریخت و تغییرناپذیر اضافه شود که شناسه نوع پایدار و نسخه schema خروجی را ارائه کند.
+- AlgorithmExecution شامل AlgorithmResult result و یک shared_ptr<const IAlgorithmOutput> output باشد.
+- نوع بازگشتی IAlgorithmConnector::process(const AlgorithmInput&) به AlgorithmExecution تغییر کند.
+- نوع AlgorithmDispatcher::ResultHandler به دریافت const AlgorithmExecution& تغییر کند.
+
+چرا این گزینه ساده‌ترین انتخاب متناسب است:
+- خروجی در همان فراخوانی process تولید می‌شود و به همان اجرای الگوریتم تعلق دارد؛ بنابراین نیازی به وضعیت mutable آخرین خروجی، callback دوم، رجیستری خروجی یا پروتکل ترتیب‌دهی جداگانه نیست.
+- shared_ptr<const IAlgorithmOutput> مالکیت صریح خروجی را پس از پایان callback حفظ می‌کند.
+- مصرف‌کننده مشخص، شناسه نوع و نسخه را اعتبارسنجی می‌کند و سپس payload شناخته‌شده خود را به نوع مشخص تبدیل می‌کند. فیلدهای مختص الگوریتم خارج از قرارداد مشترک می‌مانند.
+- کانال خروجی جداگانه Dispatcher به ثبت، مسیریابی و پیچیدگی چرخه عمر نیاز دارد، بدون آنکه اکنون برای هر اجرای یک فریم به چند جریان خروجی مستقل نیاز داشته باشیم.
+
+برای Template Matching، یک TemplateMatchingOutputV1 تغییرناپذیر و اختصاصی تعریف شود که شامل وضعیت Matched یا NoMatch، امتیاز خام و روش تطبیق OpenCV و مستطیل محل تطبیق در مختصات پیکسلی فریم نرمال‌شده باشد. پیکربندی نامعتبر یا خطای پردازش در AlgorithmResult.succeeded=false/message قرار می‌گیرد؛ اما NoMatch اجرای موفق با payload معتبر است.
+
+### مالکیت metadata عمومی
+
+Dispatcher، نه Connectorهای منفرد، باید inputSequence را از input.frame->sequence، generation را از input.generation و capturedAt را از input.frame->capturedAt تنظیم کند. capturedAt به‌عنوان provenance عمومی فریم به AlgorithmResult افزوده شود و معنای steady_clock آن حفظ شود. Connectorها نباید مسئول تنظیم فیلدهای ارتباطی و ردیابی فریم باشند.
+
+### قرارداد هم‌روندی و رابط کاربری
+
+قفل generation فعلی در طول پردازش و callback کوتاه انتشار نتیجه حفظ شود تا ترتیب تغییر نشست منبع تضمین شود. callback فقط باید مقدار AlgorithmResult را کپی کند، handle مشترک خروجی را نگه دارد، یک فراخوانی Qt را در صف قرار دهد و برگردد. callback هرگز نباید به‌صورت همزمان تغییر نشست منبع یا dispatcher.stop() را فراخوانی کند و نباید به widgetها دسترسی داشته باشد.
+
+handler صف‌شده در thread رابط کاربری، generation نتیجه کپی‌شده را با dispatcher.currentGeneration() مقایسه و نتایج قدیمی را حذف می‌کند. یک QObject به‌عنوان receiver/context طول عمر رویداد صف‌شده را مدیریت می‌کند. تغییر منبع تا پایان callback منتظر می‌ماند و handler رابط کاربری نیز generation را دوباره بررسی می‌کند؛ بنابراین نتیجه قدیمی پس از تکمیل تغییر نشست اعمال نخواهد شد.
+
+### فایل‌های دقیق مورد انتظار برای تغییر پس از تأیید
+
+1. فایل جدید AlgorithmConnector/include/AlgorithmConnector/IAlgorithmOutput.h
+2. فایل جدید AlgorithmConnector/include/AlgorithmConnector/AlgorithmExecution.h
+3. AlgorithmConnector/include/AlgorithmConnector/AlgorithmResult.h — فقط افزودن capturedAt؛ metadata-only باقی بماند.
+4. AlgorithmConnector/include/AlgorithmConnector/IAlgorithmConnector.h — بازگرداندن AlgorithmExecution از process().
+5. AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h — دریافت AlgorithmExecution در handler؛ تنظیم مرکزی sequence/generation/capturedAt؛ حفظ قفل و مهار استثنای observer.
+6. InputSource/src/FrameCountingConnector.h — سازگارکردن Connector تشخیصی با AlgorithmExecution و حذف تنظیم metadata ارتباطی از Connector.
+7. InputSource/src/main.cpp — ثبت observer غیرمسدودکننده برای تحویل صف‌شده Qt و بررسی generation؛ بدون دسترسی مستقیم Worker به widget.
+8. AlgorithmConnector/tests/AlgorithmConnectorContractTests.cpp — به‌روزرسانی قرارداد Connector و تست metadata/مالکیت payload.
+9. AlgorithmConnector/tests/AlgorithmDispatcherTests.cpp — به‌روزرسانی Connectorها و handlerهای تست؛ تست تنظیم مرکزی metadata، طول عمر payload، generation قدیمی، مهار استثنای observer و عدم استفاده از re-entry در callback.
+10. AlgorithmConnector/CMakeLists.txt و/یا InputSource/CMakeLists.txt فقط در صورت نیاز به ثبت headerها یا پیاده‌سازی/هدف ساخت جدید؛ ساختار واقعی targetها پیش از ویرایش بررسی می‌شود.
+
+Connector مربوط به Template Matching، payload/پیکربندی آن و تست‌های اختصاصی باید پس از تأیید قرارداد مشترک، به‌صورت یک واحد مستقل الگوریتمی اضافه شوند. پوشه نهایی و CMake target آن پس از بررسی کوتاه ساختار targetهای مخزن انتخاب می‌شود؛ این اجزا نباید در Adaptor قرار بگیرند.
+
+### نقطه تأیید و توالی عملی فوری
+
+1. قرارداد مشترک AlgorithmExecution و تغییرات فهرست‌شده در چارچوب اتصال الگوریتم تأیید شود.
+2. ابتدا قرارداد مشترک پیاده‌سازی و Connector تشخیصی/تست‌ها سازگار شوند؛ سپس Build و تست‌های متمرکز Connector/Dispatcher اجرا شوند.
+3. فقط پس از موفقیت این مرز، TemplateMatchingConnector و تست‌های قطعی با تصاویر مصنوعی اضافه شوند.
+4. در پایان، کل تست‌های Windows در Debug و Release اجرا و بسته مستقل برنامه اعتبارسنجی شود.
+
+در جریان این بررسی هیچ فایل source، تست یا build تغییر نکرده است. اقدام بعدی نیازمند تأیید قرارداد فوق است.
