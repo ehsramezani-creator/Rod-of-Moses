@@ -306,3 +306,23 @@ Extracted the worker's atomic counters and timing aggregates into `AlgorithmWork
 Added `AlgorithmWorkerMetricsStateTests.cpp` with focused checks for counters, queue snapshot values, timing totals, and maximums. Registered it as `AlgorithmWorkerMetricsStateUnitTests` in the connector CMake file. The Dispatcher implementation was reduced from 463 to 424 lines. No public connector API, scheduling, queue policy, generation gate, callback ordering, or shutdown behavior was intentionally changed.
 
 New code/test files are each below 150 lines. Build and test validation are pending user execution.
+
+## Goal-alignment checkpoint — 2026-11-11
+
+The current work remains aligned with the two approved objectives:
+1. **Primary:** validate the existing AlgorithmConnector integration boundary for a real image-processing algorithm, changing shared architecture only when a demonstrated contract gap requires it.
+2. **Secondary:** deliver a first practical UI Element Detection capability using OpenCV Template Matching.
+
+The recent AlgorithmExecution, IAlgorithmOutput, and AlgorithmExecutionTests work directly supports the approved typed, versioned, shared-ownership output contract. The three Dispatcher extractions so far (worker configuration, source-session gate, and worker metrics state) are limited structural preparation for migrating the dispatcher safely; they are not a separate product goal. Windows Debug/Release builds, 14/14 tests in both configurations, and the packaged-app smoke test were confirmed before the subsequent metrics-state extraction. The user later confirmed the latest standalone application execution was correct; do not infer a newer exact test count without its full output.
+
+### Guardrail for the remaining work
+
+- Finish only the minimum responsibility-based Dispatcher decomposition needed to make the approved execution-contract migration safe and keep source files within the 150-line rule.
+- Do not continue generic refactoring after that boundary is reached.
+- Then migrate process() and ResultHandler to AlgorithmExecution, centrally stamp frame sequence, generation, and capture timestamp, and adapt the diagnostic connector/tests.
+- Next implement the dedicated OpenCV Template Matching connector and deterministic synthetic-image tests. Keep template/configuration and all matching-specific behavior inside that connector.
+- Preserve callback non-reentrancy constraints, worker-thread delivery semantics, shared payload lifetime, and GUI-thread marshaling with stale-generation filtering.
+- Re-run focused tests and full Windows Debug/Release validation, then verify the packaged application.
+- Keep the primary success measure explicit: a real algorithm crosses the existing connector boundary correctly without introducing algorithm-specific knowledge into Adaptor. The secondary success measure is a working controlled UI-template detection example.
+
+No Template Matching connector has been implemented yet. The architecture work remains preparatory and must now converge on the algorithm integration rather than expand in scope.
