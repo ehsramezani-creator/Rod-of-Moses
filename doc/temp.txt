@@ -403,3 +403,25 @@ The user synchronized the new module and completed the Windows validation batch 
 ### GUI integration inspection — 2026-11-11
 
 The current GUI initializes the dispatcher in `InputSource/src/main.cpp`, registers `FrameCountingConnector`, submits normalized frames from the existing Adaptor `tryGetNext()` loop, and displays queue/processing metrics. The dispatcher supports a single result handler set before start; callbacks execute on worker threads. A correct UI integration must queue all widget updates onto the Qt GUI thread and verify the result generation before display. MainWindow's implementation file is already 1,310 lines, so avoid expanding it; extract algorithm selection/result presentation into a focused helper/controller if feasible. A real template image source is also required: the current connector config expects a BGR cv::Mat, and there is no template selection/persistence UI yet. The next integration step should provide a user-selected template image (e.g. QFileDialog + imread) and a result label/overlay, while retaining safe callback lifetime and shutdown behavior. Do not call dispatcher lifecycle methods from its worker callback.
+
+## Template Matching GUI integration — implementation started (2026-11-11)
+
+### Completed in this step
+- Added a Select Template action to the main application window. The user can choose a PNG/JPEG/BMP/TIFF reference image before the algorithm worker is started.
+- Added a focused TemplateImageLoader helper. It reads image bytes through Qt and decodes them with OpenCV, so file paths containing non-ASCII characters are supported on Windows. The decoded template is BGR (IMREAD_COLOR), matching the connector input contract.
+- Added OpenCV imgcodecs to the requested components for the application build.
+- Replaced the runtime FrameCountingConnector registration with TemplateMatchingConnector. Dispatcher startup is deferred until a template has been selected and loaded successfully.
+- Registered the result observer before Dispatcher startup. The worker callback copies AlgorithmResult metadata and retains the immutable output shared_ptr, then queues the UI update with QMetaObject::invokeMethod(..., Qt::QueuedConnection). The GUI callback rejects results whose generation no longer matches the active source session.
+- The GUI displays match/no-match, input sequence, raw score and the match rectangle in normalized-frame coordinates. It deliberately does not draw a rectangle on the independently displayed source frame: the current preview path displays StandardFrame, while the algorithm result coordinates belong to a normalized frame, and no exact frame-paired preview buffer is retained yet.
+- Template selection is disabled after successful Dispatcher startup. Changing templates during a running session is intentionally not implemented because the current Dispatcher does not support adding/replacing workers after start.
+
+### Validation status
+- Repository-level code changes are committed on develop.
+- Windows Debug/Release build, full CTest, and packaged-app/manual GUI checks have not yet been run for this GUI integration. They must be performed locally before considering the integration validated.
+- Existing Template Matching connector unit tests remain in place; no tests were removed or weakened.
+
+### Next validation
+1. Reconfigure CMake so imgcodecs is included, then build InputSourceApp in Debug and Release.
+2. Run the full CTest suite in both configurations.
+3. Launch the app, select a known template image, then exercise Direct, Recorded and Webcam sources. Verify matched/no-match text, sequence/score/rectangle, and that switching/stopping sources suppresses queued results from prior generations.
+4. Build and launch the standalone package to check runtime deployment after adding the imgcodecs dependency.
