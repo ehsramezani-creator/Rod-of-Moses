@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QByteArray>
 #include <QFile>
+#include <QIODevice>
 #include <QFileDialog>
 #include <QString>
 #include <QWidget>
