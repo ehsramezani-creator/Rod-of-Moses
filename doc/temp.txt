@@ -207,3 +207,34 @@ The Template Matching connector and its payload/configuration/tests should be ad
 4. Run the full Windows Debug and Release test suites, then validate the packaged application.
 
 No source, test, or build files have been changed as part of this review. The next action requires approval of the contract above.
+
+## Implementation constraint — single-purpose files, maximum 150 lines
+
+The user approved the AlgorithmExecution contract and added a mandatory file-structure rule:
+- Before editing any existing source/test file, count its lines.
+- Keep implementation files at or below 150 lines. If an existing file exceeds 150 lines, create focused new file(s) and extract/develop the relevant responsibility there rather than adding more code to the oversized file.
+- Every new file must implement exactly one responsibility.
+- Do not split code mechanically; choose boundaries that preserve clear contracts and independent testability.
+
+### Initial size audit on develop (2026-11-10)
+
+| File | Lines | Action implication |
+|---|---:|---|
+| AlgorithmDispatcher.h | 515 | Must be decomposed before adding execution-envelope behavior |
+| InputSource/src/main.cpp | 1310 | Do not add result-delivery logic here; introduce a focused integration/observer unit if needed |
+| AlgorithmDispatcherTests.cpp | 417 | Add focused new test translation units; preserve existing regression coverage and avoid growing this file |
+| AlgorithmConnectorContractTests.cpp | 146 | At the limit; new payload/ownership tests belong in a separate focused test file |
+| FrameCountingConnector.h | 84 | Can be adapted within the limit |
+| IAlgorithmConnector.h | 37 | Can be adapted within the limit |
+| AlgorithmResult.h | 27 | Can be adapted within the limit |
+
+### Revised implementation order
+
+1. Design and extract the existing Dispatcher into single-responsibility units, each no longer than 150 lines, preserving its public behavior and lifecycle/generation guarantees.
+2. Introduce IAlgorithmOutput and AlgorithmExecution as separate, single-purpose headers; add capturedAt to the common metadata result.
+3. Adapt the connector interface and diagnostic connector; centralize sequence/generation/capture-time stamping in Dispatcher.
+4. Add new focused contract/dispatcher tests rather than expanding oversized test files. Existing tests remain enabled and must continue to pass.
+5. Only after the common contract and dispatcher tests pass, add the independent Template Matching connector, configuration, output and synthetic-image tests.
+6. Keep GUI result presentation out of main.cpp; design a focused Qt result-observer component as a separate unit, then integrate with the smallest possible call site only after checking a safe extraction boundary.
+
+No source, test, or build files have been changed in this step. The next coding step is the Dispatcher decomposition design, not a direct edit to the 515-line header.
