@@ -97,8 +97,7 @@ Inspected the current AlgorithmDispatcher.h, AlgorithmResult.h, IAlgorithmConnec
 - transitionSourceSession() marks transitionPending_, waits for the exclusive processingGate_, increments the generation, clears queued frames, and releases the gate. If a result callback synchronously calls beginSourceSession() or endSourceSession(), it waits for an exclusive lock that cannot be acquired until that same callback returns and releases its shared lock. This is a self-deadlock.
 - Calling dispatcher.stop() synchronously from the result callback is also unsafe: stop() attempts to join every worker, including the current worker thread. The callback must not call dispatcher lifecycle/transition operations.
 - The callback runs on a connector Worker thread, not the Qt GUI thread. Direct widget access from it would violate Qt thread-affinity rules.
-- stop() closes queues and joins workers outside the registry mutex; it waits for in-flight processing and callbacks to finish, then shuts down connectors. MainWindow stops the dispatcher in its destructor. Source start/stop and generation transitions are initiated by GUI-side source lifecycle methods.
-- Current tests verify that a source transition waits for in-flight processing, queued old-generation frames are discarded, and stop waits for active work. They do not test callback re-entrancy/deadlock or queued Qt result delivery.
+- stop() closes queues and joins workers outside the registry mutex; it waits for in-flight processing and callbacks to finish, then shuts down connectors. MainWindow stops the dispatcher in its destructor. Source start/stop and generation transitions are initiated by GUI-side source lifecycle methods.- Current tests verify that a source transition waits for in-flight processing, queued old-generation frames are discarded, and stop waits for active work. They do not test callback re-entrancy/deadlock or queued Qt result delivery.
 - ResultHandler receives const AlgorithmResult&; retaining that reference after callback return is invalid. An asynchronous consumer must copy metadata and retain output through an owning value such as shared_ptr<const ...>.
 
 #### Output-delivery alternatives
@@ -198,7 +197,6 @@ The queued GUI-thread handler compares the copied result generation with dispatc
 10. AlgorithmConnector/CMakeLists.txt and/or InputSource/CMakeLists.txt only if the new headers or algorithm implementation require source/build registration; inspect actual target structure before editing.
 
 The Template Matching connector and its payload/configuration/tests should be added as a separate algorithm-specific unit after the shared contract is approved. Its final folder and CMake target will be selected after a quick inspection of the existing repository target layout; it must not be placed in Adaptor.
-
 ### Approval gate and immediate practical sequence
 
 1. Approve the common execution-envelope contract and the listed framework changes.
@@ -298,7 +296,6 @@ Extracted source-session synchronization and generation ownership from `Algorith
 Added `SourceSessionGateTests.cpp` (52 lines) for generation advancement, transition callback invocation, and waiting for in-flight processing. Registered the new test as `SourceSessionGateUnitTests` in `AlgorithmConnector/CMakeLists.txt` (98 lines). `AlgorithmDispatcher.h` now delegates begin/end source transitions and generation access to the gate and is reduced from 490 to 464 lines.
 
 All newly created code files are below 150 lines. The dispatcher remains above 150 lines and will require further responsibility-based extraction; this step does not claim to complete the decomposition. Files were re-fetched from `develop` and line counts verified. Build and tests for this step are pending.
-
 ### Dispatcher decomposition — step 3: worker metrics state (2026-11-10)
 
 Extracted the worker's atomic counters and timing aggregates into `AlgorithmWorkerMetricsState.h`. The new unit owns submitted/enqueued/replaced/rejected/processed/failed/exception/stale counters, queue-wait and processing-duration aggregates, maximum tracking, and metrics snapshot composition. The Dispatcher Worker now delegates metric recording and snapshot creation to this unit; queue depth/capacity/high-water measurements are still sampled from the queue at snapshot time.
@@ -397,7 +394,6 @@ Registered the module and its test target in `InputSource/CMakeLists.txt`; the g
 
 
 ### Template Matching Windows validation — 2026-11-11
-
 The user synchronized the new module and completed the Windows validation batch without errors. CMake configuration and Debug/Release builds completed; the supplied Release CTest output confirms **19/19 tests passed**, including `TemplateMatchingConnectorUnitTests`. The new connector's deterministic tests therefore pass in Release alongside all 18 existing suites. Proceed to the application integration phase; do not claim a Debug test count unless its output is separately available.
 
 ### GUI integration inspection — 2026-11-11
@@ -446,3 +442,93 @@ The user also confirmed that Direct, Recorded, and Webcam input sources all work
 The replacement implementation keeps the active capture source and Adaptor pipeline intact while replacing the stopped algorithm worker/connector. A source-generation change invalidates queued results from the previous Template. Cancelling the selection dialog or failing to load a replacement leaves the current Template unchanged. The regression test covers the Dispatcher connector remove/re-register lifecycle; no existing tests were removed or weakened.
 
 Validation status: user-confirmed successful test and successful Template replacement; all three input sources and Adaptor were manually confirmed working. The user did not provide a new numerical CTest summary in this confirmation, so no new total test count is asserted here. The earlier Template Matching connector validation remains recorded separately as Release CTest 19/19. No further GUI changes are pending from this specific issue.
+
+
+## Algorithm Management architecture — decisions and documentation update (2026-11-12)
+
+### User-confirmed architectural direction
+
+The next architectural phase is a modular, parallel multi-algorithm system. The following requirements are now confirmed:
+
+1. Keep the Main Application GUI focused on input-source selection (Direct / Recorded / Webcam), the Adaptor window/presentation, and one button that opens Algorithm Management UI.
+2. Remove algorithm-specific controls from the Main Application GUI as the management UI is introduced. In particular, Template selection belongs in the Template Matching tab, not in the main window.
+3. Algorithm Management UI is a separate module/window. It presents one tab for each registered algorithm.
+4. Every algorithm tab has its own Enable / Disable control at the top, followed by that algorithm's own configuration, status, output summary, and performance information.
+5. Multiple algorithms must be enabled and process the same logical input stream concurrently. Examples discussed: OCR/text extraction, motion detection, player-state recognition, and Template Matching.
+6. Each algorithm must have independent execution, configuration, lifecycle, bounded input queue, metrics, and fault handling. A slow or failed algorithm must not stop the other algorithms.
+7. Algorithm Management must own the shared, algorithm-neutral image/frame preparation services used to prepare representations for different algorithms. Algorithm-specific processing and source files must not be placed in this shared module.
+8. Every algorithm added to the application must have its own module directory under the common `Algorithms` directory. All files obtained from Git repositories or other Internet sources for that algorithm must remain inside its own directory, with source provenance, revision, license, and local changes documented.
+9. Algorithm Management and every algorithm are independent modules. Changes within one algorithm should not require changes to other algorithms or the Main Application GUI. Cross-module interaction must use stable, versioned public contracts.
+10. The existing Adaptor and normalized-frame boundary must remain algorithm-independent.
+
+### Approved directory ownership and intended layout
+
+The architecture proposal records this ownership model:
+
+```text
+InputSource/
+├── AlgorithmManagement/          # independent management/UI module
+│   ├── include/
+│   │   └── AlgorithmManagement/
+│   │       └── FramePreparation/ # shared, algorithm-neutral image preparation API
+│   ├── src/
+│   │   ├── ui/
+│   │   ├── registry/
+│   │   ├── execution/
+│   │   └── frame_preparation/
+│   ├── tests/
+│   └── CMakeLists.txt
+│
+├── Algorithms/                   # independent algorithm modules
+│   ├── TemplateMatching/
+│   │   ├── include/
+│   │   ├── src/
+│   │   ├── tests/
+│   │   ├── resources/
+│   │   ├── third_party/           # only if required and license permits
+│   │   ├── UPSTREAM.md
+│   │   └── CMakeLists.txt
+│   ├── OCR/
+│   │   └── ...
+│   └── MotionDetection/
+│       └── ...
+│
+└── [existing application and shared core modules]
+```
+
+The exact internal file names may be refined during implementation, but the module ownership boundaries are mandatory. The current `InputSource/TemplateMatching` module has not yet been moved; its migration to `InputSource/Algorithms/TemplateMatching` must be a separately controlled change with before/after validation.
+
+### Shared image-preparation boundary
+
+AlgorithmManagement will provide reusable, algorithm-neutral preparation capabilities such as color/layout conversion, grayscale or BGR representations, resizing, and ROI preparation. It should preserve immutable shared frame data and frame identity/timing/session metadata, reuse compatible prepared representations where practical, and avoid unnecessary full-frame copies.
+
+The shared preparation layer must not contain OCR, motion detection, player-state, Template Matching, or other algorithm-specific logic. Transformations intrinsic to an algorithm remain inside that algorithm's module.
+
+### Parallel execution requirements
+
+The existing `AlgorithmDispatcher`, worker, bounded-queue, generation-gate, and `AlgorithmExecution` work should be evaluated for reuse rather than replaced without cause. The current GUI wiring is not assumed to provide complete multi-algorithm fan-out.
+
+Each enabled algorithm needs its own execution lane and explicit queue/overflow policy. Results must retain algorithm identity, input frame sequence, source-session generation, and capture timestamp. Enable/Disable and failures must affect only the corresponding algorithm. Concurrency/resource limits must be explicit; enabling algorithms must not create unbounded threads or queues.
+
+### Architecture documents created on develop
+
+- English: `doc/algorithm-management-architecture.txt`
+- Persian: `doc/algorithm-management-architecture-FA.txt`
+
+The documents describe the Main Application GUI, tabbed Algorithm Management UI, module contracts, shared frame preparation, parallel execution, external-source provenance, module independence, safeguards, and a staged implementation sequence.
+
+Links:
+- https://github.com/ehsramezani-creator/Rod-of-Moses/blob/develop/doc/algorithm-management-architecture.txt
+- https://github.com/ehsramezani-creator/Rod-of-Moses/blob/develop/doc/algorithm-management-architecture-FA.txt
+
+### Implementation status and next gate
+
+This update records architectural decisions and documentation only. No source code, build configuration, tests, or existing Template Matching paths have been changed as part of this architecture decision. No new build or test result is claimed.
+
+Before implementation:
+1. Inspect the current source tree and identify the exact files/targets that own the existing Template Matching module and dispatcher integration.
+2. Finalize the public contracts for AlgorithmManagement, algorithm registration/settings pages, shared prepared-frame requirements, parallel fan-out, and per-algorithm lifecycle.
+3. Present the exact migration and implementation plan for approval.
+4. Implement in small, independently buildable/testable steps, preserving existing tests and validating each migration.
+
+Do not start the Template Matching directory move, main-window UI refactor, or broad multi-algorithm implementation until the relevant step has been reviewed and explicitly approved.
