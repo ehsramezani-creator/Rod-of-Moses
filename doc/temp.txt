@@ -1158,3 +1158,12 @@ Confirmed result:
 - The prior failure at AlgorithmManagerTests.cpp:206 was resolved by waiting for both beta and gamma to finish processing frame 3 before removing gamma, then asserting gamma remains at 3 results after frame 4 is submitted to beta only.
 
 Next validation: run the complete Debug CTest suite with output on failure. If all tests pass, record the complete Debug baseline and proceed to Release build and test validation. No production source changes were made for this correction.
+
+
+## Slice 1C — Full Windows Debug validation passed (2026-11-12)
+
+The user ran the complete CTest suite against build-validation-baseline in Debug after the AlgorithmManager test synchronization fix.
+
+Result: 23/23 tests passed; 0 failures; total reported test time 8.12 seconds. This includes AlgorithmManagerUnitTests, AlgorithmRegistryUnitTests, AlgorithmDispatcherUnitTests, AlgorithmWorkerSubmissionUnitTests, FramePreparationUnitTests, and the existing input/capture/Adaptor/TemplateMatching connector tests.
+
+The preceding Debug build also succeeded. The Slice 1C implementation has therefore passed the complete Debug test suite in the user's Windows environment. Next validation step: build Release, then run the complete Release CTest suite. Do not claim Release validation until the user provides successful results.
