@@ -33,7 +33,7 @@
 #include <QPoint>
 #include <QScrollArea>
 #include <QCheckBox>
-#include <QPainterPath>
+#include <QPointF>
 #include <optional>
 
 #include "WebcamFrameSource.h"
@@ -1160,16 +1160,18 @@ private:
             }
             const std::uint64_t videoFrameNumber = recordedSource_->currentFrameNumber() + 1;
             latestRecordedVideoFrameNumber_ = videoFrameNumber;
-            const auto standardFrame = frameManager_.process(rawFrame, recordedSource_->name(), videoFrameNumber);
+            auto standardFrame = frameManager_.process(rawFrame, recordedSource_->name(), videoFrameNumber);
             if (!standardFrame.isValid())
             {
                 statusLabel_->setText("Invalid recorded video frame received.");
                 return;
             }
-            latestRecordedFrame_ = standardFrame;
             const std::uint64_t streamSequence = recordedConfirmed_ ? ++frameSequence_ : 0;
             showFrame(standardFrame, recordedSource_->descriptor(), "Recorded",
                 recordedSource_->isOpened(), recordedConfirmed_, streamSequence);
+            // Move the decoded frame into the one-frame cache; avoid an extra
+            // full-resolution clone on every preview-only frame.
+            latestRecordedFrame_ = std::move(standardFrame);
             if (!isSeeking_ && !activeRangeSpinBox_)
                 setSliderToCurrentPosition();
             const double pos = recordedSource_->positionMilliseconds() / 1000.0;
