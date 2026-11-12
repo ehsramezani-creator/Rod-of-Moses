@@ -160,6 +160,7 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
     std::atomic<std::uint64_t> betaResults{0};
     std::atomic<std::uint64_t> gammaResults{0};
     std::atomic<std::uint64_t> betaEpoch{0};
+    std::atomic<std::uint64_t> alphaEpoch{0};
     AlgorithmManager manager(registry);
 
     const auto config = [](const std::string& id)
@@ -178,7 +179,7 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
         };
     };
 
-    check(manager.enable("alpha", config("alpha"), {}, handler(alphaResults, nullptr), error));
+    check(manager.enable("alpha", config("alpha"), {}, handler(alphaResults, &alphaEpoch), error));
     check(manager.enable("beta", config("beta"), {}, handler(betaResults, &betaEpoch), error));
     check(manager.enable("gamma", config("gamma"), {}, handler(gammaResults, nullptr), error));
     check(manager.activeCount() == 3);
@@ -190,7 +191,9 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
                gammaResults.load() == 1;
     }));
     check(betaEpoch.load() == 1);
+    check(alphaEpoch.load() == 1);
 
+    const auto generationBeforeToggle = manager.currentGeneration();
     check(manager.disable("alpha", error));
     check(!manager.isEnabled("alpha"));
     check(manager.activeCount() == 2);
@@ -201,20 +204,38 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
     }));
     check(alphaResults.load() == 1);
 
+    check(manager.enable("alpha", error));
+    check(manager.isEnabled("alpha"));
+    check(manager.activeCount() == 3);
+    check(manager.currentGeneration() == generationBeforeToggle);
+    check(manager.submit(makeFrame(25)) == 3);
+    check(waitFor([&]
+    {
+        return alphaResults.load() == 2 && betaResults.load() == 3 &&
+               gammaResults.load() == 3;
+    }));
+    check(alphaEpoch.load() == 3);
+    check(betaEpoch.load() == 1);
+
     auto replacementConfig = config("beta");
     check(manager.reconfigure("beta", replacementConfig, error));
     check(manager.isEnabled("beta"));
-    check(manager.submit(makeFrame(3)) == 2);
+    check(manager.submit(makeFrame(3)) == 3);
     check(waitFor([&]
     {
-        return betaResults.load() == 3 && gammaResults.load() == 3;
+        return alphaResults.load() == 3 && betaResults.load() == 4 &&
+               gammaResults.load() == 4;
     }));
     check(betaEpoch.load() == 2);
+    check(alphaEpoch.load() == 3);
 
     check(manager.remove("gamma", error));
-    check(manager.submit(makeFrame(4)) == 1);
-    check(waitFor([&] { return betaResults.load() == 4; }));
-    check(gammaResults.load() == 3);
+    check(manager.submit(makeFrame(4)) == 2);
+    check(waitFor([&]
+    {
+        return alphaResults.load() == 4 && betaResults.load() == 5;
+    }));
+    check(gammaResults.load() == 4);
 
     check(manager.remove("alpha", error));
     check(manager.remove("beta", error));
