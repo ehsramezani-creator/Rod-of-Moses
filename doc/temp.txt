@@ -1049,3 +1049,30 @@ Keep the first code change deliberately small and independently testable. Do not
 ### Approval boundary
 
 No files/directories other than this planning document were changed in this design step. The interfaces above are illustrative signatures, not committed source code. The proposed defaults and Slice 1A are ready for review; do not begin implementation until the user explicitly approves the contract and first slice.
+
+
+## Architecture correction — Main Application GUI and Adaptor are one integrated window (2026-11-12)
+
+A previously agreed user requirement from 2026-11-11 must remain explicit in all Algorithm Management design and implementation work. The earlier design refinement did not carry this UI decision forward clearly enough.
+
+### Confirmed UI architecture
+
+1. **Main Application GUI is one integrated window** combining the former input-source selection window and the Adaptor window. These are not two separate user-facing windows in the intended final architecture.
+2. The integrated Main Application GUI owns source selection/connection and the Adaptor-facing frame/source information and controls.
+3. Main Application GUI contains no algorithm-specific controls, settings, tabs or result panels.
+4. Main Application GUI has only one entry-point button for opening the separate **Algorithm Management UI**.
+5. **Algorithm Management UI is a separate window**, with one tab per registered algorithm.
+6. Each algorithm tab owns that algorithm's Enable/Disable control, settings UI, status/metrics and result presentation. The algorithm module supplies its own settings interface.
+7. Multiple algorithms may process the shared frame stream concurrently. Enabling/disabling one algorithm must not interrupt other algorithms.
+
+### Impact on the implementation plan
+
+- Do not describe the final Main Application GUI as merely a source-selection window that launches a separate Adaptor window.
+- The final UI composition must embed/integrate Adaptor functionality into the single Main Application GUI. The exact Qt composition (shared top-level QWidget/QMainWindow, embedded Adaptor panel/widget, and ownership/controller boundaries) must be verified against the current UI source before implementation.
+- Algorithm Management remains a separate top-level window launched by the single generic button.
+- Decoupling Template Matching from `main.cpp` must preserve the integrated source-selection + Adaptor experience; it must not accidentally split the UI back into separate windows.
+- Add a dedicated UI integration step to the implementation sequence: first define/verify the integrated Main Application + Adaptor window boundary, then connect the generic Algorithm Management entry point. Do not move algorithm-specific UI into the Main Application GUI.
+
+### Status
+
+This is a clarification/restatement of an already agreed user requirement, not a newly proposed alternative. No UI source files were changed as part of recording this correction.
