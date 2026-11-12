@@ -5,6 +5,7 @@
 #include <QWidget>
 
 class QLabel;
+class QPushButton;
 
 namespace adaptor
 {
@@ -17,6 +18,7 @@ public:
     // Embeddable Adaptor panel displaying metadata prepared by InputFrameAdapter.
     void setInputFrameInfo(const InputFrameInfo& info);
     void clearInputFrameInfo();
+    QPushButton* resetButton() const noexcept;
 
 private:
     void updateInputInformationLabels();
@@ -36,6 +38,7 @@ private:
     QLabel* frameNumberValueLabel_ = nullptr;
     QLabel* timestampValueLabel_ = nullptr;
     QLabel* implementationStatusLabel_ = nullptr;
+    QPushButton* resetButton_ = nullptr;
 
     InputFrameInfo inputFrameInfo_;
 };
