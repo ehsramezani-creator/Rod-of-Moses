@@ -1134,3 +1134,15 @@ The test currently uses a bare `std::abort()` in its `check()` helper, so the di
 Diagnostic-only test change committed:
 - `AlgorithmManagerTests.cpp` now uses C++20 `std::source_location` and writes the exact failed assertion file/line to stderr immediately before abort.
 - Next action: rebuild Debug and run only `AlgorithmManagerUnitTests` to capture the failing assertion line. Do not run the full suite or modify production lifecycle logic until that evidence is available.
+
+
+## Slice 1C — AlgorithmManager test synchronization correction (2026-11-12)
+
+The failing assertion was identified at AlgorithmManagerTests.cpp:206. The test submitted frame 3 while both beta and gamma were enabled, but waited only for beta to finish before removing gamma. Since gamma was also entitled to process frame 3, the assertion that its result count must remain 2 was timing-dependent and incorrect.
+
+Correction committed on develop:
+- After submitting frame 3, wait until both betaResults == 3 and gammaResults == 3.
+- After removing gamma and submitting frame 4, assert that gammaResults remains 3.
+- This makes the test deterministic and verifies the intended behavior: gamma receives work while enabled, and receives no new work after removal. No production lifecycle code was changed.
+
+Windows Debug rebuild and the focused AlgorithmManagerUnitTests run are still required. Do not treat the correction as validated until the user reports the results.
