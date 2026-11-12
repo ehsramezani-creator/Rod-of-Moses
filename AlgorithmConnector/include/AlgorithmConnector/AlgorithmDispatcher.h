@@ -177,7 +177,7 @@ public:
             ids.reserve(workers_.size());
             for (const auto& [id, worker] : workers_) ids.push_back(id);
         }
-        for (const auto& id : ids) stopWorker(id);
+        for (const auto& id : ids) stopWorker(id, false);
         {
             std::lock_guard lock(mutex_);
             started_ = false;
@@ -258,7 +258,7 @@ private:
         return true;
     }
 
-    bool stopWorker(const std::string& id) noexcept
+    bool stopWorker(const std::string& id, bool discardPending = true) noexcept
     {
         AlgorithmWorker* worker = nullptr;
         {
@@ -270,8 +270,9 @@ private:
                 return false;
             worker->acceptingSubmissions = false;
             worker->queue.close();
-            worker->metrics.recordStaleDiscarded(
-                static_cast<std::uint64_t>(worker->queue.clear()));
+            if (discardPending)
+                worker->metrics.recordStaleDiscarded(
+                    static_cast<std::uint64_t>(worker->queue.clear()));
         }
 
         if (worker->thread.joinable()) worker->thread.join();
