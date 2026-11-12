@@ -728,3 +728,209 @@ These are recommendations, not silently approved implementation changes:
 ### Session maintenance rule
 
 Keep this file as the live development handoff for this architecture phase. Whenever a substantive project answer or work step adds a verified finding, decision, implementation change, validation result, or newly identified blocker, append/update the relevant progress section in this file on `develop` before reporting that progress as recorded. Never claim that this file was updated unless the GitHub write succeeds. Preserve prior history; do not replace earlier validated decisions or erase pending items without recording their resolution.
+
+
+## Algorithm Management — contract design refinement (2026-11-12)
+
+### Source-level verification for this refinement
+
+The following exact files were fetched from the current `develop` branch before writing this section:
+
+- `AlgorithmConnector/include/AlgorithmConnector/IAlgorithmConnector.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmExecution.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmInput.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmResult.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmDescriptor.h`
+- `AlgorithmConnector/include/AlgorithmConnector/IAlgorithmOutput.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorker.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorkerLifecycle.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorkerSubmission.h`
+- `Adaptor/include/Adaptor/NormalizedFrame.h`
+- `InputSource/CMakeLists.txt`
+- `InputSource/TemplateMatching/CMakeLists.txt`
+
+Confirmed current contracts:
+- `IAlgorithmConnector::process(const AlgorithmInput&)` already returns `AlgorithmExecution`.
+- `AlgorithmExecution` owns an `AlgorithmResult` plus optional `shared_ptr<const IAlgorithmOutput>`.
+- `IAlgorithmOutput` already exposes `typeId()` and `schemaVersion()`.
+- The Worker centrally stamps algorithm ID, input sequence, source generation and capture timestamp after processing.
+- The Dispatcher currently rejects connector add/remove while started, and its single ResultHandler is copied to every worker.
+- The Worker invokes the result handler synchronously while holding the shared source-processing gate. The handler therefore must be short/non-blocking and must never synchronously initiate a source transition or worker/dispatcher stop/join.
+- `NormalizedFrame` has image, pixel format, color space, capture/normalization timestamps, source identity/descriptor and sequence. It does not itself contain the dispatcher generation; that value currently travels in `AlgorithmInput`.
+- `AlgorithmDescriptor` currently declares accepted pixel formats and color spaces, but not richer preparation requirements.
+- The existing CMake target `AlgorithmConnector` is rooted at `../AlgorithmConnector`; the concrete `TemplateMatching` target is currently rooted at `InputSource/TemplateMatching` and links to `AlgorithmConnector` and OpenCV.
+- `InputSource/CMakeLists.txt` directly adds and links `TemplateMatching` to `InputSourceApp`. This confirms the current GUI/build coupling to the concrete algorithm.
+
+### Refined contract A — module registration
+
+Recommended separation:
+
+- `AlgorithmModuleDescriptor`: stable module ID, display name, module version, required AlgorithmManagement contract/API version, and declared preparation/resource requirements. Keep this separate from the current `AlgorithmDescriptor`, which describes the runtime connector's input capabilities.
+- `IAlgorithmModule`: immutable descriptor access; factory/creation method for a runtime connector; creation of its settings-page widget/controller; optional validation/configuration serialization hooks if needed.
+- `AlgorithmRegistry`: owns module factories/descriptors, not running workers. Registration is deterministic at application startup, rejects duplicate IDs and incompatible API versions, and provides read-only enumeration/lookup.
+- `AlgorithmManager`: owns active module instances, connectors, worker state, per-algorithm configuration, result routing, and lifecycle. It is the only layer that coordinates registry + execution infrastructure + shared preparation service.
+
+Do not let the registry own active connector threads. This keeps discovery independent of whether an algorithm is enabled and makes duplicate/version checks testable without starting workers.
+
+### Refined contract B — algorithm settings UI
+
+Each algorithm module provides its own settings UI/controller. The manager supplies a host tab and common presentation shell:
+
+- Common shell: Enable/Disable, lifecycle state, error state, queue/processing metrics, and algorithm output view.
+- Module-owned content: Template image selection and threshold/method for Template Matching; OCR language/model options for OCR; motion thresholds/regions for motion detection.
+- Settings validation and persistence remain owned by the algorithm module. The manager may request a validated immutable configuration snapshot but must not interpret algorithm-specific fields.
+- Settings changes while enabled must use a module-specific safe reconfiguration contract. Until that contract exists, apply settings only by preparing a replacement connector/configuration and swapping that one algorithm's execution lane; do not stop the entire dispatcher or alter the source-session generation merely to change one algorithm's settings.
+- Qt widgets are created/updated on the GUI thread. Worker result callbacks publish immutable result envelopes and queue GUI updates; they never touch widgets directly.
+
+### Refined contract C — preparation requirements and prepared frames
+
+The current `AlgorithmDescriptor` pixel-format list is too limited to express transformations such as grayscale, resize or ROI. Add a separate preparation request contract rather than overloading connector metadata.
+
+Candidate value types (names provisional):
+
+```cpp
+struct FramePreparationRequest
+{
+    PixelFormat outputFormat;
+    ColorSpace outputColorSpace;
+    std::optional<cv::Size> targetSize;
+    ResizePolicy resizePolicy;
+    std::optional<cv::Rect> roi;
+    // Include interpolation and aspect-ratio behavior only when required.
+};
+
+struct PreparedFrame
+{
+    std::shared_ptr<const cv::Mat> image;
+    PixelFormat pixelFormat;
+    ColorSpace colorSpace;
+    cv::Size sourceSize;
+    cv::Rect sourceRegion;
+    // Preserve frame sequence, capturedAt, normalizedAt,
+    // source identity and source-session generation.
+};
+```
+
+The final public contract must also define:
+- Whether target size is exact stretch, fit/letterbox, or aspect-ratio-preserving scale; never leave this implicit.
+- Whether ROI is expressed in normalized-base-frame coordinates and how coordinates map back to that base frame.
+- Whether a prepared ROI image is a view or an owned buffer. Consumers must see immutable data; a writable `cv::Mat` alias must not escape the service.
+- How equivalent requests are normalized into a cache key (format/color space, ROI, target dimensions, resize policy/interpolation).
+- The cache lifetime: initially one input frame/fan-out batch only. Reuse a prepared representation among algorithms requesting the same transformation, then release the cache when that frame's dispatch batch has completed.
+- How allocation/transform failures are reported per request without invalidating the original normalized frame or stopping unrelated algorithms.
+- How frame identity is carried: sequence + capture timestamp + source-session generation + source descriptor/identity. Generation must be passed from the dispatcher/source-session boundary because it is not a member of `NormalizedFrame` today.
+
+Recommended first implementation scope: BGR8 and GRAY8 conversion, optional ROI, and optional resize with one explicitly selected policy. Add other pixel formats only when an actual algorithm requires them. Do not build a general image-processing graph prematurely.
+
+### Refined contract D — fan-out and per-algorithm execution lifecycle
+
+Current fan-out already submits one normalized frame to all registered workers. Keep that behavior. The missing capability is independent worker lifecycle, not fan-out itself.
+
+Recommended manager-level operations (API names illustrative):
+- `registerModule(moduleId)`: validate module descriptor and create its dormant runtime instance.
+- `enableAlgorithm(moduleId)`: initialize/start only that algorithm's worker and mark it enabled after successful startup.
+- `disableAlgorithm(moduleId)`: stop/join only that worker, clear or account for its pending queue according to a documented policy, and preserve all other workers.
+- `reconfigureAlgorithm(moduleId, newConfig)`: validate and prepare replacement state first; replace only the target worker with a rollback path if initialization fails.
+- `algorithmStatus(moduleId)` and `algorithmMetrics(moduleId)`: expose per-algorithm state/metrics.
+- `submitFrame(frame, generation)`: prepare required representations and fan out only to enabled algorithms.
+
+The dispatcher should gain the minimum worker-level primitives needed by the manager. It should not become responsible for module metadata, Qt tabs or algorithm-specific settings.
+
+Lifecycle invariants:
+1. One algorithm's start/stop/reconfigure/fault must not stop or reset another algorithm's worker.
+2. A disabled algorithm receives no new frames.
+3. Every worker retains its own bounded queue, overflow policy, target-FPS schedule and metrics.
+4. Global source-session transitions still invalidate old-generation work across all workers.
+5. A configuration replacement is not a source transition; it must not increment the global source generation or interrupt the capture/Adaptor pipeline.
+6. If a worker is removed, it must be stopped and joined before its connector/module state is destroyed.
+7. Resource limits must prevent unbounded worker creation; the manager should reject or defer enable requests when the configured concurrency budget is exhausted.
+8. Queue shutdown semantics must explicitly choose drain-versus-discard for disable/reconfigure. For real-time image algorithms, the recommended default is discard pending frames on disable/reconfigure, while allowing the currently executing frame to finish and then joining the worker. Record discarded counts in metrics.
+
+Important implementation caution: current `AlgorithmWorkerLifecycle::stop()` is designed for the entire worker map and joins every worker. Do not call it to implement per-algorithm disable. Extract a safe single-worker lifecycle operation, with registry lock released before join, and test callback/query concurrency. The current worker holds the shared generation gate through processing and result callback; the callback must only enqueue a short publication event. A callback must never call stop/disable/source-transition synchronously, or it can self-join/deadlock.
+
+### Refined contract E — result routing
+
+The existing `AlgorithmExecution` output payload is a suitable foundation. Avoid adding a second generic result payload mechanism.
+
+Recommended route:
+- The worker already stamps common correlation metadata.
+- The manager registers a result sink/presenter per stable algorithm ID, rather than one UI callback that contains a large algorithm-specific switch.
+- The worker publication step copies the small common metadata and retains the immutable shared output payload, then queues delivery to the manager/GUI thread.
+- The GUI-side receiver verifies that the module still exists, is enabled, and the result generation is still current before presenting it.
+- A result for an algorithm that has since been disabled/reconfigured is discarded using an algorithm-instance/configuration epoch in addition to source generation. This prevents an old in-flight result from the previous configuration being shown after a replacement.
+- Result payload type ID and schema version are validated by the matching module presenter. Unknown payload versions are reported as incompatible output, not blindly cast.
+- Observer exceptions remain isolated from worker execution.
+
+Open detail: whether the configuration epoch belongs in a manager-owned result envelope or in a generic execution context. Prefer a manager-owned envelope initially so the generic AlgorithmConnector contract is not expanded for management-only state.
+
+### Proposed source layout and target dependency direction
+
+The repository root has `AlgorithmConnector/` outside `InputSource/`; preserve that location.
+
+Proposed dependency direction:
+
+```text
+InputSourceApp
+  ├── AlgorithmManagement
+  │     ├── AlgorithmConnector
+  │     ├── Adaptor / FrameCore contracts
+  │     └── Qt Widgets
+  ├── Algorithms/<AlgorithmName>
+  │     ├── AlgorithmConnector
+  │     ├── AlgorithmManagement public module API
+  │     └── algorithm-specific dependencies
+  └── Adaptor + capture modules
+
+AlgorithmManagement must not link to concrete Algorithms/<AlgorithmName> targets.
+Each algorithm module may depend on the stable AlgorithmManagement module API and AlgorithmConnector contracts.
+The application composition/registration layer links the selected algorithm modules to the manager.
+```
+
+Suggested first-pass files (subject to splitting to keep each file focused and small):
+
+```text
+InputSource/AlgorithmManagement/
+  CMakeLists.txt
+  include/AlgorithmManagement/
+    AlgorithmModuleDescriptor.h
+    IAlgorithmModule.h
+    IAlgorithmSettingsPage.h
+    AlgorithmRegistry.h
+    AlgorithmManager.h
+    AlgorithmResultEnvelope.h
+    FramePreparation/
+      FramePreparationRequest.h
+      PreparedFrame.h
+      IFramePreparationService.h
+  src/
+    registry/AlgorithmRegistry.cpp
+    execution/AlgorithmManager.cpp
+    execution/AlgorithmResultRouter.cpp
+    frame_preparation/FramePreparationService.cpp
+    ui/AlgorithmManagementWindow.cpp
+    ui/AlgorithmTabHost.cpp
+  tests/
+    AlgorithmRegistryTests.cpp
+    AlgorithmManagerLifecycleTests.cpp
+    FramePreparationServiceTests.cpp
+    AlgorithmResultRoutingTests.cpp
+```
+
+This is a contract/file proposal only. No directories or files were created in this refinement.
+
+### Explicitly unresolved decisions
+
+The following still require review before implementation:
+1. Final exact module factory/settings-page interface and whether the module object itself is long-lived or creates a separate runtime instance per enable cycle.
+2. Whether settings are persisted by each module or through a common storage service with module-owned serialization.
+3. Exact resize policy and coordinate mapping representation for PreparedFrame.
+4. Whether ROI requests are expressed as one rectangle or a list of regions.
+5. Exact queue discard/drain behavior and metrics when disabling/reconfiguring a worker.
+6. Initial maximum active algorithm count and resource-budget policy.
+7. Whether dynamic registration after application startup is required; initial recommendation remains static registration.
+8. The exact implementation boundary for the single-worker lifecycle API and synchronization around concurrent enable/disable requests.
+
+### Status
+
+This refinement was based on current `develop` source files and the existing CMake target structure. It makes the proposed contracts more precise but does not constitute approval to implement them. No source, test, CMake, or directory changes were made. No build or test was run. The next design task is to resolve the eight open decisions above and then present the first implementation slice with exact API signatures and test cases for approval.
