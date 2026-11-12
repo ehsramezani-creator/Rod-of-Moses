@@ -1559,3 +1559,43 @@ Latest source/test commits after the previous progress entry:
 - `911403e`: InputFrameAdapter verifies display frame number remains independent from processing sequence.
 
 The implementation is still **awaiting Debug/Release build, full CTest, and manual UI validation**. Do not mark this work complete until those pass.
+
+
+## Main Application UI refinement and Release launch-path finding — 2026-11-12
+
+### Release execution issue diagnosed
+
+- The executable in `InputSource/build-validation-baseline/Release` is named `InputSourceApp.exe`, but that validation build directory does not contain the Qt deployment files needed for standalone launch (`qt.conf` and `platforms/qwindows.dll` were both absent).
+- The correct runnable Release package is `InputSource/build-package/Release/InputSourceApp.exe`.
+- The package contains `platforms/qwindows.dll`; launching the un-deployed validation executable caused Qt to report that the Windows platform plugin could not be found.
+- For future manual UI validation, launch the packaged executable from its own directory, not the executable under `build-validation-baseline`:
+  ```powershell
+  $exe = ".\InputSource\build-package\Release\InputSourceApp.exe"
+  Start-Process -FilePath (Resolve-Path $exe) -WorkingDirectory (Resolve-Path (Split-Path $exe))
+  ```
+- This is an environment/deployment-path distinction, not evidence of a source-code or Qt installation failure. The user identified the packaged path and the required plugin; successful GUI startup is still to be confirmed during the next manual check.
+
+### User-requested UI refinements
+
+The user requested:
+1. Record the Release launch-path issue and its resolution in this session log to prevent recurrence.
+2. Align the Live Preview checkbox horizontally with the Confirm/Stop action buttons.
+3. Move OFFLINE and ONLINE STREAM indicators into the preview image area.
+4. Change OFFLINE text and icon to red.
+5. Rename Confirm to Active Adaptor for clearer meaning.
+
+### Implementation update on develop
+
+- Moved the Live Preview checkbox into the same bottom action row as Active Adaptor and Stop.
+- Moved both stream-status widgets into the preview QLabel area as a top-right overlay.
+- Changed OFFLINE text and icon to red; ONLINE STREAM remains green.
+- Renamed Confirm to Active Adaptor and added a tooltip describing activation/submission behavior.
+- The activation callback and underlying source-session behavior are unchanged.
+- Source change: `InputSource/src/main.cpp`.
+- Commit: 8be2c720fd7c63582fdedba63810be1bcf0615e1
+
+### Validation status
+
+- These UI refinements have been committed but have not yet been built or manually checked.
+- Rebuild Debug and Release and run the full CTest suite before manual UI validation.
+- Then verify the packaged Release executable launches, and inspect the new control alignment, preview overlays, OFFLINE red styling and Active Adaptor behavior.
