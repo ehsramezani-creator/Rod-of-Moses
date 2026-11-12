@@ -1621,3 +1621,14 @@ Next action:
 - Make a diagnostic-only improvement to the test harness: report the current test name and failed assertion/source line to stderr before aborting (or use a small exception-based test failure path), without changing production implementation.
 - Rebuild and rerun only `FramePreparationUnitTests` in Debug. Use the newly reported test/assertion to diagnose the actual behavior before changing production code.
 - Keep the work limited to Slice 1B; do not run Release until focused and full Debug tests pass.
+
+
+## FramePreparation test diagnostic instrumentation committed — 2026-11-12
+
+After confirming that the test harness used silent `std::abort()` assertions, updated only `InputSource/AlgorithmManagement/tests/FramePreparationTests.cpp` to improve failure observability:
+- `check()` now prints the failed assertion source file and line to stderr and flushes before aborting.
+- Each of the six test functions prints a flushed `[ RUN ]` marker and prints `[ PASS ]` only after completion.
+- No production source, public API, CMake configuration, test expectations, or algorithm behavior was changed.
+
+Commit: `1be65e7318b21e5e4361309ba74a19a6cc33d5e7`.
+Next: user must fast-forward local `develop`, rebuild Debug, and run only `FramePreparationUnitTests`; capture the first `[ RUN ]` without a matching `[ PASS ]` and any `[FAIL]` source line. Do not run Release yet.
