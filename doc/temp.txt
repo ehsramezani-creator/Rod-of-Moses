@@ -1428,3 +1428,61 @@ Tests/build:
 - Architecture decisions: approved by the user.
 - Exact API/file/test plan above: proposed, awaiting review.
 - Implementation: not authorized yet. Do not modify source, tests or CMake until the user approves this concrete plan or requests specific adjustments.
+
+
+## Slice 1B implementation progress — initial service and immutable frame boundary (2026-11-12)
+
+The user explicitly approved implementation of Slice 1B. Work is being performed directly on `develop`; the approved scope remains limited to the Frame Preparation foundation. No Template Matching migration, `AlgorithmInput` contract change, Main GUI change, or Adaptor behavior change is included.
+
+### Implementation commits
+
+1. `3e4778e61fa0668682787535249d2d3fcab18520` — `Implement AlgorithmManagement frame preparation foundation`
+   - Added public contracts for `BaseFrame`, its factory, preparation request/result types, `PreparedFrame`, coordinate mapping, batch/service interfaces and concrete service.
+   - Added initial implementation for immutable BaseFrame copying, ROI/color/resize/padding transforms, coordinate mapping and frame-batch cache.
+   - Added `FramePreparationTests.cpp` and CMake registration.
+   - Added the explicit `FrameCore` dependency to `AlgorithmManagement`.
+
+2. `4f60ba7cca6d09b39c354ebe97f6c3432ebd9ad6` — `Harden frame preparation ownership and cache identity`
+   - Added missing standard-library includes.
+   - Made the batch cache key explicitly include source generation and sequence as well as normalized request properties.
+   - Kept the cache batch-local and used per-key shared futures so concurrent identical requests share one in-flight/result object while different keys can execute independently.
+
+### Files added
+
+- `InputSource/AlgorithmManagement/include/AlgorithmManagement/FramePreparationTypes.h`
+- `.../BaseFrame.h`
+- `.../BaseFrameFactory.h`
+- `.../CoordinateMapping.h`
+- `.../PreparedFrame.h`
+- `.../IFramePreparationBatch.h`
+- `.../IFramePreparationService.h`
+- `.../FramePreparationService.h`
+- `InputSource/AlgorithmManagement/src/BaseFrameFactory.cpp`
+- `.../CoordinateMapping.cpp`
+- `.../FramePreparationService.cpp`
+- `InputSource/AlgorithmManagement/tests/FramePreparationTests.cpp`
+
+Updated `InputSource/AlgorithmManagement/CMakeLists.txt` to compile the new sources, link `FrameCore`, and register `FramePreparationUnitTests`.
+
+### Implemented behavior
+
+- `BaseFrameFactory` copies BGR8 rows into tightly packed immutable shared byte storage; public API exposes only const byte access and metadata.
+- BaseFrame preserves source generation, sequence, capture/standardization timestamps, source name and `SourceDescriptor`.
+- Requests support BGR8/GRAY8, optional strict half-open ROI, optional target size, Stretch/FitWithPadding and explicit Nearest/Linear/Cubic/Area/Lanczos4 interpolation.
+- FitWithPadding uses zero-filled output, centered padding and puts odd remainder on right/bottom.
+- Coordinate mapping uses actual rounded content dimensions/scales and explicit padding; point mapping rejects padding coordinates and rectangle mapping reports content containment.
+- PreparedFrame uses immutable shared byte storage and retains the originating BaseFrame.
+- A batch-local cache canonicalizes omitted ROI to full-frame ROI and shares identical results. Per-request validation/processing failures are returned as structured results.
+
+### Current verification status and known limitation
+
+- Both implementation commits were created on `develop`; no local Windows compiler/build execution has been performed by the assistant environment.
+- Debug/Release compilation and CTest are therefore **pending user-side validation**. Do not report Slice 1B as complete or validated yet.
+- The new tests currently cover independent BaseFrame ownership/metadata, grayscale conversion and ROI, Stretch mapping, FitWithPadding/zero padding, cache reuse and isolation, and concurrent identical requests.
+- Follow-up review should check compiler diagnostics, expand rectangle/validation coverage if needed, and fix any build/test issues before proceeding.
+- Existing capture/Adaptor/dispatcher and registry tests remain regression requirements. The expected test inventory is the previous 21 tests plus `FramePreparationUnitTests` (22 total) after successful CMake reconfiguration.
+- No change was made to `AlgorithmInput`, Template Matching, Main GUI, source-session ownership, or Adaptor normalization flow.
+
+### Next action
+
+Fetch/sync the latest `develop` state locally, reconfigure `InputSource/build-validation-baseline`, build Debug and Release, and run full CTest in both configurations. Record the exact commands and output before making any claim of validation.
