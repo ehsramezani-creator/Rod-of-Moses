@@ -151,11 +151,21 @@ std::uint64_t RecordedFrameSource::currentFrameNumber() const
         return 0;
 
     const double nextFrame = capture_.get(cv::CAP_PROP_POS_FRAMES);
-    if (!std::isfinite(nextFrame) || nextFrame <= 0.0)
-        return 0;
+    if (std::isfinite(nextFrame) && nextFrame > 0.0)
+    {
+        // OpenCV reports the index of the next frame to decode after read().
+        return static_cast<std::uint64_t>(std::llround(nextFrame)) - 1;
+    }
 
-    // OpenCV reports the index of the next frame to decode after read().
-    return static_cast<std::uint64_t>(std::llround(nextFrame)) - 1;
+    // Some backends do not expose CAP_PROP_POS_FRAMES reliably; estimate from
+    // the current media timestamp and nominal frame rate as a fallback.
+    const double frameRate = fps();
+    const double position = positionMilliseconds();
+    if (!std::isfinite(frameRate) || frameRate <= 0.0 ||
+        !std::isfinite(position) || position <= 0.0)
+        return 0;
+    const double estimate = std::max(1.0, std::round(position * frameRate / 1000.0));
+    return static_cast<std::uint64_t>(estimate) - 1;
 }
 
 bool RecordedFrameSource::seekMilliseconds(double milliseconds)
