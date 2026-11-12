@@ -209,7 +209,8 @@ public:
         for (auto& [id, worker] : workers_)
         {
             (void)id;
-            if (worker->thread.joinable())
+            const bool hadWorkerThread = worker->thread.joinable();
+            if (hadWorkerThread)
             {
                 // Destruction or global stop from a worker callback is not a
                 // supported lifetime pattern. Avoid self-join termination;
@@ -222,8 +223,9 @@ public:
             AlgorithmInput discarded;
             while (worker->queue.tryPop(discarded))
                 discarded = AlgorithmInput{};
-            worker->connector->shutdown();
-            if (!worker->faulted.load(std::memory_order_relaxed))
+            if (hadWorkerThread)
+                worker->connector->shutdown();
+            if (!worker->faulted.load(std::memory_order_relaxed) && hadWorkerThread)
                 worker->setStatus(AlgorithmState::Stopped, "Stopped");
         }
 
