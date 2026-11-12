@@ -1023,3 +1023,14 @@ The preceding Dispatcher focused test passed in the user's Windows environment: 
 This increment only transports the epoch through input and result metadata. It does **not** yet reject stale results; that acceptance check belongs in the forthcoming AlgorithmManager runtime record and callback filter. It does not yet implement connector replacement/reconfiguration or configuration validation. Source-session generation remains unchanged and separately owned by `SourceSessionGate`.
 
 Next validation: fast-forward local `develop`, run the Debug build, then run the focused `AlgorithmDispatcherUnitTests`. Only after the result is reviewed should the next AlgorithmManager increment begin.
+
+## Slice 1C — Build compatibility fix for Configuration Epoch (2026-11-12)
+
+The first Windows Debug build after epoch propagation exposed source-compatibility errors in `AlgorithmWorkerSubmissionTests.cpp`: existing direct calls to `submitFrameToWorker` still pass the original four arguments, while the helper had been changed to require a fifth configuration-epoch argument.
+
+Correction committed on `develop`:
+- `4cd1fa9` — give the new `configurationEpoch` parameter a default value of `1`, preserving the existing four-argument helper call contract.
+- Dispatcher submissions continue to pass each worker's explicit current epoch, so this compatibility default does not override the per-worker epoch path.
+- No test result from the failed build is considered valid for the new epoch implementation. The subsequent CTest invocation ran an already-existing executable after the build had failed; it is not evidence that the new source compiled or that the new epoch test passed.
+
+Next: fast-forward local `develop`, rerun the Debug build, and only if it succeeds run the focused `AlgorithmDispatcherUnitTests` and `AlgorithmWorkerSubmissionUnitTests`.
