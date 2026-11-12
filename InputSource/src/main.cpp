@@ -31,6 +31,7 @@
 #include <QPen>
 #include <QRect>
 #include <QPoint>
+#include <QScrollArea>
 
 #include "WebcamFrameSource.h"
 #include "RecordedFrameSource.h"
@@ -248,7 +249,16 @@ public:
         previewLabel_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         previewLabel_->setStyleSheet(
             "QLabel { background-color: #202020; color: white; border: 1px solid #606060; }");
-        mainLayout->addWidget(previewLabel_, 1);
+        adaptorWindow_ = new adaptor::AdaptorWindow(this);
+        auto* adaptorScrollArea = new QScrollArea(this);
+        adaptorScrollArea->setWidgetResizable(true);
+        adaptorScrollArea->setMinimumWidth(340);
+        adaptorScrollArea->setWidget(adaptorWindow_);
+
+        auto* contentLayout = new QHBoxLayout();
+        contentLayout->addWidget(previewLabel_, 3);
+        contentLayout->addWidget(adaptorScrollArea, 2);
+        mainLayout->addLayout(contentLayout, 1);
 
         statusLabel_ = new QLabel("Ready");
         mainLayout->addWidget(statusLabel_);
@@ -266,8 +276,6 @@ public:
         stopButton_->setEnabled(false);
         buttonLayout->addWidget(confirmButton_);
         buttonLayout->addWidget(stopButton_);
-        adaptorButton_ = new QPushButton("Open Adaptor");
-        buttonLayout->addWidget(adaptorButton_);
         buttonLayout->addStretch();
         mainLayout->addLayout(buttonLayout);
 
@@ -307,22 +315,6 @@ public:
                 this, [this]() { selectTemplate(); });
         connect(confirmButton_, &QPushButton::clicked,
                 this, [this]() { confirmSelection(); });
-        connect(adaptorButton_, &QPushButton::clicked, this, [this]()
-        {
-            if (!adaptorWindow_)
-            {
-                adaptorWindow_ = new adaptor::AdaptorWindow(this);
-                adaptorWindow_->installEventFilter(this);
-            }
-            sourceGroupBox_->setEnabled(false);
-            if (adaptorProcessor_.hasInputFrame())
-                adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
-            else
-                adaptorWindow_->clearInputFrameInfo();
-            adaptorWindow_->show();
-            adaptorWindow_->raise();
-            adaptorWindow_->activateWindow();
-        });
         connect(browseVideoButton_, &QPushButton::clicked,
                 this, [this]() { browseRecorded(); });
         connect(stopButton_, &QPushButton::clicked, this, [this]()
@@ -419,9 +411,6 @@ public:
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
-        if (watched == adaptorWindow_ && event->type() == QEvent::Hide)
-            sourceGroupBox_->setEnabled(true);
-
         if (event->type() == QEvent::FocusIn &&
             (watched == startTimeSpinBox_ || watched == endTimeSpinBox_) &&
             recordedSource_ && recordedSource_->isOpened())
@@ -457,7 +446,6 @@ private:
     QPushButton* refreshCamerasButton_ = nullptr;
     QPushButton* confirmButton_ = nullptr;
     QPushButton* stopButton_ = nullptr;
-    QPushButton* adaptorButton_ = nullptr;
     adaptor::AdaptorWindow* adaptorWindow_ = nullptr;
     adaptor::AdaptorProcessor adaptorProcessor_;
     algorithm_connector::AlgorithmDispatcher algorithmDispatcher_;
@@ -503,10 +491,25 @@ private:
         return static_cast<bool>(webcamSource_) || static_cast<bool>(recordedSource_) || directSourceActive();
     }
 
+    void setSourceSelectionEnabled(bool enabled)
+    {
+        directOption_->setEnabled(enabled);
+        recordedOption_->setEnabled(enabled);
+        webcamOption_->setEnabled(enabled);
+        directWindowCombo_->setEnabled(enabled && directOption_->isChecked());
+        refreshWindowsButton_->setEnabled(enabled && directOption_->isChecked());
+        cameraCombo_->setEnabled(enabled && webcamOption_->isChecked() && !cameras_.empty());
+        refreshCamerasButton_->setEnabled(enabled && webcamOption_->isChecked());
+        browseVideoButton_->setEnabled(enabled && recordedOption_->isChecked()
+            && !recordedSource_ && !webcamSource_ && !directSourceActive());
+        confirmButton_->setEnabled(enabled);
+    }
+
     void beginSourceSession()
     {
         algorithmDispatcher_.beginSourceSession();
         sourceSessionActive_ = true;
+        setSourceSelectionEnabled(false);
         if (templateMatchingConnector_)
             algorithmResultLabel_->setText("Template Matching: waiting for current source");
     }
@@ -517,6 +520,7 @@ private:
         {
             algorithmDispatcher_.endSourceSession();
             sourceSessionActive_ = false;
+            setSourceSelectionEnabled(true);
             if (templateMatchingConnector_)
                 algorithmResultLabel_->setText("Template Matching: source stopped");
         }
@@ -534,8 +538,8 @@ private:
     {
         const bool hasVideo = enabled && recordedSource_ && recordedSource_->isOpened();
         if (browseVideoButton_)
-            browseVideoButton_->setEnabled(recordedOption_ && recordedOption_->isChecked()
-                && !webcamSource_ && !directSourceActive());
+            browseVideoButton_->setEnabled(!anySourceActive() && recordedOption_
+                && recordedOption_->isChecked());
         playPauseButton_->setEnabled(hasVideo);
         timelineSlider_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
         startTimeSpinBox_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
@@ -1159,8 +1163,7 @@ private:
             standardFrame, sourceDescriptor, sourceLabel, sourceConnected);
         if (adaptorResult.succeeded())
         {
-            if (adaptorWindow_)
-                adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
+            adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
 
             adaptor::NormalizedFrame normalizedFrame;
             while (adaptorProcessor_.tryGetNext(normalizedFrame))
@@ -1199,8 +1202,7 @@ private:
     void clearAdaptorFrameInfo()
     {
         adaptorProcessor_.disconnectSource();
-        if (adaptorWindow_)
-            adaptorWindow_->clearInputFrameInfo();
+        adaptorWindow_->clearInputFrameInfo();
     }
 
     void stopCamera()
