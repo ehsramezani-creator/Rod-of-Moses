@@ -1160,15 +1160,18 @@ private:
             }
             const std::uint64_t videoFrameNumber = recordedSource_->currentFrameNumber() + 1;
             latestRecordedVideoFrameNumber_ = videoFrameNumber;
-            auto standardFrame = frameManager_.process(rawFrame, recordedSource_->name(), videoFrameNumber);
+            const std::uint64_t processingSequence = recordedConfirmed_
+                ? ++frameSequence_ : videoFrameNumber;
+            auto standardFrame = frameManager_.process(
+                rawFrame, recordedSource_->name(), processingSequence);
+            standardFrame.displayFrameNumber = videoFrameNumber;
             if (!standardFrame.isValid())
             {
                 statusLabel_->setText("Invalid recorded video frame received.");
                 return;
             }
-            const std::uint64_t streamSequence = recordedConfirmed_ ? ++frameSequence_ : 0;
             showFrame(standardFrame, recordedSource_->descriptor(), "Recorded",
-                recordedSource_->isOpened(), recordedConfirmed_, streamSequence);
+                recordedSource_->isOpened(), recordedConfirmed_);
             // Move the decoded frame into the one-frame cache; avoid an extra
             // full-resolution clone on every preview-only frame.
             latestRecordedFrame_ = std::move(standardFrame);
@@ -1327,24 +1330,14 @@ private:
         const framecore::SourceDescriptor& sourceDescriptor,
         const QString& sourceLabel,
         bool sourceConnected,
-        bool sendToAdaptor = true,
-        std::uint64_t streamSequence = 0)
+        bool sendToAdaptor = true)
     {
         const cv::Mat& image = standardFrame.image;
         if (image.empty())
             return;
 
         if (sendToAdaptor)
-        {
-            if (streamSequence != 0)
-            {
-                framecore::StandardFrame streamFrame = standardFrame;
-                streamFrame.sequence = streamSequence;
-                submitFrameToAdaptor(streamFrame, sourceDescriptor, sourceLabel, sourceConnected);
-            }
-            else
-                submitFrameToAdaptor(standardFrame, sourceDescriptor, sourceLabel, sourceConnected);
-        }
+            submitFrameToAdaptor(standardFrame, sourceDescriptor, sourceLabel, sourceConnected);
 
         renderPreviewFrame(standardFrame);
         if (sourceLabel != "Recorded")
