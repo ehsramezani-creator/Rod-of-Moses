@@ -2,7 +2,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
+#include <source_location>
 #include <functional>
 #include <memory>
 #include <string>
@@ -14,10 +16,17 @@ namespace
 using namespace std::chrono_literals;
 using namespace algorithm_management;
 
-void check(bool condition)
+void check(
+    bool condition,
+    const std::source_location& location = std::source_location::current())
 {
     if (!condition)
+    {
+        std::fprintf(stderr, "AlgorithmManager test assertion failed at %s:%u\\n",
+            location.file_name(), location.line());
+        std::fflush(stderr);
         std::abort();
+    }
 }
 
 class TestConfiguration final : public IAlgorithmConfiguration
