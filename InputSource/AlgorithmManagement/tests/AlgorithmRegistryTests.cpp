@@ -1,9 +1,11 @@
 #include "AlgorithmManagement/AlgorithmRegistry.h"
 
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace
 {
