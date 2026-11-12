@@ -927,3 +927,58 @@ E. **Result delivery approved:** results remain immutable execution data; the ev
 
 These decisions finalize the Slice 1C design direction only. They do not authorize source-code implementation by themselves. Before implementation, inspect the exact current Dispatcher/Worker interfaces and call sites, finalize concrete header signatures and lifecycle/error semantics, and present the implementation start point for explicit user authorization.
 
+
+
+## Slice 1C implementation — first Dispatcher lifecycle increment (2026-11-12)
+
+The user explicitly confirmed proceeding with Slice 1C after approving the design decisions above. This authorizes implementation within the approved scope; it does not authorize GUI, Template Matching, persistence, dynamic plugin loading, or PreparedFrame connector migration.
+
+### Current-code inspection
+
+Fetched and reviewed the current `develop` versions of:
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorker.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorkerLifecycle.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorkerSubmission.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorkerQueries.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorkerSessionTransition.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmInput.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmResult.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmExecution.h`
+- `AlgorithmConnector/include/AlgorithmConnector/IAlgorithmConnector.h`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmWorkerConfig.h`
+- `AlgorithmConnector/include/AlgorithmConnector/BoundedFrameQueue.h`
+- `AlgorithmConnector/tests/AlgorithmDispatcherTests.cpp`
+- `AlgorithmConnector/CMakeLists.txt`
+- AlgorithmManagement module/registry/configuration contracts and CMake files.
+
+Important verified facts:
+1. Dispatcher and Worker are header-based; there are no corresponding `.cpp` implementations at the assumed paths.
+2. Dispatcher previously rejected add/remove while globally started and only offered global start/stop.
+3. Every worker already owns its own bounded queue, jthread, connector, metrics and fault state.
+4. The worker holds the source-generation shared gate during synchronous connector processing; source transitions wait for in-flight work and clear queued stale frames.
+5. `AlgorithmInput` and `AlgorithmResult` currently carry source generation but not a configuration epoch.
+6. `IAlgorithmModule` currently has descriptor, settings-page factory and connector factory, but no non-GUI configuration-validation method.
+7. AlgorithmManagement is a static library target; its current CMake source list includes Registry and FramePreparation only.
+
+### Implemented increment: independent Dispatcher worker lifecycle
+
+Changes committed on `develop`:
+- `9d35928481ecb401a46750354bf4dbc1deb7dec0` — add per-worker submission-acceptance state to `AlgorithmWorker`.
+- `90b68740e1562e49b56f2effc4cded905da4ee1d` — extend `AlgorithmDispatcher` with:
+  - `startConnector(id)` and `stopConnector(id)`;
+  - add a connector while peer workers are already running;
+  - remove a stopped/joined connector while peers continue;
+  - submit only to workers currently accepting submissions;
+  - serialize lifecycle operations independently of frame submission;
+  - close and clear only the target worker queue on scoped stop, join outside the registry mutex, and leave peer workers running;
+  - preserve global `start()`/`stop()` as compatibility operations.
+- `787a317c856f66e40bb9aa57780b61eea8716f94` — add Dispatcher tests for independent start/stop, dynamic add/remove while peers run, unchanged source generation, and per-worker pending-queue discard.
+
+No numeric active-algorithm cap has been introduced. The Dispatcher worker collection remains dynamically extensible; host resource availability is the practical constraint.
+
+### Validation status and next step
+
+These changes are committed but have **not yet been built or tested** in the user's Windows environment. Do not describe them as validated.
+
+Next, the user should fast-forward local `develop`, build Debug and run the focused `AlgorithmDispatcherUnitTests`. Inspect any failure before proceeding to configuration-epoch propagation and AlgorithmManager. Do not run Release until the focused Debug result is understood. Existing full-suite Debug/Release baselines before this increment were 22/22 passed for Slice 1B.
