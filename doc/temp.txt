@@ -1552,3 +1552,14 @@ The user ran `git pull --ff-only origin develop` successfully.
 - No conflict or merge commit occurred.
 
 The Slice 1B source tree is now synchronized locally. Debug build and test validation have not yet run. The next action is to build the existing validation tree in Debug configuration; CMake may automatically regenerate it because the AlgorithmManagement CMake files changed.
+
+
+## Slice 1B Debug build result — 2026-11-12
+
+The user executed `cmake --build .\\InputSource\\build-validation-baseline --config Debug --parallel`.
+- The build completed successfully; the user's PowerShell guard did not throw and printed `DEBUG BUILD PASSED`.
+- Build output included successful generation of `FramePreparationTests.exe` under `InputSource/build-validation-baseline/Debug`.
+- CMake post-build packaging also reported the standalone Debug package and runtime DLL deployment.
+- No compiler/build failure was reported.
+
+Next validation step: run the complete Debug CTest suite with output-on-failure. Record the exact test count and outcomes; do not infer that tests passed from the successful build alone.
