@@ -1,0 +1,27 @@
+add_library(AlgorithmManagement STATIC
+    src/AlgorithmRegistry.cpp
+)
+
+target_include_directories(AlgorithmManagement
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(AlgorithmManagement
+    PUBLIC
+        AlgorithmConnector
+        Qt6::Widgets
+)
+
+target_compile_features(AlgorithmManagement PUBLIC cxx_std_20)
+
+if(BUILD_TESTING)
+    add_executable(AlgorithmRegistryTests
+        tests/AlgorithmRegistryTests.cpp
+    )
+    target_link_libraries(AlgorithmRegistryTests PRIVATE AlgorithmManagement)
+    add_test(
+        NAME AlgorithmRegistryUnitTests
+        COMMAND AlgorithmRegistryTests
+    )
+endif()
