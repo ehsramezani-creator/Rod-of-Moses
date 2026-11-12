@@ -480,6 +480,40 @@ void testSingleWorkerStopDiscardsOnlyItsPendingQueue()
     dispatcher.stop();
 }
 
+void testConfigurationEpochIsCapturedAndPropagated()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<CountingConnector>("epoch-worker");
+    std::mutex resultMutex;
+    std::vector<std::uint64_t> resultEpochs;
+    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmExecution& execution)
+    {
+        std::lock_guard lock(resultMutex);
+        resultEpochs.push_back(execution.result.configurationEpoch);
+    });
+
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.configurationEpoch("epoch-worker") == 1);
+    check(dispatcher.setConfigurationEpoch("epoch-worker", 42));
+    check(dispatcher.configurationEpoch("epoch-worker") == 42);
+    check(dispatcher.startConnector("epoch-worker"));
+    check(!dispatcher.setConfigurationEpoch("epoch-worker", 43));
+    check(dispatcher.submit(makeFrame(420)) == 1);
+    check(waitFor([&]
+    {
+        std::lock_guard lock(resultMutex);
+        return resultEpochs.size() == 1;
+    }));
+    {
+        std::lock_guard lock(resultMutex);
+        check(resultEpochs.front() == 42);
+    }
+    check(dispatcher.stopConnector("epoch-worker"));
+    check(dispatcher.setConfigurationEpoch("epoch-worker", 43));
+    check(dispatcher.configurationEpoch("epoch-worker") == 43);
+    dispatcher.stop();
+}
+
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -502,6 +536,7 @@ int main()
     testStopWaitsForInFlightWorkAndDrainsQueuedFrames();
     testIndependentWorkerLifecycleAndDynamicRegistration();
     testSingleWorkerStopDiscardsOnlyItsPendingQueue();
+    testConfigurationEpochIsCapturedAndPropagated();
     testConfigurationValidation();
     testDispatcherCanRestartAfterStop();
     return 0;
