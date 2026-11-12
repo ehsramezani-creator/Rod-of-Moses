@@ -405,6 +405,18 @@ public:
         connect(frameTimer_, &QTimer::timeout, this, [this]() { updatePreview(); });
         connect(adaptorWindow_->resetButton(), &QPushButton::clicked,
                 this, [this]() { resetAdaptorStream(); });
+        connect(livePreviewCheckBox_, &QCheckBox::toggled, this, [this](bool enabled)
+        {
+            if (!enabled)
+            {
+                previewLabel_->setPixmap(QPixmap());
+                previewLabel_->setText("Live Preview disabled.");
+            }
+            else if (recordedSource_ && latestRecordedFrame_)
+                renderPreviewFrame(*latestRecordedFrame_);
+            else
+                previewLabel_->setText("Waiting for the next input frame...");
+        });
         connect(playPauseButton_, &QPushButton::clicked,
                 this, [this]() { toggleRecordedPlayback(); });
         connect(applyRangeButton_, &QPushButton::clicked,
@@ -1298,6 +1310,16 @@ private:
             pipelineLabel_->setText("Pipeline: Adaptor rejected frame");
     }
 
+    void renderPreviewFrame(const framecore::StandardFrame& frame)
+    {
+        if (!livePreviewCheckBox_ || !livePreviewCheckBox_->isChecked() || frame.image.empty())
+            return;
+        QImage frameImage(frame.image.data, frame.image.cols, frame.image.rows,
+            static_cast<qsizetype>(frame.image.step), QImage::Format_BGR888);
+        previewLabel_->setPixmap(QPixmap::fromImage(frameImage.copy()).scaled(
+            previewLabel_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    }
+
     void showFrame(
         const framecore::StandardFrame& standardFrame,
         const framecore::SourceDescriptor& sourceDescriptor,
@@ -1322,13 +1344,7 @@ private:
                 submitFrameToAdaptor(standardFrame, sourceDescriptor, sourceLabel, sourceConnected);
         }
 
-        if (livePreviewCheckBox_ && livePreviewCheckBox_->isChecked())
-        {
-            QImage frameImage(image.data, image.cols, image.rows,
-                static_cast<qsizetype>(image.step), QImage::Format_BGR888);
-            previewLabel_->setPixmap(QPixmap::fromImage(frameImage.copy()).scaled(
-                previewLabel_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
-        }
+        renderPreviewFrame(standardFrame);
         if (sourceLabel != "Recorded")
         {
             statusLabel_->setText(QString("%1 | %2 x %3 | Frame %4")
