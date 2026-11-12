@@ -1454,3 +1454,59 @@ The earlier proposal to have Confirm submit the currently displayed preview fram
 - These are confirmed behavioral requirements, not yet authorization to modify source code.
 - Inspect the relevant current `develop` implementation and affected Adaptor/TemporalController APIs, then present a bounded plan covering Recorded preview/Confirm separation, video-position frame numbering, Reset, status indicators and Live Preview.
 - Preserve Direct/Webcam capture semantics and existing Template Matching compatibility. Do not proceed to Slice 2B.
+
+
+### Current-source review and bounded implementation plan (2026-11-12)
+
+Reviewed current `develop` source before proposing implementation:
+
+- `InputSource/src/main.cpp` (current blob: `5071ac150c24ecce9ba3f75b43be191d1550ad11`)
+- `Adaptor/include/Adaptor/AdaptorProcessor.h` (current blob: `72757ec1e4d10fe8b7f6e16400ada11851e998d1`)
+- `Adaptor/src/AdaptorProcessor.cpp` (current blob: `08c07d4d18d5beab9e07c93028fa257904ac2473`)
+- `Adaptor/include/Adaptor/TemporalController.h` and `Adaptor/src/TemporalController.cpp`
+- `Adaptor/include/Adaptor/AdaptorWindow.h` and `Adaptor/src/AdaptorWindow.cpp`
+
+Verified details:
+- Recorded loading currently calls `beginSourceSession()`, immediately decodes/displays a frame, and starts the playback timer. The Confirm action currently does not activate Recorded; it only tells the user to browse.
+- `showFrame()` unconditionally submits to Adaptor and Dispatcher, then always converts/scales the image for the preview label. There is no preview-only or Live Preview gate.
+- Recorded display numbering uses the shared `frameSequence_` increment, including preview seeks/replays; it is not tied to the video's decoded frame position.
+- `AdaptorProcessor::disconnectSource()` already clears its input adapter and resets `TemporalController`, but it does not by itself create a new Dispatcher source generation or clear that queue boundary.
+- `TemporalController::reset()` clears pending temporal/cadence/source/sequence state. This supports an Adaptor reset without introducing a second temporal reset mechanism.
+- The preview is currently a standalone `QLabel` beside the Adaptor panel; the status indicators can be implemented as a small overlay/header in a containing preview widget.
+
+Bounded implementation proposal (approval required before source edits):
+
+1. **Recorded preview state separation**
+   - Loading a video opens it, configures metadata/range, seeks to the beginning, decodes and retains the first preview frame, and remains paused.
+   - Preview playback, pause, range selection and seeking decode/display only; they do not begin a Dispatcher source session or submit anything to Adaptor.
+   - Confirm on a loaded Recorded source activates the source session, locks source selection, and submits the retained currently visible preview frame as the first stream frame (when a frame was decoded). Subsequent timer ticks submit following decoded frames.
+   - Stop returns the source to preview/offline state without requiring the video file to be unloaded.
+
+2. **Recorded frame identity**
+   - Keep video-position frame identity separate from the downstream stream sequence.
+   - Derive the displayed Recorded frame number from the decoded video position/frame index, with a documented fallback if the backend cannot provide a reliable frame index.
+   - Keep downstream stream sequence monotonic within an activation and restart it at 1 after Reset; do not alter Direct/Webcam numbering semantics.
+
+3. **Adaptor Reset**
+   - Add a Reset button to the Adaptor panel.
+   - For an active Recorded stream, preserve the current video position and cached/current frame; end/restart the Dispatcher source session to invalidate old queued/in-flight results, clear AdaptorProcessor input/temporal state, set the new downstream sequence origin to 1, and submit the current frame as the first frame of the new stream.
+   - For Direct/Webcam, reset the downstream stream boundary and Adaptor temporal/input state, then resume from the next captured frame with stream sequence 1.
+   - Do not stop/reset unrelated algorithm runtimes; use source-generation invalidation and existing dispatcher queue behavior to reject stale work.
+
+4. **Status indicators**
+   - Add mutually exclusive OFFLINE and ONLINE STREAM indicators in the upper corner of the preview area.
+   - Blink OFFLINE when no confirmed Adaptor stream is active; blink ONLINE STREAM only while a confirmed stream is active and feeding Adaptor.
+   - Use a small GUI timer for indicator animation; it must not drive capture or frame processing.
+
+5. **Live Preview**
+   - Add a checked-by-default `Live Preview` checkbox (unless the user chooses otherwise).
+   - When checked, render the current frame into the preview widget.
+   - When unchecked, skip QImage/QPixmap conversion, scaling and preview-widget updates, while continuing source reads, Adaptor submission, metadata updates and Dispatcher delivery unchanged.
+   - The status indicators and stream metadata remain operational with Live Preview off.
+
+6. **Regression/validation scope**
+   - Add focused tests for any extracted frame-index/sequence helper or Adaptor reset API if the existing test architecture supports it.
+   - Build and run full Debug and Release CTest suites; manually verify Recorded load-paused, preview-only playback/seek, Confirm first-frame delivery, Stop, Reset at a nonzero position, OFFLINE/ONLINE blinking, Live Preview on/off, and unchanged Direct/Webcam flows.
+   - Keep Template Matching in its current transitional state; do not start Slice 2B.
+
+No source code was changed during this review. Await explicit approval of this bounded plan before implementation.
