@@ -236,7 +236,8 @@ void testReconfigureStartFailureRestoresPreviousConfiguration()
         std::make_shared<const TestConfiguration>("rollback", false), error));
     check(manager.isEnabled("rollback"));
     check(manager.activeCount() == 1);
-    check(manager.status("rollback").state == algorithm_connector::AlgorithmState::Running);
+    check(waitFor([&] { return manager.status("rollback").state ==
+        algorithm_connector::AlgorithmState::Running; }));
     check(manager.submit(makeFrame(20)) == 1);
     check(waitFor([&] { return results.load() == 1; }));
     check(manager.disable("rollback", error));
