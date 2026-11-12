@@ -1632,3 +1632,23 @@ After confirming that the test harness used silent `std::abort()` assertions, up
 
 Commit: `1be65e7318b21e5e4361309ba74a19a6cc33d5e7`.
 Next: user must fast-forward local `develop`, rebuild Debug, and run only `FramePreparationUnitTests`; capture the first `[ RUN ]` without a matching `[ PASS ]` and any `[FAIL]` source line. Do not run Release yet.
+
+
+## Debug rebuild after test-diagnostic instrumentation — successful — 2026-11-12
+
+The user fast-forwarded local `develop` from `9aa0900` to `fef6809`, receiving the test diagnostic instrumentation and progress log updates.
+
+The user then rebuilt:
+```powershell
+cmake --build .\\InputSource\\build-validation-baseline --config Debug --parallel
+```
+
+Observed:
+- Build completed successfully; the PowerShell failure guard did not throw.
+- `AlgorithmManagement` and `FramePreparationTests.exe` rebuilt successfully.
+- `InputSourceApp.exe` and the standalone Debug package deployment also completed.
+- No compiler or linker error was reported.
+
+Next validation: run only the instrumented failing test:
+`ctest --test-dir .\\InputSource\\build-validation-baseline -C Debug -R "^FramePreparationUnitTests$" --output-on-failure -V`.
+Capture the `[ RUN ]` / `[ PASS ]` sequence and any `[FAIL]` source line. Do not run full Debug or Release until the focused test result is understood.
