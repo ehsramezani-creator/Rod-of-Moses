@@ -532,3 +532,199 @@ Before implementation:
 4. Implement in small, independently buildable/testable steps, preserving existing tests and validating each migration.
 
 Do not start the Template Matching directory move, main-window UI refactor, or broad multi-algorithm implementation until the relevant step has been reviewed and explicitly approved.
+
+
+## Algorithm Management architecture review — detailed findings and file-level design (2026-11-12)
+
+### Current repository findings confirmed on develop
+
+#### Existing parallel execution infrastructure
+
+The current implementation already provides meaningful parallel execution primitives and these must be reused where they satisfy the new requirements:
+
+- `AlgorithmDispatcher` registers multiple connectors and fans a submitted frame out to the registered workers. The existing test `AlgorithmConnector/tests/AlgorithmDispatcherTests.cpp::testFanOutAndIndependentWorkers()` verifies that two independent connectors receive the same submitted frame.
+- Each connector has an independent worker, bounded queue, thread/lifecycle, status and metrics, with fault isolation.
+- Source-session generation handling and the processing gate prevent queued stale-generation input from being processed after a source transition.
+- `AlgorithmExecution` already combines common `AlgorithmResult` metadata with an optional immutable shared output payload (`shared_ptr<const IAlgorithmOutput>`).
+- This means the architecture does not need a replacement dispatcher or a new parallel execution engine from scratch.
+
+#### Remaining dispatcher/manager gaps
+
+The current dispatcher is not yet a complete per-algorithm management service:
+
+- `start()` and `stop()` operate on all registered workers together.
+- Connector add/remove is restricted to the stopped dispatcher state.
+- There is one general result handler rather than explicit per-algorithm result routing/presentation ownership.
+- There is no complete independent Enable/Disable operation for one algorithm while the others continue running.
+- A concurrency/resource budget for the number of active workers is not yet defined.
+- The current `TemplateMatchingRuntime` replacement path changes the source-session generation and stops/restarts the whole dispatcher to replace one connector. That behavior would interrupt other algorithms in a multi-algorithm runtime and must be replaced before relying on live per-algorithm configuration changes.
+
+Design implication: retain the existing worker/queue/fan-out/generation foundation, but introduce an `AlgorithmManager` that owns per-module state and lifecycle. Evolve dispatcher APIs only where needed to support independent worker control, dynamic registration/removal while other workers remain active, and result routing. Avoid a broad rewrite.
+
+#### Current frame preparation boundary
+
+- `AdaptorProcessor` currently owns one `ProcessingProfile` and one `AlgorithmInputSpec`.
+- `FrameNormalizer` creates one normalized representation.
+- `AdaptorProcessor::tryGetNext()` exposes that normalized output to the dispatcher.
+- There is no shared multi-consumer preparation service that can satisfy different algorithms' representation requirements or cache/reuse compatible derived images.
+
+Design implication: AlgorithmManagement needs a separate algorithm-neutral `FramePreparationService`. It must accept the immutable normalized frame and a set of preparation requirements, preserve frame sequence/timestamp/source-generation identity, and provide reusable representations (for example BGR, grayscale, resized and ROI views) without making Adaptor aware of individual algorithms. Compatible derived representations should be shared between consumers where safe; avoid unnecessary full-frame copies. Algorithm-specific transforms remain inside the relevant algorithm module.
+
+#### Main GUI coupling and existing module placement
+
+- `InputSource/src/main.cpp` currently directly includes Template Matching headers, including `TemplateMatchingConnector.h`, `TemplateImageLoader.h`, `TemplateMatchingResultHandler.h`, and `TemplateMatchingRuntime.h`.
+- The Main Application therefore still knows about one concrete algorithm. The intended end state is a generic Algorithm Management entry point; Template selection/configuration/output belong to the Template Matching tab.
+- The generic `AlgorithmConnector` target is currently a shared, header-only contract layer and should not be moved or made OpenCV-specific merely to align folder names.
+- `AlgorithmConnector` currently depends on `Adaptor/NormalizedFrame.h`; this contract dependency must be reviewed deliberately when finalizing module boundaries, not silently broken.
+- OpenCV core/imgproc are already used by the application; the concrete Template Matching module should own its algorithm-specific implementation and dependencies.
+- The current Template Matching module is still at `InputSource/TemplateMatching`; it has not yet been migrated to `InputSource/Algorithms/TemplateMatching`.
+
+#### File-size and maintainability constraints
+
+The following existing files are already above the project's preferred 150-line target and must not grow as new responsibilities are added:
+
+- `InputSource/src/main.cpp`: approximately 1,346 lines in the reviewed snapshot.
+- `AlgorithmConnector/tests/AlgorithmDispatcherTests.cpp`: approximately 419 lines.
+- `AlgorithmConnector/include/AlgorithmConnector/BoundedFrameQueue.h`: approximately 183 lines.
+- `Adaptor/src/FrameNormalizer.cpp`: approximately 217 lines.
+
+New responsibilities should be extracted into focused, small files. If an existing large file must change, prefer a targeted extraction/refactor that reduces its responsibilities. Do not delete, weaken, or bypass existing tests to meet the size target.
+
+### Proposed public contracts — design proposal, not yet implemented
+
+The following is the recommended contract boundary to refine before coding. Names are provisional until the detailed interface review is approved.
+
+1. **IAlgorithmModule**
+   - Stable algorithm identifier and module metadata.
+   - Module/API contract version.
+   - Factory for creating the module's connector/runtime instance.
+   - Declaration of input/preparation requirements and resource expectations.
+   - Creation of the module's settings-page/controller integration without exposing algorithm internals to the manager.
+
+2. **IAlgorithmSettingsPage**
+   - A Qt-facing settings-page contract implemented by each algorithm module.
+   - The module owns the meaning, validation, persistence and UI of its own settings.
+   - AlgorithmManagement hosts the page and provides common lifecycle/status presentation; it must not interpret Template Matching/OCR/etc. settings.
+
+3. **AlgorithmRegistry**
+   - Registers and enumerates available modules by stable algorithm ID.
+   - Rejects duplicate IDs and incompatible contract versions explicitly.
+   - Keeps registration/discovery separate from active execution.
+   - Initial implementation should use build-time/static registration unless dynamic loading is separately approved.
+
+4. **AlgorithmManager**
+   - Owns module instances, enabled/disabled state, connector lifecycle, per-algorithm status and result routing.
+   - Enables/disables one algorithm without stopping unrelated workers.
+   - Coordinates each module's declared frame-preparation requirements and resource budget.
+   - Ensures module failure is isolated and reported without taking down the manager or other algorithms.
+   - Owns the mapping from stable algorithm ID to its UI tab and result presenter.
+
+5. **FramePreparationService**
+   - Receives an immutable normalized source frame and preparation requests.
+   - Returns immutable `PreparedFrame` representations with explicit pixel layout, dimensions, coordinate mapping/ROI information, and original frame identity.
+   - Preserves sequence, capture timestamp and source-session generation.
+   - Reuses compatible derived representations for multiple algorithms within a clearly defined frame lifetime/cache policy.
+   - Does not contain algorithm-specific operations or settings.
+
+6. **Execution and result contracts**
+   - Reuse `AlgorithmInput`, `AlgorithmExecution`, `AlgorithmResult`, `IAlgorithmOutput`, worker queues and generation safety where possible.
+   - Add explicit per-worker enable/disable and lifecycle operations.
+   - Route each execution result to the matching module/presenter using stable algorithm identity.
+   - Preserve immutable payload ownership and frame correlation metadata.
+   - Keep GUI delivery asynchronous: worker callbacks must enqueue work to the Qt GUI thread; they must not call dispatcher lifecycle/session-transition methods synchronously. Recheck generation when the queued GUI event is handled.
+
+### Proposed file/target ownership map
+
+This is a planning map, not a command to create all files immediately. Exact file names and CMake target boundaries must be confirmed against the current source tree before implementation.
+
+```text
+InputSource/
+├── AlgorithmConnector/                 # existing generic execution contracts
+│   ├── include/AlgorithmConnector/
+│   └── tests/
+│
+├── AlgorithmManagement/                # new independent manager/UI/shared preparation module
+│   ├── include/AlgorithmManagement/
+│   │   ├── IAlgorithmModule.h
+│   │   ├── IAlgorithmSettingsPage.h
+│   │   ├── AlgorithmRegistry.h
+│   │   ├── AlgorithmManager.h
+│   │   └── FramePreparation/
+│   │       ├── FramePreparationRequest.h
+│   │       ├── PreparedFrame.h
+│   │       └── IFramePreparationService.h
+│   ├── src/
+│   │   ├── registry/
+│   │   ├── execution/
+│   │   ├── frame_preparation/
+│   │   └── ui/
+│   ├── tests/
+│   └── CMakeLists.txt
+│
+├── Algorithms/
+│   └── TemplateMatching/               # controlled migration from current location
+│       ├── include/
+│       ├── src/
+│       ├── ui/
+│       ├── tests/
+│       ├── resources/
+│       ├── UPSTREAM.md
+│       └── CMakeLists.txt
+│
+└── src/                                # Main Application; generic management entry point only
+```
+
+The shared `AlgorithmConnector` layer remains distinct from `AlgorithmManagement`: the former defines generic execution contracts/primitives, while the latter owns registration, module management, shared frame preparation and management UI. Every algorithm-specific source, test, resource, external dependency and provenance record belongs under that algorithm's own `Algorithms/<AlgorithmName>` directory. Do not place Template Matching/OCR-specific logic in AlgorithmManagement.
+
+### Decisions to confirm before implementation
+
+These are recommendations, not silently approved implementation changes:
+
+1. **Registration/loading:** use static/build-time registration initially; defer dynamic plugin loading until there is a demonstrated requirement and a separate ABI/security/lifecycle design.
+2. **Settings UI:** each algorithm supplies its own Qt settings page; AlgorithmManagement hosts it and owns only common controls/status.
+3. **Frame representation:** retain one immutable normalized base frame and derive/share only the representations requested by enabled algorithms.
+4. **Execution control:** preserve current worker/queue infrastructure but add per-worker lifecycle operations; do not stop all workers to enable, disable or reconfigure one algorithm.
+5. **Preparation cache lifetime:** initially scope derived representations to one input-frame dispatch/batch, with explicit sharing among consumers of that frame; do not introduce an unbounded cross-frame cache.
+6. **Resource policy:** define a configurable or centrally bounded maximum number of active algorithm workers and explicit queue overflow behavior before enabling arbitrary numbers of modules.
+7. **Migration:** move Template Matching only after the generic module/manager contracts and CMake ownership are in place, with tests before and after the move.
+8. **Main GUI:** remove concrete Template Matching includes/actions only when the management window can host the equivalent algorithm-specific settings and output.
+
+### Recommended implementation sequence
+
+1. **Contract specification:** finalize exact interfaces, ownership, versions, threading rules and CMake target dependencies for `IAlgorithmModule`, `IAlgorithmSettingsPage`, `AlgorithmRegistry`, and `AlgorithmManager`.
+2. **Frame preparation specification:** finalize request keys, supported transformations, pixel-layout semantics, coordinate transforms, immutable ownership, per-frame sharing/cache lifetime and tests.
+3. **Independent execution lifecycle:** extend dispatcher/worker APIs for one-worker enable/disable, registration/removal while other workers run, per-algorithm result routing and bounded resource policy. Add concurrency, failure-isolation, stale-generation and callback-thread tests.
+4. **AlgorithmManagement module:** create its CMake target, registry/manager implementation, shared preparation service and generic tabbed UI.
+5. **Template Matching migration:** move the existing module into `Algorithms/TemplateMatching`, preserve its tests/configuration/resources and add its module/settings-page adapter.
+6. **Main Application decoupling:** replace direct Template Matching wiring with a generic AlgorithmManagement entry point; keep source selection and Adaptor responsibilities unchanged.
+7. **Second algorithm proof:** add a small independent second algorithm/module to demonstrate simultaneous fan-out, independent enable/disable, settings, result presentation and fault isolation.
+8. **Full validation:** configure/build Debug and Release, run all CTest suites, then validate packaged deployment and manual Direct/Recorded/Webcam workflows.
+
+### File-level change forecast (subject to source-tree confirmation)
+
+- New: `InputSource/AlgorithmManagement/CMakeLists.txt`.
+- New public headers: module/settings-page interfaces, registry, manager, preparation request/result/service interfaces.
+- New focused implementation files for registry, manager, preparation service and Qt management window/tab hosting.
+- New focused unit tests for registry validation, manager lifecycle isolation, frame-preparation reuse/metadata preservation, result routing and generation safety.
+- Modify: `InputSource/CMakeLists.txt` to add the new module and algorithm subdirectory targets after their contracts are stable.
+- Modify: `AlgorithmConnector` dispatcher/worker headers and implementation/tests only for the missing per-worker lifecycle/routing/resource capabilities; preserve existing fan-out behavior and tests.
+- Migrate: current `InputSource/TemplateMatching/**` to `InputSource/Algorithms/TemplateMatching/**` in a dedicated, reviewable change; update CMake paths and includes without changing algorithm semantics.
+- Modify: `InputSource/src/main.cpp` only after extracting the management window/controller integration, so the file becomes smaller and no longer owns Template Matching details.
+- Do not move or rename the existing generic `AlgorithmConnector` merely for folder symmetry.
+- Do not add dynamic library loading, external algorithms, or unrelated CI/automation changes in this phase.
+
+### Current status after this review
+
+- Repository and architecture inspection: complete for the areas listed above.
+- Existing multi-connector fan-out: confirmed by implementation and test.
+- Per-algorithm independent Enable/Disable and live connector replacement while other workers continue: not yet supported by the current all-worker dispatcher lifecycle.
+- Shared multi-representation FramePreparation: not yet present.
+- Main GUI still has direct Template Matching dependencies.
+- The proposed contracts, directory map, file forecast and implementation sequence are recorded as design recommendations.
+- No source code, tests, CMake files, directories, or algorithm modules were changed during this review.
+- No new build or test was run during this review.
+- Implementation remains gated on user approval of the detailed contracts and first implementation slice.
+
+### Session maintenance rule
+
+Keep this file as the live development handoff for this architecture phase. Whenever a substantive project answer or work step adds a verified finding, decision, implementation change, validation result, or newly identified blocker, append/update the relevant progress section in this file on `develop` before reporting that progress as recorded. Never claim that this file was updated unless the GitHub write succeeds. Preserve prior history; do not replace earlier validated decisions or erase pending items without recording their resolution.
