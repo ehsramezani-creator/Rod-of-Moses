@@ -1034,3 +1034,37 @@ Correction committed on `develop`:
 - No test result from the failed build is considered valid for the new epoch implementation. The subsequent CTest invocation ran an already-existing executable after the build had failed; it is not evidence that the new source compiled or that the new epoch test passed.
 
 Next: fast-forward local `develop`, rerun the Debug build, and only if it succeeds run the focused `AlgorithmDispatcherUnitTests` and `AlgorithmWorkerSubmissionUnitTests`.
+
+## Slice 1C — Configuration Epoch compatibility validation and next-step safety design (2026-11-12)
+
+### User-provided Windows Debug validation
+
+After the compatibility fix in commit `4cd1fa9`, the user ran the Debug build and both focused CTest cases:
+
+- `AlgorithmDispatcherUnitTests`: **1/1 passed**.
+- `AlgorithmWorkerSubmissionUnitTests`: **1/1 passed**.
+- The pasted PowerShell output shows that execution reached both test sections and neither failure guard threw. The build command's own output was not included in the pasted excerpt; record the focused test outcomes as confirmed and the Debug build as apparently successful, pending the complete build log if strict transcript evidence is required.
+- The earlier CTest run performed after the failed build remains invalid evidence and is not used.
+
+### Safety design for stale-result rejection
+
+The epoch is now transported through `AlgorithmInput` and `AlgorithmResult`, but stale-result rejection remains to be implemented in AlgorithmManagement.
+
+The next implementation increment must preserve these concurrency rules:
+
+1. Each registered runtime algorithm gets a stable shared runtime-state object containing its current configuration epoch, enabled/accepting state, and result callback.
+2. Dispatcher result routing must compare both the result's algorithm ID and configuration epoch with that runtime state before delivering it. Source-session generation remains a separate validity dimension and must not be reused as a configuration version.
+3. Disable/reconfigure invalidates the old epoch/state before stopping or joining the target worker. A callback that already passed the atomic acceptance check may finish, but the scoped stop must join that worker before the operation returns. No other worker is stopped.
+4. Do not hold the AlgorithmManager registry/lifecycle mutex while joining a worker: the worker may be inside its result callback. Callback filtering should use independently shared/atomic runtime state, and user callbacks must execute outside manager/dispatcher registry locks.
+5. Copy the immutable execution envelope for delivery (the typed output remains shared as `shared_ptr<const IAlgorithmOutput>`) so the callback does not depend on a worker-stack reference.
+6. Install the Dispatcher's single result handler once, before workers are added; adding another algorithm while peers are active must not require replacing that handler.
+7. Add a non-GUI module configuration-validation contract as approved. Runtime validation must not instantiate or inspect a Qt settings-page QWidget.
+8. Worker initialization/resource failure is scoped to the requested algorithm and must leave active peers running. No application-defined maximum number of active algorithms is permitted.
+
+### Documentation correction
+
+An older proposal in this file suggested a configurable `maxActiveAlgorithms`. That proposal is superseded by the user's explicit Slice 1C approval: **there is no fixed or application-defined active-algorithm count limit**. Resource availability is the only practical constraint.
+
+### Next implementation boundary
+
+Implement the first AlgorithmManagement runtime/manager increment only after finalizing its public method signatures and focused tests. Keep GUI integration, Template Matching migration, persistence, dynamic plugins, and live PreparedFrame connector migration out of scope. The current Dispatcher and Worker remain header-based; do not introduce unnecessary source files or alter the existing global start/stop compatibility semantics.
