@@ -96,7 +96,8 @@ bool InputFrameAdapter::submitFrame(
     info.fps = nextMeasuredFps;
     info.pixelFormat = QStringLiteral("BGR8 (CV_8UC3)");
     info.colorSpace = QStringLiteral("BGR (standardized)");
-    info.frameNumber = static_cast<quint64>(ownedFrame.sequence);
+    info.frameNumber = static_cast<quint64>(ownedFrame.displayFrameNumber != 0
+        ? ownedFrame.displayFrameNumber : ownedFrame.sequence);
 
     const auto captureMilliseconds =
         std::chrono::duration_cast<std::chrono::milliseconds>(
