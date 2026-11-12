@@ -18,7 +18,8 @@ inline bool submitFrameToWorker(
     AlgorithmWorker& worker,
     std::shared_ptr<const adaptor::NormalizedFrame> frame,
     std::chrono::steady_clock::time_point deliveredAt,
-    std::uint64_t generation)
+    std::uint64_t generation,
+    std::uint64_t configurationEpoch)
 {
     if (worker.faulted.load(std::memory_order_relaxed))
         return false;
@@ -51,6 +52,7 @@ inline bool submitFrameToWorker(
     input.frame = std::move(frame);
     input.deliveredAt = deliveredAt;
     input.generation = generation;
+    input.configurationEpoch = configurationEpoch;
 
     switch (worker.queue.push(std::move(input), worker.config.queuePolicy))
     {
