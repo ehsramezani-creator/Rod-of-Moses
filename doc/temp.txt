@@ -1116,3 +1116,15 @@ The user approved continuing with the proposed first slice. Initial Slice 1A fil
 - Source and CMake files have been committed to `develop`.
 - A local Windows configure/build and Debug/Release test run have **not** been performed in this environment. Do not describe Slice 1A as build- or test-verified yet.
 - Next: run the existing Windows CMake configure/build and full CTest suite. Fix any compile/configuration issues before proceeding to Slice 1B. Do not begin Frame Preparation or per-worker lifecycle work until Slice 1A is validated.
+
+
+### Slice 1A validation update — Release (2026-11-12)
+
+The user ran the Release build and full CTest suite from `InputSource/build-validation-baseline` on Windows.
+
+- Release build failure guard did not trigger; the build command therefore returned success.
+- Release CTest: **20/20 tests passed**, 0 failed.
+- The run includes the new project test inventory and existing capture, Adaptor, AlgorithmConnector, Dispatcher and TemplateMatching tests.
+- Total reported test time: 3.19 seconds.
+
+Debug build/test output has not yet been supplied in this validation report. Therefore Slice 1A is Release-validated, but Debug validation remains pending. Do not start Slice 1B until the Debug result is also confirmed.
