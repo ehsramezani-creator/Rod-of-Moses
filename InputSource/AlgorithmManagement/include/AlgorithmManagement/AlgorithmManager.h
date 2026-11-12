@@ -20,6 +20,9 @@ class AlgorithmManager final
 public:
     using ImmutableExecution =
         std::shared_ptr<const algorithm_connector::AlgorithmExecution>;
+    // Invoked on the worker thread. Keep handlers short and queue UI work to
+    // the GUI thread; do not synchronously call this manager's lifecycle APIs
+    // from a result handler (those operations may join the calling worker).
     using ResultHandler = std::function<void(ImmutableExecution)>;
 
     explicit AlgorithmManager(const AlgorithmRegistry& registry);
@@ -35,6 +38,9 @@ public:
         std::string& error);
 
     bool disable(const std::string& algorithmId, std::string& error);
+
+    // Removes this algorithm's runtime worker. Its module definition remains
+    // registered and can be enabled again later.
     bool remove(const std::string& algorithmId, std::string& error);
 
     bool reconfigure(
