@@ -52,8 +52,21 @@ bool AlgorithmManager::validateAndCreate(
         return false;
     }
 
-    if (!module->validateConfiguration(*configuration, error))
+    try
+    {
+        if (!module->validateConfiguration(*configuration, error))
+            return false;
+    }
+    catch (const std::exception& exception)
+    {
+        error = std::string("Configuration validation failed: ") + exception.what();
         return false;
+    }
+    catch (...)
+    {
+        error = "Configuration validation failed with an unknown exception.";
+        return false;
+    }
 
     try
     {
