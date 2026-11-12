@@ -3,6 +3,7 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QLabel>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 namespace adaptor
@@ -59,6 +60,9 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
 
     auto* statusGroup = new QGroupBox("Implementation Status", this);
     auto* statusLayout = new QVBoxLayout(statusGroup);
+    resetButton_ = new QPushButton("Reset Adaptor Stream", statusGroup);
+    resetButton_->setToolTip("Clear Adaptor input and pending temporal output; begin a new stream at the current source position.");
+    statusLayout->addWidget(resetButton_);
     implementationStatusLabel_ = new QLabel(statusGroup);
     implementationStatusLabel_->setWordWrap(true);
     statusLayout->addWidget(implementationStatusLabel_);
@@ -78,6 +82,11 @@ void AdaptorWindow::clearInputFrameInfo()
 {
     inputFrameInfo_ = InputFrameInfo{};
     updateInputInformationLabels();
+}
+
+QPushButton* AdaptorWindow::resetButton() const noexcept
+{
+    return resetButton_;
 }
 
 void AdaptorWindow::updateInputInformationLabels()
