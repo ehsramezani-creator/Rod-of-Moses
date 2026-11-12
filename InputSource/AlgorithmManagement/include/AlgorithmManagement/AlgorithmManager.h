@@ -39,6 +39,10 @@ public:
         ResultHandler resultHandler,
         std::string& error);
 
+    // Reactivates a disabled runtime using its retained configuration,
+    // connector factory settings and result handler.
+    bool enable(const std::string& algorithmId, std::string& error);
+
     bool disable(const std::string& algorithmId, std::string& error);
 
     // Removes this algorithm's runtime worker. Its module definition remains
