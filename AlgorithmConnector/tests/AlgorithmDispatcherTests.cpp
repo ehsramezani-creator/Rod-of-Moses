@@ -392,6 +392,94 @@ void testDispatcherCanRestartAfterStop()
     dispatcher.stop();
     check(dispatcher.metrics("restart").processed == 2);
 }
+void testIndependentWorkerLifecycleAndDynamicRegistration()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto first = std::make_shared<CountingConnector>("dynamic-first");
+    auto second = std::make_shared<CountingConnector>("dynamic-second");
+    auto third = std::make_shared<CountingConnector>("dynamic-third");
+
+    check(dispatcher.addConnector(first));
+    check(dispatcher.addConnector(second));
+    const auto generationBefore = dispatcher.currentGeneration();
+
+    check(dispatcher.startConnector("dynamic-first"));
+    check(dispatcher.startConnector("dynamic-second"));
+    check(dispatcher.submit(makeFrame(301)) == 2);
+    check(waitFor([&]
+    {
+        return first->processed.load() == 1 && second->processed.load() == 1;
+    }));
+
+    check(dispatcher.stopConnector("dynamic-first"));
+    check(dispatcher.status("dynamic-first").state ==
+          algorithm_connector::AlgorithmState::Stopped);
+    check(dispatcher.currentGeneration() == generationBefore);
+
+    // Add and start a new algorithm while an existing peer remains active.
+    check(dispatcher.addConnector(third));
+    check(dispatcher.startConnector("dynamic-third"));
+    check(dispatcher.submit(makeFrame(302)) == 2);
+    check(waitFor([&]
+    {
+        return second->processed.load() == 2 && third->processed.load() == 1;
+    }));
+
+    // Removing a stopped worker must not disturb its running peers.
+    check(dispatcher.removeConnector("dynamic-first"));
+    check(dispatcher.status("dynamic-first").state ==
+          algorithm_connector::AlgorithmState::Stopped);
+    check(dispatcher.stopConnector("dynamic-second"));
+    check(dispatcher.submit(makeFrame(303)) == 1);
+    check(waitFor([&] { return third->processed.load() == 2; }));
+    check(dispatcher.currentGeneration() == generationBefore);
+
+    dispatcher.stop();
+    check(second->stopped.load());
+    check(third->stopped.load());
+    check(dispatcher.removeConnector("dynamic-second"));
+    check(dispatcher.removeConnector("dynamic-third"));
+}
+
+void testSingleWorkerStopDiscardsOnlyItsPendingQueue()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto blocking = std::make_shared<BlockingConnector>();
+    auto peer = std::make_shared<CountingConnector>("stop-peer");
+
+    check(dispatcher.addConnector(blocking));
+    check(dispatcher.addConnector(peer));
+    check(dispatcher.startConnector("blocking"));
+    check(dispatcher.startConnector("stop-peer"));
+
+    check(dispatcher.submit(makeFrame(1)) == 2);
+    check(waitFor([&] { return blocking->entered.load(std::memory_order_acquire); }));
+    check(dispatcher.submit(makeFrame(2)) == 2);
+    check(waitFor([&] { return peer->processed.load() >= 1; }));
+
+    auto stopping = std::async(std::launch::async, [&]
+    {
+        return dispatcher.stopConnector("blocking");
+    });
+    check(stopping.wait_for(30ms) == std::future_status::timeout);
+    blocking->release.store(true, std::memory_order_release);
+    check(stopping.get());
+
+    {
+        std::lock_guard lock(blocking->mutex);
+        check(blocking->sequences.size() == 1);
+        check(blocking->sequences.front() == 1);
+    }
+    check(dispatcher.status("blocking").state ==
+          algorithm_connector::AlgorithmState::Stopped);
+
+    // The peer remains enabled and continues to receive frames.
+    const auto before = peer->processed.load();
+    check(dispatcher.submit(makeFrame(3)) == 1);
+    check(waitFor([&] { return peer->processed.load() == before + 1; }));
+    dispatcher.stop();
+}
+
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -412,6 +500,8 @@ int main()
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
     testStopWaitsForInFlightWorkAndDrainsQueuedFrames();
+    testIndependentWorkerLifecycleAndDynamicRegistration();
+    testSingleWorkerStopDiscardsOnlyItsPendingQueue();
     testConfigurationValidation();
     testDispatcherCanRestartAfterStop();
     return 0;
