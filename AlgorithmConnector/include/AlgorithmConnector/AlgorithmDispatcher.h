@@ -326,7 +326,11 @@ private:
                     static_cast<std::uint64_t>(worker->queue.clear()));
         }
 
-        if (worker->thread.joinable()) worker->thread.join();
+        if (worker->thread.joinable())
+        {
+            try { worker->thread.join(); }
+            catch (...) { return false; }
+        }
         worker->connector->shutdown();
         if (!worker->faulted.load(std::memory_order_relaxed))
             worker->setStatus(AlgorithmState::Stopped, "Stopped");
