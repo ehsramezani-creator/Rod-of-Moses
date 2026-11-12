@@ -121,6 +121,8 @@ struct AlgorithmWorker final
     BoundedFrameQueue queue;
     std::function<void(const AlgorithmExecution&)> resultHandler;
     std::jthread thread;
+    // Protected by AlgorithmDispatcher's registry mutex.
+    bool acceptingSubmissions = false;
     std::chrono::steady_clock::time_point nextEligible{};
     mutable std::mutex statusMutex;
     AlgorithmStatus currentStatus{};
