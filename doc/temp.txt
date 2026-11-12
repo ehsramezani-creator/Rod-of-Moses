@@ -1308,3 +1308,43 @@ No writable pixel alias or public mutable `cv::Mat` may escape. A consumer requi
 3. Approve the one-frame batch-scoped cache and structured per-request failure behavior.
 
 Until these decisions are confirmed, this section is a design proposal only; do not begin Slice 1B implementation.
+
+
+## Slice 1B design approval — 2026-11-12
+
+The user explicitly approved all three proposed Slice 1B design decisions recorded in the preceding section. This approval supersedes the preceding "Decisions still requiring user confirmation" / "Until these decisions are confirmed" status; those lines remain as historical context and must not be treated as current blockers.
+
+### Approved contracts
+
+1. **Base-frame boundary and ownership**
+   - Keep `framecore::StandardFrame` as the incoming frame type.
+   - At the AlgorithmManagement boundary, create an immutable `BaseFrame` wrapper.
+   - Perform one deep copy of BGR8 pixel storage at that boundary.
+   - Expose read-only byte/geometry access; do not expose mutable or shallow-copyable `cv::Mat` aliases.
+   - Preserve generation, sequence, capture/standardization timestamps, source name and `SourceDescriptor`; generation is supplied by the source-session owner.
+
+2. **FramePreparationRequest v1 and transformation semantics**
+   - Support BGR8/GRAY8 output, one optional strict ROI, optional positive target size, Stretch/FitWithPadding, and explicit interpolation (Nearest, Linear, Cubic, Area, Lanczos4).
+   - Missing ROI means full frame; missing target size means no resize.
+   - Use zero padding; reject invalid/out-of-bounds ROI and invalid dimensions rather than silently clamping.
+   - Use top-left, half-open ROI coordinates; transformation order is validate, crop, convert, resize and pad.
+   - Coordinate mapping uses actual rounded output dimensions/scales and explicit padding offsets, with point and rectangle mapping back to BaseFrame coordinates.
+
+3. **PreparedFrame, batch/cache and error isolation**
+   - PreparedFrame owns immutable shared pixel storage and exposes read-only pixel access plus frame/provenance/geometry metadata.
+   - One preparation batch is scoped to one immutable BaseFrame/frame fan-out.
+   - Cache equivalent normalized requests only within that batch; equivalent requests share immutable PreparedFrame storage.
+   - Cache key includes frame identity (generation + sequence), normalized ROI, output format, target dimensions, resize policy and interpolation.
+   - Return structured per-request success or typed failure; a failed request must not invalidate other requests or the BaseFrame. No global/unbounded cache in v1.
+
+### Scope and implementation gate
+
+- This is **design approval**, not yet authorization to modify source code.
+- Next, define the exact public API/signatures, file and directory layout, ownership/thread-safety details, typed error set, and focused test matrix for Slice 1B.
+- Present that concrete implementation plan for review. Do not change source files, tests or CMake until the user explicitly approves implementation.
+- Preserve the migration boundary: do not change `AlgorithmInput` from `NormalizedFrame` in Slice 1B; do not migrate Template Matching or alter Main GUI in this slice.
+- Existing Direct/Recorded/Webcam capture, source generation, temporal behavior and current tests remain regression constraints.
+
+### Current status
+
+Slice 1B architecture decisions: **approved**. Exact API/file/test plan: **next**. Implementation: **not started / awaiting separate approval**. No source code, tests or CMake files were changed by this approval update.
