@@ -1316,3 +1316,30 @@ The next architectural phase is the previously agreed UI integration: one integr
 - This is an implementation proposal, not an approval to modify source.
 - No UI source or CMake files were changed in this assessment.
 - The next source change should begin with Slice 2A only after the user confirms this staged boundary, especially the temporary retention of Template Matching controls until Slice 2B avoids breaking the current working algorithm path.
+
+
+## Slice 2A — Adaptor embedded in Main Application (2026-11-12)
+
+User approved starting Slice 2A while retaining Template Matching controls/runtime temporarily until Slice 2B.
+
+### Implemented on `develop`
+
+- `AdaptorWindow` remains a QWidget-based presentation component but no longer forces `Qt::Window`; its close button and standalone-window sizing/title behavior were removed so it can be embedded.
+- Main Application now constructs the Adaptor widget once and places it beside the live preview inside a resizable `QScrollArea`.
+- Removed the `Open Adaptor` button, separate show/raise/activate behavior, and hide-event-based source-group unlock.
+- Adaptor frame metadata is now updated/cleared directly because the panel is always present.
+- Added centralized source-selection locking at source-session begin/end. Direct/Recorded/Webcam radio choices and source-selection controls are disabled during an active source session and re-enabled when all sources are stopped. Recorded playback/timeline controls remain separate so playback can continue while the source is active.
+- Existing AdaptorProcessor, frame submission, normalization, Dispatcher submission, source-session generation, and Direct/Recorded/Webcam capture implementations were left in place.
+- Template Matching controls/runtime remain temporarily in Main Application as explicitly approved; their migration is deferred to Slice 2B.
+
+### Files changed
+
+- `Adaptor/src/AdaptorWindow.cpp`
+- `Adaptor/include/Adaptor/AdaptorWindow.h`
+- `InputSource/src/main.cpp`
+
+### Validation status
+
+- Source changes committed; Windows Debug/Release build, CTest, and manual Direct/Recorded/Webcam UI validation are pending user-side validation.
+- No CMake target or test registration changes were required.
+- Do not mark Slice 2A complete until the user confirms successful build/tests and manual UI checks.
