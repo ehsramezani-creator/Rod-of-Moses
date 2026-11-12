@@ -17,6 +17,8 @@ struct AlgorithmInput final
     std::shared_ptr<const adaptor::NormalizedFrame> frame;
     std::chrono::steady_clock::time_point deliveredAt{};
     std::uint64_t generation = 0;
+    // Captured at enqueue time; independent from the source-session generation.
+    std::uint64_t configurationEpoch = 0;
 
     bool isValid() const noexcept
     {
