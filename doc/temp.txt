@@ -731,3 +731,33 @@ Validation status:
 - Release build and full Release CTest: still pending. Slice 1B is not yet fully validated.
 
 Next action: build the same validation tree in Release configuration, then run the complete Release CTest suite. Record both exact outcomes before declaring Slice 1B complete.
+
+
+## Slice 1B full Release validation passed — 2026-11-12
+
+The user ran the Release build and complete Release CTest suite from `InputSource/build-validation-baseline`.
+
+Commands:
+```powershell
+$build = ".\\InputSource\\build-validation-baseline"
+cmake --build $build --config Release --parallel
+ctest --test-dir $build -C Release --output-on-failure
+```
+
+Observed results:
+- Release build completed successfully; the PowerShell build-failure guard did not throw.
+- `AlgorithmManagement`, `FramePreparationTests.exe`, `InputSourceApp.exe`, and standalone Release package deployment completed.
+- Full Release CTest: **22/22 tests passed (100%)**, 0 failed.
+- `FramePreparationUnitTests` passed in 0.24 seconds.
+- Total Release CTest runtime: **3.58 seconds**.
+- The PowerShell CTest-failure guard did not throw.
+
+### Slice 1B validation summary
+
+- Debug build: passed.
+- Focused FramePreparation Debug test: 1/1 passed.
+- Full Debug CTest: 22/22 passed (3.18 seconds).
+- Release build: passed.
+- Full Release CTest: 22/22 passed (3.58 seconds).
+
+Therefore the implemented Slice 1B Frame Preparation foundation is build- and test-validated in both Debug and Release on the user's Windows environment. This validation covers the current 22-test suite; it does not imply that later AlgorithmManager integration, Template Matching migration, Main GUI integration, or Adaptor migration has been implemented.
