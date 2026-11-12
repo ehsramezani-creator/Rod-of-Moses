@@ -1541,3 +1541,21 @@ User approved the bounded implementation plan. Source changes are being made on 
 - Source and focused tests are committed, but no Debug/Release build or CTest run has yet been performed against this implementation.
 - Next: inspect the final diff for integration issues, then request the user to pull `develop` and run Debug/Release build plus full CTest and manual UI checks.
 - Do not claim the refinement complete until automated and manual validation pass.
+
+
+### Follow-up implementation refinements
+
+- Added a distinct `StandardFrame::displayFrameNumber` field while retaining `sequence` exclusively for processing order. Recorded frames now carry the decoded media position in Adaptor metadata while the temporal pipeline receives a monotonic sequence. This avoids out-of-order rejection when a user seeks backward or replays.
+- Recorded playback now uses the video-position number for preview-only frames and the stream sequence for confirmed processing frames. The currently visible cached frame is submitted as sequence 1 on Confirm and Reset.
+- Removed an avoidable full-resolution clone from every Recorded preview frame by using the separate display/processing identifiers and moving the frame into the one-frame cache.
+- Live Preview toggle now clears the displayed pixmap immediately when disabled; when re-enabled it restores the latest cached Recorded frame, or waits for the next live capture frame.
+- Added a fallback for capture backends that do not reliably expose `CAP_PROP_POS_FRAMES`.
+- The OFFLINE glyph is rendered in a Wi-Fi-disconnected style and ONLINE STREAM in a radio-tower/broadcast style, based on the Lucide icon concepts; the app draws the compact glyphs locally and does not require an added Qt SVG dependency.
+
+Latest source/test commits after the previous progress entry:
+- `2a2b74e`: separate Recorded processing sequence from display frame number without per-frame copy.
+- `a68976e`: scope status icon renderer locally.
+- `f684544`, `b6c5574`: Live Preview clear/restore behavior and frame-cache optimization.
+- `911403e`: InputFrameAdapter verifies display frame number remains independent from processing sequence.
+
+The implementation is still **awaiting Debug/Release build, full CTest, and manual UI validation**. Do not mark this work complete until those pass.
