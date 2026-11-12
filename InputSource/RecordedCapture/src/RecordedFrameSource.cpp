@@ -145,6 +145,19 @@ double RecordedFrameSource::positionMilliseconds() const
         : 0.0;
 }
 
+std::uint64_t RecordedFrameSource::currentFrameNumber() const
+{
+    if (!capture_.isOpened())
+        return 0;
+
+    const double nextFrame = capture_.get(cv::CAP_PROP_POS_FRAMES);
+    if (!std::isfinite(nextFrame) || nextFrame <= 0.0)
+        return 0;
+
+    // OpenCV reports the index of the next frame to decode after read().
+    return static_cast<std::uint64_t>(std::llround(nextFrame)) - 1;
+}
+
 bool RecordedFrameSource::seekMilliseconds(double milliseconds)
 {
     if (!capture_.isOpened() ||
