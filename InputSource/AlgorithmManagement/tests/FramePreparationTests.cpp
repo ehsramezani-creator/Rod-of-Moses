@@ -5,16 +5,27 @@
 
 #include <opencv2/core.hpp>
 
+#include <cstdio>
 #include <cstdlib>
 #include <future>
 #include <memory>
+#include <source_location>
 #include <string>
 
 namespace
 {
 using namespace algorithm_management;
 
-void check(bool value) { if (!value) std::abort(); }
+void check(bool value, const std::source_location location = std::source_location::current())
+{
+    if (!value)
+    {
+        std::fprintf(stderr, "[FAIL] Assertion failed at %s:%u\n",
+                     location.file_name(), location.line());
+        std::fflush(stderr);
+        std::abort();
+    }
+}
 
 framecore::StandardFrame makeFrame(int width = 4, int height = 2)
 {
@@ -143,15 +154,25 @@ void testConcurrentEquivalentRequestsShareResult()
     check(first.frame == second.frame);
 }
 
+template <typename Test>
+void runTest(const char* name, Test test)
+{
+    std::fprintf(stderr, "[ RUN  ] %s\n", name);
+    std::fflush(stderr);
+    test();
+    std::fprintf(stderr, "[ PASS ] %s\n", name);
+    std::fflush(stderr);
+}
+
 } // namespace
 
 int main()
 {
-    testBaseFrameOwnsIndependentPixelsAndMetadata();
-    testGrayConversionAndRoi();
-    testStretchAndCoordinateMapping();
-    testFitPaddingAndPaddingPoint();
-    testBatchCacheAndFailureIsolation();
-    testConcurrentEquivalentRequestsShareResult();
+    runTest("BaseFrame ownership and metadata", testBaseFrameOwnsIndependentPixelsAndMetadata);
+    runTest("Gray conversion and ROI", testGrayConversionAndRoi);
+    runTest("Stretch and coordinate mapping", testStretchAndCoordinateMapping);
+    runTest("Fit padding and padding point", testFitPaddingAndPaddingPoint);
+    runTest("Batch cache and failure isolation", testBatchCacheAndFailureIsolation);
+    runTest("Concurrent equivalent requests", testConcurrentEquivalentRequestsShareResult);
     return 0;
 }
