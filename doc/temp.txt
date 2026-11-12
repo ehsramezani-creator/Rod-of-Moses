@@ -1247,3 +1247,17 @@ Implemented on develop after the focused code review. These changes are pending 
 - Full Release CTest suite: 23/23 passed, 0 failed (3.41 sec).
 - Combined local validation: 46/46 tests passed across Debug and Release.
 - Slice 1C hardening changes are now locally build/test validated. No GUI, Template Matching migration, persistence, dynamic plugins, or live PreparedFrame connector migration was included.
+
+
+## Slice 1C — Reversible algorithm activation (2026-11-12)
+
+Code review identified that `disable(id)` retained the runtime entry but the existing creation-form `enable(...configuration...)` rejected duplicate entries. This prevented a disabled algorithm from being activated again without first removing and recreating it.
+
+Implemented on develop:
+- Added `enable(algorithmId, error)` to reactivate an existing disabled runtime using its retained immutable configuration, connector, worker settings and result handler.
+- Reactivation advances the configuration epoch before starting the worker, preventing results from a prior activation from being accepted.
+- Only the requested worker is restarted; peer algorithms and source-session generation remain unchanged.
+- Calling the overload for an unknown runtime or an already-enabled runtime returns a clear error. The existing configuration-taking overload remains the creation path; use `remove` followed by that overload when a fresh runtime/configuration is intended.
+- Extended `AlgorithmManagerUnitTests` to disable and reactivate alpha while beta and gamma remain active, verify all three process frames afterward, verify the new activation epoch, and verify source generation is unchanged.
+
+Validation pending: user must pull latest develop, build Debug, run focused AlgorithmManagerUnitTests and full Debug CTest; then build Release and run full Release CTest. Do not claim this increment validated until those results are reported.
