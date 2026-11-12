@@ -1582,3 +1582,24 @@ Observed result:
 Debug build is successful, but Slice 1B validation is blocked by this single test. Do not run Release validation or mark the slice complete until diagnosing and fixing it. Next, run the failing test directly with verbose output (and, if necessary, inspect its CTest log) to reveal the specific assertion/error:
 `ctest --test-dir .\\InputSource\\build-validation-baseline -C Debug -R "^FramePreparationUnitTests$" --output-on-failure -V`.
 Record the exact failure before making a scoped fix.
+
+
+## FramePreparationUnitTests verbose rerun — failure still lacks diagnostic output — 2026-11-12
+
+The user reran only the failing Debug test with verbose CTest output:
+
+```powershell
+ctest --test-dir .\\InputSource\\build-validation-baseline -C Debug -R "^FramePreparationUnitTests$" --output-on-failure -V
+```
+
+Observed result:
+- CTest launched `InputSource/build-validation-baseline/Debug/FramePreparationTests.exe` from the `build-validation-baseline/AlgorithmManagement` working directory.
+- The test failed after 48.15 seconds; CTest total time was 57.11 seconds.
+- The executable emitted no visible assertion, exception, or test-case diagnostic between the CTest command line and the failure summary.
+- Result remains 0/1 passed. This confirms the failure is reproducible but does not identify the failing case or root cause.
+- Do not infer a specific defect or change implementation based only on this output.
+
+Next diagnostic action:
+1. Inspect `LastTest.log` / `LastTestsFailed.log` under the build tree's `Testing/Temporary` directory and inspect the test executable's output/exit status. If CTest captured no useful output, run the executable directly from its recorded working directory to expose its native test diagnostics.
+2. Inspect `FramePreparationTests.cpp` test harness and timeout/concurrency cases only after obtaining the log/output.
+3. Record the exact failure and then make the smallest approved Slice 1B fix. Do not proceed to Release validation until the focused Debug test and full Debug CTest pass.
