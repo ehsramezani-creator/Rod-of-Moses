@@ -1121,3 +1121,16 @@ if ($LASTEXITCODE -ne 0) { throw "Focused AlgorithmManagement/Dispatcher tests f
 ```
 
 The next implementation step must be based on the Windows compiler/test feedback. Do not begin GUI integration, Template Matching migration, persistence, dynamic plugins, or PreparedFrame live connector migration in this increment.
+
+## Slice 1C — AlgorithmManager focused test failure diagnosis (2026-11-12)
+
+The user reported:
+- Debug build proceeded to the focused CTest stage without triggering the PowerShell build-failure guard.
+- WorkerSubmission, Dispatcher and Registry focused tests passed (3/3).
+- `AlgorithmManagerUnitTests` failed after about 15 seconds and displayed the MSVC Debug Runtime dialog: `abort() has been called`.
+
+The test currently uses a bare `std::abort()` in its `check()` helper, so the dialog does not identify which assertion failed. No production-code defect has yet been established.
+
+Diagnostic-only test change committed:
+- `AlgorithmManagerTests.cpp` now uses C++20 `std::source_location` and writes the exact failed assertion file/line to stderr immediately before abort.
+- Next action: rebuild Debug and run only `AlgorithmManagerUnitTests` to capture the failing assertion line. Do not run the full suite or modify production lifecycle logic until that evidence is available.
