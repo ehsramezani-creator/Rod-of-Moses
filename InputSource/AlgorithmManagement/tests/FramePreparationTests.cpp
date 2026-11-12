@@ -117,7 +117,7 @@ void testFitPaddingAndPaddingPoint()
     check(result.frame->coordinateMapping().padTop() == 1);
     check(result.frame->data()[0] == 0);
     check(!result.frame->coordinateMapping().toBaseFrame(PointD{2.0, 0.5}).has_value());
-    const auto mapped = result.frame->coordinateMapping().toBaseFrame(PointD{2.0, 1.5});
+    const auto mapped = result.frame->coordinateMapping().toBaseFrame(PointD{2.0, 2.0});
     check(mapped.has_value() && mapped->x == 2.0 && mapped->y == 1.0);
 }
 
