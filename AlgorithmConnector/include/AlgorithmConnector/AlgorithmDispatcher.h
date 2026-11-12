@@ -148,6 +148,27 @@ public:
         return sessionGate_.generation().load(std::memory_order_acquire);
     }
 
+    // Set the epoch before starting a worker (or while it is fully stopped).
+    // The value is snapshotted into each AlgorithmInput at submission time.
+    bool setConfigurationEpoch(const std::string& id, std::uint64_t epoch)
+    {
+        if (epoch == 0) return false;
+        std::lock_guard lock(mutex_);
+        const auto it = workers_.find(id);
+        if (it == workers_.end() || it->second->acceptingSubmissions ||
+            it->second->thread.joinable())
+            return false;
+        it->second->configurationEpoch = epoch;
+        return true;
+    }
+
+    std::uint64_t configurationEpoch(const std::string& id) const
+    {
+        std::lock_guard lock(mutex_);
+        const auto it = workers_.find(id);
+        return it == workers_.end() ? 0 : it->second->configurationEpoch;
+    }
+
     std::size_t submit(std::shared_ptr<const adaptor::NormalizedFrame> frame)
     {
         if (!frame || !frame->isValid()) return 0;
@@ -160,7 +181,8 @@ public:
         {
             if (!worker->acceptingSubmissions) continue;
             if (submitFrameToWorker(*worker, frame, now,
-                    sessionGate_.generation().load(std::memory_order_acquire)))
+                    sessionGate_.generation().load(std::memory_order_acquire),
+                    worker->configurationEpoch))
                 ++accepted;
         }
         return accepted;
