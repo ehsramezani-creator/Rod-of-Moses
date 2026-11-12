@@ -33,6 +33,7 @@ StandardFrame FrameManager::process(
     output.standardizedAt = std::chrono::steady_clock::now();
     output.sourceName = sourceName;
     output.sequence = sequence;
+    output.displayFrameNumber = sequence;
     return output;
 }
 
