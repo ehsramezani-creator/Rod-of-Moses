@@ -133,6 +133,9 @@ private:
 }
 
 
+namespace
+{
+// Compact status glyphs based on the Lucide wifi-off and radio-tower icon concepts.
 QPixmap createConnectionIcon(bool online, const QColor& color)
 {
     QPixmap pixmap(28, 28);
@@ -159,6 +162,7 @@ QPixmap createConnectionIcon(bool online, const QColor& color)
     }
     return pixmap;
 }
+} // namespace
 
 #ifdef _WIN32
 struct WindowEntry
