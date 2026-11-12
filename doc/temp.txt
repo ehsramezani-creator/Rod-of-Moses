@@ -1261,3 +1261,19 @@ Implemented on develop:
 - Extended `AlgorithmManagerUnitTests` to disable and reactivate alpha while beta and gamma remain active, verify all three process frames afterward, verify the new activation epoch, and verify source generation is unchanged.
 
 Validation pending: user must pull latest develop, build Debug, run focused AlgorithmManagerUnitTests and full Debug CTest; then build Release and run full Release CTest. Do not claim this increment validated until those results are reported.
+
+
+## Slice 1C — Re-enable regression validation complete (2026-11-12)
+
+The user pulled the latest `develop` changes containing the new retained-runtime re-enable overload and completed Windows validation.
+
+- Debug build completed successfully.
+- Focused `AlgorithmManagerUnitTests`: 1/1 passed.
+- Full Debug CTest suite: 23/23 passed, 0 failed (3.27 sec).
+- Release build completed successfully; the Release build-failure guard was not triggered.
+- Full Release CTest suite: 23/23 passed, 0 failed (3.25 sec).
+- Combined validation for this re-enable increment: **46/46 tests passed** across Debug and Release.
+
+The regression coverage verifies that a disabled algorithm can be reactivated using its retained configuration/connector/worker settings, that its configuration epoch advances on reactivation, and that peer algorithms and source-session generation remain unaffected.
+
+This validates the latest re-enable increment in both configurations. Slice 1C lifecycle/manager implementation and hardening are now build- and test-validated on the user's Windows environment. The broader UI integration, Template Matching migration, persistence, dynamic plugins, and live PreparedFrame connector migration remain outside Slice 1C and are not implied to be complete.
