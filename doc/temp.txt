@@ -992,3 +992,34 @@ A final source review caught an important compatibility distinction before user 
 - The Dispatcher now uses separate stop behavior for these two paths: global stop preserves the legacy drain semantics; scoped stop discards pending inputs and records them as stale-discarded.
 
 Correction commit on `develop`: `9161b3f4b08ec08a7dd493bd8a4e339337b91f1c` (`Preserve global dispatcher stop queue semantics`). This is a source-level compatibility correction, not yet build/test-validated.
+
+## Slice 1C — Configuration Epoch propagation increment (2026-11-12)
+
+Status: **implemented on develop; Windows Debug build and focused tests pending**.
+
+The preceding Dispatcher focused test passed in the user's Windows environment: `AlgorithmDispatcherUnitTests` 1/1 passed. The Debug build output itself was not included in the pasted log, so this record does not independently certify the build command's exit code.
+
+### Code changes
+
+- `AlgorithmInput`: added `configurationEpoch`, independent of source-session `generation`.
+- `AlgorithmResult`: added `configurationEpoch` to identify the configuration that produced the result.
+- `AlgorithmWorker`: stores the per-worker current epoch (initial value 1) and copies the input epoch into each result after connector processing.
+- `AlgorithmWorkerSubmission`: snapshots the worker epoch into each queued `AlgorithmInput`.
+- `AlgorithmDispatcher`: added `setConfigurationEpoch(id, epoch)` and `configurationEpoch(id)`. Epoch changes are accepted only while the worker is fully stopped (not accepting submissions and no joinable thread); zero is invalid. The submission path reads the epoch under the existing dispatcher registry mutex.
+- `AlgorithmDispatcherTests.cpp`: added `testConfigurationEpochIsCapturedAndPropagated()`, covering default epoch, setting epoch before start, propagation to the result callback, rejection of mutation while active, and update after scoped stop.
+
+### Commits
+
+- `9978c1d` — add epoch to AlgorithmInput.
+- `0fa36da` — add epoch to AlgorithmResult.
+- `f6d72ce` — capture epoch at submission.
+- `aa10aef` — propagate input epoch to worker result.
+- `9612491` — add per-worker epoch setter/query to Dispatcher.
+- `49707bb` — store epoch in worker state.
+- `01aebff` — add epoch propagation test.
+
+### Boundary / remaining work
+
+This increment only transports the epoch through input and result metadata. It does **not** yet reject stale results; that acceptance check belongs in the forthcoming AlgorithmManager runtime record and callback filter. It does not yet implement connector replacement/reconfiguration or configuration validation. Source-session generation remains unchanged and separately owned by `SourceSessionGate`.
+
+Next validation: fast-forward local `develop`, run the Debug build, then run the focused `AlgorithmDispatcherUnitTests`. Only after the result is reviewed should the next AlgorithmManager increment begin.
