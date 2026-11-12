@@ -1376,3 +1376,42 @@ The user wants to make additional refinements to the current integrated Main App
 5. Keep Template Matching controls/runtime temporarily as already approved; do not start its Slice 2B migration until the user explicitly returns to that phase.
 
 No further source changes are authorized by this handoff entry alone. Await the user's detailed refinement requirements.
+
+## Main Application / Recorded / Adaptor refinement requirements (2026-11-12)
+
+The user described the following behavior corrections before proceeding to Slice 2B. This is a refinement phase for the already validated integrated Main Application + Adaptor UI; do not begin Algorithm Management UI migration yet.
+
+### User-reported requirements
+
+1. **Recorded file selection must not auto-play.** Selecting/loading a video should leave playback paused until the user explicitly presses Play.
+2. **Recorded frame numbering must represent video position, not a monotonically increasing processing count across replay/seek.** Pause must hold the displayed frame number; replaying/seeking back to the beginning must show the frame number corresponding to the decoded video position rather than continuing to increment from the previous playback pass.
+3. **Recorded visual preview must be available before Confirm activates the Adaptor input path.** The user should be able to load, inspect, play/pause and seek the selected video without those preview frames being submitted to Adaptor/algorithm consumers. Confirm should explicitly activate/route the selected source into Adaptor and downstream consumers.
+4. **Add a Reset control for Adaptor.** The user wants to define/reset the starting point of the input-frame stream delivered to downstream components.
+
+### Source inspection findings on current develop
+
+- In `InputSource/src/main.cpp`, `browseRecorded()` calls `startRecorded()` immediately after file selection.
+- `startRecorded()` currently calls `beginSourceSession()`, seeks to time zero, sets the Play/Pause button to `Pause`, immediately calls `showNextRecordedFrame()`, and starts `frameTimer_`; this directly explains the automatic playback.
+- `showNextRecordedFrame()` increments the shared `frameSequence_` for every decoded frame. Seeking/replaying does not derive the displayed sequence from the video frame position, so the counter continues to rise across replay and preview seeks.
+- `showFrame()` always calls `adaptorProcessor_.submitFrame(...)` and submits normalized output to `algorithmDispatcher_`; there is currently no preview-only path. Therefore pre-Confirm preview requires an explicit separation between preview display and Adaptor/downstream submission.
+- `AdaptorProcessor` exposes `disconnectSource()` which invalidates current input/pending output, but its public header does not currently expose a dedicated Reset API. The exact Reset semantics and whether a small AdaptorProcessor/TemporalController API is warranted must be decided before implementation.
+- Existing `beginSourceSession()` locks source selection and creates a dispatcher source session. Recorded preview-only mode must not be mistaken for an active Adaptor source session; Confirm should establish that processing session.
+
+### Provisional implementation direction — not yet approved
+
+- Introduce a clear Recorded state distinction: file loaded / previewing (paused or playing) versus confirmed / streaming to Adaptor.
+- Loading a file initializes metadata and displays a first preview frame while remaining paused; it must not call `beginSourceSession()` or submit frames downstream.
+- While in preview-only mode, Play/Pause and timeline seek update only the visual preview. Confirm activates the source session and starts downstream submission from the currently selected/previewed position (the exact first-frame inclusion rule should be explicit in implementation).
+- Separate the display frame index from the processing stream sequence. For Recorded, derive frame index from decoded frame position / capture metadata where reliable; ensure seeking and replay produce position-consistent numbering. Do not change Direct/Webcam sequencing semantics without need.
+- Add an Adaptor Reset action that clears/disconnects the current Adaptor input and pending temporal output, resets the downstream source-session/queue boundary as needed, and establishes a new frame-sequence origin. Avoid resetting unrelated algorithms or peers.
+
+### Open user decision — required before implementing Reset
+
+Clarify the intended Reset behavior: should pressing **Adaptor Reset** keep the video at its current preview/playback position and start a fresh downstream stream from that point with frame numbering reset to 1, or should it also rewind Recorded to the beginning before starting the new stream?
+
+### Approval boundary and next action
+
+- No source code has been changed for these refinements.
+- First confirm Reset semantics and any desired behavior for Confirm (especially whether the current previewed frame is the first frame submitted or whether submission starts with the next decoded frame).
+- Then review the exact affected APIs and present a bounded implementation plan for approval.
+- Preserve already validated Direct, Webcam, Recorded range/timeline behavior, source locking, Adaptor metadata and Template Matching compatibility.
