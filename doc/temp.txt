@@ -1348,3 +1348,83 @@ The user explicitly approved all three proposed Slice 1B design decisions record
 ### Current status
 
 Slice 1B architecture decisions: **approved**. Exact API/file/test plan: **next**. Implementation: **not started / awaiting separate approval**. No source code, tests or CMake files were changed by this approval update.
+
+
+## Slice 1B — concrete API, file layout and test plan proposal (2026-11-12)
+
+After the user approved the three architectural decisions, the current `develop` headers and CMake files were re-fetched to ground the implementation plan. This section is a proposal for the next approval gate; it does not authorize code changes.
+
+### Existing integration facts
+
+- `AlgorithmManagement` is a C++20 static library. Its current public include root is `InputSource/AlgorithmManagement/include`; implementation files are under `src`; tests are registered in its own `CMakeLists.txt`.
+- `FrameCore` exports the `FrameCore` target and publicly links OpenCV core/imgproc. Its public headers include `StandardFrame.h` and `FrameSource.h`.
+- `StandardFrame` stores BGR8 in `cv::Mat image`, timestamps, source name and sequence. It does not store `SourceDescriptor` or source-session generation; the proposed factory must receive both separately.
+- `AlgorithmManagement` currently links `AlgorithmConnector` and `Qt6::Widgets`; it will need an explicit `FrameCore` dependency for the new boundary type. OpenCV core/imgproc are already available through FrameCore's public link interface.
+
+### Proposed public API and responsibilities
+
+Namespace: `algorithm_management`. Keep the initial API synchronous and value-oriented; do not add Qt types to the frame-preparation contracts.
+
+1. **BaseFrame**
+   - New immutable class, privately constructed by `BaseFrameFactory`.
+   - Own pixel bytes as `shared_ptr<const vector<uint8_t>>`; copy rows from the incoming BGR8 `StandardFrame` into tightly packed storage exactly once at this boundary.
+   - Public accessors: `width()`, `height()`, `rowStrideBytes()`, `pixelFormat()`, `data()`, `generation()`, `sequence()`, `capturedAt()`, `standardizedAt()`, `sourceName()`, and `sourceDescriptor()`.
+   - Do not return any `cv::Mat` header/reference or writable byte pointer.
+   - Factory signature proposal: `BaseFrameCreationResult BaseFrameFactory::create(const framecore::StandardFrame&, const framecore::SourceDescriptor&, uint64_t generation)`. The result contains either `shared_ptr<const BaseFrame>` or a typed creation error.
+   - Reject invalid StandardFrame, invalid/empty descriptor identity data only where required by the existing descriptor contract, and invalid generation policy if a zero generation is reserved by the source-session owner. Do not invent a new source ID requirement where providers legitimately report unstable identity.
+
+2. **FramePreparationRequest**
+   - Value type with `PixelFormat outputFormat` (BGR8/GRAY8), `optional<RectI> roi`, `optional<SizeI> targetSize`, `ResizePolicy resizePolicy` (Stretch/FitWithPadding), and `Interpolation interpolation` (Nearest/Linear/Cubic/Area/Lanczos4).
+   - Omitted ROI means full frame; omitted target size means no resize. A target size requires a valid resize policy. Interpolation is explicit in the request and is used only when a resize occurs.
+   - Use integer top-left half-open ROI coordinates. Validate dimensions and bounds with overflow-safe arithmetic; reject rather than clamp.
+
+3. **PreparedFrame and CoordinateMapping**
+   - Immutable output backed by `shared_ptr<const vector<uint8_t>>`; read-only data pointer, width, height, row stride and output format.
+   - Retain source generation/sequence, capture and standardization timestamps, source name/descriptor, original dimensions, normalized ROI and preparation completion timestamp.
+   - `CoordinateMapping` records ROI origin, actual X/Y scales, resized content dimensions and all four padding values.
+   - Point mapping returns no source point for coordinates in padding. Rectangle mapping transforms all four pixel-edge corners and reports whether the rectangle lies fully within source-image content; it must not silently clamp geometry.
+
+4. **Batch/service and result**
+   - `IFramePreparationService::beginBatch(shared_ptr<const BaseFrame>)` creates one `IFramePreparationBatch` tied to exactly one frame identity.
+   - `IFramePreparationBatch::prepare(const FramePreparationRequest&)` returns a `FramePreparationResult`: either `shared_ptr<const PreparedFrame>` or a typed `FramePreparationError`.
+   - Equivalent normalized requests in one batch share the same PreparedFrame instance/storage. Cache key: generation + sequence, normalized ROI, output format, optional target dimensions, resize policy and interpolation.
+   - Cache is batch-local; no cross-frame/global retention. A preparation error is local to that request.
+   - The batch API should be safe for concurrent calls from independent algorithm workers; synchronize cache insertion and ensure concurrent identical requests do not publish duplicate cached results. Different request keys should not require a global service lock.
+   - Initial implementation remains synchronous per caller; asynchronous scheduling/resource budgeting is outside this slice.
+
+### Proposed files
+
+Public headers:
+- `InputSource/AlgorithmManagement/include/AlgorithmManagement/BaseFrame.h`
+- `.../BaseFrameFactory.h`
+- `.../FramePreparationTypes.h` (pixel format, ROI/size/point/rectangle, resize/interpolation enums, typed errors/results)
+- `.../CoordinateMapping.h`
+- `.../PreparedFrame.h`
+- `.../IFramePreparationBatch.h`
+- `.../IFramePreparationService.h`
+
+Implementation:
+- `InputSource/AlgorithmManagement/src/BaseFrameFactory.cpp`
+- `.../CoordinateMapping.cpp`
+- `.../FramePreparationService.cpp` (request validation, OpenCV transforms, batch cache)
+
+Tests/build:
+- `InputSource/AlgorithmManagement/tests/FramePreparationTests.cpp`
+- Add the implementation sources to the existing `AlgorithmManagement` target.
+- Add one `FramePreparationTests` executable and register `FramePreparationUnitTests`.
+- Link `AlgorithmManagement` to `FrameCore`; rely on FrameCore's public OpenCV core/imgproc link dependency rather than introducing a second OpenCV discovery path.
+
+### Focused test matrix
+
+- BaseFrame: invalid input rejection; BGR8 dimensions/stride; exactly independent pixel ownership after the source StandardFrame is mutated/destroyed; generation, sequence, timestamps, source name and descriptor propagation.
+- Request validation: default full-frame ROI; valid sub-ROI; negative/empty/out-of-bounds ROI; overflow-safe boundary cases; invalid/zero target dimensions; missing/invalid resize policy; unsupported format/interpolation.
+- Pixel transforms: BGR8 passthrough; known BGR-to-GRAY8 values; exact Stretch dimensions and non-uniform scales; FitWithPadding aspect preservation, centered zero padding and odd remainder assigned right/bottom; each interpolation enum accepted and mapped explicitly.
+- Geometry: point mapping with ROI offset and resize; point in padding reported outside; rectangle mapping transforms all four edges and reports content containment.
+- Batch/cache: equivalent requests share the same PreparedFrame; different requests do not alias; separate batches do not share cache entries; one invalid/failing request does not affect a valid request; concurrent equivalent calls converge on one cached result.
+- Regression: full Debug and Release builds and CTest, retaining the existing 21-test baseline plus the new FramePreparation test. No Template Matching, Main GUI, Adaptor or AlgorithmInput migration in this slice.
+
+### Approval gate and current status
+
+- Architecture decisions: approved by the user.
+- Exact API/file/test plan above: proposed, awaiting review.
+- Implementation: not authorized yet. Do not modify source, tests or CMake until the user approves this concrete plan or requests specific adjustments.
