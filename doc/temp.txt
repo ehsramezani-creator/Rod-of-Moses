@@ -1167,3 +1167,12 @@ The user ran the complete CTest suite against build-validation-baseline in Debug
 Result: 23/23 tests passed; 0 failures; total reported test time 8.12 seconds. This includes AlgorithmManagerUnitTests, AlgorithmRegistryUnitTests, AlgorithmDispatcherUnitTests, AlgorithmWorkerSubmissionUnitTests, FramePreparationUnitTests, and the existing input/capture/Adaptor/TemplateMatching connector tests.
 
 The preceding Debug build also succeeded. The Slice 1C implementation has therefore passed the complete Debug test suite in the user's Windows environment. Next validation step: build Release, then run the complete Release CTest suite. Do not claim Release validation until the user provides successful results.
+
+
+## Slice 1C — Full Windows Release validation passed (2026-11-12)
+
+The user ran the complete CTest suite against build-validation-baseline in Release.
+
+Result: 23/23 tests passed; 0 failures; total reported test time 4.88 seconds. This includes AlgorithmManagerUnitTests, AlgorithmRegistryUnitTests, AlgorithmDispatcherUnitTests, AlgorithmWorkerSubmissionUnitTests, FramePreparationUnitTests, and the existing input/capture/Adaptor/TemplateMatching connector tests.
+
+Together with the previously recorded full Debug result (23/23), Slice 1C has passed the complete Debug and Release test suites in the user's Windows environment. The Release test run was reached after the Release build command; no build failure was reported. Further work should be a focused code review of lifecycle, epoch, rollback, destruction, callback and resource-failure behavior before declaring the slice fully complete. GUI integration, Template Matching migration, persistence, dynamic plugins, and live PreparedFrame connector migration remain outside this slice.
