@@ -497,7 +497,6 @@ InputSource/
 
 The exact internal file names may be refined during implementation, but the module ownership boundaries are mandatory. The current `InputSource/TemplateMatching` module has not yet been moved; its migration to `InputSource/Algorithms/TemplateMatching` must be a separately controlled change with before/after validation.
 ### Shared image-preparation boundary
-
 AlgorithmManagement will provide reusable, algorithm-neutral preparation capabilities such as color/layout conversion, grayscale or BGR representations, resizing, and ROI preparation. It should preserve immutable shared frame data and frame identity/timing/session metadata, reuse compatible prepared representations where practical, and avoid unnecessary full-frame copies.
 
 The shared preparation layer must not contain OCR, motion detection, player-state, Template Matching, or other algorithm-specific logic. Transformations intrinsic to an algorithm remain inside that algorithm's module.
@@ -747,7 +746,6 @@ The following exact files were fetched from the current `develop` branch before 
 - `Adaptor/include/Adaptor/NormalizedFrame.h`
 - `InputSource/CMakeLists.txt`
 - `InputSource/TemplateMatching/CMakeLists.txt`
-
 Confirmed current contracts:
 - `IAlgorithmConnector::process(const AlgorithmInput&)` already returns `AlgorithmExecution`.
 - `AlgorithmExecution` owns an `AlgorithmResult` plus optional `shared_ptr<const IAlgorithmOutput>`.
@@ -1192,3 +1190,121 @@ This is a recommendation only. The user has not yet confirmed whether to adopt t
 ### User instruction for command tracking
 
 When the user supplies or approves a command sequence, record its purpose and the resulting verified outcome in this file as part of the same development handoff update. Do not invent commands or record an outcome before the user provides its output.
+
+## Slice 1B design continuation — base-frame and preparation contracts (2026-11-12)
+
+### Source inspection findings
+
+The following current `develop` files were fetched and reviewed before this design update:
+
+- `InputSource/FrameCore/include/StandardFrame.h`
+- `InputSource/FrameCore/include/FrameSource.h`
+- `InputSource/FrameCore/include/FrameManager.h`
+- `Adaptor/include/Adaptor/NormalizedFrame.h`
+- `Adaptor/include/Adaptor/ProcessingProfile.h`
+- `Adaptor/include/Adaptor/FrameNormalizer.h`
+- `Adaptor/src/FrameNormalizer.cpp`
+- `Adaptor/include/Adaptor/AdaptorProcessor.h`
+- `Adaptor/src/AdaptorProcessor.cpp`
+- `AlgorithmConnector/include/AlgorithmConnector/AlgorithmInput.h`
+- `InputSource/AlgorithmManagement/include/AlgorithmManagement/AlgorithmModuleDescriptor.h`
+
+Verified observations:
+
+1. `framecore::StandardFrame` already represents owned BGR8 pixels at the standardized input dimensions. Its copy constructor/assignment clone the `cv::Mat`, but its public `image` member remains mutable.
+2. `StandardFrame` carries capture/standardization timestamps, source name and sequence, but not `SourceDescriptor` or source-session generation.
+3. `FrameSource.h` defines `SourceDescriptor` separately.
+4. `Adaptor::NormalizedFrame` carries pixel format/color space, timestamps, source name/descriptor and sequence. It also owns a public mutable `cv::Mat`; its copy operation clones the pixels.
+5. `FrameNormalizer` currently performs resize/aspect-ratio handling and pixel conversion. `AdaptorProcessor` currently calls it before temporal submission. This is the algorithm-specific preparation path that must eventually move out of Adaptor.
+6. Current `ProcessingProfile` mixes spatial/pixel settings with temporal settings. The intended split remains: target dimensions, aspect policy, pixel format/color space and interpolation move to Frame Preparation; target FPS and frame-selection policy remain with Adaptor temporal control.
+7. Current `AlgorithmInput` contains `shared_ptr<const adaptor::NormalizedFrame>`. Therefore the future PreparedFrame cannot be wired into existing connectors by changing only the preparation service. Preserve this connector contract during Slice 1B; plan a separate compatibility/migration step before changing the algorithm input type.
+
+### Recommended decision — StandardFrame plus immutable BaseFrame wrapper
+
+Recommended boundary:
+
+- Keep `framecore::StandardFrame` as the input type supplied by FrameCore/Adaptor to the Frame Preparation boundary.
+- Do not expose or retain it directly as the immutable algorithm-facing base-frame object.
+- Introduce an AlgorithmManagement-owned immutable `BaseFrame` wrapper, created from a `const StandardFrame&`, the matching `SourceDescriptor`, and the current source-session generation.
+- The factory performs one explicit deep copy of the BGR8 pixel storage. The wrapper owns that storage for its lifetime and exposes read-only metadata/data access only.
+- Do not expose `cv::Mat&`, `const cv::Mat&`, or a shallow-copyable `cv::Mat` header publicly: even a const reference can be copied into a writable OpenCV header that aliases the same pixels.
+- Public read-only access should be limited to dimensions, row stride, pixel format and a `const std::uint8_t*` data pointer. The FramePreparation implementation may create a private, non-escaping OpenCV matrix header over this storage for read-only processing.
+- Store frame identity and provenance in the wrapper: source-session generation, sequence, captured timestamp, standardized timestamp, source name and full `SourceDescriptor`.
+- Use `(generation, sequence)` as the per-session frame identity. Do not derive generation from sequence or timestamps; it must be supplied by the source-session owner.
+
+This is the recommended design, not yet an explicit user approval to implement. It avoids changing FrameCore's existing StandardFrame contract and creates a clear immutability boundary without a second mutable image owner.
+
+### Proposed FramePreparationRequest v1
+
+Use a value-type request with these semantics:
+
+- `outputFormat`: initially only BGR8 or GRAY8. Color space is implied by this format; do not duplicate a separate color-space field in v1.
+- `roi`: optional one rectangle in BaseFrame pixel coordinates. Missing ROI means the complete base frame.
+- `targetSize`: optional positive width/height. Missing target size means preserve the ROI dimensions and perform no resize.
+- `resizePolicy`: required when target size is present: Stretch or FitWithPadding. Do not include Crop/Fill in v1.
+- `interpolation`: explicit OpenCV-independent enum mapping to Nearest, Linear, Cubic, Area or Lanczos4. It is ignored only when no resize is requested; no hidden interpolation choice.
+- Padding: fixed zero-valued pixels in the requested output format for v1 (black for BGR8, zero for GRAY8). A configurable padding color is deferred until a real algorithm requires it.
+
+Validation:
+- Reject empty or invalid base frames, unsupported output formats, non-positive target dimensions, invalid enum values, empty ROI, negative ROI origin, or ROI extending outside the base frame.
+- Do not silently clamp ROI or target dimensions.
+- Use overflow-safe bounds validation for `x + width` and `y + height`.
+- ROI coordinates use top-left origin and integer pixel-edge coordinates with half-open bounds: `[x, x + width) × [y, y + height)`.
+
+### Proposed transformation and geometry rules
+
+1. Validate BaseFrame and request.
+2. Crop the requested ROI (or select the full frame).
+3. Convert BGR8 to the requested output format (BGR8 passthrough or BGR8-to-GRAY8).
+4. If a target size exists:
+   - Stretch: resize to the exact target width and height; horizontal and vertical scales may differ.
+   - FitWithPadding: preserve aspect ratio using the smaller scale, resize the complete ROI to fit inside the target canvas, then center it on a zero-filled canvas. If odd padding remains, the extra pixel goes on the right/bottom.
+5. Record the actual rounded resized width/height and actual X/Y scale values; coordinate mapping must use the actual integer output dimensions, not only the ideal floating-point scale.
+
+Coordinate mapping:
+- Prepared-frame coordinates are mapped back to BaseFrame coordinates using the ROI origin, actual resize scale and padding offsets.
+- Define the mapping in continuous pixel-edge coordinates, consistent with the half-open ROI convention.
+- For a prepared point `(x, y)`, the inverse mapping is:
+  `baseX = roi.x + (x - padLeft) / scaleX`
+  `baseY = roi.y + (y - padTop) / scaleY`
+- Also provide rectangle mapping by transforming all four edges and returning the enclosing base-frame rectangle. Mapping metadata must make padding explicit so points/boxes entirely in padding can be identified as outside the source image.
+
+### Proposed PreparedFrame immutability and metadata
+
+PreparedFrame should own immutable shared pixel storage and expose only read-only byte access/geometry publicly. It should retain:
+
+- original BaseFrame identity: generation and sequence;
+- capture and standardization timestamps;
+- source name and SourceDescriptor;
+- source dimensions and selected ROI/source region;
+- output dimensions, row stride and output pixel format;
+- coordinate mapping (ROI origin, actual scale and padding);
+- preparation completion timestamp if useful for latency metrics.
+
+No writable pixel alias or public mutable `cv::Mat` may escape. A consumer requiring mutable pixels must explicitly request/copy into its own buffer.
+
+### Proposed batch/cache/error contract
+
+- `IFramePreparationService` creates one `IFramePreparationBatch` for one immutable BaseFrame.
+- The batch accepts multiple independent requests and caches equivalent preparations only within that frame's fan-out batch.
+- Cache key: frame identity (generation + sequence) plus normalized ROI, output format, optional target dimensions, resize policy and interpolation. Padding is fixed in v1 and need not be a variable key field.
+- Normalize an omitted ROI to the full-frame rectangle before key comparison.
+- Equivalent requests within the same batch share the same immutable PreparedFrame storage.
+- Cache lifetime ends when the batch and all returned prepared-frame references are released. The manager must retain the batch until all consumers of that dispatch batch have completed or relinquished their prepared-frame references.
+- Return a structured per-request result (success with PreparedFrame, or a typed error). Invalid input, unsupported request, allocation failure or OpenCV transform failure for one request must not invalidate the BaseFrame or other requests.
+- Avoid an unbounded/global cache in v1.
+
+### Migration boundary and scope guard
+
+- Slice 1B should define and test BaseFrame, request/result, PreparedFrame, mapping, batch/cache and service without changing Template Matching or Main GUI.
+- Do not change `AlgorithmInput` from `NormalizedFrame` in the same slice. The current connector API is an explicit compatibility constraint; plan its migration only after the new preparation service is tested and a concrete consumer integration is designed.
+- Existing Direct/Recorded/Webcam capture, source generation, temporal control and current Adaptor tests must remain green throughout migration.
+- No source code, tests, CMake files or directories were changed in this design continuation.
+
+### Decisions still requiring user confirmation
+
+1. Approve the recommended `StandardFrame` input plus immutable AlgorithmManagement `BaseFrame` wrapper, with generation supplied by the source-session owner and one deep copy at the boundary.
+2. Approve the v1 request/transform rules: BGR8/GRAY8, one strict ROI, optional target size, Stretch/FitWithPadding, explicit interpolation, zero padding, and the stated coordinate mapping.
+3. Approve the one-frame batch-scoped cache and structured per-request failure behavior.
+
+Until these decisions are confirmed, this section is a design proposal only; do not begin Slice 1B implementation.
