@@ -1,5 +1,6 @@
 add_library(AlgorithmManagement STATIC
     src/AlgorithmRegistry.cpp
+    src/AlgorithmManager.cpp
     src/BaseFrameFactory.cpp
     src/CoordinateMapping.cpp
     src/FramePreparationService.cpp
@@ -27,6 +28,15 @@ if(BUILD_TESTING)
     add_test(
         NAME AlgorithmRegistryUnitTests
         COMMAND AlgorithmRegistryTests
+    )
+
+    add_executable(AlgorithmManagerTests
+        tests/AlgorithmManagerTests.cpp
+    )
+    target_link_libraries(AlgorithmManagerTests PRIVATE AlgorithmManagement)
+    add_test(
+        NAME AlgorithmManagerUnitTests
+        COMMAND AlgorithmManagerTests
     )
 
     add_executable(FramePreparationTests
