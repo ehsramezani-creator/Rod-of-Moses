@@ -1146,3 +1146,15 @@ Correction committed on develop:
 - This makes the test deterministic and verifies the intended behavior: gamma receives work while enabled, and receives no new work after removal. No production lifecycle code was changed.
 
 Windows Debug rebuild and the focused AlgorithmManagerUnitTests run are still required. Do not treat the correction as validated until the user reports the results.
+
+
+## Slice 1C — AlgorithmManager Windows Debug focused validation (2026-11-12)
+
+The user fast-forwarded local develop to commit 1e5ef6c, rebuilt the Debug configuration successfully, and reran AlgorithmManagerUnitTests after the deterministic synchronization correction.
+
+Confirmed result:
+- Debug build: succeeded; PowerShell build-failure guard was not triggered.
+- AlgorithmManagerUnitTests: 1/1 passed (0.27 seconds reported by CTest).
+- The prior failure at AlgorithmManagerTests.cpp:206 was resolved by waiting for both beta and gamma to finish processing frame 3 before removing gamma, then asserting gamma remains at 3 results after frame 4 is submitted to beta only.
+
+Next validation: run the complete Debug CTest suite with output on failure. If all tests pass, record the complete Debug baseline and proceed to Release build and test validation. No production source changes were made for this correction.
