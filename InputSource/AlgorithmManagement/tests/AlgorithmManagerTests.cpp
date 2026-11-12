@@ -3,6 +3,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <functional>
 #include <memory>
 #include <string>
 #include <thread>
@@ -138,11 +139,11 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
     check(registry.registerModule(std::make_shared<TestModule>("beta"), error));
     check(registry.registerModule(std::make_shared<TestModule>("gamma"), error));
 
-    AlgorithmManager manager(registry);
     std::atomic<std::uint64_t> alphaResults{0};
     std::atomic<std::uint64_t> betaResults{0};
     std::atomic<std::uint64_t> gammaResults{0};
     std::atomic<std::uint64_t> betaEpoch{0};
+    AlgorithmManager manager(registry);
 
     const auto config = [](const std::string& id)
     {
@@ -207,8 +208,8 @@ void testValidationAndWorkerStartFailureAreScoped()
     check(registry.registerModule(std::make_shared<TestModule>("healthy"), error));
     check(registry.registerModule(std::make_shared<TestModule>("broken"), error));
 
-    AlgorithmManager manager(registry);
     std::atomic<std::uint64_t> healthyResults{0};
+    AlgorithmManager manager(registry);
     auto callback = [&healthyResults](AlgorithmManager::ImmutableExecution)
     {
         healthyResults.fetch_add(1, std::memory_order_relaxed);
