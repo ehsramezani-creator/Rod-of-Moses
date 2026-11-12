@@ -1343,3 +1343,36 @@ User approved starting Slice 2A while retaining Template Matching controls/runti
 - Source changes committed; Windows Debug/Release build, CTest, and manual Direct/Recorded/Webcam UI validation are pending user-side validation.
 - No CMake target or test registration changes were required.
 - Do not mark Slice 2A complete until the user confirms successful build/tests and manual UI checks.
+
+## Slice 2A — validation complete; refine integrated Main Application UI before Slice 2B (2026-11-12)
+
+The user confirmed that all manual UI checks for the embedded Adaptor/Main Application window passed:
+
+- Adaptor is displayed beside Preview in the same Main Application window; the separate Open Adaptor flow is gone.
+- Source selection is locked while a source session is active and restored after all sources stop.
+- Adaptor source/connection/frame metadata updates correctly.
+- Recorded playback controls and timeline continue to work.
+- Direct, Recorded and Webcam flows were all tested successfully.
+
+The user also completed validation against the Slice 2A changes on develop:
+
+- Debug build succeeded; full Debug CTest: **23/23 passed**.
+- Release build succeeded; full Release CTest: **23/23 passed**.
+- Combined automated validation: **46/46 tests passed**.
+- Manual UI validation: all checks passed as reported by the user.
+
+Therefore **Slice 2A is build-, test- and manually validated**.
+
+### Updated next-step decision
+
+Do **not** proceed to Slice 2B / Algorithm Management UI yet.
+
+The user wants to make additional refinements to the current integrated Main Application + Adaptor window first. The user will describe the desired changes in the next discussion. Treat this as a new UI-refinement phase within the current integrated window:
+
+1. Gather and clarify the user's requested window/layout/interaction changes.
+2. Review only the relevant current UI implementation and identify the smallest safe changes.
+3. Record the agreed refinement scope and approval boundary here before implementation.
+4. Implement and validate the refinements without regressing Direct, Recorded, Webcam, Adaptor metadata, source-selection locking or Recorded playback/timeline.
+5. Keep Template Matching controls/runtime temporarily as already approved; do not start its Slice 2B migration until the user explicitly returns to that phase.
+
+No further source changes are authorized by this handoff entry alone. Await the user's detailed refinement requirements.
