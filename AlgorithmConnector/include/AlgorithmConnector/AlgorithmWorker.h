@@ -88,6 +88,10 @@ struct AlgorithmWorker final
                 result.configurationEpoch = input.configurationEpoch;
                 result.capturedAt = input.frame->capturedAt;
                 metrics.recordProcessed(result.succeeded);
+                // The source-generation lock protects processing itself, not
+                // observer delivery. Release it before invoking user code so a
+                // callback may safely begin/end a source session.
+                generationLock.unlock();
                 if (resultHandler)
                 {
                     try { resultHandler(execution); }
