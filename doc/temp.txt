@@ -1415,3 +1415,42 @@ Clarify the intended Reset behavior: should pressing **Adaptor Reset** keep the 
 - First confirm Reset semantics and any desired behavior for Confirm (especially whether the current previewed frame is the first frame submitted or whether submission starts with the next decoded frame).
 - Then review the exact affected APIs and present a bounded implementation plan for approval.
 - Preserve already validated Direct, Webcam, Recorded range/timeline behavior, source locking, Adaptor metadata and Template Matching compatibility.
+
+
+## Main Application refinement decisions — Reset, stream indicators and Live Preview (2026-11-12)
+
+The user clarified and confirmed the following behavior requirements. These decisions supersede the open Reset question in the preceding refinement entry.
+
+### Adaptor Reset — confirmed option 1
+
+- Reset keeps the Recorded video at its current preview/playback position; it does not rewind to the beginning.
+- Reset clears the Adaptor's current input and pending temporal/output state.
+- A fresh downstream input stream begins from the current video position, with its stream frame numbering restarted at 1.
+- Reset must not unnecessarily reset, stop or disrupt unrelated algorithms/peer workers.
+- Source generation / dispatcher queue boundaries must be handled so frames from before Reset cannot leak into the new stream.
+
+### Preview status indicators
+
+Add two status indicators in the upper corner of the preview panel:
+
+- **OFFLINE** blinks while no input stream has been activated/sent to Adaptor.
+- **ONLINE STREAM** blinks while Adaptor is active and receiving the input stream.
+- The two states are mutually exclusive; the indicator must reflect the actual Adaptor streaming state, not merely whether a video file is loaded or visually playing.
+
+### Live Preview checkbox
+
+- Add a checkbox labelled **Live Preview**.
+- Checked: render/update the incoming frame in the visual preview.
+- Unchecked: suppress visual frame rendering/update to reduce preview/UI processing load.
+- This checkbox controls visual presentation only. It must not by itself stop capture, frame submission to Adaptor, temporal processing, or downstream algorithm delivery.
+- Keep source/frame metadata and stream status behavior correct even when visual preview is disabled.
+
+### Remaining implementation clarification
+
+The earlier proposal to have Confirm submit the currently displayed preview frame as the first Adaptor frame remains the intended default unless code inspection reveals a correctness issue; verify and state the exact behavior in the implementation plan.
+
+### Approval boundary / next action
+
+- These are confirmed behavioral requirements, not yet authorization to modify source code.
+- Inspect the relevant current `develop` implementation and affected Adaptor/TemporalController APIs, then present a bounded plan covering Recorded preview/Confirm separation, video-position frame numbering, Reset, status indicators and Live Preview.
+- Preserve Direct/Webcam capture semantics and existing Template Matching compatibility. Do not proceed to Slice 2B.
