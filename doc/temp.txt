@@ -761,3 +761,139 @@ Observed results:
 - Full Release CTest: 22/22 passed (3.58 seconds).
 
 Therefore the implemented Slice 1B Frame Preparation foundation is build- and test-validated in both Debug and Release on the user's Windows environment. This validation covers the current 22-test suite; it does not imply that later AlgorithmManager integration, Template Matching migration, Main GUI integration, or Adaptor migration has been implemented.
+
+
+# Slice 1C — Detailed design proposal: AlgorithmManager and independent algorithm lifecycle
+Date: 2026-11-12
+Status: design proposal for user review; **no implementation authorized yet**.
+
+## Context inspected on develop
+- Slice 1A contracts/registry exist: `AlgorithmModuleDescriptor`, `IAlgorithmConfiguration`, `IAlgorithmSettingsPage`, `IAlgorithmModule`, `AlgorithmRegistry`.
+- `IAlgorithmModule::createConnector(configuration)` creates an `IAlgorithmConnector`; the module and registry are intended to remain stable for the application lifetime.
+- Slice 1B FramePreparation service and immutable frame types exist and are validated, but the current `IAlgorithmConnector::process(const AlgorithmInput&)` still consumes the existing normalized-frame contract. Slice 1C must not silently migrate that contract.
+- Existing `AlgorithmDispatcher` already provides fan-out, one dedicated `AlgorithmWorker` per connector, bounded per-worker queues, target-FPS and queue policies, source-session generation gating, metrics, and result callback isolation.
+- Current Dispatcher limitations confirmed in source: add/remove only while globally stopped; start/stop applies to all workers; result handler is global; no per-worker enable/disable/reconfigure; result metadata has source generation but no configuration epoch.
+- Existing `AlgorithmWorker::run` holds the source-generation shared lock during synchronous connector processing. A source transition waits for in-flight processing before completing. This source-session behavior must remain intact.
+
+## 1C objective
+Add the orchestration layer `AlgorithmManager` and the minimum Dispatcher extensions needed to give every registered algorithm an independent lifecycle, immutable configuration snapshot, isolated worker/configuration changes, status/metrics, and correctly filtered results. Do not replace the existing Dispatcher fan-out/queue/thread implementation with a second execution engine.
+
+## Ownership and responsibilities
+1. `AlgorithmRegistry`: owns/references immutable module definitions; validates stable IDs/API compatibility; deterministic enumeration. No worker state.
+2. `AlgorithmManager`: owns per-algorithm runtime records and is the single application-facing control plane. It coordinates module, configuration snapshot, connector, worker registration, enable/disable/reconfigure, status, metrics, active-algorithm budget, and result acceptance.
+3. `AlgorithmDispatcher`: remains execution substrate. Owns connector workers, bounded queues, worker threads, source generation, submission, execution metadata, and low-level metrics. It gains per-connector operations; it does not know settings widgets or module factories.
+4. `IAlgorithmModule`: remains factory/descriptor/settings-page contract. It does not own live worker state.
+5. `IAlgorithmSettingsPage`: GUI-thread-only settings UI. The manager must not create or manipulate QWidget instances from worker threads.
+
+Runtime record proposal (private to AlgorithmManager):
+- stable algorithm ID;
+- shared immutable module reference;
+- shared immutable active configuration snapshot (nullable until configured if module does not provide a default);
+- monotonically increasing configuration epoch (start at 1 for first accepted configuration);
+- lifecycle state and last error;
+- AlgorithmWorkerConfig;
+- whether user intends it enabled;
+- whether a worker is currently active.
+Do not persist settings in this slice.
+
+## Public AlgorithmManager operations
+Proposed synchronous control API (exact names can be finalized during header design):
+- `registerModules(const AlgorithmRegistry&)` or construct manager with a registry reference; reject duplicate runtime IDs and invalid modules.
+- `setConfiguration(id, immutableConfig)`: validate non-null, `typeId()`, `schemaVersion()`, and module-specific validation/factory acceptance before committing.
+- `enable(id)`: create connector from the active immutable config snapshot, verify connector descriptor ID matches module ID and is valid, then start only that connector's worker.
+- `disable(id)`: stop/cancel only that worker, discard its pending frames, wait for its in-flight synchronous process call to return, shutdown that connector, and preserve other workers/source session.
+- `reconfigure(id, newConfig)`: prepare and validate replacement before disturbing the current runtime; on success replace only that algorithm's connector/configuration and advance its configuration epoch. If replacement cannot be made live atomically, stop only that algorithm and rollback to the previous known-good config/connector; never change source generation.
+- read-only `status(id)`, `metrics(id)`, `configuration(id)`, and deterministic `algorithms()` snapshots.
+- manager-level frame submission forwards to the existing dispatcher; disabled/unconfigured/faulted algorithms receive no new frames.
+
+Configuration policy:
+- Configuration objects are immutable snapshots and are shared as `shared_ptr<const IAlgorithmConfiguration>`.
+- The manager checks configuration type ID and schema version against the module contract; a module-specific validation hook may be needed because the current interface does not expose one outside the settings page. Preferred minimal addition: a non-GUI validation method on `IAlgorithmModule` or a dedicated configuration validator; do not invoke a QWidget/settings page from a worker.
+- Connector factory returning null, throwing, invalid descriptor, or mismatched stable ID is a failed prepare and must not replace the active configuration.
+- No implicit default configuration is invented. A module must be explicitly configured before enable unless a later approved default-config contract is added.
+
+## Dispatcher extensions required
+Keep the current single dispatcher and its shared source-session gate. Add per-ID operations while retaining existing global APIs for compatibility:
+- start/enable one registered connector;
+- stop/disable one connector without stopping peers;
+- add/remove/replace a connector while peers continue running;
+- submit to active workers only;
+- query one worker as today.
+Implementation should factor worker lifecycle operations into helpers and preserve the existing lock discipline: never join a worker while holding the dispatcher registry mutex; callbacks must be able to query status/metrics without deadlock.
+Per-worker stop sequence:
+1. under dispatcher lock, mark that worker as stopping/not accepting submissions and close its queue;
+2. release dispatcher lock;
+3. request stop and join that worker only; an already-running synchronous `process()` is allowed to finish;
+4. drain/discard queued pending inputs;
+5. call that connector's `shutdown()`;
+6. update state and reopen/recreate queue only when a later enable starts a fresh lifecycle.
+Do not close or clear other workers' queues. Do not increment source generation for algorithm enable/disable/reconfigure.
+
+The global `start()`/`stop()` methods may remain as compatibility operations, but AlgorithmManager must use per-worker operations. Define and test behavior when no workers are enabled, when a worker faults, and when a peer is being enabled/disabled concurrently. If supporting concurrent control calls proves too complex, serialize manager control operations with a manager-level mutex and document that policy; frame submission and result delivery must remain safe.
+
+## Result freshness: two independent epochs
+Source generation and configuration epoch solve different problems and must not be conflated:
+- source `generation`: changes only when the input source session changes; existing SourceSessionGate remains owner.
+- `configurationEpoch`: changes for one algorithm whenever its accepted configuration/runtime is replaced or invalidated; owned by AlgorithmManager/that algorithm's worker.
+Proposed additive metadata:
+- add `configurationEpoch` to `AlgorithmInput` (captured at enqueue time);
+- add `configurationEpoch` to `AlgorithmResult`;
+- worker copies the input epoch into every result, alongside the existing algorithm ID, sequence and source generation.
+Manager accepts a result only if algorithm ID is still registered/enabled and result epoch equals that algorithm's current active epoch. Old queued/in-flight results from a previous configuration are dropped. Disabling invalidates the active epoch before/at stop so a late callback cannot update UI. Re-enabling creates a new epoch. Source generation validation remains independent and unchanged.
+Result callback contract: callback receives immutable execution data and must be delivered safely to observers; GUI consumers must use queued delivery onto the GUI thread. Do not invoke GUI widgets from worker threads. Define whether stale drops increment a dedicated manager counter or extend per-worker metrics.
+
+## Resource budget
+- Introduce manager policy `maxActiveAlgorithms`; no hardcoded thread count.
+- Enabling a new algorithm fails with a structured reason if the budget is exhausted; already enabled algorithms are not stopped automatically.
+- Default should be explicit and configurable at manager construction; do not guess a product default in implementation. Tests inject small limits (e.g. 1 and 2).
+- Count active/starting workers consistently to prevent concurrent enable calls exceeding the limit.
+
+## Lifecycle state model
+Recommended manager-visible states:
+- Unconfigured (no accepted config);
+- Disabled (configured but not running);
+- Starting;
+- Enabled/Running;
+- Stopping;
+- Faulted.
+The existing connector `AlgorithmStatus` (Stopped/Ready/Running/Faulted) remains lower-level worker status. Manager state may map/compose it with configuration and intent. Preserve error text and make transitions deterministic.
+Fault policy: a connector exception faults only its own worker; other algorithms continue. Manager marks only that algorithm Faulted and requires explicit disable/reconfigure/re-enable (exact recovery transition to be finalized).
+
+## FramePreparation boundary
+Slice 1C does not yet change connector input from `NormalizedFrame` to `PreparedFrame` and does not migrate Template Matching. The manager/dispatcher can keep current normalized-frame submission. A later integration slice will create one immutable BaseFrame and one batch per source frame, prepare per-algorithm requests, and fan out PreparedFrame inputs through a separately approved connector contract. Do not claim shared FramePreparation caching is active in live algorithm execution merely because Slice 1B service exists.
+
+## Explicit out of scope
+- Algorithm Management window/tabs and Main GUI launcher/integration.
+- Template Matching migration to AlgorithmManagement module.
+- Persistence/settings files.
+- Dynamic plugin loading/unloading; registration remains static/build-time.
+- Changing source selection, Adaptor normalization, `AlgorithmInput` frame payload type, or source-session lifecycle.
+- GPU scheduling, priority scheduling, CPU affinity, and automatic resource arbitration.
+- Multi-algorithm FramePreparation integration.
+
+## Slice 1C implementation sequence and acceptance tests
+1. Finalize public manager/runtime state and configuration-validation contracts.
+2. Extend Dispatcher with per-worker add/start/stop/remove/replace and active-only submission, preserving existing global behavior.
+3. Add configuration epoch propagation and stale-result rejection.
+4. Implement AlgorithmManager orchestration and active-algorithm budget.
+5. Add deterministic unit tests with fake modules/connectors:
+   - enable A and B; disable A; B continues receiving frames and results;
+   - disabled algorithm receives no new submissions;
+   - queues pending for A are discarded on disable; in-flight A finishes safely;
+   - source generation is unchanged by A enable/disable/reconfigure;
+   - reconfigure A advances only A's config epoch and rejects late old-config results;
+   - result from old source generation remains rejected by existing gate;
+   - connector factory null/throw/invalid ID/config type/schema failure leaves prior config/runtime intact;
+   - fault in A does not affect B; recovery is explicit and scoped to A;
+   - active-algorithm limit is enforced under repeated/concurrent enable requests;
+   - remove A while B runs; duplicate IDs and unknown IDs handled deterministically;
+   - existing Dispatcher, SourceSessionGate, AlgorithmRegistry, FramePreparation, and Template Matching tests remain passing.
+6. Build and run complete Debug and Release CTest suites; target suite grows from current 22 tests.
+
+## Decisions requiring user confirmation before implementation
+A. Approve the scope above: AlgorithmManager + per-worker Dispatcher lifecycle + configuration epoch + resource budget, with no GUI/Template Matching/PreparedFrame migration in Slice 1C.
+B. Configuration validation: approve a non-GUI module-level validation hook (recommended) rather than calling the settings-page QWidget for validation.
+C. Reconfigure strategy: approve prepare-first replacement; if two connectors cannot safely coexist temporarily, stop only that algorithm and rollback to last known-good configuration on failure.
+D. Resource budget default: choose an explicit initial `maxActiveAlgorithms` value, or require it to be supplied by the application composition root with no implicit default.
+E. Result delivery: approve immutable callback data plus GUI-thread queued dispatch by the eventual UI adapter; manager itself remains UI-agnostic.
+No implementation changes have been made for Slice 1C.
