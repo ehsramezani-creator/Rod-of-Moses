@@ -1176,3 +1176,33 @@ The user ran the complete CTest suite against build-validation-baseline in Relea
 Result: 23/23 tests passed; 0 failures; total reported test time 4.88 seconds. This includes AlgorithmManagerUnitTests, AlgorithmRegistryUnitTests, AlgorithmDispatcherUnitTests, AlgorithmWorkerSubmissionUnitTests, FramePreparationUnitTests, and the existing input/capture/Adaptor/TemplateMatching connector tests.
 
 Together with the previously recorded full Debug result (23/23), Slice 1C has passed the complete Debug and Release test suites in the user's Windows environment. The Release test run was reached after the Release build command; no build failure was reported. Further work should be a focused code review of lifecycle, epoch, rollback, destruction, callback and resource-failure behavior before declaring the slice fully complete. GUI integration, Template Matching migration, persistence, dynamic plugins, and live PreparedFrame connector migration remain outside this slice.
+
+
+## Slice 1C — Focused lifecycle/concurrency code review (2026-11-12)
+
+Reviewed the current develop implementations of AlgorithmManager, AlgorithmDispatcher, AlgorithmWorker, SourceSessionGate, BoundedFrameQueue, configuration-epoch transport, module validation, and the related Manager/Dispatcher tests. No production source was changed during this review.
+
+### Findings
+
+1. **High — reconfigure is not exception-safe when registering the replacement.** AlgorithmManager::reconfigure removes the old worker before calling dispatcher_.addConnector(replacement, ...). addConnector performs allocations (worker allocation, bounded-queue storage, and worker-map insertion) and can throw, e.g. std::bad_alloc. This call is not guarded. An exception can therefore escape after the old connector has been detached, bypassing restoreOldConnector and leaving the algorithm disabled with no registered worker. The rollback path itself also calls addConnector without an exception boundary. Make replacement registration and rollback exception-safe; preserve/report the last-known-good state if rollback allocation also fails.
+
+2. **High — resource-exhaustion handling is incomplete.** AlgorithmManager::enable and reconfigure assume dispatcher_.addConnector returns false on failure, but allocation failures can throw. Runtime-entry insertion can also throw. AlgorithmDispatcher::stop is noexcept but allocates a vector of worker IDs; allocation failure inside this noexcept function terminates the process. The stated requirement that resource failures be safely scoped and reported is therefore not fully met. Use exception-safe registration and a no-allocation or otherwise failure-safe shutdown traversal; convert recoverable allocation failures into clear operation errors without affecting peer workers.
+
+3. **Medium — callback reentrancy contract is incomplete and can deadlock.** AlgorithmWorker::run invokes the result handler while its per-frame shared lock on SourceSessionGate::processingMutex remains held. A result handler that calls AlgorithmManager::beginSourceSession/endSourceSession attempts to acquire the same shared_mutex exclusively from the worker thread and can deadlock. A handler that calls disable/remove/reconfigure can attempt to join its own worker; stopWorker is noexcept while jthread::join may throw on self-join, risking termination. The public header warns against lifecycle calls from callbacks, but does not explicitly prohibit source-session transitions (or recursive submit). Either deliver callbacks after releasing the generation lock where correctness permits, or clearly enforce/document a complete callback restriction and add a safe deferred-control mechanism.
+
+4. **Medium — runtime fault state and enabled state are distinct but not clearly surfaced.** If connector::process throws, the worker marks itself Faulted and closes its queue, but acceptingSubmissions and RuntimeState::enabled remain true. Subsequent submissions are rejected by the closed queue, while AlgorithmManager::isEnabled and activeCount still report the algorithm as enabled. This may be intentional logical-enable semantics, but callers need an explicit distinction between enabled/configured and operational/running; otherwise activeCount is misleading for capacity/UI decisions. Add a Manager-level fault-state test and define whether a fault automatically disables the algorithm or remains enabled-but-faulted.
+
+5. **Test coverage gap — important failure paths are not directly exercised.** Current Manager tests verify normal multi-algorithm operation, independent disable/remove, a successful reconfigure epoch advance, invalid configuration, and initialize failure. They do not exercise replacement registration failure/rollback, rollback failure, a result produced by an obsolete configuration epoch, callback reentrancy restrictions, or resource-allocation failure. Add deterministic injectable failure seams rather than relying on actual system memory exhaustion.
+
+### Verified positive behavior
+
+- Worker queues are bounded per algorithm; there is no application-defined active-algorithm count cap.
+- Scoped stop closes and clears only the target worker's pending queue, joins that worker, and leaves peers running.
+- Source generation and configuration epoch are separate; input snapshots the worker epoch at enqueue and result propagation preserves it.
+- Manager result routing rejects results whose epoch differs from the current runtime epoch, and disable/reconfigure invalidate the epoch before stopping the worker.
+- Source-session transition serializes generation changes and waits for in-flight processing before clearing pending frames.
+- Existing full Debug and Release suites both passed 23/23 tests, as recorded above.
+
+### Review conclusion
+
+Slice 1C has passed the user's complete Debug and Release test suites, but it should not yet be declared fully complete. Address findings 1–3 first (exception-safe reconfigure/resource handling and callback reentrancy), then add deterministic regression tests for rollback and stale-result rejection. Finding 4 requires an explicit API semantics decision. GUI integration, Template Matching migration, persistence, dynamic plugins, and live PreparedFrame connector migration remain out of scope.
