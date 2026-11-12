@@ -150,7 +150,7 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
         return std::make_shared<const TestConfiguration>(id);
     };
     const auto handler = [](std::atomic<std::uint64_t>& count,
-                            std::atomic<std::uint64_t>* epoch = nullptr)
+                            std::atomic<std::uint64_t>* epoch)
     {
         return [&count, epoch](AlgorithmManager::ImmutableExecution result)
         {
@@ -161,9 +161,9 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
         };
     };
 
-    check(manager.enable("alpha", config("alpha"), {}, handler(alphaResults), error));
+    check(manager.enable("alpha", config("alpha"), {}, handler(alphaResults, nullptr), error));
     check(manager.enable("beta", config("beta"), {}, handler(betaResults, &betaEpoch), error));
-    check(manager.enable("gamma", config("gamma"), {}, handler(gammaResults), error));
+    check(manager.enable("gamma", config("gamma"), {}, handler(gammaResults, nullptr), error));
     check(manager.activeCount() == 3);
 
     check(manager.submit(makeFrame(1)) == 3);
