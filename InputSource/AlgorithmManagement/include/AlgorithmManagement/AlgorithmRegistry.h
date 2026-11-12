@@ -2,6 +2,8 @@
 
 #include "AlgorithmManagement/IAlgorithmModule.h"
 
+#include <cstddef>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
