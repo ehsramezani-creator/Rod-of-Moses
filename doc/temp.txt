@@ -934,3 +934,118 @@ The following still require review before implementation:
 ### Status
 
 This refinement was based on current `develop` source files and the existing CMake target structure. It makes the proposed contracts more precise but does not constitute approval to implement them. No source, test, CMake, or directory changes were made. No build or test was run. The next design task is to resolve the eight open decisions above and then present the first implementation slice with exact API signatures and test cases for approval.
+
+
+## Algorithm Management — recommended defaults and first implementation slice (2026-11-12)
+
+This section resolves the open design questions with recommended defaults so they can be reviewed as one coherent proposal. These are not yet user-approved implementation decisions.
+
+### Recommended module/configuration lifetime
+
+- Built-in module definitions are registered once at application startup and remain immutable for the application lifetime.
+- The registry stores shared immutable module definitions; it does not own enabled/disabled state or worker threads.
+- A module creates a fresh immutable configuration snapshot from its settings page and creates a connector from that snapshot.
+- The connector is the runtime instance. Disabling an algorithm shuts down and destroys that connector; enabling it again creates a fresh connector from the last accepted configuration snapshot.
+- The module definition and settings-page implementation remain available while the algorithm is disabled.
+- This avoids retaining a half-shutdown connector and gives reconfiguration a clean create/validate/start/swap lifecycle.
+
+Proposed conceptual interfaces:
+
+```cpp
+class IAlgorithmConfiguration
+{
+public:
+    virtual ~IAlgorithmConfiguration() = default;
+    virtual std::string_view typeId() const noexcept = 0;
+    virtual std::uint32_t schemaVersion() const noexcept = 0;
+};
+
+class IAlgorithmSettingsPage
+{
+public:
+    virtual ~IAlgorithmSettingsPage() = default;
+    virtual QWidget* widget(QWidget* parent) = 0;
+    virtual bool validate(std::string& error) const = 0;
+    virtual std::shared_ptr<const IAlgorithmConfiguration>
+        createConfiguration(std::string& error) const = 0;
+};
+
+class IAlgorithmModule
+{
+public:
+    virtual ~IAlgorithmModule() = default;
+    virtual const AlgorithmModuleDescriptor& descriptor() const noexcept = 0;
+    virtual std::unique_ptr<IAlgorithmSettingsPage>
+        createSettingsPage() const = 0;
+    virtual std::shared_ptr<IAlgorithmConnector>
+        createConnector(
+            std::shared_ptr<const IAlgorithmConfiguration> configuration) const = 0;
+};
+```
+
+The exact namespace, include dependencies, error/result type and ownership semantics will be settled in the header specification. The conceptual contract intentionally keeps module-specific configuration opaque to AlgorithmManagement. The manager validates the configuration's type ID/schema version against the module before passing it to the module factory.
+
+### Settings persistence
+
+Recommended initial scope: do not introduce a generic settings database in the first implementation slice. The settings page creates a validated immutable configuration snapshot; each algorithm module may later serialize/restore its own configuration through a versioned module-owned mechanism. This avoids forcing unrelated algorithms into one generic key/value schema. Persistence should be a separate follow-up once the first two modules demonstrate common needs.
+
+### Qt settings-page ownership
+
+- `IAlgorithmSettingsPage::widget(parent)` returns a QWidget owned by the supplied Qt parent after insertion into the tab host.
+- The settings-page controller object must outlive the widget and be destroyed only after the tab is removed.
+- All settings-page creation, validation and widget interaction occur on the GUI thread.
+- The manager stores the settings-page controller alongside the module record; it does not inspect child controls or algorithm-specific values.
+
+### Static registration
+
+Use an explicit composition-root function such as `registerBuiltInAlgorithms(AlgorithmRegistry&)` called by the application startup code. Avoid static global self-registration and linker side effects; explicit registration is deterministic, testable and easier to diagnose. Dynamic shared-library loading remains out of scope.
+
+### Frame preparation v1 defaults
+
+- One ROI rectangle per request, expressed in normalized base-frame pixel coordinates.
+- ROI clipping policy: reject an out-of-bounds or empty ROI rather than silently changing its meaning.
+- Transform order: validate source -> crop ROI -> convert pixel format/color space -> resize.
+- Initial output layouts: BGR8 and GRAY8 only.
+- Initial resize policies: exact stretch and aspect-preserving fit-with-padding. Do not add crop/fill or arbitrary transform graphs in v1.
+- The request explicitly states interpolation; the default for downscale/upscale must be documented rather than hidden.
+- PreparedFrame carries original frame identity and a coordinate transform describing ROI origin, scale and padding, so algorithm result coordinates can be mapped back to normalized-frame coordinates.
+- The prepared image is exposed as immutable shared storage. A request that would require a mutable alias receives a distinct owned buffer; no writable cv::Mat handle escapes.
+- Cache key includes requested output format/color space, ROI, target dimensions, resize policy and interpolation. Cache is scoped to one source frame's fan-out batch and released after all consumers finish.
+- If two algorithms request identical preparation, they share the same immutable prepared image. If requirements differ, each receives its own prepared representation.
+- A preparation failure is reported to the requesting algorithm only; other preparation requests and algorithm workers continue.
+
+### Per-worker lifecycle defaults
+
+- Disabling an algorithm prevents new submissions immediately, requests cancellation/stop of its worker, discards queued-but-not-started frames, lets the currently executing frame finish, then joins the worker before releasing the connector.
+- Re-enabling creates a fresh connector from the last validated configuration.
+- Reconfiguration follows prepare-first semantics: validate configuration and create/initialize replacement before retiring the current worker where feasible. If the execution framework cannot safely host both briefly, stop only the target worker, preserve its last good configuration for rollback, and never touch other workers.
+- Global source-session transitions continue to invalidate work for all algorithms. Algorithm configuration epochs are separate from source generation.
+- The first resource policy should be an explicit configurable `maxActiveAlgorithms` in AlgorithmManager. The initial default value should be agreed during implementation planning based on expected target hardware; do not hard-code an arbitrary thread count into AlgorithmDispatcher.
+- Queue capacity and overflow policy remain per algorithm, using the existing `AlgorithmWorkerConfig` as the starting point.
+
+### First implementation slice proposed for approval
+
+Keep the first code change deliberately small and independently testable. Do not migrate Template Matching or change Main GUI in this slice.
+
+**Slice 1A — public module contracts and registry only**
+- Add `InputSource/AlgorithmManagement/CMakeLists.txt` and a library target with no dependency on concrete algorithm targets.
+- Add `AlgorithmModuleDescriptor.h`, `IAlgorithmConfiguration.h`, `IAlgorithmSettingsPage.h`, `IAlgorithmModule.h`, `AlgorithmRegistry.h`.
+- Add focused `AlgorithmRegistry.cpp` and tests for registration, duplicate ID rejection, invalid descriptors, API-version compatibility, lookup and deterministic enumeration.
+- Add an explicit built-in registration function declaration/implementation, but do not yet register Template Matching or change the application composition root.
+- Link only the stable generic dependencies needed by these contracts; avoid OpenCV algorithm implementation dependencies in this target. Qt Widgets is needed only for the settings-page interface.
+- Do not change AlgorithmDispatcher, Adaptor, Template Matching, or MainWindow in this slice.
+
+**Slice 1B — frame preparation contracts and service**
+- Add preparation request, immutable PreparedFrame, coordinate mapping and service interface/implementation.
+- Add deterministic tests for BGR/Gray conversion, ROI validation, resize policies, coordinate mapping, equivalent-request sharing, cache lifetime and failure isolation.
+- Keep the service independent of concrete algorithms.
+
+**Slice 1C — per-worker lifecycle and manager**
+- Add safe single-worker start/stop/remove and enabled-state submission gating.
+- Add per-algorithm result routing and configuration epochs.
+- Add tests proving one worker can be disabled/reconfigured/faulted while another continues receiving and processing frames; test stale source generations and stale configuration epochs.
+- Add AlgorithmManager only after these worker primitives have clear tested semantics.
+
+### Approval boundary
+
+No files/directories other than this planning document were changed in this design step. The interfaces above are illustrative signatures, not committed source code. The proposed defaults and Slice 1A are ready for review; do not begin implementation until the user explicitly approves the contract and first slice.
