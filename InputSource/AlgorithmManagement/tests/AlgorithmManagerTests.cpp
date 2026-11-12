@@ -197,13 +197,16 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
     check(manager.reconfigure("beta", replacementConfig, error));
     check(manager.isEnabled("beta"));
     check(manager.submit(makeFrame(3)) == 2);
-    check(waitFor([&] { return betaResults.load() == 3; }));
+    check(waitFor([&]
+    {
+        return betaResults.load() == 3 && gammaResults.load() == 3;
+    }));
     check(betaEpoch.load() == 2);
 
     check(manager.remove("gamma", error));
     check(manager.submit(makeFrame(4)) == 1);
     check(waitFor([&] { return betaResults.load() == 4; }));
-    check(gammaResults.load() == 2);
+    check(gammaResults.load() == 3);
 
     check(manager.remove("alpha", error));
     check(manager.remove("beta", error));
