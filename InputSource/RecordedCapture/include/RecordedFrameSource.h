@@ -4,6 +4,7 @@
 
 #include <opencv2/videoio.hpp>
 
+#include <cstdint>
 #include <string>
 
 namespace recorded
@@ -31,6 +32,8 @@ public:
     int height() const;
     double durationSeconds() const;
     double positionMilliseconds() const;
+    // Zero-based index of the most recently decoded frame; zero before first read.
+    std::uint64_t currentFrameNumber() const;
     bool seekMilliseconds(double milliseconds);
 
     // Configure the selected segment as [startMilliseconds, endMilliseconds).
