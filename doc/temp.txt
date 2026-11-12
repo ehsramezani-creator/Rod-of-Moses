@@ -1666,3 +1666,24 @@ The instrumented focused Debug test now identifies the exact failing assertion:
 Source/test commit on `develop`: `805576f3fae4b39c88453a96769d6268e8fc6e65` (`Correct FitWithPadding coordinate test point`).
 
 Next: fast-forward local `develop`, rebuild Debug, rerun only `FramePreparationUnitTests`; if it passes, run full Debug CTest. Do not begin Release validation until full Debug passes.
+
+
+## FramePreparationUnitTests Debug focused validation passed — 2026-11-12
+
+The user fast-forwarded local `develop` to `b8a29aa`, rebuilt Debug successfully, and reran only:
+
+```powershell
+ctest --test-dir $build -C Debug -R "^FramePreparationUnitTests$" --output-on-failure -V
+```
+
+Result: **1/1 passed** in 0.11 seconds. All six instrumented cases passed:
+- BaseFrame ownership and metadata
+- Gray conversion and ROI
+- Stretch and coordinate mapping
+- Fit padding and padding point
+- Batch cache and failure isolation
+- Concurrent equivalent requests
+
+This confirms the corrected FitWithPadding test point resolves the prior assertion failure; no production implementation change was needed. Debug build also completed successfully, including AlgorithmManagement, FramePreparationTests.exe, InputSourceApp, and standalone package deployment.
+
+Next validation: run the complete Debug CTest suite. Do not start Release validation until the complete Debug suite passes.
