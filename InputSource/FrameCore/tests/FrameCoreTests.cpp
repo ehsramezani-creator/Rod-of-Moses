@@ -28,7 +28,11 @@ void testBgrFramePreservesNativeSize()
     assert(output.image.rows == 100);
     assert(output.image.type() == CV_8UC3);
     assert(output.sequence == 7);
+    assert(output.displayFrameNumber == 7);
     assert(output.sourceName == "test");
+
+    StandardFrame copied = output;
+    assert(copied.displayFrameNumber == 7);
 }
 
 void testFrameManagerOwnsIndependentImageData()
