@@ -85,6 +85,7 @@ struct AlgorithmWorker final
                 result.algorithmId = connector->descriptor().id;
                 result.inputSequence = input.frame->sequence;
                 result.generation = input.generation;
+                result.configurationEpoch = input.configurationEpoch;
                 result.capturedAt = input.frame->capturedAt;
                 metrics.recordProcessed(result.succeeded);
                 if (resultHandler)
