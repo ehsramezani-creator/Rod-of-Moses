@@ -247,7 +247,6 @@ Created and re-fetched two focused headers on develop:
 Both files are below the 150-line limit and each has one responsibility. No existing source, dispatcher, connector, tests, or CMake files were changed in this step. The current runtime contract therefore remains unchanged.
 
 ### Next steps
-
 1. Add a focused test translation unit for output type/version and shared payload lifetime; register it in the existing AlgorithmConnector CMake test section.
 2. Add capture timestamp provenance to AlgorithmResult and migrate the connector interface/diagnostic connector to AlgorithmExecution.
 3. Before changing Dispatcher behavior, decompose the 515-line implementation into single-purpose units no larger than 150 lines; do not append execution logic to the oversized header.
@@ -497,7 +496,6 @@ InputSource/
 ```
 
 The exact internal file names may be refined during implementation, but the module ownership boundaries are mandatory. The current `InputSource/TemplateMatching` module has not yet been moved; its migration to `InputSource/Algorithms/TemplateMatching` must be a separately controlled change with before/after validation.
-
 ### Shared image-preparation boundary
 
 AlgorithmManagement will provide reusable, algorithm-neutral preparation capabilities such as color/layout conversion, grayscale or BGR representations, resizing, and ROI preparation. It should preserve immutable shared frame data and frame identity/timing/session metadata, reuse compatible prepared representations where practical, and avoid unnecessary full-frame copies.
@@ -997,7 +995,6 @@ Recommended initial scope: do not introduce a generic settings database in the f
 - The manager stores the settings-page controller alongside the module record; it does not inspect child controls or algorithm-specific values.
 
 ### Static registration
-
 Use an explicit composition-root function such as `registerBuiltInAlgorithms(AlgorithmRegistry&)` called by the application startup code. Avoid static global self-registration and linker side effects; explicit registration is deterministic, testable and easier to diagnose. Dynamic shared-library loading remains out of scope.
 
 ### Frame preparation v1 defaults
@@ -1138,3 +1135,60 @@ Debug build/test output has not yet been supplied in this validation report. The
 - The reported CTest inventory in both configurations does not include `AlgorithmRegistryUnitTests`.
 - Therefore, existing Debug and Release test suites pass, but the new AlgorithmRegistry test has not yet been demonstrated as registered or executed.
 - Slice 1A validation remains incomplete until the build tree is reconfigured with the current CMake files, `ctest -N` confirms `AlgorithmRegistryUnitTests` is registered, and that test passes in Debug and Release.
+
+## Session handoff update — Slice 1A validation and Slice 1B design (2026-11-12)
+
+### Development-log maintenance rule — reaffirmed by the user
+
+For every development-related response/work step, update this `doc/temp.txt` on `develop` so the live handoff records:
+- verified progress and remaining work;
+- architectural decisions and changes made during development;
+- user instructions, approvals, constraints and explicit approval gates;
+- commands/validation evidence supplied by the user when relevant to the next step.
+
+Append or revise the relevant progress entry before reporting that the log was updated. Preserve prior history and explicitly supersede stale status statements rather than silently erasing them. Never claim an update unless the GitHub write succeeds.
+
+This is the active session log rule. It does not change the separate `rmf.txt` rule: `rmf.txt` remains a stable reference for fixed project paths/addresses/information and is updated only at the agreed end-of-mission handoff after the current `temp.txt` tasks are complete.
+
+### Slice 1A — latest validation result
+
+The earlier 20-test reports and the pending-registry-test status above are historical and are superseded by the following later validation supplied by the user:
+
+- CMake was reconfigured against the current source so that `AlgorithmRegistryUnitTests` was registered.
+- The dedicated `AlgorithmRegistryUnitTests` passed in Release (1/1).
+- The dedicated `AlgorithmRegistryUnitTests` passed in Debug (1/1).
+- Full Debug build and CTest completed successfully: 21/21 tests passed, 0 failed.
+- Full Release build and CTest completed successfully: 21/21 tests passed, 0 failed.
+
+Therefore Slice 1A is validated in both Debug and Release, including the newly registered registry test. The old instruction to stop before Slice 1B pending registry-test registration is resolved.
+
+### Slice 1B — confirmed architectural direction
+
+The user approved the central separation:
+
+- Adaptor produces only a standardized base frame; it does not perform algorithm-specific ROI, resize or color/layout preparation.
+- The base frame is BGR8 by default and retains the original frame dimensions.
+- Adaptor continues to own capture-source handling, source-session/generation identity and temporal frame selection/control.
+- AlgorithmManagement owns the shared, algorithm-neutral Frame Preparation service. It derives the representations requested by each enabled algorithm.
+- Algorithm-specific preparation requirements/configuration remain outside Adaptor.
+- Existing Adaptor/NormalizedFrame behavior must be migrated gradually; do not abruptly remove or break `NormalizedFrame`, `FrameNormalizer`, or existing Direct/Recorded/Webcam paths. Preserve compatibility until the new boundary is implemented and validated.
+- Preparation outputs must preserve frame identity/timing/session metadata, use immutable pixel ownership, define ROI/resize/color-conversion semantics explicitly, and isolate a preparation failure to the requesting algorithm.
+
+No Slice 1B source, test or CMake changes have been made yet. The work remains in design review.
+
+### Current design question — not yet approved
+
+A candidate implementation boundary was proposed: use `framecore::StandardFrame` as the incoming base-frame contract and create an immutable wrapper at the AlgorithmManagement Frame Preparation boundary, rather than introducing a duplicate base-frame type.
+
+This is a recommendation only. The user has not yet confirmed whether to adopt this `StandardFrame` plus immutable-wrapper approach. Do not implement it until the user confirms and the ownership/metadata contract is finalized.
+
+### Next work
+
+1. Confirm the base-frame type/ownership decision (`StandardFrame` plus immutable wrapper, or an explicitly selected alternative).
+2. Finalize the public contracts for base-frame identity/metadata, `FramePreparationRequest`, immutable `PreparedFrame`, ROI coordinate convention, resize/padding behavior, transform order, cache key/lifetime and per-request errors.
+3. Present the exact files/interfaces/tests for Slice 1B and obtain explicit implementation approval.
+4. Implement Slice 1B only after approval; validate Debug and Release and preserve all existing capture/Adaptor/dispatcher tests.
+
+### User instruction for command tracking
+
+When the user supplies or approves a command sequence, record its purpose and the resulting verified outcome in this file as part of the same development handoff update. Do not invent commands or record an outcome before the user provides its output.
