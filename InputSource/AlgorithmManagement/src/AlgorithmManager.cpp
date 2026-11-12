@@ -1,6 +1,8 @@
 #include "AlgorithmManagement/AlgorithmManager.h"
 
+#include <exception>
 #include <limits>
+#include <string_view>
 #include <utility>
 
 namespace algorithm_management
