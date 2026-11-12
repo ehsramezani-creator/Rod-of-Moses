@@ -288,17 +288,23 @@ public:
         auto* previewPanel = new QWidget(this);
         auto* previewLayout = new QVBoxLayout(previewPanel);
         previewLayout->setContentsMargins(0, 0, 0, 0);
-        auto* previewHeader = new QHBoxLayout();
-        offlineStatusWidget_ = new QWidget(previewPanel);
+
+        // Overlay stream status inside the preview image area.
+        auto* previewStatusLayout = new QHBoxLayout(previewLabel_);
+        previewStatusLayout->setContentsMargins(8, 8, 8, 0);
+        previewStatusLayout->addStretch();
+
+        offlineStatusWidget_ = new QWidget(previewLabel_);
         auto* offlineLayout = new QHBoxLayout(offlineStatusWidget_);
         offlineLayout->setContentsMargins(4, 0, 4, 0);
         offlineIconLabel_ = new QLabel(offlineStatusWidget_);
-        offlineIconLabel_->setPixmap(createConnectionIcon(false, QColor(150, 150, 150)));
+        offlineIconLabel_->setPixmap(createConnectionIcon(false, QColor(220, 45, 45)));
         auto* offlineText = new QLabel("OFFLINE", offlineStatusWidget_);
-        offlineText->setStyleSheet("font-weight: bold; color: #9a9a9a;");
+        offlineText->setStyleSheet("font-weight: bold; color: #e53935;");
         offlineLayout->addWidget(offlineIconLabel_);
         offlineLayout->addWidget(offlineText);
-        onlineStatusWidget_ = new QWidget(previewPanel);
+
+        onlineStatusWidget_ = new QWidget(previewLabel_);
         auto* onlineLayout = new QHBoxLayout(onlineStatusWidget_);
         onlineLayout->setContentsMargins(4, 0, 4, 0);
         onlineIconLabel_ = new QLabel(onlineStatusWidget_);
@@ -307,16 +313,15 @@ public:
         onlineText->setStyleSheet("font-weight: bold; color: #2dbd69;");
         onlineLayout->addWidget(onlineIconLabel_);
         onlineLayout->addWidget(onlineText);
+
+        previewStatusLayout->addWidget(offlineStatusWidget_);
+        previewStatusLayout->addWidget(onlineStatusWidget_);
+        previewLayout->addWidget(previewLabel_, 1);
+
         livePreviewCheckBox_ = new QCheckBox("Live Preview", previewPanel);
         livePreviewCheckBox_->setChecked(true);
         livePreviewCheckBox_->setToolTip(
             "When disabled, skip preview image conversion and rendering while input processing continues.");
-        previewHeader->addWidget(offlineStatusWidget_);
-        previewHeader->addWidget(onlineStatusWidget_);
-        previewHeader->addStretch();
-        previewHeader->addWidget(livePreviewCheckBox_);
-        previewLayout->addLayout(previewHeader);
-        previewLayout->addWidget(previewLabel_, 1);
 
         adaptorWindow_ = new adaptor::AdaptorWindow(this);
         auto* adaptorScrollArea = new QScrollArea(this);
@@ -340,9 +345,12 @@ public:
         templateStatusLabel_ = new QLabel("Template: not selected");
         buttonLayout->addWidget(selectTemplateButton_);
         buttonLayout->addWidget(templateStatusLabel_, 1);
-        confirmButton_ = new QPushButton("Confirm");
+        confirmButton_ = new QPushButton("Active Adaptor");
+        confirmButton_->setToolTip(
+            "Activate the selected input source and begin sending frames to the Adaptor.");
         stopButton_ = new QPushButton("Stop");
         stopButton_->setEnabled(false);
+        buttonLayout->addWidget(livePreviewCheckBox_);
         buttonLayout->addWidget(confirmButton_);
         buttonLayout->addWidget(stopButton_);
         buttonLayout->addStretch();
