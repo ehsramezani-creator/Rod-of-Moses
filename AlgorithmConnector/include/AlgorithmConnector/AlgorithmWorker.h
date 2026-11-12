@@ -124,6 +124,8 @@ struct AlgorithmWorker final
     std::jthread thread;
     // Protected by AlgorithmDispatcher's registry mutex.
     bool acceptingSubmissions = false;
+    // Protected by AlgorithmDispatcher's registry mutex.
+    std::uint64_t configurationEpoch = 1;
     std::chrono::steady_clock::time_point nextEligible{};
     mutable std::mutex statusMutex;
     AlgorithmStatus currentStatus{};
