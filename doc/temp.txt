@@ -982,3 +982,13 @@ No numeric active-algorithm cap has been introduced. The Dispatcher worker colle
 These changes are committed but have **not yet been built or tested** in the user's Windows environment. Do not describe them as validated.
 
 Next, the user should fast-forward local `develop`, build Debug and run the focused `AlgorithmDispatcherUnitTests`. Inspect any failure before proceeding to configuration-epoch propagation and AlgorithmManager. Do not run Release until the focused Debug result is understood. Existing full-suite Debug/Release baselines before this increment were 22/22 passed for Slice 1B.
+
+
+### Compatibility correction — global versus scoped stop semantics
+
+A final source review caught an important compatibility distinction before user validation:
+- Existing global `AlgorithmDispatcher::stop()` behavior drains already queued inputs and waits for them, as covered by the pre-existing `testStopWaitsForInFlightWorkAndDrainsQueuedFrames`.
+- The newly introduced per-worker `stopConnector(id)` must instead discard that algorithm's pending queue while allowing only its in-flight call to finish.
+- The Dispatcher now uses separate stop behavior for these two paths: global stop preserves the legacy drain semantics; scoped stop discards pending inputs and records them as stale-discarded.
+
+Correction commit on `develop`: `9161b3f4b08ec08a7dd493bd8a4e339337b91f1c` (`Preserve global dispatcher stop queue semantics`). This is a source-level compatibility correction, not yet build/test-validated.
