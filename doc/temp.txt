@@ -1599,3 +1599,64 @@ The user requested:
 - These UI refinements have been committed but have not yet been built or manually checked.
 - Rebuild Debug and Release and run the full CTest suite before manual UI validation.
 - Then verify the packaged Release executable launches, and inspect the new control alignment, preview overlays, OFFLINE red styling and Active Adaptor behavior.
+
+
+## Session handoff — automated validation complete; manual UI validation deferred (2026-11-12)
+
+The user decided to stop testing for today and continue the manual UI checks tomorrow. No application GUI inspection was performed in this session.
+
+### Automated validation reported by the user
+
+- Debug CTest: **23/23 passed**, 0 failed; total test time 3.41 seconds.
+- Release CTest: **23/23 passed**, 0 failed; total test time 3.52 seconds.
+- These results supersede the earlier 20/21/23-test pending-validation notes above where they refer to the current refinement validation. The latest complete test inventory contains 23 tests in each configuration.
+- Do not infer a separate Debug build result solely from the pasted CTest output; the confirmed result recorded here is the Debug test run.
+
+### Release package verification
+
+The user checked the packaged Release executable and deployment files:
+
+- Packaged executable: `InputSource/build-package/Release/InputSourceApp.exe`
+- Validation executable: `InputSource/build-validation-baseline/Release/InputSourceApp.exe`
+- Both executable files have the same SHA256:
+  `DD68B0C7F4AF53E3496838705C9110297C9147D3BE35266443023F241683CA9C`
+- Both are 285,696 bytes; recorded modification times differ by approximately one second.
+- The package contains `platforms/qwindows.dll`.
+- Package `qt.conf` contains:
+  ```ini
+  [Paths]
+  Prefix = .
+  Plugins = platforms
+  ```
+- Conclusion: the packaged Release executable matches the validation executable; no package rebuild or executable copy is currently indicated.
+- Correct launch command for the next manual check:
+  ```powershell
+  $exe = ".\\InputSource\\build-package\\Release\\InputSourceApp.exe"
+  if (!(Test-Path $exe)) { throw "Release package executable not found" }
+  Start-Process -FilePath (Resolve-Path $exe) -WorkingDirectory (Resolve-Path (Split-Path $exe))
+  ```
+- The validation-build executable is not the standalone launch target because its Qt deployment files are absent; use the packaged path above.
+
+### Deferred manual checks — next session
+
+Launch the packaged Release executable and inspect:
+
+1. Live Preview checkbox is horizontally aligned in the same action row as **Active Adaptor** and **Stop**.
+2. OFFLINE and ONLINE STREAM indicators are overlaid inside the Preview image area, not outside it.
+3. OFFLINE icon and text are red; ONLINE STREAM remains green.
+4. OFFLINE blinks while Adaptor is inactive; ONLINE STREAM blinks while the Adaptor stream is active.
+5. The renamed **Active Adaptor** control activates the selected source and starts delivery to Adaptor.
+6. Recorded file load remains paused; preview play/pause/seek before activation does not submit frames downstream.
+7. Active Adaptor submits the currently visible Recorded frame as stream sequence 1; subsequent frame numbering follows video position for display.
+8. Stop returns to offline/preview-only mode while retaining the loaded video.
+9. Reset preserves the current Recorded position, clears the old downstream stream boundary and restarts sequence numbering at 1.
+10. Turning Live Preview off suppresses visual rendering only; capture, Adaptor processing, metadata and algorithm delivery continue. Re-enabling preview restores the latest available preview frame.
+11. Confirm Direct and Webcam flows remain functional and source selection locks/unlocks correctly.
+
+### Current handoff state
+
+- Automated test suites: Debug 23/23 and Release 23/23 passed.
+- Packaged Release executable: hash-verified identical to the validation executable; Qt deployment files are present.
+- Manual GUI startup and all visual/behavioral checks above: **not yet performed; explicitly deferred by the user until tomorrow**.
+- Slice 2B remains out of scope and must not begin until the refinement checks are completed and the user explicitly approves proceeding.
+- No change to `rmf.txt` is part of this handoff.
