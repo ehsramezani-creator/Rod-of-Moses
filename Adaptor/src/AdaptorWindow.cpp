@@ -2,21 +2,15 @@
 
 #include <QFormLayout>
 #include <QGroupBox>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QPushButton>
 #include <QVBoxLayout>
 
 namespace adaptor
 {
 
 AdaptorWindow::AdaptorWindow(QWidget* parent)
-    : QWidget(parent, Qt::Window)
+    : QWidget(parent)
 {
-    setWindowTitle("Adaptor - Video Input");
-    resize(680, 480);
-    setMinimumSize(520, 400);
-
     auto* mainLayout = new QVBoxLayout(this);
 
     auto* titleLabel = new QLabel("Video Stream Adaptor", this);
@@ -71,15 +65,6 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     mainLayout->addWidget(statusGroup);
 
     mainLayout->addStretch();
-
-    auto* buttonLayout = new QHBoxLayout();
-    buttonLayout->addStretch();
-    auto* closeButton = new QPushButton("Close", this);
-    buttonLayout->addWidget(closeButton);
-    mainLayout->addLayout(buttonLayout);
-
-    connect(closeButton, &QPushButton::clicked, this, [this]() { close(); });
-
     clearInputFrameInfo();
 }
 
