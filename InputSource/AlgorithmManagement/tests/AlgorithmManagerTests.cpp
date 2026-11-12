@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <stdexcept>
 #include <thread>
 #include <utility>
 
@@ -32,23 +33,27 @@ void check(
 class TestConfiguration final : public IAlgorithmConfiguration
 {
 public:
-    explicit TestConfiguration(std::string id, bool initializeSucceeds = true)
-        : id_(std::move(id)), initializeSucceeds_(initializeSucceeds) {}
+    explicit TestConfiguration(std::string id, bool initializeSucceeds = true,
+                               bool processThrows = false)
+        : id_(std::move(id)), initializeSucceeds_(initializeSucceeds),
+          processThrows_(processThrows) {}
 
     std::string_view typeId() const noexcept override { return id_; }
     std::uint32_t schemaVersion() const noexcept override { return 1; }
     bool initializeSucceeds() const noexcept { return initializeSucceeds_; }
+    bool processThrows() const noexcept { return processThrows_; }
 
 private:
     std::string id_;
     bool initializeSucceeds_ = true;
+    bool processThrows_ = false;
 };
 
 class TestConnector final : public algorithm_connector::IAlgorithmConnector
 {
 public:
-    TestConnector(std::string id, bool initializeSucceeds)
-        : initializeSucceeds_(initializeSucceeds)
+    TestConnector(std::string id, bool initializeSucceeds, bool processThrows)
+        : initializeSucceeds_(initializeSucceeds), processThrows_(processThrows)
     {
         descriptor_.id = std::move(id);
         descriptor_.displayName = descriptor_.id;
@@ -64,6 +69,8 @@ public:
     algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
+        if (processThrows_)
+            throw std::runtime_error("intentional manager test processing failure");
         processed.fetch_add(1, std::memory_order_relaxed);
         algorithm_connector::AlgorithmExecution execution;
         execution.result.succeeded = true;
@@ -79,6 +86,7 @@ public:
 private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
     bool initializeSucceeds_ = true;
+    bool processThrows_ = false;
 };
 
 class TestModule final : public IAlgorithmModule
@@ -109,7 +117,7 @@ public:
         if (!typed)
             return {};
         return std::make_shared<TestConnector>(
-            id_, typed->initializeSucceeds());
+            id_, typed->initializeSucceeds(), typed->processThrows());
     }
 
 private:
@@ -213,6 +221,69 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
     check(manager.activeCount() == 0);
 }
 
+void testReconfigureStartFailureRestoresPreviousConfiguration()
+{
+    AlgorithmRegistry registry;
+    std::string error;
+    check(registry.registerModule(std::make_shared<TestModule>("rollback"), error));
+    AlgorithmManager manager(registry);
+    std::atomic<std::uint64_t> results{0};
+    auto handler = [&results](AlgorithmManager::ImmutableExecution)
+    { results.fetch_add(1, std::memory_order_relaxed); };
+    check(manager.enable("rollback",
+        std::make_shared<const TestConfiguration>("rollback"), {}, handler, error));
+    check(!manager.reconfigure("rollback",
+        std::make_shared<const TestConfiguration>("rollback", false), error));
+    check(manager.isEnabled("rollback"));
+    check(manager.activeCount() == 1);
+    check(manager.status("rollback").state == algorithm_connector::AlgorithmState::Running);
+    check(manager.submit(makeFrame(20)) == 1);
+    check(waitFor([&] { return results.load() == 1; }));
+    check(manager.disable("rollback", error));
+}
+
+void testFaultedWorkerRemainsLogicallyEnabledUntilDisabled()
+{
+    AlgorithmRegistry registry;
+    std::string error;
+    check(registry.registerModule(std::make_shared<TestModule>("faulted"), error));
+    AlgorithmManager manager(registry);
+    check(manager.enable("faulted",
+        std::make_shared<const TestConfiguration>("faulted", true, true), {}, {}, error));
+    check(manager.isEnabled("faulted"));
+    check(manager.activeCount() == 1);
+    check(manager.submit(makeFrame(30)) == 1);
+    check(waitFor([&] { return manager.status("faulted").state ==
+        algorithm_connector::AlgorithmState::Faulted; }));
+    check(manager.isEnabled("faulted"));
+    check(manager.activeCount() == 1);
+    check(manager.disable("faulted", error));
+    check(!manager.isEnabled("faulted"));
+    check(manager.activeCount() == 0);
+}
+
+void testResultCallbackCanTransitionSourceSession()
+{
+    AlgorithmRegistry registry;
+    std::string error;
+    check(registry.registerModule(std::make_shared<TestModule>("callback-session"), error));
+    AlgorithmManager manager(registry);
+    std::atomic<std::uint64_t> results{0};
+    std::atomic<std::uint64_t> callbackGeneration{0};
+    auto handler = [&manager, &results, &callbackGeneration](AlgorithmManager::ImmutableExecution)
+    {
+        if (results.fetch_add(1, std::memory_order_acq_rel) == 0)
+            callbackGeneration.store(manager.beginSourceSession(), std::memory_order_release);
+    };
+    check(manager.enable("callback-session",
+        std::make_shared<const TestConfiguration>("callback-session"), {}, handler, error));
+    check(manager.submit(makeFrame(40)) == 1);
+    check(waitFor([&] { return results.load() >= 1 && callbackGeneration.load() == 1; }));
+    check(manager.currentGeneration() == 1);
+    check(manager.submit(makeFrame(41)) == 1);
+    check(waitFor([&] { return results.load() >= 2; }));
+    check(manager.remove("callback-session", error));
+}
 void testValidationAndWorkerStartFailureAreScoped()
 {
     AlgorithmRegistry registry;
@@ -253,6 +324,9 @@ void testValidationAndWorkerStartFailureAreScoped()
 int main()
 {
     testIndependentLifecycleEpochFilteringAndDynamicRemoval();
+    testReconfigureStartFailureRestoresPreviousConfiguration();
+    testFaultedWorkerRemainsLogicallyEnabledUntilDisabled();
+    testResultCallbackCanTransitionSourceSession();
     testValidationAndWorkerStartFailureAreScoped();
     return 0;
 }
