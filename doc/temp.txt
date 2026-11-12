@@ -1510,3 +1510,34 @@ Bounded implementation proposal (approval required before source edits):
    - Keep Template Matching in its current transitional state; do not start Slice 2B.
 
 No source code was changed during this review. Await explicit approval of this bounded plan before implementation.
+
+
+## Adaptor refinement implementation progress (2026-11-12)
+
+User approved the bounded implementation plan. Source changes are being made on `develop`; Slice 2B remains out of scope.
+
+### Implemented and committed
+
+- Added `RecordedFrameSource::currentFrameNumber()`, using OpenCV's decoded frame position and timestamp/FPS fallback. This makes replay and seeking report the video-position frame index rather than a cumulative processing counter.
+- Extended `framecore::StandardFrame` with `displayFrameNumber`, separate from its processing `sequence`. FrameManager initializes both; InputFrameAdapter uses the display number for Adaptor metadata while NormalizedFrame/TemporalController retain the monotonic processing sequence.
+- Recorded file loading now decodes and retains a first frame while paused; it does not begin a Dispatcher source session or send frames to Adaptor.
+- Recorded preview playback, pause, range selection and seeking remain preview-only until Confirm. Confirm starts the source session and submits the currently visible cached frame as stream sequence 1.
+- Added an Adaptor-panel Reset button. Reset preserves the current source/video position, invalidates the previous Dispatcher source generation, clears Adaptor input/temporal state, restarts processing sequence at 1 and resubmits the current Recorded frame. For Direct/Webcam, the next captured frame starts the new sequence.
+- Added blinking OFFLINE / ONLINE STREAM indicators in the preview header, with Wi-Fi-off and radio-tower visual motifs selected from Lucide (ISC). ONLINE follows the confirmed source-session state; OFFLINE is shown otherwise.
+- Added checked-by-default Live Preview. Turning it off clears the displayed image and skips QImage/QPixmap conversion/scaling while capture, Adaptor submission, metadata and Dispatcher delivery continue. Re-enabling it restores the latest cached Recorded frame or waits for the next live capture frame.
+- Avoided an additional full-frame clone for every Recorded preview frame by moving the decoded frame into the one-frame cache after display/submission.
+- Added focused tests for StandardFrame display-frame-number propagation, InputFrameAdapter display-vs-processing numbering, and Recorded frame index stability across seek/replay.
+
+### Relevant commits
+
+- Recorded frame position API: `f2db78e`, `e67aed1`, `cc33527`
+- Adaptor Reset button: `51f6703`, `e6907bd`
+- Recorded preview / stream split and UI controls: `bf9aade`, `7c4fe61`, `f684544`, `b6c5574`
+- Separate display-frame identity: `4acfa5c`, `d7f4c98`, `d1cb1c2`
+- Focused tests: `4ec7495`, `7bad124`, `911403e`
+
+### Validation status
+
+- Source and focused tests are committed, but no Debug/Release build or CTest run has yet been performed against this implementation.
+- Next: inspect the final diff for integration issues, then request the user to pull `develop` and run Debug/Release build plus full CTest and manual UI checks.
+- Do not claim the refinement complete until automated and manual validation pass.
