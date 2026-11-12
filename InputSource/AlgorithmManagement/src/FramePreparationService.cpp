@@ -7,8 +7,11 @@
 
 #include <opencv2/imgproc.hpp>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
+#include <exception>
 #include <future>
 #include <limits>
 #include <map>
@@ -23,9 +26,13 @@ namespace algorithm_management
 {
 namespace detail
 {
+namespace
+{
 
 struct RequestKey
 {
+    std::uint64_t generation = 0;
+    std::uint64_t sequence = 0;
     RectI roi;
     PixelFormat format = PixelFormat::BGR8;
     bool hasTarget = false;
@@ -35,10 +42,12 @@ struct RequestKey
 
     friend bool operator<(const RequestKey& a, const RequestKey& b) noexcept
     {
-        return std::tie(a.roi.x, a.roi.y, a.roi.width, a.roi.height,
+        return std::tie(a.generation, a.sequence,
+                        a.roi.x, a.roi.y, a.roi.width, a.roi.height,
                         a.format, a.hasTarget, a.target.width, a.target.height,
                         a.policy, a.interpolation)
-             < std::tie(b.roi.x, b.roi.y, b.roi.width, b.roi.height,
+             < std::tie(b.generation, b.sequence,
+                        b.roi.x, b.roi.y, b.roi.width, b.roi.height,
                         b.format, b.hasTarget, b.target.width, b.target.height,
                         b.policy, b.interpolation);
     }
@@ -72,6 +81,8 @@ int cvInterpolation(Interpolation interpolation)
     }
 }
 
+} // namespace
+
 class FramePreparationBatchImpl final : public IFramePreparationBatch
 {
 public:
@@ -83,7 +94,8 @@ public:
     FramePreparationResult prepare(const FramePreparationRequest& request) override
     {
         if (!baseFrame_ || !baseFrame_->data() || baseFrame_->width() <= 0
-            || baseFrame_->height() <= 0 || baseFrame_->rowStrideBytes() < baseFrame_->width() * 3)
+            || baseFrame_->height() <= 0
+            || baseFrame_->rowStrideBytes() < baseFrame_->width() * 3)
             return failure(FramePreparationErrorCode::InvalidBaseFrame, "BaseFrame is invalid.");
 
         if (!validFormat(request.outputFormat))
@@ -97,6 +109,8 @@ public:
             return failure(FramePreparationErrorCode::InvalidRoi, "ROI must be a non-empty rectangle fully inside BaseFrame.");
 
         RequestKey key;
+        key.generation = baseFrame_->generation();
+        key.sequence = baseFrame_->sequence();
         key.roi = roi;
         key.format = request.outputFormat;
         key.hasTarget = request.targetSize.has_value();
@@ -223,7 +237,7 @@ private:
         }
 
         const std::size_t stride = static_cast<std::size_t>(output.cols) * output.elemSize();
-        if (stride > static_cast<std::size_t>(std::numeric_limits<int>::max())
+        if (stride == 0 || stride > static_cast<std::size_t>(std::numeric_limits<int>::max())
             || static_cast<std::size_t>(output.rows) >
                 std::numeric_limits<std::size_t>::max() / stride)
             return failure(FramePreparationErrorCode::InvalidTargetSize, "Prepared frame storage dimensions overflow.");

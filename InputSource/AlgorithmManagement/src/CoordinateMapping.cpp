@@ -1,6 +1,7 @@
 #include "AlgorithmManagement/CoordinateMapping.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace algorithm_management
 {
