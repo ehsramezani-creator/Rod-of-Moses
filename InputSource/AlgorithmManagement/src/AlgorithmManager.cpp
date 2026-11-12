@@ -106,10 +106,10 @@ bool AlgorithmManager::enable(
     entry.configuration = std::move(configuration);
     entry.connector = connector;
     entry.workerConfig = workerConfig;
-    entry.state = std::make_shared<RuntimeState>();
-    entry.state->resultHandler = std::move(resultHandler);
-
+    try
     {
+        entry.state = std::make_shared<RuntimeState>();
+        entry.state->resultHandler = std::move(resultHandler);
         std::lock_guard lock(mutex_);
         if (algorithms_.contains(algorithmId))
         {
@@ -118,14 +118,40 @@ bool AlgorithmManager::enable(
         }
         algorithms_.emplace(algorithmId, entry);
     }
+    catch (const std::exception& exception)
+    {
+        error = std::string("Could not allocate the algorithm runtime entry: ") +
+            exception.what();
+        return false;
+    }
+    catch (...)
+    {
+        error = "Could not allocate the algorithm runtime entry.";
+        return false;
+    }
 
-    if (!dispatcher_.addConnector(connector, workerConfig) ||
-        !dispatcher_.setConfigurationEpoch(algorithmId, 1))
+    bool registered = false;
+    try
+    {
+        registered = dispatcher_.addConnector(connector, workerConfig) &&
+            dispatcher_.setConfigurationEpoch(algorithmId, 1);
+    }
+    catch (const std::exception& exception)
+    {
+        error = std::string("Dispatcher worker registration failed: ") +
+            exception.what();
+    }
+    catch (...)
+    {
+        error = "Dispatcher worker registration failed with an unknown exception.";
+    }
+    if (!registered)
     {
         dispatcher_.removeConnector(algorithmId);
         std::lock_guard lock(mutex_);
         algorithms_.erase(algorithmId);
-        error = "Dispatcher rejected the algorithm worker registration.";
+        if (error.empty())
+            error = "Dispatcher rejected the algorithm worker registration.";
         return false;
     }
 
@@ -295,8 +321,16 @@ bool AlgorithmManager::reconfigure(
     const auto restoreOldConnector = [&](std::string_view reason) -> bool
     {
         const auto rollbackEpoch = replacementEpoch + 1;
-        const bool added = dispatcher_.addConnector(
-            oldEntry.connector, oldEntry.workerConfig);
+        bool added = false;
+        try
+        {
+            added = dispatcher_.addConnector(
+                oldEntry.connector, oldEntry.workerConfig);
+        }
+        catch (...)
+        {
+            added = false;
+        }
         const bool epochSet = added &&
             dispatcher_.setConfigurationEpoch(algorithmId, rollbackEpoch);
         bool restarted = false;
@@ -325,8 +359,18 @@ bool AlgorithmManager::reconfigure(
         return false;
     };
 
-    if (!dispatcher_.addConnector(replacement, oldEntry.workerConfig) ||
-        !dispatcher_.setConfigurationEpoch(algorithmId, replacementEpoch))
+    bool replacementRegistered = false;
+    try
+    {
+        replacementRegistered = dispatcher_.addConnector(
+            replacement, oldEntry.workerConfig) &&
+            dispatcher_.setConfigurationEpoch(algorithmId, replacementEpoch);
+    }
+    catch (...)
+    {
+        replacementRegistered = false;
+    }
+    if (!replacementRegistered)
     {
         dispatcher_.removeConnector(algorithmId);
         restoreOldConnector("Replacement registration failed.");
@@ -425,7 +469,8 @@ void AlgorithmManager::routeResult(
 
     if (!state->enabled.load(std::memory_order_acquire) ||
         state->configurationEpoch.load(std::memory_order_acquire) !=
-            execution.result.configurationEpoch)
+            execution.result.configurationEpoch ||
+        execution.result.generation != dispatcher_.currentGeneration())
         return;
 
     const auto handler = state->resultHandler;
