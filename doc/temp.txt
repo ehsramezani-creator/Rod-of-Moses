@@ -1652,3 +1652,17 @@ Observed:
 Next validation: run only the instrumented failing test:
 `ctest --test-dir .\\InputSource\\build-validation-baseline -C Debug -R "^FramePreparationUnitTests$" --output-on-failure -V`.
 Capture the `[ RUN ]` / `[ PASS ]` sequence and any `[FAIL]` source line. Do not run full Debug or Release until the focused test result is understood.
+
+
+## FramePreparation FitWithPadding mapping assertion diagnosed and corrected — 2026-11-12
+
+The instrumented focused Debug test now identifies the exact failing assertion:
+- Test: `Fit padding and padding point`.
+- Location: `InputSource/AlgorithmManagement/tests/FramePreparationTests.cpp:121`.
+- The assertion queried prepared-frame point `(2.0, 1.5)` but expected base-frame `y == 1.0`.
+- For the 4x2 source fitted into 4x4, the content is 4x2 with `padTop == 1` and actual `scaleY == 1`. The established mapping formula gives `baseY = roi.y + (y - padTop) / scaleY`; therefore `y=1.5` correctly maps to `0.5`, not `1.0`.
+- The test already uses `(2.0, 2.0)` in the Stretch mapping case to expect base point `(2.0, 1.0)`. Corrected the FitWithPadding test query point to `(2.0, 2.0)`, which is inside the content area and maps to the same expected base point. This is a test-coordinate correction; production mapping implementation and API were not changed.
+
+Source/test commit on `develop`: `805576f3fae4b39c88453a96769d6268e8fc6e65` (`Correct FitWithPadding coordinate test point`).
+
+Next: fast-forward local `develop`, rebuild Debug, rerun only `FramePreparationUnitTests`; if it passes, run full Debug CTest. Do not begin Release validation until full Debug passes.
