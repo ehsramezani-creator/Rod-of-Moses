@@ -1563,3 +1563,22 @@ The user executed `cmake --build .\\InputSource\\build-validation-baseline --con
 - No compiler/build failure was reported.
 
 Next validation step: run the complete Debug CTest suite with output-on-failure. Record the exact test count and outcomes; do not infer that tests passed from the successful build alone.
+
+
+## Slice 1B Debug CTest result — failure requires diagnosis — 2026-11-12
+
+The user ran the full Debug suite:
+```powershell
+ctest --test-dir .\\InputSource\\build-validation-baseline -C Debug --output-on-failure
+```
+
+Observed result:
+- 22 tests discovered; 21 passed and 1 failed (95%).
+- All existing capture, adaptor, dispatcher, registry and Template Matching tests passed.
+- New `FramePreparationUnitTests` (test 21/22) failed after 17.26 seconds.
+- CTest summary: `The following tests FAILED: 21 - FramePreparationUnitTests (Failed)`.
+- The PowerShell guard threw `Debug CTest failed`. A later pasted `Write-Host "DEBUG TESTS PASSED"` line also appeared, but it does not override the CTest failure and must not be treated as a pass.
+
+Debug build is successful, but Slice 1B validation is blocked by this single test. Do not run Release validation or mark the slice complete until diagnosing and fixing it. Next, run the failing test directly with verbose output (and, if necessary, inspect its CTest log) to reveal the specific assertion/error:
+`ctest --test-dir .\\InputSource\\build-validation-baseline -C Debug -R "^FramePreparationUnitTests$" --output-on-failure -V`.
+Record the exact failure before making a scoped fix.
