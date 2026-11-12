@@ -5,10 +5,9 @@
 #include "AlgorithmConnector/AlgorithmMetrics.h"
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/AlgorithmWorker.h"
-#include "AlgorithmConnector/AlgorithmWorkerLifecycle.h"
 #include "AlgorithmConnector/AlgorithmWorkerQueries.h"
-#include "AlgorithmConnector/AlgorithmWorkerSessionTransition.h"
 #include "AlgorithmConnector/AlgorithmWorkerSubmission.h"
+#include "AlgorithmConnector/AlgorithmWorkerSessionTransition.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
 
 #include <atomic>
@@ -24,6 +23,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace algorithm_connector
 {
@@ -44,34 +44,95 @@ public:
         if (!connector || !connector->descriptor().isValid()) return false;
         if (!std::isfinite(config.targetFps) || config.targetFps < 0.0 ||
             config.queueCapacity == 0) return false;
+
         const std::string id = connector->descriptor().id;
+        std::lock_guard lifecycleLock(lifecycleMutex_);
         std::lock_guard lock(mutex_);
-        if (started_ || stopping_ || workers_.contains(id)) return false;
+        if (stopping_ || workers_.contains(id)) return false;
+
         auto worker = std::make_unique<AlgorithmWorker>(
             std::move(connector), config, resultHandler_);
         workers_.emplace(id, std::move(worker));
         return true;
     }
 
+    // A worker must be stopped and joined before it can be removed.
     bool removeConnector(const std::string& id)
     {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
         std::lock_guard lock(mutex_);
-        if (started_ || stopping_) return false;
-        return workers_.erase(id) == 1;
+        const auto it = workers_.find(id);
+        if (it == workers_.end() || it->second->acceptingSubmissions ||
+            it->second->thread.joinable())
+            return false;
+        workers_.erase(it);
+        started_ = hasActiveWorkersLocked();
+        return true;
     }
 
     void setResultHandler(ResultHandler handler)
     {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
         std::lock_guard lock(mutex_);
-        if (started_) throw std::logic_error("Result handler must be set before start");
+        if (hasActiveWorkersLocked() || stopping_)
+            throw std::logic_error("Result handler cannot change while workers are active");
         resultHandler_ = std::move(handler);
         for (auto& [id, worker] : workers_) worker->resultHandler = resultHandler_;
     }
 
+    // Starts every currently registered inactive worker. Existing per-worker
+    // APIs allow algorithms to be added, started and stopped independently.
     bool start()
     {
-        return AlgorithmWorkerLifecycle::start(
-            workers_, mutex_, started_, stopping_, sessionGate_);
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        std::vector<std::string> startedIds;
+        {
+            std::lock_guard lock(mutex_);
+            if (stopping_ || hasActiveWorkersLocked() || workers_.empty())
+                return false;
+            startedIds.reserve(workers_.size());
+            for (const auto& [id, worker] : workers_) startedIds.push_back(id);
+        }
+
+        for (const auto& id : startedIds)
+        {
+            if (!startWorker(id))
+            {
+                for (const auto& startedId : startedIds)
+                    if (startedId != id) stopWorker(startedId);
+                std::lock_guard lock(mutex_);
+                started_ = hasActiveWorkersLocked();
+                return false;
+            }
+        }
+        std::lock_guard lock(mutex_);
+        started_ = hasActiveWorkersLocked();
+        return started_;
+    }
+
+    // Starts one connector without disturbing already-running peers.
+    bool startConnector(const std::string& id)
+    {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        const bool result = startWorker(id);
+        {
+            std::lock_guard lock(mutex_);
+            started_ = hasActiveWorkersLocked();
+        }
+        return result;
+    }
+
+    // Stops one connector, discarding its queued frames and waiting only for
+    // its currently executing process() call. Other workers keep running.
+    bool stopConnector(const std::string& id)
+    {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        const bool result = stopWorker(id);
+        {
+            std::lock_guard lock(mutex_);
+            started_ = hasActiveWorkersLocked();
+        }
+        return result;
     }
 
     std::uint64_t beginSourceSession()
@@ -96,16 +157,34 @@ public:
         const auto now = std::chrono::steady_clock::now();
         std::size_t accepted = 0;
         for (auto& [id, worker] : workers_)
+        {
+            if (!worker->acceptingSubmissions) continue;
             if (submitFrameToWorker(*worker, frame, now,
                     sessionGate_.generation().load(std::memory_order_acquire)))
                 ++accepted;
+        }
         return accepted;
     }
 
+    // Stops all workers. Joins always happen outside the registry mutex.
     void stop() noexcept
     {
-        AlgorithmWorkerLifecycle::stop(workers_, mutex_, started_, stopping_);
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        std::vector<std::string> ids;
+        {
+            std::lock_guard lock(mutex_);
+            stopping_ = true;
+            ids.reserve(workers_.size());
+            for (const auto& [id, worker] : workers_) ids.push_back(id);
+        }
+        for (const auto& id : ids) stopWorker(id);
+        {
+            std::lock_guard lock(mutex_);
+            started_ = false;
+            stopping_ = false;
+        }
     }
+
     AlgorithmMetrics metrics(const std::string& id) const
     {
         return AlgorithmWorkerQueries::metrics(workers_, mutex_, id);
@@ -116,7 +195,95 @@ public:
     }
 
 private:
+    bool hasActiveWorkersLocked() const
+    {
+        for (const auto& [id, worker] : workers_)
+            if (worker->acceptingSubmissions) return true;
+        return false;
+    }
+
+    bool startWorker(const std::string& id)
+    {
+        AlgorithmWorker* worker = nullptr;
+        {
+            std::lock_guard lock(mutex_);
+            const auto it = workers_.find(id);
+            if (it == workers_.end() || stopping_) return false;
+            worker = it->second.get();
+            if (worker->acceptingSubmissions || worker->thread.joinable())
+                return false;
+        }
+
+        worker->queue.reopen();
+        worker->faulted.store(false, std::memory_order_relaxed);
+        worker->nextEligible = {};
+        try
+        {
+            if (!worker->connector->initialize())
+            {
+                worker->connector->shutdown();
+                worker->faulted.store(true, std::memory_order_relaxed);
+                worker->setStatus(AlgorithmState::Faulted,
+                                  "Connector initialization failed");
+                return false;
+            }
+            worker->setStatus(AlgorithmState::Ready, "Ready");
+            worker->thread = std::jthread(
+                [item = worker, gate = &sessionGate_.processingMutex(),
+                 activeGeneration = &sessionGate_.generation(),
+                 transitionPending = &sessionGate_.transitionPending()](std::stop_token token)
+                {
+                    item->run(token, gate, activeGeneration, transitionPending);
+                });
+        }
+        catch (const std::exception& error)
+        {
+            worker->connector->shutdown();
+            worker->faulted.store(true, std::memory_order_relaxed);
+            worker->setStatus(AlgorithmState::Faulted, error.what());
+            return false;
+        }
+        catch (...)
+        {
+            worker->connector->shutdown();
+            worker->faulted.store(true, std::memory_order_relaxed);
+            worker->setStatus(AlgorithmState::Faulted, "Worker start failed");
+            return false;
+        }
+
+        {
+            std::lock_guard lock(mutex_);
+            worker->acceptingSubmissions = true;
+        }
+        return true;
+    }
+
+    bool stopWorker(const std::string& id) noexcept
+    {
+        AlgorithmWorker* worker = nullptr;
+        {
+            std::lock_guard lock(mutex_);
+            const auto it = workers_.find(id);
+            if (it == workers_.end()) return false;
+            worker = it->second.get();
+            if (!worker->acceptingSubmissions && !worker->thread.joinable())
+                return false;
+            worker->acceptingSubmissions = false;
+            worker->queue.close();
+            worker->metrics.recordStaleDiscarded(
+                static_cast<std::uint64_t>(worker->queue.clear()));
+        }
+
+        if (worker->thread.joinable()) worker->thread.join();
+        worker->connector->shutdown();
+        if (!worker->faulted.load(std::memory_order_relaxed))
+            worker->setStatus(AlgorithmState::Stopped, "Stopped");
+        return true;
+    }
+
     mutable std::mutex mutex_;
+    // Serializes add/remove/start/stop operations; never held by frame workers.
+    std::mutex lifecycleMutex_;
     SourceSessionGate sessionGate_;
     std::unordered_map<std::string, std::unique_ptr<AlgorithmWorker>> workers_;
     ResultHandler resultHandler_;
