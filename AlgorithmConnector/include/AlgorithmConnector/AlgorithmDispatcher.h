@@ -188,21 +188,46 @@ public:
         return accepted;
     }
 
-    // Stops all workers. Joins always happen outside the registry mutex.
+    // Stops all workers without allocating temporary storage. The lifecycle
+    // mutex keeps the worker map stable while joins happen outside mutex_.
     void stop() noexcept
     {
         std::lock_guard lifecycleLock(lifecycleMutex_);
-        std::vector<std::string> ids;
         {
             std::lock_guard lock(mutex_);
             stopping_ = true;
-            ids.reserve(workers_.size());
-            for (const auto& [id, worker] : workers_) ids.push_back(id);
+            started_ = false;
+            for (auto& [id, worker] : workers_)
+            {
+                (void)id;
+                worker->acceptingSubmissions = false;
+                worker->queue.close();
+            }
         }
-        for (const auto& id : ids) stopWorker(id, false);
+
+        for (auto& [id, worker] : workers_)
+        {
+            (void)id;
+            if (worker->thread.joinable())
+            {
+                // Destruction or global stop from a worker callback is not a
+                // supported lifetime pattern. Avoid self-join termination;
+                // the owner must keep the dispatcher alive until callbacks return.
+                if (worker->thread.get_id() == std::this_thread::get_id())
+                    continue;
+                try { worker->thread.join(); }
+                catch (...) { continue; }
+            }
+            AlgorithmInput discarded;
+            while (worker->queue.tryPop(discarded))
+                discarded = AlgorithmInput{};
+            worker->connector->shutdown();
+            if (!worker->faulted.load(std::memory_order_relaxed))
+                worker->setStatus(AlgorithmState::Stopped, "Stopped");
+        }
+
         {
             std::lock_guard lock(mutex_);
-            started_ = false;
             stopping_ = false;
         }
     }
@@ -288,6 +313,9 @@ private:
             const auto it = workers_.find(id);
             if (it == workers_.end()) return false;
             worker = it->second.get();
+            if (worker->thread.joinable() &&
+                worker->thread.get_id() == std::this_thread::get_id())
+                return false;
             if (!worker->acceptingSubmissions && !worker->thread.joinable())
                 return false;
             worker->acceptingSubmissions = false;
