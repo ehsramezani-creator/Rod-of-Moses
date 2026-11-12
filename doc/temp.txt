@@ -1128,3 +1128,13 @@ The user ran the Release build and full CTest suite from `InputSource/build-vali
 - Total reported test time: 3.19 seconds.
 
 Debug build/test output has not yet been supplied in this validation report. Therefore Slice 1A is Release-validated, but Debug validation remains pending. Do not start Slice 1B until the Debug result is also confirmed.
+
+
+## Slice 1A validation update — 2026-11-12
+
+- Debug build completed successfully (user-reported; build guard did not throw).
+- Debug CTest: 20/20 passed, 0 failed (2.97 seconds).
+- Release CTest previously reported: 20/20 passed, 0 failed.
+- The reported CTest inventory in both configurations does not include `AlgorithmRegistryUnitTests`.
+- Therefore, existing Debug and Release test suites pass, but the new AlgorithmRegistry test has not yet been demonstrated as registered or executed.
+- Slice 1A validation remains incomplete until the build tree is reconfigured with the current CMake files, `ctest -N` confirms `AlgorithmRegistryUnitTests` is registered, and that test passes in Debug and Release.
