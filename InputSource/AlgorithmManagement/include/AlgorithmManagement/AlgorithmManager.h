@@ -53,6 +53,9 @@ public:
     std::size_t submit(
         std::shared_ptr<const adaptor::NormalizedFrame> frame);
 
+    // Logical activation is distinct from worker health: a Faulted worker
+    // remains enabled until explicitly disabled. Use status() to inspect
+    // operational health; activeCount() counts logically enabled algorithms.
     bool isEnabled(const std::string& algorithmId) const;
     std::size_t activeCount() const;
     algorithm_connector::AlgorithmStatus status(
