@@ -1076,3 +1076,43 @@ A previously agreed user requirement from 2026-11-11 must remain explicit in all
 ### Status
 
 This is a clarification/restatement of an already agreed user requirement, not a newly proposed alternative. No UI source files were changed as part of recording this correction.
+
+
+## Slice 1A implementation progress — public module contracts and registry (2026-11-12)
+
+The user approved continuing with the proposed first slice. Initial Slice 1A files and CMake integration have now been added on `develop`.
+
+### Added public contracts
+
+- `InputSource/AlgorithmManagement/include/AlgorithmManagement/AlgorithmModuleDescriptor.h`
+  - Stable module ID, display name, module version and required AlgorithmManagement API version.
+  - Current public API version is explicitly `1`.
+- `IAlgorithmConfiguration.h`
+  - Opaque immutable configuration identity through type ID and schema version.
+- `IAlgorithmSettingsPage.h`
+  - Qt settings-page contract: parent-owned widget, validation and immutable configuration snapshot creation.
+- `IAlgorithmModule.h`
+  - Module descriptor, settings-page factory and connector factory.
+- `AlgorithmRegistry.h/.cpp`
+  - Stores immutable module definitions, rejects null modules, invalid descriptors, duplicate IDs and incompatible API versions.
+  - Provides lookup and deterministic ID-ordered descriptor enumeration.
+
+### Tests and build integration
+
+- Added `InputSource/AlgorithmManagement/tests/AlgorithmRegistryTests.cpp` covering registration/lookup, null and invalid descriptors, duplicate IDs, incompatible API versions and deterministic enumeration.
+- Added `InputSource/AlgorithmManagement/CMakeLists.txt` with a static `AlgorithmManagement` target and `AlgorithmRegistryTests`.
+- Added the AlgorithmManagement subdirectory and linked its target into `InputSourceApp` so the new library participates in the application build.
+- Dependency direction remains generic: AlgorithmManagement links to AlgorithmConnector and Qt Widgets; it does not link to TemplateMatching or any concrete algorithm target.
+
+### Scope deliberately not changed
+
+- No changes to AlgorithmDispatcher worker lifecycle, Adaptor frame processing, Template Matching implementation, or the Main Application GUI composition.
+- The agreed UI architecture remains: one integrated Main Application + Adaptor window, with a separate Algorithm Management window.
+- Template Matching has not yet been migrated or registered.
+- The built-in registration composition-root function is deferred until the first concrete module is introduced; adding an empty registration function now would provide no useful behavior.
+
+### Validation status and next action
+
+- Source and CMake files have been committed to `develop`.
+- A local Windows configure/build and Debug/Release test run have **not** been performed in this environment. Do not describe Slice 1A as build- or test-verified yet.
+- Next: run the existing Windows CMake configure/build and full CTest suite. Fix any compile/configuration issues before proceeding to Slice 1B. Do not begin Frame Preparation or per-worker lifecycle work until Slice 1A is validated.
