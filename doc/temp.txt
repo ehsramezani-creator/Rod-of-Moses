@@ -1603,3 +1603,21 @@ Next diagnostic action:
 1. Inspect `LastTest.log` / `LastTestsFailed.log` under the build tree's `Testing/Temporary` directory and inspect the test executable's output/exit status. If CTest captured no useful output, run the executable directly from its recorded working directory to expose its native test diagnostics.
 2. Inspect `FramePreparationTests.cpp` test harness and timeout/concurrency cases only after obtaining the log/output.
 3. Record the exact failure and then make the smallest approved Slice 1B fix. Do not proceed to Release validation until the focused Debug test and full Debug CTest pass.
+
+
+## FramePreparation test harness inspection — diagnostics missing by construction — 2026-11-12
+
+The user supplied both CTest temporary logs. `LastTest.log` confirms the executable produced an empty output section; `LastTestsFailed.log` contains only `21:FramePreparationUnitTests`.
+
+Fetched and inspected the complete current `InputSource/AlgorithmManagement/tests/FramePreparationTests.cpp` from `develop` (blob SHA `65ff79f26c91ffb94d7fa5b30897f2a3465109fa`).
+
+Confirmed diagnostic defect in the test harness:
+- Every assertion funnels through `void check(bool value) { if (!value) std::abort(); }`.
+- No test name, failed expression, source line, exception, or diagnostic is emitted before abort.
+- Therefore the empty CTest output is explained by the test harness itself; it does not establish which assertion fails.
+- Six test functions execute sequentially; the concurrent test uses two `std::async(std::launch::async, ...)` calls and waits on both futures.
+
+Next action:
+- Make a diagnostic-only improvement to the test harness: report the current test name and failed assertion/source line to stderr before aborting (or use a small exception-based test failure path), without changing production implementation.
+- Rebuild and rerun only `FramePreparationUnitTests` in Debug. Use the newly reported test/assertion to diagnose the actual behavior before changing production code.
+- Keep the work limited to Slice 1B; do not run Release until focused and full Debug tests pass.
