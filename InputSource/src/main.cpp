@@ -594,7 +594,7 @@ private:
         cameraCombo_->setEnabled(enabled && webcamOption_->isChecked() && !cameras_.empty());
         refreshCamerasButton_->setEnabled(enabled && webcamOption_->isChecked());
         browseVideoButton_->setEnabled(enabled && recordedOption_->isChecked()
-            && !recordedSource_ && !webcamSource_ && !directSourceActive());
+            && !webcamSource_ && !directSourceActive());
         confirmButton_->setEnabled(enabled && (!recordedOption_->isChecked() ||
             (recordedSource_ && recordedSource_->isOpened() && !recordedConfirmed_)));
     }
