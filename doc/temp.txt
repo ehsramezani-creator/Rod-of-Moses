@@ -1068,3 +1068,56 @@ An older proposal in this file suggested a configurable `maxActiveAlgorithms`. T
 ### Next implementation boundary
 
 Implement the first AlgorithmManagement runtime/manager increment only after finalizing its public method signatures and focused tests. Keep GUI integration, Template Matching migration, persistence, dynamic plugins, and live PreparedFrame connector migration out of scope. The current Dispatcher and Worker remain header-based; do not introduce unnecessary source files or alter the existing global start/stop compatibility semantics.
+
+## Slice 1C — AlgorithmManager first implementation increment (2026-11-12)
+
+Status: **implemented and committed on develop; Windows build and tests pending**.
+
+### Implemented contracts
+
+- Added a non-GUI `IAlgorithmModule::validateConfiguration(const IAlgorithmConfiguration&, std::string&)` hook. Its default validation requires the configuration type ID to match the module ID and a non-zero schema version; algorithm modules may override it for additional domain-specific checks. Runtime validation does not create or inspect a Qt settings widget.
+- Added `AlgorithmManager` as the application-facing runtime coordinator over the existing `AlgorithmRegistry` and `AlgorithmDispatcher`.
+- Runtime operations now include independent `enable`, `disable`, `remove`, and `reconfigure`, plus frame submission, source-session generation forwarding, status, metrics and active-count queries.
+- A runtime entry retains the module, immutable configuration snapshot, connector, worker configuration and shared runtime state.
+- The Manager installs the Dispatcher's single result handler once, before worker registration. Results are routed by algorithm ID and accepted only when the runtime is enabled and the result's `configurationEpoch` equals the current epoch.
+- Accepted results are copied into `shared_ptr<const AlgorithmExecution>` before the client callback. The callback executes on the worker thread; UI adapters must queue GUI updates. The public header documents that a result callback must not synchronously call Manager lifecycle APIs because those APIs may join the calling worker.
+- Disable invalidates the runtime epoch before scoped worker stop/join; removal stops and removes only the requested worker. Reconfiguration creates and validates the replacement connector before detaching the old worker, advances the epoch, and attempts to restore the previous connector/configuration if replacement registration or startup fails.
+- Worker initialization failure is reported for that algorithm only. No application-defined active-algorithm count ceiling has been introduced.
+
+### Files added/changed
+
+- `InputSource/AlgorithmManagement/include/AlgorithmManagement/IAlgorithmModule.h`
+- `InputSource/AlgorithmManagement/include/AlgorithmManagement/AlgorithmManager.h` (new)
+- `InputSource/AlgorithmManagement/src/AlgorithmManager.cpp` (new)
+- `InputSource/AlgorithmManagement/tests/AlgorithmManagerTests.cpp` (new)
+- `InputSource/AlgorithmManagement/CMakeLists.txt`
+
+### Focused test coverage added
+
+`AlgorithmManagerUnitTests` covers:
+- Three simultaneously active algorithms (no fixed count cap).
+- Independent disable while peer algorithms continue receiving frames.
+- Reconfiguration and configuration-epoch advancement.
+- Runtime worker removal while another algorithm remains active.
+- Rejection of a configuration with a mismatched type ID.
+- Scoped handling of worker initialization failure without stopping a healthy peer.
+
+### Validation still required
+
+The source changes have not yet been compiled in the user's Windows environment. Do not treat the new Manager tests as passing until the Debug build succeeds and CTest runs the new target. First run the focused Manager test, then the existing Registry, Dispatcher and WorkerSubmission tests. If these pass, run the complete Debug suite before considering Release validation.
+
+Suggested commands after fast-forwarding local `develop`:
+
+```powershell
+git pull --ff-only origin develop
+
+$build = ".\\InputSource\\build-validation-baseline"
+
+cmake --build $build --config Debug --parallel
+if ($LASTEXITCODE -ne 0) { throw "Debug build failed" }
+
+ctest --test-dir $build -C Debug -R "^(AlgorithmManagerUnitTests|AlgorithmRegistryUnitTests|AlgorithmDispatcherUnitTests|AlgorithmWorkerSubmissionUnitTests)$" --output-on-failure
+if ($LASTEXITCODE -ne 0) { throw "Focused AlgorithmManagement/Dispatcher tests failed" }
+```
+
+The next implementation step must be based on the Windows compiler/test feedback. Do not begin GUI integration, Template Matching migration, persistence, dynamic plugins, or PreparedFrame live connector migration in this increment.
