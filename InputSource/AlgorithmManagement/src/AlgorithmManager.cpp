@@ -205,7 +205,9 @@ bool AlgorithmManager::disable(
     const bool stopped = dispatcher_.stopConnector(algorithmId);
     if (!stopped)
     {
-        error = "Dispatcher could not stop the requested algorithm worker.";
+        entry.state->configurationEpoch.store(currentEpoch, std::memory_order_release);
+        entry.state->enabled.store(true, std::memory_order_release);
+        error = "Dispatcher could not stop the requested algorithm worker; its previous state was retained.";
         return false;
     }
     if (!dispatcher_.setConfigurationEpoch(algorithmId, invalidatedEpoch))
@@ -249,7 +251,9 @@ bool AlgorithmManager::remove(
             std::memory_order_release);
         if (!dispatcher_.stopConnector(algorithmId))
         {
-            error = "Dispatcher could not stop the requested algorithm worker.";
+            entry.state->configurationEpoch.store(currentEpoch, std::memory_order_release);
+            entry.state->enabled.store(true, std::memory_order_release);
+            error = "Dispatcher could not stop the requested algorithm worker; its previous state was retained.";
             return false;
         }
     }
@@ -306,15 +310,30 @@ bool AlgorithmManager::reconfigure(
 
     if (wasEnabled && !dispatcher_.stopConnector(algorithmId))
     {
-        error = "Could not stop the current worker for reconfiguration.";
+        oldEntry.state->configurationEpoch.store(currentEpoch, std::memory_order_release);
+        oldEntry.state->enabled.store(true, std::memory_order_release);
+        error = "Could not stop the current worker; its previous configuration remains active.";
         return false;
     }
 
     if (!dispatcher_.removeConnector(algorithmId))
     {
+        bool restored = !wasEnabled;
         if (wasEnabled)
-            oldEntry.state->enabled.store(true, std::memory_order_release);
-        error = "Could not detach the old connector for reconfiguration.";
+        {
+            restored = dispatcher_.setConfigurationEpoch(algorithmId, replacementEpoch);
+            if (restored)
+            {
+                oldEntry.state->configurationEpoch.store(replacementEpoch, std::memory_order_release);
+                oldEntry.state->enabled.store(true, std::memory_order_release);
+                restored = dispatcher_.startConnector(algorithmId);
+            }
+        }
+        if (!restored)
+            oldEntry.state->enabled.store(false, std::memory_order_release);
+        error = restored
+            ? "Could not detach the old connector; the previous configuration was restarted."
+            : "Could not detach or restart the old connector; the algorithm remains disabled.";
         return false;
     }
 
