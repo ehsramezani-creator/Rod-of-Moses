@@ -1,5 +1,8 @@
 add_library(AlgorithmManagement STATIC
     src/AlgorithmRegistry.cpp
+    src/BaseFrameFactory.cpp
+    src/CoordinateMapping.cpp
+    src/FramePreparationService.cpp
 )
 
 target_include_directories(AlgorithmManagement
@@ -10,6 +13,7 @@ target_include_directories(AlgorithmManagement
 target_link_libraries(AlgorithmManagement
     PUBLIC
         AlgorithmConnector
+        FrameCore
         Qt6::Widgets
 )
 
@@ -23,5 +27,14 @@ if(BUILD_TESTING)
     add_test(
         NAME AlgorithmRegistryUnitTests
         COMMAND AlgorithmRegistryTests
+    )
+
+    add_executable(FramePreparationTests
+        tests/FramePreparationTests.cpp
+    )
+    target_link_libraries(FramePreparationTests PRIVATE AlgorithmManagement)
+    add_test(
+        NAME FramePreparationUnitTests
+        COMMAND FramePreparationTests
     )
 endif()

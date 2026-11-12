@@ -1,0 +1,157 @@
+#include "AlgorithmManagement/BaseFrameFactory.h"
+#include "AlgorithmManagement/FramePreparationService.h"
+#include "AlgorithmManagement/IFramePreparationBatch.h"
+#include "AlgorithmManagement/PreparedFrame.h"
+
+#include <opencv2/core.hpp>
+
+#include <cstdlib>
+#include <future>
+#include <memory>
+#include <string>
+
+namespace
+{
+using namespace algorithm_management;
+
+void check(bool value) { if (!value) std::abort(); }
+
+framecore::StandardFrame makeFrame(int width = 4, int height = 2)
+{
+    framecore::StandardFrame frame;
+    frame.image = cv::Mat(height, width, CV_8UC3, cv::Scalar(0, 0, 255));
+    frame.sourceName = "synthetic";
+    frame.sequence = 42;
+    frame.capturedAt = std::chrono::steady_clock::now();
+    frame.standardizedAt = std::chrono::steady_clock::now();
+    return frame;
+}
+
+framecore::SourceDescriptor makeDescriptor()
+{
+    framecore::SourceDescriptor descriptor;
+    descriptor.displayName = "Synthetic source";
+    descriptor.sourceKind = framecore::SourceKind::RecordedFile;
+    descriptor.connectionKind = framecore::ConnectionKind::File;
+    return descriptor;
+}
+
+std::shared_ptr<const BaseFrame> makeBase(framecore::StandardFrame& frame)
+{
+    auto result = BaseFrameFactory::create(frame, makeDescriptor(), 7);
+    check(result.isSuccess());
+    return result.frame;
+}
+
+void testBaseFrameOwnsIndependentPixelsAndMetadata()
+{
+    auto source = makeFrame();
+    const auto expected = source.image.at<cv::Vec3b>(0, 0);
+    auto result = BaseFrameFactory::create(source, makeDescriptor(), 7);
+    check(result.isSuccess());
+    source.image.setTo(cv::Scalar(0, 255, 0));
+
+    check(result.frame->width() == 4 && result.frame->height() == 2);
+    check(result.frame->rowStrideBytes() == 12);
+    check(result.frame->generation() == 7 && result.frame->sequence() == 42);
+    check(result.frame->sourceName() == "synthetic");
+    check(result.frame->sourceDescriptor().displayName == "Synthetic source");
+    check(result.frame->data()[0] == expected[0]);
+    check(result.frame->data()[1] == expected[1]);
+    check(result.frame->data()[2] == expected[2]);
+}
+
+void testGrayConversionAndRoi()
+{
+    auto source = makeFrame();
+    auto batch = FramePreparationService{}.beginBatch(makeBase(source));
+    FramePreparationRequest request;
+    request.outputFormat = PixelFormat::GRAY8;
+    request.roi = RectI{1, 0, 2, 2};
+    auto result = batch->prepare(request);
+    check(result.isSuccess());
+    check(result.frame->width() == 2 && result.frame->height() == 2);
+    check(result.frame->pixelFormat() == PixelFormat::GRAY8);
+    check(result.frame->data()[0] == 76);
+}
+
+void testStretchAndCoordinateMapping()
+{
+    auto source = makeFrame();
+    auto batch = FramePreparationService{}.beginBatch(makeBase(source));
+    FramePreparationRequest request;
+    request.roi = RectI{1, 0, 2, 2};
+    request.targetSize = SizeI{4, 4};
+    request.resizePolicy = ResizePolicy::Stretch;
+    request.interpolation = Interpolation::Nearest;
+    auto result = batch->prepare(request);
+    check(result.isSuccess());
+    check(result.frame->width() == 4 && result.frame->height() == 4);
+    const auto mapped = result.frame->coordinateMapping().toBaseFrame(PointD{2.0, 2.0});
+    check(mapped.has_value());
+    check(mapped->x == 2.0 && mapped->y == 1.0);
+}
+
+void testFitPaddingAndPaddingPoint()
+{
+    auto source = makeFrame();
+    auto batch = FramePreparationService{}.beginBatch(makeBase(source));
+    FramePreparationRequest request;
+    request.targetSize = SizeI{4, 4};
+    request.resizePolicy = ResizePolicy::FitWithPadding;
+    request.interpolation = Interpolation::Nearest;
+    auto result = batch->prepare(request);
+    check(result.isSuccess());
+    check(result.frame->width() == 4 && result.frame->height() == 4);
+    check(result.frame->coordinateMapping().padTop() == 1);
+    check(result.frame->data()[0] == 0);
+    check(!result.frame->coordinateMapping().toBaseFrame(PointD{2.0, 0.5}).has_value());
+    const auto mapped = result.frame->coordinateMapping().toBaseFrame(PointD{2.0, 1.5});
+    check(mapped.has_value() && mapped->x == 2.0 && mapped->y == 1.0);
+}
+
+void testBatchCacheAndFailureIsolation()
+{
+    auto source = makeFrame();
+    auto batch = FramePreparationService{}.beginBatch(makeBase(source));
+    FramePreparationRequest request;
+    auto first = batch->prepare(request);
+    auto second = batch->prepare(request);
+    check(first.isSuccess() && second.isSuccess());
+    check(first.frame == second.frame);
+
+    FramePreparationRequest invalid;
+    invalid.roi = RectI{-1, 0, 2, 2};
+    check(!batch->prepare(invalid).isSuccess());
+    check(batch->prepare(request).isSuccess());
+
+    auto anotherBatch = FramePreparationService{}.beginBatch(makeBase(source));
+    auto third = anotherBatch->prepare(request);
+    check(third.isSuccess() && third.frame != first.frame);
+}
+
+void testConcurrentEquivalentRequestsShareResult()
+{
+    auto source = makeFrame();
+    auto batch = FramePreparationService{}.beginBatch(makeBase(source));
+    FramePreparationRequest request;
+    auto a = std::async(std::launch::async, [&] { return batch->prepare(request); });
+    auto b = std::async(std::launch::async, [&] { return batch->prepare(request); });
+    const auto first = a.get();
+    const auto second = b.get();
+    check(first.isSuccess() && second.isSuccess());
+    check(first.frame == second.frame);
+}
+
+} // namespace
+
+int main()
+{
+    testBaseFrameOwnsIndependentPixelsAndMetadata();
+    testGrayConversionAndRoi();
+    testStretchAndCoordinateMapping();
+    testFitPaddingAndPaddingPoint();
+    testBatchCacheAndFailureIsolation();
+    testConcurrentEquivalentRequestsShareResult();
+    return 0;
+}

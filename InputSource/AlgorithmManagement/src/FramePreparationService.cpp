@@ -1,0 +1,261 @@
+#include "AlgorithmManagement/FramePreparationService.h"
+
+#include "AlgorithmManagement/BaseFrame.h"
+#include "AlgorithmManagement/CoordinateMapping.h"
+#include "AlgorithmManagement/IFramePreparationBatch.h"
+#include "AlgorithmManagement/PreparedFrame.h"
+
+#include <opencv2/imgproc.hpp>
+
+#include <cmath>
+#include <cstring>
+#include <future>
+#include <limits>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <new>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+namespace algorithm_management
+{
+namespace detail
+{
+
+struct RequestKey
+{
+    RectI roi;
+    PixelFormat format = PixelFormat::BGR8;
+    bool hasTarget = false;
+    SizeI target{};
+    ResizePolicy policy = ResizePolicy::Unspecified;
+    Interpolation interpolation = Interpolation::Unspecified;
+
+    friend bool operator<(const RequestKey& a, const RequestKey& b) noexcept
+    {
+        return std::tie(a.roi.x, a.roi.y, a.roi.width, a.roi.height,
+                        a.format, a.hasTarget, a.target.width, a.target.height,
+                        a.policy, a.interpolation)
+             < std::tie(b.roi.x, b.roi.y, b.roi.width, b.roi.height,
+                        b.format, b.hasTarget, b.target.width, b.target.height,
+                        b.policy, b.interpolation);
+    }
+};
+
+FramePreparationResult failure(FramePreparationErrorCode code, const char* message)
+{
+    return {{}, {code, message}};
+}
+
+bool validFormat(PixelFormat format)
+{
+    return format == PixelFormat::BGR8 || format == PixelFormat::GRAY8;
+}
+
+bool validPolicy(ResizePolicy policy)
+{
+    return policy == ResizePolicy::Stretch || policy == ResizePolicy::FitWithPadding;
+}
+
+int cvInterpolation(Interpolation interpolation)
+{
+    switch (interpolation)
+    {
+    case Interpolation::Nearest: return cv::INTER_NEAREST;
+    case Interpolation::Linear: return cv::INTER_LINEAR;
+    case Interpolation::Cubic: return cv::INTER_CUBIC;
+    case Interpolation::Area: return cv::INTER_AREA;
+    case Interpolation::Lanczos4: return cv::INTER_LANCZOS4;
+    default: return -1;
+    }
+}
+
+class FramePreparationBatchImpl final : public IFramePreparationBatch
+{
+public:
+    explicit FramePreparationBatchImpl(std::shared_ptr<const BaseFrame> baseFrame)
+        : baseFrame_(std::move(baseFrame))
+    {
+    }
+
+    FramePreparationResult prepare(const FramePreparationRequest& request) override
+    {
+        if (!baseFrame_ || !baseFrame_->data() || baseFrame_->width() <= 0
+            || baseFrame_->height() <= 0 || baseFrame_->rowStrideBytes() < baseFrame_->width() * 3)
+            return failure(FramePreparationErrorCode::InvalidBaseFrame, "BaseFrame is invalid.");
+
+        if (!validFormat(request.outputFormat))
+            return failure(FramePreparationErrorCode::UnsupportedOutputFormat, "Requested output pixel format is unsupported.");
+
+        const RectI roi = request.roi.value_or(RectI{0, 0, baseFrame_->width(), baseFrame_->height()});
+        const std::int64_t roiRight = static_cast<std::int64_t>(roi.x) + roi.width;
+        const std::int64_t roiBottom = static_cast<std::int64_t>(roi.y) + roi.height;
+        if (roi.x < 0 || roi.y < 0 || roi.width <= 0 || roi.height <= 0
+            || roiRight > baseFrame_->width() || roiBottom > baseFrame_->height())
+            return failure(FramePreparationErrorCode::InvalidRoi, "ROI must be a non-empty rectangle fully inside BaseFrame.");
+
+        RequestKey key;
+        key.roi = roi;
+        key.format = request.outputFormat;
+        key.hasTarget = request.targetSize.has_value();
+
+        if (request.targetSize)
+        {
+            if (request.targetSize->width <= 0 || request.targetSize->height <= 0)
+                return failure(FramePreparationErrorCode::InvalidTargetSize, "Target dimensions must be positive.");
+            if (request.resizePolicy == ResizePolicy::Unspecified)
+                return failure(FramePreparationErrorCode::ResizePolicyRequired, "A resize policy is required when target size is specified.");
+            if (!validPolicy(request.resizePolicy))
+                return failure(FramePreparationErrorCode::InvalidResizePolicy, "Resize policy is invalid.");
+            if (cvInterpolation(request.interpolation) < 0)
+                return failure(FramePreparationErrorCode::InvalidInterpolation, "A supported interpolation mode is required when resizing.");
+
+            key.target = *request.targetSize;
+            key.policy = request.resizePolicy;
+            key.interpolation = request.interpolation;
+        }
+
+        std::shared_ptr<std::promise<FramePreparationResult>> producer;
+        std::shared_future<FramePreparationResult> future;
+        {
+            std::lock_guard<std::mutex> lock(cacheMutex_);
+            const auto found = cache_.find(key);
+            if (found != cache_.end())
+                future = found->second;
+            else
+            {
+                producer = std::make_shared<std::promise<FramePreparationResult>>();
+                future = producer->get_future().share();
+                cache_.emplace(key, future);
+            }
+        }
+
+        if (producer)
+        {
+            try { producer->set_value(transform(request, key)); }
+            catch (const std::bad_alloc&)
+            {
+                producer->set_value(failure(FramePreparationErrorCode::AllocationFailure, "Frame preparation allocation failed."));
+            }
+            catch (const cv::Exception& error)
+            {
+                producer->set_value(failure(FramePreparationErrorCode::ProcessingFailure, error.what()));
+            }
+            catch (const std::exception& error)
+            {
+                producer->set_value(failure(FramePreparationErrorCode::ProcessingFailure, error.what()));
+            }
+            catch (...)
+            {
+                producer->set_value(failure(FramePreparationErrorCode::ProcessingFailure, "Unknown frame preparation failure."));
+            }
+        }
+
+        return future.get();
+    }
+
+private:
+    FramePreparationResult transform(const FramePreparationRequest& request, const RequestKey& key)
+    {
+        const int channels = request.outputFormat == PixelFormat::BGR8 ? 3 : 1;
+        const int outputType = channels == 3 ? CV_8UC3 : CV_8UC1;
+        const RectI roi = key.roi;
+
+        cv::Mat base(baseFrame_->height(), baseFrame_->width(), CV_8UC3,
+                     const_cast<std::uint8_t*>(baseFrame_->data()),
+                     static_cast<std::size_t>(baseFrame_->rowStrideBytes()));
+        cv::Mat cropped = base(cv::Rect(roi.x, roi.y, roi.width, roi.height));
+        cv::Mat converted;
+        if (request.outputFormat == PixelFormat::GRAY8)
+            cv::cvtColor(cropped, converted, cv::COLOR_BGR2GRAY);
+        else
+            converted = cropped;
+
+        cv::Mat output;
+        int contentWidth = roi.width;
+        int contentHeight = roi.height;
+        int padLeft = 0, padTop = 0, padRight = 0, padBottom = 0;
+        double scaleX = 1.0, scaleY = 1.0;
+
+        if (!request.targetSize)
+            output = converted.clone();
+        else
+        {
+            const int targetWidth = request.targetSize->width;
+            const int targetHeight = request.targetSize->height;
+            if (request.resizePolicy == ResizePolicy::Stretch)
+            {
+                contentWidth = targetWidth;
+                contentHeight = targetHeight;
+            }
+            else
+            {
+                const double scale = std::min(
+                    static_cast<double>(targetWidth) / roi.width,
+                    static_cast<double>(targetHeight) / roi.height);
+                contentWidth = std::max(1, std::min(targetWidth,
+                    static_cast<int>(std::lround(roi.width * scale))));
+                contentHeight = std::max(1, std::min(targetHeight,
+                    static_cast<int>(std::lround(roi.height * scale))));
+                const int horizontal = targetWidth - contentWidth;
+                const int vertical = targetHeight - contentHeight;
+                padLeft = horizontal / 2;
+                padRight = horizontal - padLeft;
+                padTop = vertical / 2;
+                padBottom = vertical - padTop;
+            }
+
+            cv::Mat resized;
+            cv::resize(converted, resized, cv::Size(contentWidth, contentHeight),
+                       0.0, 0.0, cvInterpolation(request.interpolation));
+            scaleX = static_cast<double>(contentWidth) / roi.width;
+            scaleY = static_cast<double>(contentHeight) / roi.height;
+
+            if (request.resizePolicy == ResizePolicy::Stretch)
+                output = std::move(resized);
+            else
+            {
+                output = cv::Mat::zeros(targetHeight, targetWidth, outputType);
+                resized.copyTo(output(cv::Rect(padLeft, padTop, contentWidth, contentHeight)));
+            }
+        }
+
+        const std::size_t stride = static_cast<std::size_t>(output.cols) * output.elemSize();
+        if (stride > static_cast<std::size_t>(std::numeric_limits<int>::max())
+            || static_cast<std::size_t>(output.rows) >
+                std::numeric_limits<std::size_t>::max() / stride)
+            return failure(FramePreparationErrorCode::InvalidTargetSize, "Prepared frame storage dimensions overflow.");
+
+        auto pixels = std::make_shared<std::vector<std::uint8_t>>(
+            stride * static_cast<std::size_t>(output.rows));
+        for (int row = 0; row < output.rows; ++row)
+            std::memcpy(pixels->data() + static_cast<std::size_t>(row) * stride,
+                        output.ptr(row), stride);
+
+        std::shared_ptr<const std::vector<std::uint8_t>> immutablePixels = pixels;
+        CoordinateMapping mapping(
+            roi, scaleX, scaleY, contentWidth, contentHeight,
+            padLeft, padTop, padRight, padBottom);
+        auto prepared = std::shared_ptr<const PreparedFrame>(new PreparedFrame(
+            baseFrame_, std::move(immutablePixels), output.cols, output.rows,
+            static_cast<int>(stride), request.outputFormat, std::move(mapping),
+            std::chrono::steady_clock::now()));
+        return {std::move(prepared), {}};
+    }
+
+    std::shared_ptr<const BaseFrame> baseFrame_;
+    std::mutex cacheMutex_;
+    std::map<RequestKey, std::shared_future<FramePreparationResult>> cache_;
+};
+
+} // namespace detail
+
+std::shared_ptr<IFramePreparationBatch> FramePreparationService::beginBatch(
+    std::shared_ptr<const BaseFrame> baseFrame) const
+{
+    return std::make_shared<detail::FramePreparationBatchImpl>(std::move(baseFrame));
+}
+
+} // namespace algorithm_management
