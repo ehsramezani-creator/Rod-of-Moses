@@ -181,6 +181,58 @@ bool AlgorithmManager::enable(
     return true;
 }
 
+bool AlgorithmManager::enable(
+    const std::string& algorithmId,
+    std::string& error)
+{
+    std::lock_guard lifecycleLock(lifecycleMutex_);
+    error.clear();
+
+    RuntimeEntry entry;
+    {
+        std::lock_guard lock(mutex_);
+        const auto it = algorithms_.find(algorithmId);
+        if (it == algorithms_.end())
+        {
+            error = "Algorithm has no retained runtime entry; provide a configuration to create it.";
+            return false;
+        }
+        entry = it->second;
+    }
+
+    if (entry.state->enabled.load(std::memory_order_acquire))
+    {
+        error = "Algorithm is already logically enabled.";
+        return false;
+    }
+
+    const auto currentEpoch = entry.state->configurationEpoch.load(
+        std::memory_order_acquire);
+    if (currentEpoch == std::numeric_limits<std::uint64_t>::max())
+    {
+        error = "Configuration epoch is exhausted; refusing to wrap it.";
+        return false;
+    }
+
+    const auto activationEpoch = currentEpoch + 1;
+    if (!dispatcher_.setConfigurationEpoch(algorithmId, activationEpoch))
+    {
+        error = "Dispatcher could not update the stopped worker configuration epoch.";
+        return false;
+    }
+
+    entry.state->configurationEpoch.store(activationEpoch,
+        std::memory_order_release);
+    entry.state->enabled.store(true, std::memory_order_release);
+    if (!dispatcher_.startConnector(algorithmId))
+    {
+        entry.state->enabled.store(false, std::memory_order_release);
+        error = "Retained algorithm worker failed to restart; other algorithms were left running.";
+        return false;
+    }
+    return true;
+}
+
 bool AlgorithmManager::disable(
     const std::string& algorithmId,
     std::string& error)
