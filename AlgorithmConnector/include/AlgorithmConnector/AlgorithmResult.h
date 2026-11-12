@@ -14,6 +14,8 @@ struct AlgorithmResult final
     std::string algorithmId;
     std::uint64_t inputSequence = 0;
     std::uint64_t generation = 0;
+    // Identifies the algorithm configuration that produced this result.
+    std::uint64_t configurationEpoch = 0;
 
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point startedAt{};
