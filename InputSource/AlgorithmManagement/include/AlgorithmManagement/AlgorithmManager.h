@@ -20,9 +20,11 @@ class AlgorithmManager final
 public:
     using ImmutableExecution =
         std::shared_ptr<const algorithm_connector::AlgorithmExecution>;
-    // Invoked on the worker thread. Keep handlers short and queue UI work to
-    // the GUI thread; do not synchronously call this manager's lifecycle APIs
-    // from a result handler (those operations may join the calling worker).
+    // Invoked on the worker thread after source-generation processing locks
+    // are released. Keep handlers short and queue UI work to the GUI thread.
+    // Do not synchronously call enable/disable/remove/reconfigure or destroy
+    // this manager from a result handler: lifecycle operations may join the
+    // calling worker. beginSourceSession/endSourceSession are permitted.
     using ResultHandler = std::function<void(ImmutableExecution)>;
 
     explicit AlgorithmManager(const AlgorithmRegistry& registry);
