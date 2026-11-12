@@ -897,3 +897,33 @@ C. Reconfigure strategy: approve prepare-first replacement; if two connectors ca
 D. Resource budget default: choose an explicit initial `maxActiveAlgorithms` value, or require it to be supplied by the application composition root with no implicit default.
 E. Result delivery: approve immutable callback data plus GUI-thread queued dispatch by the eventual UI adapter; manager itself remains UI-agnostic.
 No implementation changes have been made for Slice 1C.
+
+
+# Slice 1C design decisions — user approval and resource-capacity correction
+Date: 2026-11-12
+Status: **design approved; implementation not yet authorized**.
+
+The user approved the Slice 1C design proposals A, B, C and E, with the explicit correction below for proposal D.
+
+## Approved decisions
+
+A. **Scope approved:** implement AlgorithmManager orchestration, independent per-worker Dispatcher lifecycle, per-algorithm configuration epochs and result freshness checks. Keep GUI integration, Template Matching migration, PreparedFrame/FramePreparation live-execution migration, persistence and dynamic plugin loading outside Slice 1C.
+
+B. **Configuration validation approved:** use a non-GUI module-level validation contract (or an equivalent dedicated non-GUI validator). Do not use a settings-page QWidget as the runtime validation mechanism.
+
+C. **Reconfiguration approved:** use prepare-first replacement. If temporary coexistence of old and replacement connectors is not safe/supported, stop only the target algorithm and preserve/restore its last known-good configuration on failure. Other algorithms and source generation must remain unaffected.
+
+D. **Resource-capacity correction — no fixed active-algorithm limit:** the user requires the application to support adding or removing as many algorithms as desired and running any desired number of algorithms simultaneously. Therefore:
+- Do not impose a fixed or arbitrary `maxActiveAlgorithms` ceiling (including defaults such as 2 or 4).
+- Do not reject an enable request merely because a configured algorithm-count budget has been reached.
+- AlgorithmManager and Dispatcher must support a dynamically changing collection of algorithm workers, with independent enable/disable/removal and concurrent operation.
+- The number of simultaneously active algorithms is bounded only by resources actually available to the host system and the practical requirements of each algorithm, not by an application-defined count limit.
+- Resource exhaustion and worker-start failures must still be reported safely and locally; they must not silently stop or corrupt peer algorithms.
+- Tests should verify dynamic add/remove and multiple simultaneous workers without a fixed-count policy. Include stress/resource-failure behavior where deterministic and practical, but do not encode a numeric maximum as a product rule.
+
+E. **Result delivery approved:** results remain immutable execution data; the eventual UI adapter is responsible for queued delivery to the GUI thread. AlgorithmManager remains UI-agnostic.
+
+## Implementation boundary
+
+These decisions finalize the Slice 1C design direction only. They do not authorize source-code implementation by themselves. Before implementation, inspect the exact current Dispatcher/Worker interfaces and call sites, finalize concrete header signatures and lifecycle/error semantics, and present the implementation start point for explicit user authorization.
+
