@@ -1277,3 +1277,42 @@ The user pulled the latest `develop` changes containing the new retained-runtime
 The regression coverage verifies that a disabled algorithm can be reactivated using its retained configuration/connector/worker settings, that its configuration epoch advances on reactivation, and that peer algorithms and source-session generation remain unaffected.
 
 This validates the latest re-enable increment in both configurations. Slice 1C lifecycle/manager implementation and hardening are now build- and test-validated on the user's Windows environment. The broader UI integration, Template Matching migration, persistence, dynamic plugins, and live PreparedFrame connector migration remain outside Slice 1C and are not implied to be complete.
+
+
+## Next phase — Main Application / Adaptor GUI integration assessment (2026-11-12)
+
+Slice 1C is complete and validated (latest retained-runtime re-enable increment: Debug 23/23 and Release 23/23).
+
+The next architectural phase is the previously agreed UI integration: one integrated Main Application + Adaptor window, with Algorithm Management as the separate algorithm-facing window. Before changing UI source, the current `develop` implementation was inspected.
+
+### Verified current UI state
+
+- `InputSource/src/main.cpp` defines a large `MainWindow` that owns source selection/capture, preview, frame timer, AdaptorProcessor, AlgorithmDispatcher, and Template Matching runtime/UI wiring.
+- The main window creates and shows `adaptor::AdaptorWindow` separately from the main application. It disables the source group while that separate window is visible and restores it on hide.
+- `Adaptor/include/Adaptor/AdaptorWindow.h` and `Adaptor/src/AdaptorWindow.cpp` implement the source/frame metadata display as a QWidget subclass, but its constructor explicitly sets `Qt::Window`, making it a separate top-level window.
+- `AdaptorProcessor` is already a non-GUI processing component; its API exposes frame submission, normalized-frame retrieval, input metadata and temporal statistics. It can remain behind the integrated GUI boundary.
+- The main window still directly owns Template Matching-specific controls and status labels (Select Template, template status, algorithm result and pipeline status), and directly includes/constructs Template Matching implementation types. This is a known architectural violation to resolve during the later Template Matching-to-AlgorithmManagement migration.
+- `InputSource/CMakeLists.txt` currently builds the entire application from `InputSource/src/main.cpp`; a dedicated MainApplication UI library/target does not yet exist.
+
+### Proposed staged implementation — approval required before source changes
+
+**Slice 2A — integrate Adaptor presentation without changing capture/processing behavior**
+1. Convert the current Adaptor window content into an embeddable Adaptor panel/widget (remove the forced `Qt::Window` flag and separate close-window behavior).
+2. Embed that panel in the Main Application layout beside/below the source and preview controls; remove the `Open Adaptor` button, separate-window creation, and hide-event source-group lock.
+3. Preserve the existing AdaptorProcessor, InputFrameInfo updates, Direct/Recorded/Webcam capture flows, frame sequence, source-session transitions, and current processing behavior.
+4. Define source-selection locking in the integrated window: source selection controls should be disabled while a source session is active and restored after Stop/disconnect. Do not disable the Adaptor metadata panel.
+5. Add focused UI-level tests where feasible; at minimum preserve all existing non-GUI tests and manually validate the three source modes on Windows.
+
+**Important scope boundary:** Slice 2A does not yet remove the Template Matching-specific controls/runtime from `main.cpp`; doing so before its migration would discard existing functionality. Those controls remain explicitly transitional until Slice 2B moves Template Matching into the separate Algorithm Management UI. The final target Main Application UI will contain no algorithm-specific controls/results.
+
+**Slice 2B — Algorithm Management UI and first module migration**
+- Introduce the independent Algorithm Management window and one tab per registered algorithm.
+- Migrate Template Matching into the module/configuration/connector/settings/result presentation contracts and register it explicitly at the composition root.
+- Move Template Matching settings/result presentation out of Main Application; keep Main Application with only a generic Algorithm Management entry-point button.
+- Connect the manager to the shared frame stream without changing Adaptor's algorithm-neutral responsibility. Keep live Frame Preparation/PreparedFrame connector migration as a separately gated step unless the integration design demonstrates it is necessary.
+
+### Current status / next decision
+
+- This is an implementation proposal, not an approval to modify source.
+- No UI source or CMake files were changed in this assessment.
+- The next source change should begin with Slice 2A only after the user confirms this staged boundary, especially the temporary retention of Template Matching controls until Slice 2B avoids breaking the current working algorithm path.
