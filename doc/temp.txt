@@ -1836,3 +1836,72 @@ The user clarified that source selection and Adaptor forwarding are independent 
 - Earlier pending-validation notes and unchecked lifecycle checklist items in this file are historical records. For the commits listed above, they are superseded by this final validation record and must not be treated as current pending work.
 - Slice 2B, including migration of Template Matching into the separate Algorithm Management UI, remains out of scope and requires its own explicit approval before work begins.
 - Promotion of the validated `develop` state to `hardstone` is a separate operation and has not been performed by this report update.
+
+
+## PowerShell validation summary and GitHub SSH connectivity — 2026-11-13
+
+### PowerShell build/test reporting improvement
+
+The user requested a compact final summary for the Windows validation sequence because the full CMake/build/CTest output is too long to share in chat.
+
+Agreed approach:
+- Keep the complete command output in a transcript log file:
+  `InputSource/build-validation-baseline-report.log`.
+- Print a concise end-of-run summary containing one PASS/FAIL row for each stage:
+  1. CMake Configure
+  2. Debug Build
+  3. Debug Tests
+  4. Release Build
+  5. Release Tests
+- Print an overall SUCCESS/FAILED result and identify the failed stage/message if a step fails.
+- The user only needs to send the final summary for a successful run. If a step fails, provide the full log (or the relevant failure section) for diagnosis.
+- The proposed PowerShell implementation uses `Start-Transcript`, a reusable `Invoke-ValidationStep` function, immediate exit-code checks, and a `try/catch/finally` block. The summary is printed after the transcript is stopped; therefore it is intended to be copied from the PowerShell window, while the transcript retains the verbose build/test output.
+- This is a proposed reporting improvement only. It has not yet been run; do not record a successful version 2.0.0 build/test outcome until the user supplies the actual result.
+
+### GitHub connectivity configuration established on the user's Windows computer
+
+The user's direct HTTPS connection to `github.com:443` timed out, while GitHub's SSH endpoint on port 443 was reachable. SSH authentication was configured and verified successfully.
+
+SSH key:
+- Algorithm: Ed25519.
+- Private key location: `%USERPROFILE%\\.ssh\\id_ed25519` (must remain private; never share or commit it).
+- Public key location: `%USERPROFILE%\\.ssh\\id_ed25519.pub`.
+- The public key was added by the user to GitHub Settings → SSH and GPG keys as an Authentication Key.
+- Verified key fingerprint: `SHA256:nhAySzPjoI+Fx+vsYdmVdEH7OBZsE9POybk/Kdxa2L0`.
+
+SSH client configuration in `%USERPROFILE%\\.ssh\\config`:
+```sshconfig
+Host github.com
+    HostName ssh.github.com
+    Port 443
+    User git
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+```
+
+Git remote:
+```
+git@github.com:ehsramezani-creator/Rod-of-Moses.git
+```
+
+Verification:
+- `ssh -T git@github.com` returned GitHub's successful authentication greeting for `ehsramezani-creator`. GitHub reports that it does not provide shell access; its SSH test may return exit code 1 despite successful authentication.
+- `git fetch origin` completed successfully over SSH.
+- The user's local `develop` branch was fast-forwarded to `origin/develop`; no reset, force push, or hardstone update was performed.
+- At the end of that synchronization, local `develop` and `origin/develop` both pointed to `91abb9d1207cd0ffd57b807af36ff7b111adec9e`, and the working tree was clean.
+- The `hardstone` branch was not changed by this connectivity setup.
+
+Routine synchronization commands (run from the repository root, after confirming the intended branch and a clean working tree):
+```powershell
+git status -sb
+git branch --show-current
+git fetch origin
+git status -sb
+git log -1 --oneline
+```
+If the current branch is `develop` and the working tree is clean, a fast-forward-only update can be performed with:
+```powershell
+git merge --ff-only origin/develop
+git status -sb
+```
+Do not use reset, clean, force push, or merge/rebase operations as a substitute for this safe fast-forward procedure. Never share the private SSH key.
