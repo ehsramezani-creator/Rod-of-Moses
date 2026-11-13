@@ -245,6 +245,26 @@ void testTemporaryForwardingPausePreservesAdaptorInput()
            "resuming after a pause does not produce an out-of-order frame");
 }
 
+void testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 75s;
+
+    auto first = makeFrame(9001, start);
+    first.displayFrameNumber = 1;
+    expect(processor.submitFrame(first, QStringLiteral("Direct")).succeeded(),
+           "first Adaptor-stamped frame is accepted");
+    expect(processor.inputInfo().frameNumber == 1,
+           "Adaptor metadata uses its own display counter, not the source sequence");
+
+    auto second = makeFrame(9002, start + 1s);
+    second.displayFrameNumber = 2;
+    expect(processor.submitFrame(second, QStringLiteral("Direct")).succeeded(),
+           "second Adaptor-stamped frame is accepted");
+    expect(processor.inputInfo().frameNumber == 2,
+           "Adaptor frame counter advances independently of the source sequence");
+}
+
 void testInvalidFrameDoesNotCorruptPendingOutput()
 {
     adaptor::AdaptorProcessor processor;
@@ -273,6 +293,7 @@ int main()
     testProfileChangeReplacesPendingFrameAndStream();
     testDisconnectClearsInputAndPendingOutput();
     testTemporaryForwardingPausePreservesAdaptorInput();
+    testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber();
     testInvalidFrameDoesNotCorruptPendingOutput();
 
     std::cout << "All AdaptorProcessor tests passed.\n";

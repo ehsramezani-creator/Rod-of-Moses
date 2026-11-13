@@ -1777,3 +1777,27 @@ Slice 2B remains explicitly out of scope.
 - Windows CI for the follow-up commit: run ID `43449530078`, conclusion `failure`. Its job again reported runner ID 0, no runner name, and an empty steps list; no build/test steps or logs were available. The earlier run ID `43448974751` had the same runner/steps pattern. Treat these as CI execution/runner failures of unknown cause, not code-test results.
 - The latest `develop` HEAD at this checkpoint is `0b23680d38bae14c4ce16d79a9f140745fd84735`.
 - Source code and regression tests are committed, but Debug/Release build and CTest remain unverified. Local Windows validation and manual UI checks are the next required gate.
+
+
+## Source/Adaptor lifecycle safety refinement — implementation committed (2026-11-13)
+
+The user clarified that source selection and Adaptor forwarding are independent controls, and that Stop must never stop Adaptor state. This section supersedes the earlier rule above that source selection remains locked until Stop.
+
+### Required and implemented behavior
+
+- Source selection is unlocked immediately when Deactivate Adaptor is pressed; it is locked only while Adaptor forwarding is active.
+- Stop is enabled only when an input source is active and Adaptor forwarding is inactive. The click handler checks the same gate again, so bypassing the disabled button cannot stop a source while Adaptor is active.
+- Closing the main window is also blocked while Adaptor forwarding is active; deactivate first.
+- Stop affects only the selected input source. Direct/Webcam capture is released; Recorded playback is paused while retaining the loaded file and current position.
+- Source Stop does not disconnect/reset AdaptorProcessor, clear Adaptor metadata/results, reset the Adaptor sequence, or stop the Dispatcher workers/session. Previously accepted Adaptor work may complete.
+- Reset Adaptor Stream remains the explicit operation that clears Adaptor input state and resets its stream sequence. It does not stop or rewind the source.
+- Adaptor frame copies are stamped with the Adaptor stream sequence in both sequence and displayFrameNumber. The cached source frame and its source counter are not modified.
+- If AdaptorProcessor rejects a submitted frame, the provisional Adaptor sequence is rolled back; only accepted frames advance the Adaptor counter.
+- Added gate tests for source-stop/source-selection safety, independent frame stamping, and rollback of rejected submissions. Added AdaptorProcessor metadata coverage using source sequence values distinct from the Adaptor display counter.
+
+### Validation status
+
+- Source and test changes are being recorded on develop.
+- Build, Debug/Release CTest, and GUI manual validation are pending. GitHub Windows CI previously failed before any runner step was created; that is not evidence of a source-code build failure.
+- Do not promote this work to hardstone until Debug/Release build and full CTest pass and the Direct, Webcam, and Recorded GUI lifecycle checks pass.
+- Slice 2B remains out of scope.

@@ -350,7 +350,7 @@ public:
         confirmButton_->setToolTip(
             "Start sending the currently previewed source frames to the Adaptor.");
         stopButton_ = new QPushButton("Stop");
-        stopButton_->setEnabled(false);
+        updateStopButtonState();
         buttonLayout->addWidget(playPauseButton_);
         buttonLayout->addWidget(livePreviewCheckBox_);
         buttonLayout->addWidget(confirmButton_);
@@ -406,15 +406,25 @@ public:
                 this, [this]() { browseRecorded(); });
         connect(stopButton_, &QPushButton::clicked, this, [this]()
         {
-            if (recordedSource_)
-                stopRecordedStream();
-            else
+            if (!adaptorForwardingGate_.canStopSource())
             {
-                stopCamera();
-                stopDirect();
-                stopRecorded();
+                QMessageBox::information(this, "Adaptor Active",
+                    "Deactivate Adaptor before stopping the input source.");
+                updateStopButtonState();
+                return;
             }
-            statusLabel_->setText("Stopped");
+
+            switch (sourceGroup_->checkedId())
+            {
+            case 1: stopDirect(); break;
+            case 2: stopRecordedStream(); break;
+            case 3: stopCamera(); break;
+            default: return;
+            }
+
+            setSourceSelectionEnabled(true);
+            updateAdaptorButtonState();
+            statusLabel_->setText("Input source stopped. Adaptor data and results are retained.");
         });
         connect(frameTimer_, &QTimer::timeout, this, [this]() { updatePreview(); });
         connect(adaptorWindow_->resetButton(), &QPushButton::clicked,
@@ -539,6 +549,13 @@ protected:
 
     void closeEvent(QCloseEvent* event) override
     {
+        if (adaptorForwardingGate_.isActive())
+        {
+            QMessageBox::information(this, "Adaptor Active",
+                "Deactivate Adaptor before closing the application.");
+            event->ignore();
+            return;
+        }
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -618,8 +635,16 @@ private:
             directSourceActive();
     }
 
+    void updateStopButtonState()
+    {
+        if (stopButton_)
+            stopButton_->setEnabled(
+                adaptorForwardingGate_.canStopSource() && anySourceActive());
+    }
+
     void setSourceSelectionEnabled(bool enabled)
     {
+        enabled = enabled && adaptorForwardingGate_.canChangeSource();
         directOption_->setEnabled(enabled);
         recordedOption_->setEnabled(enabled);
         webcamOption_->setEnabled(enabled);
@@ -630,6 +655,7 @@ private:
         browseVideoButton_->setEnabled(enabled && recordedOption_->isChecked() && !anySourceActive());
         updateAdaptorButtonState();
         updatePlaybackButtonState();
+        updateStopButtonState();
     }
 
     void updateStreamStatusWidgets()
@@ -653,7 +679,6 @@ private:
             return;
         algorithmDispatcher_.beginSourceSession();
         sourceSessionActive_ = true;
-        setSourceSelectionEnabled(false);
         if (templateMatchingConnector_)
             algorithmResultLabel_->setText("Template Matching: waiting for current source");
     }
@@ -675,6 +700,7 @@ private:
             ? "QPushButton { background-color: #c62828; color: white; font-weight: bold; padding: 5px 12px; }"
             : "QPushButton { background-color: #2e7d32; color: white; font-weight: bold; padding: 5px 12px; }");
         confirmButton_->setEnabled(forwarding || latestSourceFrame_.has_value());
+        updateStopButtonState();
     }
 
     void updatePlaybackButtonState()
@@ -709,15 +735,17 @@ private:
         if (!adaptorForwardingGate_.nextSequence(streamSequence))
         {
             adaptorForwardingGate_.deactivate();
+            setSourceSelectionEnabled(true);
             updateAdaptorButtonState();
             updateStreamStatus(false);
             pipelineLabel_->setText("Pipeline: Adaptor sequence exhausted; forwarding paused");
             return;
         }
         framecore::StandardFrame streamFrame = *latestSourceFrame_;
-        streamFrame.sequence = streamSequence;
-        latestSourceFrame_->sequence = streamSequence;
-        submitFrameToAdaptor(streamFrame, latestSourceDescriptor_, latestSourceLabel_, latestSourceConnected_);
+        adaptorForwardingGate_.stampFrame(streamFrame, streamSequence);
+        if (!submitFrameToAdaptor(
+                streamFrame, latestSourceDescriptor_, latestSourceLabel_, latestSourceConnected_))
+            adaptorForwardingGate_.rollbackSequence(streamSequence);
     }
 
     void toggleAdaptorForwarding()
@@ -725,9 +753,10 @@ private:
         if (adaptorForwardingGate_.isActive())
         {
             adaptorForwardingGate_.deactivate();
+            setSourceSelectionEnabled(true);
             updateAdaptorButtonState();
             updateStreamStatusFromPlayback();
-            statusLabel_->setText("Adaptor forwarding paused. Previously received input data and results are retained.");
+            statusLabel_->setText("Adaptor forwarding paused. Source selection is unlocked; previous Adaptor data and results are retained.");
             return;
         }
         if (!latestSourceFrame_ || !latestSourceConnected_)
@@ -736,32 +765,16 @@ private:
                 "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
             return;
         }
-        beginSourceSession();
         if (!adaptorForwardingGate_.activate()) return;
+        beginSourceSession();
+        setSourceSelectionEnabled(false);
         submitLatestFrameToAdaptor();
         updateAdaptorButtonState();
         updateStreamStatusFromPlayback();
-        stopButton_->setEnabled(true);
         statusLabel_->setText("Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
     }
 
-    void endAdaptorSession()
-    {
-        if (sourceSessionActive_) algorithmDispatcher_.endSourceSession();
-        sourceSessionActive_ = false;
-        adaptorForwardingGate_.stop();
-        setSourceSelectionEnabled(true);
-        updateStreamStatus(false);
-        updateAdaptorButtonState();
-        if (templateMatchingConnector_)
-            algorithmResultLabel_->setText("Template Matching: source stopped");
-    }
 
-    void endSourceSessionIfIdle()
-    {
-        if (sourceSessionActive_ && !anySourceActive())
-            endAdaptorSession();
-    }
 
     double positionToMilliseconds(int sliderPosition) const
     {
@@ -860,7 +873,7 @@ private:
             frameTimer_->setInterval(30);
             if (!frameTimer_->isActive()) frameTimer_->start();
             playPauseButton_->setText("Pause");
-            stopButton_->setEnabled(true);
+            updateStopButtonState();
             updatePlaybackButtonState();
             updateStreamStatusFromPlayback();
             statusLabel_->setText("WEBCam preview running.");
@@ -898,7 +911,7 @@ private:
             directWindowCombo_->setEnabled(false);
             refreshWindowsButton_->setEnabled(false);
             confirmButton_->setEnabled(false);
-            stopButton_->setEnabled(true);
+            updateStopButtonState();
             setRecordedControlsEnabled(false);
             frameTimer_->setInterval(30);
             frameTimer_->start();
@@ -926,7 +939,7 @@ private:
             frameTimer_->setInterval(30);
             if (!frameTimer_->isActive()) frameTimer_->start();
             playPauseButton_->setText("Pause");
-            stopButton_->setEnabled(true);
+            updateStopButtonState();
             updatePlaybackButtonState();
             updateStreamStatusFromPlayback();
             statusLabel_->setText("Direct preview running.");
@@ -972,7 +985,7 @@ private:
             cameraCombo_->setEnabled(false);
             refreshCamerasButton_->setEnabled(false);
             confirmButton_->setEnabled(false);
-            stopButton_->setEnabled(true);
+            updateStopButtonState();
             setRecordedControlsEnabled(false);
             frameTimer_->setInterval(30);
             frameTimer_->start();
@@ -1069,7 +1082,7 @@ private:
             refreshWindowsButton_->setEnabled(false);
             playPauseButton_->setText("Play");
             showNextRecordedFrame();
-            stopButton_->setEnabled(false);
+            updateStopButtonState();
             updateStreamStatus(false);
             updatePlaybackButtonState();
             statusLabel_->setText(
@@ -1100,6 +1113,7 @@ private:
             updateStreamStatusFromPlayback();
             statusLabel_->setText("Input source paused.");
             updatePlaybackButtonState();
+            updateStopButtonState();
             return;
         }
         switch (sourceGroup_->checkedId())
@@ -1123,7 +1137,7 @@ private:
                 std::clamp(static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
             frameTimer_->start();
             playPauseButton_->setText("Pause");
-            stopButton_->setEnabled(true);
+            updateStopButtonState();
             updateStreamStatusFromPlayback();
             statusLabel_->setText("Recorded preview playing.");
             updatePlaybackButtonState();
@@ -1308,6 +1322,7 @@ private:
                 setSliderToCurrentPosition();
                 updateStreamStatusFromPlayback();
                 updatePlaybackButtonState();
+                updateStopButtonState();
                 statusLabel_->setText("End of selected video range. Press Play to replay the range.");
                 return;
             }
@@ -1443,7 +1458,7 @@ private:
         algorithmResultLabel_->setText("Template Matching: waiting for frames");
     }
 
-    void submitFrameToAdaptor(
+    bool submitFrameToAdaptor(
         const framecore::StandardFrame& frame,
         const framecore::SourceDescriptor& sourceDescriptor,
         const QString& sourceLabel,
@@ -1468,9 +1483,11 @@ private:
                 pipelineLabel_->setText(QString("Pipeline: queued %1 | processed %2 | rejected %3")
                     .arg(metrics.enqueued).arg(metrics.processed).arg(metrics.rejected));
             }
+            return true;
         }
-        else
-            pipelineLabel_->setText("Pipeline: Adaptor rejected frame");
+
+        pipelineLabel_->setText("Pipeline: Adaptor rejected frame");
+        return false;
     }
 
     void renderPreviewFrame(const framecore::StandardFrame& frame)
@@ -1499,12 +1516,16 @@ private:
             std::uint64_t streamSequence = 0;
             if (adaptorForwardingGate_.nextSequence(streamSequence))
             {
-                standardFrame.sequence = streamSequence;
-                submitFrameToAdaptor(standardFrame, sourceDescriptor, sourceLabel, sourceConnected);
+                framecore::StandardFrame adaptorFrame = standardFrame;
+                adaptorForwardingGate_.stampFrame(adaptorFrame, streamSequence);
+                if (!submitFrameToAdaptor(
+                        adaptorFrame, sourceDescriptor, sourceLabel, sourceConnected))
+                    adaptorForwardingGate_.rollbackSequence(streamSequence);
             }
             else
             {
                 adaptorForwardingGate_.deactivate();
+                setSourceSelectionEnabled(true);
                 updateAdaptorButtonState();
                 updateStreamStatus(false);
                 pipelineLabel_->setText("Pipeline: Adaptor sequence exhausted; forwarding paused");
@@ -1528,8 +1549,8 @@ private:
         {
             algorithmDispatcher_.endSourceSession();
             algorithmDispatcher_.beginSourceSession();
-            setSourceSelectionEnabled(false);
         }
+        setSourceSelectionEnabled(!adaptorForwardingGate_.isActive());
         adaptorProcessor_.disconnectSource();
         adaptorWindow_->clearInputFrameInfo();
         adaptorForwardingGate_.resetSequence();
@@ -1542,22 +1563,15 @@ private:
             : "Pipeline: Adaptor input reset; forwarding remains inactive");
     }
 
-    void clearAdaptorFrameInfo()
-    {
-        adaptorProcessor_.disconnectSource();
-        adaptorWindow_->clearInputFrameInfo();
-    }
-
     void stopCamera()
     {
         if (webcamSource_) { webcamSource_->close(); webcamSource_.reset(); }
-        endSourceSessionIfIdle();
-        if (!recordedSource_ && !directSourceActive()) clearAdaptorFrameInfo();
+        // Stopping a capture source must not clear the last accepted Adaptor frame.
         if (frameTimer_ && !recordedSource_ && !directSourceActive()) frameTimer_->stop();
         const bool selected = webcamOption_ && webcamOption_->isChecked();
         if (cameraCombo_) cameraCombo_->setEnabled(selected && !anySourceActive());
         if (refreshCamerasButton_) refreshCamerasButton_->setEnabled(selected && !anySourceActive());
-        if (stopButton_ && !recordedSource_ && !directSourceActive()) stopButton_->setEnabled(false);
+        updateStopButtonState();
         if (!recordedSource_ && !directSourceActive())
         {
             latestSourceFrame_.reset();
@@ -1578,15 +1592,12 @@ private:
     void stopRecordedStream()
     {
         if (frameTimer_) frameTimer_->stop();
-        endAdaptorSession();
-        clearAdaptorFrameInfo();
-        frameSequence_ = 0;
         if (playPauseButton_) playPauseButton_->setText("Play");
-        if (stopButton_) stopButton_->setEnabled(false);
         updatePlaybackButtonState();
+        updateStopButtonState();
         updateStreamStatus(false);
         statusLabel_->setText(
-            "Recorded playback and Adaptor session stopped. The loaded video and preview position are retained.");
+            "Recorded playback stopped. The loaded video, preview position and Adaptor data are retained.");
     }
 
     void stopRecorded()
@@ -1598,8 +1609,7 @@ private:
         latestSourceDescriptor_ = {};
         latestSourceLabel_.clear();
         latestRecordedVideoFrameNumber_ = 0;
-        endSourceSessionIfIdle();
-        if (!webcamSource_ && !directSourceActive()) clearAdaptorFrameInfo();
+        // Stopping a capture source must not clear the last accepted Adaptor frame.
         if (frameTimer_ && !webcamSource_ && !directSourceActive()) frameTimer_->stop();
         activeRangeSpinBox_ = nullptr;
         isSeeking_ = false;
@@ -1620,7 +1630,7 @@ private:
         if (applyRangeButton_) applyRangeButton_->setEnabled(false);
         if (videoInfoLabel_) videoInfoLabel_->setText("No video loaded.");
         const bool selected = recordedOption_ && recordedOption_->isChecked();
-        if (stopButton_ && !webcamSource_ && !directSourceActive()) stopButton_->setEnabled(false);
+        updateStopButtonState();
         if (previewLabel_ && !webcamSource_ && !directSourceActive())
         {
             previewLabel_->setPixmap(QPixmap());
@@ -1637,13 +1647,12 @@ private:
 #ifdef _WIN32
         if (directSource_) { directSource_->close(); directSource_.reset(); }
 #endif
-        endSourceSessionIfIdle();
-        if (!webcamSource_ && !recordedSource_) clearAdaptorFrameInfo();
+        // Stopping a capture source must not clear the last accepted Adaptor frame.
         if (frameTimer_ && !webcamSource_ && !recordedSource_) frameTimer_->stop();
         const bool selected = directOption_ && directOption_->isChecked();
         if (directWindowCombo_) directWindowCombo_->setEnabled(selected && !anySourceActive());
         if (refreshWindowsButton_) refreshWindowsButton_->setEnabled(selected && !anySourceActive());
-        if (stopButton_ && !webcamSource_ && !recordedSource_) stopButton_->setEnabled(false);
+        updateStopButtonState();
         if (!webcamSource_ && !recordedSource_)
         {
             latestSourceFrame_.reset();
