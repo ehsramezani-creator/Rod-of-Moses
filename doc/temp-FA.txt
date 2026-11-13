@@ -483,3 +483,64 @@ GUI فعلی در `InputSource/src/main.cpp`، Dispatcher را راه‌اندا
 - `AlgorithmDispatcher::endSourceSession()` نسل منبع را افزایش می‌دهد و صف همه Workerها را پاک می‌کند؛ بنابراین نباید هنگام Deactivate موقت اجرا شود، چون کارهای صف‌شده قبلی از بین می‌روند.
 - `AdaptorProcessor::disconnectSource()` ورودی فعلی و خروجی Temporal معوق را پاک می‌کند؛ بنابراین هنگام Deactivate موقت نباید فراخوانی شود و فقط برای Reset یا Stop کامل مناسب است.
 - برنامه از یک تایمر مشترک در رشته GUI برای هر سه منبع استفاده می‌کند؛ وضعیت باز/نمایش منبع باید از وضعیت ارسال به Adaptor جدا شود.
+
+
+## پیش‌نمایش عمومی منبع و ارسال مستقل به Adaptor — پیاده‌سازی ثبت شد (2026-11-13)
+
+### تغییرات ثبت‌شده در develop
+
+Commit پیاده‌سازی: `9a5e9f9f7d1d79255d608615914108434cf5e1e3` — `Separate source preview from Adaptor forwarding`.
+
+فایل‌های تغییرکرده:
+- `InputSource/src/main.cpp`
+- `InputSource/src/AdaptorForwardingGate.h` (جدید)
+- `InputSource/tests/AdaptorForwardingGateTests.cpp` (جدید)
+- `InputSource/CMakeLists.txt`
+
+رفتارهای پیاده‌سازی‌شده:
+- Play/Pause از کنترل اختصاصی Recorded به ردیف کنترل مشترک منتقل شد.
+- Direct و Webcam با Play باز و دریافت می‌شوند، بدون اینکه نشست Adaptor/Dispatcher آغاز شود. Pause تایمر دریافت را متوقف می‌کند اما منبع باز می‌ماند و Play آن را ادامه می‌دهد.
+- با بارگذاری Recorded، اولین فریم نمایش داده می‌شود و ویدئو متوقف می‌ماند. Play/Pause عمومی کنترل پخش آن را بر عهده دارد.
+- هر سه منبع پیش از فعال‌سازی Adaptor فریم آخر را دریافت، نمایش و Cache می‌کنند. پس از اولین فریم معتبر، دکمه Active Adaptor فعال می‌شود.
+- Active Adaptor نشست منبع را آغاز می‌کند، دروازه ارسال را فعال می‌کند و فریم فعلی/قابل مشاهده را به‌عنوان اولین فریم می‌فرستد.
+- Deactivate Adaptor فقط دروازه ارسال را می‌بندد؛ نشست Dispatcher، صف‌ها، AdaptorProcessor، اطلاعات Adaptor و شماره توالی پردازش را پاک یا Reset نمی‌کند. دریافت/نمایش منبع ادامه دارد و Resume با همان توالی پردازش ادامه پیدا می‌کند.
+- Stop نشست Adaptor را پایان می‌دهد. Direct/Webcam آزاد می‌شوند؛ در Recorded پخش متوقف می‌شود اما فایل و موقعیت فعلی Preview حفظ می‌شوند. وضعیت ورودی Adaptor هنگام Stop پاک می‌شود.
+- شماره فریم نمایشی Recorded بر اساس موقعیت ویدئو باقی می‌ماند؛ شماره پردازش Adaptor در Pause/Resume موقت افزایشی و مستقل است.
+- Reset موقعیت فعلی منبع را حفظ می‌کند، مرز نسل Dispatcher را تغییر می‌دهد، ورودی Temporal و شماره توالی را از 1 آغاز می‌کند و فقط اگر پیش از Reset ارسال فعال بوده باشد، ارسال را ادامه می‌دهد.
+- Live Preview فقط نمایش را کنترل می‌کند؛ دریافت فریم، ارسال به Adaptor، Metadata و تحویل پایین‌دستی به آن وابسته نیستند.
+- هنگام ارسال فعال، دکمه به **Deactivate Adaptor** قرمز تبدیل می‌شود و در حالت غیرفعال به **Active Adaptor** سبز برمی‌گردد.
+- تست `AdaptorForwardingGateUnitTests` برای وضعیت فعال/غیرفعال، تداوم شماره توالی در Pause/Resume، Reset توالی و Stop کامل اضافه شد.
+
+### وضعیت اعتبارسنجی — هنوز تأیید نشده
+
+- اجرای GitHub Windows CI برای Commit بالا با شناسه `43448974751` پس از حدود 4 ثانیه با وضعیت `failure` تمام شد.
+- اطلاعات Job مقدار Runner ID برابر 0 و فهرست Steps خالی را نشان می‌دهد. دریافت Log نیز با 404 مواجه شد؛ هیچ مرحله Configure/Build/Test ثبت نشده است. بنابراین این نتیجه **مدرک شکست کامپایل یا تست کد نیست** و علت مشکل در سطح Runner هنوز مشخص نشده است.
+- Build محلی Windows، اجرای CTest و بررسی دستی GUI برای این Commit انجام نشده‌اند.
+- پس از Reconfigure انتظار می‌رود تعداد تست‌های ثبت‌شده 24 باشد (23 تست قبلی به‌علاوه تست جدید)؛ ثبت واقعی باید با `ctest -N` تأیید شود.
+- تا زمان موفقیت Build و CTest در Debug/Release و بررسی دستی رفتار منبع و Adaptor، این مرحله کامل محسوب نمی‌شود و نباید به `hardstone` منتقل شود.
+
+### اعتبارسنجی محلی بعدی
+
+از ریشه مخزن در PowerShell ابتدا وضعیت شاخه و Working Tree را بررسی کنید و فقط در صورت مناسب بودن وضعیت، به‌روزرسانی Fast-forward انجام دهید. Commit جدید Remote:
+`9a5e9f9f7d1d79255d608615914108434cf5e1e3`
+
+پس از به‌روزرسانی شاخه محلی، Build Tree موجود را مجدداً Configure کنید تا تست جدید ثبت شود و سپس دستورات زیر را اجرا کنید:
+```powershell
+cmake -S .\InputSource -B .\InputSource\build-validation-baseline -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+ctest --test-dir .\InputSource\build-validation-baseline -N
+cmake --build .\InputSource\build-validation-baseline --config Debug --parallel 4
+ctest --test-dir .\InputSource\build-validation-baseline -C Debug --output-on-failure
+cmake --build .\InputSource\build-validation-baseline --config Release --parallel 4
+ctest --test-dir .\InputSource\build-validation-baseline -C Release --output-on-failure
+```
+
+بررسی‌های دستی لازم:
+1. Direct: Play پیش از فعال‌سازی Adaptor تصویر را نمایش دهد؛ Pause/Play ادامه یابد؛ Activate فریم فعلی را اول ارسال کند؛ Deactivate دریافت/نمایش را متوقف نکند و اطلاعات/نتایج قبلی Adaptor را حفظ کند؛ Activate مجدد بدون Reset توالی ادامه دهد؛ Stop منبع را آزاد و نشست را پایان دهد.
+2. Webcam: همان چرخه Play/Pause و Toggle مستقل Adaptor بررسی شود.
+3. Recorded: Browse اولین فریم را بدون پخش خودکار نمایش دهد؛ Play/Pause و Seek پیش از فعال‌سازی بدون ارسال پایین‌دستی کار کنند؛ Active Adaptor فریم فعلی را اول ارسال کند؛ Deactivate/Resume داده و توالی را حفظ کند؛ Stop فایل و موقعیت فعلی را نگه دارد.
+4. خاموش کردن Live Preview فقط رندر را متوقف کند و دریافت/ارسال فعال ادامه یابد.
+5. Reset موقعیت فعلی منبع را حفظ و توالی پایین‌دستی را از 1 آغاز کند.
+6. انتخاب منبع از اولین فعال‌سازی Adaptor تا Stop قفل باشد و پس از Stop آزاد شود.
+7. وضعیت OFFLINE/ONLINE STREAM و متن/رنگ دکمه Active/Deactivate بررسی شود.
+
+Slice 2B همچنان خارج از محدوده است.
