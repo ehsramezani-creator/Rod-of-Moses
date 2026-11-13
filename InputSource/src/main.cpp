@@ -788,8 +788,8 @@ private:
     {
         const bool hasVideo = enabled && recordedSource_ && recordedSource_->isOpened();
         if (browseVideoButton_)
-            browseVideoButton_->setEnabled(!sourceSessionActive_ && !anySourceActive()
-                && recordedOption_ && recordedOption_->isChecked());
+            browseVideoButton_->setEnabled(adaptorForwardingGate_.canChangeSource()
+                && !anySourceActive() && recordedOption_ && recordedOption_->isChecked());
         timelineSlider_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
         startTimeSpinBox_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
         endTimeSpinBox_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
@@ -1010,6 +1010,12 @@ private:
 
     void browseRecorded()
     {
+        if (!adaptorForwardingGate_.canChangeSource())
+        {
+            QMessageBox::information(this, "Adaptor Active",
+                "Deactivate Adaptor before changing the recorded input source.");
+            return;
+        }
         if (!recordedOption_ || !recordedOption_->isChecked())
         {
             QMessageBox::information(this, "Recorded Video",
@@ -1034,6 +1040,8 @@ private:
 
     void startRecorded(const QString& filePath)
     {
+        if (!adaptorForwardingGate_.canChangeSource())
+            return;
         stopCamera();
         stopDirect();
         stopRecorded();

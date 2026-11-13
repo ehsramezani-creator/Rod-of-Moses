@@ -1801,3 +1801,9 @@ The user clarified that source selection and Adaptor forwarding are independent 
 - Build, Debug/Release CTest, and GUI manual validation are pending. GitHub Windows CI previously failed before any runner step was created; that is not evidence of a source-code build failure.
 - Do not promote this work to hardstone until Debug/Release build and full CTest pass and the Direct, Webcam, and Recorded GUI lifecycle checks pass.
 - Slice 2B remains out of scope.
+
+
+### Follow-up UI guard correction (2026-11-13)
+
+- The Recorded Browse availability check was changed to follow the Adaptor forwarding gate rather than the Dispatcher-session flag. This keeps Browse usable immediately after Deactivate Adaptor, even though the Adaptor session and its retained data remain alive.
+- Both the Browse action and the Recorded loader now re-check the same gate before changing the source.
