@@ -165,7 +165,7 @@ The status below is carried forward from the latest consolidated handoff on `dev
    - A clean-machine deployment test, without the development vcpkg installation, has not been reported.
 
 4. **Branch promotion — separate Git operation, not part of the next implementation task.**
-   - The validated 2.0.0 state has not been promoted to `hardstone` by this handoff.
+   - This update changes documentation only; it does not promote the `develop` source-code state to `hardstone`. The source-code promotion remains a separate, unperformed Git operation.
    - Do not merge, promote, synchronize, or otherwise modify `hardstone` or `master` without the user's explicit authorization.
 
 ### Durable architectural decisions carried forward from the active checklist
