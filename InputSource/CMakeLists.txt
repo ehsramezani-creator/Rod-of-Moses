@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(InputSource VERSION 1.0.0 LANGUAGES CXX)
+project(InputSource VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,12 +10,20 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 find_package(OpenCV 4 REQUIRED COMPONENTS
     core
     imgproc
+    imgcodecs
     highgui
     videoio
 )
 
 include(CTest)
 qt_standard_project_setup()
+
+if(BUILD_TESTING)
+    add_executable(AdaptorForwardingGateTests tests/AdaptorForwardingGateTests.cpp)
+    target_include_directories(AdaptorForwardingGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_compile_features(AdaptorForwardingGateTests PRIVATE cxx_std_20)
+    add_test(NAME AdaptorForwardingGateUnitTests COMMAND AdaptorForwardingGateTests)
+endif()
 
 add_subdirectory(FrameCore)
 add_subdirectory(WebcamCapture)
@@ -30,6 +38,10 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor"
 
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../AlgorithmConnector"
                  "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmConnector")
+
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/AlgorithmManagement")
+
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/TemplateMatching")
 
 qt_add_executable(InputSourceApp
     src/main.cpp
@@ -54,6 +66,8 @@ target_link_libraries(InputSourceApp PRIVATE
     RecordedCapture
     Adaptor
     AlgorithmConnector
+    AlgorithmManagement
+    TemplateMatching
     ${OpenCV_LIBS}
 )
 

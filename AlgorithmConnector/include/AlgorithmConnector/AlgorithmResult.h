@@ -7,16 +7,17 @@
 namespace algorithm_connector
 {
 
-// Result of processing one input frame.
-// The result contains metadata only; algorithm-specific payloads belong in
-// algorithm-owned types and must not leak into the common connector contract.
+// Common metadata for one algorithm execution; payloads live in typed outputs.
 struct AlgorithmResult final
 {
     bool succeeded = false;
     std::string algorithmId;
     std::uint64_t inputSequence = 0;
     std::uint64_t generation = 0;
+    // Identifies the algorithm configuration that produced this result.
+    std::uint64_t configurationEpoch = 0;
 
+    std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point startedAt{};
     std::chrono::steady_clock::time_point completedAt{};
 

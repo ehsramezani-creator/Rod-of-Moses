@@ -27,17 +27,18 @@ void testSubmitFrameExposesFrameAndMetadata()
 {
     adaptor::InputFrameAdapter adapter;
     const auto capturedAt = std::chrono::steady_clock::now();
-    const auto frame = makeFrame(42, capturedAt);
+    auto frame = makeFrame(42, capturedAt);
+    frame.displayFrameNumber = 77;
 
     assert(adapter.submitFrame(frame, QStringLiteral("WEBCam"), true));
     assert(adapter.hasFrame());
     assert(adapter.latestFrame() != nullptr);
     assert(adapter.latestFrame()->sequence == 42);
+    assert(adapter.latestInfo().frameNumber == 77);
     assert(adapter.latestInfo().sourceName == QStringLiteral("WEBCam"));
     assert(adapter.latestInfo().connectionStatus == QStringLiteral("Connected"));
     assert(adapter.latestInfo().width == 320);
     assert(adapter.latestInfo().height == 240);
-    assert(adapter.latestInfo().frameNumber == 42);
     assert(adapter.latestInfo().frameAvailable);
     assert(adapter.latestInfo().pixelFormat == QStringLiteral("BGR8 (CV_8UC3)"));
 }

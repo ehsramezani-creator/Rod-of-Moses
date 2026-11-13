@@ -75,7 +75,7 @@ ctest --test-dir .\InputSource\build-validation -C Debug --output-on-failure
 ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
 ```
 
-Expected current inventory: 13 test targets. Re-check with `ctest -N` after future code changes; test inventory may grow.
+The registered test count changes as modules and regression tests are added. Always run `ctest -N` after CMake reconfiguration and treat that output as authoritative. At the 2026-11-13 source-preview/Adaptor-forwarding checkpoint, one new `AdaptorForwardingGateUnitTests` target has been added; the expected inventory is 24 tests (the prior 23 plus this target), pending local reconfiguration/build verification.
 
 ### 6.5 Run the application
 

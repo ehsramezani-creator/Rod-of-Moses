@@ -39,6 +39,34 @@ if(BUILD_TESTING)
         COMMAND AlgorithmConnectorContractTests
     )
 
+    add_executable(AlgorithmExecutionTests
+        tests/AlgorithmExecutionTests.cpp
+    )
+
+    target_link_libraries(AlgorithmExecutionTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmExecutionUnitTests
+        COMMAND AlgorithmExecutionTests
+    )
+
+    add_executable(SourceSessionGateTests
+        tests/SourceSessionGateTests.cpp
+    )
+
+    target_link_libraries(SourceSessionGateTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME SourceSessionGateUnitTests
+        COMMAND SourceSessionGateTests
+    )
+
     add_executable(BoundedFrameQueueTests
         tests/BoundedFrameQueueTests.cpp
     )
@@ -51,6 +79,34 @@ if(BUILD_TESTING)
     add_test(
         NAME BoundedFrameQueueUnitTests
         COMMAND BoundedFrameQueueTests
+    )
+
+    add_executable(AlgorithmWorkerMetricsStateTests
+        tests/AlgorithmWorkerMetricsStateTests.cpp
+    )
+
+    target_link_libraries(AlgorithmWorkerMetricsStateTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmWorkerMetricsStateUnitTests
+        COMMAND AlgorithmWorkerMetricsStateTests
+    )
+
+    add_executable(AlgorithmWorkerSubmissionTests
+        tests/AlgorithmWorkerSubmissionTests.cpp
+    )
+
+    target_link_libraries(AlgorithmWorkerSubmissionTests
+        PRIVATE
+            AlgorithmConnector
+    )
+
+    add_test(
+        NAME AlgorithmWorkerSubmissionUnitTests
+        COMMAND AlgorithmWorkerSubmissionTests
     )
 
     add_executable(AlgorithmDispatcherTests
@@ -66,4 +122,17 @@ if(BUILD_TESTING)
         NAME AlgorithmDispatcherUnitTests
         COMMAND AlgorithmDispatcherTests
     )
+
+    add_executable(AlgorithmDispatcherExecutionTests
+        tests/AlgorithmDispatcherExecutionTests.cpp
+    )
+    target_link_libraries(AlgorithmDispatcherExecutionTests PRIVATE AlgorithmConnector)
+    add_test(NAME AlgorithmDispatcherExecutionUnitTests COMMAND AlgorithmDispatcherExecutionTests)
+
+    add_executable(AlgorithmDispatcherConnectorReplacementTests
+        tests/AlgorithmDispatcherConnectorReplacementTests.cpp
+    )
+    target_link_libraries(AlgorithmDispatcherConnectorReplacementTests PRIVATE AlgorithmConnector)
+    add_test(NAME AlgorithmDispatcherConnectorReplacementUnitTests
+        COMMAND AlgorithmDispatcherConnectorReplacementTests)
 endif()

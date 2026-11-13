@@ -125,6 +125,18 @@ void testOpenReadCloseAndReopenSameFile()
     check(source.isOpened(), "Source reports opened after first open");
     check(source.read(frame) && !frame.image.empty(),
           "A frame can be read after first open");
+    check(source.currentFrameNumber() == 0,
+          "Decoded frame position starts at zero-based frame 0");
+    check(source.read(frame) && !frame.image.empty(),
+          "A second frame can be read");
+    check(source.currentFrameNumber() == 1,
+          "Decoded frame position advances with the video");
+    check(source.seekMilliseconds(0.0),
+          "Seeking to the beginning succeeds");
+    check(source.read(frame) && !frame.image.empty(),
+          "A frame can be decoded again after seeking");
+    check(source.currentFrameNumber() == 0,
+          "Decoded frame position returns to frame 0 after replay");
 
     source.close();
     check(!source.isOpened(), "Source closes after first playback");

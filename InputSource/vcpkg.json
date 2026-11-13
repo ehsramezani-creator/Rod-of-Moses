@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "rod-of-moses-input-source",
-  "version-string": "1.0.0",
+  "version-string": "2.0.0",
   "description": "Dependencies for the Rod of Moses Windows input and adaptor application",
   "builtin-baseline": "a4f7741c53c97354fc43222fea17955c657dd549",
   "dependencies": [

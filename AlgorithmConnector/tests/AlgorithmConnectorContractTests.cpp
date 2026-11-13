@@ -40,16 +40,17 @@ public:
         return true;
     }
 
-    algorithm_connector::AlgorithmResult process(
+    algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
-        algorithm_connector::AlgorithmResult result;
+        algorithm_connector::AlgorithmExecution execution;
+        auto& result = execution.result;
         result.algorithmId = descriptor_.id;
 
         if (!input.isValid())
         {
             result.message = "Invalid input";
-            return result;
+            return execution;
         }
 
         result.succeeded = true;
@@ -59,7 +60,7 @@ public:
         result.message = "Processed";
         status_.state = algorithm_connector::AlgorithmState::Running;
         status_.message = "Processing completed";
-        return result;
+        return execution;
     }
 
     void shutdown() noexcept override
@@ -112,10 +113,10 @@ void testInputAndResultContract()
 
     check(input.isValid());
 
-    const auto result = connector.process(input);
-    check(result.succeeded);
-    check(result.algorithmId == "fake.detector");
-    check(result.inputSequence == 42);
+    const auto execution = connector.process(input);
+    check(execution.result.succeeded);
+    check(execution.result.algorithmId == "fake.detector");
+    check(execution.result.inputSequence == 42);
 
     connector.shutdown();
     check(connector.status().state == algorithm_connector::AlgorithmState::Stopped);
@@ -127,11 +128,11 @@ void testInvalidInputIsRejected()
     check(connector.initialize());
 
     algorithm_connector::AlgorithmInput input;
-    const auto result = connector.process(input);
+    const auto execution = connector.process(input);
 
-    check(!result.succeeded);
-    check(result.algorithmId == "fake.detector");
-    check(result.message == "Invalid input");
+    check(!execution.result.succeeded);
+    check(execution.result.algorithmId == "fake.detector");
+    check(execution.result.message == "Invalid input");
 }
 
 } // namespace

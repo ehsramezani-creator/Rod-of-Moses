@@ -2,6 +2,13 @@
 
 #include "AlgorithmConnector/BoundedFrameQueue.h"
 #include "AlgorithmConnector/IAlgorithmConnector.h"
+#include "AlgorithmConnector/AlgorithmMetrics.h"
+#include "AlgorithmConnector/AlgorithmWorkerConfig.h"
+#include "AlgorithmConnector/AlgorithmWorker.h"
+#include "AlgorithmConnector/AlgorithmWorkerQueries.h"
+#include "AlgorithmConnector/AlgorithmWorkerSubmission.h"
+#include "AlgorithmConnector/AlgorithmWorkerSessionTransition.h"
+#include "AlgorithmConnector/SourceSessionGate.h"
 
 #include <atomic>
 #include <chrono>
@@ -10,7 +17,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <limits>
 #include <mutex>
 #include <shared_mutex>
 #include <stdexcept>
@@ -23,250 +29,203 @@
 namespace algorithm_connector
 {
 
-struct AlgorithmWorkerConfig final
-{
-    double targetFps = 0.0; // 0 means process as fast as the worker can.
-    std::size_t queueCapacity = BoundedFrameQueue::DefaultCapacity;
-    AlgorithmQueuePolicy queuePolicy = AlgorithmQueuePolicy::Latest;
-};
-
-struct AlgorithmMetrics final
-{
-    std::uint64_t submitted = 0;
-    std::uint64_t enqueued = 0;
-    std::uint64_t replaced = 0;
-    std::uint64_t rejected = 0;
-    std::uint64_t processed = 0;
-    std::uint64_t failed = 0;
-    std::uint64_t exceptions = 0;
-    std::uint64_t staleDiscarded = 0;
-    std::uint64_t queueHighWaterMark = 0;
-    std::uint64_t queueDepth = 0;
-    std::uint64_t queueCapacity = 0;
-    std::uint64_t processingAttempts = 0;
-    std::uint64_t totalQueueWaitNanoseconds = 0;
-    std::uint64_t maxQueueWaitNanoseconds = 0;
-    std::uint64_t totalProcessingNanoseconds = 0;
-    std::uint64_t maxProcessingNanoseconds = 0;
-};
-
 class AlgorithmDispatcher final
 {
 public:
-    using ResultHandler = std::function<void(const AlgorithmResult&)>;
+    using ResultHandler = std::function<void(const AlgorithmExecution&)>;
 
     AlgorithmDispatcher() = default;
     AlgorithmDispatcher(const AlgorithmDispatcher&) = delete;
     AlgorithmDispatcher& operator=(const AlgorithmDispatcher&) = delete;
-
-    ~AlgorithmDispatcher()
-    {
-        stop();
-    }
+    ~AlgorithmDispatcher() { stop(); }
 
     bool addConnector(std::shared_ptr<IAlgorithmConnector> connector,
                       AlgorithmWorkerConfig config = {})
     {
-        if (!connector || !connector->descriptor().isValid())
-            return false;
+        if (!connector || !connector->descriptor().isValid()) return false;
         if (!std::isfinite(config.targetFps) || config.targetFps < 0.0 ||
-            config.queueCapacity == 0)
-            return false;
+            config.queueCapacity == 0) return false;
 
         const std::string id = connector->descriptor().id;
+        std::lock_guard lifecycleLock(lifecycleMutex_);
         std::lock_guard lock(mutex_);
-        if (started_ || stopping_ || workers_.contains(id))
-            return false;
+        if (stopping_ || workers_.contains(id)) return false;
 
-        auto worker = std::make_unique<Worker>(
+        auto worker = std::make_unique<AlgorithmWorker>(
             std::move(connector), config, resultHandler_);
         workers_.emplace(id, std::move(worker));
         return true;
     }
 
-    void setResultHandler(ResultHandler handler)
+    // A worker must be stopped and joined before it can be removed.
+    bool removeConnector(const std::string& id)
     {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
         std::lock_guard lock(mutex_);
-        if (started_)
-            throw std::logic_error("Result handler must be set before start");
-        resultHandler_ = std::move(handler);
-        for (auto& [id, worker] : workers_)
-            worker->resultHandler = resultHandler_;
-    }
-
-    bool start()
-    {
-        std::lock_guard lock(mutex_);
-        if (started_ || stopping_ || workers_.empty())
+        const auto it = workers_.find(id);
+        if (it == workers_.end() || it->second->acceptingSubmissions ||
+            it->second->thread.joinable())
             return false;
-
-        std::vector<Worker*> initialized;
-        initialized.reserve(workers_.size());
-
-        try
-        {
-            for (auto& [id, worker] : workers_)
-            {
-                worker->queue.reopen();
-                worker->faulted.store(false, std::memory_order_relaxed);
-                worker->nextEligible = {};
-                if (!worker->connector->initialize())
-                {
-                    worker->setStatus(AlgorithmState::Faulted,
-                                      "Connector initialization failed");
-                    for (auto* item : initialized)
-                        item->connector->shutdown();
-                    return false;
-                }
-                worker->setStatus(AlgorithmState::Ready, "Ready");
-                initialized.push_back(worker.get());
-            }
-
-            started_ = true;
-            for (auto& [id, worker] : workers_)
-            {
-                worker->thread = std::jthread(
-                    [item = worker.get(), gate = &processingGate_,
-                     activeGeneration = &generation_,
-                     transitionPending = &transitionPending_](std::stop_token token)
-                    {
-                        item->run(token, gate, activeGeneration, transitionPending);
-                    });
-            }
-        }
-        catch (...)
-        {
-            for (auto* item : initialized)
-                item->connector->shutdown();
-            started_ = false;
-            throw;
-        }
+        workers_.erase(it);
+        started_ = hasActiveWorkersLocked();
         return true;
     }
 
-    // Start a new input-source session. The exclusive gate waits for every
-    // already-started process/callback to finish, then invalidates queued work.
+    void setResultHandler(ResultHandler handler)
+    {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        std::lock_guard lock(mutex_);
+        if (hasActiveWorkersLocked() || stopping_)
+            throw std::logic_error("Result handler cannot change while workers are active");
+        resultHandler_ = std::move(handler);
+        for (auto& [id, worker] : workers_) worker->resultHandler = resultHandler_;
+    }
+
+    // Starts every currently registered inactive worker. Existing per-worker
+    // APIs allow algorithms to be added, started and stopped independently.
+    bool start()
+    {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        std::vector<std::string> startedIds;
+        {
+            std::lock_guard lock(mutex_);
+            if (stopping_ || hasActiveWorkersLocked() || workers_.empty())
+                return false;
+            startedIds.reserve(workers_.size());
+            for (const auto& [id, worker] : workers_) startedIds.push_back(id);
+        }
+
+        for (const auto& id : startedIds)
+        {
+            if (!startWorker(id))
+            {
+                for (const auto& startedId : startedIds)
+                    if (startedId != id) stopWorker(startedId);
+                std::lock_guard lock(mutex_);
+                started_ = hasActiveWorkersLocked();
+                return false;
+            }
+        }
+        std::lock_guard lock(mutex_);
+        started_ = hasActiveWorkersLocked();
+        return started_;
+    }
+
+    // Starts one connector without disturbing already-running peers.
+    bool startConnector(const std::string& id)
+    {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        const bool result = startWorker(id);
+        {
+            std::lock_guard lock(mutex_);
+            started_ = hasActiveWorkersLocked();
+        }
+        return result;
+    }
+
+    // Stops one connector, discarding its queued frames and waiting only for
+    // its currently executing process() call. Other workers keep running.
+    bool stopConnector(const std::string& id)
+    {
+        std::lock_guard lifecycleLock(lifecycleMutex_);
+        const bool result = stopWorker(id);
+        {
+            std::lock_guard lock(mutex_);
+            started_ = hasActiveWorkersLocked();
+        }
+        return result;
+    }
+
     std::uint64_t beginSourceSession()
     {
-        return transitionSourceSession();
+        return AlgorithmWorkerSessionTransition::apply(sessionGate_, workers_, mutex_);
     }
-
-    // Invalidate the final source session when its source is stopped.
     std::uint64_t endSourceSession()
     {
-        return transitionSourceSession();
+        return AlgorithmWorkerSessionTransition::apply(sessionGate_, workers_, mutex_);
     }
-
     std::uint64_t currentGeneration() const noexcept
     {
-        return generation_.load(std::memory_order_acquire);
+        return sessionGate_.generation().load(std::memory_order_acquire);
     }
 
-    // Fan-out is non-blocking with respect to connector processing. Each
-    // worker owns its own bounded queue and scheduling clock. The shared gate
-    // makes generation stamping atomic with respect to source transitions.
+    // Set the epoch before starting a worker (or while it is fully stopped).
+    // The value is snapshotted into each AlgorithmInput at submission time.
+    bool setConfigurationEpoch(const std::string& id, std::uint64_t epoch)
+    {
+        if (epoch == 0) return false;
+        std::lock_guard lock(mutex_);
+        const auto it = workers_.find(id);
+        if (it == workers_.end() || it->second->acceptingSubmissions ||
+            it->second->thread.joinable())
+            return false;
+        it->second->configurationEpoch = epoch;
+        return true;
+    }
+
+    std::uint64_t configurationEpoch(const std::string& id) const
+    {
+        std::lock_guard lock(mutex_);
+        const auto it = workers_.find(id);
+        return it == workers_.end() ? 0 : it->second->configurationEpoch;
+    }
+
     std::size_t submit(std::shared_ptr<const adaptor::NormalizedFrame> frame)
     {
-        if (!frame || !frame->isValid())
-            return 0;
-
-        std::shared_lock generationLock(processingGate_);
+        if (!frame || !frame->isValid()) return 0;
+        std::shared_lock generationLock(sessionGate_.processingMutex());
         std::lock_guard lock(mutex_);
-        if (!started_)
-            return 0;
-
+        if (!started_) return 0;
         const auto now = std::chrono::steady_clock::now();
         std::size_t accepted = 0;
-
         for (auto& [id, worker] : workers_)
         {
-            if (worker->faulted.load(std::memory_order_relaxed))
-                continue;
-
-            worker->submitted.fetch_add(1, std::memory_order_relaxed);
-
-            if (!worker->connector->descriptor().accepts(
-                    frame->pixelFormat, frame->colorSpace))
-            {
-                worker->rejected.fetch_add(1, std::memory_order_relaxed);
-                continue;
-            }
-
-            if (worker->config.targetFps > 0.0 &&
-                now < worker->nextEligible)
-            {
-                worker->rejected.fetch_add(1, std::memory_order_relaxed);
-                continue;
-            }
-
-            if (worker->config.targetFps > 0.0)
-            {
-                const auto interval = std::chrono::duration<double>(
-                    1.0 / worker->config.targetFps);
-                worker->nextEligible = now +
-                    std::chrono::duration_cast<std::chrono::steady_clock::duration>(interval);
-            }
-
-            AlgorithmInput input;
-            input.frame = frame;
-            input.deliveredAt = now;
-            input.generation = generation_.load(std::memory_order_acquire);
-
-            switch (worker->queue.push(std::move(input), worker->config.queuePolicy))
-            {
-            case QueuePushResult::Enqueued:
-                worker->enqueued.fetch_add(1, std::memory_order_relaxed);
+            if (!worker->acceptingSubmissions) continue;
+            if (submitFrameToWorker(*worker, frame, now,
+                    sessionGate_.generation().load(std::memory_order_acquire),
+                    worker->configurationEpoch))
                 ++accepted;
-                break;
-            case QueuePushResult::ReplacedOldest:
-                worker->enqueued.fetch_add(1, std::memory_order_relaxed);
-                worker->replaced.fetch_add(1, std::memory_order_relaxed);
-                ++accepted;
-                break;
-            case QueuePushResult::RejectedFull:
-            case QueuePushResult::Closed:
-                worker->rejected.fetch_add(1, std::memory_order_relaxed);
-                break;
-            }
         }
         return accepted;
     }
 
+    // Stops all workers without allocating temporary storage. The lifecycle
+    // mutex keeps the worker map stable while joins happen outside mutex_.
     void stop() noexcept
     {
-        std::vector<Worker*> stopping;
+        std::lock_guard lifecycleLock(lifecycleMutex_);
         {
             std::lock_guard lock(mutex_);
-            if (!started_)
-                return;
-
-            started_ = false;
             stopping_ = true;
-            stopping.reserve(workers_.size());
+            started_ = false;
             for (auto& [id, worker] : workers_)
             {
-                stopping.push_back(worker.get());
-                // Closing wakes the worker and lets it drain queued frames.
-                // Do not request stop here: that would abandon pending items.
+                (void)id;
+                worker->acceptingSubmissions = false;
                 worker->queue.close();
             }
         }
 
-        // Join outside the registry lock so callbacks can safely query status
-        // or metrics while shutdown is waiting for in-flight processing.
-        for (auto* worker : stopping)
+        for (auto& [id, worker] : workers_)
         {
-            if (worker->thread.joinable())
-                worker->thread.join();
-
-            // A faulted worker exits immediately; release any frames left in
-            // its queue before releasing connector resources.
+            (void)id;
+            const bool hadWorkerThread = worker->thread.joinable();
+            if (hadWorkerThread)
+            {
+                // Destruction or global stop from a worker callback is not a
+                // supported lifetime pattern. Avoid self-join termination;
+                // the owner must keep the dispatcher alive until callbacks return.
+                if (worker->thread.get_id() == std::this_thread::get_id())
+                    continue;
+                try { worker->thread.join(); }
+                catch (...) { continue; }
+            }
             AlgorithmInput discarded;
             while (worker->queue.tryPop(discarded))
                 discarded = AlgorithmInput{};
-
-            worker->connector->shutdown();
-            if (!worker->faulted.load(std::memory_order_relaxed))
+            if (hadWorkerThread)
+                worker->connector->shutdown();
+            if (!worker->faulted.load(std::memory_order_relaxed) && hadWorkerThread)
                 worker->setStatus(AlgorithmState::Stopped, "Stopped");
         }
 
@@ -278,234 +237,113 @@ public:
 
     AlgorithmMetrics metrics(const std::string& id) const
     {
-        std::lock_guard lock(mutex_);
-        const auto it = workers_.find(id);
-        if (it == workers_.end())
-            return {};
-        return it->second->snapshot();
+        return AlgorithmWorkerQueries::metrics(workers_, mutex_, id);
     }
-
     AlgorithmStatus status(const std::string& id) const
     {
-        std::lock_guard lock(mutex_);
-        const auto it = workers_.find(id);
-        return it == workers_.end()
-            ? AlgorithmStatus{AlgorithmState::Stopped, "Unknown connector"}
-            : it->second->statusSnapshot();
+        return AlgorithmWorkerQueries::status(workers_, mutex_, id);
     }
 
 private:
-    std::uint64_t transitionSourceSession()
+    bool hasActiveWorkersLocked() const
     {
-        // Serialize transitions and announce intent before waiting for the
-        // exclusive gate. Workers that have not started processing must yield
-        // while a transition is pending, avoiding shared_mutex writer starvation.
-        std::lock_guard transitionLock(transitionMutex_);
-        transitionPending_.store(true, std::memory_order_release);
-
-        std::unique_lock generationLock(processingGate_);
-        const std::uint64_t current = generation_.load(std::memory_order_relaxed);
-        if (current == std::numeric_limits<std::uint64_t>::max())
-        {
-            generationLock.unlock();
-            transitionPending_.store(false, std::memory_order_release);
-            transitionPending_.notify_all();
-            throw std::overflow_error("Source generation counter exhausted");
-        }
-
-        const std::uint64_t next = current + 1;
-        generation_.store(next, std::memory_order_release);
-
-        // Lock order is processing gate -> dispatcher registry -> queue.
-        // The worker never holds a queue lock while acquiring the gate.
-        {
-            std::lock_guard lock(mutex_);
-            for (auto& [id, worker] : workers_)
-                worker->staleDiscarded.fetch_add(
-                    worker->queue.clear(), std::memory_order_relaxed);
-        }
-
-        generationLock.unlock();
-        transitionPending_.store(false, std::memory_order_release);
-        transitionPending_.notify_all();
-        return next;
+        for (const auto& [id, worker] : workers_)
+            if (worker->acceptingSubmissions) return true;
+        return false;
     }
 
-    struct Worker final
+    bool startWorker(const std::string& id)
     {
-        Worker(std::shared_ptr<IAlgorithmConnector> value,
-               AlgorithmWorkerConfig workerConfig,
-               ResultHandler handler)
-            : connector(std::move(value)),
-              config(workerConfig),
-              queue(workerConfig.queueCapacity),
-              resultHandler(std::move(handler))
+        AlgorithmWorker* worker = nullptr;
         {
+            std::lock_guard lock(mutex_);
+            const auto it = workers_.find(id);
+            if (it == workers_.end() || stopping_) return false;
+            worker = it->second.get();
+            if (worker->acceptingSubmissions || worker->thread.joinable())
+                return false;
         }
 
-        void setStatus(AlgorithmState state, std::string message)
+        worker->queue.reopen();
+        worker->faulted.store(false, std::memory_order_relaxed);
+        worker->nextEligible = {};
+        try
         {
-            std::lock_guard lock(statusMutex);
-            currentStatus.state = state;
-            currentStatus.message = std::move(message);
-        }
-
-        AlgorithmStatus statusSnapshot() const
-        {
-            std::lock_guard lock(statusMutex);
-            return currentStatus;
-        }
-
-        AlgorithmMetrics snapshot() const noexcept
-        {
-            return {
-                submitted.load(std::memory_order_relaxed),
-                enqueued.load(std::memory_order_relaxed),
-                replaced.load(std::memory_order_relaxed),
-                rejected.load(std::memory_order_relaxed),
-                processed.load(std::memory_order_relaxed),
-                failed.load(std::memory_order_relaxed),
-                exceptions.load(std::memory_order_relaxed),
-                staleDiscarded.load(std::memory_order_relaxed),
-                static_cast<std::uint64_t>(queue.highWaterMark()),
-                static_cast<std::uint64_t>(queue.size()),
-                static_cast<std::uint64_t>(queue.capacity()),
-                processingAttempts.load(std::memory_order_relaxed),
-                totalQueueWaitNanoseconds.load(std::memory_order_relaxed),
-                maxQueueWaitNanoseconds.load(std::memory_order_relaxed),
-                totalProcessingNanoseconds.load(std::memory_order_relaxed),
-                maxProcessingNanoseconds.load(std::memory_order_relaxed)
-            };
-        }
-
-        static void updateMaximum(std::atomic<std::uint64_t>& target, std::uint64_t value) noexcept
-        {
-            auto current = target.load(std::memory_order_relaxed);
-            while (current < value && !target.compare_exchange_weak(current, value, std::memory_order_relaxed)) {}
-        }
-
-        void run(std::stop_token token,
-                 std::shared_mutex* gate,
-                 const std::atomic<std::uint64_t>* activeGeneration,
-                 const std::atomic<bool>* transitionPending) noexcept
-        {
-            processingGate = gate;
-            generation = activeGeneration;
-            setStatus(AlgorithmState::Running, "Running");
-            AlgorithmInput input;
-
-            while (queue.waitPop(token, input))
+            if (!worker->connector->initialize())
             {
-                if (token.stop_requested())
-                    break;
-
-                // A worker may have popped an item just before a transition.
-                // Acquire the shared gate before validating and hold it through
-                // synchronous processing and result delivery. A transition that
-                // wins the gate first makes this item stale and it is discarded.
-                std::shared_lock generationLock(*processingGate, std::defer_lock);
-                for (;;)
-                {
-                    while (transitionPending->load(std::memory_order_acquire))
-                        transitionPending->wait(true, std::memory_order_acquire);
-
-                    generationLock.lock();
-                    if (!transitionPending->load(std::memory_order_acquire))
-                        break;
-
-                    generationLock.unlock();
-                }
-
-                if (input.generation != generation->load(std::memory_order_acquire))
-                {
-                    staleDiscarded.fetch_add(1, std::memory_order_relaxed);
-                    continue;
-                }
-
-                const auto processStart = std::chrono::steady_clock::now();
-                const auto waitCount = std::chrono::duration_cast<std::chrono::nanoseconds>(processStart - input.deliveredAt).count();
-                const auto waitNs = static_cast<std::uint64_t>(waitCount > 0 ? waitCount : 0);
-                processingAttempts.fetch_add(1, std::memory_order_relaxed);
-                totalQueueWaitNanoseconds.fetch_add(waitNs, std::memory_order_relaxed);
-                updateMaximum(maxQueueWaitNanoseconds, waitNs);
-                const auto recordDuration = [this, &processStart]() {
-                    const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - processStart).count();
-                    const auto ns = static_cast<std::uint64_t>(elapsed > 0 ? elapsed : 0);
-                    totalProcessingNanoseconds.fetch_add(ns, std::memory_order_relaxed);
-                    updateMaximum(maxProcessingNanoseconds, ns);
-                };
-                try
-                {
-                    AlgorithmResult result = connector->process(input);
-                    recordDuration();
-                    result.generation = input.generation;
-                    if (result.succeeded)
-                        processed.fetch_add(1, std::memory_order_relaxed);
-                    else
-                        failed.fetch_add(1, std::memory_order_relaxed);
-
-                    if (resultHandler)
-                    {
-                        try { resultHandler(result); }
-                        catch (...) { /* Result observers cannot terminate a worker. */ }
-                    }
-                }
-                catch (const std::exception& error)
-                {
-                    recordDuration();
-                    exceptions.fetch_add(1, std::memory_order_relaxed);
-                    faulted.store(true, std::memory_order_relaxed);
-                    setStatus(AlgorithmState::Faulted, error.what());
-                    queue.close();
-                    return;
-                }
-                catch (...)
-                {
-                    recordDuration();
-                    exceptions.fetch_add(1, std::memory_order_relaxed);
-                    faulted.store(true, std::memory_order_relaxed);
-                    setStatus(AlgorithmState::Faulted, "Unknown connector exception");
-                    queue.close();
-                    return;
-                }
+                worker->connector->shutdown();
+                worker->faulted.store(true, std::memory_order_relaxed);
+                worker->setStatus(AlgorithmState::Faulted,
+                                  "Connector initialization failed");
+                return false;
             }
+            worker->setStatus(AlgorithmState::Ready, "Ready");
+            worker->thread = std::jthread(
+                [item = worker, gate = &sessionGate_.processingMutex(),
+                 activeGeneration = &sessionGate_.generation(),
+                 transitionPending = &sessionGate_.transitionPending()](std::stop_token token)
+                {
+                    item->run(token, gate, activeGeneration, transitionPending);
+                });
+        }
+        catch (const std::exception& error)
+        {
+            worker->connector->shutdown();
+            worker->faulted.store(true, std::memory_order_relaxed);
+            worker->setStatus(AlgorithmState::Faulted, error.what());
+            return false;
+        }
+        catch (...)
+        {
+            worker->connector->shutdown();
+            worker->faulted.store(true, std::memory_order_relaxed);
+            worker->setStatus(AlgorithmState::Faulted, "Worker start failed");
+            return false;
         }
 
-        std::shared_mutex* processingGate = nullptr;
-        const std::atomic<std::uint64_t>* generation = nullptr;
+        {
+            std::lock_guard lock(mutex_);
+            worker->acceptingSubmissions = true;
+        }
+        return true;
+    }
 
-        std::shared_ptr<IAlgorithmConnector> connector;
-        AlgorithmWorkerConfig config;
-        BoundedFrameQueue queue;
-        ResultHandler resultHandler;
-        std::jthread thread;
-        std::chrono::steady_clock::time_point nextEligible{};
+    bool stopWorker(const std::string& id, bool discardPending = true) noexcept
+    {
+        AlgorithmWorker* worker = nullptr;
+        {
+            std::lock_guard lock(mutex_);
+            const auto it = workers_.find(id);
+            if (it == workers_.end()) return false;
+            worker = it->second.get();
+            if (worker->thread.joinable() &&
+                worker->thread.get_id() == std::this_thread::get_id())
+                return false;
+            if (!worker->acceptingSubmissions && !worker->thread.joinable())
+                return false;
+            worker->acceptingSubmissions = false;
+            worker->queue.close();
+            if (discardPending)
+                worker->metrics.recordStaleDiscarded(
+                    static_cast<std::uint64_t>(worker->queue.clear()));
+        }
 
-        mutable std::mutex statusMutex;
-        AlgorithmStatus currentStatus{};
-
-        std::atomic<bool> faulted{false};
-        std::atomic<std::uint64_t> submitted{0};
-        std::atomic<std::uint64_t> enqueued{0};
-        std::atomic<std::uint64_t> replaced{0};
-        std::atomic<std::uint64_t> rejected{0};
-        std::atomic<std::uint64_t> processed{0};
-        std::atomic<std::uint64_t> failed{0};
-        std::atomic<std::uint64_t> exceptions{0};
-        std::atomic<std::uint64_t> staleDiscarded{0};
-        std::atomic<std::uint64_t> processingAttempts{0};
-        std::atomic<std::uint64_t> totalQueueWaitNanoseconds{0};
-        std::atomic<std::uint64_t> maxQueueWaitNanoseconds{0};
-        std::atomic<std::uint64_t> totalProcessingNanoseconds{0};
-        std::atomic<std::uint64_t> maxProcessingNanoseconds{0};
-    };
+        if (worker->thread.joinable())
+        {
+            try { worker->thread.join(); }
+            catch (...) { return false; }
+        }
+        worker->connector->shutdown();
+        if (!worker->faulted.load(std::memory_order_relaxed))
+            worker->setStatus(AlgorithmState::Stopped, "Stopped");
+        return true;
+    }
 
     mutable std::mutex mutex_;
-    mutable std::shared_mutex processingGate_;
-    std::mutex transitionMutex_;
-    std::atomic<bool> transitionPending_{false};
-    std::atomic<std::uint64_t> generation_{0};
-    std::unordered_map<std::string, std::unique_ptr<Worker>> workers_;
+    // Serializes add/remove/start/stop operations; never held by frame workers.
+    std::mutex lifecycleMutex_;
+    SourceSessionGate sessionGate_;
+    std::unordered_map<std::string, std::unique_ptr<AlgorithmWorker>> workers_;
     ResultHandler resultHandler_;
     bool started_ = false;
     bool stopping_ = false;

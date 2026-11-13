@@ -2,7 +2,6 @@
 
 #include <QFormLayout>
 #include <QGroupBox>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -11,12 +10,8 @@ namespace adaptor
 {
 
 AdaptorWindow::AdaptorWindow(QWidget* parent)
-    : QWidget(parent, Qt::Window)
+    : QWidget(parent)
 {
-    setWindowTitle("Adaptor - Video Input");
-    resize(680, 480);
-    setMinimumSize(520, 400);
-
     auto* mainLayout = new QVBoxLayout(this);
 
     auto* titleLabel = new QLabel("Video Stream Adaptor", this);
@@ -65,21 +60,15 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
 
     auto* statusGroup = new QGroupBox("Implementation Status", this);
     auto* statusLayout = new QVBoxLayout(statusGroup);
+    resetButton_ = new QPushButton("Reset Adaptor Stream", statusGroup);
+    resetButton_->setToolTip("Clear Adaptor input and pending temporal output; begin a new stream at the current source position.");
+    statusLayout->addWidget(resetButton_);
     implementationStatusLabel_ = new QLabel(statusGroup);
     implementationStatusLabel_->setWordWrap(true);
     statusLayout->addWidget(implementationStatusLabel_);
     mainLayout->addWidget(statusGroup);
 
     mainLayout->addStretch();
-
-    auto* buttonLayout = new QHBoxLayout();
-    buttonLayout->addStretch();
-    auto* closeButton = new QPushButton("Close", this);
-    buttonLayout->addWidget(closeButton);
-    mainLayout->addLayout(buttonLayout);
-
-    connect(closeButton, &QPushButton::clicked, this, [this]() { close(); });
-
     clearInputFrameInfo();
 }
 
@@ -93,6 +82,11 @@ void AdaptorWindow::clearInputFrameInfo()
 {
     inputFrameInfo_ = InputFrameInfo{};
     updateInputInformationLabels();
+}
+
+QPushButton* AdaptorWindow::resetButton() const noexcept
+{
+    return resetButton_;
 }
 
 void AdaptorWindow::updateInputInformationLabels()

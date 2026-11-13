@@ -58,18 +58,19 @@ public:
         return true;
     }
 
-    algorithm_connector::AlgorithmResult process(
+    algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
         if (shouldThrow_)
             throw std::runtime_error("intentional test failure");
 
-        algorithm_connector::AlgorithmResult result;
+        algorithm_connector::AlgorithmExecution execution;
+        auto& result = execution.result;
         result.algorithmId = descriptor_.id;
         result.inputSequence = input.frame->sequence;
         result.succeeded = true;
         processed.fetch_add(1);
-        return result;
+        return execution;
     }
 
     void shutdown() noexcept override
@@ -107,7 +108,7 @@ public:
 
     bool initialize() override { return true; }
 
-    algorithm_connector::AlgorithmResult process(
+    algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
         if (input.frame->sequence == 1)
@@ -123,11 +124,12 @@ public:
             generations.push_back(input.generation);
         }
 
-        algorithm_connector::AlgorithmResult result;
+        algorithm_connector::AlgorithmExecution execution;
+        auto& result = execution.result;
         result.algorithmId = descriptor_.id;
         result.inputSequence = input.frame->sequence;
         result.succeeded = true;
-        return result;
+        return execution;
     }
 
     void shutdown() noexcept override
@@ -225,10 +227,10 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
     auto connector = std::make_shared<BlockingConnector>();
     std::mutex resultMutex;
     std::vector<std::uint64_t> resultGenerations;
-    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmResult& result)
+    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmExecution& execution)
     {
         std::lock_guard lock(resultMutex);
-        resultGenerations.push_back(result.generation);
+        resultGenerations.push_back(execution.result.generation);
     });
     check(dispatcher.addConnector(connector));
     check(dispatcher.start());
@@ -390,6 +392,128 @@ void testDispatcherCanRestartAfterStop()
     dispatcher.stop();
     check(dispatcher.metrics("restart").processed == 2);
 }
+void testIndependentWorkerLifecycleAndDynamicRegistration()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto first = std::make_shared<CountingConnector>("dynamic-first");
+    auto second = std::make_shared<CountingConnector>("dynamic-second");
+    auto third = std::make_shared<CountingConnector>("dynamic-third");
+
+    check(dispatcher.addConnector(first));
+    check(dispatcher.addConnector(second));
+    const auto generationBefore = dispatcher.currentGeneration();
+
+    check(dispatcher.startConnector("dynamic-first"));
+    check(dispatcher.startConnector("dynamic-second"));
+    check(dispatcher.submit(makeFrame(301)) == 2);
+    check(waitFor([&]
+    {
+        return first->processed.load() == 1 && second->processed.load() == 1;
+    }));
+
+    check(dispatcher.stopConnector("dynamic-first"));
+    check(dispatcher.status("dynamic-first").state ==
+          algorithm_connector::AlgorithmState::Stopped);
+    check(dispatcher.currentGeneration() == generationBefore);
+
+    // Add and start a new algorithm while an existing peer remains active.
+    check(dispatcher.addConnector(third));
+    check(dispatcher.startConnector("dynamic-third"));
+    check(dispatcher.submit(makeFrame(302)) == 2);
+    check(waitFor([&]
+    {
+        return second->processed.load() == 2 && third->processed.load() == 1;
+    }));
+
+    // Removing a stopped worker must not disturb its running peers.
+    check(dispatcher.removeConnector("dynamic-first"));
+    check(dispatcher.status("dynamic-first").state ==
+          algorithm_connector::AlgorithmState::Stopped);
+    check(dispatcher.stopConnector("dynamic-second"));
+    check(dispatcher.submit(makeFrame(303)) == 1);
+    check(waitFor([&] { return third->processed.load() == 2; }));
+    check(dispatcher.currentGeneration() == generationBefore);
+
+    dispatcher.stop();
+    check(second->stopped.load());
+    check(third->stopped.load());
+    check(dispatcher.removeConnector("dynamic-second"));
+    check(dispatcher.removeConnector("dynamic-third"));
+}
+
+void testSingleWorkerStopDiscardsOnlyItsPendingQueue()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto blocking = std::make_shared<BlockingConnector>();
+    auto peer = std::make_shared<CountingConnector>("stop-peer");
+
+    check(dispatcher.addConnector(blocking));
+    check(dispatcher.addConnector(peer));
+    check(dispatcher.startConnector("blocking"));
+    check(dispatcher.startConnector("stop-peer"));
+
+    check(dispatcher.submit(makeFrame(1)) == 2);
+    check(waitFor([&] { return blocking->entered.load(std::memory_order_acquire); }));
+    check(dispatcher.submit(makeFrame(2)) == 2);
+    check(waitFor([&] { return peer->processed.load() >= 1; }));
+
+    auto stopping = std::async(std::launch::async, [&]
+    {
+        return dispatcher.stopConnector("blocking");
+    });
+    check(stopping.wait_for(30ms) == std::future_status::timeout);
+    blocking->release.store(true, std::memory_order_release);
+    check(stopping.get());
+
+    {
+        std::lock_guard lock(blocking->mutex);
+        check(blocking->sequences.size() == 1);
+        check(blocking->sequences.front() == 1);
+    }
+    check(dispatcher.status("blocking").state ==
+          algorithm_connector::AlgorithmState::Stopped);
+
+    // The peer remains enabled and continues to receive frames.
+    const auto before = peer->processed.load();
+    check(dispatcher.submit(makeFrame(3)) == 1);
+    check(waitFor([&] { return peer->processed.load() == before + 1; }));
+    dispatcher.stop();
+}
+
+void testConfigurationEpochIsCapturedAndPropagated()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<CountingConnector>("epoch-worker");
+    std::mutex resultMutex;
+    std::vector<std::uint64_t> resultEpochs;
+    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmExecution& execution)
+    {
+        std::lock_guard lock(resultMutex);
+        resultEpochs.push_back(execution.result.configurationEpoch);
+    });
+
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.configurationEpoch("epoch-worker") == 1);
+    check(dispatcher.setConfigurationEpoch("epoch-worker", 42));
+    check(dispatcher.configurationEpoch("epoch-worker") == 42);
+    check(dispatcher.startConnector("epoch-worker"));
+    check(!dispatcher.setConfigurationEpoch("epoch-worker", 43));
+    check(dispatcher.submit(makeFrame(420)) == 1);
+    check(waitFor([&]
+    {
+        std::lock_guard lock(resultMutex);
+        return resultEpochs.size() == 1;
+    }));
+    {
+        std::lock_guard lock(resultMutex);
+        check(resultEpochs.front() == 42);
+    }
+    check(dispatcher.stopConnector("epoch-worker"));
+    check(dispatcher.setConfigurationEpoch("epoch-worker", 43));
+    check(dispatcher.configurationEpoch("epoch-worker") == 43);
+    dispatcher.stop();
+}
+
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -410,6 +534,9 @@ int main()
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
     testStopWaitsForInFlightWorkAndDrainsQueuedFrames();
+    testIndependentWorkerLifecycleAndDynamicRegistration();
+    testSingleWorkerStopDiscardsOnlyItsPendingQueue();
+    testConfigurationEpochIsCapturedAndPropagated();
     testConfigurationValidation();
     testDispatcherCanRestartAfterStop();
     return 0;

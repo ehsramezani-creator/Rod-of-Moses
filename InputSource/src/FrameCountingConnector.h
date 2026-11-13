@@ -35,10 +35,11 @@ public:
         return true;
     }
 
-    algorithm_connector::AlgorithmResult process(
+    algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
-        algorithm_connector::AlgorithmResult result;
+        algorithm_connector::AlgorithmExecution execution;
+        auto& result = execution.result;
         result.algorithmId = descriptor_.id;
         result.startedAt = std::chrono::steady_clock::now();
 
@@ -46,7 +47,7 @@ public:
         {
             result.message = "Invalid normalized frame";
             result.completedAt = std::chrono::steady_clock::now();
-            return result;
+            return execution;
         }
 
         result.inputSequence = input.frame->sequence;
@@ -54,7 +55,7 @@ public:
         result.succeeded = true;
         result.message = "Normalized frame received";
         result.completedAt = std::chrono::steady_clock::now();
-        return result;
+        return execution;
     }
 
     void shutdown() noexcept override

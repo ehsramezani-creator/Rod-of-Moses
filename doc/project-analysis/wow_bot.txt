@@ -1,0 +1,254 @@
+# Project Analysis: Bourn23/wow_bot
+
+## Metadata and project identity
+- Project name: wow_bot — Embodied Agent for World of Warcraft
+- Repository: https://github.com/Bourn23/wow_bot
+- Reviewed branch: main
+- Reviewed commit SHA: d7f373c894a18779b5c5369ee3a5a161732ef67b
+- Review date: 2026-11-10
+- Review method: Static inspection of README, repository tree, Python modules, notebooks, configuration, dependency manifest, and tracked recordings through GitHub.
+- Scope: README; vision/tracking agents; WoW environment wrappers; main agent scripts; YOLO/SAM2/FastSAM/DINOv2/MineCLIP/OCR experiments; recording/data-loader/IDM scripts; requirements and .gitignore; repository tree and recordings.
+- Review type: Initial static review only. No code execution, model inference, WoW session, or independent performance test.
+- Review status: Initial static review.
+- Candidate status: Research candidate; not selected or integrated.
+
+## Comparable summary
+- Purpose: Research prototype for an embodied WoW agent combining visual perception, video-language similarity, object tracking, action recording, and attempted imitation/inverse-dynamics learning.
+- Main game skills: Manual target initialization, visual target tracking, basic screen-space alignment/navigation heuristic, and primitive keyboard/mouse action execution. Combat/quest behavior is mostly proposed or incomplete.
+- Visual methods: YOLO11; YOLO-World; SAM2 promptable segmentation/video tracking; FastSAM; DINOv2 feature extraction; MineCLIP video-text similarity; Tesseract OCR experiment.
+- Non-visual sources: Human-selected boxes; recorded keyboard/mouse events aligned with frames; local MP4/JSONL files; optional external Gemini video summarization. No direct WoW API, Addon, SavedVariables, or process-memory reader identified.
+- Main inputs: macOS-captured game-window frames, manual prompts/boxes, 16-frame video sequences, recorded MP4 plus JSONL events, external checkpoints.
+- Main outputs: Masks/object IDs, detection boxes/classes/confidence, visual embeddings/similarity scores, primitive keyboard/mouse commands and VPT-style action dictionaries.
+- License: No LICENSE file; repository metadata reports no license. README's research/educational-purpose statement is not an open-source license.
+- Windows compatibility: Low. Requirements target osx-64; capture/activation uses Quartz, Cocoa, AppleScript/osascript and PyObjC; important paths assume MPS. A Windows port would be substantial.
+- Model/dataset availability: SAM2, MineCLIP, FastSAM, Video-Pre-Training, engine weights and assets are absent or excluded by .gitignore. Three MP4/JSONL recording pairs are tracked, but no complete reproducible training setup.
+- Evidence/testing: Static evidence only. Experiments and smoke scripts exist, but no coherent automated test suite or reproducible benchmark report was identified. README performance claims are unverified.
+- Initial fit for Rod-of-Moses: Medium-to-high as a research reference for temporal segmentation/tracking and video perception; low for direct reuse of the complete application.
+- Main reason: Relevant algorithm experiments and a frame/action data pipeline exist, but the project is macOS-coupled, lacks external model assets, has incomplete agent logic, and contains defects in important training/action paths.
+
+## 1. Identity, scope, and project overview
+The repository describes an embodied WoW agent using SAM2/FastSAM, MineCLIP, CLIP, and reinforcement-learning/VPT-inspired components. The source tree shows a progression of separate experiments rather than one integrated, validated agent.
+
+Three paths are visible:
+1. Live perception/tracking: VisionAgent captures a named WoW window on macOS; a user selects a bounding box; SAM2 tracks the prompted object and returns object IDs and mask logits.
+2. Model experiments: YOLO/YOLO-World detection, FastSAM segmentation, DINOv2 masked-object features, MineCLIP video/text similarity, and a Tesseract health-bar OCR attempt.
+3. Recording/action learning: InputRecorder records frames with keyboard/mouse state; data loaders build frame/action sequences; an attempted VPT inverse-dynamics fine-tuning script maps recorded actions to a model action space.
+
+README claims broader capabilities such as quest completion, combat optimization, real-time multimodal fusion, and trained RL policies. These are not all supported by a working integrated code path. Quest extraction is marked TODO in an environment prototype, and the MineCLIP demonstration's simple policy always returns 'jump' regardless of the similarity winner.
+
+The latest main commit is dated 2025-08-27. This review is tied to the exact SHA above; it does not imply active maintenance.
+
+## 2. Group One — Game-control skills
+
+| Standard skill | Code/file evidence | Execution and decision method | Implementation status | Autonomy level | Limitations/testing needed |
+|---|---|---|---|---|---|
+| Navigation / Path Following | 15.01.main_agent_w_tracking.py: navigate_to_target; env/wow_env.py | Computes target center from a mask and a screen-space mouse position relative to assumed player screen center | Limited/incomplete | Hybrid | Not world-map navigation/path planning; distance is an uncalibrated inverse target-size heuristic; action function has a variable-name defect |
+| Target Acquisition / Selection | bbox_selector.py; 15.01.main_agent_w_tracking.py; YOLO experiment | Human draws a box; YOLO scripts independently detect objects in a fixed image | Limited/incomplete | Manual / semi-automatic-script-driven | YOLO is not integrated into the live agent loop; active tracking uses a manual seed |
+| Target Tracking | vision/tracking_agent.py; SAM2 camera predictor | SAM2 is initialized with one user-provided box and tracks the object across frames, returning object ID and mask logits | Confirmed in code | Hybrid | Main integrated example tracks one object; hard-coded MPS autocast, two-second sleep, queue/lifecycle concerns; no independent metrics |
+| Combat | env/wow_env.py action map; 19.wow_agent_with_mineclip.py; VPT mapping in 21.ft_inverse_dynamics_model.py | Primitive key/spell actions and MineCLIP prompts about combat; attempted imitation/inverse-dynamics training | Limited/incomplete | Semi-automatic/script-driven | No verified target-to-combat policy; MineCLIP simple_policy always returns 'jump'; IDM training file is incomplete and syntactically invalid |
+| Target Alignment | 15.01.main_agent_w_tracking.py | Uses mask bounds/center and assumed screen-center player position to calculate mouse movement | Limited/incomplete | Semi-automatic/script-driven | No character pose/world heading; geometry and window-coordinate mapping are not calibrated |
+| Looting | No dedicated loot detection/action flow found | No verified corpse recognition or loot sequence | Not observed | — | Requires dedicated perception and interaction logic |
+| Health/Mana/Resource Recovery | 03.OCR_health.py; wow_gym_env.py | Experimental Tesseract OCR on a cropped health bar; script notes noise prevents extraction | Limited/incomplete | Manual / experimental | OCR is not integrated into the main agent; no recovery policy |
+| Quest Handling | README claims; TODO in wow_gym_env.py; MineCLIP prompt list | Quest-related prompt text and an environment observation placeholder only | Limited/incomplete | Manual / experimental | No implemented quest-state extraction, objective model, or completion workflow |
+| UI/Object Interaction | bbox_selector.py; env/wow_env.py; pyautogui calls | Manual box selection and primitive key/mouse actions | Limited/incomplete | Hybrid | No robust semantic UI understanding; interaction is not reliably tied to detected UI elements |
+| Inventory Management | No relevant module found | No inventory reader or item-state model | Not observed | — | No evidence |
+| Death Recovery | MineCLIP prompt includes 'dying' only | Similarity label is not connected to a recovery action | Not observed | — | No death-state/recovery sequence |
+| Party/Group Coordination | No relevant module found | Not implemented in reviewed scope | Not observed | — | No evidence |
+| Mount/Flight | No relevant module found | Not implemented in reviewed scope | Not observed | — | No evidence |
+| Error Recovery | Capture code catches/logs some exceptions | Basic exception reporting; no agent-level recovery state or retry strategy | Limited/incomplete | Semi-automatic/script-driven | Logging is not recovery; model/queue/action failure handling needs design |
+
+### Game-skills summary
+The strongest implemented capability is visually prompted object tracking. The operator first selects the target; SAM2 propagates a mask over subsequent frames. A basic screen-space alignment heuristic can calculate a cursor target, but it is not a path planner or robust closed-loop controller.
+
+Primitive action mappings and exploratory MineCLIP/VPT work exist, but reliable autonomous combat, quest, loot, health-recovery, or general gameplay skills are not established. README claims should be treated as goals rather than demonstrated capabilities.
+
+## 3. Group Two — Computer-vision algorithms and extracted information
+
+| Algorithm/method | Category/type | Usage status | Input | Extracted information | Structured output | File/module | Model/dataset |
+|---|---|---|---|---|---|---|---|
+| YOLO11 object detection | Deep-learning object detection | Experimental | One still image at a fixed path | Object classes and bounding boxes; confidence in Ultralytics result | Boxes, class IDs/names, confidence | 05.01.object_detection_Yolo.py | yolo11s.pt referenced under ignored engine path; not tracked |
+| YOLO-World | Open-vocabulary object detection | Experimental | One still image | Class/prompt-conditioned detections | Boxes, classes, confidence | 05.04.YoloWorld.py | yolov8s-worldv2.pt; external/downloaded |
+| SAM2 | Promptable segmentation and video object tracking | Main research path | Live BGR frame plus user-selected box or point/box prompt | Object mask, predictor object ID, mask logits/scores | Object IDs, masks/logits, prompt coordinates | vision/tracking_agent.py; 15.01.main_agent_w_tracking.py; 12.gui_sam2.py; 13.sam2-live-video-feed.py | SAM2 source/config/checkpoint external and ignored; sam2.1_hiera_tiny.pt referenced |
+| FastSAM | Promptable/instance segmentation | Experimental | Still image or resized tensor plus optional box/point/text prompt | Segmentation masks for selected/segmentable regions | Mask tensors and overlays | 05.02.SAM-test.py; 05.03.SAM_model.py; 08.fastSAM-decoder.py; 09.FastSAM_DinoV2.ipynb | FastSAM-s.pt external/ignored |
+| DINOv2 feature extraction | Visual representation/embedding | Experimental | FastSAM-masked object image resized to 224×224 | Feature vector for masked object/region | Embedding tensor; no semantic class contract | 09.FastSAM_DinoV2.ipynb; 08.fastSAM-decoder.py | facebookresearch/dinov2 via torch.hub; no WoW-specific trained head/dataset established |
+| MineCLIP | Video-language representation and similarity scoring; not a conventional detector | Experimental | 16-frame video tensor resized to 256×160 plus text prompts | Clip similarity to prompts such as fighting mobs, accepting a quest, doing nothing, killing a mob, dying | Video/text embeddings and similarity/reward scores | 16.mineclip_combat.py; 19.wow_agent_with_mineclip.py; conf_mineclip.yaml | MineCLIP source/checkpoint external and ignored |
+| Tesseract OCR | OCR/text recognition | Experimental; unsuccessful in inspected script | Cropped health-bar image | Attempted health-bar text extraction | pytesseract text string; script notes excessive noise/no reliable result | 03.OCR_health.py; screen_capture_agent.py | External Tesseract binary; no WoW-specific OCR model |
+| Gemini video summarization | External multimodal video-language analysis; not a local CV algorithm | Auxiliary experiment | Uploaded MP4 | Natural-language video summary | Text appended to summary.txt | 20.video_query.py | Google Gemini API; requires API_KEY and external upload |
+
+### Method details and distinctions
+- SAM2 is the clearest reusable perception path. A user-selected box initializes the camera predictor; later frames use predictor.track, and object IDs/mask logits are stored. This is prompted tracking, not automatic semantic discovery of arbitrary game entities.
+- SAM2 and FastSAM produce masks, not game semantics by themselves. The project does not consistently map a mask to enemy, NPC, quest marker, loot, or player.
+- YOLO11/YOLO-World are isolated demonstrations. Inspected scripts load a still image and display results; a trained WoW-specific model and live-agent integration were not found.
+- DINOv2 extracts a feature tensor from a FastSAM-masked region. The notebook lists robustness across position/viewpoint as future work; no classification/re-identification head or evaluation is shown.
+- MineCLIP compares video features with a small manually written prompt set. The demonstrated downstream policy does not convert the winning prompt to a corresponding action; it always returns 'jump'.
+- OCR is an unsuccessful experiment in the inspected path. The script explicitly notes noise prevents reliable extraction; it is not a working health detector.
+- Gemini video summarization is an external API experiment, not a real-time local perception component or game-state interface.
+
+### 3.1 Non-visual information sources
+
+| Source | Information provided | Access method | File/module | Dependency/limitation |
+|---|---|---|---|---|
+| Human target annotation | Initial target region | User draws box/point in Qt GUI | bbox_selector.py; main agent scripts | Manual and screen-coordinate dependent |
+| Recorded keyboard/mouse events | Human actions during demonstrations | pynput listeners saved alongside frames | 00.10.01.save_video_click.py; recordings/*.jsonl | Does not describe game semantics or action success |
+| Recorded MP4 and JSONL | Visual trajectory plus timestamped keyboard/mouse state | Local loading and frame/event alignment | recordings/; data_loader.py; 22.data_loader.py | Small tracked sample; loader variants expect different schemas/naming |
+| External Gemini response | Natural-language video summary | MP4 upload via Google GenAI API using API_KEY | 20.video_query.py | External service, cost/privacy/API availability; not connected to action loop |
+| WoW API/Addons/process memory | No source identified | — | — | No direct semantic game-state source found |
+
+### 3.2 Preprocessing and postprocessing
+- macOS window capture via Quartz/Cocoa and conversion to NumPy/OpenCV BGR.
+- A bounded frame queue stores recent history; MineCLIP consumes 16 frames.
+- MineCLIP frames are resized to 256×160, stacked as float32 and transposed to channel-first tensor layout. Code comments state no normalization is applied.
+- IDM data path converts frames to RGB and resizes them to the external VPT agent resolution.
+- FastSAM/DINOv2 notebook resizes to 224×224, applies a segmentation mask and forwards the masked image to DINOv2.
+- Mask thresholding, bounding-box calculation, overlays and cursor compositing are postprocessing/visualization, not independent recognition models.
+- Video recording targets 30 FPS and stores frame/event records; this is data acquisition/synchronization, not CV.
+
+### 3.3 Required information not extracted
+No reliable extraction of player HP/MP, target health, target identity/class, NPC/quest text, quest objectives/progress, inventory, loot state, map/world coordinates, heading, cooldowns, combat state, death state, or party state was demonstrated in the reviewed integrated path. Some are named as goals/prompts/README features, but no functioning extractor and verified output contract were found.
+
+## 4. Relationship matrix: game skills versus algorithms and information sources
+
+✓ = direct relationship observed in code; △ = limited, indirect, experimental or requiring tests; — = no evidence in reviewed scope.
+
+| Game skill | YOLO detection | SAM2 tracking/segmentation | MineCLIP | OCR | Manual annotation/action logs |
+|---|---:|---:|---:|---:|---:|
+| Navigation | — | △ target mask/center | — | — | △ mouse/keyboard demonstrations |
+| Target selection | △ isolated detection demo | △ requires human prompt | — | — | ✓ manual box selection |
+| Target tracking | — | ✓ prompted object ID/mask propagation | — | — | △ initial prompt |
+| Combat | △ possible entity detection only | △ target mask only | △ combat-prompt similarity | — | △ recorded attack/key events |
+| Target alignment | — | △ mask center | — | — | △ cursor/action coordinates |
+| Looting | — | — | — | — | — |
+| Health/Mana recovery | — | — | — | △ unsuccessful health OCR attempt | — |
+| Quest handling | — | — | △ prompt label only | — | △ demonstrations without quest semantics |
+| UI interaction | △ possible detection, not integrated | △ manual screen prompt | — | △ OCR experiment only | ✓ manual annotation and primitive input |
+| Inventory management | — | — | — | — | — |
+| Death recovery | — | — | △ 'dying' prompt only | — | — |
+| Party/group coordination | — | — | — | — | — |
+| Mount/flight | — | — | — | — | — |
+| Error recovery | — | — | — | — | △ low-level capture/error logs only |
+
+The strongest direct relationship is SAM2 with manually initialized target tracking. The repository does not yet provide a reliable semantic world-state layer connecting visual outputs to game skills.
+
+## 5. Input/output contracts and technical structure
+- Image/frame input sources: Quartz/Cocoa window capture in VisionAgent; alternate MSS/PyAutoGUI experiments; still-image paths for YOLO/FastSAM.
+- Format, dimensions, frame rate, and color space: VisionAgent converts screenshots to OpenCV BGR NumPy arrays. Live queue stores (frame, timestamp). MineCLIP expects 16 frames resized to 256×160 and forms a tensor approximately [1, 16, 3, 160, 256]. Recorder targets 30 FPS. VPT/IDM resizes frames to its configured resolution.
+- Algorithm input contract: SAM2 receives a frame and manual box/point prompt; YOLO receives image path; FastSAM receives image/tensor and optional prompts; DINOv2 receives masked tensor; MineCLIP receives temporal video tensor and text prompts; OCR receives cropped image.
+- Output format and coordinates: SAM2 returns object IDs/mask logits; YOLO returns Ultralytics Results with boxes/classes/confidence; FastSAM returns masks; DINOv2 returns embeddings; MineCLIP returns similarity/reward scores; OCR returns text. Navigation computes screen-pixel coordinates relative to assumed screen center. No common typed result contract exists.
+- Classes/features/confidence: YOLO class IDs/names/confidence; SAM2 object IDs/mask logits; segmentation masks; DINOv2 latent features; MineCLIP prompt similarity. These are not normalized into a shared game-state schema.
+- Errors/no detection: Some capture errors are printed and loops stop; empty masks/queues are only partially handled. No common no-detection/error result or recovery policy exists.
+- Dependencies/versions: Python 3.9.20/osx-64 lock-style requirements; PyTorch, OpenCV, Ultralytics, PyObjC/Quartz/Cocoa, PyAutoGUI, PyQt5, pytesseract/Tesseract, MMsegmentation, and external SAM2/MineCLIP/VPT code/checkpoints. Several required repositories/assets are absent from the reviewed tree.
+- Platforms/build/run: Python scripts/notebooks; README requires macOS for capture and references MPS/CUDA/CPU. Not a C++/CMake package and not Windows-ready as committed.
+- Algorithm-to-control connection: SAM2 mask feeds a simple cursor/navigation heuristic in one script. MineCLIP similarity feeds a policy that always returns 'jump'. YOLO/FastSAM/DINOv2/OCR are not shown as end-to-end decision inputs.
+
+### Static code defects and integration warnings
+1. In 15.01.main_agent_w_tracking.py, move_mouse_to_window_target checks nav_info although the parameter is named navigate_info; this can raise NameError.
+2. In vision/tracking_agent.py, autocast is hard-coded to mps; this is not portable to CUDA/CPU/Windows. The tracking loop sleeps two seconds, uses a bounded queue, and does not carry frame timestamps into tracking outputs.
+3. In 19.wow_agent_with_mineclip.py, simple_policy always returns 'jump' regardless of the highest-scoring prompt.
+4. In 21.ft_inverse_dynamics_model.py, visible code contains incomplete/invalid definitions: missing colon on make_value_head, incomplete predict definition, and unfinished assignment. It cannot be treated as runnable training code in this state.
+5. wow_gym_env.py contains an invalid spaces.Box expression and references undefined health; _is_done expects an observation argument but is called without one. This experimental wrapper is not validated.
+6. Live capture/tracking/action depends on macOS window APIs/UI automation and exposes no platform-neutral frame/action boundary.
+
+## 6. Evidence quality, limitations, and risks
+
+| Topic | Findings and evidence | Impact on usability | Required action |
+|---|---|---|---|
+| License | No LICENSE file; repository API reports license: null. README only says research/educational purposes | Code reuse rights unknown | Obtain explicit license/permission before copying code |
+| Source/model availability | SAM2, MineCLIP, FastSAM, VPT and engine/weights directories are ignored or absent | Clone alone is insufficient for reproduction | Pin external repositories/versions and document checkpoint provenance/hashes |
+| Dataset | Three MP4/JSONL pairs tracked; broader assets/recordings ignored | Insufficient for representative reproducible dataset | Audit provenance, consent, completeness, labels and train/validation split |
+| Tests/metrics | No coherent automated suite or benchmark results identified; smoke scripts/notebooks exist | README speed/accuracy claims unverified | Add reproducible tests and quantitative tracking/detection/segmentation metrics |
+| Game/UI dependency | Window title, screen geometry, manual ROI and key mappings hard-coded | Sensitive to resolution, UI layout, game version and platform | Add calibration and platform-neutral capture/action interfaces |
+| Windows compatibility | Requirements target osx-64; Quartz/Cocoa/AppleScript/PyObjC and MPS assumptions | Direct Windows use not feasible | Replace capture/focus layer and device selection; validate on Windows |
+| I/O contracts | Methods return unrelated library-specific objects/raw tensors | Difficult to integrate/compare algorithms | Define frame, prompt, detection, segmentation, tracking and semantic-score contracts |
+| Training pipeline | IDM training file has incomplete syntax/logic; external VPT code/weights absent | No verified training path | Repair separately, pin VPT revision and add minimal reproducible training test |
+| Security/privacy | 20.video_query.py uploads video to a third-party API using .env API key | Recordings may contain sensitive information; external processing/key handling matter | Require approval, minimize data, protect secrets and document provider terms |
+| Game terms | README advises compliance with game terms | Automation may violate game rules depending on use | Review current Blizzard terms before live automation |
+| Reproducibility | Mostly notebooks/scripts; last main commit 2025-08-27 | Environment drift/incomplete setup likely | Provide pinned setup, model download manifest, data manifest and end-to-end validation |
+
+## 7. Fit and reuse potential in Rod-of-Moses
+
+### Components worth studying/prototyping
+- SAM2 prompted video segmentation/tracking as a candidate algorithm integration.
+- FastSAM as a possible faster segmentation baseline, subject to accuracy/performance tests.
+- YOLO detection as a separate semantic detector, not a replacement for segmentation.
+- DINOv2 embeddings as a feature/re-identification experiment after a real dataset and evaluation protocol exist.
+- MineCLIP/video-language similarity as temporal semantic scoring research, noting that the pretrained model is associated with Minecraft/MineDojo and WoW transfer is unproven.
+- Frame-plus-input recording for a labeled demonstration dataset, provided data rights and synchronization quality are addressed.
+
+### Components not to copy into Adaptor
+- Quartz/Cocoa/AppleScript capture and window activation.
+- PyAutoGUI game control and game-specific key mappings.
+- Manual Qt bounding-box UI as an Adaptor dependency.
+- Model-specific preprocessing/state inside Adaptor.
+- Incomplete WoW environment and training wrappers.
+
+### AlgorithmConnector adaptation
+For a SAM2 proof of concept, Connector should:
+- Receive a normalized frame from Adaptor and explicitly convert pixel format/layout.
+- Maintain temporal predictor/session state and user initialization prompt.
+- Return a typed result with frame ID/timestamp, object ID, mask or mask reference, mask dimensions/coordinate space, confidence/quality if available, and explicit no-object/error status.
+- Keep model/device/checkpoint management inside the algorithm adapter, not Adaptor.
+
+YOLO, FastSAM, DINOv2 and MineCLIP need separate contracts appropriate to their output semantics. Masks, boxes, embeddings and video-text scores should not be forced into one ambiguous result structure.
+
+### Fit with Adaptor and AlgorithmInputSpec
+This project demonstrates why AlgorithmInputSpec should describe image dimensions, color space, tensor layout, temporal frame count/rate and prompt requirements. A MineCLIP-like method needs a sequence rather than a single frame; SAM2 tracking needs persistent session state and an initialization prompt. Adaptor should prepare only the requested frame/sequence contract and remain unaware of SAM2/MineCLIP internals.
+
+### Technical/legal blockers
+- macOS-only capture path and MPS assumptions.
+- External source trees and checkpoints absent from repository.
+- No explicit license for candidate repository.
+- No verified WoW-specific accuracy or transfer evaluation.
+- Incomplete action/training code and no demonstrated end-to-end autonomous skill.
+
+- Fit estimate: Medium-to-high research value for temporal visual perception; low direct application reuse.
+
+## 8. Evaluation result and candidate status
+- Strengths: SAM2 tracking prototype; complementary perception experiments; frame/action recording; exploration of temporal video-language features and imitation-learning data structures.
+- Weaknesses: Not a coherent runnable product; manual target initialization; macOS-specific I/O; missing model dependencies/checkpoints; incomplete action policy and IDM training; no robust game-state extraction; no quantitative validation; no license.
+- Covered game skills: Prompted target tracking, basic screen-space alignment/navigation heuristic, primitive input execution; limited combat/quest/UI experiments.
+- Valuable CV algorithms: SAM2, FastSAM, YOLO11/YOLO-World, DINOv2 feature extraction, MineCLIP video-text scoring; OCR attempt currently unsuccessful.
+- Extracted information: Object masks/IDs, detection boxes/classes/confidence, masked-region embeddings, prompt similarity scores, attempted OCR text, recorded keyboard/mouse state.
+- Candidate status: Research candidate only; not selected.
+- Decision: Continue research comparison; do not integrate the whole repository or select it as a ready-made agent.
+- Reasons/conditions: Temporal segmentation/tracking is relevant to Rod-of-Moses, but must be isolated, licensed, made platform-neutral and tested against a defined frame/result contract. MineCLIP and IDM need independent feasibility checks.
+- Next actions: Compare SAM2 path with the first project's YOLO/Template/Addon methods; identify a Windows-compatible SAM2 deployment path and licensing; optionally design a minimal SAM2 Connector experiment after weights/runtime are available.
+
+## 9. Evidence and reviewed sources
+
+| File/page | URL | Reviewed section/sample | Finding supported |
+|---|---|---|---|
+| README.md | https://github.com/Bourn23/wow_bot/blob/main/README.md | Architecture, features, installation, usage, models, license | Project claims, macOS prerequisite, external model setup, research-only statement |
+| Repository tree | https://github.com/Bourn23/wow_bot/tree/main | Full recursive tree at reviewed commit | External model folders/weights absent; no LICENSE or test suite visible; tracked recordings |
+| vision/vision_agent.py | https://github.com/Bourn23/wow_bot/blob/main/vision/vision_agent.py | Capture/frame queue | Quartz/Cocoa capture, BGR frames, timestamped bounded queue |
+| vision/tracking_agent.py | https://github.com/Bourn23/wow_bot/blob/main/vision/tracking_agent.py | Initialization/tracking loop/output queue | SAM2 prompt tracking, object IDs/mask logits, MPS assumption |
+| 15.01.main_agent_w_tracking.py | https://github.com/Bourn23/wow_bot/blob/main/15.01.main_agent_w_tracking.py | Navigation heuristic/mouse action | Manual target seed, mask-center heuristic, action-path defect |
+| env/wow_env.py | https://github.com/Bourn23/wow_bot/blob/main/env/wow_env.py | Action map, observation/action | Primitive keyboard mapping and frame-sequence observation |
+| 19.wow_agent_with_mineclip.py | https://github.com/Bourn23/wow_bot/blob/main/19.wow_agent_with_mineclip.py | Prompt encoding, frame preprocessing, simple policy | 16-frame MineCLIP path and unconditional jump action |
+| 05.01.object_detection_Yolo.py | https://github.com/Bourn23/wow_bot/blob/main/05.01.object_detection_Yolo.py | YOLO image inference | Isolated YOLO11 still-image demo |
+| 05.04.YoloWorld.py | https://github.com/Bourn23/wow_bot/blob/main/05.04.YoloWorld.py | YOLO-World image inference | Experimental open-vocabulary detection |
+| 05.03.SAM_model.py | https://github.com/Bourn23/wow_bot/blob/main/05.03.SAM_model.py | FastSAM box-prompt inference | Prompted segmentation masks |
+| 09.FastSAM_DinoV2.ipynb | https://github.com/Bourn23/wow_bot/blob/main/09.FastSAM_DinoV2.ipynb | Masking/feature extraction cells | FastSAM mask followed by DINOv2 feature tensor |
+| 03.OCR_health.py | https://github.com/Bourn23/wow_bot/blob/main/03.OCR_health.py | Health-bar OCR experiment | Noisy OCR experiment; no reliable integrated health extraction |
+| 00.10.01.save_video_click.py | https://github.com/Bourn23/wow_bot/blob/main/00.10.01.save_video_click.py | Frame/event recording | MP4 and JSONL frame/input capture |
+| data_loader.py | https://github.com/Bourn23/wow_bot/blob/main/data_loader.py | Video/event alignment and sequence loader | Demonstration frame/action pipeline |
+| 21.ft_inverse_dynamics_model.py | https://github.com/Bourn23/wow_bot/blob/main/21.ft_inverse_dynamics_model.py | IDM class/training code | Incomplete/invalid training implementation |
+| requirements.txt | https://github.com/Bourn23/wow_bot/blob/main/requirements.txt | Platform/dependency pins | osx-64/Python 3.9 environment and macOS dependencies |
+| .gitignore | https://github.com/Bourn23/wow_bot/blob/main/.gitignore | Excluded model/data directories | Missing external model trees, checkpoints and datasets |
+| 20.video_query.py | https://github.com/Bourn23/wow_bot/blob/main/20.video_query.py | Gemini video upload/API call | External video summarization path |
+
+## 10. At-a-glance result
+
+| Comparison criterion | Result |
+|---|---|
+| Game-skill coverage | Narrow in verified code: prompted tracking and primitive screen-space actions; other skills incomplete |
+| CV algorithm diversity/value | High research diversity: SAM2, FastSAM, YOLO11/World, DINOv2, MineCLIP; OCR unsuccessful |
+| Input/output contract quality | Low; library-specific tensors/results and no common typed contract |
+| Model/dataset availability | Low; main model sources/weights external or ignored; only a small set of recordings tracked |
+| Tests/execution evidence | Static review only; no integrated automated suite or independently verified metrics |
+| License/reuse feasibility | Unknown; no explicit repository license |
+| Windows compatibility | Low; macOS-specific capture and MPS assumptions |
+| Fit for Rod-of-Moses | Medium-to-high research value for SAM2 temporal tracking; low direct reuse |
+| Candidate status | Research candidate; not selected or integrated |
+
+---
+End of wow_bot analysis

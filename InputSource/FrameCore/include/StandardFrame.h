@@ -25,6 +25,8 @@ struct StandardFrame
     std::chrono::steady_clock::time_point standardizedAt{};
     std::string sourceName;
     std::uint64_t sequence = 0;
+    // Optional source-position frame number for presentation/metadata; sequence remains the processing order.
+    std::uint64_t displayFrameNumber = 0;
 
     StandardFrame() = default;
 
@@ -33,7 +35,8 @@ struct StandardFrame
           capturedAt(other.capturedAt),
           standardizedAt(other.standardizedAt),
           sourceName(other.sourceName),
-          sequence(other.sequence)
+          sequence(other.sequence),
+          displayFrameNumber(other.displayFrameNumber)
     {
     }
 
@@ -48,6 +51,7 @@ struct StandardFrame
             standardizedAt = other.standardizedAt;
             sourceName = other.sourceName;
             sequence = other.sequence;
+            displayFrameNumber = other.displayFrameNumber;
         }
 
         return *this;
