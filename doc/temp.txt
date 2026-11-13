@@ -1940,3 +1940,40 @@ Do not use reset, clean, force push, or merge/rebase operations as a substitute 
 - The standalone Release package path remains `InputSource/build-package/Release/InputSourceApp.exe`; do not launch the raw validation executable for manual GUI checks.
 - Do not promote or modify `hardstone` as part of this report update. Promotion remains a separate action requiring the user's explicit approval.
 - Slice 2B remains outside scope and requires separate explicit approval before implementation.
+
+## Consolidated completed / remaining work checklist — 2026-11-13
+
+This section is the authoritative current handoff checklist. It consolidates the verified outcomes recorded above and supersedes older pending/next-action statements where later validation explicitly closed the same scope. Earlier entries are retained as historical session records; they must not be interpreted as current status when contradicted by this checklist.
+
+### Completed and validated
+
+- [x] **Slice 1A — AlgorithmManagement public contracts and registry:** implemented; registry test registered and passed; full Windows Debug and Release validation passed (21/21 tests in each configuration at that checkpoint).
+- [x] **Slice 1B — algorithm-neutral Frame Preparation foundation:** implemented; focused FramePreparation test and full Windows Debug/Release suites passed (22/22 in each configuration at that checkpoint).
+- [x] **Slice 1C — AlgorithmManager and independent per-algorithm worker lifecycle:** implemented, lifecycle hardening and retained-runtime re-enable included; Windows Debug/Release full suites passed (23/23 in each configuration at the final checkpoint).
+- [x] **Slice 2A — integrated Main Application + embedded Adaptor UI:** implemented; user confirmed manual UI checks and Debug/Release suites passed (23/23 in each configuration at that checkpoint).
+- [x] **Source/Adaptor lifecycle refinements:** independent source preview and Adaptor forwarding, safe Deactivate/Stop/Reset behavior, source-selection gating, Recorded Browse guard, and independent Adaptor sequence handling implemented. User confirmed all manual GUI checks; Debug and Release builds passed and CTest passed 24/24 in each configuration (48/48 total).
+- [x] **Version 2.0.0 project version and pinned dependency baseline:** CMake project version is 2.0.0; vcpkg baseline checkout and manifest baseline were verified to match.
+- [x] **Version 2.0.0 Windows validation:** Configure, Debug build, Release build, Debug CTest 24/24 and Release CTest 24/24 passed (48/48 total).
+- [x] **Standalone Release package launch:** user launched `InputSource/build-package/Release/InputSourceApp.exe` and confirmed the application/UI ran correctly. The raw validation-tree executable's missing Qt platform plugin is a deployment-layout distinction, not a source build failure; no manual DLL copy or code workaround was needed.
+- [x] **GitHub SSH connectivity:** SSH over `ssh.github.com:443` authenticated successfully; `git fetch origin` succeeded and local develop was fast-forwarded in the recorded synchronization. Keep the private key private.
+- [x] **Validation handoff documentation:** the version 2.0.0 validation results and deployment explanation were recorded in `doc/temp.txt` and `doc/temp-FA.txt` on `develop` and verified after commit.
+
+### Remaining work / optional follow-ups
+
+- [ ] **Windows executable version resource (optional):** ProductName, FileVersion and ProductVersion were blank in the inspected EXE metadata. The CMake project version is 2.0.0, but embedding Windows version-resource fields has not been implemented/verified. Treat this as a separate optional improvement, not a build/test blocker.
+- [ ] **Debug standalone package launch (optional validation):** a separate manual launch of the Debug deployment package has not been reported.
+- [ ] **Clean-machine deployment test (optional validation):** deployment on a Windows machine/environment without the development vcpkg installation has not been reported.
+
+### Explicitly gated / not authorized yet
+
+- [ ] **Slice 2B — Algorithm Management UI and Template Matching migration:** not started. It includes the separate Algorithm Management window, one tab per registered algorithm, moving Template Matching controls/settings/results into its module page, and replacing algorithm-specific Main Application controls with the generic management entry point. Do not begin until the user explicitly approves Slice 2B.
+- [ ] **Live PreparedFrame connector migration:** Frame Preparation exists and is validated as a service/foundation, but the current live algorithm connector/execution path has not been migrated to consume PreparedFrame through a shared per-frame preparation/fan-out pipeline. This is a separate architectural integration step and requires its own scope/approval; do not infer it is complete from Slice 1B.
+- [ ] **Promotion of develop to hardstone:** not performed. Do not merge, promote, or otherwise modify hardstone without the user's explicit approval.
+
+### Current validation interpretation and operating rules
+
+- The latest user-reported version 2.0.0 validation is the controlling result: Debug and Release builds succeeded; 24/24 tests passed in each configuration; the standalone Release package launched successfully.
+- Earlier pending validation notes for the Source/Adaptor lifecycle work, and earlier test counts of 20, 21, 22 or 23, are historical checkpoints superseded by the later 24/24 final results for that scope.
+- The raw validation executable at `InputSource/build-validation-v2-baseline/Release/InputSourceApp.exe` is not the manual deployment target. Use the standalone package path recorded above for Release GUI launch checks.
+- `rmf.txt` remains the stable project reference and is not changed by this checklist update. Update it only at the agreed end-of-mission handoff.
+- Keep all development work on `develop` unless the user explicitly directs otherwise. Preserve `temp.txt` and `rmf.txt` in Git; never delete them.
