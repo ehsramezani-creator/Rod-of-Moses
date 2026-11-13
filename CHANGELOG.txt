@@ -73,10 +73,18 @@ Validation record
 - Release CTest: 24/24 passed.
 - Total automated tests: 48/48 passed.
 - User confirmed the requested manual GUI checks passed.
-- These validation results were reported for source commit cfa1aac. Commit
-  16ffc614 after it only updated development handoff documentation. The 2.0.0
-  version-metadata change in this commit still requires a fresh local configure/
-  build and package/version-display check before promotion to hardstone.
+- The version 2.0.0 state was configured and built successfully with the
+  pinned vcpkg baseline in both Debug and Release configurations.
+- Debug CTest: 24/24 passed; Release CTest: 24/24 passed (48/48 total).
+- The standalone Release package was launched successfully by the user, and
+  the application UI was confirmed to work.
+- The raw validation executable is not a deployed standalone package and may
+  fail to locate the Qt Windows platform plugin when launched directly. The
+  deployed package is the validated launch path.
+- These results cover the current 2.0.0 validation workflow; a clean-machine
+  deployment test and Debug package launch have not yet been performed.
+- Windows executable version-resource fields (FileVersion/ProductVersion)
+  remain an optional follow-up; their embedding/display has not been verified.
 
 Next planned work — not included in 2.0.0
 - Slice 2B: create the independent Algorithm Management window and per-algorithm
