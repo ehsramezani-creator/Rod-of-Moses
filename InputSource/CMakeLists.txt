@@ -18,6 +18,13 @@ find_package(OpenCV 4 REQUIRED COMPONENTS
 include(CTest)
 qt_standard_project_setup()
 
+if(BUILD_TESTING)
+    add_executable(AdaptorForwardingGateTests tests/AdaptorForwardingGateTests.cpp)
+    target_include_directories(AdaptorForwardingGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_compile_features(AdaptorForwardingGateTests PRIVATE cxx_std_20)
+    add_test(NAME AdaptorForwardingGateUnitTests COMMAND AdaptorForwardingGateTests)
+endif()
+
 add_subdirectory(FrameCore)
 add_subdirectory(WebcamCapture)
 add_subdirectory(RecordedCapture)
