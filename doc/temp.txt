@@ -1708,3 +1708,63 @@ The user explicitly authorized implementation directly on the `develop` branch a
 - `AlgorithmDispatcher::endSourceSession()` advances the source generation and clears every worker queue. It must therefore NOT be called for the temporary Deactivate Adaptor action, because that would discard previously queued work.
 - `AdaptorProcessor::disconnectSource()` clears its latest input and pending temporal output. It must NOT be called for temporary deactivation; it remains appropriate for Reset and full Stop.
 - The application uses a shared GUI-thread frame timer for the three source types. A source-open/preview state and an Adaptor-forwarding state must be represented separately.
+
+
+## Universal source Preview and independent Adaptor forwarding — implementation committed (2026-11-13)
+
+### Source changes committed to develop
+
+Implementation commit: `9a5e9f9f7d1d79255d608615914108434cf5e1e3` — `Separate source preview from Adaptor forwarding`.
+
+Files changed:
+- `InputSource/src/main.cpp`
+- `InputSource/src/AdaptorForwardingGate.h` (new)
+- `InputSource/tests/AdaptorForwardingGateTests.cpp` (new)
+- `InputSource/CMakeLists.txt`
+
+Implemented behavior:
+- Moved Play/Pause from the Recorded-only control group into the shared action row.
+- Direct and Webcam now open and capture on Play without beginning an Adaptor/Dispatcher session. Pause stops the GUI capture timer while retaining the opened source; Play resumes it.
+- Recorded load decodes/displays the first frame and remains paused. The shared Play/Pause controls subsequent playback.
+- All three sources render/cache the latest source frame before Adaptor activation. The Adaptor toggle is enabled after the first valid source frame.
+- Active Adaptor starts a source session, enables forwarding, and sends the currently cached/visible frame first.
+- Deactivate Adaptor only closes the forwarding gate. It does not end the Dispatcher source session, clear its queues, disconnect AdaptorProcessor, clear Adaptor metadata, or reset the processing sequence. Source capture/preview continues, and resume continues the same processing sequence using the latest preview frame.
+- Stop ends the Adaptor session. Direct/Webcam sources are released; Recorded playback is stopped while its loaded file/current preview position are retained. Adaptor input state is cleared on Stop.
+- Recorded display frame numbering remains based on video position; the separate Adaptor processing sequence is monotonic across temporary deactivation/resume.
+- Reset preserves the current source position, advances the Dispatcher generation boundary, resets Adaptor temporal input and sequence to 1, and resumes forwarding only if it was active before Reset.
+- Live Preview remains presentation-only; frame capture, Adaptor forwarding, metadata and downstream delivery are not gated by the checkbox.
+- Active Adaptor changes to red **Deactivate Adaptor** while forwarding is active; it returns to green **Active Adaptor** when forwarding is inactive.
+- Added `AdaptorForwardingGateUnitTests` covering inactive/active transitions, temporary pause/resume sequence continuity, explicit sequence reset, and full stop reset.
+
+### Validation status — not yet verified
+
+- The GitHub Windows CI run for commit `9a5e9f9f7d1d79255d608615914108434cf5e1e3` (run ID `43448974751`) concluded `failure` after approximately 4 seconds.
+- The job record reported runner ID 0 and an empty steps list. The workflow-log endpoint returned 404; no configure/build/test step was recorded. Therefore this is **not evidence of a source compilation or test failure**, and no root cause for the runner-level failure has been established.
+- No local Windows build, CTest run, or manual GUI validation has been performed for this commit.
+- The expected CTest inventory after reconfiguration is 24 targets (previous 23 plus the new gate test); confirm with `ctest -N` rather than assuming registration.
+- Do not mark this refinement complete or promote it to `hardstone` until Debug/Release builds, full CTest, and the manual source/Adaptor behavior checks pass.
+
+### Next local validation
+
+From the repository root in PowerShell, first inspect local state and then fast-forward only if the working tree/branch permit it. The new remote commit is `9a5e9f9f7d1d79255d608615914108434cf5e1e3`.
+
+After updating the local branch, reconfigure the existing validation build tree so the new CTest target is registered, then run:
+```powershell
+cmake -S .\InputSource -B .\InputSource\build-validation-baseline -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+ctest --test-dir .\InputSource\build-validation-baseline -N
+cmake --build .\InputSource\build-validation-baseline --config Debug --parallel 4
+ctest --test-dir .\InputSource\build-validation-baseline -C Debug --output-on-failure
+cmake --build .\InputSource\build-validation-baseline --config Release --parallel 4
+ctest --test-dir .\InputSource\build-validation-baseline -C Release --output-on-failure
+```
+
+Manual checks required:
+1. Direct: Play starts preview before Adaptor activation; Pause/Play resumes; Activate sends current frame first; Deactivate leaves capture/preview running and preserves prior Adaptor metadata/results; Activate resumes without sequence reset; Stop releases source and ends session.
+2. Webcam: same Play/Pause and independent Adaptor toggle lifecycle.
+3. Recorded: Browse loads first frame paused; Play/Pause and seek work before activation without downstream submission; Active Adaptor submits the currently visible frame first; Deactivate/resume preserves data and processing sequence; Stop preserves file/current position.
+4. Live Preview off suppresses rendering only while source capture and enabled Adaptor forwarding continue.
+5. Reset preserves the current source position and restarts the downstream sequence at 1.
+6. Source selection remains locked from first Adaptor activation until Stop; after Stop it unlocks.
+7. Verify OFFLINE/ONLINE STREAM indicators and Active/Deactivate button colors/text.
+
+Slice 2B remains explicitly out of scope.
