@@ -171,27 +171,27 @@ The branch and short commit above identify the starting point of the fresh clone
 
 ### Dependency manager and CMake toolchain
 
-The original vcpkg checkout was intentionally preserved. The project-required baseline was checked out in a separate worktree. **For Rod-of-Moses, always use the baseline worktree as `VCPKG_ROOT`; never substitute the original checkout.**
+The original vcpkg checkout was intentionally preserved. The project-required baseline was checked out in a separate worktree. **For Rod-of-Moses, always use the baseline worktree as \`VCPKG_ROOT\`; never substitute the original checkout.**
 
 | Item | Current path / value |
 |---|---|
-| Rod-of-Moses repository root and normal PowerShell working directory | `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses` |
-| Preserved/original vcpkg checkout — not the project's active vcpkg root | `C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg` |
-| Separate baseline vcpkg worktree — **the required `VCPKG_ROOT` for this project** | `C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg-baseline-a4f7741` |
-| Shared vcpkg download cache — **the required `VCPKG_DOWNLOADS`** | `C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg\\downloads` |
-| vcpkg baseline | `a4f7741c53c97354fc43222fea17955c657dd549` |
-| Toolchain file | `C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg-baseline-a4f7741\\scripts\\buildsystems\\vcpkg.cmake` |
-| Project manifest | `InputSource\\vcpkg.json` (relative to repository root) |
-| Triplet | `x64-windows` |
-| Manifest Qt version | `qtbase 6.11.3` |
-| Manifest OpenCV version | `4.14.0` |
+| Rod-of-Moses repository root and normal PowerShell working directory | \`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\` |
+| Preserved/original vcpkg checkout — not the project's active vcpkg root | \`C:\Users\ehsra\Documents\GitHub\vcpkg\` |
+| Separate baseline vcpkg worktree — **the required \`VCPKG_ROOT\` for this project** | \`C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\` |
+| Shared vcpkg download cache — **the required \`VCPKG_DOWNLOADS\`** | \`C:\Users\ehsra\Documents\GitHub\vcpkg\downloads\` |
+| vcpkg baseline | \`a4f7741c53c97354fc43222fea17955c657dd549\` |
+| Toolchain file | \`C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\scripts\buildsystems\vcpkg.cmake\` |
+| Project manifest | \`InputSource\vcpkg.json\` (relative to repository root) |
+| Triplet | \`x64-windows\` |
+| Manifest Qt version | \`qtbase 6.11.3\` |
+| Manifest OpenCV version | \`4.14.0\` |
 
 **Required setup for every new PowerShell session before configuring, building, or invoking vcpkg for this project:**
 
-```powershell
-Set-Location "C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses"
-$env:VCPKG_ROOT = "C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg-baseline-a4f7741"
-$env:VCPKG_DOWNLOADS = "C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg\\downloads"
+\`\`\`powershell
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
+$env:VCPKG_ROOT = "C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741"
+$env:VCPKG_DOWNLOADS = "C:\Users\ehsra\Documents\GitHub\vcpkg\downloads"
 
 # Verify the selected repository and dependency checkout before proceeding.
 Get-Location
@@ -199,39 +199,17 @@ git -C $PWD rev-parse --show-toplevel
 git -C $env:VCPKG_ROOT rev-parse HEAD
 Write-Host "VCPKG_ROOT=$env:VCPKG_ROOT"
 Write-Host "VCPKG_DOWNLOADS=$env:VCPKG_DOWNLOADS"
-```
+\`\`\`
 
-Expected vcpkg HEAD: `a4f7741c53c97354fc43222fea17955c657dd549`. If the repository root, either environment variable, or vcpkg HEAD differs from the values above, stop and correct the setup before running CMake. Do not point `VCPKG_ROOT` at `C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg`: that is the preserved original checkout, not the baseline selected by `InputSource\\vcpkg.json`.
-
-
-The original vcpkg checkout was intentionally preserved. The project-required baseline was checked out in a separate worktree:
-
-| Item | Current path / value |
-|---|---|
-| Preserved/original vcpkg checkout | `C:\Users\ehsra\Documents\GitHub\vcpkg` |
-| Separate baseline vcpkg worktree | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741` |
-| Shared vcpkg download cache | `C:\Users\ehsra\Documents\GitHub\vcpkg\downloads` |
-| vcpkg baseline | `a4f7741c53c97354fc43222fea17955c657dd549` |
-| Toolchain file | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\scripts\buildsystems\vcpkg.cmake` |
-| Project manifest | `InputSource\vcpkg.json` (relative to repository root) |
-| Triplet | `x64-windows` |
-| Manifest Qt version | `qtbase 6.11.3` |
-| Manifest OpenCV version | `4.14.0` |
-
-Set these environment variables before running CMake/vcpkg commands in a new PowerShell session:
-
-```powershell
-$env:VCPKG_ROOT = "C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741"
-$env:VCPKG_DOWNLOADS = "C:\Users\ehsra\Documents\GitHub\vcpkg\downloads"
-```
+Expected vcpkg HEAD: \`a4f7741c53c97354fc43222fea17955c657dd549\`. If the repository root, either environment variable, or vcpkg HEAD differs from the values above, stop and correct the setup before running CMake. Do not point \`VCPKG_ROOT\` at \`C:\Users\ehsra\Documents\GitHub\vcpkg\`: that is the preserved original checkout, not the baseline selected by \`InputSource\vcpkg.json\`.
 
 A large OpenGL Registry archive was manually downloaded successfully to work around a curl/HTTP2 download failure. It is retained in the shared cache:
 
-```
+\`\`\`
 C:\Users\ehsra\Documents\GitHub\vcpkg\downloads\KhronosGroup-OpenGL-Registry-e8f7cd0e35ac8d6f5667a021ff83d04b1fec41ef.tar.gz
-```
+\`\`\`
 
-Do not remove the original vcpkg checkout, the separate baseline worktree, or the shared downloads cache as routine cleanup. The original checkout contains unrelated local/untracked work (including the previously noted `ports/wdbreader/`); keep it intact.
+Do not remove the original vcpkg checkout, the separate baseline worktree, or the shared downloads cache as routine cleanup. The original checkout contains unrelated local/untracked work (including the previously noted \`ports/wdbreader/\`); keep it intact.
 
 ### Start-of-session checks
 
