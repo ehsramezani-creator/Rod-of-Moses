@@ -1807,3 +1807,32 @@ The user clarified that source selection and Adaptor forwarding are independent 
 
 - The Recorded Browse availability check was changed to follow the Adaptor forwarding gate rather than the Dispatcher-session flag. This keeps Browse usable immediately after Deactivate Adaptor, even though the Adaptor session and its retained data remain alive.
 - Both the Browse action and the Recorded loader now re-check the same gate before changing the source.
+
+## Final validation and handoff — Source/Adaptor lifecycle safety (2026-11-13)
+
+### Commits recorded
+- `15b44c0db1a2e011101a440e59fe5d05727d9bbf` — `fix: separate source stop from Adaptor lifecycle`.
+- `cfa1aacb136c100f2f2d72db34ce97f0adea5524` — `fix: unlock Recorded browse when Adaptor is deactivated`.
+
+### Final implemented behavior
+- Source selection is locked only while Adaptor forwarding is active and becomes available immediately after Deactivate Adaptor.
+- Stop is unavailable while Adaptor forwarding is active, and its handler independently enforces the same safety gate. Main-window close is also blocked until Adaptor forwarding is deactivated.
+- Source Stop affects only the selected input source. It does not clear or reset Adaptor input, metadata/results, sequence, or Dispatcher workers/session. Recorded file and current position are retained.
+- Reset Adaptor Stream remains the explicit operation for clearing Adaptor input and restarting its stream sequence; it does not stop or rewind the source.
+- Adaptor frame numbering is independent of the source frame counter. Rejected submissions do not advance the Adaptor sequence.
+- Recorded Browse and loading are permitted after Deactivate Adaptor and re-check the forwarding gate before changing the source.
+
+### Validation — confirmed by the user (2026-11-13)
+- Windows Debug build: successful.
+- Windows Release build: successful.
+- Debug CTest: 24/24 passed.
+- Release CTest: 24/24 passed.
+- Total automated tests: 48/48 passed.
+- The user confirmed that all requested manual GUI checks also completed successfully.
+- The local working tree was reported clean and synchronized with `origin/develop` at `cfa1aac` after validation.
+
+### Closure and remaining scope
+- The Source/Adaptor lifecycle safety refinement and its Recorded Browse follow-up are implemented and validated. There are no remaining implementation or validation actions for this scope.
+- Earlier pending-validation notes and unchecked lifecycle checklist items in this file are historical records. For the commits listed above, they are superseded by this final validation record and must not be treated as current pending work.
+- Slice 2B, including migration of Template Matching into the separate Algorithm Management UI, remains out of scope and requires its own explicit approval before work begins.
+- Promotion of the validated `develop` state to `hardstone` is a separate operation and has not been performed by this report update.
