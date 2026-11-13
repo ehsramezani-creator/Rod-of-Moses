@@ -98,7 +98,7 @@ The comparison table is the navigation layer; project-specific reports remain th
 
 ### Project scope and actual capability
 
-Rod-of-Moses is a modular C++20/CMake/Qt 6 application for acquiring image/video frames from multiple sources and preparing/delivering them through defined module contracts.
+Rod-of-Moses is a modular C++20/CMake/Qt 6 Windows application for acquiring image/video frames from multiple sources and preparing/delivering them through defined module contracts.
 
 Active input sources:
 - **Direct** — live capture from a Windows application/game window.
@@ -107,17 +107,84 @@ Active input sources:
 
 TightVNC is obsolete and is not an active input source.
 
-The project currently provides capture, shared frame/source management, profile-driven frame preparation, and connector/dispatcher infrastructure. It is not yet a Game-playing AI Agent and does not currently implement game understanding, object recognition, quest/combat skills, planning, intelligent decisions, autonomous game control, or agent learning. The 12 capabilities and 9 components in `doc/ap.txt` are a target conceptual framework, not implemented Rod-of-Moses features.
+The project now includes:
+- Source capture, shared frame/source management, profile-driven Adaptor processing, source-session/generation safety, temporal control and downstream dispatch.
+- AlgorithmConnector execution contracts, independent per-algorithm worker lifecycle, configuration-epoch/result-freshness handling, AlgorithmManagement registry/manager foundations, and algorithm-neutral Frame Preparation service.
+- An OpenCV Template Matching connector, typed module contracts, tests and initial Main Application UI integration. Template Matching is still transitional in the Main Application; its migration into the separate Algorithm Management UI is unfinished.
+- One integrated Main Application + embedded Adaptor window. Algorithm Management is intended to remain a separate window; each registered algorithm will own its tab, settings, status/metrics and results.
 
-### Latest documented status
+Rod-of-Moses is **not yet a complete Game-playing AI Agent**. It does not currently provide the full target capabilities for game understanding, broad object recognition, quest/combat skills, planning, autonomous decision-making/control or agent learning. The 12 capabilities and 9 components in `doc/ap.txt` are a target conceptual framework, not a claim that those capabilities are implemented.
 
-According to the latest dated project summary in `doc/history.txt`:
-- Infrastructure priorities 1–6 were recorded as complete by 2026-11-07, including source-generation/stale-frame protections, source-selection lifecycle, regression coverage, architecture/contract work, queue/dispatcher diagnostics, and standalone deployment validation.
-- The 2026-11-08 deployment record documents the MSVC Release CRT DLL packaging update, a successful Release build and 13/13 Release CTest result, and the related Git history.
-- No real computer-vision algorithm has been selected or integrated. The next major project direction is to identify and evaluate a suitable algorithm, inspect its actual input contract, license, dependencies, build requirements, and Windows compatibility, then compare it with the Adaptor/AlgorithmConnector contracts.
-- Algorithm Registry, versioned algorithm-specification management, and explicit output-processing subsystems are architectural proposals in `doc/algorithms.txt`, not completed implementation.
+### Latest verified project status — 2026-11-13
 
-These are documented checkpoints, not a substitute for checking the current branch, source tree, CI runs, or local build state.
+The latest authoritative handoff is the completed-work and remaining-work checklist consolidated from `doc/temp.txt` and the release record in `CHANGELOG.txt`. Older dated statements elsewhere in the documentation are historical when they conflict with this status.
+
+**Completed and validated**
+- **Slice 1A — AlgorithmManagement contracts and registry:** implemented; registry test registered and passed. Full Windows Debug and Release validation passed (21/21 tests in each configuration at that checkpoint).
+- **Slice 1B — algorithm-neutral Frame Preparation foundation:** implemented and validated; focused FramePreparation test and full Debug/Release suites passed (22/22 in each configuration at that checkpoint).
+- **Slice 1C — AlgorithmManager and independent per-algorithm worker lifecycle:** implemented, including lifecycle hardening and retained-runtime re-enable; full Debug/Release suites passed (23/23 at the final checkpoint). The approved resource policy permits any number of active algorithms subject only to actual host resources; there is no application-defined fixed active-algorithm limit.
+- **Slice 2A — integrated Main Application + embedded Adaptor UI:** implemented; user confirmed manual UI checks and Debug/Release suites passed (23/23 at that checkpoint).
+- **Source/Adaptor lifecycle refinements:** independent source preview and Adaptor forwarding, safe Deactivate/Stop/Reset behavior, source-selection and Recorded Browse gates, and independent Adaptor sequence handling implemented. User confirmed all manual GUI checks; Debug and Release builds passed and CTest passed 24/24 in each configuration.
+- **Version 2.0.0:** project version and pinned vcpkg baseline verified. The required vcpkg checkout and manifest baseline match.
+- **Version 2.0.0 Windows validation:** CMake Configure, Debug Build, Release Build, Debug CTest 24/24 and Release CTest 24/24 passed — 48/48 test executions across both configurations.
+- **Standalone Release package:** user launched `InputSource/build-package/Release/InputSourceApp.exe` and confirmed that the application/UI worked correctly.
+- **GitHub connectivity:** SSH through `ssh.github.com:443` authenticated successfully; `git fetch origin` succeeded. Keep the private SSH key secret.
+- The latest reported local Git state after Source/Adaptor validation was clean and synchronized with `origin/develop` at `cfa1aac`. This is a historical reported checkpoint; inspect the actual branch/HEAD before further Git operations.
+
+**Important execution-path rule**
+- Do not launch `InputSource/build-validation-v2-baseline/Release/InputSourceApp.exe` as the standalone GUI package. It is a raw validation-tree executable and may not find Qt's Windows platform plugin.
+- For manual Release GUI checks, launch `InputSource/build-package/Release/InputSourceApp.exe` from its own package directory. The deployed package contains `qt.conf` and `platforms/qwindows.dll`. The user confirmed this launch path works; no manual DLL copying or source workaround is required.
+
+### Highest-priority next development work — carried forward from doc/temp.txt
+
+**The highest-priority development backlog is the unfinished work explicitly recorded in the latest consolidated checklist in `doc/temp.txt`.** Do not treat already completed Slice 1A, 1B, 1C, Slice 2A, Source/Adaptor lifecycle work, or the 2.0.0 validation as pending again.
+
+1. **Slice 2B — separate Algorithm Management UI and Template Matching migration (not started; explicit approval gate).**
+   - Create the independent Algorithm Management window with one tab per registered algorithm.
+   - Migrate Template Matching registration, settings/configuration and result presentation into its module page.
+   - Remove algorithm-specific controls/results from the Main Application and leave only the generic Algorithm Management entry point.
+   - Preserve the single integrated Main Application + Adaptor window.
+   - **Do not begin implementation until the user explicitly approves Slice 2B.** Recording it as the top development priority is not itself implementation authorization.
+
+2. **Live PreparedFrame connector migration (not started; separate scope/approval gate).**
+   - The Frame Preparation foundation is implemented and validated, but the live algorithm execution/connector path has not yet been migrated to consume PreparedFrame through a shared per-frame preparation/fan-out pipeline.
+   - Define and review the integration boundary, ownership, metadata/generation behavior, batching/cache lifetime, error isolation and regression tests.
+   - Keep Adaptor algorithm-neutral. Do not infer that the live migration is complete merely because the Frame Preparation service exists.
+   - Obtain explicit approval for this separate implementation scope before changing source code.
+
+3. **Optional release/deployment follow-ups — not blockers for the validated 2.0.0 Release build.**
+   - Windows executable version-resource fields (ProductName, FileVersion, ProductVersion) were blank in the inspected executable metadata; embedding/verification remains optional.
+   - A separate manual launch of the Debug standalone package has not been reported.
+   - A clean-machine deployment test, without the development vcpkg installation, has not been reported.
+
+4. **Branch promotion — separate Git operation, not part of the next implementation task.**
+   - The validated 2.0.0 state has not been promoted to `hardstone` by this handoff.
+   - Do not merge, promote, synchronize, or otherwise modify `hardstone` or `master` without the user's explicit authorization.
+
+### Durable architectural decisions carried forward from the active checklist
+
+- Main Application and Adaptor are one integrated user-facing window; Adaptor functionality must not be split back into a separate top-level window.
+- Algorithm Management is a separate window. Main Application must not own algorithm-specific controls, settings, tabs or results; it exposes one generic entry point.
+- Multiple algorithms may be added/removed and enabled concurrently without an application-defined fixed count limit. Resource exhaustion or worker-start failure must be isolated and reported without corrupting peer algorithms.
+- AlgorithmManager uses non-GUI configuration validation, independent worker lifecycle and configuration epochs. Reconfiguration follows prepare-first semantics where safe; otherwise only the target worker is stopped and its last known-good configuration is preserved for rollback.
+- Adaptor remains algorithm-independent. Frame Preparation is owned by AlgorithmManagement and provides algorithm-neutral immutable prepared representations.
+- The approved Frame Preparation v1 contract uses `framecore::StandardFrame` as the incoming type and creates an immutable `BaseFrame` wrapper at the AlgorithmManagement boundary; it preserves frame identity, generation, sequence, timestamps, source name and SourceDescriptor. PreparedFrame storage is immutable and shared only within one frame fan-out batch; equivalent requests may share storage, while a preparation failure is isolated to its requesting algorithm.
+- Keep source-session generation and algorithm configuration epochs distinct. Reject stale work/results using the appropriate epoch.
+- Source preview/capture and Adaptor forwarding are independent. Deactivate closes only the forwarding gate and preserves the active session/data/sequence; Stop ends the source/Adaptor session according to the documented lifecycle; Reset Adaptor Stream is the explicit operation that clears Adaptor input and restarts its sequence without rewinding/stopping the source.
+- Recorded preview can load/display the first frame while paused. Its display frame number follows video position and remains separate from the monotonic Adaptor processing sequence.
+- Live Preview controls rendering only; it must not gate capture or downstream processing.
+- Keep Direct, Recorded and Webcam behavior covered by regression tests. Preserve module boundaries: capture sources acquire frames; FrameCore owns shared frame/source contracts; Adaptor handles source-side preparation without algorithm-specific dependencies; AlgorithmManagement owns shared preparation and algorithm lifecycle; AlgorithmConnector owns downstream delivery and connector-specific adaptation.
+
+### Current dependency and local-path reference
+
+Use the dedicated `Dependency manager and CMake toolchain` section above as the authoritative path/setup reference. In particular:
+- Project root / normal PowerShell working directory: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`.
+- Required `VCPKG_ROOT`: `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741`.
+- Shared `VCPKG_DOWNLOADS`: `C:\Users\ehsra\Documents\GitHub\vcpkg\downloads`.
+- The preserved original checkout `C:\Users\ehsra\Documents\GitHub\vcpkg` is not the project's active vcpkg root.
+
+These are documented checkpoints and decisions, not a substitute for checking the actual branch, source tree, local build state, or latest user-provided validation before resuming work.
+
 
 ## Branch and development workflow
 
