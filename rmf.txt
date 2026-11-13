@@ -304,3 +304,86 @@ Initial report:
 ### Standardized external-project analysis format
 
 Use `doc/project-analysis/_template.txt` and its Persian counterpart `doc/project-analysis/_template-FA.txt` as the mandatory bilingual structures for every project report. Keep the same section order, metadata, status vocabulary, Game Skills reference list, CV-method/source separation, relationship matrix, and final comparison table. Add project-specific rows/columns only when needed; do not remove common comparison fields. The registry `doc/WoW_CV_Project_Registry.csv` must record each project's analysis-file path and analysis status.
+
+## GitHub connectivity and direct repository editing — 2026-11-13
+
+### Local Git connectivity from Windows
+
+The user's direct HTTPS connection to `github.com:443` timed out. The working solution is Git over SSH through GitHub's SSH endpoint on port 443.
+
+SSH client configuration in `%USERPROFILE%\\.ssh\\config`:
+
+```sshconfig
+Host github.com
+    HostName ssh.github.com
+    Port 443
+    User git
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+```
+
+- SSH authentication uses an Ed25519 key pair: private key `%USERPROFILE%\\.ssh\\id_ed25519`; public key `%USERPROFILE%\\.ssh\\id_ed25519.pub`.
+- The public key was added by the user in GitHub Settings → SSH and GPG keys. Never disclose, upload, commit, or request the private key.
+- The repository SSH remote is `git@github.com:ehsramezani-creator/Rod-of-Moses.git`.
+- Authentication was verified with `ssh -T git@github.com`. GitHub's successful greeting confirms authentication; its message that shell access is unavailable is expected, and this test may return exit code 1 despite successful authentication.
+- `git fetch origin` was successfully verified over SSH.
+
+Routine connection/synchronization check, from the repository root:
+
+```powershell
+git remote -v
+ssh -T git@github.com
+git status -sb
+git fetch origin
+git status -sb
+git log -1 --oneline
+```
+
+Use `git merge --ff-only origin/develop` only when the intended current branch is `develop`, the working tree is clean, and the user has authorized updating the local branch. Fetching does not itself change the working branch. Do not reset, force-push, or modify `hardstone` as part of connectivity checks.
+
+### Direct GitHub file operations
+
+For requested documentation-only changes, files may be read and updated directly on GitHub's `develop` branch through the GitHub repository Contents API, without relying on the local HTTPS connection. The safe sequence is:
+
+1. Fetch the exact file from `develop` and retain its current blob SHA.
+2. Prepare the complete replacement content, preserving all existing content that is not intentionally changed.
+3. Update that same path on `develop`, supplying the fetched SHA and a descriptive commit message.
+4. Fetch the file again from `develop` and verify the resulting content and commit.
+5. For multiple files, update sequentially; fetch each file's latest SHA immediately before its update. Never run writes to the same path in parallel.
+
+This direct API workflow is separate from local Git-over-SSH operations. Do not use it to bypass approval requirements for source-code changes, branch merges, or changes to `hardstone`.
+
+## PowerShell command output and validation summary standard
+
+When asking the user to run a sequence of Windows PowerShell commands (especially CMake configure, build, CTest, packaging, or Git validation), do not ask them to paste the entire console output for a successful run. Structure the sequence so that it produces a compact, copyable summary covering **every executed command**.
+
+### Required reporting behavior
+
+- Give each meaningful command its own named step; do not combine several commands into one unlabelled step.
+- Execute each step through a reusable wrapper such as `Invoke-ValidationStep`.
+- Record, for every step: step/command name, PASS or FAIL, native exit code where applicable, and a short useful result (for example build target/configuration or CTest passed/failed counts).
+- Check the native command's `$LASTEXITCODE` immediately after that command, before running another native command.
+- Continue only when the workflow explicitly permits it; otherwise stop at the first failure and identify the failed step.
+- Use `Start-Transcript` / `Stop-Transcript` to retain the complete verbose output in a named log file. The final summary must be printed after the transcript is stopped so it is easy to select and copy without including the build log.
+- Print an overall SUCCESS or FAILED result and a compact row for every step. Do not report a stage as passed if its command failed or its result could not be verified.
+- On a fully successful run, the user should send only the final summary. If any step fails, ask for the summary plus the relevant failure section (or the full log when necessary); do not routinely request the entire successful console transcript.
+- Keep the log path and summary format in the command instructions so that the user does not need to guess which output to copy.
+
+### Standard build/test summary rows
+
+For the current Windows validation sequence, report separate rows for:
+1. CMake Configure.
+2. Debug Build.
+3. Debug CTest, including passed/failed test counts.
+4. Release Build.
+5. Release CTest, including passed/failed test counts.
+6. Any additional command actually included in that run, such as package/deployment verification, as its own row.
+
+If setup or verification commands are part of the requested sequence, include them as named rows too. The list must reflect the commands actually executed, not merely a fixed list of expected stages.
+
+### Implementation notes
+
+The reusable PowerShell wrapper should collect step results in an ordered list and capture command output for concise result extraction while the transcript preserves the full output. For native executables such as `cmake` and `ctest`, capture and evaluate `$LASTEXITCODE` immediately. For PowerShell cmdlets, use terminating-error behavior (for example, `$ErrorActionPreference = 'Stop'`) and catch exceptions as failures. Ensure the final summary is emitted in a `finally`/post-transcript reporting path so it is still available when a step fails.
+
+This is the default reporting standard for future multi-command build/test instructions. Prefer a short final report over asking the user to copy long PowerShell output. The full log remains the diagnostic source when a failure needs investigation.
+
