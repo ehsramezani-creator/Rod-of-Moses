@@ -1768,3 +1768,12 @@ Manual checks required:
 7. Verify OFFLINE/ONLINE STREAM indicators and Active/Deactivate button colors/text.
 
 Slice 2B remains explicitly out of scope.
+
+
+### Follow-up regression test and CI runner observation (2026-11-13)
+
+- Follow-up test commit: `0b23680d38bae14c4ce16d79a9f140745fd84735` — `test: cover Adaptor forwarding pause and resume continuity`.
+- Extended `AdaptorProcessorTests` with `testTemporaryForwardingPausePreservesAdaptorInput`. It verifies that a later frame is accepted after a pause gap without calling disconnect/reset, the processing sequence continues from 1 to 2, the latest Adaptor metadata advances, and temporal accepted/delivered counters remain cumulative.
+- Windows CI for the follow-up commit: run ID `43449530078`, conclusion `failure`. Its job again reported runner ID 0, no runner name, and an empty steps list; no build/test steps or logs were available. The earlier run ID `43448974751` had the same runner/steps pattern. Treat these as CI execution/runner failures of unknown cause, not code-test results.
+- The latest `develop` HEAD at this checkpoint is `0b23680d38bae14c4ce16d79a9f140745fd84735`.
+- Source code and regression tests are committed, but Debug/Release build and CTest remain unverified. Local Windows validation and manual UI checks are the next required gate.
