@@ -67,22 +67,19 @@ Representative implementation commits
 - cfa1aac — Unlock Recorded Browse when Adaptor is deactivated.
 
 Validation record
-- User-confirmed Windows Debug build and Release build succeeded for the
-  implemented application changes.
+- The version 2.0.0 state was configured and built successfully with the
+  pinned vcpkg baseline in both Debug and Release configurations.
 - Debug CTest: 24/24 passed.
 - Release CTest: 24/24 passed.
 - Total automated tests: 48/48 passed.
-- User confirmed the requested manual GUI checks passed.
-- The version 2.0.0 state was configured and built successfully with the
-  pinned vcpkg baseline in both Debug and Release configurations.
-- Debug CTest: 24/24 passed; Release CTest: 24/24 passed (48/48 total).
+- The user confirmed the requested manual GUI checks passed.
 - The standalone Release package was launched successfully by the user, and
   the application UI was confirmed to work.
 - The raw validation executable is not a deployed standalone package and may
   fail to locate the Qt Windows platform plugin when launched directly. The
   deployed package is the validated launch path.
-- These results cover the current 2.0.0 validation workflow; a clean-machine
-  deployment test and Debug package launch have not yet been performed.
+- A clean-machine deployment test and Debug package launch have not yet been
+  performed.
 - Windows executable version-resource fields (FileVersion/ProductVersion)
   remain an optional follow-up; their embedding/display has not been verified.
 
