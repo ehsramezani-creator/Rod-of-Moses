@@ -1905,3 +1905,38 @@ git merge --ff-only origin/develop
 git status -sb
 ```
 Do not use reset, clean, force push, or merge/rebase operations as a substitute for this safe fast-forward procedure. Never share the private SSH key.
+
+
+## Version 2.0.0 — Windows validation and Release package launch (2026-11-13)
+
+### Configuration and toolchain
+- CMake Configure completed successfully in `InputSource/build-validation-v2-baseline` using the pinned vcpkg checkout at `C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg-baseline-a4f7741`.
+- The vcpkg checkout HEAD matched the manifest builtin baseline `a4f7741c53c97354fc43222fea17955c657dd549`; shared downloads were taken from `C:\\Users\\ehsra\\Documents\\GitHub\\vcpkg\\downloads`.
+- This avoids the previously diagnosed registry mismatch caused by using the other vcpkg checkout (which did not contain the manifest's Qt 6.11.3 and OpenCV 4.14.0 versions).
+- The project declaration in `InputSource/CMakeLists.txt` is `project(InputSource VERSION 2.0.0 LANGUAGES CXX)`.
+
+### Build and automated tests — user-reported results
+- Windows Debug build: PASS.
+- Windows Release build: PASS.
+- Debug CTest: 24/24 passed.
+- Release CTest: 24/24 passed (the user supplied the complete 24-test Release output; 0 failed).
+- Combined automated validation: 48/48 test executions passed across Debug and Release.
+- No compiler, linker, or CTest failure was reported in these runs.
+
+### Qt launch issue and documented resolution
+- The user initially launched `InputSource/build-validation-v2-baseline/Release/InputSourceApp.exe` directly. Qt reported that the Windows platform plugin could not be found.
+- Investigation found `qwindows.dll` under the validation tree's vcpkg installation, but not beside the validation executable. The validation output directory is not the standalone deployment directory and is not the supported manual-launch target.
+- This is the same deployment-path distinction already documented in the earlier Release execution issue (see the prior Qt deployment notes in this file): launch the standalone package at `InputSource/build-package/Release/InputSourceApp.exe`, from its own working directory.
+- The user then launched the packaged Release executable successfully and confirmed that the application and its UI ran correctly. The package's `platforms/qwindows.dll` and `qt.conf` were present and verified by the launch-check procedure.
+- No manual DLL copying or source-code workaround was required. Do not treat the expected failure of the un-deployed validation executable as a failed application build or as a reason to change Qt deployment code.
+
+### Version-resource observation
+- The executable inspection showed blank Windows `ProductName`, `FileVersion`, and `ProductVersion` fields for the application and test executables.
+- The CMake project version is confirmed as 2.0.0, but embedding Windows version-resource metadata in the EXE has not been verified and should be treated as a separate optional follow-up, not as a failed build/test result.
+
+### Validation status and remaining checks
+- Version 2.0.0 Windows Configure, Debug/Release builds, Debug/Release automated tests, and manual Release package startup: **PASS**.
+- The user's confirmation that the Release package and UI run correctly closes the current manual startup check. This report does not claim a separate manual Debug-package launch or clean-machine deployment test.
+- The standalone Release package path remains `InputSource/build-package/Release/InputSourceApp.exe`; do not launch the raw validation executable for manual GUI checks.
+- Do not promote or modify `hardstone` as part of this report update. Promotion remains a separate action requiring the user's explicit approval.
+- Slice 2B remains outside scope and requires separate explicit approval before implementation.
