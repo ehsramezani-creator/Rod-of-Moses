@@ -207,6 +207,44 @@ void testDisconnectClearsInputAndPendingOutput()
            "disconnect retains cumulative temporal statistics");
 }
 
+void testTemporaryForwardingPausePreservesAdaptorInput()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 70s;
+
+    auto first = makeFrame(1, start);
+    first.displayFrameNumber = 41;
+    expect(processor.submitFrame(first, QStringLiteral("Direct")).succeeded(),
+           "first frame is accepted before temporary forwarding pause");
+
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start),
+           "first frame is delivered before temporary forwarding pause");
+    expect(output.sequence == 1, "initial processing sequence is one");
+    expect(processor.hasInputFrame(), "Adaptor retains its latest input while forwarding is paused");
+    expect(processor.inputInfo().frameNumber == 41,
+           "Adaptor metadata remains available during the pause");
+
+    // No disconnect/reset occurs during the pause; the next frame arrives later
+    // but continues the same processing sequence and temporal stream.
+    auto resumed = makeFrame(2, start + 5s);
+    resumed.displayFrameNumber = 42;
+    expect(processor.submitFrame(resumed, QStringLiteral("Direct")).succeeded(),
+           "resumed frame is accepted without disconnecting the Adaptor");
+    expect(processor.tryGetNext(output, start + 5s),
+           "resumed frame is delivered through the existing temporal stream");
+    expect(output.sequence == 2,
+           "processing sequence continues monotonically after the pause");
+    expect(processor.inputInfo().frameNumber == 42,
+           "Adaptor metadata advances to the resumed frame");
+
+    const auto stats = processor.temporalStats();
+    expect(stats.accepted == 2 && stats.delivered == 2,
+           "accepted/delivered temporal statistics are preserved across pause and resume");
+    expect(stats.droppedOutOfOrder == 0,
+           "resuming after a pause does not produce an out-of-order frame");
+}
+
 void testInvalidFrameDoesNotCorruptPendingOutput()
 {
     adaptor::AdaptorProcessor processor;
@@ -234,6 +272,7 @@ int main()
     testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile();
     testProfileChangeReplacesPendingFrameAndStream();
     testDisconnectClearsInputAndPendingOutput();
+    testTemporaryForwardingPausePreservesAdaptorInput();
     testInvalidFrameDoesNotCorruptPendingOutput();
 
     std::cout << "All AdaptorProcessor tests passed.\n";
