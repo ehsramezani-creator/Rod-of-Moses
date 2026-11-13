@@ -1660,3 +1660,51 @@ Launch the packaged Release executable and inspect:
 - Manual GUI startup and all visual/behavioral checks above: **not yet performed; explicitly deferred by the user until tomorrow**.
 - Slice 2B remains out of scope and must not begin until the refinement checks are completed and the user explicitly approves proceeding.
 - No change to `rmf.txt` is part of this handoff.
+
+
+## Universal source Preview/Play and independent Adaptor forwarding — approved task (2026-11-13)
+
+The user explicitly authorized implementation directly on the `develop` branch after reviewing `rmf.txt`, `doc/temp.txt`, and the English documentation under `doc/`.
+
+### User-approved behavior
+
+1. The selected input source must be previewable before any frame is submitted to Adaptor.
+2. One global Play/Pause control must operate consistently for Direct, Recorded, and Webcam:
+   - Recorded: play/pause decoding of the loaded file; Browse remains the file-selection action.
+   - Direct/Webcam: Play opens the selected source on first use and starts capture; Pause stops frame acquisition while retaining the opened source so Play can resume.
+3. Preview/capture continues independently of Adaptor forwarding. While forwarding is disabled, frames update the preview and source metadata but are not submitted to Adaptor or AlgorithmDispatcher.
+4. The Active Adaptor control is a toggle:
+   - Inactive -> Active: start a Dispatcher source session if necessary, submit the currently visible/latest frame as the first Adaptor frame, then forward subsequent frames.
+   - Active -> Deactivate Adaptor: stop only new frame submissions. Do not stop source capture/playback, end the Dispatcher source session, clear Adaptor input metadata/temporal state, clear queues, or reset already accumulated results.
+   - Deactivate -> Active: resume forwarding in the same source session with a monotonically increasing Adaptor processing sequence; preserve already accepted work/results.
+5. Stop remains the full source/session stop:
+   - Direct/Webcam: stop timer and release the capture source.
+   - Recorded: stop playback and end the Adaptor session while retaining the loaded file and current preview position, consistent with the prior approved behavior.
+   - Stop ends the Adaptor session, invalidates stale queued work through the existing generation boundary, clears the Adaptor input state, and resets the next activation's processing sequence.
+6. Source selection remains locked for the lifetime of an activated Adaptor session, including while forwarding is temporarily deactivated. Stop unlocks source selection.
+7. OFFLINE/ONLINE STREAM status reflects actual forwarding plus active source playback/capture. Live Preview remains presentation-only and must not gate capture or Adaptor forwarding.
+8. Preserve Reset semantics: keep current source/video position; reset the downstream generation/input boundary; if forwarding was active, resume from the current frame with sequence 1. Do not affect peer algorithm worker lifecycles.
+9. Keep Template Matching and all Slice 2B work out of scope.
+
+### Implementation checklist
+
+- [ ] Review source lifecycle and Dispatcher session semantics before editing.
+- [ ] Move the shared Play/Pause control into the common action row; retain Recorded Browse/range controls.
+- [ ] Add preview-only Direct/Webcam capture paths and make Recorded preview use the same forwarding gate.
+- [ ] Separate source capture/display numbering from Adaptor processing sequence.
+- [ ] Implement Active Adaptor / Deactivate Adaptor toggle without destructive session transitions on deactivation.
+- [ ] Keep Stop as the full stop and preserve the loaded Recorded preview.
+- [ ] Update Reset to honor the new independent forwarding state.
+- [ ] Add focused regression coverage where the existing test architecture can exercise the state/processor behavior.
+- [ ] Review the complete source diff and run CI/build/test validation; do not report tests as passed until actual results are available.
+- [ ] Record the final implementation commits and outstanding Windows/manual checks here.
+
+### Initial source findings
+
+- Current `startCamera()` and `startDirect()` open capture sources and call `beginSourceSession()`; therefore Direct/Webcam cannot preview before Adaptor activation.
+- Current Recorded preview already has a partial preview-only path, but the Play/Pause button is embedded in the Recorded controls and cannot control Direct/Webcam.
+- Current `confirmSelection()` starts the selected capture source instead of solely controlling Adaptor forwarding.
+- Current `beginSourceSession()` and `endSourceSessionIfIdle()` couple source selection locking/status to Dispatcher session lifecycle.
+- `AlgorithmDispatcher::endSourceSession()` advances the source generation and clears every worker queue. It must therefore NOT be called for the temporary Deactivate Adaptor action, because that would discard previously queued work.
+- `AdaptorProcessor::disconnectSource()` clears its latest input and pending temporal output. It must NOT be called for temporary deactivation; it remains appropriate for Reset and full Stop.
+- The application uses a shared GUI-thread frame timer for the three source types. A source-open/preview state and an Adaptor-forwarding state must be represented separately.
