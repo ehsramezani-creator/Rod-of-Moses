@@ -1,6 +1,6 @@
 # Rod-of-Moses — Development Handoff
 
-Last updated: 2026-11-10
+Last updated: 2026-11-13
 
 This file is the concise entry point for resuming work and the index to the project's documentation. Read it first, then consult the relevant topic documents under `doc/`. Verify the actual repository state before relying on any dated or historical checkpoint.
 
@@ -11,6 +11,17 @@ This file is the concise entry point for resuming work and the index to the proj
 - `rmf.txt` remains at the repository root as the concise handoff and documentation index.
 - All other project text documentation, workflow records, and task-list files are stored under `doc/`.
 - The `doc/` directory contains 26 text documents: 14 English documents and 12 Persian documents. Bilingual documents use paired files; the Persian counterpart uses the `-FA.txt` suffix.
+
+## Branch-specific documentation index consistency
+
+The documentation inventory in this file is specific to the branch from which this `rmf.txt` was read. Do not assume that the `doc/` directory, its files, or its inventory are identical across `develop`, `hardstone`, and `master`.
+
+- The root-level `rmf.txt` in each branch is that branch's handoff and documentation index. It must describe the documentation files that actually exist in that same branch.
+- Before adding, renaming, moving, or removing any documentation file, inspect the `doc/` tree on the affected branch and update that branch's `rmf.txt` inventory, descriptions, and document counts in the same work item.
+- Before or after a branch promotion/merge, compare the source and destination `doc/` inventories. Resolve missing, extra, or renamed files deliberately; do not assume that a merge automatically leaves the destination index accurate.
+- After any documentation synchronization, verify the actual file list and the corresponding `rmf.txt` on the destination branch. Check both English and Persian `-FA` counterparts where applicable.
+- A statement in one branch's `rmf.txt` that refers to `doc/` does not prove that every file listed there exists in another branch. Always verify against that branch's actual tree.
+- This rule does not authorize changes to `hardstone` or `master`. Keep those branches unchanged unless the user explicitly authorizes the relevant operation.
 
 ## Documentation index — contents of every file in doc/
 
