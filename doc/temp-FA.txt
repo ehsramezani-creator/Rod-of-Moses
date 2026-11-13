@@ -544,3 +544,13 @@ ctest --test-dir .\InputSource\build-validation-baseline -C Release --output-on-
 7. وضعیت OFFLINE/ONLINE STREAM و متن/رنگ دکمه Active/Deactivate بررسی شود.
 
 Slice 2B همچنان خارج از محدوده است.
+
+
+### تست رگرسیون تکمیلی و وضعیت Runner در CI (2026-11-13)
+
+- Commit تست تکمیلی: `0b23680d38bae14c4ce16d79a9f140745fd84735` — `test: cover Adaptor forwarding pause and resume continuity`.
+- تست `testTemporaryForwardingPausePreservesAdaptorInput` به `AdaptorProcessorTests` افزوده شد. این تست بررسی می‌کند که پس از فاصله زمانی Pause، بدون Disconnect/Reset فریم بعدی پذیرفته شود، شماره پردازش از 1 به 2 ادامه یابد، Metadata به‌روزرسانی شود و شمارنده‌های پذیرفته/تحویل‌شده تجمعی باقی بمانند.
+- اجرای Windows CI برای این Commit با شناسه `43449530078` با وضعیت `failure` پایان یافت. Job دوباره Runner ID برابر 0، نام Runner خالی و فهرست Steps خالی داشت؛ هیچ مرحله Build/Test یا Log در دسترس نبود. اجرای قبلی `43448974751` نیز همین وضعیت Runner/Steps را داشت. این موارد را شکست اجرای CI با علت نامشخص در سطح Runner در نظر بگیرید، نه نتیجه ناموفق تست کد.
+- آخرین HEAD شاخه `develop` در این نقطه:
+  `0b23680d38bae14c4ce16d79a9f140745fd84735`
+- کد و تست‌های رگرسیون Commit شده‌اند، اما Build و CTest در Debug/Release هنوز تأیید نشده‌اند. اعتبارسنجی محلی Windows و بررسی دستی GUI دروازه بعدی هستند.
