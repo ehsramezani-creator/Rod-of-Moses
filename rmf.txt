@@ -1,6 +1,6 @@
 # Rod-of-Moses — Development Handoff
 
-Last updated: 2026-11-13
+Last updated: 2026-11-14
 
 This file is the concise entry point for resuming work and the index to the project's documentation. Read it first, then consult the relevant topic documents under `doc/`. Verify the actual repository state before relying on any dated or historical checkpoint.
 
@@ -37,7 +37,7 @@ The descriptions below are based on the `hardstone` branch inventory. For files 
 | [doc/history-FA.txt](doc/history-FA.txt) | Persian | Persian counterpart of `history.txt`, covering the same development chronology, implementation and deployment milestones, test evidence, dated checkpoints, decisions, and outstanding work. |
 | [doc/architecture.txt](doc/architecture.txt) | English | Architecture and module reference. Explains project purpose, active input sources, module boundaries, GUI/source lifecycle, the intended frame-processing path, and the responsibilities/files in Adaptor, AlgorithmConnector, FrameCore, DirectCapture, RecordedCapture, WebcamCapture, and the legacy GUI. Also records the CV01–CV15 taxonomy and proposed algorithm category/input/output specification architecture. Its source-tree map is explicitly tied to commit `25f4edc`; verify the current tree before treating that map as an exact inventory. |
 | [doc/architecture-FA.txt](doc/architecture-FA.txt) | Persian | Persian counterpart of `architecture.txt`, including project/module architecture, source responsibilities, processing flow, source-tree map, and the computer-vision taxonomy/specification direction. The source-tree map retains the same historical commit reference. |
-| [doc/build.txt](doc/build.txt) | English | Development environment and build guide. Records previously reported Windows/Visual Studio/MSVC/CMake/Qt/OpenCV/vcpkg versions and local paths, Git-state inspection commands, CMake configuration, Debug/Release build and CTest commands, application launch commands, and a manual checklist for Direct, Recorded, Webcam, and Adaptor. Local paths and tool versions must be checked before reuse. |
+| [doc/build.txt](doc/build.txt) | English | Authoritative build and validation guide for the current hardstone checkpoint. Records the verified Windows/Visual Studio/CMake/MSBuild toolchain, Qt 6.11.3, OpenCV 4.14.0, pinned vcpkg baseline and paths, correct build/package directories, Git checks, CMake/Debug/Release/CTest commands, the 24/24 test results in both configurations, standalone Release launch, and manual Direct/Recorded/Webcam/Adaptor checks. Recheck the live repository and local paths before reuse. |
 | [doc/build-FA.txt](doc/build-FA.txt) | Persian | Persian counterpart of `build.txt`, with the same environment notes, local paths, Git/CMake/CTest commands, application launch instructions, and manual source-validation checklist. |
 | [doc/decisions.txt](doc/decisions.txt) | English | Architecture and technical decision register. Separates adopted module-boundary rules and agreed requirements from proposals and unresolved questions. Includes source-selection lifecycle, StandardFrame/SourceDescriptor separation, the intended processing flow, working rules, and the CV taxonomy/specification direction. Some entries are dated snapshots; consult the later checkpoints in `history.txt` when an older status conflicts with a later result. |
 | [doc/decisions-FA.txt](doc/decisions-FA.txt) | Persian | Persian counterpart of `decisions.txt`. Records the same architectural rules, agreed requirements, proposals, unresolved questions, decision-status distinctions, and references to the detailed history. Historical status notes should be interpreted using their dates. |
@@ -217,143 +217,74 @@ Do not infer current branch heads or synchronization from old documentation. Bef
 11. Obtain explicit authorization before source-code changes, algorithm integration, PR merges, or destructive Git operations.
 
 
-## Current local session entry point — verified 2026-11-10
+## Current validated hardstone build checkpoint — 2026-11-14
 
-This section records the fresh-clone validation performed on 2026-11-10. It supersedes older local-path/build checkpoints below and in `doc/build.txt` for the current working copy. It does not change the permanent branch strategy above.
+This section summarizes the current validated Windows build environment for the `hardstone` code baseline. The detailed, executable instructions are maintained in `doc/build.txt`; that file is the single source of truth for configure/build/test/run commands. Do not use the older 2026-11-10 fresh-clone/develop build paths below as current defaults.
 
-### Primary working copy
+### Repository and validated source baseline
 
-Start a PowerShell session in this directory:
-
-```powershell
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
-```
-
-| Item | Current path / value |
+| Item | Verified value |
 |---|---|
-| Working repository | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses` |
-| Git remote | `https://github.com/ehsramezani-creator/Rod-of-Moses.git` |
-| Branch at fresh clone | `develop` |
-| HEAD at fresh clone | `3b5032b` — `Add WoW and computer vision project registry` |
-| CMake source directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource` |
-| Validation build directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-validation-baseline` |
-| Standalone deployment directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-package` |
-| Standalone Release executable | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-package\Release\InputSourceApp.exe` |
-| Release executable in build tree | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\InputSource\build-validation-baseline\Release\InputSourceApp.exe` |
+| Repository root / normal PowerShell working directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses` |
+| Git remote | `git@github.com:ehsramezani-creator/Rod-of-Moses.git` |
+| Branch validated | `hardstone` |
+| Source-code validation commit | `aef9c5305a5a439d18ef8e2379bedf5cbf20efde` |
+| Documentation-only build-guide update | `fa85e5026ea660dfb68cd71b754e2214470e660d` |
+| Current branch tip after this handoff update | Check the live GitHub branch; do not assume a fixed SHA |
 
-The branch and short commit above identify the starting point of the fresh clone validation, not a promise that `develop` still points to that commit. Always inspect the live local and remote Git state at the start of a later session.
+The source-code validation results below apply to commit `aef9c5305a5a439d18ef8e2379bedf5cbf20efde`. The subsequent changes to `doc/build.txt` and this `rmf.txt` are documentation-only and do not alter that tested source baseline.
 
-### Dependency manager and CMake toolchain
+### Verified toolchain and dependencies
 
-The original vcpkg checkout was intentionally preserved. The project-required baseline was checked out in a separate worktree. **For Rod-of-Moses, always use the baseline worktree as `VCPKG_ROOT`; never substitute the original checkout.**
-
-| Item | Current path / value |
+| Item | Verified value |
 |---|---|
-| Rod-of-Moses repository root and normal PowerShell working directory | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses` |
-| Preserved/original vcpkg checkout — not the project's active vcpkg root | `C:\Users\ehsra\Documents\GitHub\vcpkg` |
-| Separate baseline vcpkg worktree — **the required `VCPKG_ROOT` for this project** | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741` |
-| Shared vcpkg download cache — **the required `VCPKG_DOWNLOADS`** | `C:\Users\ehsra\Documents\GitHub\vcpkg\downloads` |
+| Operating system | Windows 11 x64 |
+| IDE/toolchain | Visual Studio Community 2026 / MSVC x64 |
+| Visual Studio installation | `C:\Program Files\Microsoft Visual Studio\18\Community` |
+| CMake | 4.3.1-msvc1 |
+| MSBuild | 18.10.1 |
+| Windows SDK | 10.0.28000.0, targeting Windows 10.0.26300 |
+| Qt | 6.11.3 |
+| OpenCV | 4.14.0 |
+| vcpkg triplet | `x64-windows` |
+| Required `VCPKG_ROOT` | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741` |
+| Required `VCPKG_DOWNLOADS` | `C:\Users\ehsra\Documents\GitHub\vcpkg\downloads` |
 | vcpkg baseline | `a4f7741c53c97354fc43222fea17955c657dd549` |
-| Toolchain file | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\scripts\buildsystems\vcpkg.cmake` |
-| Project manifest | `InputSource\vcpkg.json` (relative to repository root) |
-| Triplet | `x64-windows` |
-| Manifest Qt version | `qtbase 6.11.3` |
-| Manifest OpenCV version | `4.14.0` |
+| vcpkg toolchain | `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\scripts\buildsystems\vcpkg.cmake` |
 
-**Required setup for every new PowerShell session before configuring, building, or invoking vcpkg for this project:**
+The original checkout at `C:\Users\ehsra\Documents\GitHub\vcpkg` is not the active vcpkg root; it is used as the shared downloads-cache parent. Never substitute it for the dedicated baseline checkout.
 
-~~~powershell
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
-$env:VCPKG_ROOT = "C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741"
-$env:VCPKG_DOWNLOADS = "C:\Users\ehsra\Documents\GitHub\vcpkg\downloads"
+### Validated build and deployment locations
 
-# Verify the selected repository and dependency checkout before proceeding.
-Get-Location
-git -C $PWD rev-parse --show-toplevel
-git -C $env:VCPKG_ROOT rev-parse HEAD
-Write-Host "VCPKG_ROOT=$env:VCPKG_ROOT"
-Write-Host "VCPKG_DOWNLOADS=$env:VCPKG_DOWNLOADS"
-~~~
+| Item | Verified path |
+|---|---|
+| CMake source directory | `InputSource` |
+| Validated CMake build directory | `InputSource\build-validation-v2-baseline` |
+| Debug executable in build tree | `InputSource\build-validation-v2-baseline\Debug\InputSourceApp.exe` |
+| Release executable in build tree | `InputSource\build-validation-v2-baseline\Release\InputSourceApp.exe` |
+| Standalone Release package | `InputSource\build-package\Release` |
+| Standalone Release executable | `InputSource\build-package\Release\InputSourceApp.exe` |
 
-Expected vcpkg HEAD: `a4f7741c53c97354fc43222fea17955c657dd549`. If the repository root, either environment variable, or vcpkg HEAD differs from the values above, stop and correct the setup before running CMake. Do not point `VCPKG_ROOT` at `C:\Users\ehsra\Documents\GitHub\vcpkg`: that is the preserved original checkout, not the baseline selected by `InputSource\vcpkg.json`.
+Several other build directories exist and must not be deleted or treated as interchangeable. Some caches point to the older vcpkg checkout. Inspect a build directory's CMake cache before using or reconfiguring it.
 
-A large OpenGL Registry archive was manually downloaded successfully to work around a curl/HTTP2 download failure. It is retained in the shared cache:
+### Confirmed validation results
 
-~~~
-C:\Users\ehsra\Documents\GitHub\vcpkg\downloads\KhronosGroup-OpenGL-Registry-e8f7cd0e35ac8d6f5667a021ff83d04b1fec41ef.tar.gz
-~~~
+At the source-code validation checkpoint on 2026-11-14:
 
-Do not remove the original vcpkg checkout, the separate baseline worktree, or the shared downloads cache as routine cleanup. The original checkout contains unrelated local/untracked work (including the previously noted `ports/wdbreader/`); keep it intact.
+- Debug Build: passed.
+- Debug CTest: **24/24 passed**.
+- Release Build: passed.
+- Release CTest: **24/24 passed**.
+- Standalone Release executable: launched and operated correctly.
+- Direct source: manual test passed.
+- Recorded source: manual test passed.
+- Webcam source: manual test passed.
 
-### Start-of-session checks
+The user confirmed that all listed tests were performed successfully. These results apply to the stated checkpoint; rerun validation after subsequent source-code, dependency, toolchain, or deployment changes.
 
-Run these first, before building or changing files:
+### Operational rule
 
-```powershell
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
-
-Write-Host "`n--- Git status ---"
-git status -sb
-
-Write-Host "`n--- Current branch ---"
-git branch --show-current
-
-Write-Host "`n--- Current commit ---"
-git log -1 --format="%H%n%s%n%cI"
-
-Write-Host "`n--- Remotes ---"
-git remote -v
-
-Write-Host "`n--- Build artifacts ---"
-Test-Path ".\InputSource\build-validation-baseline\Debug\InputSourceApp.exe"
-Test-Path ".\InputSource\build-validation-baseline\Release\InputSourceApp.exe"
-Test-Path ".\InputSource\build-package\Debug\InputSourceApp.exe"
-Test-Path ".\InputSource\build-package\Release\InputSourceApp.exe"
-```
-
-Interpret Git status before proceeding. If the working tree is dirty, the branch differs from the expected branch, or local/remote commits have diverged, stop and inspect; do not pull, reset, clean, rebase, merge, switch branches, or discard files without explicit authorization. Do not assume the old clone HEAD remains current.
-
-### Initial validation checklist
-
-The fresh clone was fully validated on 2026-11-10 with the following results:
-
-1. CMake configure using the separate baseline vcpkg worktree: passed.
-2. Debug build: passed.
-3. Release build: passed.
-4. Debug CTest: **13/13 passed**.
-5. Release CTest: **13/13 passed**.
-6. Both Debug and Release standalone executables existed.
-7. Standalone Release application launched correctly, without missing Qt/DLL errors.
-8. Manual GUI/source tests all passed:
-   - Direct source capture and display.
-   - Recorded video source capture and display.
-   - Webcam capture and display.
-   - Adaptor opens and processes the selected source correctly.
-   - Source selection is locked while Adaptor is open.
-   - Source selection becomes available again after Adaptor closes.
-
-Re-run the automated tests at the beginning of a session when validating the current checkout/build artifacts:
-
-```powershell
-ctest --test-dir ".\InputSource\build-validation-baseline" -N
-ctest --test-dir ".\InputSource\build-validation-baseline" -C Debug --output-on-failure
-ctest --test-dir ".\InputSource\build-validation-baseline" -C Release --output-on-failure
-```
-
-If a build is needed, use the existing build tree after inspecting its CMake cache; do not delete it or configure over it blindly:
-
-```powershell
-cmake --build ".\InputSource\build-validation-baseline" --config Debug --parallel 4
-cmake --build ".\InputSource\build-validation-baseline" --config Release --parallel 4
-```
-
-For a practical startup smoke test, run the standalone Release executable:
-
-```powershell
-Start-Process ".\InputSource\build-package\Release\InputSourceApp.exe"
-```
-
-Then manually check the GUI and all three sources (Direct, Recorded, Webcam), followed by Adaptor source-lock/unlock behavior. The 2026-11-10 results are a known-good baseline; they do not replace re-testing after code, dependency, or deployment changes.
+Before configuring, building, testing, or launching the application, read `doc/build.txt` and follow its current commands and paths. At the beginning of a session, inspect the actual repository root, branch, HEAD, working-tree status, remotes, and build cache. Never assume that a dated branch or commit remains current. Preserve all existing build directories and vcpkg checkouts unless a separate, explicitly authorized cleanup is planned.
 
 ### Archived paths and historical backup locations — do not use as current defaults
 
@@ -369,7 +300,7 @@ The following paths belong to earlier working copies or earlier dependency/build
 | Previous separate development worktree | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-Adaptor-Develop` | Earlier Adaptor development worktree; inspect its Git/worktree state before any recovery action. |
 | Earlier stash references | `backup-before-sync-2026-11-01`; `ProcessingProfile RGB test correction` | Historical stash labels; inspect `git stash list` in the relevant old repository before attempting recovery. |
 
-Older environment notes in `doc/build.txt` (including Qt 6 / OpenCV 4.12.0, the old `build-validation` directory, and the earlier vcpkg toolchain) are archival and must not override the current manifest/baseline configuration above. Retain those records for troubleshooting and historical reproducibility.
+The current `doc/build.txt` is updated to the verified hardstone environment and is the authoritative source for build instructions. Historical paths and toolchain references retained elsewhere in this handoff are archival only; do not use them as current defaults.
 
 ## Documentation maintenance rules
 
