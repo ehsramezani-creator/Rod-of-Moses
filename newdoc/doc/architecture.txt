@@ -1,0 +1,299 @@
+# Rod-of-Moses — Architecture and Module Reference
+
+Project purpose, architecture, module boundaries, source-tree responsibilities, and computer-vision taxonomy/specification architecture. Historical statements retain their original context.
+
+## 2. Project purpose and architecture
+
+Rod-of-Moses is a modular C++20 / CMake / Qt 6 application for acquiring video frames from multiple sources and preparing them for computer-vision algorithms. The target game is World of Warcraft: Wrath of the Lich King 3.3.5a.
+
+Active input sources:
+1. **Direct** — live capture of a Windows application/game window.
+2. **Recorded** — frames decoded from a video recording.
+3. **Webcam** — frames captured from a camera device.
+
+TightVNC is obsolete and is not an active input source.
+
+### Non-negotiable module-boundary rules
+
+- Every module has a clear, independent responsibility and a stable input/output contract.
+- A module should be replaceable or internally reimplemented without requiring unrelated modules to change.
+- Capture modules acquire frames; they must not contain algorithm-specific vision processing.
+- FrameCore owns shared frame/source contracts and frame-management infrastructure.
+- Adaptor validates and prepares frames according to a processing profile. It must remain independent of individual vision algorithms.
+- AlgorithmConnector owns the algorithm-facing contract, bounded delivery queues, dispatching, and connector lifecycle. Algorithm-specific conversion/API calls belong inside the relevant concrete connector.
+- GUI code presents state and controls; it must not become the owner of capture or image-processing logic.
+
+### GUI navigation and source-selection lifecycle (agreed 2026-11-03)
+
+- The user selects and confirms exactly one input source (Direct, Recorded, or Webcam) in the main/source-selection window.
+- After the application transitions to the Adaptor window, source-selection controls in the previous/main window must be disabled. The active source must not be changed while the user is in the Adaptor stage.
+- To select a different source, the user must leave/close the Adaptor stage and return to the source-selection window. Source-selection controls are re-enabled only after returning to that stage and the previous source lifecycle has been safely stopped/released as appropriate.
+- Enforce this rule in application state/lifecycle logic as well as in the GUI; merely disabling visible buttons is insufficient. Prevent background callbacks or other paths from changing the active source while Adaptor is active.
+- Treat this as an agreed design requirement for a future implementation task. It has not yet been implemented or tested. Do not change code until the user explicitly starts implementation.
+
+- Do not add computer-vision-library dependencies to FrameCore or Adaptor.
+
+### Important division of responsibilities
+
+- `StandardFrame` is the shared image-frame contract. It carries the standardized image and frame metadata.
+- `SourceDescriptor` is a separate source-identity/availability contract. It is forwarded independently; do not embed it into `StandardFrame`.
+- Adaptor should depend on the shared `FrameCore::SourceDescriptor` contract, not on concrete Direct/Recorded/Webcam source classes.
+- FrameManager currently performs the capture-to-StandardFrame preparation, including BGR8 conversion and its current default output geometry/padding behavior. **Do not change FrameManager as part of the next inspection.** Its current default 1280x720 / fit-with-padding behavior is a known point to evaluate later, not authorization to modify it.
+- Adaptor's profile-driven normalization is responsible for algorithm-specific output dimensions, aspect-ratio policy, pixel format/color space, and temporal delivery.
+- AlgorithmConnector is a separate downstream layer. Adaptor must not depend on an algorithm's implementation or API.
+
+### Intended processing path
+
+```
+Direct / Recorded / Webcam
+           |
+           v
+       FrameCore
+  (FrameSource / FrameManager)
+           |
+           v
+      StandardFrame  --------- SourceDescriptor
+           |                         |
+           v                         v
+       AdaptorProcessor <---- source metadata update
+           |
+           +-- InputFrameAdapter
+           +-- ProfileValidator
+           +-- FrameNormalizer
+           +-- TemporalController
+           |
+           v
+      NormalizedFrame
+           |
+           v
+    AlgorithmDispatcher
+           |
+      BoundedFrameQueue
+           |
+           v
+   IAlgorithmConnector implementation(s)
+           |
+           v
+   Computer-vision algorithm(s)
+```
+
+This is the intended contract-level flow. The exact runtime call sequence and edge-case behavior are the next inspection task; do not treat the diagram as proof that every lifecycle path has already been verified.
+
+## 7. Repository directory and file responsibility map
+
+This map follows the tracked source tree at commit `25f4edc`. Build directories are local generated outputs and are not source modules.
+
+### Repository root
+
+- `.gitignore` — excludes generated/local artifacts from Git.
+- `rmf.txt` — development handoff and restart checkpoint.
+- `Adaptor/` — independent frame-adaptation pipeline.
+- `AlgorithmConnector/` — downstream algorithm connector contracts, queues, dispatcher, and tests.
+- `InputSource/` — application, shared FrameCore, capture-source modules, and Windows deployment.
+- `GUI/CppThreeOptions/` — legacy/reference GUI; not the active application entry point.
+
+### Adaptor/
+
+- `CMakeLists.txt` — Adaptor library and unit-test build definitions.
+- `README.md` — module overview.
+- `include/Adaptor/AdaptorProcessor.h` — public processing-pipeline orchestration interface.
+- `include/Adaptor/AdaptorWindow.h` — Adaptor metadata-window interface.
+- `include/Adaptor/AlgorithmInputSpec.h` — downstream algorithm input requirements.
+- `include/Adaptor/FrameNormalizer.h` — spatial/pixel normalization interface.
+- `include/Adaptor/InputFrameAdapter.h` — standardized input-frame acceptance interface.
+- `include/Adaptor/InputFrameInfo.h` — descriptive metadata for the most recently accepted frame.
+- `include/Adaptor/NormalizedFrame.h` — normalized output-frame contract.
+- `include/Adaptor/ProcessingProfile.h` — requested output and temporal processing configuration.
+- `include/Adaptor/ProfileValidator.h` — profile/input-spec validation interface.
+- `include/Adaptor/TemporalController.h` — temporal frame admission/delivery interface.
+- `src/AdaptorProcessor.cpp` — coordinates Adaptor processing components.
+- `src/AdaptorWindow.cpp` — constructs and updates the Adaptor GUI.
+- `src/AlgorithmInputSpec.cpp` — input-specification behavior.
+- `src/FrameNormalizer.cpp` — resize, aspect-ratio, and pixel/color conversion implementation.
+- `src/InputFrameAdapter.cpp` — frame acceptance and input metadata handling.
+- `src/ProcessingProfile.cpp` — profile behavior and configuration.
+- `src/ProfileValidator.cpp` — compatibility validation implementation.
+- `src/TemporalController.cpp` — temporal admission/delivery implementation.
+- `tests/AdaptorProcessorTests.cpp` — Adaptor orchestration tests.
+- `tests/AlgorithmInputSpecTests.cpp` — algorithm input-specification tests.
+- `tests/FrameNormalizerTests.cpp` — normalization tests.
+- `tests/InputFrameAdapterTests.cpp` — input acceptance tests.
+- `tests/ProcessingProfileTests.cpp` — profile tests.
+- `tests/ProfileValidatorTests.cpp` — validation tests.
+- `tests/TemporalControllerTests.cpp` — temporal-control tests.
+
+### AlgorithmConnector/
+
+- `CMakeLists.txt` — connector interface target and test registration.
+- `README.md` — connector architecture and usage notes.
+- `include/AlgorithmConnector/AlgorithmDescriptor.h` — connector/algorithm description contract.
+- `include/AlgorithmConnector/AlgorithmDispatcher.h` — registration, dispatch, worker, and lifecycle orchestration.
+- `include/AlgorithmConnector/AlgorithmInput.h` — connector input contract.
+- `include/AlgorithmConnector/AlgorithmResult.h` — connector result contract.
+- `include/AlgorithmConnector/AlgorithmStatus.h` — connector status contract.
+- `include/AlgorithmConnector/BoundedFrameQueue.h` — bounded frame queue and queue policy.
+- `include/AlgorithmConnector/IAlgorithmConnector.h` — abstract connector interface.
+- `tests/AlgorithmConnectorContractTests.cpp` — connector contract tests.
+- `tests/AlgorithmDispatcherTests.cpp` — dispatcher tests.
+- `tests/BoundedFrameQueueTests.cpp` — queue tests.
+
+### InputSource/
+
+- `CMakeLists.txt` — main application build; integrates FrameCore, capture modules, Adaptor, and AlgorithmConnector.
+- `DEPLOYMENT.md` — Windows standalone packaging instructions and validation notes.
+- `cmake/DeployWindows.cmake` — copies executable/runtime dependencies and Qt platform plugin into deployment output.
+- `src/main.cpp` — active GUI application entry point and integration of source selection, frame pipeline, Adaptor, and dispatcher.
+- `src/FrameCountingConnector.h` — initial counting/test connector used by the application pipeline.
+- `FrameCore/CMakeLists.txt` — shared frame-core target.
+- `FrameCore/README.md` — FrameCore contract and module notes.
+- `FrameCore/include/FrameManager.h` — frame-manager public interface.
+- `FrameCore/include/FramePipeline.h` — frame pipeline interface.
+- `FrameCore/include/FrameSource.h` — common capture-source interface and source metadata contracts.
+- `FrameCore/include/StandardFrame.h` — standardized image-frame contract.
+- `FrameCore/src/FrameManager.cpp` — frame management and standard-frame preparation.
+- `FrameCore/src/FramePipeline.cpp` — frame-pipeline implementation.
+- `FrameCore/tests/FrameCoreTests.cpp` — FrameCore unit tests.
+- `DirectCapture/CMakeLists.txt` — Direct capture build target.
+- `DirectCapture/include/DirectFrameSource.h` — Direct source public interface.
+- `DirectCapture/src/DirectFrameSource.cpp` — live Windows application/window capture implementation.
+- `DirectCapture/main.cpp` — DirectCapture standalone/test application entry point.
+- `DirectCapture/Portable/README.txt` — notes for the portable sub-area.
+- `RecordedCapture/CMakeLists.txt` — recorded-video capture build target.
+- `RecordedCapture/include/RecordedFrameSource.h` — recorded source public interface.
+- `RecordedCapture/src/RecordedFrameSource.cpp` — video decoding/frame retrieval implementation.
+- `RecordedCapture/app/RecordedPlayerWindow.h/.cpp` — recorded-player GUI.
+- `RecordedCapture/app/main.cpp` — recorded-player application entry point.
+- `RecordedCapture/tests/RecordedFrameSourceTests.cpp` — recorded-source tests.
+- `WebcamCapture/CMakeLists.txt` — webcam capture build target and dependencies.
+- `WebcamCapture/include/WebcamCapture.h` — camera discovery/capture interface.
+- `WebcamCapture/include/WebcamFrameSource.h` — webcam frame-source interface.
+- `WebcamCapture/include/WindowsCameraDeviceProvider.h` — Windows camera-device enumeration interface.
+- `WebcamCapture/src/WebcamCapture.cpp` — camera discovery and capture implementation.
+- `WebcamCapture/src/WebcamFrameSource.cpp` — webcam integration with the shared frame-source contract.
+- `WebcamCapture/src/WindowsCameraDeviceProvider.cpp` — Windows camera-device provider implementation.
+- `WebcamCapture/app/WebcamFrameIntegrationTest.cpp` — webcam/frame integration test application.
+- `WebcamCapture/app/main.cpp` — webcam standalone/test application entry point.
+- `WebcamCapture/tests/WebcamCaptureTests.cpp` — webcam unit tests.
+
+### Legacy GUI
+
+- `GUI/CppThreeOptions/CMakeLists.txt` and `main.cpp` — older three-option GUI retained in the repository for reference. Do not treat it as the current InputSource application or revive its obsolete TightVNC option.
+
+## 21. Computer-vision algorithm taxonomy and specifications — 2026-11-09
+
+### Purpose
+
+Rod-of-Moses is intended to provide a modular, extensible application framework that connects multiple image/video input sources to independently developed computer-vision algorithms through stable, explicit contracts. The application should manage algorithm discovery/registration, input preparation, execution delivery, and output handling without embedding algorithm-specific behavior in the core capture, FrameCore, or Adaptor modules.
+
+### Standard computer-vision categories
+
+Use the following functional taxonomy as the initial catalog. Categories classify an algorithm's purpose; they do not prescribe its input or output contract.
+
+| ID | Category | Primary purpose |
+|---|---|---|
+| CV01 | Image Classification | Assign one or more class labels to an image or region. |
+| CV02 | Object Detection | Locate and classify objects, commonly with bounding boxes and confidence scores. |
+| CV03 | Object Tracking | Maintain object identities and trajectories across sequential frames. |
+| CV04 | Image Segmentation | Produce pixel-level semantic, instance, or panoptic regions/masks. |
+| CV05 | Face Analysis | Detect, compare, or analyze faces, subject to applicable privacy and use constraints. |
+| CV06 | Pose Estimation | Estimate body, hand, or object keypoints and poses. |
+| CV07 | OCR / Text Recognition | Detect text regions and extract textual content. |
+| CV08 | Optical Flow / Motion Estimation | Estimate pixel or region displacement between frames. |
+| CV09 | Depth Estimation | Estimate per-pixel or per-region depth/distance. |
+| CV10 | Image Enhancement | Improve visual quality, contrast, illumination, or sharpness. |
+| CV11 | Image Restoration | Reduce noise/blur or reconstruct degraded/missing image information. |
+| CV12 | Anomaly Detection | Identify unusual objects, regions, events, or deviations from a learned baseline. |
+| CV13 | 3D Reconstruction | Recover 3D structure, geometry, or representations from images/video. |
+| CV14 | Image Registration | Align images or frames into a common coordinate system. |
+| CV15 | Visual SLAM | Estimate camera motion while building or updating a visual map. |
+
+The taxonomy is extensible. An algorithm may support multiple categories or tasks; do not force a multi-purpose algorithm into a single exclusive category. Add new category identifiers without changing the shared execution contracts.
+
+### Required algorithm specification
+
+Every registered algorithm should expose three logically separate specification groups.
+
+#### A. Category Specification
+
+- Category ID(s) and category name(s).
+- Short description and supported task(s).
+- Optional tags/use-case labels.
+
+#### B. Input Specification
+
+Describe the actual input accepted by the specific algorithm, including applicable fields:
+
+- Input modality/type (single image, frame stream, sequence/clip, multiple images, or structured data).
+- Width/height constraints and accepted resolution range.
+- Aspect-ratio constraints and resize/crop/padding expectations.
+- Frame-rate requirements, temporal window, ordering, and latency assumptions.
+- Pixel format, channel count/order, color space, and numeric data type/range.
+- Required metadata (timestamps, sequence/frame number, source identity, camera parameters, etc.).
+- Batch size, number of inputs, and optional/required input fields.
+- Preprocessing or normalization requirements and any model-specific constraints.
+
+#### C. Output Specification
+
+Describe the output actually produced by the algorithm, including applicable fields:
+
+- Output modality/type (labels, scores, boxes, masks, keypoints, text, flow, depth map, 3D data, tracks, or other structured results).
+- Data schema/format, coordinate system, units, dimensions, and numeric type.
+- Class/label definitions and confidence-score semantics where applicable.
+- Frame association, timestamps, track/object identifiers, and temporal semantics.
+- Optional visualization image/overlay and structured metadata.
+- Error, empty-result, and partial-result semantics.
+
+Fields are conditional: an algorithm must declare only the output elements it produces, while its contract must clearly identify required and optional elements.
+
+### Architectural rules
+
+1. **Category is descriptive, not prescriptive.** Category membership must not determine or imply an algorithm's input or output specification.
+2. Algorithms in the same category may have different input requirements and different output schemas.
+3. Input Specification and Output Specification belong to each algorithm/version (or its declared execution profile), not to the category definition.
+4. Adaptor remains algorithm-independent. It prepares frames using the selected ProcessingProfile and declared AlgorithmInputSpec; it must not contain model-specific preprocessing or API calls.
+5. AlgorithmConnector owns the downstream algorithm-facing contract, delivery, lifecycle, and algorithm-specific conversion/API calls inside the relevant concrete connector.
+6. FrameCore and capture-source modules remain independent of vision algorithms.
+7. Registry metadata must be versionable and validated. Unsupported or contradictory requirements must be rejected or reported explicitly rather than silently coerced.
+8. A category may be associated with multiple algorithms, and an algorithm may advertise multiple categories.
+
+### Conceptual management and execution flow
+
+```
+External Algorithm Repositories (for example, GitHub)
+                    |
+                    v
+             Algorithm Registry
+                    |
+                    v
+          Algorithm Specification
+       (Category + Input + Output)
+                    |
+                    v
+       Algorithm Connector / Dispatcher
+                    |
+          Adaptor prepares frames
+                    |
+                    v
+             Algorithm Execution
+                    |
+                    v
+             Output Processing
+```
+
+This is a conceptual responsibility flow, not a claim that a complete repository-discovery or registry subsystem already exists. In the established runtime pipeline, capture sources feed FrameCore; Adaptor produces NormalizedFrame according to ProcessingProfile and AlgorithmInputSpec; AlgorithmDispatcher delivers frames through the connector contract; connector-specific code adapts to the selected algorithm. Algorithm result handling should remain behind an explicit output contract.
+
+### Recommended implementation sequence
+
+1. Inspect the current AlgorithmConnector, AlgorithmDispatcher, Adaptor, AlgorithmInputSpec, NormalizedFrame, and connector contracts before designing new types.
+2. Define stable category identifiers and category metadata; keep the catalog extensible.
+3. Define a versioned AlgorithmDescriptor/AlgorithmSpecification model that references one or more categories and contains independent input/output specifications.
+4. Define validation for descriptor completeness and compatibility between ProcessingProfile and AlgorithmInputSpec.
+5. Design an Algorithm Registry for registering, querying, versioning, and selecting algorithm descriptors. Keep repository acquisition/install concerns separate from runtime execution.
+6. Define the algorithm result/output contract and its lifecycle/error semantics.
+7. Integrate registry selection with the existing connector/dispatcher boundary without making Adaptor depend on algorithm implementations.
+8. Validate the design with at least three representative algorithms from different categories, including different input requirements and output schemas. Review license, dependencies, build requirements, and Windows compatibility before selecting any real candidate.
+9. Add focused contract/validation tests, then run the relevant Debug and Release build/test suites.
+
+### Current status and authorization boundary
+
+This section records the proposed taxonomy and architecture direction only. It does not mean an Algorithm Registry, descriptor model, or output-processing subsystem has been implemented. No real computer-vision algorithm has yet been selected or integrated. Continue to require an explicit user decision before implementation or integration, and preserve the existing branch/build/test workflow.

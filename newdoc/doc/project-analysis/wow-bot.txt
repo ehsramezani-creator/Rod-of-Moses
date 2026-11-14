@@ -1,0 +1,224 @@
+# Project Analysis: doaneruby970-hub/wow-bot
+
+## Metadata and project identity
+- Project name: wow-bot
+- Repository: https://github.com/doaneruby970-hub/wow-bot
+- Reviewed branch: master
+- Reviewed commit SHA: `3ef5bf2dd73eaed300708ffb7473e2dfa46b484d` (tip of `master`, verified on 2026-11-10).
+- Review date: 2026-11-10
+- Review method: Static inspection of repository documentation and source files on GitHub.
+- Scope: README, main automation/FSM scripts, YOLO scripts, image-processing scripts, Addon, SavedVariables readers, and .gitignore.
+- Review type: Initial static review only; no practical execution or independent model test.
+- Review status: Initial static review.
+- Candidate status: Research candidate; not selected or integrated.
+
+## Comparable summary
+- Purpose: World of Warcraft automation bot with navigation, targeting, combat, looting, recovery, and scripted task execution.
+- Main game skills: Navigation, target selection, combat, target alignment, looting, recovery, UI interaction, inventory checks, death recovery, and flight-point awareness.
+- Visual methods: YOLOv8 object detection, experimental YOLO-World, template matching, custom pixel-color decoding, and temporal median/majority filtering.
+- Non-visual sources: WoW Addon API data, SavedVariables, waypoint files, and task/sequence files.
+- Main inputs: Full-screen or region screenshots, model weights, Addon data, and structured task files.
+- Main outputs: Object classes/bounding boxes, player/target state values, world coordinates and heading, FSM actions, and mouse/keyboard commands.
+- License: No LICENSE file was found in the reviewed branch; reuse permission is unknown.
+- Windows compatibility: README claims Windows 10/11 support; not independently tested.
+- Models/datasets: Required trained weights and datasets were not available in the reviewed repository scope.
+- Evidence: Static code/documentation inspection only; no runtime evidence or quantitative model metrics.
+- Initial fit for Rod-of-Moses: Low for direct integration; useful as a research reference.
+
+## 1. Identity, scope, and project overview
+The repository is not merely an object-detection example. It is a game-automation system combining image-based perception, Addon-derived state information, predefined routes/sequences, an FSM, and mouse/keyboard control. A substantial portion of behavior is script- and rule-driven. README claims must not be treated as independently verified behavior.
+
+## 2. Group One — Game-control skills
+
+| Standard skill | Code/file evidence | Execution and decision method | Implementation status | Autonomy level | Limitations/testing needed |
+|---|---|---|---|---|---|
+| Navigation / Path Following | Master.py and waypoint/task files | Executes predefined routes and sequences | Confirmed in code | Semi-automatic/script-driven | Robustness to obstacles and route changes not tested |
+| Target Acquisition / Selection | YOLO scripts and Master.py | Detects enemy health bars/targets and selects by script logic | Confirmed in code | Hybrid | Model weights and selection accuracy unavailable |
+| Target Tracking | No stable multi-frame object identity confirmed | Repeated detections may be used, but persistent tracking was not established | Not observed | — | Requires explicit tracking evidence |
+| Combat | Master.py and botAIclaude11.py | FSM/rule-based actions using target and player state | Confirmed in code | Rule-based automatic | In-game execution and recovery not tested |
+| Target Alignment | YOLO bounding-box center and coordinate/heading data | Geometric alignment and character heading | Confirmed in code | Hybrid | Coordinate calibration and accuracy not tested |
+| Looting | shitidianji.py and corpse YOLO path | Detects corpse and runs loot actions | Confirmed in code | Rule-based automatic | Detection model and practical success not tested |
+| Health/Mana/Resource Recovery | xueliangshuzhi.py and Master.py | Reads HP/MP and triggers configured recovery behavior | Confirmed in code | Rule-based automatic | Potion/skill behavior not tested |
+| Quest / Scripted Tasks | Master.py and task/sequence files | Executes predefined task sequences | Present in design/script; testing required | Semi-automatic/script-driven | General quest understanding not demonstrated |
+| UI/Object Interaction | wow11ocr.py and Master.py | Template matching locates UI elements; scripts issue interactions | Confirmed in code | Hybrid | UI scaling/layout sensitivity |
+| Inventory Management | read_bag.py and MyBag SavedVariables | Reads bag capacity/item data | Limited/incomplete | Semi-automatic/script-driven | Potential parser/consumer return-contract mismatch |
+| Town Return / Resupply | Master.py | Rules trigger town sequence based on HP/inventory conditions | Limited/incomplete | Rule-based automatic | Inventory parser issue may prevent bag-full condition |
+| Death Recovery | Master.py death sequence | Detects zero HP for a configured period and runs a predefined sequence | Confirmed in code | Rule-based automatic | Practical death/recovery test not performed |
+| Flight Point Awareness | FPTracker.py and EnhancedFlightMap SavedVariables | Reads unlocked flight points from saved data | Confirmed in code | Semi-automatic/script-driven | Addon and file-format dependency |
+
+### Game-skills summary
+The project covers a broad set of automation skills, but many behaviors rely on predefined paths and sequences. Code evidence for a feature does not prove reliability or successful operation in the live game.
+
+## 3. Group Two — Computer-vision algorithms and extracted information
+
+### 3.1 Visual algorithms and methods
+
+| Algorithm/method | Category/type | Usage status | Input | Extracted information | Structured output | File/module | Model/dataset |
+|---|---|---|---|---|---|---|---|
+| YOLOv8 Object Detection | Deep-learning object detection | Primary | Full screenshot/frame | Enemy health bars, classes, bounding boxes | Class ID/label, confidence, bounding box | aiyolo.py, botAIclaude11.py; trainyolo8.py | Weights/dataset not available in reviewed repository scope |
+| YOLOv8 Corpse Model | Deep-learning object detection | Primary for looting | Game screenshot | Corpse presence and location | Class and bounding box/center | shitidianji.py and loot path | Separate model; weights/accuracy unavailable |
+| YOLO-World | Text-prompt/open-vocabulary detection | Experimental | Image and text class prompts | Objects matching text prompts | Class and bounding box | wowyolo.py | Main-path use not confirmed |
+| Template Matching | Image-template matching | Primary for UI interaction | Reference image and screen screenshot | UI element/button locations | Match rectangle and center | wow11ocr.py and Master.py | Threshold and sensitivity to UI scale/appearance require testing |
+| Pixel-color anchor detection and decoding | Custom pixel-color processing | Primary for state reading | Screenshot region | HP/MP, percentages, target/combat state, distance, coordinates, heading, Map ID | Decoded numeric values and Boolean states | xueliangshuzhi.py, zuobiaoxianshi.py; MyMonitor.lua | Depends on Addon, fixed locations, DPI, and resolution |
+| Temporal median / majority filtering | Temporal filtering of decoded values | Primary/supporting | Three consecutive decoded samples | Stabilized numeric and Boolean values | Median and majority vote | botAIclaude11.py | Postprocessing, not an independent CV model |
+
+### 3.1 Non-visual information sources
+
+| Source | Information provided | Access method | File/module | Dependency/limitation |
+|---|---|---|---|---|
+| WoW Addon API via MyMonitor | HP/MP, percentages, combat/target state, distance, coordinates/heading/Map ID | Addon encodes game API data into colored blocks; application decodes pixels from screenshots | MyMonitor.lua and decoder scripts | Semantic source is the game API; pixels are only the transport channel |
+| MyBag Addon SavedVariables | Free/total bag slots and item information | Reads and parses saved Lua file | read_bag.py | Function output contract may be inconsistent |
+| EnhancedFlightMap SavedVariables | Unlocked flight points | Reads saved file | FPTracker.py | Addon and file-format dependency |
+| Waypoint and task/sequence files | Routes and predefined task sequences | Reads JSON/TXT files | Master.py and route/task files | Predefined and script-dependent |
+
+### 3.2 Details of pixel-color encoded information
+The custom MyMonitor.lua Addon uses in-game APIs and renders information as ten colored blocks. Python code reads and decodes those colors.
+
+The state-reading path can provide:
+- Player numeric HP and MP
+- Player HP/MP percentages
+- Target HP percentage and level
+- Combat state
+- Whether the target is attackable, dead, or present
+- Target distance
+
+A coordinate-related Addon path uses four colored blocks to encode:
+- World X coordinate
+- World Y coordinate
+- Character heading/angle
+- Map ID
+
+This must not be mislabeled as YOLO, OCR, or object detection. The Addon obtains structured game data through the game API and encodes it into colors; the screenshot is only the transport channel.
+
+### 3.3 Supporting processing that should not be counted as independent CV algorithms
+- PyAutoGUI Screenshot and PIL ImageGrab: image/region acquisition, not detection.
+- OpenCV RGB-to-BGR: channel-order conversion.
+- Drawing rectangles, circles, and guide lines with OpenCV: visualization/debugging.
+- Bounding-box center calculation: geometric postprocessing of detection output.
+- Median and majority vote: temporal stabilization, not a separate image-recognition model.
+
+### 3.4 Relevant capabilities not observed
+- No genuine free-text OCR was observed; despite its filename, wow11ocr.py uses template matching.
+- No persistent multi-frame object tracking identity was confirmed.
+- Image segmentation, pose estimation, optical flow, and depth estimation were not observed.
+- YOLO-World appears in an experimental script; use in the main FSM path was not confirmed.
+
+## 4. Relationship matrix: game skills versus algorithms and information sources
+
+✓ indicates a directly observed relationship; △ indicates a limited/indirect relationship or one requiring testing; — indicates no evidence in the reviewed scope.
+
+| Game skill | YOLO detection | Template matching | Pixel-color encoding | SavedVariables / structured files |
+|---|---:|---:|---:|---:|
+| Navigation | — | — | ✓ coordinates, heading, Map ID | △ waypoint files |
+| Target selection | ✓ enemy health bar | — | △ target/enemy state | — |
+| Combat | ✓ target location | — | ✓ HP, distance, combat state | — |
+| Target alignment | ✓ bounding-box center | — | ✓ character heading | — |
+| Looting | ✓ corpse detection | — | △ target/game state | — |
+| Health/Mana recovery | — | — | ✓ HP/MP and state | — |
+| Quest/scripted tasks | — | ✓ UI element matching | △ level/location/state | ✓ sequence/task files |
+| UI interaction | — | ✓ button/element location | — | △ sequence parameters |
+| Inventory management | — | — | — | ✓ MyBag.lua |
+| Flight-point awareness | — | — | — | ✓ Addon SavedVariables |
+| Death recovery | — | — | ✓ player HP/state | △ death sequence |
+
+Not all information required by game skills comes from Computer Vision. Some comes from Addons and structured files and must remain separately classified in the information model.
+
+## 5. Input/output contracts and technical structure
+
+### Inputs
+- Full-screen screenshots via PyAutoGUI for YOLO and template matching.
+- Screen-region screenshots via PyAutoGUI or PIL ImageGrab for color-block decoding.
+- SavedVariables files from WoW Addons.
+- JSON waypoint files and TXT operation sequences.
+- YOLO model data and training images.
+
+### Outputs
+- Detection classes and bounding boxes.
+- Target/corpse center coordinates in screen-pixel space.
+- Player/target states and numeric values.
+- In-game world coordinates, heading, and Map ID.
+- Mouse/keyboard commands and FSM steps.
+- Item and unlocked-flight-point state.
+
+### Main dependencies
+Python; Ultralytics/YOLO; OpenCV; NumPy; PyAutoGUI; Pillow; PyDirectInput; keyboard; pywin32; and WoW Addons such as MyMonitor and its RangeDisplay dependency.
+
+The README states Windows 10/11 support. This is a project claim, not an independently verified build/test result.
+
+## 6. Evidence quality, limitations, and risks
+
+1. **Model weights and datasets:** *.pt files, datasets, and runs are excluded by .gitignore; the README also requires two trained models. Reproducible model execution cannot be guaranteed from the reviewed Git contents alone.
+2. **License:** No LICENSE file was found in the reviewed branch. Do not assume code reuse is permitted until licensing is clarified.
+3. **Input/output contract:** Scripts capture screenshots directly and rely on globals/internal structures. No independent, general-purpose frame-input and DetectionResult-output contract was identified.
+4. **Game UI dependency:** Color decoding depends on the Addon, screen coordinates, DPI, resolution, and fixed color-block placement.
+5. **Game version/appearance:** YOLO requires suitable training images; the README notes appearance differences across game versions.
+6. **No quantitative evaluation:** No Precision, Recall, mAP, error-rate report, or independent model test was found in the reviewed files.
+7. **Potential inventory defect:** parse_wow_data in AAwow111/scripts/read_bag.py appears to print data without returning a structured value, while Master.py consumes its result as a dict. Consequently, bag_free may remain at its default value of 99 and the bag-full return-to-town condition may not work.
+8. **Testing status:** This is static code/documentation review only. WoW execution, model testing, and FSM behavior were not tested.
+9. **Game terms of use:** The README warns that automation on official servers may violate Blizzard's terms and lead to account suspension.
+
+## 7. Fit and reuse potential in Rod-of-Moses
+
+### Components worth studying independently
+- YOLO object detection as an example of CV02.
+- Bounding-box/class output as a reference for a generic DetectionResult contract.
+- Separate enemy and corpse detection models as distinct tasks/models.
+- Template matching as a method separate from YOLO.
+- Explicit separation of visual data and structured Addon data.
+
+### Components that should not be placed inside Adaptor
+- PyAutoGUI screenshot capture and game-window management.
+- Target selection, combat, navigation, and keyboard/mouse control.
+- FSM and scheduling logic.
+- Game-specific routes and Addon dependencies.
+
+Adaptor should prepare frames according to ProcessingProfile and AlgorithmInputSpec only. Algorithm-specific conversion from a Rod-of-Moses frame to model input belongs in AlgorithmConnector. A possible initial output contract could contain:
+- Frame identifier/timestamp
+- Class ID and class label
+- Confidence
+- Bounding box in image coordinates
+- Error state or empty-result state
+
+This is a proposed contract only; it has not been implemented in Rod-of-Moses.
+
+## 8. Evaluation result and candidate status
+- Game-skill coverage: Broad; includes navigation, target selection, combat, looting, recovery, and scripted tasks.
+- Visual methods observed: YOLOv8, experimental YOLO-World, template matching, and custom pixel-color decoding.
+- Important non-visual sources: WoW Addon API, SavedVariables, and structured task data.
+- Direct integration fit: Low; strong game/screen coupling and no independent algorithm contract.
+- Research value: Good, particularly for enemy/corpse detection requirements and object-detection output design.
+- Selection status: Not selected or approved.
+- Rod-of-Moses integration: Not performed.
+- Next action: Re-check exact source commit; inspect YOLO contracts, weight/dataset availability, and license; compare with Bourn23/wow_bot.
+
+## 9. Evidence and reviewed sources
+
+- README.md — https://github.com/doaneruby970-hub/wow-bot/blob/master/README.md
+- AAwow111/Master.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/Master.py
+- AAwow111/scripts/botAIclaude11.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/scripts/botAIclaude11.py
+- AAwow111/scripts/xueliangshuzhi.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/scripts/xueliangshuzhi.py
+- AAwow111/scripts/zuobiaoxianshi.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/scripts/zuobiaoxianshi.py
+- AAwow111/scripts/wow11ocr.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/scripts/wow11ocr.py
+- AAwow111/scripts/read_bag.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/scripts/read_bag.py
+- AAwow111/scripts/FPTracker.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/AAwow111/scripts/FPTracker.py
+- shitidianji.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/shitidianji.py
+- trainyolo8.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/trainyolo8.py
+- wowyolo.py — https://github.com/doaneruby970-hub/wow-bot/blob/master/wowyolo.py
+- .gitignore — https://github.com/doaneruby970-hub/wow-bot/blob/master/.gitignore
+
+## 10. At-a-glance result
+
+| Comparison criterion | Result |
+|---|---|
+| Game-skill coverage | Broad: navigation, target selection, combat, looting, recovery, and scripted tasks |
+| CV algorithm diversity/value | YOLOv8, template matching, pixel-color decoding; experimental YOLO-World |
+| Input/output contract quality | Low; screenshot-dependent and internally coupled |
+| Model/dataset availability | Insufficient; weights and dataset were not available in reviewed repository scope |
+| Tests/execution evidence | Static review only; no practical execution or quantitative metrics |
+| License/reuse feasibility | Unknown; no license found |
+| Windows compatibility | Windows 10/11 claimed in README; not independently tested |
+| Fit for Rod-of-Moses | Useful research reference; direct integration currently low |
+| Candidate status | Research candidate; not selected or integrated |
+
+---
+End of wow-bot analysis

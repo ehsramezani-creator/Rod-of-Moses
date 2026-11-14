@@ -1,0 +1,215 @@
+# Rod of Moses — Fixed and Dynamic Screen-Region Classification
+
+**Document ID:** VIS-REG-01  
+**English Title:** Screen-Region Classification — Fixed and Dynamic Visual Information  
+**Architecture Layer:** Visual Information Layout Layer  
+**Example Scope:** World of Warcraft (WoW) and other image/video-based games  
+**Status:** Conceptual and planning document; not an implemented capability  
+**Date:** 2026-11-11
+
+---
+
+## 1. Purpose
+
+This document defines an independent architectural layer that classifies where the visual information required from a game image is located:
+
+1. **Fixed Screen Regions:** Information displayed at a relatively stable position or within a known area of the image frame.
+2. **Dynamic Screen Regions:** Information or objects whose displayed positions change due to camera movement, movement of game elements, events, or changes in the user interface.
+
+This layer concerns only the **location and spatial behavior of information within the image frame**. It does not define the meaning of that information or the actions the game-playing agent should perform.
+
+## 2. Architectural Position
+
+The following three layers must be distinguished:
+
+| Layer | Main question | Examples |
+|---|---|---|
+| Game Skills | What should the agent do? | Navigation, Combat, Target Selection |
+| Computer Vision Algorithms | How should visual information be extracted or processed? | OCR, Object Detection, Tracking, Segmentation |
+| Screen-Region Classification | Where is information located in the image frame, and how does its position change? | Fixed Region, Dynamic Region |
+
+Conceptual flow:
+
+```
+Game Capture
+     |
+     v
+Screen-Region Classification
+     |
+     +---- Fixed Screen Regions
+     |
+     +---- Dynamic Screen Regions
+     |
+     v
+Computer Vision Algorithms
+     |
+     v
+World State Model
+     |
+     v
+Game Skills
+```
+
+This diagram describes a conceptual relationship; it does not impose a strictly linear or one-way execution pipeline. Computer Vision algorithms may identify regions, extract their contents, or track changes. The World State Model integrates the resulting information, and Game Skills operate on the semantic representation of the game state.
+
+## 3. Group One: Fixed Screen Regions
+
+### Definition
+
+An image region whose information, under the current user-interface layout, is associated with a relatively stable position or area in screen coordinates—even when the camera or the in-game character moves.
+
+### Common WoW Examples
+
+- **Character Frame:** Character name, Health, Mana/Energy, and level
+- **Target Frame:** Selected target's name and status bars
+- **Mini-map:** The minimap and its indicators
+- **Quest Tracker:** Quest list and progress
+- **Action Bars:** Ability icons and cooldown status
+- **Party/Raid Frames:** Group members' status
+- **Chat Window:** Messages and conversations
+- Other HUD bars, panels, and indicators
+
+### Characteristics
+
+- Their displayed positions are generally stable relative to the image frame.
+- Extraction may begin by defining an expected Region of Interest (ROI).
+- Changes in resolution, aspect ratio, UI scale, or customized layout may change their coordinates.
+- A fixed position does not mean fixed content. For example, Health changes while its display region remains in the same place.
+
+### Proposed Subtypes
+
+- **Always-present Fixed:** A region that is normally displayed continuously.
+- **Conditional Fixed:** A region that appears only under specific conditions but remains at a relatively stable position while visible, such as certain windows, panels, or notifications.
+
+## 4. Group Two: Dynamic Screen Regions
+
+### Definition
+
+Information or visual elements whose coordinates are not fixed within the image frame and that move as the scene changes, the camera moves, game elements move, or game events occur.
+
+### Common WoW Examples
+
+- The player character in the 3D environment
+- Enemies and creatures
+- NPCs and other players
+- Trees, rocks, buildings, and environmental elements
+- Doors, chests, resources, and interactable objects
+- Items placed on the ground
+- Floating indicators above characters
+- Floating Combat Text, including Damage and Healing
+- Animated spell effects, explosions, and other environmental events
+
+### Characteristics
+
+- Their positions in screen coordinates may change from one frame to the next.
+- Camera movement can cause objects stationary in the game world to appear to move in the image.
+- An element may leave the field of view, become occluded, or reappear.
+- Multi-frame analysis and, where needed, Tracking can help preserve an element's identity and trajectory.
+- Screen coordinates alone are not equivalent to in-game world coordinates.
+
+### Proposed Subtypes
+
+- **World-anchored Dynamic:** Elements belonging to the game world whose projected image positions depend on the camera and game state, such as enemies, trees, and buildings.
+- **Screen-moving Overlay:** Floating visual elements rendered over the image whose positions change, such as Floating Combat Text and some moving indicators.
+
+## 5. Important Classification Rules
+
+1. The criterion for Fixed versus Dynamic is **the stability of position in image-frame coordinates**, not whether the object is physically stationary or moving in the game world.
+2. A tree may be stationary in the game world but belongs to Dynamic Screen Regions because camera movement changes its image position.
+3. A Health bar may display a changing value but belongs to Fixed Screen Regions if its display position remains stable.
+4. A UI window may appear only in response to an event. If its position is stable while visible, it is a Conditional Fixed region.
+5. A floating element may move across the image even when attached to a character in the game world; it is Dynamic in terms of its displayed position.
+6. Classification must be performed for a specified UI layout and configuration. A layout, resolution, or UI-scale change may require recalibration.
+7. If an element's spatial behavior is not yet known, mark it as **Needs Investigation** rather than assigning Fixed or Dynamic based on assumption.
+
+## 6. Proposed Attributes for Each Region or Element
+
+For each type of visual information, record:
+
+- Element ID and name
+- Description of the information or content to be extracted
+- Primary group: Fixed or Dynamic
+- Subtype, where applicable
+- Expected location or bounds within the image frame
+- Coordinate representation: pixel-based or normalized relative to image width and height
+- Dependencies on resolution, aspect ratio, and UI settings
+- Conditions under which the element appears or disappears
+- Spatial behavior across consecutive frames
+- Potential requirements for ROI, OCR, Detection, Tracking, or other methods
+- Confidence level and validation status
+- Example images or evidence supporting the classification
+
+These attributes form a proposed documentation template. They do not mandate the use of any particular algorithm.
+
+## 7. Example WoW Classification Table
+
+| Element | Group | Subtype | Description |
+|---|---|---|---|
+| Character Frame | Fixed | Always-present Fixed | Stable HUD location; values may change |
+| Mini-map | Fixed | Always-present Fixed | Map region in the current layout |
+| Quest Tracker | Fixed | Conditional/Always-present | Stable panel location; content may change |
+| Inventory Window | Fixed | Conditional Fixed | Appears when opened |
+| Player in the game world | Dynamic | World-anchored | Image position changes with camera movement |
+| Enemy | Dynamic | World-anchored | Variable position within the frame |
+| Tree or building | Dynamic | World-anchored | May be stationary in the game world |
+| Floating Damage Text | Dynamic | Screen-moving Overlay | Moving floating text |
+| Floating indicator above an NPC | Dynamic | Screen-moving Overlay | Position depends on the NPC and camera |
+
+This table is an initial example. The exact locations of WoW HUD elements may vary according to the player's settings and UI customization.
+
+## 8. Relationship to Computer Vision Algorithms
+
+This layer does not prescribe which algorithm must be used to detect a particular element. It identifies the spatial nature of the problem so that an appropriate processing method can be selected.
+
+Possible relationships include:
+
+- **Fixed Screen Region:** ROI definition, OCR, icon recognition, or region-based analysis.
+- **Dynamic Screen Region:** Object Detection, Object Tracking, Segmentation, and multi-frame analysis.
+- **Both groups:** Image Classification or other methods, depending on the information type and actual requirements.
+
+Algorithm selection must be based on examination of candidate projects, their actual inputs and outputs, and technical evidence. The selected methods should be documented in the algorithm catalog.
+
+## 9. Relationship to Game Skills
+
+Game Skills should not depend on raw screen coordinates or implementation details of individual algorithms. For example:
+
+- **Target Selection** requires semantic information about a target and its position.
+- **Navigation** requires the player's position, obstacles, and paths.
+- **Combat** requires the status of the player and target, available abilities, and combat events.
+- **Quest Handling** requires quest text and the status of quest objectives.
+
+Such information may come from fixed regions, dynamic regions, or non-visual sources. The World State Model should integrate it into a coherent representation.
+
+## 10. Scope Limitations and Information Sources
+
+- This classification concerns where information is displayed in an image; it is not a complete inventory of all game information.
+- Data obtained from APIs, game memory, structured logs, or other non-visual sources must be identified separately and must not be classified as image regions.
+- Being Fixed or Dynamic does not, by itself, guarantee extraction quality, semantic meaning, or usefulness.
+- Classification must be validated using actual frames under the target configuration.
+
+## 11. Incremental Development Procedure
+
+1. Collect several sample images from the game using the target UI layout.
+2. List HUD regions and elements within the game scene.
+3. Assign each item to Fixed or Dynamic according to the stability of its image-frame coordinates.
+4. Record its subtype, visibility conditions, and configuration dependencies.
+5. For Dynamic elements, inspect positional changes across multiple frames.
+6. Document the required CV methods and relationships to Game Skills in the relevant matrices.
+7. Keep uncertain items marked as **Needs Investigation** until sufficient evidence is available.
+
+## 12. Current Project Status Boundary
+
+This document defines a new conceptual layer in the target architecture of Rod of Moses. At present:
+
+- The Rod of Moses application provides infrastructure for receiving images from multiple sources.
+- This document does not mean that Fixed/Dynamic Region Detection has been implemented.
+- No algorithm for WoW region detection or content extraction has been selected or integrated as a result of this document.
+- Implementing this layer requires separate design and decisions in a later phase.
+
+---
+
+## Guiding Architectural Principle
+
+**Game Skills define what should be done; Computer Vision Algorithms define how visual information is extracted; and Screen-Region Classification defines where information is located in the image and how its displayed position changes.**
+
+These three layers are independent but related, and should be documented separately in the project architecture.

@@ -1,0 +1,121 @@
+Model-Independent AI Development Policy and Decisions
+Project: Rod-of-Moses
+Location: Repository root
+Target branch: master
+File: opencode.txt
+
+1. Purpose
+
+Establish a stable software development process that is independent of the identity, version, and provider of the language model. Switching AI models must not cause unintended changes to the project's architecture, module contracts, or engineering standards.
+
+2. Development Tooling Architecture
+
+- OpenCode: The primary environment for programming tasks, repository inspection, code editing, and command execution.
+- Free cloud models: The preferred option for complex tasks, multi-file changes, code analysis, and debugging, subject to provider quotas and security policies.
+- Ollama and Qwen3:4B: A complementary local option for lightweight tasks, limited reviews, and situations where internet or cloud services are unavailable.
+- ChatGPT Free: An independent assistant for planning, architecture analysis, defining acceptance criteria, and reviewing results. API access or shared subscription access from OpenCode must not be assumed.
+- GitHub: The source of truth for code history, branches, change reviews, and CI execution.
+- Windows environment: The reference environment for local builds and validation using MSVC, CMake, Qt 6, and OpenCV.
+
+3. Model-Independent Development Principle
+
+AI models are tools for carrying out work; they are not the final authority on project architecture. Changing a model or provider must not, by itself, change the system structure, module responsibilities, input/output contracts, engineering standards, or acceptance criteria.
+
+All models must follow the same version-controlled project documentation and rules.
+
+4. Project Engineering Source of Truth
+
+Maintain a version-controlled engineering reference in Git. At a minimum, it must define:
+
+- High-level architecture and system data flow.
+- Responsibilities and boundaries of each module.
+- Input/output contracts and permitted dependencies.
+- Coding standards and resource-management rules.
+- Testing, regression, and compatibility policies.
+- Rules for changing contracts and architecture.
+- Task acceptance criteria.
+
+The root-level AGENTS.md file must provide the instructions required by OpenCode and its agents. Architecture documentation and module contracts must be maintained under docs/ and version-controlled alongside the code.
+
+5. Change Authorization Levels
+
+Level 1 — Internal module changes:
+Allowed when the module's responsibilities and existing contracts remain intact and the relevant tests pass.
+
+Level 2 — Changes to inter-module contracts:
+Require a proposed design, an impact analysis covering dependent modules and consumers, and approval before implementation.
+
+Level 3 — High-level architecture changes or changes to module ownership and boundaries:
+Allowed only with the explicit approval of the project owner.
+
+No model or agent may independently redefine the approved architecture.
+
+6. Model-Independent Testing and Validation
+
+Tests and acceptance criteria that are independent of the language model are the authority for determining correctness.
+
+- Existing tests must not be deleted, weakened, or bypassed merely to obtain a passing build.
+- Relevant builds and tests must be checked in both Debug and Release configurations.
+- Regression testing and validation of module-contract compatibility are mandatory.
+- A successful build alone does not prove behavioral or architectural correctness.
+- Every change must clearly report test results, errors, and validation limitations.
+
+7. Developer and Reviewer Roles
+
+Developer Agent:
+- Implements the assigned task.
+- Makes code changes only within the authorized scope.
+- Runs the required tests and commands.
+- Reports changed files, decisions, and results.
+
+Reviewer Agent:
+- Uses an independent, preferably different, model when practical.
+- Reviews architecture, contracts, code quality, and regression risks.
+- Has read-only access wherever practical.
+- Does not approve the Developer's results without an independent review.
+
+A second model's review supplements automated tests; it does not replace them.
+
+8. Git and Change Management
+
+- Work on each task in a separate branch.
+- Before starting, identify the branch state and a known-good baseline.
+- Record changes in small, meaningful commits.
+- Review the diff and test results before merging.
+- Do not merge changes that have not been validated.
+- Preserve the ability to roll back to a known-good version.
+- Pushing, final merging, and sensitive architectural changes require the explicit approval of the project owner.
+- Documentation files must be version-controlled and reviewed just like source code.
+
+9. Security and Privacy
+
+- API keys, passwords, tokens, .env files, and other confidential information must never be included in prompts, logs, or model context.
+- Before sending code to any cloud provider, review its data-retention, training-use, processing-location, and privacy policies.
+- Provide each model only the files and information necessary for its assigned task.
+- Keep OpenCode and agent permissions minimal and appropriate to their roles.
+- Destructive commands, file deletion, broad changes, and sensitive operations require approval.
+- A model being free to use does not guarantee confidentiality or that submitted data will not be retained.
+
+10. Implementation Roadmap
+
+Stage 1: Inspect the current repository state, target branch, architecture documentation, and existing tests.
+
+Stage 2: Identify incomplete, ambiguous, or undocumented contracts and engineering rules.
+
+Stage 3: Draft and approve the engineering reference and AGENTS.md based on the actual current code. Do not assume that unimplemented architecture already exists.
+
+Stage 4: Define OpenCode Developer/Reviewer roles, permissions, and workflow.
+
+Stage 5: Configure free cloud models and Ollama with appropriate controls for cost, quotas, and security.
+
+Stage 6: Pilot the workflow on a limited, reversible task in Rod-of-Moses.
+
+Stage 7: Evaluate code quality, architectural consistency, regression results, quota usage, and repeatability; then expand the workflow gradually.
+
+11. Final Principle
+
+The identity and version of a language model must never become part of the project's architectural contract. The approved architecture, version-controlled documentation, module contracts, independent tests, Git history, and the project owner's explicit approvals govern all development activities.
+
+Document Status and Scope
+
+This file records development decisions and policy. By itself, it does not authorize changes to source code, architecture, workflows, CI settings, Git history, or the merging of changes.
