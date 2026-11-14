@@ -1,115 +1,182 @@
 # Rod-of-Moses — Development Environment and Build Guide
 
-Recorded development environment, local paths, and PowerShell instructions for Git inspection, CMake configuration, builds, tests, application execution, and manual source validation. Verify local paths and tool versions before use.
+Verified development environment, repository paths, and PowerShell instructions for Git inspection, CMake configuration, builds, tests, application execution, and manual source validation. The validated baseline recorded here is the hardstone branch at commit aef9c5305a5a439d18ef8e2379bedf5cbf20efde.
 
-## 5. Development environment and paths
+## 1. Repository and Git baseline
 
-Previously reported local environment:
-- Windows 11 x64.
-- ASUS VivoBook X515EA.
-- Visual Studio Community 2026 / MSVC x64.
-- CMake 4.3.1-msvc1.
-- Qt 6 and OpenCV 4.12.0 through vcpkg.
-- vcpkg root: `C:\Users\ehsra\Documents\GitHub\vcpkg`
-- vcpkg toolchain: `C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake`
-- Triplet: `x64-windows`
+Repository:
+C:\Users\ehsra\Documents\GitHub\Rod-of-Moses
 
-Build directories:
-- Validation/build tree: `InputSource\build-validation\`
-- Deployment output: `InputSource\build-package\Debug\`
-- Deployment output: `InputSource\build-package\Release\`
+Remote:
+git@github.com:ehsramezani-creator/Rod-of-Moses.git
 
-Build directories are generated artifacts. Do not delete them as routine cleanup; inspect caches first.
+Validated branch: hardstone
 
-## 6. Build, test, and run instructions
+Validated commit:
+aef9c5305a5a439d18ef8e2379bedf5cbf20efde
 
-All commands assume PowerShell opened at:
-`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
-
-### 6.1 Verify Git state first
+Start each session by checking the actual repository state. Do not assume the branch or commit is still at this checkpoint.
 
 ```powershell
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+$ErrorActionPreference = 'Stop'
+$repo = 'C:\Users\ehsra\Documents\GitHub\Rod-of-Moses'
+Set-Location $repo
+
 git status -sb
+git branch --show-current
 git log -1 --format="%H%n%s%n%cI"
 git branch -vv
 git remote -v
 ```
 
-Expected branch at this checkpoint:
-`feature/source-descriptor-adaptor`
+If the branch, commit, or working tree differs from the expected state, inspect the difference before switching branches, pulling, resetting, or changing files. Never overwrite local work.
 
-Expected synchronized HEAD at this checkpoint:
-`25f4edc3b7a28da29b63cadfad510e2fa96f5c8b`
+## 2. Verified development environment
 
-If the remote has advanced, inspect the difference before pulling or changing anything. Never overwrite local work.
+- Operating system: Windows 11 x64.
+- IDE/toolchain: Visual Studio Community 2026, MSVC x64.
+- Visual Studio installation: C:\Program Files\Microsoft Visual Studio\18\Community
+- CMake: 4.3.1-msvc1.
+- MSBuild: 18.10.1.
+- Windows SDK: 10.0.28000.0 (targeting Windows 10.0.26300).
+- Qt: 6.11.3.
+- OpenCV: 4.14.0.
+- vcpkg triplet: x64-windows.
 
-### 6.2 Configure only if needed
+### vcpkg configuration
 
-Check whether the existing CMake cache exists:
+Use the dedicated baseline checkout, not the other vcpkg checkout:
+
+- VCPKG_ROOT: C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741
+- VCPKG_DOWNLOADS: C:\Users\ehsra\Documents\GitHub\vcpkg\downloads
+- Baseline: a4f7741c53c97354fc43222fea17955c657dd549
+- Toolchain file: C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\scripts\buildsystems\vcpkg.cmake
+
+The repository manifest is InputSource\vcpkg.json. It pins the dependency baseline and declares Qt/OpenCV dependencies. Do not replace the baseline root with C:\Users\ehsra\Documents\GitHub\vcpkg; that is the downloads directory's checkout and is not the validated vcpkg root for this build.
+
+Set the environment variables in a PowerShell session before configuring:
 
 ```powershell
-Test-Path ".\InputSource\build-validation\CMakeCache.txt"
+$env:VCPKG_ROOT = 'C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741'
+$env:VCPKG_DOWNLOADS = 'C:\Users\ehsra\Documents\GitHub\vcpkg\downloads'
 ```
 
-If it exists, inspect the generator/toolchain/triplet before reconfiguring. Do not delete it just to force a new configure.
+## 3. Build directories and executables
 
-If it does not exist or is unusable, configure:
+Validated CMake build directory:
+
+InputSource\build-validation-v2-baseline
+
+Executables:
+
+- Debug: InputSource\build-validation-v2-baseline\Debug\InputSourceApp.exe
+- Release: InputSource\build-validation-v2-baseline\Release\InputSourceApp.exe
+
+Standalone deployment package:
+
+InputSource\build-package\Release
+
+Standalone Release executable:
+
+InputSource\build-package\Release\InputSourceApp.exe
+
+Other existing build directories may contain caches configured against a different vcpkg checkout. Do not use them interchangeably. Do not delete or clean any build directory as routine maintenance; inspect its CMake cache and dependencies first.
+
+## 4. Configure, build, test, and run
+
+All commands below assume the repository root is the current directory.
+
+### 4.1 Verify prerequisites and configure
 
 ```powershell
-cmake -S ".\InputSource" -B ".\InputSource\build-validation" -DCMAKE_TOOLCHAIN_FILE="C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+$ErrorActionPreference = 'Stop'
+$repo = 'C:\Users\ehsra\Documents\GitHub\Rod-of-Moses'
+Set-Location $repo
+
+$env:VCPKG_ROOT = 'C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741'
+$env:VCPKG_DOWNLOADS = 'C:\Users\ehsra\Documents\GitHub\vcpkg\downloads'
+
+Test-Path "$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
+Test-Path "$env:VCPKG_DOWNLOADS"
+Test-Path '.\InputSource\vcpkg.json'
 ```
 
-### 6.3 Build Debug and Release
+The validated build tree already exists. Inspect its cache before reconfiguring:
 
 ```powershell
-cmake --build .\InputSource\build-validation --config Debug --parallel 4
-cmake --build .\InputSource\build-validation --config Release --parallel 4
+$cache = '.\InputSource\build-validation-v2-baseline\CMakeCache.txt'
+if (Test-Path $cache) {
+    Select-String -Path $cache -Pattern 'CMAKE_GENERATOR:|CMAKE_TOOLCHAIN_FILE:|VCPKG_TARGET_TRIPLET:|VCPKG_INSTALLED_DIR:'
+}
 ```
 
-### 6.4 Enumerate and run automated tests
+If a fresh configure is genuinely required, use the validated toolchain and build directory. Do not remove the existing build tree to force configuration.
 
 ```powershell
-ctest --test-dir .\InputSource\build-validation -N
-ctest --test-dir .\InputSource\build-validation -C Debug --output-on-failure
-ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
+cmake -S '.\InputSource' -B '.\InputSource\build-validation-v2-baseline' -G 'Visual Studio 18 2026' -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
 ```
 
-The registered test count changes as modules and regression tests are added. Always run `ctest -N` after CMake reconfiguration and treat that output as authoritative. At the 2026-11-13 source-preview/Adaptor-forwarding checkpoint, one new `AdaptorForwardingGateUnitTests` target has been added; the expected inventory is 24 tests (the prior 23 plus this target), pending local reconfiguration/build verification.
-
-### 6.5 Run the application
-
-For direct execution from the validation build:
+### 4.2 Build Debug and Release
 
 ```powershell
-& ".\InputSource\build-validation\Debug\InputSourceApp.exe"
+cmake --build '.\InputSource\build-validation-v2-baseline' --config Debug --parallel 4
+cmake --build '.\InputSource\build-validation-v2-baseline' --config Release --parallel 4
 ```
 
-For the standalone Debug deployment package, run from its own directory so the executable resolves its app-local runtime files:
+### 4.3 Enumerate and run automated tests
+
+Always enumerate the registered tests first; the CTest inventory is authoritative for the configured build tree.
 
 ```powershell
-Set-Location ".\InputSource\build-package\Debug"
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -N
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure
+```
+
+### 4.4 Run the application from the validation build
+
+```powershell
+& '.\InputSource\build-validation-v2-baseline\Debug\InputSourceApp.exe'
+& '.\InputSource\build-validation-v2-baseline\Release\InputSourceApp.exe'
+```
+
+### 4.5 Run the standalone Release package
+
+Run from the package directory so the executable resolves its app-local runtime files:
+
+```powershell
+Push-Location '.\InputSource\build-package\Release'
 .\InputSourceApp.exe
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+Pop-Location
 ```
 
-For the standalone Release deployment package:
+## 5. Validated checkpoint results
 
-```powershell
-Set-Location ".\InputSource\build-package\Release"
-.\InputSourceApp.exe
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
-```
+At commit aef9c5305a5a439d18ef8e2379bedf5cbf20efde on hardstone, the following validation was completed and confirmed:
 
-### 6.6 Manual source test checklist
+| Validation | Result |
+|---|---|
+| Debug build | Passed |
+| Debug CTest | 24/24 passed |
+| Release build | Passed |
+| Release CTest | 24/24 passed |
+| Standalone Release executable | Launched and operated correctly |
+| Direct capture source | Passed manual test |
+| Recorded capture source | Passed manual test |
+| Webcam capture source | Passed manual test |
+
+These results describe the stated checkpoint and are not a substitute for rerunning the checks after subsequent code or environment changes.
+
+## 6. Manual source test checklist
 
 Test one source at a time:
-- Direct: enumerate/select target window, start capture, verify preview and Adaptor metadata, stop, reconnect.
-- Recorded: open a video, play/pause, seek, inspect frame number/timestamp, stop, reopen.
-- Webcam: refresh device list, open selected camera, verify stream, stop/reconnect, verify device list does not duplicate entries and handles disappeared devices.
-- For each source, open Adaptor and inspect source identity/name, connection state, dimensions, FPS, pixel format, color space, frame number, and capture timestamp.
-- Switch between sources and confirm that frames from the old source do not continue downstream.
+
+- Direct: enumerate/select the target window, start capture, verify preview and Adaptor metadata, stop, and reconnect.
+- Recorded: open a video, play/pause, seek, inspect frame number/timestamp, stop, and reopen.
+- Webcam: refresh the device list, open the selected camera, verify the stream, stop/reconnect, and verify that the device list does not duplicate entries or retain disappeared devices.
+- For each source, inspect source identity/name, connection state, dimensions, FPS, pixel format, color space, frame number, and capture timestamp in Adaptor.
+- Switch between sources and confirm that frames from the previous source do not continue downstream.
 - Test disconnect/reconnect and no-frame conditions.
 - Record Debug and Release manual results separately.
 
-For deployment instructions and known packaging details, read `InputSource/DEPLOYMENT.md`.
+For deployment instructions and known packaging details, read InputSource/DEPLOYMENT.md.
