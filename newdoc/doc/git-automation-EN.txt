@@ -1,0 +1,173 @@
+# Git Automation and Development Workflow in Rod-of-Moses
+Documentation review date: 2026-11-15
+Source reviewed: Files in the newdoc directory on the hardstone branch
+Report path: newdoc/doc/git-automation-EN.txt
+Persian source: newdoc/doc/git-automation-FA.txt
+
+## 1. Purpose and Scope
+
+This report consolidates all items related to Git and GitHub automation, the development workflow, CI, dependency management, AI-assisted development tools, and the local development management tool.
+
+The report distinguishes between two areas:
+1. Repository and Git/GitHub workflow automation, such as status inspection, branch management, Pull Requests, reviews, and merges.
+2. Application build and validation automation, such as builds, CTest execution, report generation, and packaging through GitHub Actions or a local tool.
+
+Items described in the source documents as proposals or plans are not presented as implemented capabilities. CI dates and run IDs are historical evidence and do not establish the current live status.
+
+## 2. Agreed Architecture and Principles
+
+- GitHub is the source of truth for code history, branches, change reviews, and CI execution.
+- The develop branch is used for active development and testing.
+- The hardstone branch is the stable, validated branch.
+- The master branch is the final/release branch; promotion to it is a separate decision requiring explicit approval.
+- The normal promotion path is: develop → Pull Request → hardstone.
+- Promotion from hardstone to master requires an explicit release decision.
+- No branch is to be synchronized automatically without first inspecting its differences.
+- Destructive operations or operations that alter branch/history state—including reset, clean, force-push, branch deletion, worktree deletion, and stash mutation—must not be performed without explicit authorization.
+- Pushes, final merges, and sensitive architectural changes require the project owner's approval.
+- Successful CI does not replace manual validation of GUI- or hardware-dependent behavior.
+- The development management tool must remain independent of the Rod-of-Moses application and must not introduce dependencies into its modules.
+- Changes should be small, reviewable, and reversible; each logical change should be validated separately.
+
+## 3. Completed and Recorded Work
+
+### 3.1 Git Infrastructure and GitHub Connectivity
+
+- SSH connectivity to GitHub through ssh.github.com on port 443 was configured and authentication was tested.
+- The git fetch origin command was successfully tested over this connection.
+- Instructions for inspecting repository status, branch, commit, remote configuration, and status after fetch have been documented.
+- A direct GitHub text-file editing procedure through the Contents API has been documented: fetch the file and its SHA, update it using the current SHA, then fetch it again and verify the result.
+- This direct API method is an alternative for documentation changes only. It does not authorize source-code changes, branch merges, or bypassing user approval.
+
+### 3.2 Branch Workflow and Review
+
+- The responsibilities of develop, hardstone, and master have been documented.
+- The development, validation, Pull Request, and controlled promotion workflow to hardstone has been defined.
+- Reviewing the complete diff, successful CI, and applicable manual validation before merging is required.
+- Rules for preserving local changes, backup branches, stashes, and worktrees have been documented.
+- dev.txt, temp.txt, and rmf.txt must remain tracked in Git and must never be deleted.
+- temp.txt is the temporary session checklist; dev.txt is the permanent development-workflow guide; rmf.txt is the permanent handoff containing the verified state and durable project information.
+
+### 3.3 GitHub Actions and CI
+
+- Windows CI on pushes to develop and hardstone has been configured.
+- CI for Pull Requests targeting develop and hardstone has been recorded; Dependabot update PRs targeting develop are included.
+- GitHub Actions dependencies were upgraded to Node 24-compatible major versions: actions/checkout@v7 and actions/upload-artifact@v7.
+- PowerShell paths used for CTest and the deployment guide were corrected.
+- CI is intended to build and test both Debug and Release configurations on Windows.
+- Build/Release reports and artifacts can be generated and retrieved through workflows.
+- Push-triggered CI on develop and PR-target CI for hardstone were successful at the documented checkpoint.
+- A standalone Release artifact from a workflow was downloaded, extracted, and launched by the user on a clean Windows environment; the user confirmed that it ran correctly.
+- CMakePresets.json was evaluated but intentionally not added because the existing direct CMake/CTest commands were considered sufficient and simple.
+
+### 3.4 Dependabot and Security Settings
+
+- Dependabot configuration for GitHub Actions and the vcpkg dependency manifest under InputSource has been recorded.
+- The target branch for version-update Pull Requests is develop.
+- Dependency Graph, Dependabot alerts, and Dependabot security updates were enabled at the recorded checkpoint.
+- Automatic dependency submission, grouped security updates, malware alerts, and Dependabot auto-triage were intentionally left disabled at that checkpoint.
+- Dependency updates must not be merged automatically; release notes, compatibility, and Build/Test results must be reviewed.
+
+### 3.5 Reporting and Validation Standard
+
+- A standard has been defined for retaining full output in a transcript while printing a concise, copyable summary.
+- Each step must report its name, PASS/FAIL status, exit code, and a short result.
+- For native tools such as cmake and ctest, LASTEXITCODE must be checked immediately after execution.
+- The final summary must include Configure, Debug Build, Debug CTest, Release Build, Release CTest, and any other stages actually executed.
+- If a step fails, the workflow must stop as instructed and the failed step must be investigated.
+- Automated results, user-performed manual tests, and unverified items must be reported separately.
+
+## 4. Remaining and Incomplete Work
+
+### 4.1 Remaining GitHub Actions Work
+
+- [ ] Verify CI for the next naturally occurring Pull Request targeting develop; do not create an artificial PR solely for testing this trigger.
+- [ ] Investigate the failed workflow run 42486233737 associated with PR #3, identify the failing step, and determine the root cause. The PR merge succeeded, but this workflow run was recorded as failed and must not be reported as successful validation.
+- [ ] Recheck the live status of workflows, latest runs, target branches, and artifacts. The run IDs and statuses in this report are historical.
+
+### 4.2 Dependabot and Release Promotion
+
+- [ ] Promote the Dependabot configuration to the default branch, master, through the approved path so that the configuration becomes active. This requires separate explicit user authorization to modify master.
+- [ ] Review every Dependabot Pull Request for version changes, release notes, Windows/vcpkg compatibility, builds, and tests.
+- [ ] Do not assume that Dependabot PRs or development changes may be merged automatically.
+- [ ] Every promotion from hardstone to master requires a separate release decision.
+
+### 4.3 Local Development Manager
+
+This tool is described as an independent proposal in adm.txt. Its documentation does not mean that it has already been implemented.
+
+- [ ] Design and build an independent local development management tool.
+- [ ] Support repository and branch status inspection.
+- [ ] Support Configure and Build for Debug and Release.
+- [ ] Support local test execution.
+- [ ] Support launching InputSourceApp.
+- [ ] Support opening or summarizing Build and Test reports.
+- [ ] Separate tests requiring hardware/GUI from tests that can run on cloud runners.
+- [ ] Prevent credential exposure and unsafe execution of remote commands.
+- [ ] Define an initial CLI interface; build a GUI only if it provides clear additional value.
+
+### 4.4 Integration of Local and Cloud Reports
+
+- [ ] Reuse common scripts and settings for local Build/Test and GitHub Actions wherever practical.
+- [ ] Generate unified, comparable reports for local and cloud runs.
+- [ ] Record the commit SHA, configuration, test counts, errors, and relevant logs.
+- [ ] Enable comparison of local and CI results for the same commit.
+- [ ] Define a clear location for generated outputs and reports, and prevent unnecessary build artifacts from being committed.
+
+### 4.5 AI-Assisted Development Tools and OpenCode
+
+The following items are recorded as policy and roadmap in opencode.txt. Their completion cannot be inferred from that document alone:
+
+- [ ] Inspect the actual repository state, architecture documentation, and tests before designing agent workflows.
+- [ ] Complete the version-controlled engineering reference and AGENTS.md instructions based on the actual code.
+- [ ] Define Developer Agent and Reviewer Agent roles and the minimum permissions required for each.
+- [ ] Configure free cloud models and Ollama with cost, quota, and security controls.
+- [ ] Pilot the workflow on a limited, reversible task.
+- [ ] Evaluate code quality, architectural consistency, regression results, quota usage, and repeatability.
+- [ ] Expand gradually only after a successful evaluation.
+
+## 5. Operations Intentionally Not Automated
+
+The following must not be assumed to exist as automatic capabilities:
+
+- Pushing changes without user approval.
+- Final merging or branch integration without approval.
+- Automatically changing master or performing releases.
+- Deleting branches, worktrees, or stashes.
+- Automatically running reset, clean, rebase, or force-push.
+- Changing security settings or branch protection without a separate decision.
+- Executing commands on the user's physical computer merely through GitHub Actions or ChatGPT.
+- Treating GUI, Direct, Recorded, or Webcam tests on a cloud runner as a replacement for real user-side testing.
+
+These restrictions are intentional safeguards and part of the project owner's control policy, not accidental omissions.
+
+## 6. Suggested Priorities for Continuing Work
+
+1. **Review live CI status:** inspect the workflows, investigate failed run 42486233737, and verify PR-target CI on the next naturally occurring PR.
+2. **Complete the Dependabot path:** first inspect the current configuration; any change to master requires explicit approval.
+3. **Standardize shared scripts:** reduce duplication between Build/Test commands used locally and in CI.
+4. **Build the Local Development Manager:** start with a small, independent CLI supporting status, build, test, and run.
+5. **Unify reporting:** record local and cloud results with commit SHAs and enable comparison.
+6. **OpenCode/Agent workflow:** after stabilizing the engineering reference and permissions, run a limited pilot.
+
+Each stage must be performed and validated separately. The next stage should begin only after the outcome of the current stage is clear.
+
+## 7. Source Documents Reviewed
+
+- newdoc/rmf.txt
+- newdoc/doc/adm.txt
+- newdoc/doc/dev.txt
+- newdoc/doc/GitHubActions.txt
+- newdoc/doc/history.txt
+- newdoc/doc/nextstep.txt
+- newdoc/doc/opencode.txt
+- newdoc/doc/build.txt
+- newdoc/doc/decisions.txt
+
+The other newdoc files were also reviewed to distinguish application infrastructure from development tooling, including architecture.txt, algorithms.txt, ap.txt, screen-regions.txt, and algorithm-management-architecture.txt. Those files primarily describe the application's architecture and capabilities rather than Git automation.
+
+## 8. Report Limitations
+
+This document consolidates the documentation available in newdoc. It is not a live audit of the entire repository and does not verify the current GitHub Actions, Dependabot, or branch-protection configuration. To establish today's definitive status, the workflow/configuration files and the latest Actions runs in the live repository must also be inspected.
+
+End of report
