@@ -265,3 +265,55 @@ The initial automation setup can be considered complete when all one-time setup 
 The three categories are lifecycle categories, not three sequential phases that must be repeated from scratch. Recurring operations do not require rebuilding the automation infrastructure for each feature or algorithm.
 
 End of lifecycle classification
+
+## 10. Resource-Availability Classification and Work Under the Actions Quota Constraint
+
+This section adds a second classification axis to the lifecycle categories in Section 9. It answers whether a task can be advanced with currently available free/local tools or whether it requires GitHub Actions execution. It does not replace the one-time setup, recurring operations, and periodic maintenance categories.
+
+### 10.1 Operating Rule
+
+- Continue work that can be implemented, tested, or reviewed with tools already available at no additional cost.
+- Defer only the steps that require an actual GitHub-hosted Actions run while the account's Actions usage remains blocked.
+- Do not enable paid usage, raise the spending limit, or incur additional charges to unblock CI. The Actions budget must remain at $0 unless the project owner explicitly makes a different decision.
+- Keep local validation and cloud CI evidence separate. A successful local Build/Test is not a successful GitHub Actions run.
+- Record quota-dependent work as **blocked/waiting for Actions quota**, not as failed implementation and not as completed validation.
+- Recheck the live billing/usage state before resuming cloud execution; the 2026-11-15 observation is a dated checkpoint, not a guarantee of the present account state.
+
+### 10.2 Work That Can Continue With Free/Local Tools
+
+These items can be advanced without consuming GitHub Actions minutes, subject to the availability and limits of the relevant free tools:
+
+- [ ] Review the implemented tools/rod-dev.ps1 changes on develop, inspect its diff and safety boundaries, and prepare the approved promotion path to hardstone. Do not merge or promote without the required approval.
+- [ ] Improve and validate the Local Development Manager using isolated temporary snapshots; preserve the original application source, existing build directories, tests, and workflows.
+- [ ] Standardize reusable local Build/Test scripts and settings, keeping commands consistent with the workflow definitions where practical.
+- [ ] Implement and test the local side of unified reporting, including commit SHA, configuration, test counts, exit codes, errors, and logs.
+- [ ] Complete the repository-grounded engineering reference and AGENTS.md; inspect the actual repository before documenting architecture or instructions.
+- [ ] Define Developer Agent and Reviewer Agent roles, permissions, approval gates, and safe execution boundaries.
+- [ ] Evaluate free models and/or local Ollama workflows within their existing free limits; do not assume that a free tier has unlimited capacity.
+- [ ] Review Dependabot proposals, release notes, dependency compatibility, and security alerts. Run available local validation for proposed changes; do not auto-merge.
+- [ ] Inspect existing workflow definitions and available historical run metadata/logs without triggering new Actions runs.
+- [ ] Continue ordinary Git operations and documentation work under the established branch, review, and approval safeguards.
+
+### 10.3 Work Blocked on GitHub Actions Availability
+
+The following execution/verification steps must wait while GitHub Actions usage is blocked:
+
+- [ ] Trigger or rerun GitHub-hosted Windows CI to verify the current workflow end-to-end.
+- [ ] Verify push-triggered or Pull-Request-triggered workflow behavior through a new cloud run. Do not create an artificial PR solely to consume quota or test a trigger.
+- [ ] Verify cloud Debug/Release Build and CTest results, artifact upload/download, and cloud report generation.
+- [ ] Compare local and cloud reports for the same commit after the cloud run is available.
+- [ ] Close out historical CI failures when their required job logs or reproducibility depend on a new Actions run.
+
+Workflow files may be inspected or carefully edited when justified, but a change to a workflow is not considered cloud-validated until an actual permitted Actions run completes.
+
+### 10.4 Resume Criteria and Priority
+
+Resume quota-dependent work only after confirming that GitHub Actions execution is available within the existing free allowance and without authorizing additional spending. Then:
+1. Run the appropriate CI workflow on a naturally occurring eligible event or an explicitly approved run.
+2. Inspect every relevant job, step, test result, and artifact.
+3. Compare cloud results with local results for the same commit.
+4. Update the status of deferred items only from the resulting evidence.
+
+Until then, prioritize the local/free-tool work in Section 10.2. The resource-availability classification is independent of lifecycle classification: for example, local Build/Test is a recurring operation that can continue now, while cloud CI is also recurring but is temporarily quota-gated.
+
+End of resource-availability classification
