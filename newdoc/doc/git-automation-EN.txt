@@ -366,3 +366,44 @@ The tested LDM workflow now keeps its source snapshot, CMake build tree, and pac
 The existing project build directories remain protected and were not used as disposable test locations. Continue to keep LDM experiments isolated. GitHub Actions-dependent verification remains pending until execution is available within the existing free allowance and without enabling paid usage.
 
 End of Local Development Manager isolation validation
+
+## 13. Permanent Architectural Rule: Automation Must Never Become a Development Prerequisite
+
+This is a permanent architecture and engineering rule for Rod-of-Moses. Automation exists to make development faster, safer, and more convenient; it is not a prerequisite for developing, building, testing, or maintaining the application.
+
+### 13.1 Application Independence
+
+- The Rod-of-Moses application and its core modules must remain independent of the Local Development Manager (LDM), GitHub Actions, AI/LLM models, cloud services, and other optional automation tools.
+- No runtime, build-time, or source-level dependency on LDM, GitHub Actions, an AI model, or a cloud service may be introduced into the application merely to support the automation workflow.
+- Automation tools may invoke the application's standard development tools, but the application must not need those automation tools in order to function or be developed.
+
+### 13.2 Always-Available Manual Build and Test Path
+
+- The standard manual development path must remain documented and usable directly through CMake, MSBuild, and CTest.
+- A developer must be able to configure, build, test, and continue authorized application development even if every automation tool is unavailable.
+- LDM and CI should execute or simplify the same standard operations; they must not replace or disable the direct manual path.
+
+### 13.3 Automation Failure Must Not Block Development
+
+- An exhausted or unavailable GitHub Actions allowance, network outage, broken automation script, unavailable AI model, cloud-service outage, or other automation failure must not prevent manual Build or Test.
+- Such failures must not, by themselves, block application changes that the project owner has authorized.
+- Automation failures must be reported as failures or limitations of the optional tooling, not as proof that the application cannot be built, tested, or developed.
+- A temporary project scheduling decision to defer application-source changes, when explicitly made by the owner (as recorded in Section 11), is a separate planning constraint—not an architectural dependency on automation. It must not be interpreted as requiring LDM or CI for ordinary Build/Test or for any application changes the owner has authorized.
+
+### 13.4 Replaceable Tools and Non-Exclusive Validation
+
+- LDM, GitHub Actions, AI agents, and other automation tools are replaceable ways to run or assist with standard development operations.
+- No single tool or service may become the exclusive authority or only available route for Build, Test, or validation.
+- The project must preserve enough documentation and direct commands to replace, repair, or temporarily bypass any automation tool without redesigning or disabling the application.
+- Local and cloud automation results are useful evidence, but neither removes the need for applicable manual checks, especially for GUI-, Direct-, Recorded-, or Webcam-dependent behavior.
+
+### 13.5 Application to Shared Scripts and Documentation
+
+- Shared scripts such as `tools/rod-build.ps1` and the LDM CLI must remain optional wrappers around standard CMake/MSBuild/CTest operations.
+- Shared scripts must not introduce mandatory dependencies into application source code or project architecture.
+- Script design, error handling, reports, and documentation must make it clear how to perform the equivalent operation manually when the script is missing or fails.
+- Any future proposal that would make application development depend on automation availability must be rejected or redesigned.
+
+This rule is permanent and applies to all future automation, CI, LDM, AI-agent, and development-workflow changes.
+
+End of permanent automation-independence rule
