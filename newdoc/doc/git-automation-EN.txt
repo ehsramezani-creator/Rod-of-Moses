@@ -1,5 +1,5 @@
 # Git Automation and Development Workflow in Rod-of-Moses
-Documentation review date: 2026-11-15
+Documentation review date: 2026-11-16
 Source reviewed: Files in the newdoc directory on the hardstone branch
 Report path: newdoc/doc/git-automation-EN.txt
 Persian source: newdoc/doc/git-automation-FA.txt
@@ -407,3 +407,68 @@ This is a permanent architecture and engineering rule for Rod-of-Moses. Automati
 This rule is permanent and applies to all future automation, CI, LDM, AI-agent, and development-workflow changes.
 
 End of permanent automation-independence rule
+
+## 14. Latest Local LDM and Shared Runner End-to-End Validation (2026-11-16)
+
+This section is the latest validation checkpoint and supersedes earlier statements about the current validation status of the LDM scripts where they differ. It records local experiments only; it does not establish GitHub-hosted CI success or promotion to hardstone.
+
+### 14.1 Test isolation and baseline
+
+- [x] Validation was performed in an experimental clone on branch `develop`, based on commit `9fb34b07947197def12ca7bd97e2c284dfce49df`.
+- [x] Build trees, reports, and source snapshots were kept in dedicated temporary/local workspaces rather than the original repository's existing build directories.
+- [x] The application source code was not modified.
+- [x] No branch was merged or promoted, and no commit or push of the experimental script changes was made.
+- [x] No folders were deleted.
+
+### 14.2 LDM with SharedRunner backend
+
+- [x] LDM Configure (Release) passed with Windows deployment enabled.
+- [x] LDM Debug Build and Release Build passed.
+- [x] LDM Debug Test and Release Test passed: 24/24 tests in each configuration, with zero failures, errors, or skipped tests.
+- [x] The standalone Debug and Release packages were generated under the isolated source snapshot.
+- [x] LDM JSON/TXT summaries and the Runner's own JSON summaries were generated.
+- [x] Debug and Release JUnit reports were generated and validated; each contained 24 tests with zero failures, errors, or skipped tests.
+- [x] The Runner's summary schema differs from the LDM summary schema by design; this is not itself a reporting defect.
+
+### 14.3 LDM with Native backend
+
+- [x] Native Configure (Release) passed with Windows deployment enabled.
+- [x] Native Debug Build and Release Build passed.
+- [x] Native Debug Test and Release Test passed: 24/24 tests in each configuration, with zero failures, errors, or skipped tests.
+- [x] Debug and Release application packages were generated under the isolated source snapshot.
+- [x] LDM JSON/TXT summaries and Debug/Release JUnit reports were generated; the report paths were confirmed to exist.
+- [x] The CTest JUnit XML uses a `Win32-MSBuild` root element. Its root reports 24 tests, zero failures, and zero skipped tests; the absence of an `errors` attribute is normal for this format. A separate audit-script error caused by expecting that attribute was an audit-script issue, not a test failure.
+
+### 14.4 Current experimental script changes and review status
+
+The experimental clone currently contains uncommitted changes only in:
+
+- `tools/rod-build.ps1`
+- `tools/rod-dev.ps1`
+
+Validation and review checkpoint:
+
+- [x] PowerShell parser validation: zero syntax errors in both files.
+- [x] `git diff --check`: no whitespace errors; the observed LF-to-CRLF messages are line-ending warnings.
+- [x] The diff contains no application source changes.
+- [ ] Complete the remaining targeted code review before considering these script changes ready for promotion.
+
+Open review topics (not yet established defects):
+
+- Ensure the selected build backend remains consistent throughout a Configure/Build/Test lifecycle, including fallback behavior.
+- Prevent report-name collisions and ensure a test run selects its own JUnit file, especially during concurrent runs.
+- Review the memory and console-streaming implications of buffering native process output.
+- Recheck validation of overlapping workspace, build, snapshot, and report paths.
+- Verify failure-report behavior when writing the failure report itself encounters an error.
+
+The current snapshot behavior preserves existing snapshots and chooses a new unique snapshot path rather than deleting the previous snapshot. This preservation rule must remain in place.
+
+### 14.5 Boundaries and remaining work
+
+- These results are local validation evidence only. No new GitHub Actions run was executed or verified in this checkpoint.
+- The Actions quota/budget restriction remains a separate cloud-execution gate; recheck live account availability before attempting cloud CI and do not enable paid usage or raise the spending limit without explicit owner approval.
+- The script changes remain experimental and uncommitted. Review them fully, then obtain the required owner approval before any commit, push, Pull Request, merge, or promotion.
+- Keep the application-code freeze recorded in Section 11 in force until the owner changes that scheduling decision or its stated completion criteria are met.
+- The permanent automation-independence rule in Section 13 continues to apply: LDM and SharedRunner are optional wrappers, and direct CMake/MSBuild/CTest workflows must remain usable.
+
+End of latest local LDM and Shared Runner validation
