@@ -1,67 +1,66 @@
 # Rod-of-Moses — Next Session Tasks
-تاریخ ثبت: 2026-11-16
-شاخه: hardstone
-هدف نشست بعدی: ادامه بازبینی و تکمیل LDM و SharedRunner، بدون تغییر کد اصلی برنامه.
+Recorded: 2026-11-16
+Branch: hardstone
+Next-session goal: Continue reviewing and completing LDM and SharedRunner without changing the main application code.
 
-## 1. شروع نشست
-- [ ] ابتدا همین فایل `doc/temp.txt` را مطالعه کن.
-- [ ] سپس اسناد جامع اتوماسیون را مطالعه کن:
+## 1. Session startup
+- [ ] First, read this file: `doc/temp.txt`.
+- [ ] Then read the comprehensive automation documents:
   - `newdoc/doc/git-automation-EN.txt`
   - `newdoc/doc/git-automation-FA.txt`
-- [ ] به‌ویژه بخش‌های 13 و 14 هر دو سند را مرور کن؛ بخش 13 استقلال برنامه از اتوماسیون و بخش 14 نتایج اعتبارسنجی 2026-11-16 را ثبت می‌کند.
-- [ ] وضعیت Clone آزمایشی و فایل‌های تغییرکرده را بررسی کن؛ اگر Clone موقت دیگر موجود نبود، آن را از وضعیت ثبت‌شده بازسازی کن، بدون دست‌زدن به مخزن کاری اصلی.
+- [ ] In particular, review Sections 13 and 14 of both documents. Section 13 records the application's independence from automation; Section 14 records the 2026-11-16 validation results.
+- [ ] Check the experimental clone and its modified files. If the temporary clone is no longer available, recreate it from the recorded state without touching the main working repository.
 
-## 2. وضعیت تأییدشده تا پایان نشست 2026-11-16
-- LDM با هر دو Backend یعنی `SharedRunner` و `Native` در Clone آزمایشی End-to-End اجرا شد.
-- در هر دو مسیر، Configure و Buildهای Debug/Release موفق بودند.
-- تست‌های Debug و Release در هر دو Backend با نتیجه 24/24 موفق و صفر failure، error و skipped اجرا شدند.
-- گزارش‌های JSON و TXT و فایل‌های JUnit تولید و بررسی شدند.
-- در JUnit مربوط به CTest، نبودن attribute به نام `errors` در XML طبیعی است؛ ریشه XML از نوع `Win32-MSBuild` است. خطای قبلی فقط در اسکریپت ممیزی بود، نه در تست‌ها.
-- اعتبارسنجی Parser برای هر دو اسکریپت بدون خطای نحوی بود و `git diff --check` خطای whitespace نداشت.
-- تغییرات آزمایشی فقط در این دو فایل هستند و هنوز commit نشده‌اند:
+## 2. Verified status as of the end of 2026-11-16
+- LDM completed end-to-end runs in the experimental clone with both backends: `SharedRunner` and `Native`.
+- Configure and Debug/Release builds succeeded in both paths.
+- Debug and Release tests passed in both backends: 24/24 passed, with zero failures, errors, or skipped tests.
+- JSON and TXT summaries and JUnit files were generated and reviewed.
+- For CTest's JUnit XML, the absence of an `errors` attribute is normal. The XML root is `Win32-MSBuild`. The earlier error was in the audit script, not in the tests.
+- Parser validation for both scripts completed without syntax errors, and `git diff --check` reported no whitespace errors.
+- Experimental changes are limited to these two files and have not been committed:
   - `tools/rod-build.ps1`
   - `tools/rod-dev.ps1`
-- هیچ تغییری در کد اصلی برنامه انجام نشده و هیچ commit/push/merge یا promotion کد انجام نشده است.
+- No main application code was changed, and no code commit, push, merge, or promotion was performed.
 
-## 3. بازبینی فنی باقیمانده
-ابتدا Diff فعلی دو اسکریپت را بررسی کن؛ پیش از هر اصلاح، نتیجه و پیشنهاد تغییر را روشن کن و برای تغییرات نیازمند تصمیم، تأیید کاربر را بگیر.
+## 3. Remaining technical review
+First inspect the current diffs of both scripts. Before making any correction, explain the finding and proposed change; obtain the user's approval for changes that require a decision.
 
 ### SharedRunner — `tools/rod-build.ps1`
-- [ ] بررسی رفتار Trap و تضمین تولید گزارش خطا وقتی خودِ تولید گزارش شکست می‌خورد.
-- [ ] ارزیابی تغییر رفتار خروجی Native: خروجی فعلاً تا پایان فرایند در حافظه جمع می‌شود؛ اثر آن بر نمایش زنده خروجی و مصرف حافظه مشخص شود.
-- [ ] بررسی احتمال برخورد نام فایل گزارش/JUnit در اجراهای هم‌زمان، چون timestamp فعلی دقت ثانیه‌ای دارد.
-- [ ] بررسی مدیریت exit code و ثبت خطا در تمام مسیرهای preflight، configure، build و test.
+- [ ] Review trap behavior and ensure a failure report can still be handled if writing the report itself fails.
+- [ ] Evaluate the changed Native output behavior: output is currently buffered in memory until the process finishes. Assess the impact on live output and memory usage.
+- [ ] Check for possible report/JUnit filename collisions during concurrent runs, since the current timestamp precision is one second.
+- [ ] Review exit-code handling and error recording across all preflight, configure, build, and test paths.
 
 ### LDM — `tools/rod-dev.ps1`
-- [ ] بررسی سازگاری Backend بین Configure، Build و Test؛ مشخص شود اگر SharedRunner بعداً در دسترس نباشد، fallback به Native روی همان build tree درست و قابل‌ردیابی است یا نه.
-- [ ] بررسی رفتار Build/Test در نبودن یا قدیمی‌بودن Source Snapshot و ارتباط آن با workspace قبلی.
-- [ ] بررسی کامل تداخل مسیرهای Workspace، Build، Reports، Snapshot و Repository؛ هیچ مسیر مهمی نباید ناخواسته داخل مسیر دیگری قرار گیرد.
-- [ ] بررسی انتخاب JUnit بر اساس آخرین زمان تغییر و خطر انتخاب گزارش اجرای هم‌زمان یا نامرتبط.
-- [ ] بررسی مدیریت خطا و exit code در اجرای فرایند فرزند PowerShell و گزارش‌دهی LDM.
+- [ ] Review backend consistency across Configure, Build, and Test. Determine whether falling back to Native on the same build tree when SharedRunner later becomes unavailable is correct and traceable.
+- [ ] Review Build/Test behavior when the source snapshot is missing or outdated and how it relates to a previous workspace.
+- [ ] Review path overlap checks for Workspace, Build, Reports, Snapshot, and Repository. Important paths must not unintentionally be nested inside or overlap one another.
+- [ ] Review JUnit selection by last-modified time and the risk of selecting a report from a concurrent or unrelated run.
+- [ ] Review error and exit-code handling when launching the child PowerShell process and reporting its result through LDM.
 
-## 4. اصلاح و اعتبارسنجی پس از بازبینی
-- [ ] پس از مشخص‌شدن اصلاحات و دریافت تأیید لازم، تغییرات را فقط در Clone آزمایشی اعمال کن.
-- [ ] Parser validation و `git diff --check` را دوباره اجرا کن.
-- [ ] مسیرهای موفق و ناموفق Configure/Build/Test را آزمایش کن؛ خطاهای عمدی باید exit code و گزارش معتبر داشته باشند.
-- [ ] در صورت تغییر رفتار گزارش یا اجرای هم‌زمان، آزمون‌های اختصاصی collision/concurrency انجام بده.
-- [ ] در صورت اثرگذاری اصلاحات بر مسیرهای اجرا، End-to-End هر دو Backend را دوباره اجرا کن:
-  - SharedRunner: Configure Release، Build Debug/Release، Test Debug/Release
-  - Native: Configure Release، Build Debug/Release، Test Debug/Release
-- [ ] برای هر دو Backend، تعداد تست‌ها و مقادیر failures/errors/skipped و وجود/اعتبار JSON، TXT و JUnit را بررسی کن.
-- [ ] هیچ پوشه یا Snapshot قبلی را حذف یا بازنویسی نکن؛ Snapshot جدید باید مسیر یکتای مستقل داشته باشد.
+## 4. Corrections and validation after review
+- [ ] After identifying the required corrections and obtaining any necessary approval, make changes only in the experimental clone.
+- [ ] Run Parser validation and `git diff --check` again.
+- [ ] Test successful and failing Configure/Build/Test paths; intentional failures must return the correct exit code and produce valid reports.
+- [ ] If report behavior or concurrent execution changes, run dedicated collision/concurrency tests.
+- [ ] If corrections affect execution paths, rerun end-to-end validation for both backends:
+  - SharedRunner: Configure Release, Build Debug/Release, Test Debug/Release
+  - Native: Configure Release, Build Debug/Release, Test Debug/Release
+- [ ] For both backends, verify test counts, failures/errors/skipped values, and the presence and validity of JSON, TXT, and JUnit reports.
+- [ ] Do not delete or overwrite any existing folder or snapshot. Every new snapshot must use a unique, independent path.
 
-## 5. قواعد و محدودیت‌های لازم‌الاجرا
-- کد اصلی Rod-of-Moses و ماژول‌های برنامه در این مرحله تغییر نکنند؛ تمرکز فقط بر ابزارها و زیرساخت اتوماسیون باشد.
-- استقلال Build/Test دستی از LDM و GitHub Actions حفظ شود؛ CMake، MSBuild و CTest باید بدون اتوماسیون هم قابل اجرا باشند.
-- هیچ پوشه‌ای حذف نشود؛ به‌خصوص Snapshotها، build directoryها و packageها.
-- مخزن کاری اصلی و build directoryهای موجود آن دست‌نخورده بمانند؛ آزمایش‌ها در Clone و Workspace ایزوله انجام شوند.
-- هیچ commit، push، merge، PR، promotion یا تغییر branch انجام نشود مگر با درخواست/تأیید صریح کاربر.
-- هزینه GitHub Actions روی صفر بماند؛ اجرای Cloud Actions تا بازگشت سهمیه رایگان و تأیید کاربر به تعویق بیفتد. هیچ هزینه پولی فعال نشود.
-- شکست اتوماسیون نباید به‌عنوان شکست قابلیت Build/Test خود برنامه تفسیر شود.
+## 5. Mandatory rules and constraints
+- Do not change the Rod-of-Moses application code or its modules at this stage; focus only on automation tools and infrastructure.
+- Preserve the independence of manual Build/Test from LDM and GitHub Actions. CMake, MSBuild, and CTest must remain usable without automation.
+- Do not delete any folders, especially snapshots, build directories, and packages.
+- Leave the main working repository and its existing build directories untouched. Run experiments in an isolated clone and workspace.
+- Do not commit, push, merge, create a PR, promote changes, or change branches without the user's explicit request/approval.
+- Keep GitHub Actions spending at zero. Defer Cloud Actions until the free quota is available again and the user approves. Do not enable paid spending.
+- An automation failure must not be interpreted as a failure of the application's own Build/Test capability.
 
-## 6. جمع‌بندی و ثبت نتیجه
-- [ ] پس از تکمیل بازبینی و آزمایش‌ها، نتایج، اصلاحات، تست‌ها و موارد باز را در این فایل ثبت کن.
-- [ ] در صورت لزوم، بخش بعدی را به اسناد EN/FA اتوماسیون اضافه کن؛ سوابق بخش‌های قبلی را بازنویسی یا حذف نکن.
-- [ ] وضعیت تغییرات آزمایشی و اینکه هنوز commit نشده‌اند را صریح ثبت کن.
-- [ ] پیش از هرگونه انتقال تغییرات از Clone آزمایشی به شاخه‌های اصلی، Diff نهایی را به کاربر ارائه بده و تأیید بگیر.
-
+## 6. Record the outcome
+- [ ] After completing the review and tests, record the findings, corrections, test results, and remaining items in this file.
+- [ ] If necessary, add the next section to the EN/FA automation documents without rewriting or deleting earlier history.
+- [ ] Clearly record the status of experimental changes and whether they remain uncommitted.
+- [ ] Before transferring any changes from the experimental clone to the main branches, present the final diff to the user and obtain approval.
