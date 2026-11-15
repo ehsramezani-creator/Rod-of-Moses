@@ -328,8 +328,41 @@ This section records the project owner's decision made on 2026-11-15 and takes p
 - Keep GitHub Actions-dependent work explicitly pending while the account's Actions usage is blocked. Do not enable paid usage or increase the spending limit to bypass the restriction.
 - After the free Actions allowance becomes available again, complete the deferred cloud-dependent configuration and verification, then perform a real integrated end-to-end automation test. Do not mark the automation process complete before that test succeeds.
 - Automation is an optional productivity tool, not a prerequisite or dependency for developing Rod-of-Moses. If automation is unavailable, delayed, or incomplete, application development may continue independently once this temporary application-code freeze is lifted by completion of the automation process and its final test. The project must not be architected so that normal development is permanently blocked by automation availability.
-- The current Local Development Manager validation on a temporary clone passed Configure, Debug/Release Build, and Debug/Release CTest (24/24 each). However, review identified unresolved path-safety concerns: MSBuild warned about placing intermediates under the Windows temporary directory, and package deployment wrote into the clone's `InputSource/build-package`. Therefore the default build/package paths must be made safe and retested on an isolated snapshot before the CLI is considered safe for routine use against the original working repository. The original project directories were not used for this test.
+- The Local Development Manager has now passed isolated-path validation on a fresh temporary clone at develop commit `552249fe7d7b7fba689a4f1febf0ef95db559aef`. The default CMake build directory is `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`, outside the repository; the source snapshot is a sibling at `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot`; and package deployment is contained under the snapshot at `source-snapshot\\InputSource\\build-package`. Re-running `configure` rebuilt the snapshot and removed a deliberately created stale probe file. Debug and Release builds passed, and CTest passed 24/24 in each configuration. The Release application launched and behaved correctly. The clone remained clean (`git status --short --branch` showed only the branch line and `git diff --exit-code` returned successfully); no package directory was created in the clone's original `InputSource` tree. The original application source and existing project build directories were not modified.
 
 This decision does not authorize changes to master, merges, releases, paid GitHub Actions usage, or modifications to the application code before the stated completion criteria are met.
 
 End of current project decision
+
+
+## 12. Local Development Manager: Isolated Build and Snapshot Safety Validation (2026-11-15)
+
+This section records the completed follow-up validation of the path-isolation changes in `tools/rod-dev.ps1`. The tested script was on the develop branch at commit `552249fe7d7b7fba689a4f1febf0ef95db559aef`; this does not mean that the CLI has been promoted to hardstone.
+
+### 12.1 Verified directory layout
+
+- [x] Default CMake build directory: `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`, outside the repository.
+- [x] Source snapshot: `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot`, a sibling of the build directory and not nested inside the CMake binary tree.
+- [x] CMake configure uses the snapshot's `InputSource` directory as its source tree.
+- [x] Package deployment output is contained in the snapshot at `source-snapshot\\InputSource\\build-package`, not in the repository's original `InputSource\\build-package`.
+- [x] Snapshot refresh recreates the LDM-owned snapshot and excludes repository metadata and build directories.
+
+### 12.2 Validation evidence
+
+- [x] Fresh-clone validation completed successfully; PowerShell syntax and unsafe build/report path rejection checks passed.
+- [x] CMake configure passed.
+- [x] Debug build and Debug CTest passed (24/24).
+- [x] Release build and Release CTest passed (24/24).
+- [x] The standalone Release application was launched through the CLI; the user confirmed that it behaved correctly.
+- [x] The `report`, `status`, and full `validate` actions completed successfully.
+- [x] Snapshot refresh test passed: a deliberately created stale probe file inside the snapshot disappeared after rerunning `configure`; the snapshot's `InputSource\\CMakeLists.txt` remained present; configure returned exit code 0 and reported `OVERALL: SUCCESS`.
+- [x] Repository-isolation check passed after the tests: `git status --short --branch` showed a clean `develop...origin/develop` state, and `git diff --exit-code` returned without changes.
+- [x] No `InputSource\\build-package` directory was created in the test clone; the Release executable and package were present in the isolated snapshot.
+
+### 12.3 Current assessment and boundaries
+
+The tested LDM workflow now keeps its source snapshot, CMake build tree, and package output outside the original working repository's source/build areas. The earlier path-safety concerns recorded in Section 11 are resolved for the tested configuration. This evidence supports isolated local use of the tested CLI version; it does not establish cloud GitHub Actions success, promote the script to hardstone, or authorize changes to application code, branch merges, or releases.
+
+The existing project build directories remain protected and were not used as disposable test locations. Continue to keep LDM experiments isolated. GitHub Actions-dependent verification remains pending until execution is available within the existing free allowance and without enabling paid usage.
+
+End of Local Development Manager isolation validation
