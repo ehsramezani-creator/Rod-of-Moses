@@ -77,6 +77,20 @@ Items described in the source documents as proposals or plans are not presented 
 - If a step fails, the workflow must stop as instructed and the failed step must be investigated.
 - Automated results, user-performed manual tests, and unverified items must be reported separately.
 
+### 3.6 Local Development Manager CLI: implementation and validation
+
+The independent PowerShell CLI is implemented in `tools/rod-dev.ps1` on the develop branch. This is a development-branch implementation and must not be described as already promoted to hardstone.
+
+- The CLI exposes seven commands: `status`, `configure`, `build`, `test`, `run`, `report`, and `validate`.
+- PowerShell syntax validation passed, and the `status` command completed successfully against the original repository.
+- Full `validate` was run against an archived source snapshot under `%TEMP%`, not against or by modifying the original application source/build directories.
+- CMake configure passed; Debug Build passed; Debug CTest passed (24/24); Release Build passed; Release CTest passed (24/24).
+- Release application launch was verified, and the report command successfully displayed the latest Release CTest summary.
+- Edge cases passed: build before configure, test without CTest metadata, report on an empty directory, and run without a standalone package returned the expected outcomes and reports.
+- A deliberately invalid temporary CMake project confirmed failure propagation: validation stopped after configure failed, generated text/JSON/log reports, returned exit code 1, and did not run later stages.
+- No Rod-of-Moses application source code, existing build directories, project tests, or GitHub workflow files were changed during these validation experiments.
+- A minor console-noise issue remains: PowerShell may display a `NativeCommandError` while CMake writes stderr during an intentionally failing configure. Exit-code handling and report generation remained correct; this can be reviewed as maintenance work.
+
 ## 4. Remaining and Incomplete Work
 
 ### 4.1 Remaining GitHub Actions Work
@@ -94,17 +108,24 @@ Items described in the source documents as proposals or plans are not presented 
 
 ### 4.3 Local Development Manager
 
-This tool is described as an independent proposal in adm.txt. Its documentation does not mean that it has already been implemented.
+The independent PowerShell CLI `tools/rod-dev.ps1` has been implemented and validated on the develop branch. Its initial implementation is no longer a pending design/build task; promotion to hardstone remains subject to the normal review and approval workflow.
 
-- [ ] Design and build an independent local development management tool.
-- [ ] Support repository and branch status inspection.
-- [ ] Support Configure and Build for Debug and Release.
-- [ ] Support local test execution.
-- [ ] Support launching InputSourceApp.
-- [ ] Support opening or summarizing Build and Test reports.
-- [ ] Separate tests requiring hardware/GUI from tests that can run on cloud runners.
-- [ ] Prevent credential exposure and unsafe execution of remote commands.
-- [ ] Define an initial CLI interface; build a GUI only if it provides clear additional value.
+**Completed and validated**
+- [x] Provide the seven CLI commands: `status`, `configure`, `build`, `test`, `run`, `report`, and `validate`.
+- [x] Inspect repository and branch status.
+- [x] Configure and build Debug and Release.
+- [x] Run local tests and summarize reports.
+- [x] Launch the Release application package.
+- [x] Validate the complete configure/build/test sequence on a temporary archived source snapshot: Debug and Release CTest each passed 24/24.
+- [x] Verify expected handling of invalid operation order, missing test metadata, empty report directories, missing standalone packages, and configure failure.
+- [x] Keep validation experiments isolated from the original application source, existing build directories, tests, and GitHub workflow files.
+
+**Remaining**
+- [ ] Review the CLI changes on develop and promote them to hardstone through the approved branch/PR workflow; do not bypass review or merge approval.
+- [ ] Continue separating hardware/GUI-dependent checks from tests suitable for cloud runners.
+- [ ] Review credential handling and safe execution boundaries before adding any remote-command or Git-mutating capabilities.
+- [ ] Consider a GUI only if it provides clear additional value; the current CLI is the initial interface.
+- [ ] Investigate the minor PowerShell `NativeCommandError` console-noise issue seen when CMake writes stderr on a failing configure; current exit-code propagation and report generation passed.
 
 ### 4.4 Integration of Local and Cloud Reports
 
@@ -145,8 +166,8 @@ These restrictions are intentional safeguards and part of the project owner's co
 
 1. **Review live CI status:** inspect the workflows, investigate failed run 42486233737, and verify PR-target CI on the next naturally occurring PR.
 2. **Complete the Dependabot path:** first inspect the current configuration; any change to master requires explicit approval.
-3. **Standardize shared scripts:** reduce duplication between Build/Test commands used locally and in CI.
-4. **Build the Local Development Manager:** start with a small, independent CLI supporting status, build, test, and run.
+3. **Review and promote the Local Development Manager:** review the implemented CLI on develop and promote it to hardstone only through the approved workflow.
+4. **Standardize shared scripts:** reduce duplication between Build/Test commands used locally and in CI.
 5. **Unify reporting:** record local and cloud results with commit SHAs and enable comparison.
 6. **OpenCode/Agent workflow:** after stabilizing the engineering reference and permissions, run a limited pilot.
 
@@ -191,7 +212,7 @@ This section is the authoritative lifecycle view of the automation roadmap. It c
 
 **Remaining**
 - [ ] Verify and, if needed, complete the Dependabot configuration on master. Any change to master requires separate explicit approval.
-- [ ] Implement the independent Local Development Manager CLI (status, configure/build, test, run, and report access).
+- [x] Implement and validate the initial independent Local Development Manager CLI on develop (`status`, `configure`, `build`, `test`, `run`, `report`, and `validate`); review and promote it to hardstone through the approved workflow.
 - [ ] Establish shared scripts/settings so local and cloud Build/Test use consistent commands.
 - [ ] Implement unified local/cloud reports with commit SHA, configuration, test counts, errors, and logs.
 - [ ] Complete the repository-grounded engineering reference and AGENTS.md.
@@ -211,7 +232,7 @@ This section is the authoritative lifecycle view of the automation roadmap. It c
 - [ ] Verify CI on the next naturally occurring Pull Request to develop.
 - [ ] Resume and verify cloud CI execution after the Actions budget restriction is resolved or the free monthly allowance resets. As of 2026-11-15, the account's Actions budget is $0.00 and usage is blocked; recent runs #386 and #387 did not start because of the billing/spending-limit restriction. This is an account/budget gate, not evidence of a source-code or workflow-step failure.
 - [ ] Review each Dependabot PR, including release notes, compatibility, Build, and Test results; do not auto-merge.
-- [ ] Run the Local Development Manager for local status, Build, Test, application launch, and report collection after it is implemented.
+- [x] Execute the Local Development Manager's initial local validation on a temporary source snapshot; continue using it for status, Build, Test, application launch, and report collection as part of normal development operations.
 - [ ] Generate and compare local/cloud reports for the same commit after report integration is implemented.
 - [ ] Run a limited AI-agent pilot on an approved, reversible task after setup is complete; review its output before accepting changes.
 
@@ -226,7 +247,7 @@ This section is the authoritative lifecycle view of the automation roadmap. It c
 - [ ] Periodically check workflow health, latest run results, runner availability, artifacts, and changes to GitHub Actions billing/budget limits.
 - [ ] Review and update pinned GitHub Actions versions and development-tool dependencies when appropriate.
 - [ ] Periodically review the vcpkg baseline and dependency compatibility before accepting updates.
-- [ ] Reassess Local Development Manager scripts, report consistency, and error handling as the project evolves.
+- [ ] Reassess Local Development Manager scripts, report consistency, and error handling as the project evolves; investigate the known non-blocking PowerShell stderr/NativeCommandError console-noise issue.
 - [ ] Reevaluate AI-agent quality, architectural consistency, regression outcomes, quota/cost, and security before expanding their responsibilities.
 
 ### 9.4 Status of Recent CI Billing Investigation (2026-11-15)
