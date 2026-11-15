@@ -316,8 +316,41 @@ CLI مستقل PowerShell با مسیر `tools/rod-dev.ps1` در شاخه develo
 - کارهای وابسته به اجرای GitHub Actions تا زمان رفع مسدودی مصرف حساب، صریحاً در وضعیت انتظار باقی بمانند. برای عبور از محدودیت، مصرف پولی فعال یا سقف هزینه افزایش داده نشود.
 - پس از در دسترس قرار گرفتن مجدد سهمیه رایگان Actions، بخش‌های معوق وابسته به اجرای ابری تکمیل و اعتبارسنجی شوند؛ سپس یک آزمایش واقعی و یکپارچه از ابتدا تا انتهای فرآیند اتوماسیون انجام شود. پیش از موفقیت این آزمایش، اتوماسیون کامل اعلام نشود.
 - اتوماسیون ابزاری اختیاری برای افزایش بهره‌وری است، نه پیش‌نیاز یا وابستگی توسعه Rod-of-Moses. اگر اتوماسیون در دسترس نباشد، به تأخیر بیفتد یا ناقص بماند، پس از پایان این توقف موقت کد برنامه، توسعه باید مستقل از آن قابل ادامه باشد. معماری پروژه نباید به‌گونه‌ای باشد که دسترس‌پذیری اتوماسیون برای همیشه مانع توسعه عادی شود.
-- اعتبارسنجی فعلی Local Development Manager روی clone موقت موفق بوده است: Configure، Build در Debug/Release و CTest در هر دو پیکربندی با نتیجه 24/24. بااین‌حال، در بازبینی دو نگرانی حل‌نشده درباره ایمنی مسیرها مشخص شد: هشدار MSBuild درباره قرار گرفتن intermediateها در پوشه موقت Windows و نوشته شدن خروجی package در مسیر `InputSource/build-package` داخل clone. بنابراین پیش از ایمن دانستن CLI برای استفاده عادی روی مخزن کاری اصلی، مسیرهای پیش‌فرض build/package باید اصلاح و روی snapshot ایزوله دوباره آزمایش شوند. در این آزمایش از پوشه‌های اصلی پروژه استفاده نشد.
+- اعتبارسنجی ایزوله Local Development Manager روی یک clone تازه در commit شاخه develop با شناسه `552249fe7d7b7fba689a4f1febf0ef95db559aef` اکنون با موفقیت تکمیل شده است. مسیر پیش‌فرض CMake build یعنی `%LOCALAPPDATA%\\RodOfMoses-LDM\\build` خارج از repository است؛ Source Snapshot در مسیر هم‌سطح `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot` قرار دارد؛ و خروجی package درون snapshot و در مسیر `source-snapshot\\InputSource\\build-package` نگهداری می‌شود. اجرای مجدد `configure`، snapshot را بازسازی کرد و فایل آزمایشی stale را حذف کرد. Buildهای Debug و Release موفق شدند و CTest در هر دو پیکربندی 24/24 تست را گذراند. برنامه Release اجرا شد و کاربر عملکرد صحیح آن را تأیید کرد. clone پس از آزمایش تمیز باقی ماند (`git status --short --branch` فقط خط شاخه را نشان داد و `git diff --exit-code` بدون تغییر موفق شد)؛ همچنین پوشه package در مسیر اصلی `InputSource` داخل clone ایجاد نشد. کد برنامه اصلی و پوشه‌های build موجود پروژه تغییر نکردند.
 
 این تصمیم مجوزی برای تغییر master، ادغام شاخه‌ها، انتشار، فعال‌سازی مصرف پولی GitHub Actions یا تغییر کد برنامه پیش از تحقق معیارهای تکمیل فوق ایجاد نمی‌کند.
 
 پایان تصمیم فعلی پروژه
+
+
+## 12. اعتبارسنجی ایمنی مسیرهای Build و Snapshot در Local Development Manager (2026-11-15)
+
+این بخش نتیجه اعتبارسنجی تکمیلی جداسازی مسیرها در `tools/rod-dev.ps1` را ثبت می‌کند. اسکریپت آزمایش‌شده در شاخه develop و در commit `552249fe7d7b7fba689a4f1febf0ef95db559aef` قرار داشت؛ این موضوع به معنی ارتقای CLI به hardstone نیست.
+
+### 12.1 ساختار مسیرهای تأییدشده
+
+- [x] مسیر پیش‌فرض CMake build برابر `%LOCALAPPDATA%\\RodOfMoses-LDM\\build` و خارج از repository است.
+- [x] مسیر Source Snapshot برابر `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot` است؛ این مسیر در کنار build قرار دارد و داخل درخت CMake binary نیست.
+- [x] اجرای CMake configure از پوشه `InputSource` داخل snapshot به‌عنوان source tree استفاده می‌کند.
+- [x] خروجی package درون snapshot و در مسیر `source-snapshot\\InputSource\\build-package` قرار می‌گیرد، نه در مسیر اصلی `InputSource\\build-package` در repository.
+- [x] بازسازی Snapshot، snapshot تحت مالکیت LDM را از نو ایجاد می‌کند و metadata مخزن و پوشه‌های build را کپی نمی‌کند.
+
+### 12.2 شواهد اعتبارسنجی
+
+- [x] اعتبارسنجی روی clone تازه با موفقیت انجام شد؛ بررسی syntax پاورشل و رد کردن مسیرهای ناامن build/report نیز موفق بود.
+- [x] CMake configure موفق بود.
+- [x] Build در Debug و CTest در Debug موفق شدند (24/24).
+- [x] Build در Release و CTest در Release موفق شدند (24/24).
+- [x] برنامه مستقل Release از طریق CLI اجرا شد و کاربر عملکرد صحیح آن را تأیید کرد.
+- [x] فرمان‌های `report`، `status` و اعتبارسنجی کامل `validate` موفق اجرا شدند.
+- [x] آزمون بازسازی Snapshot موفق بود: فایل stale آزمایشی که عمداً داخل snapshot ایجاد شده بود، پس از اجرای مجدد `configure` حذف شد؛ فایل `InputSource\\CMakeLists.txt` در snapshot باقی ماند؛ کد خروج configure برابر صفر بود و گزارش `OVERALL: SUCCESS` ثبت شد.
+- [x] بررسی ایزوله‌بودن repository پس از آزمایش موفق بود: خروجی `git status --short --branch` وضعیت تمیز `develop...origin/develop` را نشان داد و `git diff --exit-code` بدون تغییر خاتمه یافت.
+- [x] پوشه `InputSource\\build-package` در مسیر اصلی clone آزمایشی ایجاد نشد؛ فایل اجرایی و package نسخه Release در snapshot ایزوله موجود بودند.
+
+### 12.3 ارزیابی فعلی و محدودیت‌ها
+
+گردش‌کار آزمایش‌شده LDM اکنون Source Snapshot، درخت CMake build و خروجی package را خارج از مسیرهای source/build اصلی repository نگه می‌دارد. نگرانی‌های قبلی ایمنی مسیر که در بخش 11 ثبت شده بودند، برای پیکربندی آزمایش‌شده برطرف شده‌اند. این شواهد استفاده محلی و ایزوله از نسخه آزمایش‌شده CLI را پشتیبانی می‌کنند؛ اما موفقیت GitHub Actions ابری را اثبات نمی‌کنند، به معنی ارتقای اسکریپت به hardstone نیستند و مجوزی برای تغییر کد برنامه، ادغام شاخه‌ها یا انتشار ایجاد نمی‌کنند.
+
+پوشه‌های build موجود پروژه محفوظ ماندند و به‌عنوان محل آزمایش قابل‌حذف استفاده نشدند. آزمایش‌های LDM همچنان باید ایزوله انجام شوند. اعتبارسنجی وابسته به GitHub Actions تا زمان دسترس‌پذیری اجرا در محدوده سهمیه رایگان موجود و بدون فعال‌سازی مصرف پولی در انتظار باقی می‌ماند.
+
+پایان اعتبارسنجی ایزوله Local Development Manager
