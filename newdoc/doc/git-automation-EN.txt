@@ -171,3 +171,76 @@ The other newdoc files were also reviewed to distinguish application infrastruct
 This document consolidates the documentation available in newdoc. It is not a live audit of the entire repository and does not verify the current GitHub Actions, Dependabot, or branch-protection configuration. To establish today's definitive status, the workflow/configuration files and the latest Actions runs in the live repository must also be inspected.
 
 End of report
+
+
+## 9. Lifecycle Classification: One-Time Setup, Recurring Operations, and Periodic Maintenance
+
+This section is the authoritative lifecycle view of the automation roadmap. It classifies each activity by when it is performed and marks its current status. "Completed" means the capability or policy is implemented/documented; it does not mean that every future run is guaranteed to execute. "Remaining" means implementation, verification, or operational adoption is still required.
+
+### 9.1 One-Time Setup (with changes only when requirements or architecture change)
+
+**Completed**
+- [x] Configure and test GitHub SSH connectivity through ssh.github.com:443.
+- [x] Define the roles of develop, hardstone, and master and the controlled promotion path.
+- [x] Document approval gates and safeguards for pushes, merges, releases, destructive Git operations, and sensitive settings.
+- [x] Configure the Windows GitHub Actions workflow for push and Pull Request events, Debug/Release build and test stages, and artifact handling.
+- [x] Upgrade the workflow actions to Node 24-compatible versions (checkout@v7 and upload-artifact@v7).
+- [x] Record Dependabot configuration for GitHub Actions and vcpkg, with update PRs targeting develop.
+- [x] Enable Dependency Graph, Dependabot alerts, and Dependabot security updates at the previously verified checkpoint.
+- [x] Define the transcript, exit-code, PASS/FAIL, and concise-summary reporting standard.
+
+**Remaining**
+- [ ] Verify and, if needed, complete the Dependabot configuration on master. Any change to master requires separate explicit approval.
+- [ ] Implement the independent Local Development Manager CLI (status, configure/build, test, run, and report access).
+- [ ] Establish shared scripts/settings so local and cloud Build/Test use consistent commands.
+- [ ] Implement unified local/cloud reports with commit SHA, configuration, test counts, errors, and logs.
+- [ ] Complete the repository-grounded engineering reference and AGENTS.md.
+- [ ] Define Developer Agent and Reviewer Agent roles, permissions, and safe execution boundaries.
+- [ ] Configure the selected free cloud models and/or Ollama with quota, cost, and security controls.
+
+### 9.2 Recurring Operations (performed automatically on events or manually at each relevant development change)
+
+**Configured / completed**
+- [x] Trigger Windows CI on pushes to develop and hardstone.
+- [x] Trigger Windows CI for Pull Requests targeting develop and hardstone, including Dependabot PRs targeting develop.
+- [x] Build and test Debug and Release configurations and publish workflow artifacts when a run is allowed to execute.
+- [x] Use the documented Git fetch/status and review process as the standard start of a development session.
+- [x] Require review of diffs and validation results before a merge or promotion; keep final push/merge/release decisions under owner approval.
+
+**Remaining / currently constrained**
+- [ ] Verify CI on the next naturally occurring Pull Request to develop.
+- [ ] Resume and verify cloud CI execution after the Actions budget restriction is resolved or the free monthly allowance resets. As of 2026-11-15, the account's Actions budget is $0.00 and usage is blocked; recent runs #386 and #387 did not start because of the billing/spending-limit restriction. This is an account/budget gate, not evidence of a source-code or workflow-step failure.
+- [ ] Review each Dependabot PR, including release notes, compatibility, Build, and Test results; do not auto-merge.
+- [ ] Run the Local Development Manager for local status, Build, Test, application launch, and report collection after it is implemented.
+- [ ] Generate and compare local/cloud reports for the same commit after report integration is implemented.
+- [ ] Run a limited AI-agent pilot on an approved, reversible task after setup is complete; review its output before accepting changes.
+
+### 9.3 Periodic Maintenance (performed on a schedule or when updates, alerts, or failures occur)
+
+**Partially established**
+- [x] Dependabot version-update and security-update mechanisms are configured/recorded and can generate update proposals; the actual PR review and merge decision remain manual.
+- [x] Security alert mechanisms were enabled at the documented checkpoint.
+
+**Remaining**
+- [ ] Periodically review Dependabot proposals and security alerts, then validate accepted updates on Windows.
+- [ ] Periodically check workflow health, latest run results, runner availability, artifacts, and changes to GitHub Actions billing/budget limits.
+- [ ] Review and update pinned GitHub Actions versions and development-tool dependencies when appropriate.
+- [ ] Periodically review the vcpkg baseline and dependency compatibility before accepting updates.
+- [ ] Reassess Local Development Manager scripts, report consistency, and error handling as the project evolves.
+- [ ] Reevaluate AI-agent quality, architectural consistency, regression outcomes, quota/cost, and security before expanding their responsibilities.
+
+### 9.4 Status of Recent CI Billing Investigation (2026-11-15)
+
+- [x] Identified the immediate reason the latest hardstone runs (#386 and #387) did not start: the account-level Actions budget is $0.00 and its status is "Usage blocked".
+- [x] Confirmed the usage page showed $12.04 gross usage and $12.04 included-usage discount, with $0 billed; payment history showed no payments.
+- [ ] Restore cloud CI availability without authorizing unintended additional spending. Keep the zero-dollar budget unchanged until the owner chooses a safe approach (for example, wait for the next allowance period or evaluate a self-hosted runner).
+- [ ] Re-run/verify CI only after the billing restriction is resolved; do not treat the blocked runs as successful tests.
+- [ ] The older run 42486233737 associated with PR #3 remains a separate historical failure. Its original failure details were not available from the retrieved job steps/logs; do not assume it had the same cause as runs #386/#387 without further evidence.
+
+### 9.5 Completion Criteria
+
+The initial automation setup can be considered complete when all one-time setup items required for the chosen scope are implemented and verified. The project then continues to use the recurring operations throughout development and performs periodic maintenance as needed. The system is not "finished forever": changes in the application, toolchain, GitHub policies, security requirements, or development process may require targeted updates to the setup.
+
+The three categories are lifecycle categories, not three sequential phases that must be repeated from scratch. Recurring operations do not require rebuilding the automation infrastructure for each feature or algorithm.
+
+End of lifecycle classification
