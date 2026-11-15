@@ -317,3 +317,19 @@ Resume quota-dependent work only after confirming that GitHub Actions execution 
 Until then, prioritize the local/free-tool work in Section 10.2. The resource-availability classification is independent of lifecycle classification: for example, local Build/Test is a recurring operation that can continue now, while cloud CI is also recurring but is temporarily quota-gated.
 
 End of resource-availability classification
+
+
+## 11. Current Project Decision: Automation First, Application Code Frozen Until Completion
+
+This section records the project owner's decision made on 2026-11-15 and takes precedence over any older priority wording elsewhere in this document when the two conflict.
+
+- Until the automation process has been completed and its final end-to-end test has passed, do not modify the Rod-of-Moses application code. This restriction covers application source and application behavior; it does not prevent approved work on independent automation tools, scripts, documentation, or isolated test fixtures.
+- Continue completing and validating as much of the automation infrastructure as possible with currently available free and local tools. Keep experiments isolated; do not use the original application source/build directories as disposable test areas.
+- Keep GitHub Actions-dependent work explicitly pending while the account's Actions usage is blocked. Do not enable paid usage or increase the spending limit to bypass the restriction.
+- After the free Actions allowance becomes available again, complete the deferred cloud-dependent configuration and verification, then perform a real integrated end-to-end automation test. Do not mark the automation process complete before that test succeeds.
+- Automation is an optional productivity tool, not a prerequisite or dependency for developing Rod-of-Moses. If automation is unavailable, delayed, or incomplete, application development may continue independently once this temporary application-code freeze is lifted by completion of the automation process and its final test. The project must not be architected so that normal development is permanently blocked by automation availability.
+- The current Local Development Manager validation on a temporary clone passed Configure, Debug/Release Build, and Debug/Release CTest (24/24 each). However, review identified unresolved path-safety concerns: MSBuild warned about placing intermediates under the Windows temporary directory, and package deployment wrote into the clone's `InputSource/build-package`. Therefore the default build/package paths must be made safe and retested on an isolated snapshot before the CLI is considered safe for routine use against the original working repository. The original project directories were not used for this test.
+
+This decision does not authorize changes to master, merges, releases, paid GitHub Actions usage, or modifications to the application code before the stated completion criteria are met.
+
+End of current project decision
