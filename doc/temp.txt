@@ -965,3 +965,19 @@ The settings reader should accept the settings file path as an optional explicit
 - نکته اضافی: انتخاب SharedRunner به Native fallback می‌کند اگر `tools/rod-build.ps1` موجود نباشد؛ این fallback باید در parity review از نظر تفاوت گزارش‌دهی و تنظیمات به‌صورت آگاهانه بررسی شود، نه اینکه به‌عنوان رفتار یکسان فرض شود.
 - نتیجه: بازبینی ایستا انجام شد؛ دو مورد بالا برای اصلاح/آزمون هدفمند ثبت شدند. هیچ تغییر در اسکریپت، workflow یا سورس برنامه صورت نگرفت؛ هیچ PowerShell runtime، build، CTest یا GitHub Actions اجرا نشد.
 - گام بعدی محور 2: بررسی متمرکز قرارداد Report v2 و سپس طراحی parity tests برای Native/SharedRunner؛ پیش از هر تغییر کد، مجوز لازم اخذ شود. برای سناریوهای اجرای اسکریپت استخراج‌شده، مسیر RepoRoot باید صریحاً تعیین شود.
+
+
+## بازبینی قرارداد Report v2 در برابر دو پیاده‌سازی — 2026-11-17
+
+- فایل‌های مبنا: rod-build.ps1 blob e73f71c32febfd64cf01bfdc34a0778bad7458f5؛ rod-dev.ps1 blob 16806a4b508503bb396f524003d300997eade99f؛ automation.settings.json blob 7fce13f96b79aac586280dfd7dee7426c57f0757.
+- نتیجه اصلی: قرارداد v2 فعلاً فقط در مستندات طراحی شده است؛ هر دو اسکریپت هنوز SchemaVersion=1 می‌نویسند. v2 writer یا migration/compatibility reader در پیاده‌سازی جاری مشاهده نشد.
+- Runner گزارش تک‌مرحله‌ای v1 دارد و ساختار مشترک Run/Stages/Tests/Artifacts را تولید نمی‌کند؛ Backend/EntryPoint، زمان شروع/پایان UTC و هویت کامل Repository نیز در ساختار مشترک نیست.
+- LDM گزارش تجمیعی v1 دارد و Results/TestSummaries را به Stages و Tests aggregate v2 نگاشت نمی‌کند؛ validate نیز Configuration پیش‌فرض Release را می‌گیرد، درحالی‌که طبق طرح باید null یا چندپیکربندی باشد.
+- مسیرها و نام‌گذاری artifactها در دو اسکریپت متفاوت است؛ قرارداد مشترک artifact paths هنوز محقق نشده است.
+- در rod-dev، Invoke-Native کد خروجی فرایند فرزند را فقط در متن exception قرار می‌دهد؛ Invoke-Step آن را ساختاریافته ثبت نمی‌کند و ExitCode کل Run به 0/1 تقلیل می‌یابد. این با الزام حفظ کد واقعی فرایند ناسازگار است.
+- در rod-dev، JUnit شمارنده‌ها با TryParse خوانده می‌شوند اما نتیجه parse و وجود attribute بررسی نمی‌شود؛ مقدار نامعتبر/مفقود ممکن است صفر شمرده شود. rod-build اعتبارسنجی سخت‌گیرانه‌تری دارد.
+- در rod-build، گزارش عادی و trap failure report هنوز v1 هستند. تفکیک operation از report-writing باید حفظ شود تا خطای ثانویه گزارش کد خروجی واقعی CTest را overwrite نکند. RunnerSmoke-05 فقط مسیرهای Mock مشخص‌شده را پوشش داده است.
+- LDM باید فقط Test stageهای واقعی را جمع کند و شمارنده‌های ناموجود را null نگه دارد، نه صفر. کد فعلی این تمایز را کامل رعایت نمی‌کند.
+- مرزبندی مسئولیت درست باقی می‌ماند: rod-dev orchestrator/aggregate؛ rod-build single-operation executor؛ Native مستقل و SharedRunner اختیاری. Workflow هنوز مستقیم CMake/CTest را اجرا می‌کند و تا اعتبارسنجی محلی نباید تغییر کند.
+- نتیجه: طراحی مستنداتی قابل اجراست اما پیاده‌سازی v2 آغاز نشده. این مرحله فقط بررسی ایستا بود؛ هیچ اسکریپت، تنظیمات، workflow یا سورس برنامه تغییر نکرد و هیچ runtime/build/CTest/Actions اجرا نشد.
+- گام بعدی: طراحی گام‌های کوچک automation-only شامل helper قرارداد v2 سازگار با PS5.1/PS7، Runner تک‌مرحله‌ای با aliasهای v1 و exit code واقعی، LDM stage/aggregate mapping و JUnit unknown/null، سپس fixtureهای ایزوله و parity tests. پیش از هر تغییر اسکریپت یا GitHub، مجوز صریح پیاده‌سازی لازم است.
