@@ -120,8 +120,9 @@ The independent PowerShell CLI and shared build runner have been implemented and
 - [x] Verify expected handling of invalid operation order, missing test metadata, empty report directories, missing standalone packages, and configure failure.
 - [x] Keep validation experiments isolated from the original application source, existing build directories, tests, and GitHub workflow files.
 
-**Remaining**
 - [x] Complete the targeted review and local validation of the shared LDM/runner scripts, then publish the two scripts to `hardstone` with the owner's explicit authorization. Commit `408253f22905ab45045a6b11cee81649a8f91196` is the published result. Further script changes still require review and approval.
+
+**Remaining**
 - [ ] Continue separating hardware/GUI-dependent checks from tests suitable for cloud runners.
 - [ ] Review credential handling and safe execution boundaries before adding any remote-command or Git-mutating capabilities.
 - [ ] Consider a GUI only if it provides clear additional value; the current CLI is the initial interface.
@@ -166,7 +167,7 @@ These restrictions are intentional safeguards and part of the project owner's co
 
 1. **Review live CI status:** inspect the workflows, investigate failed run 42486233737, and verify PR-target CI on the next naturally occurring PR.
 2. **Complete the Dependabot path:** first inspect the current configuration; any change to master requires explicit approval.
-3. **Review and promote the Local Development Manager:** review the implemented CLI on develop and promote it to hardstone only through the approved workflow.
+3. **Maintain the published Local Development Manager:** use the validated CLI and shared runner on `hardstone`; review and locally validate any future script changes before publishing them through the approved workflow.
 4. **Standardize shared scripts:** reduce duplication between Build/Test commands used locally and in CI.
 5. **Unify reporting:** record local and cloud results with commit SHAs and enable comparison.
 6. **OpenCode/Agent workflow:** after stabilizing the engineering reference and permissions, run a limited pilot.
