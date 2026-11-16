@@ -79,7 +79,7 @@ Items described in the source documents as proposals or plans are not presented 
 
 ### 3.6 Local Development Manager CLI: implementation and validation
 
-The independent PowerShell CLI is implemented in `tools/rod-dev.ps1` on the develop branch. This is a development-branch implementation and must not be described as already promoted to hardstone.
+The independent PowerShell CLI is implemented in `tools/rod-dev.ps1`. Its initial development and validation occurred on `develop`; the validated shared scripts `tools/rod-build.ps1` and `tools/rod-dev.ps1` were subsequently committed and pushed to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`. The latest status is recorded in Section 16.
 
 - The CLI exposes seven commands: `status`, `configure`, `build`, `test`, `run`, `report`, and `validate`.
 - PowerShell syntax validation passed, and the `status` command completed successfully against the original repository.
@@ -108,7 +108,7 @@ The independent PowerShell CLI is implemented in `tools/rod-dev.ps1` on the deve
 
 ### 4.3 Local Development Manager
 
-The independent PowerShell CLI `tools/rod-dev.ps1` has been implemented and validated on the develop branch. Its initial implementation is no longer a pending design/build task; promotion to hardstone remains subject to the normal review and approval workflow.
+The independent PowerShell CLI and shared build runner have been implemented and validated locally. The two scripts were committed and pushed to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`. This publication does not imply that GitHub-hosted Actions has been validated; see Section 16.
 
 **Completed and validated**
 - [x] Provide the seven CLI commands: `status`, `configure`, `build`, `test`, `run`, `report`, and `validate`.
@@ -121,7 +121,7 @@ The independent PowerShell CLI `tools/rod-dev.ps1` has been implemented and vali
 - [x] Keep validation experiments isolated from the original application source, existing build directories, tests, and GitHub workflow files.
 
 **Remaining**
-- [ ] Review the CLI changes on develop and promote them to hardstone through the approved branch/PR workflow; do not bypass review or merge approval.
+- [x] Complete the targeted review and local validation of the shared LDM/runner scripts, then publish the two scripts to `hardstone` with the owner's explicit authorization. Commit `408253f22905ab45045a6b11cee81649a8f91196` is the published result. Further script changes still require review and approval.
 - [ ] Continue separating hardware/GUI-dependent checks from tests suitable for cloud runners.
 - [ ] Review credential handling and safe execution boundaries before adding any remote-command or Git-mutating capabilities.
 - [ ] Consider a GUI only if it provides clear additional value; the current CLI is the initial interface.
@@ -212,7 +212,7 @@ This section is the authoritative lifecycle view of the automation roadmap. It c
 
 **Remaining**
 - [ ] Verify and, if needed, complete the Dependabot configuration on master. Any change to master requires separate explicit approval.
-- [x] Implement and validate the initial independent Local Development Manager CLI on develop (`status`, `configure`, `build`, `test`, `run`, `report`, and `validate`); review and promote it to hardstone through the approved workflow.
+- [x] Implement and validate the independent Local Development Manager CLI and shared runner; publish `tools/rod-build.ps1` and `tools/rod-dev.ps1` to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`.
 - [ ] Establish shared scripts/settings so local and cloud Build/Test use consistent commands.
 - [ ] Implement unified local/cloud reports with commit SHA, configuration, test counts, errors, and logs.
 - [ ] Complete the repository-grounded engineering reference and AGENTS.md.
@@ -283,7 +283,7 @@ This section adds a second classification axis to the lifecycle categories in Se
 
 These items can be advanced without consuming GitHub Actions minutes, subject to the availability and limits of the relevant free tools:
 
-- [ ] Review the implemented tools/rod-dev.ps1 changes on develop, inspect its diff and safety boundaries, and prepare the approved promotion path to hardstone. Do not merge or promote without the required approval.
+- [x] Review and locally validate the shared runner/LDM script changes in an isolated clone; publish the two approved scripts to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`. Further changes remain subject to review and approval.
 - [ ] Improve and validate the Local Development Manager using isolated temporary snapshots; preserve the original application source, existing build directories, tests, and workflows.
 - [ ] Standardize reusable local Build/Test scripts and settings, keeping commands consistent with the workflow definitions where practical.
 - [ ] Implement and test the local side of unified reporting, including commit SHA, configuration, test counts, exit codes, errors, and logs.
@@ -455,11 +455,11 @@ Validation and review checkpoint:
 
 Open review topics (not yet established defects):
 
-- Ensure the selected build backend remains consistent throughout a Configure/Build/Test lifecycle, including fallback behavior.
-- Prevent report-name collisions and ensure a test run selects its own JUnit file, especially during concurrent runs.
-- Review the memory and console-streaming implications of buffering native process output.
-- Recheck validation of overlapping workspace, build, snapshot, and report paths.
-- Verify failure-report behavior when writing the failure report itself encounters an error.
+- [x] Ensure the selected build backend remains consistent throughout a Configure/Build/Test lifecycle, including fallback behavior.
+- [x] Prevent cross-run JUnit selection by scoping report discovery to the current RunId.
+- [x] Replace delayed native-output accumulation with live streaming and validate non-zero exit-code propagation.
+- [x] Validate path containment and reject unsafe overlaps among repository, workspace, build, snapshot, and report paths; preserve the explicitly supported reports-inside-build arrangement.
+- [x] Verify that report-write failures produce a warning without replacing the original operation result.
 
 The current snapshot behavior preserves existing snapshots and chooses a new unique snapshot path rather than deleting the previous snapshot. This preservation rule must remain in place.
 
@@ -467,7 +467,7 @@ The current snapshot behavior preserves existing snapshots and chooses a new uni
 
 - These results are local validation evidence only. No new GitHub Actions run was executed or verified in this checkpoint.
 - The Actions quota/budget restriction remains a separate cloud-execution gate; recheck live account availability before attempting cloud CI and do not enable paid usage or raise the spending limit without explicit owner approval.
-- The script changes remain experimental and uncommitted. Review them fully, then obtain the required owner approval before any commit, push, Pull Request, merge, or promotion.
+- The scripts were subsequently committed and pushed to `hardstone` with explicit owner authorization. The local branch was rebased onto the fetched remote history first; the 12 remote commits were preserved. See Section 16.
 - Keep the application-code freeze recorded in Section 11 in force until the owner changes that scheduling decision or its stated completion criteria are met.
 - The permanent automation-independence rule in Section 13 continues to apply: LDM and SharedRunner are optional wrappers, and direct CMake/MSBuild/CTest workflows must remain usable.
 
@@ -500,13 +500,56 @@ This section records follow-up tests completed after the Section 14 checkpoint. 
 - [x] The first process's lock was confirmed active by an exclusive-open probe before starting the second process.
 - [x] The second process was rejected with exit code 1 and the expected `workspace.lock` in-use error.
 - [x] The first process completed Configure successfully; its text report explicitly recorded `OVERALL: SUCCESS`.
-- [x] The numeric exit code of the first process was not recoverable from the captured PowerShell process object in this test. The parent JSON summary schema currently contains neither `ExitCode` nor `OverallStatus`.
+- [x] Historical limitation: the numeric exit code of the first process was not recoverable in that initial test. This was subsequently addressed by adding `ExitCode` and `OverallStatus` to the parent JSON summary; see Section 16.
 
 ### 15.4 Current Assessment and Remaining Reporting Improvement
 
 The four targeted technical review items listed in `doc/temp.txt` have now been exercised successfully: intentional Configure/Build/Test failures, stable snapshot refresh and Workspace reuse, child-process exit-code propagation, and contention between two complete LDM actions.
 
-One non-blocking reporting improvement remains:
-- [ ] Consider adding `ExitCode` and `OverallStatus` to the parent LDM JSON summary, so machine-readable reports expose the same overall result already shown in the TXT summary.
+Reporting improvement completed after this historical checkpoint:
+- [x] Added `ExitCode` and `OverallStatus` to the parent LDM JSON summary. Success is recorded as `SUCCESS` / `0`; failure as `FAILED` / `1`. The TXT report, JSON summary, and process exit result were retested and aligned. See Section 16.
 
 These results are local validation evidence only. They do not establish GitHub-hosted Actions success, approval to merge, or promotion of the experimental scripts to hardstone. The application source remained unchanged, and the existing main-repository build/package directories were not used as test workspaces.
+
+## 16. Final Local Automation Validation and Publication to hardstone (2026-11-16)
+
+This section is the latest verified status for the local automation scripts. It supersedes earlier statements in Sections 3.6, 4.3, 9.1, 10.2, 14, and 15 wherever those sections describe the scripts as uncommitted, awaiting promotion, or missing the final reporting fields. Historical checkpoints are retained.
+
+### 16.1 Final local validation
+
+- [x] Both `tools/rod-build.ps1` and `tools/rod-dev.ps1` passed PowerShell parser validation with zero syntax errors.
+- [x] `git diff --check` passed; observed LF-to-CRLF messages were line-ending warnings only.
+- [x] Path validation passed, including rejection of unsafe path overlaps and acceptance of the supported Reports directory nested inside Build.
+- [x] Workspace locking was validated at primitive and full-LDM integration levels. A concurrent second LDM action was rejected with exit code 1 while the first held the lock; the first Configure completed successfully.
+- [x] Backend selection and fallback were validated: SharedRunner is retained when available, Native is selected when SharedRunner is unavailable, and an explicitly selected Native backend remains Native.
+- [x] SharedRunner end-to-end validation passed: Configure, Debug Build, Debug CTest (24/24), Release Build, and Release CTest (24/24). Overall exit code: 0. RunId: `290a3e0462534106b1a3ae9521beee69`.
+- [x] Native end-to-end validation passed: Configure, Debug Build, Debug CTest (24/24), Release Build, and Release CTest (24/24). Overall exit code: 0. RunId: `cd04d29a50354930b7e20b1dd140f535`.
+- [x] Across both backends, 96 test executions completed with no test failures. JSON, TXT, and JUnit reports were generated and audited; each Debug/Release JUnit report contained 24 tests with zero failures and zero skipped tests.
+- [x] Intentional Configure, Build, and Test failures were exercised. The parent LDM returned a non-zero result, identified the failure stage, and generated reports. The failing child CTest returned 8; the parent LDM returned 1 and the JUnit summary included the failed test.
+- [x] Native live output streaming and non-zero exit propagation were validated.
+- [x] Report-write failure handling was validated: a report-write warning did not replace the original operation result.
+- [x] Stable snapshot refresh and Workspace reuse were validated. The previous snapshot was archived under a unique timestamped sibling and preserved; a fresh snapshot was created at the stable `source-snapshot` path, which remained consistent for subsequent Build and Test processes.
+- [x] The parent JSON summary now includes `OverallStatus` and `ExitCode`. The TXT report, JSON summary, and actual process exit were aligned in success and failure fixture retests. Success: `SUCCESS` / `0`; failure: `FAILED` / `1`. The recorded `ActualExit` matched `ExitCode` in both retests.
+
+### 16.2 Publication record
+
+- [x] The two validated scripts, `tools/rod-build.ps1` and `tools/rod-dev.ps1`, were committed and pushed to `hardstone`.
+- Published commit: `408253f22905ab45045a6b11cee81649a8f91196` — `Add isolated local development and build runner`.
+- The local branch was rebased onto the fetched remote `hardstone` history before the successful push. The 12 remote commits were preserved; the remote advanced from `470cd1f` to `408253f`.
+- Local `HEAD` and `origin/hardstone` were verified identical after the push.
+- Only the two tool scripts were included in this commit. Six timestamped `.bak` files remained untracked and were not staged, committed, or pushed.
+- No Rod-of-Moses application source code was changed. The main working repository and its existing build/package directories were left untouched.
+- No GitHub Actions run was performed as part of this local validation and publication. These results must not be described as cloud CI validation.
+
+### 16.3 Remaining work and constraints
+
+- [ ] Recheck live GitHub Actions availability and the account's current usage/budget state before attempting cloud execution. Keep spending at zero; do not enable paid usage or raise the spending limit without explicit owner approval.
+- [ ] When permitted under the existing free allowance, verify the GitHub-hosted Windows workflow, Debug/Release Build and CTest, artifacts, and cloud reports. Keep local and cloud evidence distinct.
+- [ ] Investigate historical CI failure run 42486233737 associated with PR #3 if the necessary logs or evidence are available; do not assume it shares the billing-block cause of later runs.
+- [ ] Verify CI on the next naturally occurring eligible Pull Request; do not create an artificial PR solely to test a trigger or consume quota.
+- [ ] Continue work on unified local/cloud reporting, shared Build/Test settings, repository-grounded engineering references, and the AI-agent roadmap as separate tasks.
+- [ ] Review and validate future Dependabot proposals manually; do not auto-merge them. Any modification to `master` or release promotion requires separate explicit authorization.
+
+The application-code freeze and the permanent automation-independence rule remain in force as recorded in Sections 11 and 13: automation scripts are optional wrappers, and direct CMake/MSBuild/CTest operations must remain usable. Preserve existing folders, snapshots, build/package directories, and the six untracked backup files. Do not perform further commits, pushes, merges, pull requests, branch promotions, or branch changes without explicit user approval.
+
+End of final local automation validation and publication
