@@ -648,3 +648,11 @@ The settings reader should accept the settings file path as an optional explicit
 - Settings-value assertions (triplet x64-windows, SharedRunner parallel 4, deployment OFF) passed against the existing valid settings fixture, but they tested the settings object rather than the runner's actual parameter-resolution behavior.
 - No CMake/CTest command was run. No existing runner, source, build/package, snapshot, or workflow file was changed by the local checks.
 - **Next step:** create a separate, previously nonexistent exact-extraction file using raw-byte redirection through `cmd.exe` (do not overwrite `rod-build.validation.ps1`), verify its Git blob hash, parse it, then run isolated fake-CMake smoke tests for Configure and Build parameter defaults without touching protected build paths.
+
+## Exact Runner extraction verified — 2026-11-16
+
+- User repeated the extraction using `cmd.exe` output redirection into a new file `rod-build.validation.exact.ps1` in the isolated SettingsValidation environment.
+- The extracted file's `git hash-object` exactly matched expected blob `1877c295ca013611be07ac97d2dd4f95b9a2d910`.
+- Windows PowerShell 5.1 Parser reported zero syntax errors for this exact-byte file.
+- **Status:** exact extraction and PowerShell 5.1 syntax validation are now PASS. No runner action was executed yet; no CMake/CTest or protected build path was touched.
+- **Next step:** run Configure and Build smoke tests from a fresh isolated directory, with a mock `cmake.cmd` that only records arguments and exits successfully. Verify Configure's default deployment OFF and vcpkg triplet when a dummy vcpkg root is supplied; verify Build's shared-runner parallel default 4 and an explicit override. Keep all source/build/report/mock files inside that fresh test directory. Do not run Test/CTest or real CMake.
