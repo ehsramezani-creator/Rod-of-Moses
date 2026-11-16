@@ -668,3 +668,10 @@ The settings reader should accept the settings file path as an optional explicit
 - All test source/build/report/mock/toolchain fixtures were under the new isolated `RunnerSmoke-01` directory. Protected build/package/snapshot/backup directories and application source were not modified.
 - **Next step:** test negative/preflight cases without real tools: invalid Parallel bounds, invalid WindowsDeployment, vcpkg root precedence (parameter over `VCPKG_ROOT` over `VCPKG_INSTALLATION_ROOT`), and explicit/environment fallback behavior. Use a new isolated directory or unique non-overwriting fixtures; verify invalid cases fail before mock CMake is invoked and that failure reports remain inside the test report directory.
 - **Validation boundary:** current evidence covers PowerShell 5.1 parsing, exact Git extraction, settings defaults, and three mock-backed Runner action invocations only. PowerShell 7 and real Windows CMake/CTest/build remain untested.
+
+## Next validation stage prepared — 2026-11-16
+
+- Prepared isolated negative/preflight and vcpkg-root precedence tests in a new `RunnerSmoke-02` directory. The user has not run this stage yet; results are pending.
+- Planned negative cases: `Parallel=0`, `Parallel=129`, and invalid `WindowsDeployment`. Each runs in a separate Windows PowerShell child process, must return nonzero, must not create the mock-CMake invocation log, and must create a FAIL summary inside its own report directory.
+- Planned vcpkg precedence cases: explicit `-VcpkgRoot` over both environment variables; `VCPKG_ROOT` over `VCPKG_INSTALLATION_ROOT`; and installation-root fallback when `VCPKG_ROOT` is empty. Each uses distinct fake toolchain paths and mock CMake argument capture.
+- No test results are claimed for this stage yet. All fixtures are to remain inside the new isolated test directory; no real CMake/CTest/build or protected paths.
