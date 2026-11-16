@@ -891,3 +891,11 @@ The settings reader should accept the settings file path as an optional explicit
 - بررسی ساختاری متنی روی 353 خط انجام شد: جفت delimiterهای `{}`, `()`, `[]` متوازن است؛ رشته تک/دوکوتیشن بازمانده مشاهده نشد؛ یک Trap وجود دارد و در آن `Write-Error` وجود ندارد.
 - این بررسی ساختاری جایگزین PowerShell Parser نیست. اجرای `System.Management.Automation.Language.Parser::ParseFile` در Windows PowerShell 5.1 از طریق GitHub connector امکان‌پذیر نیست؛ ابزار اجرای PowerShell/ترمینال در این محیط در دسترس نیست و به‌دلیل عدم پذیرش handoff، محیط Work فراخوانی نشد.
 - بنابراین آزمون Parser و تمام Mock regressionها هنوز باز هستند؛ هیچ ادعای قبولی PowerShell یا اجرای تست مطرح نمی‌شود. گام عملی بعدی باید اجرای Parser در محیط Windows کاربر و سپس تست‌های Mock هدفمند با مسیرهای کاملاً تازه باشد.
+
+
+## نتیجه Parser گزارش‌شده توسط کاربر — 2026-11-17
+
+- کاربر اجرای `[System.Management.Automation.Language.Parser]::ParseFile` را در Windows PowerShell گزارش کرد؛ خروجی `SyntaxErrors = 0` و فهرست خطاها خالی بود.
+- مسیر parse‌شده `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SettingsValidation\rod-build.validation.exact.ps1` است. این همان نام فایل استخراج‌شده قدیمی در سوابق قبلی است؛ هنوز مدرکی ارائه نشده که محتوای آن با blob جاری Runner یعنی `e73f71c32febfd64cf01bfdc34a0778bad7458f5` برابر باشد.
+- بنابراین نتیجه Parser ثبت می‌شود، اما به‌عنوان تأیید syntax نسخه جاری Git تلقی نمی‌شود. برای بستن این ابهام باید `git hash-object` روی فایل parse‌شده اجرا و خروجی با blob جاری مقایسه شود؛ در صورت عدم تطابق، نسخه جاری باید در یک فایل تازه استخراج و دوباره parse شود.
+- آزمون‌های Mock regression و رفتار exit/report همچنان باز هستند.
