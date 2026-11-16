@@ -914,3 +914,15 @@ The settings reader should accept the settings file path as an optional explicit
 - `VerifiedBlob = e73f71c32febfd64cf01bfdc34a0778bad7458f5`؛ دقیقاً برابر blob جاری مورد انتظار.
 - Windows PowerShell 5.1 Parser برای همین فایل `SyntaxErrors = 0` گزارش کرد و فهرست خطاها خالی بود.
 - نتیجه: صحت نحوی نسخه جاری Runner تأیید شد. آزمون‌های رفتاری Mock regression برای تغییرات اخیر همچنان باقی است؛ Parser به‌تنهایی رفتار اجرایی را اثبات نمی‌کند.
+
+
+## ممیزی به‌روز کارهای باقیمانده و گام بعدی — 2026-11-17
+
+- کل `doc/temp.txt` روی `hardstone` دوباره بررسی شد. بند 1 (بررسی CI تاریخی) تکمیل و مستند است؛ علت دقیق run #18 به‌دلیل نبود annotation/log همچنان اثبات نشده است.
+- محور 2 (تنظیمات Build/Test و گزارش‌دهی) همچنان فعال است. helper/settings و اصلاحات Runner ثبت شده‌اند؛ نسخه جاری Runner با blob `e73f71c32febfd64cf01bfdc34a0778bad7458f5` از Git استخراج و با Windows PowerShell 5.1 Parser بررسی شد: `SyntaxErrors=0`.
+- اصلاحات Runner هنوز از نظر رفتار runtime به‌طور کامل تأیید نشده‌اند. آزمون‌های Mock باقی‌مانده: JUnit malformed با CTest exit 29 و 0؛ شمارنده مفقود/نامعتبر؛ CTest=29 بدون JUnit؛ شکست نوشتن summary پس از اجرای Mock CTest با حفظ exit code اصلی (برای CTest=29 و CTest=0)؛ و ReportDirectory که از ابتدا فایل است و باید پیش از اجرای CTest رد شود. آزمون collision برای log/JUnit/summary نیز باید با RunId یکتا و بدون overwrite بررسی شود.
+- Smokeهای تأییدشده RunnerSmoke-01/-02 و سناریوی BlockedSummary-Fix03 تکرار نشوند. همه آزمون‌های جدید باید در یک مسیر تازه و ایزوله انجام شوند و خروجی فرزند با `Start-Process -Wait -PassThru` ثبت شود.
+- بعد از تکمیل این Mockها، ادامه محور 2 شامل بازبینی `rod-dev.ps1`، قرارداد/پیاده‌سازی Report v2، تجمیع چندمرحله‌ای، Native/SharedRunner parity، مسیر invocation workflow و بررسی PS7 (در صورت دسترسی) است. هیچ Build/CTest واقعی یا GitHub Actions در این مرحله اجرا نمی‌شود.
+- محورهای 3 تا 7 همچنان باز هستند: Engineering Reference و `AGENTS.md`؛ Developer/Reviewer workflow؛ ارزیابی Ollama/Qwen3:4B و مدل‌های رایگان؛ Dependabot/security؛ طبقه‌بندی تست‌های GUI/Direct/Recorded/Webcam/hardware و بررسی NativeCommandError.
+- Cloud CI به‌دلیل محدودیت usage/budget و شرط هزینه صفر مسدود باقی می‌ماند. closeout، بازبینی نهایی و انتقال تصمیمات پایدار به `rmf.txt` نیز بعد از تکمیل کارهای مجاز باقی است.
+- گام اجرایی بعدی: آماده‌سازی و اجرای ماتریس Mock مستقل در یک مسیر تازه برای موارد فوق؛ هیچ تغییر دیگری در Runner یا سورس برنامه در این گام لازم نیست.
