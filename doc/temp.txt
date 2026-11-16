@@ -77,7 +77,7 @@ Additional checks:
 - Report-write failure test confirmed warnings were emitted while the original operation result remained intact.
 - JUnit filenames and main summaries were checked for RunId consistency.
 
-## 4. Technical review results and remaining reporting improvement
+## 4. Technical review results and reporting improvement
 
 All four targeted technical review items have now been exercised in the isolated fixture/experimental environment:
 
@@ -138,13 +138,5 @@ Mandatory constraints remain:
 - Do not perform further commits, pushes, merges, pull requests, branch promotions, or branch changes without explicit user approval.
 - Keep GitHub Actions spending at zero; do not enable paid spending.
 - Do not interpret an automation failure as an application Build/Test failure.
-
-Do not perform the next documentation step until the user directs it.
-
-1. Complete and review this `doc/temp.txt` record first.
-2. Update the English comprehensive automation document.
-3. Update the Persian comprehensive automation document to match the English document.
-4. Update `rmf.txt` with the stable rules and completed/remaining items.
-5. Review all documentation diffs with the user before any further repository operation.
 
 Do not perform the next documentation step until the user directs it.
