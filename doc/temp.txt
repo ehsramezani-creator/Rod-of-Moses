@@ -136,3 +136,14 @@ These are not to be marked complete based on local test results. Do not trigger 
 - [ ] Review the full diff and validate every changed script/document.
 - [ ] Record durable decisions, validation evidence, and unresolved work in the appropriate permanent documentation.
 - [ ] Keep this checklist updated during the session. After the authorized work is complete, transfer lasting results to the permanent handoff and clear this temporary checklist for the next session.
+
+
+## Billing verification — 2026-11-16
+
+- User-provided GitHub Billing Overview shows GitHub Free ($0/month), Copilot Free ($0/month), no next payment due, and no payment history.
+- November 1–30, 2026 metered usage is $12.04 gross, offset by $12.04 included-usage discounts; the resulting payable amount shown is $0.00.
+- The usage-by-repository view attributes the full $12.04 gross amount to Rod-of-Moses.
+- User-provided Budgets and alerts view shows five account-level budgets. The GitHub Actions budget is $0.00 / $0.00 and explicitly reports “100% Usage blocked”; Git LFS, Packages, Codespaces, and All AI Credit SKUs also show $0.00 / $0.00 and “Usage blocked”.
+- Official GitHub billing documentation states GitHub Free includes $12/month in compute usage; standard GitHub-hosted runners for private repositories draw from this included compute amount. Once included compute is consumed, usage is blocked if there is no valid payment method on file. Sources: https://docs.github.com/en/billing/concepts/product-billing/github-actions and https://docs.github.com/en/billing/concepts/budgets-and-alerts.
+- Assessment: the account's Actions execution restriction is consistent with the full $12.04 included compute allowance being consumed and the Actions budget being zero/usage blocked. The observed $12.04 included-usage discount means no payable overage is shown. This is a billing/usage restriction, not evidence of a source-code or CMake failure.
+- No payment method, budget, plan, repository visibility, workflow, or Actions run was changed or triggered. Do not trigger/rerun Actions until the user explicitly authorizes a path that preserves the zero-spend requirement.
