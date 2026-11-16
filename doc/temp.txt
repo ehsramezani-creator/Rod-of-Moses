@@ -704,3 +704,13 @@ The settings reader should accept the settings file path as an optional explicit
   5. The JUnit parser accepts a root `testsuite` or direct child `testsuite` nodes under another root; this should be tested for both common root shapes.
 - These are static code-review findings and test hypotheses, **not yet confirmed runtime defects**. No actual CMake/CTest or application build has been run for this review.
 - **Next validation stage:** create a fresh, non-existing `RunnerSmoke-03` directory and use mock `cmake.cmd` / `ctest.cmd` only. Test: (a) Configure child exit code 23 is preserved in process exit and JSON; (b) Test child exit code 29 with no JUnit keeps 29 and marks test counts unknown; (c) Test child exit code 29 with malformed JUnit to determine whether the trap overwrites it; (d) valid JUnit with `testsuite` and `testsuites` roots; (e) malformed/missing count attributes; and (f) an isolated report-directory failure after a mock child returns nonzero. Keep all artifacts under the new test directory; do not touch protected paths or change runner code until results are reviewed.
+
+## RunnerSmoke-03 partial execution results — 2026-11-16
+
+- User created the isolated `RunnerSmoke-03` directory and verified exact Git blob hashes for all three automation files before running tests.
+- Configure mock child exit code 23 was preserved: PowerShell process exit = 23; JSON `ExitCode=23`, `Status=FAIL`.
+- Test mock child exit code 29 with no JUnit was preserved: process exit = 29; JSON `ExitCode=29`, `Status=FAIL`; test counts remained null/unknown.
+- The third case was named `ctest-29-malformed-junit`, but the mock wrote `<testsuites>BROKEN</testsuites>`, which is well-formed XML. The Runner accepted it and recorded zero counts; process and JSON exit remained 29. The test harness then stopped because it incorrectly expected exit code 1. This is a harness expectation error, not a Runner failure.
+- Cases for valid single/multiple suites, missing attributes, and blocked report-directory behavior did not execute because the harness stopped at the third case.
+- No code or project source was changed. Only mock tools and isolated test fixtures under `RunnerSmoke-03` were used.
+- Next: resume only the unexecuted cases in fresh subdirectories under `RunnerSmoke-03`, correcting the third case expectation to 29. Then use a separate fresh `RunnerSmoke-04` fixture to test genuinely malformed XML (e.g. mismatched opening/closing tags), without overwriting the existing mock scripts or evidence. Keep real CMake/CTest/build out of scope.
