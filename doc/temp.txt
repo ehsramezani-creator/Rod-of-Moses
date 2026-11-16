@@ -728,3 +728,14 @@ The settings reader should accept the settings file path as an optional explicit
 - تمام اجراها با Mock در مسیر ایزوله `RunnerSmoke-03` بودند. هیچ CMake/CTest واقعی، Build برنامه، Actions، تغییر سورس برنامه یا تغییر مسیرهای محافظت‌شده انجام نشد.
 - آزمون XML واقعاً malformed و آزمون حفظ exit code غیرصفر در صورت شکست پس‌پردازش/گزارش‌نویسی هنوز اجرا نشده‌اند. PowerShell 7 و اجرای واقعی CMake/CTest نیز همچنان اعتبارسنجی نشده‌اند.
 - گام بعدی: یک محیط تازه و غیرموجود `RunnerSmoke-04` برای XML واقعاً malformed و آزمون حفظ exit code اصلی در صورت شکست پس‌پردازش ایجاد شود؛ سپس اصلاحات فقط در فایل‌های automation و پس از بررسی دقیق مجاز هستند.
+
+
+## RunnerSmoke-04 آزمون‌های تکمیلی آماده اجرا — 2026-11-16
+
+- Runner و settings از `hardstone` دوباره خوانده شدند؛ blob فعلی Runner همچنان `1877c295ca013611be07ac97d2dd4f95b9a2d910` است.
+- آزمون بعدی به دو سناریوی مستقل در پوشه تازه `RunnerSmoke-04` تقسیم شد:
+  1. Mock CTest با ExitCode=29 یک XML واقعاً malformed تولید کند؛ انتظار فعلی از کد، ورود به trap و ExitCode نهایی 1 است. باید محتوای failure summary و FailureStage=Test نیز بررسی شود.
+  2. Mock CTest با ExitCode=29 یک JUnit معتبر تولید کند و هم‌زمان مسیر فایل JSON summary را به‌صورت یک directory ایجاد کند تا نوشتن summary عادی و failure summary شکست بخورد. باید ثابت شود ابزار اجرا شده، گزارش قابل نوشتن نیست و کد خروجی wrapper چه می‌شود.
+- اسکریپت اجرایی برای کاربر ارائه شده است؛ **این دو آزمون هنوز اجرا نشده‌اند و نتیجه‌ای برایشان ثبت نمی‌شود.**
+- برای جلوگیری از تغییر شواهد قبلی، فایل‌های سه‌گانه automation از نسخه دقیق و قبلاً hash-verified در `RunnerSmoke-03` به پوشه جدید کپی و مجدداً با blobهای `FETCH_HEAD` تطبیق داده می‌شوند. اگر تطبیق یا پیش‌شرط مسیرها برقرار نباشد، آزمون متوقف می‌شود.
+- تمام ابزارهای اجرایی Mock هستند؛ هیچ CMake/CTest واقعی، Build برنامه، GitHub Actions، سورس برنامه یا مسیر محافظت‌شده‌ای نباید استفاده یا تغییر کند.
