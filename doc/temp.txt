@@ -749,3 +749,13 @@ The settings reader should accept the settings file path as an optional explicit
 - نتیجه: سناریوی XML malformed PASS و نقص حفظ ExitCode در مسیر trap تأیید شد؛ سناریوی blocked-summary **نامعتبر/اجرا‌نشده از نظر هدف آزمایش** است، نه PASS و نه FAIL محصول.
 - همه اجراها mock-only بودند. هیچ CMake/CTest واقعی، Build برنامه، Actions، سورس برنامه یا مسیر محافظت‌شده‌ای اجرا/تغییر داده نشد. فایل‌های قبلی RunnerSmoke-01 تا 03 و همین‌طور RunnerSmoke-04 حفظ شوند.
 - گام بعدی: فقط سناریوی دوم را در یک زیرپوشه تازه و غیرموجود زیر `RunnerSmoke-04` تکرار کن. مسیر summary را از روی نام واقعی JUnit با PowerShell تعیین کن (به‌جای substitution در batch)، سپس پیش از اجرای Runner یا از داخل mock با مسیر دقیق، directory مسدودکننده را ایجاد کن. تأیید کن CTest اجرا شده، مسیر دقیق summary یک directory است، فایل summary ایجاد نشده و کد خروجی wrapper مشاهده شده است. فایل‌ها و شواهد قبلی overwrite نشوند.
+
+
+## RunnerSmoke-04 مسدودسازی Summary — اجرای اصلاح‌شده، 2026-11-16
+
+- کاربر سناریوی اصلاح‌شده را در مسیر تازه `BlockedSummary-Fix01` اجرا کرد. فایل‌های Runner و settings پیش از کپی و پس از کپی با blobهای Git تطبیق داده شدند.
+- خروجی نشان می‌دهد Mock CTest اجرا شده و Runner نتوانسته فایل summary را در مسیر موردنظر بنویسد؛ پیام `Could not write failure reports` نیز ثبت شده است. بنابراین failure مسیر گزارش و تلاش ناموفق برای نوشتن گزارش خطا مشاهده شد.
+- بااین‌حال PowerShell 5.1 والد، stderr فرایند فرزند را از طریق `2>&1` به ErrorRecord تبدیل کرد و به‌علت `$ErrorActionPreference = Stop` اجرای harness را متوقف ساخت. در نتیجه کد خروجی فرزند در متغیر ثبت نشد و assertionهای نهایی اجرا نشدند.
+- وضعیت این آزمون: **مسدودسازی گزارش تأیید شد؛ کد خروجی نهایی Runner نامشخص است.** این اجرا را PASS کامل یا نتیجه قطعی درباره حفظ/جایگزینی ExitCode تلقی نکنید.
+- هیچ فایل Runner یا سورس برنامه تغییر نکرد؛ اجرا mock-only بود و مسیرهای محافظت‌شده دست‌نخورده ماندند.
+- گام بعدی: اگر تعیین کد خروجی ضروری است، در یک زیرپوشه تازه و غیرموجود، stdout و stderr فرایند فرزند را مستقیماً به دو فایل جداگانه redirect کن (از `2>&1` استفاده نکن)، سپس بلافاصله `$LASTEXITCODE` را ذخیره و گزارش کن. هیچ مسیر یا شواهد موجودی overwrite نشود.
