@@ -1,0 +1,244 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('Configure', 'Build', 'Test')]
+    [string]$Action,
+
+    [string]$SourceDirectory = (Join-Path $PSScriptRoot '..\InputSource'),
+    [string]$BuildDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build'),
+    [ValidateSet('Debug', 'Release')]
+    [string]$Configuration = 'Release',
+    [ValidateRange(1, 128)]
+    [int]$Parallel = 4,
+    [string]$VcpkgRoot = $env:VCPKG_ROOT,
+    [string]$VcpkgDownloads = $env:VCPKG_DOWNLOADS,
+    [string]$ReportDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build\reports'),
+    [ValidateSet('ON', 'OFF')]
+    [string]$WindowsDeployment = 'OFF',
+    [string]$RunId
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$started = Get-Date
+if ([string]::IsNullOrWhiteSpace($RunId)) {
+    $runId = [guid]::NewGuid().ToString('N')
+} else {
+    $runId = $RunId.Trim()
+}
+$stamp = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$runId"
+
+$source = $SourceDirectory
+$build = $BuildDirectory
+$reports = $ReportDirectory
+
+$log = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-$($Configuration.ToLowerInvariant()).log"
+$junit = Join-Path $reports "$stamp-$($Configuration.ToLowerInvariant())-tests.xml"
+$jsonPath = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-summary.json"
+
+$exitCode = 1
+$command = $null
+$arguments = @()
+$testSummary = $null
+$commit = $null
+$branch = $null
+$failureStage = 'Preflight'
+
+trap {
+    $failureRecord = $_
+    $failureMessage = $failureRecord.Exception.Message
+
+    try {
+        New-Item -ItemType Directory -Force -Path $reports -ErrorAction Stop | Out-Null
+
+        $failureText = @(
+            "STATUS: FAIL"
+            "FAILURE STAGE: $failureStage"
+            "ERROR: $failureMessage"
+        )
+
+        $failureText | Add-Content -LiteralPath $log -Encoding UTF8
+
+        $failureSummary = [pscustomobject]@{
+            SchemaVersion = 1
+            RunId = $runId
+            Timestamp = (Get-Date).ToString('o')
+            Action = $Action
+            Configuration = $Configuration
+            SourceDirectory = $source
+            BuildDirectory = $build
+            Branch = $branch
+            Commit = $commit
+            ExitCode = 1
+            Status = 'FAIL'
+            FailureStage = $failureStage
+            Error = $failureMessage
+            DurationSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 2)
+            Log = $log
+            Tests = $testSummary
+        }
+
+        $failureSummary |
+            ConvertTo-Json -Depth 6 |
+            Set-Content -LiteralPath $jsonPath -Encoding UTF8
+
+        Write-Host "STATUS: FAIL"
+        Write-Host "FAILURE STAGE: $failureStage"
+        Write-Host "EXIT CODE: 1"
+        Write-Host "LOG: $log"
+        Write-Host "JSON: $jsonPath"
+        Write-Host "ERROR: $failureMessage"
+    }
+    catch {
+        Write-Warning "Could not write failure reports: $($_.Exception.Message)"
+        Write-Error $failureMessage
+    }
+
+    exit 1
+}
+
+$source = (Resolve-Path -LiteralPath $SourceDirectory -ErrorAction Stop).Path
+$build = [System.IO.Path]::GetFullPath($BuildDirectory)
+$reports = [System.IO.Path]::GetFullPath($ReportDirectory)
+
+New-Item -ItemType Directory -Force -Path $build, $reports | Out-Null
+
+$log = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-$($Configuration.ToLowerInvariant()).log"
+$junit = Join-Path $reports "$stamp-$($Configuration.ToLowerInvariant())-tests.xml"
+$jsonPath = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-summary.json"
+
+
+
+switch ($Action) {
+    'Configure' {
+        $cmakeLists = Join-Path $source 'CMakeLists.txt'
+        if (-not (Test-Path -LiteralPath $cmakeLists -PathType Leaf)) {
+            throw "CMakeLists.txt was not found in source directory: $source"
+        }
+        $command = (Get-Command cmake -ErrorAction Stop).Source
+        $arguments = @('-S', $source, '-B', $build)
+        if (-not [string]::IsNullOrWhiteSpace($VcpkgRoot)) {
+            $toolchain = Join-Path $VcpkgRoot 'scripts\buildsystems\vcpkg.cmake'
+            if (-not (Test-Path -LiteralPath $toolchain -PathType Leaf)) {
+                throw "vcpkg toolchain file was not found: $toolchain"
+            }
+            $arguments += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
+            $arguments += '-DVCPKG_TARGET_TRIPLET=x64-windows'
+            $env:VCPKG_ROOT = $VcpkgRoot
+            if (-not [string]::IsNullOrWhiteSpace($VcpkgDownloads)) {
+                if (-not (Test-Path -LiteralPath $VcpkgDownloads -PathType Container)) {
+                    throw "vcpkg downloads directory was not found: $VcpkgDownloads"
+                }
+                $env:VCPKG_DOWNLOADS = $VcpkgDownloads
+            }
+        }
+        $arguments += "-DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=$WindowsDeployment"
+    }
+    'Build' {
+        if (-not (Test-Path -LiteralPath (Join-Path $build 'CMakeCache.txt') -PathType Leaf)) {
+            throw "Build tree is not configured: $build"
+        }
+        $command = (Get-Command cmake -ErrorAction Stop).Source
+        $arguments = @('--build', $build, '--config', $Configuration, '--parallel', "$Parallel")
+    }
+    'Test' {
+        if (-not (Test-Path -LiteralPath (Join-Path $build 'CTestTestfile.cmake') -PathType Leaf)) {
+            throw "CTest metadata was not found. Configure the build tree first: $build"
+        }
+        $command = (Get-Command ctest -ErrorAction Stop).Source
+        $arguments = @('--test-dir', $build, '-C', $Configuration, '--output-on-failure', '--output-junit', $junit)
+    }
+}
+
+Write-Host "Action: $Action"
+Write-Host "Source: $source"
+Write-Host "Build: $build"
+Write-Host "Configuration: $Configuration"
+Write-Host "> $command $($arguments -join ' ')"
+
+$failureStage = $Action
+$previousPreference = $ErrorActionPreference
+
+try {
+    $ErrorActionPreference = 'Continue'
+    & $command @arguments 2>&1 | Tee-Object -FilePath $log
+    $exitCode = $LASTEXITCODE
+}
+finally {
+    $ErrorActionPreference = $previousPreference
+}
+if ($Action -eq 'Test') {
+    if (Test-Path -LiteralPath $junit -PathType Leaf) {
+        [xml]$xml = Get-Content -LiteralPath $junit -Raw
+        $root = $xml.DocumentElement
+        $suites = if ($root.LocalName -eq 'testsuite') { @($root) } else { @($root.SelectNodes('./testsuite')) }
+        $totals = @{ Tests = 0; Failures = 0; Errors = 0; Skipped = 0 }
+        foreach ($suite in $suites) {
+            foreach ($key in @('Tests', 'Failures', 'Errors', 'Skipped')) {
+                $value = 0
+                [void][int]::TryParse($suite.GetAttribute($key.ToLowerInvariant()), [ref]$value)
+                $totals[$key] += $value
+            }
+        }
+        $testSummary = [pscustomobject]@{
+            Tests = $totals.Tests
+            Failures = $totals.Failures
+            Errors = $totals.Errors
+            Skipped = $totals.Skipped
+            JUnitReport = $junit
+        }
+    }
+    elseif ($exitCode -eq 0) {
+        throw "CTest did not create the expected JUnit report: $junit"
+    }
+    else {
+        Write-Warning "CTest failed and did not create a JUnit report: $junit"
+        $testSummary = [pscustomobject]@{
+            Tests = $null
+            Failures = $null
+            Errors = $null
+            Skipped = $null
+            JUnitReport = $null
+        }
+    }
+}
+
+$commit = $null
+$branch = $null
+try {
+    $repoRoot = (& git -C $source rev-parse --show-toplevel 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and $repoRoot) {
+        $commit = (& git -C $repoRoot rev-parse HEAD 2>$null | Out-String).Trim()
+        $branch = (& git -C $repoRoot branch --show-current 2>$null | Out-String).Trim()
+    }
+} catch { }
+
+$summary = [pscustomobject]@{
+    SchemaVersion = 1
+            RunId = $runId
+    Timestamp = (Get-Date).ToString('o')
+    Action = $Action
+    Configuration = $Configuration
+    SourceDirectory = $source
+    BuildDirectory = $build
+    Branch = $branch
+    Commit = $commit
+    ExitCode = $exitCode
+    Status = if ($exitCode -eq 0) { 'PASS' } else { 'FAIL' }
+    FailureStage = if ($exitCode -eq 0) { $null } else { $failureStage }
+    DurationSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 2)
+    Log = $log
+    Tests = $testSummary
+}
+$jsonPath = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-summary.json"
+$summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
+
+Write-Host "STATUS: $($summary.Status)"
+Write-Host "EXIT CODE: $exitCode"
+Write-Host "LOG: $log"
+Write-Host "JSON: $jsonPath"
+if ($testSummary) {
+    Write-Host "TESTS: $($testSummary.Tests); FAILURES: $($testSummary.Failures); ERRORS: $($testSummary.Errors); SKIPPED: $($testSummary.Skipped)"
+}
+exit $exitCode
