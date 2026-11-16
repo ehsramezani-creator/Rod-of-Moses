@@ -881,3 +881,13 @@ The settings reader should accept the settings file path as an optional explicit
 
 - بازبینی ایمنی تکمیلی پیش از آزمون، دو مورد را نیز پوشش داد: probe موقت فقط وقتی حذف می‌شود که همین اجرا آن را ساخته باشد؛ و Trap فقط log متعلق به همین Run را تغییر می‌دهد، نه فایل log ازپیش‌موجود. این اصلاحات در blob نهایی بالا لحاظ شده‌اند.
 - هیچ فایل سورس برنامه، workflow، build/package/snapshot، فایل `.bak` یا فایل محافظت‌شده‌ای تغییر نکرد؛ هیچ Build واقعی، GitHub Actions، merge/PR یا تغییر شاخه‌ای انجام نشد.
+
+
+## بازبینی ایستای تکمیلی Runner — 2026-11-17
+
+- در ادامه گام بعدی، بازبینی نسخه نهایی `tools/rod-build.ps1` یک خطر دیگر را آشکار کرد: هنگام collision روی نام summary، Trap می‌توانست summary ازپیش‌موجود را با failure summary جایگزین کند.
+- این مورد اصلاح شد: Trap اکنون فقط در صورت نبودن فایل summary آن را ایجاد می‌کند و در صورت وجود، از overwrite خودداری می‌کند. فایل Runner پس از تغییر دوباره fetch و تطابق کامل تأیید شد.
+- نسخه جاری Runner: blob `e73f71c32febfd64cf01bfdc34a0778bad7458f5`، commit اصلاح تکمیلی `9e57b98e8572d2fa1c4f87a91c8639c1a2e5f2cc`.
+- بررسی ساختاری متنی روی 353 خط انجام شد: جفت delimiterهای `{}`, `()`, `[]` متوازن است؛ رشته تک/دوکوتیشن بازمانده مشاهده نشد؛ یک Trap وجود دارد و در آن `Write-Error` وجود ندارد.
+- این بررسی ساختاری جایگزین PowerShell Parser نیست. اجرای `System.Management.Automation.Language.Parser::ParseFile` در Windows PowerShell 5.1 از طریق GitHub connector امکان‌پذیر نیست؛ ابزار اجرای PowerShell/ترمینال در این محیط در دسترس نیست و به‌دلیل عدم پذیرش handoff، محیط Work فراخوانی نشد.
+- بنابراین آزمون Parser و تمام Mock regressionها هنوز باز هستند؛ هیچ ادعای قبولی PowerShell یا اجرای تست مطرح نمی‌شود. گام عملی بعدی باید اجرای Parser در محیط Windows کاربر و سپس تست‌های Mock هدفمند با مسیرهای کاملاً تازه باشد.
