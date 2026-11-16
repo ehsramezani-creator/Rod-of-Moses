@@ -412,3 +412,37 @@ The reusable PowerShell wrapper should collect step results in an ordered list a
 
 This is the default reporting standard for future multi-command build/test instructions. Prefer a short final report over asking the user to copy long PowerShell output. The full log remains the diagnostic source when a failure needs investigation.
 
+## Automation validation handoff — 2026-11-16
+
+The following is the latest local automation validation checkpoint. It supplements older dated automation notes above; do not treat earlier pending statements as current when this section supersedes them.
+
+### Documentation updated on hardstone
+
+- `doc/temp.txt`: updated technical review results and the remaining JSON-report improvement.
+- `newdoc/doc/git-automation-EN.txt`: added Section 15, Follow-up LDM Reliability Validation.
+- `newdoc/doc/git-automation-FA.txt`: added the matching Persian Section 15.
+- These are documentation-only commits on `hardstone`; no application code or automation scripts were changed by these documentation updates.
+
+### Verified local automation results
+
+All tests below were performed in an isolated experimental clone and temporary fixture workspaces. The experimental script changes remain uncommitted in that clone and have not been promoted to `hardstone`.
+
+- Intentional Configure, Build, and Test failures were exercised through LDM. Failure stages and non-zero results propagated to the parent. The intentional CTest failure returned 8; the parent LDM returned 1, generated JUnit, and correctly aggregated the failure.
+- Repeated Configure against one Workspace passed after the stable-snapshot correction. The previous snapshot was preserved in a timestamped sibling; the refreshed snapshot remained at the stable `source-snapshot` path referenced by CMakeCache.
+- Separate Build and Test LDM processes reported the same stable snapshot path. The fixture Build passed; its deliberately failing test produced the expected Test failure.
+- Two full LDM Configure processes were launched against one Workspace. The first held the lock and completed successfully; the second was started only after lock ownership was confirmed and was rejected with exit code 1.
+- The first concurrent process's TXT report records `OVERALL: SUCCESS`. Its numeric exit code was not recoverable from the captured PowerShell process object. The parent JSON summary currently has no `ExitCode` or `OverallStatus` properties.
+
+### Remaining automation reporting improvement
+
+- [ ] Consider adding `ExitCode` and `OverallStatus` to the parent LDM JSON summary. This is a reporting enhancement, not a failure of the verified lock, snapshot, or child-failure behavior.
+
+### Boundaries and next steps
+
+- The experimental changes are limited to `tools/rod-build.ps1` and `tools/rod-dev.ps1` in the isolated clone, plus intentional backup files there.
+- No application source code was changed.
+- The main repository and its existing build/package directories and snapshots were left untouched.
+- No GitHub Actions run was executed; cloud CI remains subject to the existing $0 spending rule and quota availability.
+- No experimental script commit, push, PR, merge, branch promotion, or branch change was performed.
+- Do not promote the scripts until their remaining review is complete and the user explicitly approves the relevant Git operations.
+- Continue with review of the experimental script diff and the JSON summary enhancement as appropriate. Preserve the agreed documentation and branch-approval safeguards.
