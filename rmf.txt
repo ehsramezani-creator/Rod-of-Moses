@@ -1,6 +1,6 @@
 # Rod-of-Moses — Development Handoff
 
-Last updated: 2026-11-14
+Last updated: 2026-11-16
 
 This file is the concise entry point for resuming work and the index to the project's documentation. Read it first, then consult the relevant topic documents under `doc/`. Verify the actual repository state before relying on any dated or historical checkpoint.
 
@@ -31,7 +31,7 @@ The descriptions below are based on the `hardstone` branch inventory. For files 
 |---|---|---|
 | [doc/dev.txt](doc/dev.txt) | English | Permanent development workflow. Defines the responsibilities of `develop`, `hardstone`, and `master`; the development-session sequence; dependency-update/Dependabot handling; Git safety and branch-promotion rules; documentation roles; and validation requirements before promotion to `hardstone`. |
 | [doc/dev-FA.txt](doc/dev-FA.txt) | Persian | Persian counterpart of `dev.txt`. Describes the same branch strategy, development workflow, dependency-update process, Git safeguards, documentation responsibilities, and validation requirements. |
-| [doc/temp.txt](doc/temp.txt) | English | Temporary checklist for the active work session. Its current content says that there are no active tasks. It is not the permanent project-status record. |
+| [doc/temp.txt](doc/temp.txt) | English | Temporary checklist for the active work session. It is currently empty after completion and transfer of the 2026-11-16 automation session; populate it with authorized next-session tasks when work begins. It is not the permanent project-status record. |
 | [doc/temp-FA.txt](doc/temp-FA.txt) | Persian | Persian counterpart of `temp.txt`. Its current content says that there are no active tasks. |
 | [doc/history.txt](doc/history.txt) | English | Detailed chronological development record. Covers completed implementation, capture sources, Adaptor and AlgorithmConnector, build/test results, manual verification, architecture reviews, historical defects and their later status, deployment milestones, Git checkpoints, completed priorities, and remaining work. Dates and evidence are retained; older checkpoints are historical and must not automatically be treated as current. |
 | [doc/history-FA.txt](doc/history-FA.txt) | Persian | Persian counterpart of `history.txt`, covering the same development chronology, implementation and deployment milestones, test evidence, dated checkpoints, decisions, and outstanding work. |
@@ -124,7 +124,7 @@ Rod-of-Moses is **not yet a complete Game-playing AI Agent**. It does not curren
 
 ### Latest verified upstream development status — 2026-11-13
 
-The status below is carried forward from the latest consolidated handoff on `develop` and its release record in `CHANGELOG.txt`. It describes the latest reported development work on `develop`; it does **not** mean that the corresponding source-code commits have been promoted to or are present in `hardstone`. The `hardstone` branch remains its own stable code line until a separately authorized promotion. The `doc/temp.txt` and `doc/temp-FA.txt` files on `hardstone` still contain the older note that there are no active tasks; the current unfinished development backlog is preserved below from the `develop` handoff. Older dated statements elsewhere in the documentation are historical when they conflict with this status.
+The status below is carried forward from the latest consolidated handoff on `develop` and its release record in `CHANGELOG.txt`. It describes the latest reported development work on `develop`; it does **not** mean that the corresponding source-code commits have been promoted to or are present in `hardstone`. The `hardstone` branch remains its own stable code line until a separately authorized promotion. The `doc/temp.txt` file on `hardstone` is currently empty and ready for the next authorized session; the current unfinished development backlog is preserved below from the `develop` handoff. Older dated statements elsewhere in the documentation are historical when they conflict with this status.
 
 **Completed and validated**
 - **Slice 1A — AlgorithmManagement contracts and registry:** implemented; registry test registered and passed. Full Windows Debug and Release validation passed (21/21 tests in each configuration at that checkpoint).
@@ -213,7 +213,7 @@ Do not infer current branch heads or synchronization from old documentation. Bef
 7. Read `doc/build.txt` before configuring, building, testing, running, or packaging. Verify local paths and tool versions first.
 8. Read `doc/GitHubActions.txt` before changing CI, Dependabot, or repository automation.
 9. Read `doc/ap.txt` when continuing the game-agent capability framework, Game Skills/CV Algorithms analysis, or the project-research matrix.
-10. Use `doc/temp.txt` only as the temporary checklist for a newly authorized active session. It currently has no active tasks.
+10. Use `doc/temp.txt` only as the temporary checklist for a newly authorized active session. It is currently empty; add only the next session's concrete tasks when authorized.
 11. Obtain explicit authorization before source-code changes, algorithm integration, PR merges, or destructive Git operations.
 
 
@@ -414,35 +414,48 @@ This is the default reporting standard for future multi-command build/test instr
 
 ## Automation validation handoff — 2026-11-16
 
-The following is the latest local automation validation checkpoint. It supplements older dated automation notes above; do not treat earlier pending statements as current when this section supersedes them.
+This is the current automation handoff, aligned with the latest reviewed status in `newdoc/doc/git-automation-EN.txt`, especially Section 16. It supersedes the older automation status recorded in earlier parts of this file where they conflict. The comprehensive report remains the detailed source for automation history and technical procedures.
 
-### Documentation updated on hardstone
+### Local Development Manager and build runner — implemented and published
 
-- `doc/temp.txt`: updated technical review results and the remaining JSON-report improvement.
-- `newdoc/doc/git-automation-EN.txt`: added Section 15, Follow-up LDM Reliability Validation.
-- `newdoc/doc/git-automation-FA.txt`: added the matching Persian Section 15.
-- These are documentation-only commits on `hardstone`; no application code or automation scripts were changed by these documentation updates.
+- The independent PowerShell tools `tools/rod-dev.ps1` (Local Development Manager, LDM) and `tools/rod-build.ps1` (shared build runner) are implemented and committed to `hardstone`.
+- Published commit: `408253f22905ab45045a6b11cee81649a8f91196` — `Add isolated local development and build runner`.
+- The commit contains only the two automation scripts. The local branch was rebased onto the fetched remote history before push; 12 remote commits were preserved. The push succeeded, and local `HEAD` matched `origin/hardstone` afterward.
+- The LDM supports `status`, `configure`, `build`, `test`, `run`, `report`, and `validate`. It supports SharedRunner and Native backends, RunId-correlated reports, exclusive workspace locking, path-overlap validation, JUnit selection/aggregation, live Native output streaming, stable source-snapshot reuse, and parent JSON/TXT status reporting.
+- LDM and SharedRunner are optional wrappers. Direct CMake/MSBuild/CTest workflows must remain usable independently.
 
-### Verified local automation results
+### Verified local validation — 2026-11-16
 
-All tests below were performed in an isolated experimental clone and temporary fixture workspaces. The experimental script changes remain uncommitted in that clone and have not been promoted to `hardstone`.
+All results below are local validation from an isolated experimental clone and temporary fixture workspaces; they are not GitHub-hosted CI evidence.
 
-- Intentional Configure, Build, and Test failures were exercised through LDM. Failure stages and non-zero results propagated to the parent. The intentional CTest failure returned 8; the parent LDM returned 1, generated JUnit, and correctly aggregated the failure.
-- Repeated Configure against one Workspace passed after the stable-snapshot correction. The previous snapshot was preserved in a timestamped sibling; the refreshed snapshot remained at the stable `source-snapshot` path referenced by CMakeCache.
-- Separate Build and Test LDM processes reported the same stable snapshot path. The fixture Build passed; its deliberately failing test produced the expected Test failure.
-- Two full LDM Configure processes were launched against one Workspace. The first held the lock and completed successfully; the second was started only after lock ownership was confirmed and was rejected with exit code 1.
-- The first concurrent process's TXT report records `OVERALL: SUCCESS`. Its numeric exit code was not recoverable from the captured PowerShell process object. The parent JSON summary currently has no `ExitCode` or `OverallStatus` properties.
+- Both scripts passed PowerShell parser validation with zero syntax errors; `git diff --check` passed with only line-ending conversion warnings.
+- Path validation passed, including rejection of unsafe overlaps and acceptance of the supported Reports-inside-Build arrangement.
+- Workspace locking passed primitive and full-LDM contention tests. A second concurrent action was rejected with exit code 1 while the first held the lock; the first Configure completed successfully.
+- Backend selection/fallback passed for SharedRunner available, SharedRunner unavailable (Native fallback), and explicitly selected Native.
+- SharedRunner end-to-end: Configure, Debug Build, Debug CTest 24/24, Release Build, and Release CTest 24/24 passed; overall exit code 0.
+- Native end-to-end: Configure, Debug Build, Debug CTest 24/24, Release Build, and Release CTest 24/24 passed; overall exit code 0.
+- Across both backends, 96 test executions completed with no failures. JSON, TXT, and JUnit reports were generated and audited.
+- Intentional Configure, Build, and Test failures correctly propagated to the parent LDM with the relevant failure stage. The failing child CTest returned 8; the parent returned 1 and the JUnit aggregation included the failure.
+- Stable snapshot refresh and Workspace reuse passed. Previous snapshots were preserved under unique timestamped sibling paths; the refreshed snapshot remained at the stable `source-snapshot` path used by later Build/Test processes.
+- Parent JSON now includes `OverallStatus` and `ExitCode`. TXT, JSON, and actual process exit values matched in success and failure retests: `SUCCESS` / `0` and `FAILED` / `1`.
+- Report-write failure warnings did not replace the original operation result; Native live streaming and non-zero exit propagation were also verified.
 
-### Remaining automation reporting improvement
+### Repository and safety boundaries
 
-- [ ] Consider adding `ExitCode` and `OverallStatus` to the parent LDM JSON summary. This is a reporting enhancement, not a failure of the verified lock, snapshot, or child-failure behavior.
+- No Rod-of-Moses application source code was changed.
+- The main working repository and its existing build/package directories were not used or modified by these experiments.
+- Six timestamped `.bak` files remain untracked in the experimental clone; they were not staged, committed, or pushed. Preserve them unless separately authorized.
+- No GitHub Actions run was performed. Local validation must not be described as cloud CI success.
+- The application-code freeze remains in force until its existing release criteria are met or the owner changes that decision.
+- Preserve existing folders, snapshots, build/package directories, and backup files. Do not perform further commits, pushes, merges, PRs, branch promotions, branch changes, or destructive Git operations without explicit authorization.
 
-### Boundaries and next steps
+### Remaining automation work
 
-- The experimental changes are limited to `tools/rod-build.ps1` and `tools/rod-dev.ps1` in the isolated clone, plus intentional backup files there.
-- No application source code was changed.
-- The main repository and its existing build/package directories and snapshots were left untouched.
-- No GitHub Actions run was executed; cloud CI remains subject to the existing $0 spending rule and quota availability.
-- No experimental script commit, push, PR, merge, branch promotion, or branch change was performed.
-- Do not promote the scripts until their remaining review is complete and the user explicitly approves the relevant Git operations.
-- Continue with review of the experimental script diff and the JSON summary enhancement as appropriate. Preserve the agreed documentation and branch-approval safeguards.
+- Recheck live GitHub Actions availability and account usage/quota before any cloud run. Keep spending at $0; do not enable paid usage or raise the spending limit without explicit approval.
+- When cloud execution is permitted under the free allowance, verify the Windows workflow, Debug/Release Build and CTest, artifacts, and cloud reports. Keep cloud evidence separate from local results.
+- Investigate historical failed workflow run `42486233737` associated with PR #3 if logs/evidence are available; do not assume its cause is the same as later billing/quota blocks.
+- Verify CI on the next naturally occurring eligible Pull Request; do not create an artificial PR solely to test a trigger or consume quota.
+- Continue the separately tracked work on unified local/cloud reporting, shared Build/Test settings, repository-grounded engineering references, and the AI-agent roadmap.
+- Review Dependabot proposals manually; do not auto-merge. Any change to `master` or release promotion requires separate explicit authorization.
+
+For the full technical history, exact validation details, CI/Dependabot records, and automation design, consult `newdoc/doc/git-automation-EN.txt`.
