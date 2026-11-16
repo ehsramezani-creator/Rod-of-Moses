@@ -197,8 +197,7 @@ These are not to be marked complete based on local test results. Do not trigger 
 - Workspace/Build/Snapshot/Reports از مسیرهای مستقل ثبت‌شده در بخش قبل استفاده کردند؛ گزارش‌ها در `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build\automation-reports` قرار گرفتند.
 - Run ثبت‌شده برای status: `847fc5a21c5a43e6a5e76909a76aaae4`؛ نتیجه `OVERALL: SUCCESS`.
 - LDM با SharedRunner و Native در هر دو پیکربندی Debug و Release آزمایش شد. هر چهار اجرای CTest برابر 24/24 و بدون failure/error/skip بودند؛ مجموع 96 اجرای تست.
-- RunIdهای نهایی end-to-end: SharedRunner `290a3e0462534106b1a3ae9521beee69` و Native `cd04d29a50354930b7e20b1dd140f535`.
-- Configure/Build/Test عمدیِ ناموفق، گزارش JUnit و تجمیع خطا، حفظ exit code، خطای نوشتن گزارش، streaming خروجی Native، قفل هم‌زمان Workspace و Refresh/Reuse کردن Snapshot نیز آزمایش شدند.
+- RunIdهای نهایی end-to-end: SharedRunner `290a3e0462534106b1a3ae9521beee69` و Native `cd04d29a50354930b7e20b1dd140f535`.- Configure/Build/Test عمدیِ ناموفق، گزارش JUnit و تجمیع خطا، حفظ exit code، خطای نوشتن گزارش، streaming خروجی Native، قفل هم‌زمان Workspace و Refresh/Reuse کردن Snapshot نیز آزمایش شدند.
 - Snapshot قبلی با نام یکتای timestamped حفظ و آرشیو شد؛ Snapshot پایدار جدید در مسیر ثابت `Workspace\source-snapshot` قرار گرفت و برای فرآیندهای Build/Test بعدی نیز همان مسیر استفاده شد.
 - تغییرات دو اسکریپت پس از بازبینی و اعتبارسنجی، با مجوز کاربر در commit `408253f22905ab45045a6b11cee81649a8f91196` به `hardstone` منتشر شدند. شش فایل `.bak` خارج از Git باقی ماندند و نباید حذف شوند.
 
@@ -397,8 +396,7 @@ This checkpoint turns the preceding inspection into a concrete, reviewable desig
   "schemaVersion": 1,
   "build": {
     "targetTriplet": "x64-windows",
-    "parallel": {
-      "localDefault": 4,
+    "parallel": {      "localDefault": 4,
       "sharedRunnerDefault": 4,
       "ciMode": "runner-default"
     },
@@ -598,7 +596,6 @@ The settings reader should accept the settings file path as an optional explicit
 
 **Execution limitation:** the GitHub connector can fetch/update repository text files but cannot create a disposable local clone or run PowerShell/CMake/CTest. Therefore this review is a precise implementation specification, not evidence of a runtime test. Do not commit/push/merge or change branch state as part of this checklist task.
 
-
 ## Automation Settings v1 preparation — 2026-11-16
 
 - Created `tools/automation.settings.json` on `hardstone` (commit `a9d1db998185eca6452e0ed60fd31ad4a15f2c65`). It records the agreed x64-windows triplet, local/SharedRunner parallel defaults, CI runner-default policy, per-entry-point deployment values, Debug/Release configurations, vcpkg manifest/property and root precedence, and report schema/migration flags.
@@ -759,3 +756,12 @@ The settings reader should accept the settings file path as an optional explicit
 - وضعیت این آزمون: **مسدودسازی گزارش تأیید شد؛ کد خروجی نهایی Runner نامشخص است.** این اجرا را PASS کامل یا نتیجه قطعی درباره حفظ/جایگزینی ExitCode تلقی نکنید.
 - هیچ فایل Runner یا سورس برنامه تغییر نکرد؛ اجرا mock-only بود و مسیرهای محافظت‌شده دست‌نخورده ماندند.
 - گام بعدی: اگر تعیین کد خروجی ضروری است، در یک زیرپوشه تازه و غیرموجود، stdout و stderr فرایند فرزند را مستقیماً به دو فایل جداگانه redirect کن (از `2>&1` استفاده نکن)، سپس بلافاصله `$LASTEXITCODE` را ذخیره و گزارش کن. هیچ مسیر یا شواهد موجودی overwrite نشود.
+
+
+## بررسی اسکریپت ثبت ExitCode برای BlockedSummary-Fix02 — 2026-11-16
+
+- اسکریپت ارائه‌شده پوشه جدید `BlockedSummary-Fix02` را با شرط عدم وجود می‌سازد و stdout/stderr فرایند فرزند را جداگانه redirect می‌کند؛ ذخیره فوری `$LASTEXITCODE` پس از اجرای فرزند نیز روش درستی برای ثبت کد خروجی است.
+- بااین‌حال، فرمان فرزند همچنان از Runner و مسیرهای `source`، `build` و `reports` موجود در `BlockedSummary-Fix01` استفاده می‌کند و همان `RunId = blocked-summary-fix01` را تکرار می‌کند. بنابراین این اجرا fixture مستقل و پاک نیست و ممکن است با وضعیت/آثار اجرای قبلی تداخل داشته باشد.
+- هنوز خروجی اجرای این اسکریپت از کاربر دریافت نشده است؛ هیچ کد خروجی تازه‌ای ثبت یا نتیجه‌ای درباره رفتار Runner استنتاج نمی‌شود.
+- گام امن بعدی در صورت نیاز به نتیجه قطعی: یک fixture کاملاً تازه و غیرموجود بساز؛ فایل‌های automation را فقط پس از تطبیق hash از نسخه Git کپی کن؛ مسیرهای source/build/reports/mock را همگی در همان fixture تازه قرار بده؛ مسیر دقیق summary مسدودکننده را با PowerShell تعیین کن؛ سپس stdout و stderr را جداگانه redirect و بلافاصله `$LASTEXITCODE` را ذخیره کن. هیچ محیط یا شاهد قبلی را overwrite نکن.
+- هیچ فایل Runner، سورس برنامه، مسیر محافظت‌شده، Workflow یا تنظیمات GitHub تغییر نکرده و هیچ CMake/CTest واقعی یا GitHub Actions اجرا نشده است.
