@@ -42,7 +42,7 @@ The following changes were made in the experimental clone only:
 - The lock primitive correctly rejected a second lock while the first was held and allowed a new lock after release.
 - Integration test: a separate process held `workspace.lock`; an LDM status run was rejected while the lock was held and succeeded after release.
 - A simultaneous full-LDM contention test passed: the first LDM Configure held the workspace lock and completed successfully; a second Configure launched while that lock was confirmed active was rejected with exit code 1 and the expected lock-in-use error.
-- The first process's text report records `OVERALL: SUCCESS`. Its numeric process exit code was not recoverable from the PowerShell process object in that test, and the parent JSON schema does not currently include `ExitCode` or `OverallStatus`.
+- Historical note: in the initial contention test, the first process's numeric exit code was not recoverable from the captured PowerShell process object. This limitation was subsequently addressed by adding `OverallStatus` and `ExitCode` to the parent JSON summary; see the completed reporting item in Section 4.
 
 ### Backend selection and fallback
 All three cases passed:
@@ -86,20 +86,19 @@ All four targeted technical review items have now been exercised in the isolated
 - [x] Child-process failure and exit-code propagation were checked across Configure, Build, and Test failure paths, alongside Native runner non-zero exit propagation.
 - [x] Two full LDM Configure processes were tested concurrently against one Workspace. The first held the lock and completed successfully; the second was rejected while the lock was active with exit code 1.
 
-Remaining reporting improvement (not a blocker for the tested behavior):
-- [ ] Consider adding `ExitCode` and `OverallStatus` to the parent LDM JSON summary. These properties are currently absent from its schema; the first process's numeric exit code was not recoverable from the captured PowerShell process object, although its TXT report explicitly records `OVERALL: SUCCESS`.
+Reporting improvement — completed:
+- [x] Added `OverallStatus` and `ExitCode` to the parent LDM JSON summary. The text report, JSON summary, and process exit result were aligned and verified for both success and failure. Success reports `SUCCESS` / `0`; failure reports `FAILED` / `1`. The intentionally failing child CTest returned 8, while the parent LDM correctly returned 1. JSON `ActualExit` matched the recorded `ExitCode` in both success and failure fixture retests.
 
-## 5. Experimental repository state and mandatory constraints
+## 5. Repository state at the time of the original isolated validation
 - Experimental clone: `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452\repository`.
-- Branch: `develop`.
-- Base commit used for validation: `9fb34b07947197def12ca7bd97e2c284dfce49df`.
+- The initial validation work was performed from `develop` at base commit `9fb34b07947197def12ca7bd97e2c284dfce49df`.
 - Only modified files in the experimental clone:
   - `tools/rod-build.ps1`
   - `tools/rod-dev.ps1`
-- The two tool changes remain uncommitted in the experimental clone.
+- At that earlier checkpoint, the two tool changes were still uncommitted in the experimental clone. Their subsequent commit and publication are recorded below.
 - No application source code was changed.
 - No GitHub Actions run was performed; all results above are local validation.
-- No code commit, push, merge, pull request, branch promotion, or branch change was performed as part of the experimental validation.
+- No code commit, push, merge, pull request, branch promotion, or branch change was performed as part of the initial experimental validation. A later, explicitly authorized commit and push are recorded below.
 - The main working repository and its existing build/package directories and snapshots were left untouched.
 
 Mandatory constraints remain:
@@ -111,7 +110,37 @@ Mandatory constraints remain:
 - Keep GitHub Actions spending at zero; do not enable paid spending.
 - Do not interpret an automation failure as an application Build/Test failure.
 
-## 6. Documentation sequence
+## 6. Current repository state — after validation and publication (2026-11-16)
+
+- The two automation scripts were committed on `hardstone` and successfully pushed to `origin/hardstone`.
+- Published commit: `408253f22905ab45045a6b11cee81649a8f91196` — `Add isolated local development and build runner`.
+- The commit adds only `tools/rod-build.ps1` and `tools/rod-dev.ps1`.
+- Before publication, the local branch was safely rebased onto the fetched remote history. The 12 remote commits were preserved; the push advanced `origin/hardstone` from `470cd1f` to `408253f`.
+- Local `HEAD` and `origin/hardstone` were verified identical after the push.
+- Six timestamped `.bak` files remain untracked in the experimental clone. They were not staged, committed, or pushed.
+- No application source code was changed. The main working repository and its build/package directories were not modified.
+- The validation results in Sections 3 and 4 were performed locally; no GitHub Actions run was performed.
+
+## 7. Current documentation tasks and order
+
+- [x] Update this `doc/temp.txt` record first, before changing any other documentation file.
+- [ ] Read and update `newdoc/doc/git-automation-EN.txt`, preserving its existing history and documenting the validated current behavior.
+- [ ] Update `newdoc/doc/git-automation-FA.txt` to match the reviewed English document.
+- [ ] Update `rmf.txt` only after both comprehensive documents have been reviewed.
+- [ ] Present the documentation diffs for user review before any further repository operation.
+- [ ] Keep this file as the active session/next-step record; do not clear it until its tasks have been transferred and the user approves.
+
+Mandatory constraints remain:
+- Do not change application code during this automation phase.
+- Preserve manual CMake/MSBuild/CTest operation independently of LDM and GitHub Actions.
+- Do not delete existing folders, snapshots, build directories, packages, or the six untracked backup files.
+- Keep experiments isolated from the main working repository.
+- Do not perform further commits, pushes, merges, pull requests, branch promotions, or branch changes without explicit user approval.
+- Keep GitHub Actions spending at zero; do not enable paid spending.
+- Do not interpret an automation failure as an application Build/Test failure.
+
+Do not perform the next documentation step until the user directs it.
+
 1. Complete and review this `doc/temp.txt` record first.
 2. Update the English comprehensive automation document.
 3. Update the Persian comprehensive automation document to match the English document.
