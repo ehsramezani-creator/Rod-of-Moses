@@ -810,3 +810,12 @@ The settings reader should accept the settings file path as an optional explicit
 - نکته فنی: redirect جداگانه فایل‌ها به‌تنهایی مانع تبدیل stderr پردازش native به ErrorRecord در Windows PowerShell 5.1 نشد. برای ادامه باید فراخوانی فرزند در یک بلوک کنترل خطا/تنظیم مناسب اجرا شود تا ErrorRecord مانع ثبت فوری `$LASTEXITCODE` نشود؛ سپس `stderr.txt` و `stdout.txt` بررسی شوند. از اجرای دوباره همان fixture یا overwrite آن خودداری شود.
 - هیچ فایل automation، سورس برنامه، workflow، مسیر محافظت‌شده یا تنظیم GitHub تغییر نکرد؛ هیچ build واقعی یا GitHub Actions اجرا نشد.
 - گام بعدی: ابتدا محتوای `stderr.txt` و انتهای `stdout.txt` همین fixture را بخوان؛ سپس در صورت نیاز، فقط یک fixture تازه و مستقل برای ثبت مطمئن ExitCode بساز.
+
+
+## تحلیل خروجی BlockedSummary-Fix03 و کد Trap — 2026-11-17
+
+- کاربر محتوای `stderr.txt`، انتهای `stdout.txt` و `result.json` را ارائه کرد. stderr فایل خالی است؛ stdout هشدار `Could not write failure reports: Access to the path ...test-summary.json is denied.` را نشان می‌دهد؛ Result نیز Mock CTest=29، JUnit معتبر، مسیر Summary به‌صورت directory، عدم وجود فایل JSON و `RunnerChildExitCode=null` را ثبت می‌کند.
+- بنابراین مسدودسازی Summary و رسیدن Runner به مسیر failure-report تأیید است، اما کد خروجی فرایند فرزند هنوز ثبت نشده است. خطای `NativeCommandError` در PowerShell والد، قبل از ثبت متغیر ExitCode رخ داده است؛ redirect فایل stdout/stderr این مشکل را در این اجرای Windows PowerShell 5.1 رفع نکرد.
+- فایل دقیق `tools/rod-build.ps1` از `hardstone` با blob `1877c295ca013611be07ac97d2dd4f95b9a2d910` دوباره بررسی شد. در trap، پس از شکست گزارش‌نویسی، `Write-Warning` و سپس `Write-Error $failureMessage` اجرا می‌شود و پس از آن `exit 1` قرار دارد. این مسیر با خطای نوشتن Summary منطبق است؛ بااین‌حال تا وقتی ExitCode از خود process object ثبت نشود، نتیجه واقعی process را قطعی اعلام نکن.
+- گام بعدی پیشنهادی: یک اجرای جداگانه با `Start-Process -Wait -PassThru` انجام شود تا `ExitCode` از Process object دریافت گردد، نه از فراخوانی مستقیم native در pipeline والد. برای حفظ شواهد، RunId و فایل‌های stdout/stderr جدید و یکتا باشند؛ از overwrite کردن فایل‌های موجود در BlockedSummary-Fix03 خودداری شود. اجرای مجدد باید همچنان mock-only باشد و هیچ فایل Runner تغییر نکند.
+- هیچ کد، فایل automation، workflow، مسیر محافظت‌شده یا تنظیم GitHub تغییر نکرده و هیچ GitHub Actions یا Build واقعی اجرا نشده است.
