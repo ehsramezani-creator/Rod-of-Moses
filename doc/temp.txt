@@ -739,3 +739,13 @@ The settings reader should accept the settings file path as an optional explicit
 - اسکریپت اجرایی برای کاربر ارائه شده است؛ **این دو آزمون هنوز اجرا نشده‌اند و نتیجه‌ای برایشان ثبت نمی‌شود.**
 - برای جلوگیری از تغییر شواهد قبلی، فایل‌های سه‌گانه automation از نسخه دقیق و قبلاً hash-verified در `RunnerSmoke-03` به پوشه جدید کپی و مجدداً با blobهای `FETCH_HEAD` تطبیق داده می‌شوند. اگر تطبیق یا پیش‌شرط مسیرها برقرار نباشد، آزمون متوقف می‌شود.
 - تمام ابزارهای اجرایی Mock هستند؛ هیچ CMake/CTest واقعی، Build برنامه، GitHub Actions، سورس برنامه یا مسیر محافظت‌شده‌ای نباید استفاده یا تغییر کند.
+
+
+## RunnerSmoke-04 اجرای آزمون‌ها — 2026-11-16
+
+- کاربر آزمون‌ها را در مسیر ایزوله تازه `RodOfMoses-SettingsValidation/RunnerSmoke-04` اجرا کرد. پیش از اجرا، هر سه فایل automation با blobهای `FETCH_HEAD` تطبیق داده شدند و فایل‌های کپی‌شده نیز hash یکسان داشتند.
+- سناریوی اول: Mock CTest با ExitCode=29، XML واقعاً malformed (تگ باز `testsuite` با تگ بسته `testsuites`) تولید کرد. Runner خطای XML را گرفت و وارد trap شد؛ فرایند با ExitCode=1 خاتمه یافت و failure summary با `FailureStage=Test` و `ExitCode=1` ایجاد شد. این نتیجه تأیید می‌کند trap کد خروجی اصلی CTest یعنی 29 را با 1 جایگزین می‌کند.
+- سناریوی دوم: CTest با ExitCode=29 و JUnit معتبر اجرا شد. Runner گزارش عادی را با `ExitCode=29` نوشت و فرایند نیز با همان کد خارج شد. تلاش mock برای ساخت directory در مسیر summary انجام نشد؛ harness به‌درستی به‌دلیل نبود directory مورد انتظار متوقف شد. علت، اشتباه بودن الگوی substitution در فایل batch بود؛ بنابراین این سناریو آزمون شکست گزارش‌نویسی محسوب نمی‌شود و درباره رفتار Runner در آن وضعیت نتیجه‌ای نمی‌دهد.
+- نتیجه: سناریوی XML malformed PASS و نقص حفظ ExitCode در مسیر trap تأیید شد؛ سناریوی blocked-summary **نامعتبر/اجرا‌نشده از نظر هدف آزمایش** است، نه PASS و نه FAIL محصول.
+- همه اجراها mock-only بودند. هیچ CMake/CTest واقعی، Build برنامه، Actions، سورس برنامه یا مسیر محافظت‌شده‌ای اجرا/تغییر داده نشد. فایل‌های قبلی RunnerSmoke-01 تا 03 و همین‌طور RunnerSmoke-04 حفظ شوند.
+- گام بعدی: فقط سناریوی دوم را در یک زیرپوشه تازه و غیرموجود زیر `RunnerSmoke-04` تکرار کن. مسیر summary را از روی نام واقعی JUnit با PowerShell تعیین کن (به‌جای substitution در batch)، سپس پیش از اجرای Runner یا از داخل mock با مسیر دقیق، directory مسدودکننده را ایجاد کن. تأیید کن CTest اجرا شده، مسیر دقیق summary یک directory است، فایل summary ایجاد نشده و کد خروجی wrapper مشاهده شده است. فایل‌ها و شواهد قبلی overwrite نشوند.
