@@ -856,7 +856,7 @@ The settings reader should accept the settings file path as an optional explicit
 
 - کاربر صریحاً اصلاح پنج مسئله گزارش‌دهی در `tools/rod-build.ps1` را مجاز کرد و درخواست کرد همین فایل checklist نیز بررسی و وظایف آن به‌روز شود.
 - نسخه مبنا از شاخه `hardstone` خوانده شد؛ blob پیش از تغییر `1877c295ca013611be07ac97d2dd4f95b9a2d910` بود.
-- تغییرات در همان فایل automation و همان شاخه ثبت شد؛ commit حاصل `f4a34c12e9bbeaf7224848613d90f877690b606f` و blob جدید `49067ebb4e74e9d8be47d2e038d1fe4a3892814c` است. محتوای فایل پس از ثبت دوباره fetch شد و تطابق کامل با متن ارسالی تأیید شد.
+- تغییرات در همان فایل automation و همان شاخه ثبت شد؛ commit حاصل `2e6a5d01d69cb07d1049aff9cfadce2775eedb25` و blob جدید `55e470fb32d4fb2b907047cb6503352e4bbf0f9e` است. محتوای فایل پس از ثبت دوباره fetch شد و تطابق کامل با متن ارسالی تأیید شد.
 - اصلاحات انجام‌شده:
   1. preflight مسیر گزارش: اگر مسیر موجود فایل باشد رد می‌شود؛ پوشه باید قابل نوشتن باشد و probe موقت با نام یکتا ایجاد/پاک می‌شود.
   2. جلوگیری از overwrite کردن log/JUnit/summary موجود.
@@ -878,4 +878,6 @@ The settings reader should accept the settings file path as an optional explicit
   - بندهای 3 تا 7 (engineering reference/AGENTS، AI Developer/Reviewer، مدل‌های محلی/رایگان، Dependabot/security، طبقه‌بندی تست‌ها و NativeCommandError): باز و در اولویت‌های بعدی باقی‌اند.
   - Cloud CI همچنان مسدود و ممنوع از اجراست تا زمانی که با شرط هزینه صفر مجاز شود.
   - closeout، انتقال موارد پایدار به `rmf.txt` و بازبینی نهایی هنوز انجام نشده است.
+
+- بازبینی ایمنی تکمیلی پیش از آزمون، دو مورد را نیز پوشش داد: probe موقت فقط وقتی حذف می‌شود که همین اجرا آن را ساخته باشد؛ و Trap فقط log متعلق به همین Run را تغییر می‌دهد، نه فایل log ازپیش‌موجود. این اصلاحات در blob نهایی بالا لحاظ شده‌اند.
 - هیچ فایل سورس برنامه، workflow، build/package/snapshot، فایل `.bak` یا فایل محافظت‌شده‌ای تغییر نکرد؛ هیچ Build واقعی، GitHub Actions، merge/PR یا تغییر شاخه‌ای انجام نشد.
