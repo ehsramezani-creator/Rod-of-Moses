@@ -819,3 +819,10 @@ The settings reader should accept the settings file path as an optional explicit
 - فایل دقیق `tools/rod-build.ps1` از `hardstone` با blob `1877c295ca013611be07ac97d2dd4f95b9a2d910` دوباره بررسی شد. در trap، پس از شکست گزارش‌نویسی، `Write-Warning` و سپس `Write-Error $failureMessage` اجرا می‌شود و پس از آن `exit 1` قرار دارد. این مسیر با خطای نوشتن Summary منطبق است؛ بااین‌حال تا وقتی ExitCode از خود process object ثبت نشود، نتیجه واقعی process را قطعی اعلام نکن.
 - گام بعدی پیشنهادی: یک اجرای جداگانه با `Start-Process -Wait -PassThru` انجام شود تا `ExitCode` از Process object دریافت گردد، نه از فراخوانی مستقیم native در pipeline والد. برای حفظ شواهد، RunId و فایل‌های stdout/stderr جدید و یکتا باشند؛ از overwrite کردن فایل‌های موجود در BlockedSummary-Fix03 خودداری شود. اجرای مجدد باید همچنان mock-only باشد و هیچ فایل Runner تغییر نکند.
 - هیچ کد، فایل automation، workflow، مسیر محافظت‌شده یا تنظیم GitHub تغییر نکرده و هیچ GitHub Actions یا Build واقعی اجرا نشده است.
+
+
+## کوتاه‌سازی آزمون BlockedSummary — دستور بعدی، 2026-11-17
+
+- برای جلوگیری از تکرار fixture، آزمون بعدی از همان Mock و Runner دقیق در `BlockedSummary-Fix03` استفاده می‌کند، اما RunId و فایل‌های stdout/stderr/marker جدید و یکتا خواهد داشت.
+- فراخوانی Runner باید با `Start-Process -Wait -PassThru` انجام شود تا ExitCode از شیء Process خوانده شود و stderr فرزند به ErrorRecord والد تبدیل نشود.
+- این صرفاً آزمون تشخیصی mock-only است؛ هیچ فایل Runner یا سورس برنامه تغییر نمی‌کند و شواهد قبلی حفظ می‌شوند. نتیجه تا دریافت خروجی کاربر نامشخص است.
