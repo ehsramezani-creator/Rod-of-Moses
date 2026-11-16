@@ -1,66 +1,116 @@
-# Rod-of-Moses — Next Session Tasks
+# Rod-of-Moses — Automation Session Record and Next Steps
 Recorded: 2026-11-16
 Branch: hardstone
-Next-session goal: Continue reviewing and completing LDM and SharedRunner without changing the main application code.
+Scope: Automation tooling only; validation performed in an isolated experimental clone.
 
 ## 1. Session startup
-- [ ] First, read this file: `doc/temp.txt`.
-- [ ] Then read the comprehensive automation documents:
-  - `newdoc/doc/git-automation-EN.txt`
-  - `newdoc/doc/git-automation-FA.txt`
-- [ ] In particular, review Sections 13 and 14 of both documents. Section 13 records the application's independence from automation; Section 14 records the 2026-11-16 validation results.
-- [ ] Check the experimental clone and its modified files. If the temporary clone is no longer available, recreate it from the recorded state without touching the main working repository.
-
-## 2. Verified status as of the end of 2026-11-16
-- LDM completed end-to-end runs in the experimental clone with both backends: `SharedRunner` and `Native`.
-- Configure and Debug/Release builds succeeded in both paths.
-- Debug and Release tests passed in both backends: 24/24 passed, with zero failures, errors, or skipped tests.
-- JSON and TXT summaries and JUnit files were generated and reviewed.
-- For CTest's JUnit XML, the absence of an `errors` attribute is normal. The XML root is `Win32-MSBuild`. The earlier error was in the audit script, not in the tests.
-- Parser validation for both scripts completed without syntax errors, and `git diff --check` reported no whitespace errors.
-- Experimental changes are limited to these two files and have not been committed:
+- [x] Confirm the target branch and read this file before continuing.
+- [x] Review the current automation status and the experimental changes in:
   - `tools/rod-build.ps1`
   - `tools/rod-dev.ps1`
-- No main application code was changed, and no code commit, push, merge, or promotion was performed.
+- [ ] Next documentation step: update the comprehensive automation documents in the agreed order, preserving their existing history:
+  - `newdoc/doc/git-automation-EN.txt`
+  - `newdoc/doc/git-automation-FA.txt`
+- [ ] Update `rmf.txt` only at its agreed stage after the comprehensive documents have been reviewed.
+- [ ] Keep this file as the current session/next-step record; do not clear it until its tasks are transferred and the user approves.
 
-## 3. Remaining technical review
-First inspect the current diffs of both scripts. Before making any correction, explain the finding and proposed change; obtain the user's approval for changes that require a decision.
+## 2. Completed automation improvements
+The following changes were made in the experimental clone only:
 
-### SharedRunner — `tools/rod-build.ps1`
-- [ ] Review trap behavior and ensure a failure report can still be handled if writing the report itself fails.
-- [ ] Evaluate the changed Native output behavior: output is currently buffered in memory until the process finishes. Assess the impact on live output and memory usage.
-- [ ] Check for possible report/JUnit filename collisions during concurrent runs, since the current timestamp precision is one second.
-- [ ] Review exit-code handling and error recording across all preflight, configure, build, and test paths.
+1. A shared RunId is propagated between LDM and SharedRunner.
+2. The selected build backend is fixed for the duration of a run.
+3. SharedRunner automatically falls back to Native when its runner script is unavailable.
+4. An exclusive workspace lock prevents another run from using the same workspace concurrently.
+5. Path validation checks overlap among Repository, Workspace, Build, Reports, and Snapshot paths, allowing only the explicitly supported nesting.
+6. JUnit report selection is scoped to the current RunId.
+7. Native process output is streamed instead of being accumulated in memory until process completion.
+8. JSON/TXT report writing is resilient: a report-write failure is warned about and does not replace the original operation result.
 
-### LDM — `tools/rod-dev.ps1`
-- [ ] Review backend consistency across Configure, Build, and Test. Determine whether falling back to Native on the same build tree when SharedRunner later becomes unavailable is correct and traceable.
-- [ ] Review Build/Test behavior when the source snapshot is missing or outdated and how it relates to a previous workspace.
-- [ ] Review path overlap checks for Workspace, Build, Reports, Snapshot, and Repository. Important paths must not unintentionally be nested inside or overlap one another.
-- [ ] Review JUnit selection by last-modified time and the risk of selecting a report from a concurrent or unrelated run.
-- [ ] Review error and exit-code handling when launching the child PowerShell process and reporting its result through LDM.
+## 3. Validation results — 2026-11-16
 
-## 4. Corrections and validation after review
-- [ ] After identifying the required corrections and obtaining any necessary approval, make changes only in the experimental clone.
-- [ ] Run Parser validation and `git diff --check` again.
-- [ ] Test successful and failing Configure/Build/Test paths; intentional failures must return the correct exit code and produce valid reports.
-- [ ] If report behavior or concurrent execution changes, run dedicated collision/concurrency tests.
-- [ ] If corrections affect execution paths, rerun end-to-end validation for both backends:
-  - SharedRunner: Configure Release, Build Debug/Release, Test Debug/Release
-  - Native: Configure Release, Build Debug/Release, Test Debug/Release
-- [ ] For both backends, verify test counts, failures/errors/skipped values, and the presence and validity of JSON, TXT, and JUnit reports.
-- [ ] Do not delete or overwrite any existing folder or snapshot. Every new snapshot must use a unique, independent path.
+### Static validation
+- PowerShell parser errors: 0 in both modified scripts.
+- `git diff --check`: no whitespace errors. Git emitted only informational LF-to-CRLF conversion warnings.
+- Final scope audit: PASS; only the two intended tool scripts were modified.
 
-## 5. Mandatory rules and constraints
-- Do not change the Rod-of-Moses application code or its modules at this stage; focus only on automation tools and infrastructure.
-- Preserve the independence of manual Build/Test from LDM and GitHub Actions. CMake, MSBuild, and CTest must remain usable without automation.
-- Do not delete any folders, especially snapshots, build directories, and packages.
-- Leave the main working repository and its existing build directories untouched. Run experiments in an isolated clone and workspace.
-- Do not commit, push, merge, create a PR, promote changes, or change branches without the user's explicit request/approval.
-- Keep GitHub Actions spending at zero. Defer Cloud Actions until the free quota is available again and the user approves. Do not enable paid spending.
-- An automation failure must not be interpreted as a failure of the application's own Build/Test capability.
+### Path validation
+- Path containment and strict-containment helper tests passed.
+- Invalid Workspace/Build, Reports/Build, Snapshot/Build, and Reports/Repository overlaps were rejected.
+- The supported Reports subdirectory inside Build was accepted.
 
-## 6. Record the outcome
-- [ ] After completing the review and tests, record the findings, corrections, test results, and remaining items in this file.
-- [ ] If necessary, add the next section to the EN/FA automation documents without rewriting or deleting earlier history.
-- [ ] Clearly record the status of experimental changes and whether they remain uncommitted.
-- [ ] Before transferring any changes from the experimental clone to the main branches, present the final diff to the user and obtain approval.
+### Workspace locking
+- The lock primitive correctly rejected a second lock while the first was held and allowed a new lock after release.
+- Integration test: a separate process held `workspace.lock`; an LDM status run was rejected while the lock was held and succeeded after release.
+- A simultaneous pair of full LDM actions was not run; the contention test verified the lock boundary using an independent lock-holding process.
+
+### Backend selection and fallback
+All three cases passed:
+- SharedRunner present -> SharedRunner retained.
+- SharedRunner missing -> Native selected automatically.
+- Native explicitly selected -> Native retained.
+
+### End-to-end validation
+
+SharedRunner:
+- Configure: PASS.
+- Debug build: PASS.
+- Debug CTest: 24/24 passed.
+- Release build: PASS.
+- Release CTest: 24/24 passed.
+- Overall exit code: 0.
+- RunId: `290a3e0462534106b1a3ae9521beee69`.
+
+Native:
+- Configure: PASS.
+- Debug build: PASS.
+- Debug CTest: 24/24 passed.
+- Release build: PASS.
+- Release CTest: 24/24 passed.
+- Overall exit code: 0.
+- RunId: `cd04d29a50354930b7e20b1dd140f535`.
+
+Across both backends: 96 test executions, with no test failures. JSON, TXT, and JUnit reports were generated. The report audit found two JUnit files per run, each containing 24 tests, zero failures, and zero skipped tests. CTest omits the `errors` attribute when its value is zero; this is expected.
+
+Additional checks:
+- Native streaming test confirmed live output and correct propagation of a non-zero exit code.
+- Report-write failure test confirmed warnings were emitted while the original operation result remained intact.
+- JUnit filenames and main summaries were checked for RunId consistency.
+
+## 4. Remaining technical review
+These items were not established as fully tested in this session and must not be marked complete without further evidence:
+
+- [ ] Exercise intentional Configure/Build/Test failures through the complete LDM workflow; verify exit codes and reports for each failure stage.
+- [ ] Review behavior when a source snapshot is missing or outdated, including reuse of an existing workspace.
+- [ ] Review child PowerShell process failure/exit-code propagation through LDM in all relevant action paths.
+- [ ] Consider a dedicated test with two simultaneous full LDM actions, in addition to the completed independent lock-contention test.
+
+## 5. Experimental repository state and mandatory constraints
+- Experimental clone: `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452\repository`.
+- Branch: `develop`.
+- Base commit used for validation: `9fb34b07947197def12ca7bd97e2c284dfce49df`.
+- Only modified files in the experimental clone:
+  - `tools/rod-build.ps1`
+  - `tools/rod-dev.ps1`
+- The two tool changes remain uncommitted in the experimental clone.
+- No application source code was changed.
+- No GitHub Actions run was performed; all results above are local validation.
+- No code commit, push, merge, pull request, branch promotion, or branch change was performed as part of the experimental validation.
+- The main working repository and its existing build/package directories and snapshots were left untouched.
+
+Mandatory constraints remain:
+- Do not change application code during this automation phase.
+- Preserve manual CMake/MSBuild/CTest operation independently of LDM and GitHub Actions.
+- Do not delete existing folders, snapshots, build directories, or packages.
+- Keep experiments isolated from the main working repository.
+- Do not commit, push, merge, create a PR, promote changes, or change branches without explicit user approval.
+- Keep GitHub Actions spending at zero; do not enable paid spending.
+- Do not interpret an automation failure as an application Build/Test failure.
+
+## 6. Documentation sequence
+1. Complete and review this `doc/temp.txt` record first.
+2. Update the English comprehensive automation document.
+3. Update the Persian comprehensive automation document to match the English document.
+4. Update `rmf.txt` with the stable rules and completed/remaining items.
+5. Review all documentation diffs with the user before any further repository operation.
+
+Do not perform the next documentation step until the user directs it.
