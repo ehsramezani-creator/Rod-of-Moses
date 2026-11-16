@@ -75,28 +75,33 @@ trap {
             }
         }
 
-        $failureSummary = [pscustomobject]@{
-            SchemaVersion = 1
-            RunId = $runId
-            Timestamp = (Get-Date).ToString('o')
-            Action = $Action
-            Configuration = $Configuration
-            SourceDirectory = $source
-            BuildDirectory = $build
-            Branch = $branch
-            Commit = $commit
-            ExitCode = $finalExitCode
-            Status = 'FAIL'
-            FailureStage = $failureStage
-            Error = $failureMessage
-            DurationSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 2)
-            Log = $log
-            Tests = $testSummary
-        }
+        if (-not (Test-Path -LiteralPath $jsonPath)) {
+            $failureSummary = [pscustomobject]@{
+                SchemaVersion = 1
+                RunId = $runId
+                Timestamp = (Get-Date).ToString('o')
+                Action = $Action
+                Configuration = $Configuration
+                SourceDirectory = $source
+                BuildDirectory = $build
+                Branch = $branch
+                Commit = $commit
+                ExitCode = $finalExitCode
+                Status = 'FAIL'
+                FailureStage = $failureStage
+                Error = $failureMessage
+                DurationSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 2)
+                Log = $log
+                Tests = $testSummary
+            }
 
-        $failureSummary |
-            ConvertTo-Json -Depth 6 |
-            Set-Content -LiteralPath $jsonPath -Encoding UTF8
+            $failureSummary |
+                ConvertTo-Json -Depth 6 |
+                Set-Content -LiteralPath $jsonPath -Encoding UTF8
+        }
+        else {
+            Write-Warning "Refusing to overwrite existing summary: $jsonPath"
+        }
     }
     catch {
         Write-Warning "Could not write failure reports: $($_.Exception.Message)"
