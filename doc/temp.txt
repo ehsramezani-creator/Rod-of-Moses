@@ -926,3 +926,10 @@ The settings reader should accept the settings file path as an optional explicit
 - محورهای 3 تا 7 همچنان باز هستند: Engineering Reference و `AGENTS.md`؛ Developer/Reviewer workflow؛ ارزیابی Ollama/Qwen3:4B و مدل‌های رایگان؛ Dependabot/security؛ طبقه‌بندی تست‌های GUI/Direct/Recorded/Webcam/hardware و بررسی NativeCommandError.
 - Cloud CI به‌دلیل محدودیت usage/budget و شرط هزینه صفر مسدود باقی می‌ماند. closeout، بازبینی نهایی و انتقال تصمیمات پایدار به `rmf.txt` نیز بعد از تکمیل کارهای مجاز باقی است.
 - گام اجرایی بعدی: آماده‌سازی و اجرای ماتریس Mock مستقل در یک مسیر تازه برای موارد فوق؛ هیچ تغییر دیگری در Runner یا سورس برنامه در این گام لازم نیست.
+
+
+## اصلاح مسیر محیط آزمون RunnerSmoke-05 — 2026-11-17
+
+- برای اجرای آزمون‌های Mock بعدی، Clone اصلی `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` نباید استفاده شود؛ Clone ایزوله مرجع است: `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-SafePathTest\repository`.
+- دستورات RunnerSmoke-05 به‌روزرسانی شدند تا `git fetch`, بررسی blob و استخراج سه فایل automation فقط از Clone ایزوله انجام شود. Fixture آزمون در یک زیرپوشه یکتای تازه زیر `%TEMP%\RodOfMoses-SettingsValidation` ساخته می‌شود.
+- این تغییر فقط اصلاح مسیر دستورالعمل است؛ آزمون هنوز اجرا نشده و هیچ نتیجه‌ای برای RunnerSmoke-05 ثبت نمی‌شود تا خروجی واقعی کاربر دریافت شود.
