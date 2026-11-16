@@ -692,3 +692,15 @@ The settings reader should accept the settings file path as an optional explicit
 - Validation used a mock `cmake.cmd` only. No real CMake, CTest, application build, GitHub Actions run, or protected build/package/snapshot/backup path was used or modified.
 - Current evidence now covers exact Git extraction, Windows PowerShell 5.1 parsing, settings helper tests (5/5), RunnerSmoke-01 (3/3), and RunnerSmoke-02 (6/6). PowerShell 7 and real CMake/CTest/build remain untested.
 - **Next safe step:** inspect the Runner's failure/report behavior more deeply using isolated mock-only cases (including report-generation edge cases) before considering any real-tool execution. Keep all fixtures in a new, non-existing isolated directory and do not overwrite prior validation evidence.
+
+## rod-build failure/report-path static review — 2026-11-16
+
+- Re-fetched `tools/rod-build.ps1` from `hardstone` (blob `1877c295ca013611be07ac97d2dd4f95b9a2d910`) and reviewed the complete script. No file was modified.
+- Identified the following behaviors to verify with isolated mock-only tests:
+  1. Normal Configure/Build/Test process completion stores `$LASTEXITCODE` in `$exitCode`; the normal summary is intended to preserve it.
+  2. The top-level `trap` unconditionally writes `ExitCode = 1` and exits 1. If a post-process step throws after a child process has returned a different nonzero code (notably JUnit parsing), the trap may replace the original child exit code.
+  3. Test JUnit parsing uses `TryParse` but ignores its Boolean result, so missing or non-numeric suite count attributes are accumulated as zero instead of being marked unknown or rejected.
+  4. A failure while writing the normal JSON summary enters the trap. If the report directory itself is unavailable, failure-report writing also fails; the script then emits an error and exits 1. The effect on an already captured nonzero child exit code needs an isolated test.
+  5. The JUnit parser accepts a root `testsuite` or direct child `testsuite` nodes under another root; this should be tested for both common root shapes.
+- These are static code-review findings and test hypotheses, **not yet confirmed runtime defects**. No actual CMake/CTest or application build has been run for this review.
+- **Next validation stage:** create a fresh, non-existing `RunnerSmoke-03` directory and use mock `cmake.cmd` / `ctest.cmd` only. Test: (a) Configure child exit code 23 is preserved in process exit and JSON; (b) Test child exit code 29 with no JUnit keeps 29 and marks test counts unknown; (c) Test child exit code 29 with malformed JUnit to determine whether the trap overwrites it; (d) valid JUnit with `testsuite` and `testsuites` roots; (e) malformed/missing count attributes; and (f) an isolated report-directory failure after a mock child returns nonzero. Keep all artifacts under the new test directory; do not touch protected paths or change runner code until results are reviewed.
