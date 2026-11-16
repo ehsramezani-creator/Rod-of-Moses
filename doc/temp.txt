@@ -171,3 +171,62 @@ These are not to be marked complete based on local test results. Do not trigger 
 - Proposed validation matrix: (1) script syntax/static parse; (2) Native Configure/Build/Test; (3) SharedRunner Configure/Build/Test; (4) Debug and Release; (5) intentional Configure failure; (6) intentional Build failure; (7) intentional Test failure with and without JUnit output; (8) malformed/missing JUnit; (9) report directory unwritable; (10) workspace lock contention; (11) path overlap rejection; (12) repeated Configure with a disposable prior snapshot; (13) verify original exit code is retained when report writing fails. Capture RunId, command, exit code, report paths, and test totals for each case.
 - Current execution limitation: the available GitHub connector can read and update repository files but cannot create or execute a local disposable clone or run PowerShell/CMake. No local shell/clone was created and no script test was run. Therefore the isolated environment is **specified but not created or validated**. Do not mark implementation/validation checklist items complete until execution occurs in a real isolated Windows workspace.
 - No workflow, script, application source, build/package/snapshot directory, budget, or Actions run was changed or triggered.
+
+
+## اصلاح و تکمیل فهرست محیط‌های ایزوله واقعی — 2026-11-16
+
+این بخش، هر عبارت قبلی در همین فایل را که می‌گوید محیط ایزوله محلی ساخته یا اجرا نشده است، اصلاح و در مورد تست‌های LDM/SharedRunner جایگزین می‌کند. محیط آزمایشی جدیدِ پیشنهادی در بخش «Isolated validation environment preparation» با محیط‌های واقعی زیر یکی نیست.
+
+### 1. Clone ایزوله LDM Safety — 2026-11-15
+
+- مسیر Clone: `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-Safety-20261115-214721\repository`
+- شاخه و commit مبنا: `develop` / `552249fe7d7b7fba689a4f1febf0ef95db559aef`
+- Workspace مستقل: `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM`
+- Build: `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build`
+- Source snapshot: `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\source-snapshot`
+- Reports: `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build\automation-reports`
+- Package درون Snapshot: `source-snapshot\InputSource\build-package`
+- نتایج: Configure، Debug/Release Build و CTest موفق؛ هر پیکربندی 24/24 تست. اجرای برنامه Release نیز توسط کاربر تأیید شد.
+- تست Refresh Snapshot انجام شد؛ فایل probe قدیمی حذف شد و فایل CMakeLists.txt در Snapshot باقی ماند. Clone اصلی تمیز ماند و پوشه build-package در InputSource اصلی Clone ایجاد نشد.
+
+### 2. Clone ایزوله LDM/SharedRunner — 2026-11-15/16
+
+- مسیر Clone ثبت‌شده: `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452\repository`
+- شاخه و commit مبنای آزمایش: `develop` / `9fb34b07947197def12ca7bd97e2c284dfce49df`
+- فایل‌های تغییرکرده در مرحله آزمایش: فقط `tools/rod-build.ps1` و `tools/rod-dev.ps1`؛ سورس برنامه تغییر نکرد.
+- Workspace/Build/Snapshot/Reports از مسیرهای مستقل ثبت‌شده در بخش قبل استفاده کردند؛ گزارش‌ها در `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build\automation-reports` قرار گرفتند.
+- Run ثبت‌شده برای status: `847fc5a21c5a43e6a5e76909a76aaae4`؛ نتیجه `OVERALL: SUCCESS`.
+- LDM با SharedRunner و Native در هر دو پیکربندی Debug و Release آزمایش شد. هر چهار اجرای CTest برابر 24/24 و بدون failure/error/skip بودند؛ مجموع 96 اجرای تست.
+- RunIdهای نهایی end-to-end: SharedRunner `290a3e0462534106b1a3ae9521beee69` و Native `cd04d29a50354930b7e20b1dd140f535`.
+- Configure/Build/Test عمدیِ ناموفق، گزارش JUnit و تجمیع خطا، حفظ exit code، خطای نوشتن گزارش، streaming خروجی Native، قفل هم‌زمان Workspace و Refresh/Reuse کردن Snapshot نیز آزمایش شدند.
+- Snapshot قبلی با نام یکتای timestamped حفظ و آرشیو شد؛ Snapshot پایدار جدید در مسیر ثابت `Workspace\source-snapshot` قرار گرفت و برای فرآیندهای Build/Test بعدی نیز همان مسیر استفاده شد.
+- تغییرات دو اسکریپت پس از بازبینی و اعتبارسنجی، با مجوز کاربر در commit `408253f22905ab45045a6b11cee81649a8f91196` به `hardstone` منتشر شدند. شش فایل `.bak` خارج از Git باقی ماندند و نباید حذف شوند.
+
+### 3. شش فایل پشتیبان محافظت‌شده
+
+- `tools/rod-dev.ps1.Before-JUnit-AST-Fix-20261116-122843.bak`
+- `tools/rod-dev.ps1.Before-JUnit-Failure-Fix-20261116-122636.bak`
+- `tools/rod-dev.ps1.Before-Json-ExitCode-20261116-135039.bak`
+- `tools/rod-dev.ps1.Before-Json-ExitCode-Final-20261116-135303.bak`
+- `tools/rod-dev.ps1.Before-Stable-Snapshot-Fix-20261116.bak`
+- `tools/rod-dev.ps1.Before-Stable-Snapshot-Restore-20261116-135430.bak`
+
+### 4. مسیرهای Build موجود و محافظت‌شده
+
+مسیرهای زیر در مخزن اصلی وجود دارند و باید حفظ شوند؛ آن‌ها را با Cloneهای موقت بالا یا Workspace مربوط به LDM یکی فرض نکن:
+
+- `InputSource/build-validation`
+- `InputSource/build-validation-v2`
+- `InputSource/build-validation-baseline`
+- `InputSource/build-validation-v2-baseline`
+- `InputSource/build-package`
+
+همه Snapshotها، Packageها و Build Directoryهای موجود نیز محافظت‌شده‌اند.
+
+### 5. نتیجه برای ادامه کار
+
+- تست‌های محلی LDM/SharedRunner قبلاً اجرا و با نتایج فوق اعتبارسنجی شده‌اند؛ ساخت دوباره همان محیط‌ها لازم نیست.
+- مسیر Workspace فعلی قبلاً بین آزمایش‌ها استفاده شده است؛ پیش از هر اجرای جدید، فقط وضعیت فعلی مسیرها، Snapshotها و گزارش‌ها را بررسی کن و هیچ چیزی را پاک یا بازسازی نکن.
+- Clone آزمایشی SharedRunner و تغییرات محلی/فایل‌های پشتیبان آن باید حفظ شوند؛ حذف یا جایگزینی آن‌ها مجاز نیست.
+- محدودیت GitHub Actions مستقل است: موفقیت تست‌های محلی، اعتبارسنجی Cloud CI محسوب نمی‌شود.
+- هر محیط جدید فقط برای آزمونی باشد که محیط‌های موجود پوشش نداده‌اند و پس از بررسی عدم هم‌پوشانی مسیرها ساخته شود.
