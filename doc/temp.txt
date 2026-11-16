@@ -656,3 +656,15 @@ The settings reader should accept the settings file path as an optional explicit
 - Windows PowerShell 5.1 Parser reported zero syntax errors for this exact-byte file.
 - **Status:** exact extraction and PowerShell 5.1 syntax validation are now PASS. No runner action was executed yet; no CMake/CTest or protected build path was touched.
 - **Next step:** run Configure and Build smoke tests from a fresh isolated directory, with a mock `cmake.cmd` that only records arguments and exits successfully. Verify Configure's default deployment OFF and vcpkg triplet when a dummy vcpkg root is supplied; verify Build's shared-runner parallel default 4 and an explicit override. Keep all source/build/report/mock files inside that fresh test directory. Do not run Test/CTest or real CMake.
+
+## Runner mock smoke tests passed — 2026-11-16
+
+- In a fresh isolated directory `RodOfMoses-SettingsValidation/RunnerSmoke-01`, the user extracted `rod-build.ps1`, `automation-settings.ps1`, and `automation.settings.json` from `FETCH_HEAD`; all three Git blob hashes matched the expected values.
+- The Runner was actually invoked for three smoke scenarios with a mock `cmake.cmd` that only records arguments and exits 0:
+  1. Configure: PASS; default `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF` and vcpkg triplet `x64-windows` were observed.
+  2. Build with omitted Parallel: PASS; `--parallel 4` was observed.
+  3. Build with explicit Parallel 7: PASS; `--parallel 7` was observed.
+- Runner emitted PASS summaries and exit code 0 for all three actions. The mock did not compile anything and no real CMake, CTest, or application build ran.
+- All test source/build/report/mock/toolchain fixtures were under the new isolated `RunnerSmoke-01` directory. Protected build/package/snapshot/backup directories and application source were not modified.
+- **Next step:** test negative/preflight cases without real tools: invalid Parallel bounds, invalid WindowsDeployment, vcpkg root precedence (parameter over `VCPKG_ROOT` over `VCPKG_INSTALLATION_ROOT`), and explicit/environment fallback behavior. Use a new isolated directory or unique non-overwriting fixtures; verify invalid cases fail before mock CMake is invoked and that failure reports remain inside the test report directory.
+- **Validation boundary:** current evidence covers PowerShell 5.1 parsing, exact Git extraction, settings defaults, and three mock-backed Runner action invocations only. PowerShell 7 and real Windows CMake/CTest/build remain untested.
