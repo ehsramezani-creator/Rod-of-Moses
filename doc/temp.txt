@@ -954,3 +954,14 @@ The settings reader should accept the settings file path as an optional explicit
 - گام بعدی محور 2: بازبینی `tools/rod-dev.ps1` (از جمله نقص قبلی RepoRoot در اجرای استخراج‌شده از مسیر موقت)، سپس قرارداد/پیاده‌سازی Report v2، تجمیع چندمرحله‌ای، Native/SharedRunner parity، مسیر invocation workflow و بررسی PS7 در صورت دسترسی. پیش از هر اصلاح، فقط automation و با مجوز لازم؛ فعلاً هیچ تغییر Runner جدیدی لازم نیست.
 - محورهای 3 تا 7 همچنان باز هستند: Engineering Reference و `AGENTS.md`؛ Developer/Reviewer workflow؛ ارزیابی Ollama/Qwen3:4B و مدل‌های رایگان؛ Dependabot/security؛ طبقه‌بندی تست‌های GUI/Direct/Recorded/Webcam/hardware و بررسی NativeCommandError.
 - Cloud CI همچنان به‌دلیل محدودیت usage/budget و شرط هزینه صفر مسدود است. closeout و انتقال تصمیمات پایدار به `rmf.txt` پس از تکمیل کارهای مجاز باقی می‌ماند.
+
+
+## بازبینی ایستای rod-dev.ps1 — 2026-11-17
+
+- فایل `tools/rod-dev.ps1` از شاخه `hardstone` خوانده شد؛ blob بررسی‌شده `16806a4b508503bb396f524003d300997eade99f` است. هیچ تغییری در فایل ایجاد نشد و هیچ اسکریپتی اجرا نشد.
+- مورد 1 — تشخیص RepoRoot: در نبود پارامتر `-RepoRoot` و `GITHUB_WORKSPACE`، اسکریپت از `$PSScriptRoot\..` استفاده می‌کند. این برای اجرای فایل در مسیر واقعی `<repo>\tools` مناسب است، اما اگر اسکریپت به‌تنهایی در پوشه موقت استخراج شود، مسیر والد آن لزوماً Repository نیست. پارامتر صریح `-RepoRoot` این وضعیت را قابل مدیریت می‌کند؛ فراخواننده‌های استخراج‌شده باید آن را ارسال کنند یا منطق کشف ریشه بازطراحی شود.
+- مورد 2 — Native JUnit validation: در تابع `Invoke-Test`، برای شمارنده‌های tests/failures/errors/skipped خروجی `TryParse` بررسی نمی‌شود و وجود attribute نیز الزامی نیست؛ مقادیر مفقود یا نامعتبر می‌توانند به‌صورت صفر جمع شوند. این با اعتبارسنجی سخت‌گیرانه `rod-build.ps1` هم‌سطح نیست و می‌تواند نتیجه Native را با SharedRunner متفاوت کند. این یک نقص تأییدشده در بازبینی ایستا است.
+- Workflow فعلی `.github/workflows/windows-ci.yml` مستقیماً CMake/CTest را اجرا می‌کند و `rod-dev.ps1` یا `rod-build.ps1` را فراخوانی نمی‌کند؛ بنابراین مسیر خودکار RepoRoot در workflow فعلی استفاده نمی‌شود. Workflow در این مرحله فقط خوانده شد.
+- نکته اضافی: انتخاب SharedRunner به Native fallback می‌کند اگر `tools/rod-build.ps1` موجود نباشد؛ این fallback باید در parity review از نظر تفاوت گزارش‌دهی و تنظیمات به‌صورت آگاهانه بررسی شود، نه اینکه به‌عنوان رفتار یکسان فرض شود.
+- نتیجه: بازبینی ایستا انجام شد؛ دو مورد بالا برای اصلاح/آزمون هدفمند ثبت شدند. هیچ تغییر در اسکریپت، workflow یا سورس برنامه صورت نگرفت؛ هیچ PowerShell runtime، build، CTest یا GitHub Actions اجرا نشد.
+- گام بعدی محور 2: بررسی متمرکز قرارداد Report v2 و سپس طراحی parity tests برای Native/SharedRunner؛ پیش از هر تغییر کد، مجوز لازم اخذ شود. برای سناریوهای اجرای اسکریپت استخراج‌شده، مسیر RepoRoot باید صریحاً تعیین شود.
