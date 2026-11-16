@@ -119,7 +119,6 @@ The independent PowerShell CLI and shared build runner have been implemented and
 - [x] Validate the complete configure/build/test sequence on a temporary archived source snapshot: Debug and Release CTest each passed 24/24.
 - [x] Verify expected handling of invalid operation order, missing test metadata, empty report directories, missing standalone packages, and configure failure.
 - [x] Keep validation experiments isolated from the original application source, existing build directories, tests, and GitHub workflow files.
-
 - [x] Complete the targeted review and local validation of the shared LDM/runner scripts, then publish the two scripts to `hardstone` with the owner's explicit authorization. Commit `408253f22905ab45045a6b11cee81649a8f91196` is the published result. Further script changes still require review and approval.
 
 **Remaining**
@@ -192,8 +191,9 @@ The other newdoc files were also reviewed to distinguish application infrastruct
 
 This document consolidates the documentation available in newdoc. It is not a live audit of the entire repository and does not verify the current GitHub Actions, Dependabot, or branch-protection configuration. To establish today's definitive status, the workflow/configuration files and the latest Actions runs in the live repository must also be inspected.
 
-End of report
+End of original consolidated report
 
+The following sections extend the original report with lifecycle classification, resource constraints, project decisions, validation evidence, and the latest publication status.
 
 ## 9. Lifecycle Classification: One-Time Setup, Recurring Operations, and Periodic Maintenance
 
@@ -210,10 +210,10 @@ This section is the authoritative lifecycle view of the automation roadmap. It c
 - [x] Record Dependabot configuration for GitHub Actions and vcpkg, with update PRs targeting develop.
 - [x] Enable Dependency Graph, Dependabot alerts, and Dependabot security updates at the previously verified checkpoint.
 - [x] Define the transcript, exit-code, PASS/FAIL, and concise-summary reporting standard.
+- [x] Implement and validate the independent Local Development Manager CLI and shared runner; publish `tools/rod-build.ps1` and `tools/rod-dev.ps1` to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`.
 
 **Remaining**
 - [ ] Verify and, if needed, complete the Dependabot configuration on master. Any change to master requires separate explicit approval.
-- [x] Implement and validate the independent Local Development Manager CLI and shared runner; publish `tools/rod-build.ps1` and `tools/rod-dev.ps1` to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`.
 - [ ] Establish shared scripts/settings so local and cloud Build/Test use consistent commands.
 - [ ] Implement unified local/cloud reports with commit SHA, configuration, test counts, errors, and logs.
 - [ ] Complete the repository-grounded engineering reference and AGENTS.md.
@@ -285,7 +285,7 @@ This section adds a second classification axis to the lifecycle categories in Se
 These items can be advanced without consuming GitHub Actions minutes, subject to the availability and limits of the relevant free tools:
 
 - [x] Review and locally validate the shared runner/LDM script changes in an isolated clone; publish the two approved scripts to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`. Further changes remain subject to review and approval.
-- [ ] Improve and validate the Local Development Manager using isolated temporary snapshots; preserve the original application source, existing build directories, tests, and workflows.
+- [ ] Maintain and improve the published Local Development Manager as needed, validating future changes in isolated temporary snapshots while preserving the original application source, existing build directories, tests, and workflows.
 - [ ] Standardize reusable local Build/Test scripts and settings, keeping commands consistent with the workflow definitions where practical.
 - [ ] Implement and test the local side of unified reporting, including commit SHA, configuration, test counts, exit codes, errors, and logs.
 - [ ] Complete the repository-grounded engineering reference and AGENTS.md; inspect the actual repository before documenting architecture or instructions.
@@ -338,7 +338,7 @@ End of current project decision
 
 ## 12. Local Development Manager: Isolated Build and Snapshot Safety Validation (2026-11-15)
 
-This section records the completed follow-up validation of the path-isolation changes in `tools/rod-dev.ps1`. The tested script was on the develop branch at commit `552249fe7d7b7fba689a4f1febf0ef95db559aef`; this does not mean that the CLI has been promoted to hardstone.
+This section records the completed follow-up validation of the path-isolation changes in `tools/rod-dev.ps1` as of 2026-11-15. At that checkpoint, the tested script was on the develop branch at commit `552249fe7d7b7fba689a4f1febf0ef95db559aef` and had not yet been promoted to `hardstone`; the later publication is recorded in Section 16.
 
 ### 12.1 Verified directory layout
 
@@ -362,7 +362,7 @@ This section records the completed follow-up validation of the path-isolation ch
 
 ### 12.3 Current assessment and boundaries
 
-The tested LDM workflow now keeps its source snapshot, CMake build tree, and package output outside the original working repository's source/build areas. The earlier path-safety concerns recorded in Section 11 are resolved for the tested configuration. This evidence supports isolated local use of the tested CLI version; it does not establish cloud GitHub Actions success, promote the script to hardstone, or authorize changes to application code, branch merges, or releases.
+At this 2026-11-15 checkpoint, the tested LDM workflow kept its source snapshot, CMake build tree, and package output outside the original working repository's source/build areas. The earlier path-safety concerns recorded in Section 11 were resolved for the tested configuration. This evidence supported isolated local use of the tested CLI version; it did not establish cloud GitHub Actions success or authorize changes to application code, branch merges, or releases. The later script publication is recorded in Section 16.
 
 The existing project build directories remain protected and were not used as disposable test locations. Continue to keep LDM experiments isolated. GitHub Actions-dependent verification remains pending until execution is available within the existing free allowance and without enabling paid usage.
 
@@ -411,7 +411,7 @@ End of permanent automation-independence rule
 
 ## 14. Latest Local LDM and Shared Runner End-to-End Validation (2026-11-16)
 
-This section is the latest validation checkpoint and supersedes earlier statements about the current validation status of the LDM scripts where they differ. It records local experiments only; it does not establish GitHub-hosted CI success or promotion to hardstone.
+This section records the 2026-11-16 local validation checkpoint before publication. It supersedes earlier validation-status statements where they differ, but it is itself superseded by the later publication record in Section 16. It records local experiments only and does not establish GitHub-hosted CI success.
 
 ### 14.1 Test isolation and baseline
 
@@ -440,7 +440,7 @@ This section is the latest validation checkpoint and supersedes earlier statemen
 - [x] LDM JSON/TXT summaries and Debug/Release JUnit reports were generated; the report paths were confirmed to exist.
 - [x] The CTest JUnit XML uses a `Win32-MSBuild` root element. Its root reports 24 tests, zero failures, and zero skipped tests; the absence of an `errors` attribute is normal for this format. A separate audit-script error caused by expecting that attribute was an audit-script issue, not a test failure.
 
-### 14.4 Current experimental script changes and review status
+### 14.4 Experimental script changes and review status at this checkpoint
 
 The experimental clone currently contains uncommitted changes only in:
 
@@ -476,7 +476,7 @@ End of latest local LDM and Shared Runner validation
 
 ## 15. Follow-up LDM Reliability Validation (2026-11-16)
 
-This section records follow-up tests completed after the Section 14 checkpoint. All tests were performed in the isolated experimental clone and temporary fixture workspaces. They do not establish that the experimental script changes have been merged or promoted to hardstone.
+This section records follow-up tests completed after the Section 14 checkpoint and before the publication recorded in Section 16. All tests were performed in the isolated experimental clone and temporary fixture workspaces.
 
 ### 15.1 Intentional Child Failures and Parent Reporting
 
@@ -510,7 +510,7 @@ The four targeted technical review items listed in `doc/temp.txt` have now been 
 Reporting improvement completed after this historical checkpoint:
 - [x] Added `ExitCode` and `OverallStatus` to the parent LDM JSON summary. Success is recorded as `SUCCESS` / `0`; failure as `FAILED` / `1`. The TXT report, JSON summary, and process exit result were retested and aligned. See Section 16.
 
-These results are local validation evidence only. They do not establish GitHub-hosted Actions success, approval to merge, or promotion of the experimental scripts to hardstone. The application source remained unchanged, and the existing main-repository build/package directories were not used as test workspaces.
+These results are local validation evidence only and do not establish GitHub-hosted Actions success. At this historical checkpoint, publication to `hardstone` had not yet occurred; the later publication is recorded in Section 16. The application source remained unchanged, and the existing main-repository build/package directories were not used as test workspaces.
 
 ## 16. Final Local Automation Validation and Publication to hardstone (2026-11-16)
 
