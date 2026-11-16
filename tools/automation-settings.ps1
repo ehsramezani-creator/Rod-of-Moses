@@ -49,7 +49,10 @@ function Get-RodAutomationSettings {
     }
     foreach ($name in @("localDefault", "sharedRunnerDefault")) {
         $value = $build.parallel.$name
-        if ($null -eq $value -or $value -isnot [int] -or $value -lt 1) {
+        # ConvertFrom-Json may produce Int64 for JSON integer literals.
+        if ($null -eq $value -or
+            (($value -isnot [int]) -and ($value -isnot [long])) -or
+            $value -lt 1) {
             throw "build.parallel.$name must be a positive integer."
         }
     }
