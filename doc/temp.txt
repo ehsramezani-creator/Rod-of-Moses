@@ -899,3 +899,10 @@ The settings reader should accept the settings file path as an optional explicit
 - مسیر parse‌شده `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SettingsValidation\rod-build.validation.exact.ps1` است. این همان نام فایل استخراج‌شده قدیمی در سوابق قبلی است؛ هنوز مدرکی ارائه نشده که محتوای آن با blob جاری Runner یعنی `e73f71c32febfd64cf01bfdc34a0778bad7458f5` برابر باشد.
 - بنابراین نتیجه Parser ثبت می‌شود، اما به‌عنوان تأیید syntax نسخه جاری Git تلقی نمی‌شود. برای بستن این ابهام باید `git hash-object` روی فایل parse‌شده اجرا و خروجی با blob جاری مقایسه شود؛ در صورت عدم تطابق، نسخه جاری باید در یک فایل تازه استخراج و دوباره parse شود.
 - آزمون‌های Mock regression و رفتار exit/report همچنان باز هستند.
+
+
+## تطبیق Hash فایل Parse‌شده — 2026-11-17
+
+- کاربر Hash فایل `rod-build.validation.exact.ps1` را `1877c295ca013611be07ac97d2dd4f95b9a2d910` گزارش کرد.
+- این Hash برابر نسخه پایه قدیمی `tools/rod-build.ps1` است و با blob جاری `e73f71c32febfd64cf01bfdc34a0778bad7458f5` تطابق ندارد.
+- بنابراین خروجی Parser با `SyntaxErrors = 0` فقط نسخه قدیمی را تأیید می‌کند؛ نسخه جاری Runner هنوز باید در فایل تازه استخراج و Parse شود.
