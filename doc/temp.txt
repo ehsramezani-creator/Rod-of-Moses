@@ -675,3 +675,20 @@ The settings reader should accept the settings file path as an optional explicit
 - Planned negative cases: `Parallel=0`, `Parallel=129`, and invalid `WindowsDeployment`. Each runs in a separate Windows PowerShell child process, must return nonzero, must not create the mock-CMake invocation log, and must create a FAIL summary inside its own report directory.
 - Planned vcpkg precedence cases: explicit `-VcpkgRoot` over both environment variables; `VCPKG_ROOT` over `VCPKG_INSTALLATION_ROOT`; and installation-root fallback when `VCPKG_ROOT` is empty. Each uses distinct fake toolchain paths and mock CMake argument capture.
 - No test results are claimed for this stage yet. All fixtures are to remain inside the new isolated test directory; no real CMake/CTest/build or protected paths.
+
+## RunnerSmoke-02 negative/preflight and vcpkg precedence — 2026-11-16
+
+- The user executed the isolated test suite in `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SettingsValidation\RunnerSmoke-02`.
+- The three negative/preflight cases all passed:
+  - `Parallel=0`: rejected during Preflight with exit code 1; error states Parallel must be between 1 and 128; no mock-CMake invocation log was created; a FAIL summary JSON was generated.
+  - `Parallel=129`: rejected during Preflight with exit code 1; same validation boundary; no mock-CMake invocation log was created; a FAIL summary JSON was generated.
+  - `WindowsDeployment=INVALID`: rejected during Preflight with exit code 1; error states WindowsDeployment must be ON or OFF; no mock-CMake invocation log was created; a FAIL summary JSON was generated.
+- All three vcpkg resolution cases passed, verified from the arguments captured by mock CMake:
+  1. Explicit `-VcpkgRoot` was selected ahead of both environment variables.
+  2. `VCPKG_ROOT` was selected ahead of `VCPKG_INSTALLATION_ROOT`.
+  3. When `VCPKG_ROOT` was empty, `VCPKG_INSTALLATION_ROOT` was selected.
+- Result: **6/6 tests PASS** (3 negative/preflight + 3 vcpkg precedence).
+- All three automation files were extracted from Git and their blob hashes matched the expected values before testing.
+- Validation used a mock `cmake.cmd` only. No real CMake, CTest, application build, GitHub Actions run, or protected build/package/snapshot/backup path was used or modified.
+- Current evidence now covers exact Git extraction, Windows PowerShell 5.1 parsing, settings helper tests (5/5), RunnerSmoke-01 (3/3), and RunnerSmoke-02 (6/6). PowerShell 7 and real CMake/CTest/build remain untested.
+- **Next safe step:** inspect the Runner's failure/report behavior more deeply using isolated mock-only cases (including report-generation edge cases) before considering any real-tool execution. Keep all fixtures in a new, non-existing isolated directory and do not overwrite prior validation evidence.
