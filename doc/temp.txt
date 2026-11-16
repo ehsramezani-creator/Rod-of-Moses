@@ -378,3 +378,145 @@ C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452\RodOfM
 - [ ] ساخت فایل تنظیمات و اصلاح اسکریپت‌ها تا فراهم شدن اعتبارسنجی PowerShell 5.1/7 و اجرای smoke test در Clone ایزوله به تعویق افتاد.
 - [ ] انتقال Workflow به Shared scripts پس از تثبیت قرارداد و تأیید مسیر artifact انجام شود.
 - هیچ کد برنامه، فایل Workflow، اسکریپت، محیط آزمایشی، پوشه محافظت‌شده یا GitHub Actions run در این ممیزی تغییر نکرد.
+
+
+## Design checkpoint — Automation Settings v1 and Unified Report Schema v2 — 2026-11-16
+
+This checkpoint turns the preceding inspection into a concrete, reviewable design. It is a design record only: no settings file, PowerShell script, workflow, application source, build directory, or test environment was changed. The current GitHub connector cannot run local PowerShell/CMake/MSBuild/CTest, so compatibility and runtime behavior remain unvalidated.
+
+### A. Automation Settings v1
+
+**Proposed path:** tools/automation.settings.json (automation-owned; not application configuration).
+
+**Purpose:** hold only stable settings genuinely shared by the local runner and CI. Runtime paths, repository roots, workspace roots, build roots, report roots, snapshot paths, and vcpkg download-cache paths remain command-line/environment inputs so isolated runs cannot accidentally share output directories.
+
+**Proposed initial document:**
+
+```json
+{
+  "schemaVersion": 1,
+  "build": {
+    "targetTriplet": "x64-windows",
+    "parallel": {
+      "localDefault": 4,
+      "sharedRunnerDefault": 4,
+      "ciMode": "runner-default"
+    },
+    "windowsDeployment": {
+      "ldmConfigure": "ON",
+      "sharedRunnerDefault": "OFF",
+      "ci": "ON"
+    },
+    "configurations": ["Debug", "Release"]
+  },
+  "vcpkg": {
+    "baselineSource": "InputSource/vcpkg.json",
+    "baselineProperty": "builtin-baseline",
+    "rootPrecedence": [
+      "parameter",
+      "VCPKG_ROOT",
+      "VCPKG_INSTALLATION_ROOT"
+    ]
+  },
+  "reports": {
+    "schemaVersion": 2,
+    "writeLegacyV1FieldsDuringMigration": true
+  }
+}
+```
+
+**Rules:**
+- The vcpkg baseline value itself is deliberately absent. InputSource/vcpkg.json remains the sole source of truth; CI must read builtin-baseline from that manifest and verify the checked-out vcpkg revision against it. Do not duplicate the SHA in settings or workflow.
+- Root selection precedence is explicit parameter, then VCPKG_ROOT, then VCPKG_INSTALLATION_ROOT. If all are empty, preserve the current no-explicit-vcpkg-root behavior rather than silently selecting an unrelated installation. Validate the selected root and toolchain before Configure.
+- Preserve existing entry-point behavior: LDM Configure deployment ON; direct SharedRunner default OFF; CI deployment ON. Preserve local/runner parallel default 4 and CI's current runner-default parallel behavior. Do not force a single global value.
+- Debug and Release remain the supported configurations.
+- Do not put paths or secrets in this shared settings file.
+- Parse with Get-Content -Raw and ConvertFrom-Json; use syntax and object types supported by both Windows PowerShell 5.1 and PowerShell 7. Avoid PowerShell 7-only operators, APIs, and JSON cmdlets.
+- Missing/invalid settings must fail with a clear preflight message; do not silently replace malformed values with defaults. A deliberate compatibility fallback may be used only when the settings file is absent during a staged migration.
+
+### B. Unified Report Schema v2
+
+Use one top-level contract with three principal sections: Run, Stages, and Tests. The LDM writes one aggregate run report with multiple stage records; SharedRunner writes a one-stage report using the same contract. The Native backend continues to work without SharedRunner.
+
+**Required structure (illustrative JSON):**
+
+```json
+{
+  "SchemaVersion": 2,
+  "Run": {
+    "RunId": "guid-without-hyphens",
+    "StartedAtUtc": "ISO-8601 timestamp",
+    "CompletedAtUtc": "ISO-8601 timestamp",
+    "DurationSeconds": 0.0,
+    "Repository": {
+      "Root": "absolute repository path",
+      "Name": "owner/repository or null",
+      "Branch": "branch name or null",
+      "Commit": "full commit SHA or null",
+      "IsDirty": null
+    },
+    "Backend": "Native or SharedRunner",
+    "EntryPoint": "rod-dev or rod-build",
+    "Action": "validate, configure, build, test, or run",
+    "Configuration": "Debug, Release, or null for a multi-configuration run",
+    "Status": "SUCCESS or FAILED",
+    "ExitCode": 0,
+    "FailureStage": null,
+    "FailureMessage": null
+  },
+  "Stages": [
+    {
+      "Name": "Configure",
+      "Status": "SUCCESS or FAILED",
+      "StartedAtUtc": "ISO-8601 timestamp",
+      "CompletedAtUtc": "ISO-8601 timestamp",
+      "DurationSeconds": 0.0,
+      "ExitCode": 0,
+      "FailureMessage": null,
+      "LogPath": "absolute path or null",
+      "JUnitPath": null
+    }
+  ],
+  "Tests": {
+    "Total": 0,
+    "Passed": 0,
+    "Failures": 0,
+    "Errors": 0,
+    "Skipped": 0,
+    "JUnitPaths": []
+  },
+  "Artifacts": {
+    "JsonSummaryPath": "absolute path",
+    "TextSummaryPath": "absolute path or null",
+    "LogPaths": []
+  }
+}
+```
+
+**Semantics and invariants:**
+- Timestamps are UTC ISO-8601 round-trip strings; duration is elapsed seconds. Use DateTimeOffset and ToString("o") APIs available in both PowerShell versions.
+- ExitCode is the actual process/entry-point exit code, not a guessed status-derived value. A stage records its child-process exit code. If a failure occurs before a child process starts, use the established wrapper/preflight nonzero code and record the reason.
+- Status is SUCCESS only when all required stages succeed; otherwise FAILED. FailureStage identifies the first blocking failed stage and FailureMessage preserves its actionable message.
+- LDM Stages contains every executed Configure/Build/Test/package stage in execution order. SharedRunner contains the single requested action. Do not fabricate stages that were not run.
+- Tests aggregates only actual Test stages. For multi-configuration LDM runs, aggregate Debug and Release counts; do not count Build/Configure stages as tests. Passed = Total - Failures - Errors - Skipped when all values are known and nonnegative. If JUnit is missing or malformed, retain the process exit code and mark unavailable counts as null rather than inventing zero.
+- Paths are absolute in emitted reports. Missing paths are null or omitted consistently; they must not point to another run's files. A JUnit path is included only when that exact file was produced and associated with the stage.
+- The report writer is secondary: report-write failure may emit a warning and a diagnostic where possible, but must never overwrite the original Build/Test/CTest exit code or turn a failed operation into success.
+- Use PowerShell 5.1-compatible PSCustomObject, arrays, ConvertTo-Json -Depth 8, and ordinary hashtables. Avoid relying on ordered JSON semantics for consumers; field meaning, not property order, is contractual.
+
+### C. Migration and compatibility sequence
+
+1. Add and review the settings document and a small shared settings reader; initially preserve all current defaults and runtime path parameters.
+2. Add v2 report sections while retaining current v1 top-level fields/aliases during migration. Do not remove or rename existing TXT/JSON/JUnit files or their established naming conventions.
+3. Validate both scripts under Windows PowerShell 5.1 and PowerShell 7, then run focused isolated smoke tests for Native and SharedRunner success/failure/report-write failure. Reuse already validated environments only after checking their current state; do not recreate or overwrite protected paths.
+4. Only after script interfaces and artifacts are stable, separately adapt the workflow to call the shared entry point. Preserve Debug/Release, the standalone Release package artifact, and the current CI parallel behavior. Upload JSON/TXT/JUnit/log reports as additional artifacts; do not replace the package artifact.
+5. Keep direct CMake/MSBuild/CTest usable without the automation scripts. CI integration remains optional and separately validated.
+
+### D. Review findings and open implementation gates
+
+- The proposed settings document does not repeat the manifest baseline and does not centralize runtime paths.
+- The current workflow still invokes CMake/CTest directly and hardcodes the vcpkg baseline. Moving it to the shared scripts is deferred until the script contract is implemented and locally validated.
+- Current rod-dev.ps1 and rod-build.ps1 are already published on hardstone; this proposal does not authorize changing them or the workflow without an implementation review.
+- The available connector can edit GitHub text files but cannot run PowerShell, CMake, MSBuild, or CTest. Therefore no claim of PowerShell 5.1/7 compatibility or new test success is made here.
+- No application source, existing build/package/snapshot/backup, GitHub Actions run, account budget, or payment setting was changed.
+
+**Next action:** review this design against the complete script/report writers, then prepare the settings file and script changes as small automation-only changes in an isolated local clone. Do not update the workflow until those changes have passed local validation.
