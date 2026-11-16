@@ -714,3 +714,17 @@ The settings reader should accept the settings file path as an optional explicit
 - Cases for valid single/multiple suites, missing attributes, and blocked report-directory behavior did not execute because the harness stopped at the third case.
 - No code or project source was changed. Only mock tools and isolated test fixtures under `RunnerSmoke-03` were used.
 - Next: resume only the unexecuted cases in fresh subdirectories under `RunnerSmoke-03`, correcting the third case expectation to 29. Then use a separate fresh `RunnerSmoke-04` fixture to test genuinely malformed XML (e.g. mismatched opening/closing tags), without overwriting the existing mock scripts or evidence. Keep real CMake/CTest/build out of scope.
+
+
+## RunnerSmoke-03 ادامه آزمون‌ها — 2026-11-16
+
+- کاربر سه سناریوی باقی‌مانده JUnit را در زیرپوشه‌های تازه و جداگانه از محیط ایزوله `RunnerSmoke-03` اجرا کرد.
+- ساختار XML با ریشه `testsuite` درست تجمیع شد: 3 تست، 1 failure و 1 skipped؛ Runner با وضعیت PASS و ExitCode=0 گزارش داد.
+- ساختار XML با ریشه `testsuites` و چند suite نیز درست تجمیع شد: 5 تست، 1 failure و 1 skipped؛ Runner با وضعیت PASS و ExitCode=0 گزارش داد.
+- XML دارای ویژگی‌های شمارشیِ مفقود به‌اشتباه 3 تست، 0 failure و 0 skipped گزارش شد. این نتیجه یک نقص تأییدشده در اعتبارسنجی/تفسیر JUnit است: مقادیر ناموجود نباید بی‌صدا صفر تلقی شوند؛ باید نامعتبر یا نامشخص بمانند.
+- آزمون مسیر گزارش مسدودشده یک نقص اجرایی را تأیید کرد: `ReportDirectory` به‌صورت یک فایل موجود بود، اما Runner پیش از اجرای CMake آن را رد نکرد. Mock CMake با exit code تنظیم‌شده 23 اجرا شد و سپس نوشتن گزارش شکست خورد. پیام خروجی نیز خطای نوشتن گزارش شکست را نشان داد. آزمون harness به‌درستی به‌دلیل وجود log اجرای Mock با `Mock CMake unexpectedly ran` متوقف شد.
+- این آزمون ثابت می‌کند اعتبارسنجی/آماده‌سازی مسیر گزارش باید پیش از اجرای ابزار خارجی انجام شود، یا دست‌کم شکست گزارش‌نویسی نباید اجرای ناخواسته/گم‌شدن نتیجه عملیات را در پی داشته باشد. خروجی فعلی برای تعیین exit code نهایی سناریوی مسدودشده کافی نیست؛ آن را نامشخص نگه دارید.
+- نتیجه این مرحله: دو ساختار معتبر JUnit PASS؛ تفسیر ویژگی‌های مفقود FAIL؛ پیش‌اعتبارسنجی مسیر گزارش FAIL.
+- تمام اجراها با Mock در مسیر ایزوله `RunnerSmoke-03` بودند. هیچ CMake/CTest واقعی، Build برنامه، Actions، تغییر سورس برنامه یا تغییر مسیرهای محافظت‌شده انجام نشد.
+- آزمون XML واقعاً malformed و آزمون حفظ exit code غیرصفر در صورت شکست پس‌پردازش/گزارش‌نویسی هنوز اجرا نشده‌اند. PowerShell 7 و اجرای واقعی CMake/CTest نیز همچنان اعتبارسنجی نشده‌اند.
+- گام بعدی: یک محیط تازه و غیرموجود `RunnerSmoke-04` برای XML واقعاً malformed و آزمون حفظ exit code اصلی در صورت شکست پس‌پردازش ایجاد شود؛ سپس اصلاحات فقط در فایل‌های automation و پس از بررسی دقیق مجاز هستند.
