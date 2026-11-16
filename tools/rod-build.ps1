@@ -42,6 +42,7 @@ $testSummary = $null
 $commit = $null
 $branch = $null
 $failureStage = 'Preflight'
+$logOwnedByRun = $false
 
 trap {
     $failureRecord = $_
@@ -60,19 +61,18 @@ trap {
             throw "Report directory is unavailable: $reports"
         }
 
-        if (-not (Test-Path -LiteralPath $log -PathType Leaf)) {
-            @(
+        if ($logOwnedByRun) {
+            $failureText = @(
                 "STATUS: FAIL"
                 "FAILURE STAGE: $failureStage"
                 "ERROR: $failureMessage"
-            ) | Set-Content -LiteralPath $log -Encoding UTF8
-        }
-        else {
-            @(
-                "STATUS: FAIL"
-                "FAILURE STAGE: $failureStage"
-                "ERROR: $failureMessage"
-            ) | Add-Content -LiteralPath $log -Encoding UTF8
+            )
+            if (Test-Path -LiteralPath $log -PathType Leaf) {
+                $failureText | Add-Content -LiteralPath $log -Encoding UTF8
+            }
+            else {
+                $failureText | Set-Content -LiteralPath $log -Encoding UTF8
+            }
         }
 
         $failureSummary = [pscustomobject]@{
@@ -151,6 +151,7 @@ else {
 }
 
 $writeProbe = Join-Path $reports ".rod-write-probe-$runId.tmp"
+$probeCreated = $false
 try {
     $probeStream = [System.IO.File]::Open(
         $writeProbe,
@@ -158,13 +159,14 @@ try {
         [System.IO.FileAccess]::Write,
         [System.IO.FileShare]::None
     )
+    $probeCreated = $true
     $probeStream.Dispose()
 }
 catch {
     throw "Report directory is not writable: $reports. $($_.Exception.Message)"
 }
 finally {
-    if (Test-Path -LiteralPath $writeProbe -PathType Leaf) {
+    if ($probeCreated -and (Test-Path -LiteralPath $writeProbe -PathType Leaf)) {
         Remove-Item -LiteralPath $writeProbe -Force -ErrorAction SilentlyContinue
     }
 }
@@ -180,6 +182,7 @@ foreach ($outputPath in @($log, $junit, $jsonPath)) {
         throw "Refusing to overwrite an existing report artifact: $outputPath"
     }
 }
+$logOwnedByRun = $true
 
 
 
