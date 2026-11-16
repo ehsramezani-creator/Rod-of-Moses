@@ -1,0 +1,110 @@
+# Active Automation Completion Checklist
+Date prepared: 2026-11-16
+Branch: hardstone
+Status: Ready to execute in the next authorized development session
+
+## Session objective
+
+Complete the automation work that can be implemented, inspected, and validated with the existing local/free tools. Do not wait for GitHub Actions quota to complete these tasks. Keep all cloud-only verification in the blocked section at the end.
+
+## Mandatory boundaries
+
+- Keep Rod-of-Moses application source code frozen; work only on automation tooling and documentation unless the project owner explicitly changes this decision.
+- Perform script experiments in an isolated temporary clone/workspace. Do not use or modify the main repository's existing build/package directories.
+- Preserve all existing folders, snapshots, build directories, package directories, and the six timestamped `.bak` files recorded in the 2026-11-16 handoff.
+- Preserve the validated LDM/SharedRunner behavior and direct CMake/MSBuild/CTest path.
+- Do not enable paid GitHub Actions usage, raise the spending limit, or trigger cloud runs while usage is blocked.
+- Do not commit, push, merge, create a Pull Request, change branches, promote a branch, or perform destructive Git operations without separate explicit authorization.
+- Review actual repository state and current file hashes before reading or changing project files. If a local file matches its Git blob, use the Git version as the source of truth.
+
+## Ordered work plan — available now
+
+### 1. Investigate the historical CI failure (no new Actions run)
+
+- [ ] Inspect available metadata, workflow summary, job/step details, and logs for run `42486233737` associated with PR #3.
+- [ ] Identify the failed job and step, extract the actual error, and distinguish workflow/configuration failure from runner, dependency, or environment failure.
+- [ ] If the logs or required metadata are no longer available, record exactly what is missing and mark the root cause unresolved. Do not guess.
+- [ ] Do not rerun the workflow; a new cloud execution belongs to the quota-blocked section.
+
+**Deliverable:** evidence-based short incident note and a precise conclusion (root cause identified / evidence unavailable).
+
+### 2. Standardize Build/Test settings and local reporting
+
+- [ ] Inspect the current workflow definitions, `tools/rod-build.ps1`, `tools/rod-dev.ps1`, and their actual invocation/configuration paths.
+- [ ] Identify duplicated Build/Test settings and propose the smallest shared configuration/script structure that can be consumed locally and by CI without making automation a prerequisite.
+- [ ] Define a versioned report schema for local runs. At minimum include repository, branch, commit SHA, RunId, backend, build configuration, operation/stage, start/end time, duration, process exit code, overall status, test totals/pass/fail/skip/error counts, report/log paths, and failure details where available.
+- [ ] Preserve existing TXT/JSON/JUnit outputs and compatibility unless a reviewed migration plan justifies a change.
+- [ ] Implement only necessary local-side changes in the isolated clone; do not edit GitHub workflow files merely to claim cloud validation.
+- [ ] Validate success and intentional Configure/Build/Test failure paths, JUnit aggregation, exit-code consistency, workspace locking, path validation, stable snapshot reuse, and both Native and SharedRunner backends.
+- [ ] Verify that a report-writing failure does not hide or replace the original operation result.
+- [ ] Record the exact commands, RunIds, test counts, and results. Keep local evidence distinct from cloud evidence.
+
+**Deliverable:** reviewed shared-settings proposal and locally validated report implementation, if changes are justified.
+
+### 3. Build the repository-grounded engineering reference and root AGENTS.md
+
+- [ ] Inspect the actual `hardstone` source tree, module build files, public headers, implementations, tests, and current architecture documentation.
+- [ ] Record the exact branch and commit inspected. Do not assume older architecture maps or proposals describe the current implementation.
+- [ ] Document actual module responsibilities, dependency direction, data flow, public contracts, threading/lifetime/resource rules, error handling, and Debug/Release test requirements.
+- [ ] Separate implemented behavior from transitional integration, proposals, known limitations, and unresolved questions.
+- [ ] Choose the authoritative document path only after inspecting the existing documentation layout; avoid creating duplicate sources of truth.
+- [ ] Draft root `AGENTS.md` with concise instructions that link to the engineering reference and enforce scope, validation, security, and approval rules.
+- [ ] Review all source references and ensure English/Persian counterparts are synchronized when both are intended.
+
+**Deliverable:** evidence-based engineering reference and root `AGENTS.md`, ready for owner review.
+
+### 4. Finalize the AI Developer/Reviewer workflow
+
+- [ ] Read `newdoc/doc/ai-agent-roadmap-EN.txt` and `newdoc/doc/opencode.txt`.
+- [ ] Define Developer Agent and Reviewer Agent responsibilities and a permission matrix.
+- [ ] Keep Reviewer read-only wherever practical; use an independent model/provider when practical.
+- [ ] Define the task lifecycle: scope/acceptance criteria, baseline inspection, Developer plan, isolated implementation, local validation, independent review, owner decision, and separately authorized Git integration.
+- [ ] Explicitly prohibit agent-initiated commits, pushes, merges, releases, branch changes, secret access, and destructive Git/file operations by default.
+- [ ] Define escalation and owner-approval requirements for architecture, contracts, source scope, dependencies, workflows, and security settings.
+
+**Deliverable:** reviewed role definitions, permission matrix, and task workflow.
+
+### 5. Evaluate local and free model options
+
+- [ ] Evaluate Ollama and the already documented `Qwen3:4B` candidate for small local tasks and limited review.
+- [ ] Compare suitable free cloud models only after checking their current quota, rate limits, data retention, training-use, processing location, and privacy terms.
+- [ ] Record model/version, runtime, date checked, context limits, task suitability, latency, quota, privacy, cost, and observed quality.
+- [ ] Ensure there is no paid fallback, automatic billing, or assumption that free quotas are unlimited.
+- [ ] Confirm the workflow can continue with local/manual tools when a model provider is unavailable.
+
+**Deliverable:** model/runtime evaluation record and an owner-approved local/free configuration proposal.
+
+### 6. Review Dependabot and security proposals manually
+
+- [ ] Inspect the current Dependabot configuration, open update PRs, release notes, dependency changes, and security alerts.
+- [ ] Check Windows/MSVC, CMake, Qt, OpenCV, and vcpkg compatibility where relevant.
+- [ ] Run available local validation for any proposed dependency update before recommending acceptance.
+- [ ] Do not auto-merge Dependabot PRs.
+- [ ] Do not modify `master`; any such change requires separate explicit approval.
+
+**Deliverable:** concise review record for each proposal (accept for further validation / reject / defer, with evidence).
+
+### 7. Complete remaining local automation maintenance
+
+- [ ] Classify GUI-, Direct-, Recorded-, Webcam-, and hardware-dependent checks separately from tests suitable for cloud runners.
+- [ ] Document which tests require the user's Windows desktop or physical devices and which can run headlessly.
+- [ ] Investigate the non-blocking PowerShell `NativeCommandError` console-noise issue during an intentionally failing CMake Configure; preserve native exit-code and report behavior.
+- [ ] Re-run focused local validation after any justified script change and review the complete diff.
+
+**Deliverable:** test classification and any small, isolated, locally validated maintenance fix.
+
+## Explicitly blocked — wait for GitHub Actions availability
+
+- [ ] Recheck live Actions usage/budget and confirm execution is available within the existing free allowance, with spending remaining at zero.
+- [ ] Run the Windows GitHub-hosted workflow and verify Debug/Release Build and CTest.
+- [ ] Verify cloud artifacts, logs, and report upload/download.
+- [ ] Verify push/PR trigger behavior on a naturally occurring eligible event; do not create an artificial PR just for testing.
+- [ ] Compare local and cloud reports for the same commit and close out any CI failure that requires a fresh cloud reproduction.
+
+These are not to be marked complete based on local test results. Do not trigger or rerun Actions while the account is blocked.
+
+## Session closeout
+
+- [ ] Review the full diff and validate every changed script/document.
+- [ ] Record durable decisions, validation evidence, and unresolved work in the appropriate permanent documentation.
+- [ ] Keep this checklist updated during the session. After the authorized work is complete, transfer lasting results to the permanent handoff and clear this temporary checklist for the next session.
