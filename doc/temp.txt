@@ -638,3 +638,13 @@ The settings reader should accept the settings file path as an optional explicit
 - Existing action/configuration choices, CMake/CTest invocation, output naming, and v1 report fields were left intact. No workflow, rod-dev runner, application source, build/package/snapshot/backup directory, or GitHub Actions run was changed.
 - The updated runner was re-fetched from Git and its changed blocks/triplet reference were statically reviewed. **The updated runner has not yet been parsed or executed locally**; the prior 5/5 result validates the helper only, not this integration. Windows PowerShell 5.1 and PowerShell 7 runtime validation of the modified runner remain pending.
 - **Next step:** fetch the updated runner into the already existing isolated validation environment only after checking the destination file's current hash/state; then perform PowerShell 5.1 syntax parsing and focused parameter/default-resolution smoke tests. Do not run CMake/CTest or modify protected build paths as part of this focused step.
+
+## rod-build extraction and parser check — 2026-11-16
+
+- User fetched `hardstone` into the isolated clone; FETCH_HEAD resolved to commit `72e7076165d0f24862d262364844a5e42f3a10bb`. All three expected Git blob IDs for `rod-build.ps1`, the settings helper, and settings JSON matched.
+- The runner was extracted to `rod-build.validation.ps1` by PowerShell joining Git's output lines with CRLF. Its subsequent `git hash-object` did **not** match the Git blob. This is consistent with line-ending/encoding transformation during text extraction; exact byte identity is therefore not established.
+- The PowerShell 5.1 Parser reported no syntax errors for the extracted file. This confirms syntax parsing of that extracted text, but does not replace exact-blob verification or runtime validation.
+- The printed `[PASS] Runner extracted with matching Git blob` line was unconditional and must be disregarded; the preceding hash check threw an error.
+- Settings-value assertions (triplet x64-windows, SharedRunner parallel 4, deployment OFF) passed against the existing valid settings fixture, but they tested the settings object rather than the runner's actual parameter-resolution behavior.
+- No CMake/CTest command was run. No existing runner, source, build/package, snapshot, or workflow file was changed by the local checks.
+- **Next step:** create a separate, previously nonexistent exact-extraction file using raw-byte redirection through `cmd.exe` (do not overwrite `rod-build.validation.ps1`), verify its Git blob hash, parse it, then run isolated fake-CMake smoke tests for Configure and Build parameter defaults without touching protected build paths.
