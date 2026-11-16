@@ -47,16 +47,33 @@ trap {
     $failureRecord = $_
     $failureMessage = $failureRecord.Exception.Message
 
+    $finalExitCode = 1
+    if ($null -ne $exitCode -and [int]$exitCode -ne 0) {
+        $finalExitCode = [int]$exitCode
+    }
+    elseif ($failureStage -eq 'Report') {
+        $finalExitCode = [int]$exitCode
+    }
+
     try {
-        New-Item -ItemType Directory -Force -Path $reports -ErrorAction Stop | Out-Null
+        if (-not (Test-Path -LiteralPath $reports -PathType Container)) {
+            throw "Report directory is unavailable: $reports"
+        }
 
-        $failureText = @(
-            "STATUS: FAIL"
-            "FAILURE STAGE: $failureStage"
-            "ERROR: $failureMessage"
-        )
-
-        $failureText | Add-Content -LiteralPath $log -Encoding UTF8
+        if (-not (Test-Path -LiteralPath $log -PathType Leaf)) {
+            @(
+                "STATUS: FAIL"
+                "FAILURE STAGE: $failureStage"
+                "ERROR: $failureMessage"
+            ) | Set-Content -LiteralPath $log -Encoding UTF8
+        }
+        else {
+            @(
+                "STATUS: FAIL"
+                "FAILURE STAGE: $failureStage"
+                "ERROR: $failureMessage"
+            ) | Add-Content -LiteralPath $log -Encoding UTF8
+        }
 
         $failureSummary = [pscustomobject]@{
             SchemaVersion = 1
@@ -68,7 +85,7 @@ trap {
             BuildDirectory = $build
             Branch = $branch
             Commit = $commit
-            ExitCode = 1
+            ExitCode = $finalExitCode
             Status = 'FAIL'
             FailureStage = $failureStage
             Error = $failureMessage
@@ -80,20 +97,13 @@ trap {
         $failureSummary |
             ConvertTo-Json -Depth 6 |
             Set-Content -LiteralPath $jsonPath -Encoding UTF8
-
-        Write-Host "STATUS: FAIL"
-        Write-Host "FAILURE STAGE: $failureStage"
-        Write-Host "EXIT CODE: 1"
-        Write-Host "LOG: $log"
-        Write-Host "JSON: $jsonPath"
-        Write-Host "ERROR: $failureMessage"
     }
     catch {
         Write-Warning "Could not write failure reports: $($_.Exception.Message)"
-        Write-Error $failureMessage
     }
 
-    exit 1
+    Write-Warning "Runner failed at stage '$failureStage' (exit code $finalExitCode): $failureMessage"
+    exit $finalExitCode
 }
 
 $settingsHelper = Join-Path $PSScriptRoot 'automation-settings.ps1'
@@ -131,11 +141,45 @@ $source = (Resolve-Path -LiteralPath $SourceDirectory -ErrorAction Stop).Path
 $build = [System.IO.Path]::GetFullPath($BuildDirectory)
 $reports = [System.IO.Path]::GetFullPath($ReportDirectory)
 
-New-Item -ItemType Directory -Force -Path $build, $reports | Out-Null
+if (Test-Path -LiteralPath $reports) {
+    if (-not (Test-Path -LiteralPath $reports -PathType Container)) {
+        throw "Report path exists but is not a directory: $reports"
+    }
+}
+else {
+    New-Item -ItemType Directory -Path $reports -ErrorAction Stop | Out-Null
+}
+
+$writeProbe = Join-Path $reports ".rod-write-probe-$runId.tmp"
+try {
+    $probeStream = [System.IO.File]::Open(
+        $writeProbe,
+        [System.IO.FileMode]::CreateNew,
+        [System.IO.FileAccess]::Write,
+        [System.IO.FileShare]::None
+    )
+    $probeStream.Dispose()
+}
+catch {
+    throw "Report directory is not writable: $reports. $($_.Exception.Message)"
+}
+finally {
+    if (Test-Path -LiteralPath $writeProbe -PathType Leaf) {
+        Remove-Item -LiteralPath $writeProbe -Force -ErrorAction SilentlyContinue
+    }
+}
+
+New-Item -ItemType Directory -Force -Path $build | Out-Null
 
 $log = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-$($Configuration.ToLowerInvariant()).log"
 $junit = Join-Path $reports "$stamp-$($Configuration.ToLowerInvariant())-tests.xml"
 $jsonPath = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-summary.json"
+
+foreach ($outputPath in @($log, $junit, $jsonPath)) {
+    if (Test-Path -LiteralPath $outputPath) {
+        throw "Refusing to overwrite an existing report artifact: $outputPath"
+    }
+}
 
 
 
@@ -198,18 +242,43 @@ finally {
     $ErrorActionPreference = $previousPreference
 }
 if ($Action -eq 'Test') {
+    $failureStage = 'Test'
     if (Test-Path -LiteralPath $junit -PathType Leaf) {
         [xml]$xml = Get-Content -LiteralPath $junit -Raw
         $root = $xml.DocumentElement
-        $suites = if ($root.LocalName -eq 'testsuite') { @($root) } else { @($root.SelectNodes('./testsuite')) }
+        if ($null -eq $root) {
+            throw "JUnit report has no document element: $junit"
+        }
+
+        if ($root.LocalName -eq 'testsuite') {
+            $suites = @($root)
+        }
+        elseif ($root.LocalName -eq 'testsuites') {
+            $suites = @($root.SelectNodes('./testsuite'))
+        }
+        else {
+            throw "Unsupported JUnit root element '$($root.LocalName)': $junit"
+        }
+
+        if ($suites.Count -eq 0) {
+            throw "JUnit report contains no testsuite elements: $junit"
+        }
+
         $totals = @{ Tests = 0; Failures = 0; Errors = 0; Skipped = 0 }
         foreach ($suite in $suites) {
             foreach ($key in @('Tests', 'Failures', 'Errors', 'Skipped')) {
+                $attributeName = $key.ToLowerInvariant()
+                $rawValue = $suite.GetAttribute($attributeName)
                 $value = 0
-                [void][int]::TryParse($suite.GetAttribute($key.ToLowerInvariant()), [ref]$value)
+                if ([string]::IsNullOrWhiteSpace($rawValue) -or
+                    -not [int]::TryParse($rawValue, [ref]$value) -or
+                    $value -lt 0) {
+                    throw "JUnit testsuite is missing a valid non-negative '$attributeName' count: $junit"
+                }
                 $totals[$key] += $value
             }
         }
+
         $testSummary = [pscustomobject]@{
             Tests = $totals.Tests
             Failures = $totals.Failures
@@ -232,6 +301,8 @@ if ($Action -eq 'Test') {
         }
     }
 }
+
+$failureStage = 'Report'
 
 $commit = $null
 $branch = $null
