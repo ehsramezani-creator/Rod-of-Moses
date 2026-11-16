@@ -472,3 +472,41 @@ The current snapshot behavior preserves existing snapshots and chooses a new uni
 - The permanent automation-independence rule in Section 13 continues to apply: LDM and SharedRunner are optional wrappers, and direct CMake/MSBuild/CTest workflows must remain usable.
 
 End of latest local LDM and Shared Runner validation
+
+## 15. Follow-up LDM Reliability Validation (2026-11-16)
+
+This section records follow-up tests completed after the Section 14 checkpoint. All tests were performed in the isolated experimental clone and temporary fixture workspaces. They do not establish that the experimental script changes have been merged or promoted to hardstone.
+
+### 15.1 Intentional Child Failures and Parent Reporting
+
+- [x] An intentional Configure failure was executed through the complete LDM workflow. The child failure propagated to the parent; LDM returned a non-zero exit code and identified the Configure failure stage.
+- [x] An intentional Build failure was executed through LDM. The parent returned a non-zero exit code and identified the Build failure stage.
+- [x] An intentional CTest failure was executed through LDM. CTest returned exit code 8; the parent LDM returned exit code 1, identified the Test failure stage, and generated a JUnit report containing the failure.
+- [x] The parent LDM's JUnit aggregation was corrected and retested: the parent summary included the failing test count and the matching JUnit report.
+- [x] Native runner non-zero exit propagation and live output streaming were separately validated.
+- [x] Report-write failure handling was checked; a report-write warning did not replace the original operation result.
+
+### 15.2 Stable Source Snapshot and Workspace Reuse
+
+- [x] Repeated Configure actions against the same Workspace and Build directory both completed successfully after the snapshot-path correction.
+- [x] On refresh, the previous stable snapshot was moved to a timestamped sibling and preserved; a fresh snapshot was created at the stable `Workspace/source-snapshot` path.
+- [x] The CMake cache continued to reference the stable `source-snapshot/InputSource` path after the second Configure.
+- [x] Separate Build and Test LDM processes reported the same stable source-snapshot path, confirming that later processes do not select a timestamped stale snapshot.
+- [x] The fixture Build completed successfully. Its deliberately failing CTest returned the expected failure; this was the fixture's designed test outcome, not a snapshot-path failure.
+
+### 15.3 Full LDM Workspace Lock Contention
+
+- [x] Two full LDM Configure processes were launched against the same Workspace.
+- [x] The first process's lock was confirmed active by an exclusive-open probe before starting the second process.
+- [x] The second process was rejected with exit code 1 and the expected `workspace.lock` in-use error.
+- [x] The first process completed Configure successfully; its text report explicitly recorded `OVERALL: SUCCESS`.
+- [x] The numeric exit code of the first process was not recoverable from the captured PowerShell process object in this test. The parent JSON summary schema currently contains neither `ExitCode` nor `OverallStatus`.
+
+### 15.4 Current Assessment and Remaining Reporting Improvement
+
+The four targeted technical review items listed in `doc/temp.txt` have now been exercised successfully: intentional Configure/Build/Test failures, stable snapshot refresh and Workspace reuse, child-process exit-code propagation, and contention between two complete LDM actions.
+
+One non-blocking reporting improvement remains:
+- [ ] Consider adding `ExitCode` and `OverallStatus` to the parent LDM JSON summary, so machine-readable reports expose the same overall result already shown in the TXT summary.
+
+These results are local validation evidence only. They do not establish GitHub-hosted Actions success, approval to merge, or promotion of the experimental scripts to hardstone. The application source remained unchanged, and the existing main-repository build/package directories were not used as test workspaces.
