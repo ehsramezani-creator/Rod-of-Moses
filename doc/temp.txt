@@ -606,3 +606,13 @@ The settings reader should accept the settings file path as an optional explicit
 - Both files are automation-only. No application source, existing PowerShell runner, workflow, build/package/snapshot/backup path, branch state, billing setting, or GitHub Actions run was changed.
 - The settings reader intentionally fails if the file is missing or malformed; the first consumer integration must account for this explicitly. No settings are consumed yet, so current build behavior is unchanged.
 - Static review only. Windows PowerShell 5.1 / PowerShell 7 parsing and execution have **not** been run; do not mark compatibility or runtime validation complete. The next step is a careful review of both new files and then local isolated syntax/smoke validation before wiring the reader into `rod-build.ps1`.
+
+
+## Settings validator static review — 2026-11-16
+
+- Re-read the committed settings JSON and PowerShell helper from `hardstone`.
+- Found and corrected a type-validation issue in the parallelism fields: JSON integer literals can be materialized as Int64 by PowerShell JSON conversion, so the original strict Int32-only test could reject valid values. The validator now accepts positive Int32 or Int64 values and continues to reject non-integer types and non-positive values.
+- Updated `tools/automation-settings.ps1` using its freshly fetched SHA. Update commit: `911ee72c383de5578362cd6773d97279e3c3603e`; resulting blob: `9538fadb0658f48d239bef1f2759ed49ba9d8864`.
+- The settings JSON remains unchanged. Neither runner nor workflow consumes the settings yet.
+- Review remains static; no PowerShell executable was available through the GitHub connector. Do not claim syntax/runtime validation or PS 5.1/7 compatibility.
+- Next safe action: obtain local validation output for the helper under Windows PowerShell 5.1 and PowerShell 7 using a disposable test directory and temporary settings fixtures (valid JSON, malformed JSON, missing required keys, wrong types, and non-positive parallel values). Only after successful validation should `rod-build.ps1` be wired to the settings reader.
