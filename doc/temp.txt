@@ -933,3 +933,24 @@ The settings reader should accept the settings file path as an optional explicit
 - برای اجرای آزمون‌های Mock بعدی، Clone اصلی `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` نباید استفاده شود؛ Clone ایزوله مرجع است: `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-SafePathTest\repository`.
 - دستورات RunnerSmoke-05 به‌روزرسانی شدند تا `git fetch`, بررسی blob و استخراج سه فایل automation فقط از Clone ایزوله انجام شود. Fixture آزمون در یک زیرپوشه یکتای تازه زیر `%TEMP%\RodOfMoses-SettingsValidation` ساخته می‌شود.
 - این تغییر فقط اصلاح مسیر دستورالعمل است؛ آزمون هنوز اجرا نشده و هیچ نتیجه‌ای برای RunnerSmoke-05 ثبت نمی‌شود تا خروجی واقعی کاربر دریافت شود.
+
+
+## تکمیل ماتریس Mock آزمون RunnerSmoke-05 — 2026-11-17
+
+- کاربر آزمون‌های رفتاری RunnerSmoke-05 را در Fixture ایزوله `C:\\Users\\ehsra\\AppData\\Local\\Temp\\RodOfMoses-SettingsValidation\\RunnerSmoke-05-3986147477764ec1bdb4471436aff875` اجرا کرد. هیچ Build/CTest واقعی یا GitHub Actions اجرا نشد.
+- آزمون‌های اصلی Mock:
+  - `valid-zero`: خروجی 0؛
+  - `malformed-29`: خروجی 29 حفظ شد؛
+  - `malformed-zero`: خروجی 1؛
+  - `missing-count-29`: خروجی 29 حفظ شد؛
+  - `no-junit-29`: خروجی 29 حفظ شد؛
+  - `blocked-summary-29`: خروجی 29 حفظ شد؛
+  - `blocked-summary-zero`: خروجی 0 حفظ شد.
+  در هر هفت مورد Mock اجرا شد و نتیجه با انتظار سازگار بود.
+- آزمون `report-is-file`: خروجی 1، Mock اجرا نشد، stderr خالی بود و stdout خطای Preflight را صریحاً گزارش کرد: مسیر گزارش موجود است اما پوشه نیست. بنابراین ردشدن پیش از CTest تأیید شد.
+- آزمون collision برای هر سه artifact یعنی log، JUnit و JSON summary: هر سه خروجی 1، هر سه `MockInvoked=False` و در هر مورد 31 فایل sentinel دست‌نخورده باقی ماندند. بنابراین Runner برخورد نام فایل را پیش از اجرای Mock CTest تشخیص داد و فایل‌های موجود را overwrite نکرد.
+- نتیجه: ماتریس Mock هدفمند RunnerSmoke-05 برای رفتارهای فوق تکمیل و موفق است. همراه با Parser تأییدشده Windows PowerShell 5.1 روی blob جاری `e73f71c32febfd64cf01bfdc34a0778bad7458f5`، اعتبارسنجی نحوی و این مجموعه رفتارهای Mock تأیید شده‌اند. این شواهد جایگزین Build/CTest واقعی یا اجرای GitHub Actions نیستند.
+- بند قدیمی «آزمون‌های Mock باقی‌مانده‌اند» و دستور قبلی برای اجرای ماتریس Mock، با این نتیجه جدید supersede می‌شوند؛ smokeهای موفق قبلی تکرار نشوند.
+- گام بعدی محور 2: بازبینی `tools/rod-dev.ps1` (از جمله نقص قبلی RepoRoot در اجرای استخراج‌شده از مسیر موقت)، سپس قرارداد/پیاده‌سازی Report v2، تجمیع چندمرحله‌ای، Native/SharedRunner parity، مسیر invocation workflow و بررسی PS7 در صورت دسترسی. پیش از هر اصلاح، فقط automation و با مجوز لازم؛ فعلاً هیچ تغییر Runner جدیدی لازم نیست.
+- محورهای 3 تا 7 همچنان باز هستند: Engineering Reference و `AGENTS.md`؛ Developer/Reviewer workflow؛ ارزیابی Ollama/Qwen3:4B و مدل‌های رایگان؛ Dependabot/security؛ طبقه‌بندی تست‌های GUI/Direct/Recorded/Webcam/hardware و بررسی NativeCommandError.
+- Cloud CI همچنان به‌دلیل محدودیت usage/budget و شرط هزینه صفر مسدود است. closeout و انتقال تصمیمات پایدار به `rmf.txt` پس از تکمیل کارهای مجاز باقی می‌ماند.
