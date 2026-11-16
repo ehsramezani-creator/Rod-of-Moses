@@ -308,3 +308,73 @@ C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452\RodOfM
 - هنوز محتوای همه این مسیرها، گزارش‌هایشان، وضعیت باقی‌ماندن روی دیسک و ارتباط هرکدام با RunIdها به‌صورت مستقل ممیزی نشده است. فهرست اعلام‌شده، شاهد ایجاد قبلی است نه تأیید فعلی وجود یا سلامت همه مسیرها.
 - گام بعدی توسعه، پس از این ثبت موجودی، ادامه بند 2 چک‌لیست فعال است: بررسی و یکسان‌سازی تنظیمات Build/Test و قرارداد گزارش‌ها، با حفظ Native و SharedRunner و بدون اجرای مجدد تست‌های پوشش‌داده‌شده.
 - هیچ‌یک از مسیرهای فهرست‌شده در این مرحله باز یا تغییر داده نشده‌اند؛ هیچ فایل، پوشه، Build، Snapshot، Package، Clone، backup یا Workflow حذف یا بازسازی نشده است.
+
+
+## ممیزی ایستا برای یکپارچه‌سازی تنظیمات و گزارش‌ها — 2026-11-16
+
+این ممیزی فقط از نسخه‌های Git شاخه `hardstone` انجام شد؛ هیچ اسکریپت یا فایل Workflow تغییر نکرد و هیچ Build/Test جدیدی اجرا نشد.
+
+### نسخه‌های بررسی‌شده
+
+- `tools/rod-dev.ps1` — blob `16806a4b508503bb396f524003d300997eade99f`
+- `tools/rod-build.ps1` — blob `484b061bcbb2f43f57e0ef19afb32221304c49a8`
+- `.github/workflows/windows-ci.yml` — blob `c80a7f237e136c7beffcc1ca9235446825ac3fd0`
+- `InputSource/vcpkg.json` — blob `36a4125763e2ce69a7ab11838b3c83a848608348`
+
+### 1. اختلاف‌های واقعی در تنظیمات
+
+| موضوع | LDM / `rod-dev.ps1` | Shared Runner / `rod-build.ps1` | GitHub Actions |
+|---|---|---|---|
+| Build root پیش‌فرض | `%LOCALAPPDATA%\RodOfMoses-LDM\build` | `%LOCALAPPDATA%\RodOfMoses-Build` | `build/ci` |
+| Report root پیش‌فرض | زیر Build با نام `automation-reports` | `%LOCALAPPDATA%\RodOfMoses-Build\reports` | مسیر گزارش مستقل تعریف نشده |
+| Parallel | پیش‌فرض 4 | پیش‌فرض 4 | `cmake --build ... --parallel` بدون عدد |
+| vcpkg root | `VCPKG_ROOT` و fallback به `VCPKG_INSTALLATION_ROOT` | پارامتر/محیط `VCPKG_ROOT`؛ fallback نصب در اجرای مستقیم ندارد | `VCPKG_INSTALLATION_ROOT` |
+| Target triplet | `x64-windows` | `x64-windows` | `x64-windows` |
+| Windows deployment | LDM هنگام Configure مقدار ON می‌دهد | پیش‌فرض مستقیم OFF؛ قابل تنظیم ON/OFF | ON |
+| Source | Snapshot ایزوله LDM | ورودی مستقیم `InputSource` یا مسیر داده‌شده | `InputSource` مخزن Checkoutشده |
+| PowerShell برای SharedRunner | `powershell.exe` | مستقل اجرا می‌شود | Workflow با `pwsh` و commandهای مستقیم |
+
+تفاوت Build/Report roots عمدی و قابل‌قبول است، چون هر ورودی باید خروجی مستقل خود را داشته باشد؛ نباید صرفاً برای یکسان‌سازی آن‌ها را به یک پوشه مشترک هدایت کرد. تفاوت Parallel نیز باید به‌عنوان سیاست پروفایل محلی/CI حفظ یا آگاهانه تصمیم‌گیری شود، نه اینکه بدون تست تغییر کند.
+
+### 2. منبع حقیقت vcpkg
+
+- `InputSource/vcpkg.json` دارای `builtin-baseline = a4f7741c53c97354fc43222fea17955c657dd549` است.
+- Workflow همان SHA را دوباره به‌صورت hardcoded تعریف و checkout می‌کند.
+- این baseline نباید برای بار سوم در فایل تنظیمات Automation کپی شود. Manifest باید منبع حقیقت باقی بماند؛ در اصلاح بعدی Workflow باید مقدار baseline را از manifest بخواند یا سازوکار سازگار vcpkg را استفاده کند و برابری مقدار را بررسی کند.
+- Triplet در هر سه مسیر تکرار شده و کاندید مناسب برای تنظیم مشترک Automation است.
+- انتخاب vcpkg root باید در تمام entry pointها یک قرارداد روشن داشته باشد: پارامتر صریح، سپس `VCPKG_ROOT`، سپس `VCPKG_INSTALLATION_ROOT`؛ بدون تغییر بی‌صدای مسیر انتخاب‌شده.
+
+### 3. اختلاف قرارداد گزارش‌ها
+
+- هر دو اسکریپت `SchemaVersion = 1` تولید می‌کنند، اما فیلدها و معناها کاملاً یکسان نیستند.
+- گزارش LDM از `OverallStatus`، `ExitCode`، `BuildBackend`، `Repository`، `SourceSnapshotDirectory`، آرایه `Results` و `Tests` استفاده می‌کند.
+- گزارش Runner از `Status`، `FailureStage`، `SourceDirectory`، `BuildDirectory`، `DurationSeconds`، `Log` و `Tests` استفاده می‌کند.
+- گزارش Runner برای هر invocation یک Action را گزارش می‌کند؛ LDM می‌تواند چند مرحله را در یک Run و یک summary تجمیع کند.
+- Workflow فعلی فقط خروجی Console و Artifact بسته Release را نگه می‌دارد؛ JUnit، JSON/TXT summary و logهای مرحله‌ای را به‌عنوان Artifact منتشر نمی‌کند.
+- در نتیجه، مقایسه خودکار سه مسیر در وضعیت فعلی قابل اتکا نیست؛ یکسان‌سازی صرفاً با تغییر نام چند فیلد کافی نیست.
+
+### 4. طرح کم‌ریسک پیشنهادی برای مرحله پیاده‌سازی
+
+1. فایل تنظیمات Automation مستقل و ساده (ترجیحاً JSON قابل خواندن در Windows PowerShell 5.1 و PowerShell 7) ایجاد شود. این فایل فقط تنظیمات مشترک واقعی مانند triplet، parallel policy، profileهای deployment، و نام/نسخه قرارداد گزارش را نگه دارد؛ baseline از `vcpkg.json` کپی نشود.
+2. ترتیب اولویت vcpkg root در یک helper مشترک یا منطق سازگار هر دو اسکریپت تعریف شود؛ پارامتر صریح بر Environment مقدم باشد.
+3. رفتار پیش‌فرض فعلی هر entry point در اولین مرحله حفظ شود؛ یکسان‌سازی defaultها فقط پس از تصمیم صریح و تست سازگاری انجام شود.
+4. قرارداد Report v2 به‌صورت افزایشی طراحی شود: هویت مخزن/branch/commit، RunId، backend، action/stage، configuration، زمان شروع/پایان و duration، exit code واقعی، overall status، test totals، failure stage/message، و مسیر log/JSON/TXT/JUnit. اطلاعات چندمرحله‌ای LDM و تک‌مرحله‌ای Runner باید با ساختارهای مشخص و قابل تفکیک پشتیبانی شوند.
+5. فیلدهای v1 تا پایان مهاجرت حفظ شوند یا compatibility reader ارائه شود. خطای گزارش‌نویسی هرگز نباید exit code اصلی Build/Test را جایگزین کند.
+6. Workflow در مرحله جداگانه و پس از تثبیت interfaceها به اسکریپت مشترک منتقل شود؛ artifact package فعلی حفظ شود و گزارش‌ها نیز به‌صورت جداگانه upload شوند.
+7. Native همچنان مسیر مستقل و قابل استفاده بماند؛ LDM و CI نباید به SharedRunner یا GitHub Actions وابستگی اجباری پیدا کنند.
+
+### 5. مواردی که پیش از کدنویسی باید قطعی شوند
+
+- آیا فایل تنظیمات فقط triplet و سیاست‌ها را نگه دارد یا مسیرها را نیز شامل شود؟ پیشنهاد: مسیرهای runtime در پارامترها باقی بمانند تا جداسازی محیط‌ها حفظ شود.
+- آیا CI باید Parallel=4 را مثل Local بگیرد یا از تمام پردازنده‌های Runner استفاده کند؟ فعلاً رفتار فعلی CI حفظ شود.
+- آیا Runner summary به‌عنوان گزارش جزئی هر Action باقی بماند و LDM summary گزارش تجمیعی Run باشد؟ پیشنهاد: بله؛ هر دو از یک schema مشترک با بخش‌های `Run`، `Stages` و `Tests` استفاده کنند.
+- آیا Workflow بعد از انتقال به LDM، هر دو پیکربندی Debug/Release و package Release را دقیقاً مثل امروز تولید کند؟ پاسخ طراحی: بله؛ artifact فعلی نباید حذف شود.
+
+### 6. تصمیم اجرایی این مرحله
+
+- [x] بررسی ایستای دو اسکریپت، Workflow و manifest انجام شد.
+- [x] اختلاف‌های واقعی تنظیمات و گزارش‌ها ثبت شدند.
+- [x] مواردی که نباید ناخواسته یکسان‌سازی شوند (Build/Report roots، parallel policy، Native fallback و manifest baseline) مشخص شدند.
+- [ ] ساخت فایل تنظیمات و اصلاح اسکریپت‌ها تا فراهم شدن اعتبارسنجی PowerShell 5.1/7 و اجرای smoke test در Clone ایزوله به تعویق افتاد.
+- [ ] انتقال Workflow به Shared scripts پس از تثبیت قرارداد و تأیید مسیر artifact انجام شود.
+- هیچ کد برنامه، فایل Workflow، اسکریپت، محیط آزمایشی، پوشه محافظت‌شده یا GitHub Actions run در این ممیزی تغییر نکرد.
