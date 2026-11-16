@@ -798,3 +798,15 @@ The settings reader should accept the settings file path as an optional explicit
 - هدف این آزمون تعیین رفتار واقعی wrapper هنگام شکست نوشتن Summary است؛ انتظار بر اساس کد فعلی، ورود به trap و خروج 1 است، اما تا دریافت خروجی اجرا آن را نتیجه قطعی تلقی نکن.
 - هیچ‌یک از فایل‌های Runner یا workflow در این گام تغییر نمی‌کنند. پس از مشاهده نتیجه، نقص‌ها و کوچک‌ترین اصلاح لازم بررسی می‌شوند؛ تغییر Runner فقط پس از مجوز صریح جداگانه انجام می‌شود.
 - محیط‌های قبلی، شش فایل `.bak`، snapshotها، build/packageها و cloneهای ثبت‌شده محافظت‌شده باقی می‌مانند. هیچ Git commit/push/merge/branch operation یا GitHub Actions اجرا نمی‌شود.
+
+
+## BlockedSummary-Fix03 — نتیجه اجرای مستقل، 2026-11-17
+
+- کاربر آزمون را در مسیر تازه `RunnerSmoke-04/BlockedSummary-Fix03` اجرا کرد. commit دریافت‌شده `hardstone` برابر `1ba5d15d05ca488bc923b9375606e4fb47f0653c` بود و هر سه فایل automation با blobهای مورد انتظار تطبیق داشتند.
+- Mock CTest اجرا شد و marker ایجاد کرد؛ کد خروجی Mock برابر 29 بود. JUnit تولیدشده XML معتبر بود.
+- مسیر دقیق JSON summary با directory مسدود شد؛ directory وجود داشت و فایل summary ایجاد نشد. بنابراین failure در نوشتن summary واقعاً تحریک شد.
+- با وجود redirect جداگانه stdout و stderr به فایل، اجرای native `powershell.exe` در PowerShell والد با `NativeCommandError` متوقف شد. مقدار `$childExitCode` تهی ماند و `result.json` نیز کد خروجی را ثبت نکرد.
+- نتیجه قطعی: سناریوی مسدودسازی summary با موفقیت ایجاد و به Runner تحمیل شد؛ **کد خروجی نهایی فرایند Runner هنوز نامشخص است**. این آزمون PASS کامل برای حفظ ExitCode یا اثبات خروج 1 نیست.
+- نکته فنی: redirect جداگانه فایل‌ها به‌تنهایی مانع تبدیل stderr پردازش native به ErrorRecord در Windows PowerShell 5.1 نشد. برای ادامه باید فراخوانی فرزند در یک بلوک کنترل خطا/تنظیم مناسب اجرا شود تا ErrorRecord مانع ثبت فوری `$LASTEXITCODE` نشود؛ سپس `stderr.txt` و `stdout.txt` بررسی شوند. از اجرای دوباره همان fixture یا overwrite آن خودداری شود.
+- هیچ فایل automation، سورس برنامه، workflow، مسیر محافظت‌شده یا تنظیم GitHub تغییر نکرد؛ هیچ build واقعی یا GitHub Actions اجرا نشد.
+- گام بعدی: ابتدا محتوای `stderr.txt` و انتهای `stdout.txt` همین fixture را بخوان؛ سپس در صورت نیاز، فقط یک fixture تازه و مستقل برای ثبت مطمئن ExitCode بساز.
