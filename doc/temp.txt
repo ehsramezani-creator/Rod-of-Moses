@@ -626,3 +626,15 @@ The settings reader should accept the settings file path as an optional explicit
 - PowerShell 7 remains untested/unavailable. Do not claim PS7 compatibility.
 - The isolated test directory was newly created after checking that it did not already exist. No build, package, snapshot, source, workflow, or runner file was changed by these tests.
 - **Next step:** review and make the smallest automation-only integration of the validated settings reader into `tools/rod-build.ps1`, preserving current behavior and existing v1 report fields. This is a separate edit and requires explicit authorization before changing the runner.
+
+## rod-build shared settings integration — 2026-11-16
+
+- Updated only `tools/rod-build.ps1` on `hardstone` (commit `a3829f8a59a0bea25bbad87877cd1b718054a673`; resulting blob `1877c295ca013611be07ac97d2dd4f95b9a2d910`).
+- The runner now loads `automation-settings.ps1` and validates `automation.settings.json` during preflight before invoking CMake/CTest.
+- Configure now reads the vcpkg triplet from `build.targetTriplet`.
+- Omitted Parallel now resolves from `build.parallel.sharedRunnerDefault` (currently 4); explicit values are still constrained to 1–128.
+- Omitted WindowsDeployment now resolves from `build.windowsDeployment.sharedRunnerDefault` (currently OFF); explicit ON/OFF values remain supported.
+- vcpkg root resolution now follows explicit parameter, then `VCPKG_ROOT`, then `VCPKG_INSTALLATION_ROOT`. If all are empty, the previous no-explicit-root behavior remains.
+- Existing action/configuration choices, CMake/CTest invocation, output naming, and v1 report fields were left intact. No workflow, rod-dev runner, application source, build/package/snapshot/backup directory, or GitHub Actions run was changed.
+- The updated runner was re-fetched from Git and its changed blocks/triplet reference were statically reviewed. **The updated runner has not yet been parsed or executed locally**; the prior 5/5 result validates the helper only, not this integration. Windows PowerShell 5.1 and PowerShell 7 runtime validation of the modified runner remain pending.
+- **Next step:** fetch the updated runner into the already existing isolated validation environment only after checking the destination file's current hash/state; then perform PowerShell 5.1 syntax parsing and focused parameter/default-resolution smoke tests. Do not run CMake/CTest or modify protected build paths as part of this focused step.
