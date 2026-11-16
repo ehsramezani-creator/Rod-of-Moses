@@ -230,3 +230,81 @@ These are not to be marked complete based on local test results. Do not trigger 
 - Clone آزمایشی SharedRunner و تغییرات محلی/فایل‌های پشتیبان آن باید حفظ شوند؛ حذف یا جایگزینی آن‌ها مجاز نیست.
 - محدودیت GitHub Actions مستقل است: موفقیت تست‌های محلی، اعتبارسنجی Cloud CI محسوب نمی‌شود.
 - هر محیط جدید فقط برای آزمونی باشد که محیط‌های موجود پوشش نداده‌اند و پس از بررسی عدم هم‌پوشانی مسیرها ساخته شود.
+
+
+## فهرست تکمیلی محیط‌های آزمایشی ارائه‌شده توسط کاربر — 2026-11-16
+
+فهرست زیر مسیرهای محیط‌هایی است که کاربر اعلام کرده در مراحل قبلی اتوماسیون ایجاد شده‌اند. این فهرست به‌عنوان موجودی مرجع و مسیرهای محافظت‌شده ثبت می‌شود. نام پوشه‌ها فقط سرنخ هدف آزمایش است؛ تا زمانی که محتویات و گزارش‌ها بررسی نشده‌اند، از نام مسیر به‌تنهایی نتیجه قطعی درباره موفقیت یا کامل بودن تست گرفته نمی‌شود.
+
+**قانون نگهداری:** هیچ‌یک از مسیرهای زیر را حذف، پاک‌سازی، بازسازی، جابه‌جا یا بازنویسی نکن. مسیرهای تو در تو نیز جداگانه حفظ شوند. پیش از هر آزمایش جدید، مسیرهای جدید باید با تمام این مسیرها از نظر هم‌پوشانی بررسی شوند.
+
+### A. محیط‌های آزمایشی در LocalAppData
+
+```text
+C:\Users\ehsra\AppData\Local\RodOfMoses-ChildFailure-20261116-121201
+C:\Users\ehsra\AppData\Local\RodOfMoses-ChildFailure-Fixture-20261116-121532
+C:\Users\ehsra\AppData\Local\RodOfMoses-Failure-Build-20261116-120856
+C:\Users\ehsra\AppData\Local\RodOfMoses-Failure-Configure-20261116-120834
+C:\Users\ehsra\AppData\Local\RodOfMoses-Failure-Test-20261116-121017
+C:\Users\ehsra\AppData\Local\RodOfMoses-Final-Native-20261116-113448
+C:\Users\ehsra\AppData\Local\RodOfMoses-Final-SharedRunner-20261116-112804
+C:\Users\ehsra\AppData\Local\RodOfMoses-LDM
+C:\Users\ehsra\AppData\Local\RodOfMoses-LDM-Native-Test-20261116-002105
+C:\Users\ehsra\AppData\Local\RodOfMoses-LDM-SharedRunner-Test-20261116-000809
+C:\Users\ehsra\AppData\Local\RodOfMoses-Lock-Integration-20261116-112441
+C:\Users\ehsra\AppData\Local\RodOfMoses-PathValidation-Valid
+C:\Users\ehsra\AppData\Local\RodOfMoses-ReportFailure-Test-20261116-114451
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-BuildFailure
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-ConfigureFailure
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-DeploymentOff
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-EdgeTests
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-PreflightFix
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-PreflightStageFix
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-PreflightTests
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-PS51-Final
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-PS51-FixValidation
+C:\Users\ehsra\AppData\Local\RodOfMoses-SharedRunner-Test
+C:\Users\ehsra\AppData\Local\Microsoft\VisualStudio\BackupFiles\Rod-of-Moses-active
+```
+
+### B. محیط‌ها و Cloneهای واقع در Temp
+
+```text
+C:\Users\ehsra\AppData\Local\Temp\Rod-of-Moses-source
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-CleanTest
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-Configure-Test
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-DevManager-Test
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-DevManager-Verified-Reports
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-Hardstone-Commit-20261116-140455
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-K3Test
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-EdgeTests
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-SafePathTest
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-Safety-20261115-214721
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-ValidateFailure
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452
+C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452\RodOfMoses-Scripts-Backup-20261116-100101
+```
+
+### C. تفسیر اولیه نام‌ها — صرفاً برای راهنمایی بررسی بعدی
+
+- Failure / ChildFailure / Fixture: محیط‌های مرتبط با آزمون شکست عملیات یا انتشار خطای فرزند به والد.
+- Final-Native / Final-SharedRunner و LDM-Native-Test / LDM-SharedRunner-Test: محیط‌های اجرای نهایی دو Backend.
+- Lock-Integration: آزمون یکپارچگی قفل Workspace.
+- PathValidation: آزمون اعتبارسنجی مسیرها.
+- ReportFailure: آزمون شکست نوشتن گزارش و حفظ نتیجه عملیات اصلی.
+- SharedRunner-DeploymentOff: آزمون حالت غیرفعال بودن Deployment.
+- SharedRunner-EdgeTests و Preflight*: آزمون‌های لبه‌ای و اصلاح/اعتبارسنجی Preflight.
+- SharedRunner-PS51*: سازگاری و اعتبارسنجی PowerShell 5.1.
+- DevManager-Verified-Reports: محیط بررسی گزارش‌های DevManager.
+- VisualStudio BackupFiles و پوشه Scripts-Backup: مسیرهای پشتیبان؛ محتوای آن‌ها باید حفظ شود.
+
+این طبقه‌بندی از نام مسیرها برداشت شده و **جایگزین بررسی گزارش واقعی هر آزمون نیست**.
+
+### D. وضعیت موجودی و اقدام بعدی
+
+- تعداد مسیرهای اعلام‌شده: 41 مسیر؛ یکی از مسیرهای Temp، زیرپوشه مسیر SharedRunner است و عمداً جداگانه ثبت شده است.
+- این مسیرها به موجودی محیط‌های قبلاً ایجادشده اضافه شدند؛ ایجاد مجدد آن‌ها یا ساخت محیط هم‌نام/هم‌پوشان لازم نیست.
+- هنوز محتوای همه این مسیرها، گزارش‌هایشان، وضعیت باقی‌ماندن روی دیسک و ارتباط هرکدام با RunIdها به‌صورت مستقل ممیزی نشده است. فهرست اعلام‌شده، شاهد ایجاد قبلی است نه تأیید فعلی وجود یا سلامت همه مسیرها.
+- گام بعدی توسعه، پس از این ثبت موجودی، ادامه بند 2 چک‌لیست فعال است: بررسی و یکسان‌سازی تنظیمات Build/Test و قرارداد گزارش‌ها، با حفظ Native و SharedRunner و بدون اجرای مجدد تست‌های پوشش‌داده‌شده.
+- هیچ‌یک از مسیرهای فهرست‌شده در این مرحله باز یا تغییر داده نشده‌اند؛ هیچ فایل، پوشه، Build، Snapshot، Package، Clone، backup یا Workflow حذف یا بازسازی نشده است.
