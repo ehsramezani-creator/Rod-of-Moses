@@ -906,3 +906,11 @@ The settings reader should accept the settings file path as an optional explicit
 - کاربر Hash فایل `rod-build.validation.exact.ps1` را `1877c295ca013611be07ac97d2dd4f95b9a2d910` گزارش کرد.
 - این Hash برابر نسخه پایه قدیمی `tools/rod-build.ps1` است و با blob جاری `e73f71c32febfd64cf01bfdc34a0778bad7458f5` تطابق ندارد.
 - بنابراین خروجی Parser با `SyntaxErrors = 0` فقط نسخه قدیمی را تأیید می‌کند؛ نسخه جاری Runner هنوز باید در فایل تازه استخراج و Parse شود.
+
+
+## تأیید Parser نسخه جاری Runner — 2026-11-17
+
+- کاربر نسخه `tools/rod-build.ps1` را مستقیماً از `origin/hardstone` استخراج کرد و پیش از استخراج، تطابق blob را کنترل کرد.
+- `VerifiedBlob = e73f71c32febfd64cf01bfdc34a0778bad7458f5`؛ دقیقاً برابر blob جاری مورد انتظار.
+- Windows PowerShell 5.1 Parser برای همین فایل `SyntaxErrors = 0` گزارش کرد و فهرست خطاها خالی بود.
+- نتیجه: صحت نحوی نسخه جاری Runner تأیید شد. آزمون‌های رفتاری Mock regression برای تغییرات اخیر همچنان باقی است؛ Parser به‌تنهایی رفتار اجرایی را اثبات نمی‌کند.
