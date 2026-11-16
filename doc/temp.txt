@@ -41,7 +41,8 @@ The following changes were made in the experimental clone only:
 ### Workspace locking
 - The lock primitive correctly rejected a second lock while the first was held and allowed a new lock after release.
 - Integration test: a separate process held `workspace.lock`; an LDM status run was rejected while the lock was held and succeeded after release.
-- A simultaneous pair of full LDM actions was not run; the contention test verified the lock boundary using an independent lock-holding process.
+- A simultaneous full-LDM contention test passed: the first LDM Configure held the workspace lock and completed successfully; a second Configure launched while that lock was confirmed active was rejected with exit code 1 and the expected lock-in-use error.
+- The first process's text report records `OVERALL: SUCCESS`. Its numeric process exit code was not recoverable from the PowerShell process object in that test, and the parent JSON schema does not currently include `ExitCode` or `OverallStatus`.
 
 ### Backend selection and fallback
 All three cases passed:
@@ -76,13 +77,17 @@ Additional checks:
 - Report-write failure test confirmed warnings were emitted while the original operation result remained intact.
 - JUnit filenames and main summaries were checked for RunId consistency.
 
-## 4. Remaining technical review
-These items were not established as fully tested in this session and must not be marked complete without further evidence:
+## 4. Technical review results and remaining reporting improvement
 
-- [ ] Exercise intentional Configure/Build/Test failures through the complete LDM workflow; verify exit codes and reports for each failure stage.
-- [ ] Review behavior when a source snapshot is missing or outdated, including reuse of an existing workspace.
-- [ ] Review child PowerShell process failure/exit-code propagation through LDM in all relevant action paths.
-- [ ] Consider a dedicated test with two simultaneous full LDM actions, in addition to the completed independent lock-contention test.
+All four targeted technical review items have now been exercised in the isolated fixture/experimental environment:
+
+- [x] Intentional Configure, Build, and Test failures were exercised through LDM. The parent LDM returned non-zero, identified the relevant failure stage, and produced reports. The Test failure propagated the child's CTest exit code 8 and the parent exit code 1; JUnit failure aggregation was also verified.
+- [x] Repeated Configure in the same Workspace was tested. The previous snapshot was preserved under a timestamped sibling, a fresh snapshot was created at the stable `source-snapshot` path, and the CMake cache continued to reference that stable path. Separate Build and Test LDM processes reported the same stable snapshot path. The fixture Build passed; its intentionally failing CTest returned the expected failure.
+- [x] Child-process failure and exit-code propagation were checked across Configure, Build, and Test failure paths, alongside Native runner non-zero exit propagation.
+- [x] Two full LDM Configure processes were tested concurrently against one Workspace. The first held the lock and completed successfully; the second was rejected while the lock was active with exit code 1.
+
+Remaining reporting improvement (not a blocker for the tested behavior):
+- [ ] Consider adding `ExitCode` and `OverallStatus` to the parent LDM JSON summary. These properties are currently absent from its schema; the first process's numeric exit code was not recoverable from the captured PowerShell process object, although its TXT report explicitly records `OVERALL: SUCCESS`.
 
 ## 5. Experimental repository state and mandatory constraints
 - Experimental clone: `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SharedRunner-20261115-221452\repository`.
