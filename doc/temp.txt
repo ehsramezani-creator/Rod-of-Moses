@@ -520,3 +520,80 @@ Use one top-level contract with three principal sections: Run, Stages, and Tests
 - No application source, existing build/package/snapshot/backup, GitHub Actions run, account budget, or payment setting was changed.
 
 **Next action:** review this design against the complete script/report writers, then prepare the settings file and script changes as small automation-only changes in an isolated local clone. Do not update the workflow until those changes have passed local validation.
+
+
+## Detailed script-to-contract review — 2026-11-16
+
+The full current script bodies were reviewed by line range from Git at `hardstone`. This refines the earlier design into implementation requirements. No scripts, settings, workflow, application source, or runtime directories were changed.
+
+### 1. Responsibility boundaries to preserve
+
+- `tools/rod-dev.ps1` remains the orchestration entry point: repository validation, path isolation, workspace lock, source snapshot, Native/SharedRunner selection, multi-stage sequencing, aggregation, and top-level TXT/JSON reporting.
+- `tools/rod-build.ps1` remains the single-operation executor for Configure, Build, or Test, including command invocation, per-operation log/JUnit generation, and its operation report.
+- The two scripts must not be collapsed into one or made mutually dependent beyond the existing optional SharedRunner delegation. Native remains a first-class fallback.
+- The workflow remains a separate later integration. Its current direct CMake/CTest path is not changed in this phase.
+
+### 2. Actual settings duplication and intended ownership
+
+| Setting | Current locations | v1 ownership |
+|---|---|---|
+| vcpkg triplet | rod-build Configure; rod-dev Native Configure; workflow Configure | Shared settings: x64-windows |
+| vcpkg root precedence | rod-build parameter/environment; rod-dev parameter then VCPKG_INSTALLATION_ROOT; workflow uses VCPKG_INSTALLATION_ROOT | Shared resolver contract: explicit parameter, VCPKG_ROOT, VCPKG_INSTALLATION_ROOT |
+| vcpkg baseline | InputSource/vcpkg.json and duplicated workflow literal | Manifest only; workflow reads and verifies manifest value |
+| Parallelism | rod-build default 4; rod-dev default 4; CI omits explicit --parallel value | Preserve local defaults 4; CI remains runner-default |
+| Windows deployment | rod-build default OFF; rod-dev Configure passes ON; workflow passes ON | Named entry-point profiles; do not flatten into one default |
+| Configurations | Debug/Release validation in rod-dev and workflow; rod-build accepts Debug/Release | Shared allowed set Debug, Release |
+| Runtime paths | Separate defaults/parameters in both scripts and workflow | Remain parameters/environment; never centralize into shared JSON |
+
+The settings reader should accept the settings file path as an optional explicit parameter for tests, otherwise resolve the default relative to the script/repository. It must validate required keys and allowed values before any build command. The first migration must preserve existing defaults if the settings file is absent; if present but malformed, fail preflight clearly.
+
+### 3. Report v2 mapping to actual current fields
+
+**rod-build.ps1 (single operation):**
+- Existing v1 fields: RunId, Timestamp, Action, Configuration, SourceDirectory, BuildDirectory, Branch, Commit, ExitCode, Status, FailureStage, DurationSeconds, Log, Tests.
+- Add Run.StartedAtUtc/CompletedAtUtc, Repository.Root/Branch/Commit, Backend (SharedRunner when invoked through LDM; otherwise Native/Standalone), EntryPoint, and one Stages record containing action, exact child-process exit code, duration, log path, optional JUnit path, and failure details.
+- Keep the existing top-level v1 fields during migration.
+
+**rod-dev.ps1 (aggregate run):**
+- Existing v1 fields: RunId, Timestamp, OverallStatus, ExitCode, Action, Configuration, BuildBackend, Repository, Branch, Commit, BuildDirectory, SourceSnapshotDirectory, Tests[], GitHub{}, Results[].
+- Map Results to Stages while retaining Results and all existing v1 aliases. Preserve TestSummaries as legacy Tests data during migration.
+- Add StartedAtUtc/CompletedAtUtc, explicit overall duration, repository identity, entry point, backend, and a top-level aggregate Tests object. For validate, Configuration should be null or a documented multi-configuration value, not misleadingly "Release".
+- Each stage must record its own start/end, duration, status, actual process exit code when available, log, JUnit path, and failure details.
+
+### 4. Exit-code and report-write correctness: required fixes
+
+- Current rod-dev Invoke-Native reads LASTEXITCODE and throws a text-only exception. Invoke-Step then records only PASS/FAIL/message; the native exit code is lost. The implementation must carry the numeric child exit code in structured exception data or an equivalent result object and record it on the failed stage.
+- Current rod-dev top-level ExitCode is synthesized as 0/1. For a failed native child stage, the run's returned ExitCode should preserve that child's nonzero exit code; for a preflight/internal failure with no child process, use a documented nonzero wrapper code (1). The stage must distinguish "process not started" from an actual child exit.
+- Current rod-build retains the command's LASTEXITCODE for normal completion, but a Test/JUnit parsing exception or report-writing exception can enter the trap and force exit 1. Separate operation result capture from report generation so JSON/TXT/JUnit parsing/report failures cannot overwrite a previously captured nonzero child exit code. If CTest succeeds but its JUnit is absent/malformed, report metadata failure while preserving the CTest process result and mark test counts unknown.
+- Current rod-dev Write-RunReport catches report failures, which is good for preserving the operation result; keep this property. Its final ExitCode must be determined before report writing and must not be reassigned by the writer.
+- Current rod-build trap writes a failure report, but if that report itself fails it emits Write-Error and exits 1. Preserve the original operation/preflight code and provide a warning for secondary report failure.
+- A failure before launching CMake/CTest must still create a stage/run failure record where possible, with null process exit code and a distinct wrapper failure code.
+
+### 5. JUnit aggregation requirements
+
+- Support both JUnit roots: `testsuite` and `testsuites`.
+- Parse every suite; validate numeric attributes instead of silently treating malformed/missing values as zero.
+- When the process fails and JUnit is valid, retain both the process failure and available test counts.
+- When JUnit is missing or malformed, keep process exit code/status and mark counts unknown; do not turn unknown into zero.
+- LDM aggregate counts must sum only successfully parsed Test stage reports. Preserve per-configuration summaries and exact JUnit file paths.
+- A JUnit parsing problem is a report/data-quality failure; it must not mask a nonzero CTest exit code.
+
+### 6. Runtime and compatibility constraints
+
+- Preserve the current Workspace/Build/Report path-overlap validation and workspace lock behavior; do not move path values into shared settings.
+- Preserve the current snapshot archive behavior only within a disposable workspace. Validation must never point to a pre-existing protected workspace.
+- rod-dev currently invokes `powershell.exe` for SharedRunner even when its parent may be PowerShell 7. Keep that behavior in the first compatibility-preserving implementation; any switch to the current host executable is a separate tested decision.
+- Avoid PowerShell 7-only syntax and APIs. Validate parsing and execution under Windows PowerShell 5.1 and PowerShell 7 before claiming compatibility.
+- Current rod-build uses a trap and writes reports in multiple paths; refactor minimally and in small steps, not as a broad rewrite.
+
+### 7. Implementation sequence now approved for preparation (not execution)
+
+1. Prepare the settings JSON and a small read/validation helper as automation-only files, preserving all defaults.
+2. Wire the settings reader into rod-build first; verify no behavior change with isolated tests.
+3. Wire rod-dev to consume the same validated settings and pass resolved values to SharedRunner; retain Native behavior.
+4. Introduce v2 sections in both reports while preserving v1 fields and output names.
+5. Fix structured native exit-code propagation and secondary report-failure isolation.
+6. Run the complete isolated validation matrix already listed above under both PowerShell versions and both backends.
+7. Only after local validation, prepare a separate workflow integration proposal. Do not trigger GitHub Actions while usage is blocked.
+
+**Execution limitation:** the GitHub connector can fetch/update repository text files but cannot create a disposable local clone or run PowerShell/CMake/CTest. Therefore this review is a precise implementation specification, not evidence of a runtime test. Do not commit/push/merge or change branch state as part of this checklist task.
