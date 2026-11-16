@@ -8,13 +8,11 @@ param(
     [string]$BuildDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build'),
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
-    [ValidateRange(1, 128)]
-    [int]$Parallel = 4,
-    [string]$VcpkgRoot = $env:VCPKG_ROOT,
+    [Nullable[int]]$Parallel = $null,
+    [string]$VcpkgRoot,
     [string]$VcpkgDownloads = $env:VCPKG_DOWNLOADS,
     [string]$ReportDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build\reports'),
-    [ValidateSet('ON', 'OFF')]
-    [string]$WindowsDeployment = 'OFF',
+    [string]$WindowsDeployment,
     [string]$RunId
 )
 
@@ -98,6 +96,37 @@ trap {
     exit 1
 }
 
+$settingsHelper = Join-Path $PSScriptRoot 'automation-settings.ps1'
+$settingsPath = Join-Path $PSScriptRoot 'automation.settings.json'
+if (-not (Test-Path -LiteralPath $settingsHelper -PathType Leaf)) {
+    throw "Automation settings helper was not found: $settingsHelper"
+}
+. $settingsHelper
+$settings = Get-RodAutomationSettings -SettingsPath $settingsPath
+
+if ($null -eq $Parallel) {
+    $Parallel = [int]$settings.build.parallel.sharedRunnerDefault
+}
+elseif ($Parallel -lt 1 -or $Parallel -gt 128) {
+    throw 'Parallel must be between 1 and 128.'
+}
+
+if ([string]::IsNullOrWhiteSpace($VcpkgRoot)) {
+    if (-not [string]::IsNullOrWhiteSpace($env:VCPKG_ROOT)) {
+        $VcpkgRoot = $env:VCPKG_ROOT
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($env:VCPKG_INSTALLATION_ROOT)) {
+        $VcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($WindowsDeployment)) {
+    $WindowsDeployment = [string]$settings.build.windowsDeployment.sharedRunnerDefault
+}
+if ($WindowsDeployment -notin @('ON', 'OFF')) {
+    throw 'WindowsDeployment must be ON or OFF.'
+}
+
 $source = (Resolve-Path -LiteralPath $SourceDirectory -ErrorAction Stop).Path
 $build = [System.IO.Path]::GetFullPath($BuildDirectory)
 $reports = [System.IO.Path]::GetFullPath($ReportDirectory)
@@ -124,7 +153,7 @@ switch ($Action) {
                 throw "vcpkg toolchain file was not found: $toolchain"
             }
             $arguments += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
-            $arguments += '-DVCPKG_TARGET_TRIPLET=x64-windows'
+            $arguments += "-DVCPKG_TARGET_TRIPLET=$($settings.build.targetTriplet)"
             $env:VCPKG_ROOT = $VcpkgRoot
             if (-not [string]::IsNullOrWhiteSpace($VcpkgDownloads)) {
                 if (-not (Test-Path -LiteralPath $VcpkgDownloads -PathType Container)) {
