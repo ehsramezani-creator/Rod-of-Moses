@@ -10,14 +10,14 @@ param(
     [string]$VcpkgRoot = $env:VCPKG_ROOT,
     [string]$VcpkgDownloads = $env:VCPKG_DOWNLOADS,
     [string]$ReportDirectory,
-    [ValidateSet('SharedRunner', 'Native')]
-    [string]$BuildBackend = 'SharedRunner',
-    [string]$WorkspaceDirectory,
     [string]$RepoRoot
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$reportHelper = Join-Path $PSScriptRoot 'automation-report.ps1'
+if (-not (Test-Path -LiteralPath $reportHelper -PathType Leaf)) { throw "Shared report helper was not found: $reportHelper" }
+. $reportHelper
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_WORKSPACE)) {
         $RepoRoot = $env:GITHUB_WORKSPACE
@@ -59,74 +59,16 @@ if ([System.IO.Path]::IsPathRooted($BuildDirectory)) {
 }
 function Test-PathWithin {
     param([string]$Path, [string]$Parent)
-
-    $separator = [System.IO.Path]::DirectorySeparatorChar
-    $pathFull = [System.IO.Path]::GetFullPath($Path)
-    $parentFull = [System.IO.Path]::GetFullPath($Parent)
-
-    $pathRoot = [System.IO.Path]::GetPathRoot($pathFull)
-    $parentRoot = [System.IO.Path]::GetPathRoot($parentFull)
-
-    if ($pathFull.Length -gt $pathRoot.Length) {
-        $pathFull = $pathFull.TrimEnd([char[]]@('\', '/'))
-    }
-    if ($parentFull.Length -gt $parentRoot.Length) {
-        $parentFull = $parentFull.TrimEnd([char[]]@('\', '/'))
-    }
-
-    $prefix = $parentFull.TrimEnd([char[]]@('\', '/')) + $separator
-
-    return $pathFull.Equals($parentFull, [System.StringComparison]::OrdinalIgnoreCase) -or
-        $pathFull.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+    $prefix = $Parent.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+    return $Path.Equals($Parent, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
 }
 if ((Test-PathWithin -Path $script:BuildPath -Parent $script:RepoRoot) -or
     (Test-PathWithin -Path $script:RepoRoot -Parent $script:BuildPath)) {
     throw "BuildDirectory must be separate from the repository and must not contain it. Repository: $script:RepoRoot; Build: $script:BuildPath"
 }
-if ([string]::IsNullOrWhiteSpace($WorkspaceDirectory)) {
-    $WorkspaceDirectory = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM'
-}
-if ([System.IO.Path]::IsPathRooted($WorkspaceDirectory)) {
-    $script:WorkspaceRoot = [System.IO.Path]::GetFullPath($WorkspaceDirectory)
-} else {
-    $script:WorkspaceRoot = [System.IO.Path]::GetFullPath((Join-Path $script:RepoRoot $WorkspaceDirectory))
-}
-if ((Test-PathWithin -Path $script:WorkspaceRoot -Parent $script:RepoRoot) -or
-    (Test-PathWithin -Path $script:RepoRoot -Parent $script:WorkspaceRoot)) {
-    throw "WorkspaceDirectory must be separate from the repository: $script:WorkspaceRoot"
-}
-function Test-PathStrictlyWithin {
-    param([string]$Path, [string]$Parent)
-
-    $pathFull = [System.IO.Path]::GetFullPath($Path)
-    $parentFull = [System.IO.Path]::GetFullPath($Parent)
-
-    $pathRoot = [System.IO.Path]::GetPathRoot($pathFull)
-    $parentRoot = [System.IO.Path]::GetPathRoot($parentFull)
-
-    if ($pathFull.Length -gt $pathRoot.Length) {
-        $pathFull = $pathFull.TrimEnd([char[]]@('\', '/'))
-    }
-    if ($parentFull.Length -gt $parentRoot.Length) {
-        $parentFull = $parentFull.TrimEnd([char[]]@('\', '/'))
-    }
-
-    return (-not $pathFull.Equals($parentFull, [System.StringComparison]::OrdinalIgnoreCase)) -and
-        (Test-PathWithin -Path $pathFull -Parent $parentFull)
-}
-function Test-PathsOverlap {
-    param([string]$First, [string]$Second)
-    return (Test-PathWithin -Path $First -Parent $Second) -or
-        (Test-PathWithin -Path $Second -Parent $First)
-}
-if ((Test-PathsOverlap -First $script:WorkspaceRoot -Second $script:BuildPath) -and
-    -not (Test-PathStrictlyWithin -Path $script:BuildPath -Parent $script:WorkspaceRoot)) {
-    throw "BuildDirectory may be inside WorkspaceDirectory, but WorkspaceDirectory must not be inside BuildDirectory. Workspace: $script:WorkspaceRoot; Build: $script:BuildPath"
-}
-$script:SourceSnapshotRoot = Join-Path $script:WorkspaceRoot 'source-snapshot'
-if (Test-PathsOverlap -First $script:SourceSnapshotRoot -Second $script:BuildPath) {
-    throw "Source snapshot and CMake build directories must be separate. Snapshot: $script:SourceSnapshotRoot; Build: $script:BuildPath"
-}
+$script:WorkspaceRoot = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM'
+$script:SourceSnapshotRoot = $null
 if ([string]::IsNullOrWhiteSpace($ReportDirectory)) {
     $ReportDirectory = Join-Path $script:BuildPath 'automation-reports'
 }
@@ -135,25 +77,25 @@ if ([System.IO.Path]::IsPathRooted($ReportDirectory)) {
 } else {
     $script:ReportPath = [System.IO.Path]::GetFullPath((Join-Path $script:RepoRoot $ReportDirectory))
 }
-if ((Test-PathsOverlap -First $script:ReportPath -Second $script:RepoRoot)) {
+if ((Test-PathWithin -Path $script:ReportPath -Parent $script:RepoRoot) -or
+    (Test-PathWithin -Path $script:RepoRoot -Parent $script:ReportPath)) {
     throw "ReportDirectory must be separate from the repository. Repository: $script:RepoRoot; Reports: $script:ReportPath"
 }
-if (Test-PathsOverlap -First $script:ReportPath -Second $script:SourceSnapshotRoot) {
-    throw "ReportDirectory and source snapshot directories must be separate. Reports: $script:ReportPath; Snapshot: $script:SourceSnapshotRoot"
+$script:RunStamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N')
+if (-not (Test-Path -LiteralPath $script:WorkspaceRoot -PathType Container)) {
+    New-Item -ItemType Directory -Path $script:WorkspaceRoot -Force -ErrorAction Stop | Out-Null
 }
-if ((Test-PathsOverlap -First $script:ReportPath -Second $script:BuildPath) -and
-    -not (Test-PathStrictlyWithin -Path $script:ReportPath -Parent $script:BuildPath)) {
-    throw "ReportDirectory may be inside BuildDirectory, but must not contain it. Reports: $script:ReportPath; Build: $script:BuildPath"
+$script:SourceSnapshotRoot = Join-Path $script:WorkspaceRoot ('source-snapshot-' + $script:RunStamp)
+if ((Test-PathWithin -Path $script:SourceSnapshotRoot -Parent $script:BuildPath) -or
+    (Test-PathWithin -Path $script:BuildPath -Parent $script:SourceSnapshotRoot)) {
+    throw "Source snapshot and CMake build directories must be separate. Snapshot: $script:SourceSnapshotRoot; Build: $script:BuildPath"
 }
 $script:RunId = [guid]::NewGuid().ToString('N')
-$script:RunStamp = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$script:RunId"
-$script:EffectiveBuildBackend = $BuildBackend
-$runnerPath = Join-Path $script:RepoRoot 'tools\rod-build.ps1'
-if ($script:EffectiveBuildBackend -eq 'SharedRunner' -and
-    -not (Test-Path -LiteralPath $runnerPath -PathType Leaf)) {
-    Write-Warning "Shared Runner not found; selecting Native backend for this run."
-    $script:EffectiveBuildBackend = 'Native'
-}
+$script:RunStarted = Get-Date
+$script:RunStartedUtc = Get-RomUtcTimestamp
+$script:LastNativeExitCode = 0
+$script:ReportWriteFailed = $false
+$script:NativeLogPaths = [System.Collections.Generic.List[string]]::new()
 $script:Results = [System.Collections.Generic.List[object]]::new()
 $script:CurrentLog = $null
 $script:TestSummaries = [System.Collections.Generic.List[object]]::new()
@@ -188,19 +130,40 @@ function Invoke-Native {
 
     Write-Host ('> ' + $Executable + ' ' + ($Arguments -join ' '))
 
+    $token = [guid]::NewGuid().ToString('N')
+    $stdoutPath = Join-Path $script:ReportPath ($script:RunStamp + '-' + $token + '-stdout.log')
+    $stderrPath = Join-Path $script:ReportPath ($script:RunStamp + '-' + $token + '-stderr.log')
+    $script:NativeLogPaths.Add($stdoutPath) | Out-Null
+    $script:NativeLogPaths.Add($stderrPath) | Out-Null
+
     $previousPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = 'Continue'
-        & $Executable @Arguments 2>&1 | ForEach-Object {
-            Write-StepOutput -Lines @($_)
-        }
+        & $Executable @Arguments 1> $stdoutPath 2> $stderrPath
         $exitCode = $LASTEXITCODE
     }
     finally {
         $ErrorActionPreference = $previousPreference
     }
+
+    $stdout = @()
+    $stderr = @()
+
+    if (Test-Path -LiteralPath $stdoutPath) {
+        $stdout = @(Get-Content -LiteralPath $stdoutPath)
+    }
+
+    if (Test-Path -LiteralPath $stderrPath) {
+        $stderr = @(Get-Content -LiteralPath $stderrPath)
+    }
+
+    Write-StepOutput -Lines @($stdout + $stderr)
+
+    $script:LastNativeExitCode = $exitCode
     if ($exitCode -ne 0) {
-        throw "$Executable failed with exit code $exitCode."
+        $nativeError = New-Object System.InvalidOperationException("$Executable failed with exit code $exitCode.")
+        $nativeError.Data['NativeExitCode'] = $exitCode
+        throw $nativeError
     }
 }
 
@@ -210,6 +173,8 @@ function Invoke-Step {
         [Parameter(Mandatory = $true)][scriptblock]$Operation
     )
     $started = Get-Date
+    $startedUtc = Get-RomUtcTimestamp
+    $script:LastNativeExitCode = 0
     $script:CurrentLog = Join-Path $script:ReportPath ($script:RunStamp + '-' + ($Name -replace '[^A-Za-z0-9-]', '-') + '.log')
     Write-Host ([Environment]::NewLine + "=== $Name ===")
     $status = 'PASS'
@@ -219,16 +184,23 @@ function Invoke-Step {
     } catch {
         $status = 'FAIL'
         $message = $_.Exception.Message
+        $nativeCode = $_.Exception.Data['NativeExitCode']
+        if ($null -ne $nativeCode) { $script:LastNativeExitCode = [int]$nativeCode } else { $script:LastNativeExitCode = 1 }
         Write-Host "ERROR: $message" -ForegroundColor Red
         if ($script:CurrentLog) {
             Add-Content -LiteralPath $script:CurrentLog -Value ("ERROR: " + $message) -Encoding UTF8
         }
     }
-    $duration = [math]::Round(((Get-Date) - $started).TotalSeconds, 2)
+    $completed = Get-Date
+    $completedUtc = Get-RomUtcTimestamp
+    $duration = [math]::Round(($completed - $started).TotalSeconds, 2)
     $script:Results.Add([pscustomobject]@{
         Name = $Name
         Status = $status
+        StartedAtUtc = $startedUtc
+        CompletedAtUtc = $completedUtc
         DurationSeconds = $duration
+        ExitCode = if ($status -eq 'PASS') { 0 } else { $script:LastNativeExitCode }
         Message = $message
         Log = $script:CurrentLog
     }) | Out-Null
@@ -261,95 +233,32 @@ function Copy-SourceTree {
 }
 
 function New-SourceSnapshot {
-    $requiredDirectories = @('InputSource', 'Adaptor', 'AlgorithmConnector')
-
-    foreach ($directory in $requiredDirectories) {
+    if (Test-Path -LiteralPath $script:SourceSnapshotRoot) {
+        throw "Refusing to overwrite an existing source snapshot: $script:SourceSnapshotRoot"
+    }
+    New-Item -ItemType Directory -Path $script:SourceSnapshotRoot -ErrorAction Stop | Out-Null
+    foreach ($directory in @('InputSource', 'Adaptor', 'AlgorithmConnector')) {
         $sourceDirectory = Join-Path $script:RepoRoot $directory
         if (-not (Test-Path -LiteralPath $sourceDirectory -PathType Container)) {
             throw "Required source directory was not found: $sourceDirectory"
         }
-    }
-
-    if (Test-Path -LiteralPath $script:SourceSnapshotRoot) {
-        $snapshotStamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        $snapshotBase = Join-Path $script:WorkspaceRoot "source-snapshot-archive-$snapshotStamp"
-        $snapshotArchive = $snapshotBase
-        $snapshotIndex = 1
-
-        while (Test-Path -LiteralPath $snapshotArchive) {
-            $snapshotArchive = "$snapshotBase-$snapshotIndex"
-            $snapshotIndex++
-        }
-
-        Move-Item -LiteralPath $script:SourceSnapshotRoot -Destination $snapshotArchive
-        Write-StepOutput -Lines @("Archived previous source snapshot: $snapshotArchive")
-    }
-
-    New-Item -ItemType Directory -Force -Path $script:SourceSnapshotRoot | Out-Null
-
-    foreach ($directory in $requiredDirectories) {
-        $sourceDirectory = Join-Path $script:RepoRoot $directory
         Copy-SourceTree -Source $sourceDirectory -Destination (Join-Path $script:SourceSnapshotRoot $directory)
     }
-
     $snapshotCMake = Join-Path $script:SourceSnapshotRoot 'InputSource/CMakeLists.txt'
     if (-not (Test-Path -LiteralPath $snapshotCMake -PathType Leaf)) {
         throw "Source snapshot is incomplete: $snapshotCMake"
     }
-
     Write-StepOutput -Lines @("Isolated source snapshot: $script:SourceSnapshotRoot")
 }
 
-function Invoke-SharedRunner {
-    param(
-        [ValidateSet('Configure', 'Build', 'Test')]
-        [string]$RunnerAction,
-        [string]$SourceDirectory,
-        [ValidateSet('Debug', 'Release')]
-        [string]$RunnerConfiguration = $Configuration,
-        [ValidateSet('ON', 'OFF')]
-        [string]$WindowsDeployment = 'OFF'
-    )
-
-    $runnerPath = Join-Path $script:RepoRoot 'tools\rod-build.ps1'
-    if (-not (Test-Path -LiteralPath $runnerPath -PathType Leaf)) {
-        throw "Shared Runner was not found: $runnerPath"
-    }
-
-    $powershell = Get-Command powershell.exe -ErrorAction Stop
-    $arguments = @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass',
-        '-File', $runnerPath,
-        '-Action', $RunnerAction,
-        '-SourceDirectory', $SourceDirectory,
-        '-BuildDirectory', $script:BuildPath,
-        '-Configuration', $RunnerConfiguration,
-        '-Parallel', "$Parallel",
-        '-ReportDirectory', $script:ReportPath,
-        '-WindowsDeployment', $WindowsDeployment,
-        '-RunId', $script:RunId
-    )
-
-    $selectedVcpkg = $VcpkgRoot
-    if ([string]::IsNullOrWhiteSpace($selectedVcpkg)) {
-        $selectedVcpkg = $env:VCPKG_INSTALLATION_ROOT
-    }
-    if (-not [string]::IsNullOrWhiteSpace($selectedVcpkg)) {
-        $arguments += @('-VcpkgRoot', $selectedVcpkg)
-    }
-    if (-not [string]::IsNullOrWhiteSpace($VcpkgDownloads)) {
-        $arguments += @('-VcpkgDownloads', $VcpkgDownloads)
-    }
-
-    Invoke-Native -Executable $powershell.Source -Arguments $arguments
-}
 function Invoke-Configure {
+    $cmake = Get-Command cmake -ErrorAction Stop
     New-SourceSnapshot
     $source = Join-Path $script:SourceSnapshotRoot 'InputSource'
     if (-not (Test-Path (Join-Path $source 'CMakeLists.txt'))) {
         throw "CMake source directory was not found: $source"
     }
-
+    $arguments = @('-S', $source, '-B', $script:BuildPath)
     $selectedVcpkg = $VcpkgRoot
     if ([string]::IsNullOrWhiteSpace($selectedVcpkg)) {
         $selectedVcpkg = $env:VCPKG_INSTALLATION_ROOT
@@ -359,6 +268,8 @@ function Invoke-Configure {
         if (-not (Test-Path $toolchain)) {
             throw "vcpkg toolchain file was not found: $toolchain"
         }
+        $arguments += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
+        $arguments += '-DVCPKG_TARGET_TRIPLET=x64-windows'
         $env:VCPKG_ROOT = $selectedVcpkg
     }
     if (-not [string]::IsNullOrWhiteSpace($VcpkgDownloads)) {
@@ -367,142 +278,41 @@ function Invoke-Configure {
         }
         $env:VCPKG_DOWNLOADS = $VcpkgDownloads
     }
-
-    $backend = $script:EffectiveBuildBackend
-
-    if ($backend -eq 'SharedRunner') {
-        Invoke-SharedRunner -RunnerAction Configure `
-            -SourceDirectory $source -WindowsDeployment ON
-    } else {
-        $cmake = Get-Command cmake -ErrorAction Stop
-        $arguments = @('-S', $source, '-B', $script:BuildPath)
-        if (-not [string]::IsNullOrWhiteSpace($selectedVcpkg)) {
-            $toolchain = Join-Path $selectedVcpkg 'scripts/buildsystems/vcpkg.cmake'
-            $arguments += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
-            $arguments += '-DVCPKG_TARGET_TRIPLET=x64-windows'
-        }
-        $arguments += '-DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON'
-        Invoke-Native -Executable $cmake.Source -Arguments $arguments
-    }
+    $arguments += '-DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON'
+    Invoke-Native -Executable $cmake.Source -Arguments $arguments
 }
+
 function Invoke-Build {
     param([string]$BuildConfig)
     if (-not (Test-Path (Join-Path $script:BuildPath 'CMakeCache.txt'))) {
         throw "Build tree is not configured. Run the configure action first."
     }
-
-    $backend = $script:EffectiveBuildBackend
-
-    if ($backend -eq 'SharedRunner') {
-        Invoke-SharedRunner -RunnerAction Build `
-            -SourceDirectory (Join-Path $script:SourceSnapshotRoot 'InputSource') `
-            -RunnerConfiguration $BuildConfig
-    } else {
-        $cmake = Get-Command cmake -ErrorAction Stop
-        Invoke-Native -Executable $cmake.Source -Arguments @('--build', $script:BuildPath, '--config', $BuildConfig, '--parallel', "$Parallel")
-    }
+    $cmake = Get-Command cmake -ErrorAction Stop
+    Invoke-Native -Executable $cmake.Source -Arguments @('--build', $script:BuildPath, '--config', $BuildConfig, '--parallel', "$Parallel")
 }
+
 function Invoke-Test {
     param([string]$TestConfig)
-
     if (-not (Test-Path (Join-Path $script:BuildPath 'CTestTestfile.cmake'))) {
         throw "CTest metadata was not found. Configure the build tree first."
     }
-
-    $backend = $script:EffectiveBuildBackend
+    $ctest = Get-Command ctest -ErrorAction Stop
     $junit = Join-Path $script:ReportPath ($script:RunStamp + "-$TestConfig-tests.xml")
-    $testFailure = $null
-    $reportFailure = $null
-
-    try {
-        if ($backend -eq 'SharedRunner') {
-            try {
-                Invoke-SharedRunner -RunnerAction Test `
-                    -SourceDirectory (Join-Path $script:SourceSnapshotRoot 'InputSource') `
-                    -RunnerConfiguration $TestConfig
-            }
-            finally {
-                $runnerReportName = "*-$($script:RunId)-$($TestConfig.ToLowerInvariant())-tests.xml"
-                $runnerReports = @(Get-ChildItem -LiteralPath $script:ReportPath -Filter $runnerReportName -File -ErrorAction SilentlyContinue)
-                if ($runnerReports.Count -eq 1) {
-                    $junit = $runnerReports[0].FullName
-                }
-            }
-        }
-        else {
-            $ctest = Get-Command ctest -ErrorAction Stop
-            Invoke-Native -Executable $ctest.Source -Arguments @('--test-dir', $script:BuildPath, '-N')
-            Invoke-Native -Executable $ctest.Source -Arguments @('--test-dir', $script:BuildPath, '-C', $TestConfig, '--output-on-failure', '--output-junit', $junit)
-        }
-    }
-    catch {
-        $testFailure = $_
-    }
-
-    try {
-        if (-not (Test-Path -LiteralPath $junit -PathType Leaf)) {
-            throw "JUnit report was not produced: $junit"
-        }
-
-        [xml]$junitXml = Get-Content -LiteralPath $junit -Raw
-        $root = $junitXml.DocumentElement
-
-        if ($null -eq $root) {
-            throw "JUnit report has no document element: $junit"
-        }
-
-        if ($root.LocalName -eq 'testsuite') {
-            $suiteNodes = @($root)
-        }
-        elseif ($root.LocalName -eq 'testsuites') {
-            $suiteNodes = @($root.SelectNodes('./testsuite'))
-        }
-        else {
-            throw "Unsupported JUnit root element '$($root.LocalName)' in report: $junit"
-        }
-
-        if ($suiteNodes.Count -eq 0) {
-            throw "No test suites were found in the JUnit report: $junit"
-        }
-
-        $testCounts = @{ Tests = 0; Failures = 0; Errors = 0; Skipped = 0 }
-
-        foreach ($suiteNode in $suiteNodes) {
-            foreach ($metric in @('Tests', 'Failures', 'Errors', 'Skipped')) {
-                $metricValue = 0
-                [void][int]::TryParse(
-                    $suiteNode.GetAttribute($metric.ToLowerInvariant()),
-                    [ref]$metricValue
-                )
-                $testCounts[$metric] += $metricValue
-            }
-        }
-
-        $script:TestSummaries.Add([pscustomobject]@{
-            Configuration = $TestConfig
-            Tests = $testCounts.Tests
-            Failures = $testCounts.Failures
-            Errors = $testCounts.Errors
-            Skipped = $testCounts.Skipped
-            TestSuites = $suiteNodes.Count
-            JUnitReport = $junit
-        }) | Out-Null
-    }
-    catch {
-        $reportFailure = $_
-    }
-
-    if ($null -ne $testFailure) {
-        if ($null -ne $reportFailure) {
-            Write-Host "WARNING: JUnit parsing also failed: $($reportFailure.Exception.Message)"
-        }
-        throw $testFailure
-    }
-
-    if ($null -ne $reportFailure) {
-        throw $reportFailure
-    }
+    Invoke-Native -Executable $ctest.Source -Arguments @('--test-dir', $script:BuildPath, '-N')
+    Invoke-Native -Executable $ctest.Source -Arguments @('--test-dir', $script:BuildPath, '-C', $TestConfig, '--output-on-failure', '--output-junit', $junit)
+    $testCounts = Get-RomJUnitSummary -Path @($junit)
+    if (-not $testCounts.Available) { throw $testCounts.Error }
+    $script:TestSummaries.Add([pscustomobject]@{
+        Configuration = $TestConfig
+        Tests = $testCounts.Total
+        Passed = $testCounts.Passed
+        Failures = $testCounts.Failures
+        Errors = $testCounts.Errors
+        Skipped = $testCounts.Skipped
+        JUnitReport = $junit
+    }) | Out-Null
 }
+
 function Invoke-Application {
     param([string]$RunConfig)
     $candidates = @(
@@ -544,76 +354,113 @@ function Invoke-Application {
 }
 
 function Write-RunReport {
-    try {
-        $branch = Get-GitValue -GitArguments @('branch', '--show-current')
-        $commit = Get-GitValue -GitArguments @('rev-parse', 'HEAD')
-
-        $summary = [pscustomobject]@{
-            SchemaVersion = 1
-            RunId = $script:RunId
-            Timestamp = (Get-Date).ToString('o')
-            OverallStatus = $script:OverallStatus
-            ExitCode = $script:ExitCode
-            Action = $Action
-            Configuration = $Configuration
-            BuildBackend = $script:EffectiveBuildBackend
-            Repository = $script:RepoRoot
-            Branch = $branch
-            Commit = $commit
-            BuildDirectory = $script:BuildPath
-            SourceSnapshotDirectory = $script:SourceSnapshotRoot
-            Tests = @($script:TestSummaries)
-            GitHub = [pscustomobject]@{
-                Ref = $env:GITHUB_REF
-                Sha = $env:GITHUB_SHA
-                RunId = $env:GITHUB_RUN_ID
-            }
-            Results = @($script:Results)
-        }
-
-        $jsonPath = Join-Path $script:ReportPath ($script:RunStamp + '-summary.json')
-        $textPath = Join-Path $script:ReportPath ($script:RunStamp + '-summary.txt')
-
-        try {
-            $summary | ConvertTo-Json -Depth 8 |
-                Set-Content -LiteralPath $jsonPath -Encoding UTF8
-        }
-        catch {
-            Write-Warning "JSON report could not be written: $($_.Exception.Message)"
-        }
-
-        $lines = [System.Collections.Generic.List[string]]::new()
-        $lines.Add("Run ID: $script:RunId")
-        $lines.Add("Action: $Action")
-        $lines.Add("Repository: $script:RepoRoot")
-        $lines.Add("Branch: $branch")
-        $lines.Add("Commit: $commit")
-        $lines.Add("Build backend: $script:EffectiveBuildBackend")
-        $lines.Add("Build directory: $script:BuildPath")
-        $lines.Add("Source snapshot: $script:SourceSnapshotRoot")
-        $lines.Add('')
-
-        foreach ($result in $script:Results) {
-            $lines.Add(('{0,-24} {1,-5} {2,8}s  {3}' -f $result.Name, $result.Status, $result.DurationSeconds, $result.Message))
-        }
-
-        $overall = $script:OverallStatus
-
-        $lines.Add("OVERALL: $overall")
-        $lines.Add("JSON report: $jsonPath")
-        $lines.Add("Text report: $textPath")
-
-        try {
-            $lines | Set-Content -LiteralPath $textPath -Encoding UTF8
-            Write-Host ([Environment]::NewLine + ($lines -join [Environment]::NewLine))
-        }
-        catch {
-            Write-Warning "Text report could not be written: $($_.Exception.Message)"
-        }
+    $branch = Get-GitValue -GitArguments @('branch', '--show-current')
+    $commit = Get-GitValue -GitArguments @('rev-parse', 'HEAD')
+    $completed = Get-Date
+    $completedUtc = Get-RomUtcTimestamp
+    $duration = [math]::Round(($completed - $script:RunStarted).TotalSeconds, 2)
+    $failed = @($script:Results | Where-Object Status -eq 'FAIL')
+    $overall = if ($failed.Count -eq 0) { 'SUCCESS' } else { 'FAILED' }
+    $runExitCode = 0
+    $failureStage = $null
+    $failureMessage = $null
+    if ($failed.Count -gt 0) {
+        $firstFailure = $failed[0]
+        $runExitCode = if ($firstFailure.ExitCode -ne 0) { [int]$firstFailure.ExitCode } else { 1 }
+        $failureStage = $firstFailure.Name
+        $failureMessage = $firstFailure.Message
     }
-    catch {
-        Write-Warning "Run report generation failed; the original operation result will be preserved: $($_.Exception.Message)"
+    $stageReports = @()
+    foreach ($result in $script:Results) {
+        $stageStatus = if ($result.Status -eq 'PASS') { 'SUCCESS' } else { 'FAILED' }
+        $stageJUnit = $null
+        if ($result.Name -match '^(Debug|Release) CTest$') {
+            $stageConfig = $Matches[1]
+            $matchingTest = @($script:TestSummaries | Where-Object Configuration -eq $stageConfig | Select-Object -Last 1)
+            if ($matchingTest.Count -gt 0) { $stageJUnit = $matchingTest[0].JUnitReport }
+        }
+        $stageReports += New-RomReportStage -Name $result.Name -Status $stageStatus -StartedAtUtc $result.StartedAtUtc -CompletedAtUtc $result.CompletedAtUtc -DurationSeconds $result.DurationSeconds -ExitCode $result.ExitCode -FailureMessage $(if ($result.Status -eq 'FAIL') { $result.Message } else { $null }) -LogPath $result.Log -JUnitPath $stageJUnit
     }
+    $testPaths = @($script:TestSummaries | ForEach-Object { $_.JUnitReport })
+    if ($testPaths.Count -gt 0) {
+        $testAggregate = Get-RomJUnitSummary -Path $testPaths
+    } else {
+        $testAggregate = [pscustomobject]@{ Available = $false; Total = $null; Passed = $null; Failures = $null; Errors = $null; Skipped = $null; JUnitPaths = @(); Error = 'No test stage was executed.' }
+    }
+    if (-not $testAggregate.Available -and $testPaths.Count -gt 0 -and $runExitCode -eq 0) {
+        $runExitCode = 1
+        $overall = 'FAILED'
+        $failureStage = 'JUnit aggregation'
+        $failureMessage = $testAggregate.Error
+    }
+    $jsonPath = Join-Path $script:ReportPath ($script:RunStamp + '-summary.json')
+    $textPath = Join-Path $script:ReportPath ($script:RunStamp + '-summary.txt')
+    $tests = [ordered]@{
+        Total = $testAggregate.Total
+        Passed = $testAggregate.Passed
+        Failures = $testAggregate.Failures
+        Errors = $testAggregate.Errors
+        Skipped = $testAggregate.Skipped
+        JUnitPaths = @($testAggregate.JUnitPaths)
+        TestSummaries = @($script:TestSummaries)
+    }
+    $run = [ordered]@{
+        RunId = $script:RunId
+        StartedAtUtc = $script:RunStartedUtc
+        CompletedAtUtc = $completedUtc
+        DurationSeconds = $duration
+        Repository = [ordered]@{ Root = $script:RepoRoot; Branch = $branch; Commit = $commit }
+        Backend = 'Native'
+        EntryPoint = 'tools/rod-dev.ps1'
+        Action = $Action
+        Configuration = if ($Action -eq 'validate') { $null } else { $Configuration }
+        Status = $overall
+        ExitCode = $runExitCode
+        FailureStage = $failureStage
+        FailureMessage = $failureMessage
+    }
+    $artifacts = [ordered]@{
+        JsonSummaryPath = $jsonPath
+        TextSummaryPath = $textPath
+        LogPaths = @($script:Results | ForEach-Object { $_.Log }) + @($script:NativeLogPaths)
+    }
+    $summary = New-RomReportV2 -Run $run -Stages $stageReports -Tests $tests -Artifacts $artifacts
+    $summary | Add-Member -NotePropertyName Timestamp -NotePropertyValue $completedUtc
+    $summary | Add-Member -NotePropertyName Action -NotePropertyValue $Action
+    $summary | Add-Member -NotePropertyName Configuration -NotePropertyValue $run.Configuration
+    $summary | Add-Member -NotePropertyName Repository -NotePropertyValue $script:RepoRoot
+    $summary | Add-Member -NotePropertyName Branch -NotePropertyValue $branch
+    $summary | Add-Member -NotePropertyName Commit -NotePropertyValue $commit
+    $summary | Add-Member -NotePropertyName BuildDirectory -NotePropertyValue $script:BuildPath
+    $summary | Add-Member -NotePropertyName SourceSnapshotDirectory -NotePropertyValue $script:SourceSnapshotRoot
+    $summary | Add-Member -NotePropertyName TestsLegacy -NotePropertyValue @($script:TestSummaries)
+    $summary | Add-Member -NotePropertyName Results -NotePropertyValue @($script:Results)
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add('Schema version: 2')
+    $lines.Add("Action: $Action")
+    $lines.Add("Repository: $script:RepoRoot")
+    $lines.Add("Branch: $branch")
+    $lines.Add("Commit: $commit")
+    $lines.Add("Build directory: $script:BuildPath")
+    $lines.Add("Source snapshot: $script:SourceSnapshotRoot")
+    $lines.Add("Status: $overall")
+    $lines.Add("Exit code: $runExitCode")
+    foreach ($result in $script:Results) {
+        $lines.Add(('{0,-24} {1,-5} {2,8}s  {3}' -f $result.Name, $result.Status, $result.DurationSeconds, $result.Message))
+    }
+    if ($testAggregate.Available) {
+        $lines.Add("Tests: $($testAggregate.Total); Passed: $($testAggregate.Passed); Failures: $($testAggregate.Failures); Errors: $($testAggregate.Errors); Skipped: $($testAggregate.Skipped)")
+    } else {
+        $lines.Add("Tests: unknown ($($testAggregate.Error))")
+    }
+    $lines.Add("JSON report: $jsonPath")
+    $lines.Add("Text report: $textPath")
+    $writeResult = Write-RomReportFiles -Report $summary -JsonPath $jsonPath -TextPath $textPath -TextLines @($lines)
+    if (-not $writeResult.Success) {
+        Write-Warning "Could not write failure reports: $($writeResult.Error)"
+        $script:ReportWriteFailed = $true
+    }
+    Write-Host ([Environment]::NewLine + ($lines -join [Environment]::NewLine))
 }
 function Show-LatestReport {
     $latest = Get-ChildItem -LiteralPath $script:ReportPath -Filter '*-summary.txt' -File |
@@ -626,22 +473,8 @@ function Show-LatestReport {
     Get-Content -LiteralPath $latest.FullName
 }
 
-New-Item -ItemType Directory -Force -Path $script:WorkspaceRoot | Out-Null
-$lockPath = Join-Path $script:WorkspaceRoot 'workspace.lock'
+Push-Location $script:RepoRoot
 try {
-    $script:WorkspaceLock = [System.IO.File]::Open(
-        $lockPath,
-        [System.IO.FileMode]::OpenOrCreate,
-        [System.IO.FileAccess]::ReadWrite,
-        [System.IO.FileShare]::None
-    )
-} catch {
-    throw "Workspace is already locked by another run or cannot be locked: $lockPath. $($_.Exception.Message)"
-}
-$locationPushed = $false
-try {
-    Push-Location $script:RepoRoot
-    $locationPushed = $true
     switch ($Action) {
         'status' {
             [void](Invoke-Step -Name 'Repository status' -Operation {
@@ -700,36 +533,14 @@ try {
     }
 }
 finally {
-    try {
-        if ($locationPushed) {
-            try {
-                Pop-Location
-            } catch {
-                Write-Host "WARNING: Could not restore the previous location: $($_.Exception.Message)"
-            }
-        }
-        if ($Action -ne 'report') {
-            $script:OverallStatus = if (@($script:Results | Where-Object Status -eq 'FAIL').Count -eq 0) {
-                'SUCCESS'
-            } else {
-                'FAILED'
-            }
-            $script:ExitCode = if ($script:OverallStatus -eq 'SUCCESS') { 0 } else { 1 }
-            Write-RunReport
-        }
-    } finally {
-        if ($null -ne $script:WorkspaceLock) {
-            try {
-                $script:WorkspaceLock.Dispose()
-            } catch {
-                Write-Host "WARNING: Could not dispose the workspace lock: $($_.Exception.Message)"
-            } finally {
-                $script:WorkspaceLock = $null
-            }
-        }
+    Pop-Location
+    if ($Action -ne 'report') {
+        Write-RunReport
     }
 }
 
-if ($Action -ne 'report' -and $script:ExitCode -ne 0) {
-    exit $script:ExitCode
+if ($script:ReportWriteFailed -or @($script:Results | Where-Object Status -eq 'FAIL').Count -gt 0) {
+    $failed = @($script:Results | Where-Object Status -eq 'FAIL')
+    if ($failed.Count -gt 0 -and $failed[0].ExitCode -ne 0) { exit ([int]$failed[0].ExitCode) }
+    exit 1
 }
