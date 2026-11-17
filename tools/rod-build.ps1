@@ -8,188 +8,103 @@ param(
     [string]$BuildDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build'),
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
-    [Nullable[int]]$Parallel = $null,
-    [string]$VcpkgRoot,
-    [string]$VcpkgDownloads = $env:VCPKG_DOWNLOADS,
-    [string]$ReportDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build\reports'),
-    [string]$WindowsDeployment,
-    [string]$RunId
+    [ValidateRange(1, 128)]
+    [int]$Parallel = 4,
+    [string]$VcpkgRoot = $env:VCPKG_ROOT,
+    [string]$ReportDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build\reports')
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$started = Get-Date
-if ([string]::IsNullOrWhiteSpace($RunId)) {
-    $runId = [guid]::NewGuid().ToString('N')
-} else {
-    $runId = $RunId.Trim()
+$reportHelper = Join-Path $PSScriptRoot 'automation-report.ps1'
+if (-not (Test-Path -LiteralPath $reportHelper -PathType Leaf)) {
+    throw "Shared report helper was not found: $reportHelper"
 }
-$stamp = "$(Get-Date -Format 'yyyyMMdd-HHmmss')-$runId"
+. $reportHelper
 
-$source = $SourceDirectory
-$build = $BuildDirectory
-$reports = $ReportDirectory
-
-$log = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-$($Configuration.ToLowerInvariant()).log"
-$junit = Join-Path $reports "$stamp-$($Configuration.ToLowerInvariant())-tests.xml"
-$jsonPath = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-summary.json"
-
-$exitCode = 1
-$command = $null
-$arguments = @()
-$testSummary = $null
-$commit = $null
-$branch = $null
-$failureStage = 'Preflight'
-$logOwnedByRun = $false
-
-trap {
-    $failureRecord = $_
-    $failureMessage = $failureRecord.Exception.Message
-
-    $finalExitCode = 1
-    if ($null -ne $exitCode -and [int]$exitCode -ne 0) {
-        $finalExitCode = [int]$exitCode
-    }
-    elseif ($failureStage -eq 'Report') {
-        $finalExitCode = [int]$exitCode
-    }
-
-    try {
-        if (-not (Test-Path -LiteralPath $reports -PathType Container)) {
-            throw "Report directory is unavailable: $reports"
-        }
-
-        if ($logOwnedByRun) {
-            $failureText = @(
-                "STATUS: FAIL"
-                "FAILURE STAGE: $failureStage"
-                "ERROR: $failureMessage"
-            )
-            if (Test-Path -LiteralPath $log -PathType Leaf) {
-                $failureText | Add-Content -LiteralPath $log -Encoding UTF8
-            }
-            else {
-                $failureText | Set-Content -LiteralPath $log -Encoding UTF8
-            }
-        }
-
-        if (-not (Test-Path -LiteralPath $jsonPath)) {
-            $failureSummary = [pscustomobject]@{
-                SchemaVersion = 1
-                RunId = $runId
-                Timestamp = (Get-Date).ToString('o')
-                Action = $Action
-                Configuration = $Configuration
-                SourceDirectory = $source
-                BuildDirectory = $build
-                Branch = $branch
-                Commit = $commit
-                ExitCode = $finalExitCode
-                Status = 'FAIL'
-                FailureStage = $failureStage
-                Error = $failureMessage
-                DurationSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 2)
-                Log = $log
-                Tests = $testSummary
-            }
-
-            $failureSummary |
-                ConvertTo-Json -Depth 6 |
-                Set-Content -LiteralPath $jsonPath -Encoding UTF8
-        }
-        else {
-            Write-Warning "Refusing to overwrite existing summary: $jsonPath"
-        }
-    }
-    catch {
-        Write-Warning "Could not write failure reports: $($_.Exception.Message)"
-    }
-
-    Write-Warning "Runner failed at stage '$failureStage' (exit code $finalExitCode): $failureMessage"
-    exit $finalExitCode
-}
-
-$settingsHelper = Join-Path $PSScriptRoot 'automation-settings.ps1'
-$settingsPath = Join-Path $PSScriptRoot 'automation.settings.json'
-if (-not (Test-Path -LiteralPath $settingsHelper -PathType Leaf)) {
-    throw "Automation settings helper was not found: $settingsHelper"
-}
-. $settingsHelper
-$settings = Get-RodAutomationSettings -SettingsPath $settingsPath
-
-if ($null -eq $Parallel) {
-    $Parallel = [int]$settings.build.parallel.sharedRunnerDefault
-}
-elseif ($Parallel -lt 1 -or $Parallel -gt 128) {
-    throw 'Parallel must be between 1 and 128.'
-}
-
-if ([string]::IsNullOrWhiteSpace($VcpkgRoot)) {
-    if (-not [string]::IsNullOrWhiteSpace($env:VCPKG_ROOT)) {
-        $VcpkgRoot = $env:VCPKG_ROOT
-    }
-    elseif (-not [string]::IsNullOrWhiteSpace($env:VCPKG_INSTALLATION_ROOT)) {
-        $VcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
-    }
-}
-
-if ([string]::IsNullOrWhiteSpace($WindowsDeployment)) {
-    $WindowsDeployment = [string]$settings.build.windowsDeployment.sharedRunnerDefault
-}
-if ($WindowsDeployment -notin @('ON', 'OFF')) {
-    throw 'WindowsDeployment must be ON or OFF.'
-}
-
-$source = (Resolve-Path -LiteralPath $SourceDirectory -ErrorAction Stop).Path
+$source = [System.IO.Path]::GetFullPath((Resolve-Path -LiteralPath $SourceDirectory -ErrorAction Stop).Path)
 $build = [System.IO.Path]::GetFullPath($BuildDirectory)
 $reports = [System.IO.Path]::GetFullPath($ReportDirectory)
 
-if (Test-Path -LiteralPath $reports) {
-    if (-not (Test-Path -LiteralPath $reports -PathType Container)) {
-        throw "Report path exists but is not a directory: $reports"
+function Test-RomPathWithin {
+    param([string]$Path, [string]$Parent)
+    $pathFull = [System.IO.Path]::GetFullPath($Path)
+    $parentFull = [System.IO.Path]::GetFullPath($Parent)
+    $parentRoot = [System.IO.Path]::GetPathRoot($parentFull)
+    if (-not $parentFull.Equals($parentRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $parentFull = $parentFull.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
     }
-}
-else {
-    New-Item -ItemType Directory -Path $reports -ErrorAction Stop | Out-Null
+    $prefix = if ($parentFull.EndsWith([string][System.IO.Path]::DirectorySeparatorChar) -or
+        $parentFull.EndsWith([string][System.IO.Path]::AltDirectorySeparatorChar)) {
+        $parentFull
+    } else {
+        $parentFull + [System.IO.Path]::DirectorySeparatorChar
+    }
+    return $pathFull.Equals($parentFull, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $pathFull.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
-$writeProbe = Join-Path $reports ".rod-write-probe-$runId.tmp"
-$probeCreated = $false
+# Resolve the Git root so build/report paths cannot target any part of the checkout.
+$git = Get-Command git -ErrorAction Stop
+$previousPreference = $ErrorActionPreference
 try {
-    $probeStream = [System.IO.File]::Open(
-        $writeProbe,
-        [System.IO.FileMode]::CreateNew,
-        [System.IO.FileAccess]::Write,
-        [System.IO.FileShare]::None
-    )
-    $probeCreated = $true
-    $probeStream.Dispose()
+    $ErrorActionPreference = 'Continue'
+    $repoOutput = & $git.Source -C $source rev-parse --show-toplevel 2>$null
+    $repoExitCode = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $previousPreference
 }
-catch {
-    throw "Report directory is not writable: $reports. $($_.Exception.Message)"
+if ($repoExitCode -ne 0 -or [string]::IsNullOrWhiteSpace(($repoOutput | Out-String).Trim())) {
+    throw "Could not determine the Git repository containing SourceDirectory: $source"
 }
-finally {
-    if ($probeCreated -and (Test-Path -LiteralPath $writeProbe -PathType Leaf)) {
-        Remove-Item -LiteralPath $writeProbe -Force -ErrorAction SilentlyContinue
+$repoRoot = [System.IO.Path]::GetFullPath(($repoOutput | Out-String).Trim())
+
+foreach ($candidate in @(@{ Name = 'BuildDirectory'; Path = $build }, @{ Name = 'ReportDirectory'; Path = $reports })) {
+    if ((Test-RomPathWithin -Path $candidate.Path -Parent $repoRoot) -or
+        (Test-RomPathWithin -Path $repoRoot -Parent $candidate.Path)) {
+        throw "$($candidate.Name) must be completely outside the Git repository. Repository: $repoRoot; Path: $($candidate.Path)"
+    }
+    if ((Test-RomPathWithin -Path $candidate.Path -Parent $source) -or
+        (Test-RomPathWithin -Path $source -Parent $candidate.Path)) {
+        throw "$($candidate.Name) must be separate from SourceDirectory. Source: $source; Path: $($candidate.Path)"
     }
 }
 
-New-Item -ItemType Directory -Force -Path $build | Out-Null
-
-$log = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-$($Configuration.ToLowerInvariant()).log"
-$junit = Join-Path $reports "$stamp-$($Configuration.ToLowerInvariant())-tests.xml"
-$jsonPath = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-summary.json"
-
-foreach ($outputPath in @($log, $junit, $jsonPath)) {
-    if (Test-Path -LiteralPath $outputPath) {
-        throw "Refusing to overwrite an existing report artifact: $outputPath"
-    }
+# Reports may live under BuildDirectory (the supported default), but BuildDirectory
+# must never be inside ReportDirectory and the two paths must not be identical.
+if ((Test-RomPathWithin -Path $build -Parent $reports)) {
+    throw "BuildDirectory must not be inside ReportDirectory. Build: $build; Reports: $reports"
 }
-$logOwnedByRun = $true
+if ($build.Equals($reports, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "BuildDirectory and ReportDirectory must be different paths: $build"
+}
 
+# All safety checks complete before either directory is created.
+New-Item -ItemType Directory -Force -Path $build, $reports | Out-Null
 
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$runId = [guid]::NewGuid().ToString('N')
+$log = Join-Path $reports "$stamp-$runId-$($Action.ToLowerInvariant())-$($Configuration.ToLowerInvariant()).log"
+$junit = Join-Path $reports "$stamp-$runId-$($Configuration.ToLowerInvariant())-tests.xml"
+$jsonPath = Join-Path $reports "$stamp-$runId-$($Action.ToLowerInvariant())-summary.json"
+$textPath = Join-Path $reports "$stamp-$runId-$($Action.ToLowerInvariant())-summary.txt"
+$started = Get-Date
+$startedUtc = Get-RomUtcTimestamp
+$exitCode = 0
+$command = $null
+$arguments = @()
+$failureMessage = $null
+$testSummary = [pscustomobject]@{
+    Available = $false
+    Total = $null
+    Passed = $null
+    Failures = $null
+    Errors = $null
+    Skipped = $null
+    JUnitPaths = @()
+    Error = $null
+}
 
 switch ($Action) {
     'Configure' {
@@ -205,16 +120,10 @@ switch ($Action) {
                 throw "vcpkg toolchain file was not found: $toolchain"
             }
             $arguments += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
-            $arguments += "-DVCPKG_TARGET_TRIPLET=$($settings.build.targetTriplet)"
+            $arguments += '-DVCPKG_TARGET_TRIPLET=x64-windows'
             $env:VCPKG_ROOT = $VcpkgRoot
-            if (-not [string]::IsNullOrWhiteSpace($VcpkgDownloads)) {
-                if (-not (Test-Path -LiteralPath $VcpkgDownloads -PathType Container)) {
-                    throw "vcpkg downloads directory was not found: $VcpkgDownloads"
-                }
-                $env:VCPKG_DOWNLOADS = $VcpkgDownloads
-            }
         }
-        $arguments += "-DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=$WindowsDeployment"
+        $arguments += '-DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON'
     }
     'Build' {
         if (-not (Test-Path -LiteralPath (Join-Path $build 'CMakeCache.txt') -PathType Leaf)) {
@@ -238,115 +147,136 @@ Write-Host "Build: $build"
 Write-Host "Configuration: $Configuration"
 Write-Host "> $command $($arguments -join ' ')"
 
-$failureStage = $Action
 $previousPreference = $ErrorActionPreference
-
 try {
     $ErrorActionPreference = 'Continue'
     & $command @arguments 2>&1 | Tee-Object -FilePath $log
     $exitCode = $LASTEXITCODE
 }
+catch {
+    $failureMessage = $_.Exception.Message
+    if ($exitCode -eq 0) { $exitCode = 1 }
+}
 finally {
     $ErrorActionPreference = $previousPreference
 }
-if ($Action -eq 'Test') {
-    $failureStage = 'Test'
-    if (Test-Path -LiteralPath $junit -PathType Leaf) {
-        [xml]$xml = Get-Content -LiteralPath $junit -Raw
-        $root = $xml.DocumentElement
-        if ($null -eq $root) {
-            throw "JUnit report has no document element: $junit"
-        }
 
-        if ($root.LocalName -eq 'testsuite') {
-            $suites = @($root)
-        }
-        elseif ($root.LocalName -eq 'testsuites') {
-            $suites = @($root.SelectNodes('./testsuite'))
-        }
-        else {
-            throw "Unsupported JUnit root element '$($root.LocalName)': $junit"
-        }
-
-        if ($suites.Count -eq 0) {
-            throw "JUnit report contains no testsuite elements: $junit"
-        }
-
-        $totals = @{ Tests = 0; Failures = 0; Errors = 0; Skipped = 0 }
-        foreach ($suite in $suites) {
-            foreach ($key in @('Tests', 'Failures', 'Errors', 'Skipped')) {
-                $attributeName = $key.ToLowerInvariant()
-                $rawValue = $suite.GetAttribute($attributeName)
-                $value = 0
-                if ([string]::IsNullOrWhiteSpace($rawValue) -or
-                    -not [int]::TryParse($rawValue, [ref]$value) -or
-                    $value -lt 0) {
-                    throw "JUnit testsuite is missing a valid non-negative '$attributeName' count: $junit"
-                }
-                $totals[$key] += $value
-            }
-        }
-
-        $testSummary = [pscustomobject]@{
-            Tests = $totals.Tests
-            Failures = $totals.Failures
-            Errors = $totals.Errors
-            Skipped = $totals.Skipped
-            JUnitReport = $junit
-        }
-    }
-    elseif ($exitCode -eq 0) {
-        throw "CTest did not create the expected JUnit report: $junit"
-    }
-    else {
-        Write-Warning "CTest failed and did not create a JUnit report: $junit"
-        $testSummary = [pscustomobject]@{
-            Tests = $null
-            Failures = $null
-            Errors = $null
-            Skipped = $null
-            JUnitReport = $null
-        }
+if ($Action -eq 'Test' -and $exitCode -eq 0) {
+    $parsedTests = Get-RomJUnitSummary -Path @($junit)
+    if ($parsedTests.Available) {
+        $testSummary = $parsedTests
+    } else {
+        $failureMessage = $parsedTests.Error
+        $exitCode = 1
     }
 }
-
-$failureStage = 'Report'
 
 $commit = $null
 $branch = $null
+$repositoryRoot = $null
 try {
-    $repoRoot = (& git -C $source rev-parse --show-toplevel 2>$null | Out-String).Trim()
-    if ($LASTEXITCODE -eq 0 -and $repoRoot) {
-        $commit = (& git -C $repoRoot rev-parse HEAD 2>$null | Out-String).Trim()
-        $branch = (& git -C $repoRoot branch --show-current 2>$null | Out-String).Trim()
+    $repositoryRoot = (& git -C $source rev-parse --show-toplevel 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and $repositoryRoot) {
+        $commit = (& git -C $repositoryRoot rev-parse HEAD 2>$null | Out-String).Trim()
+        $branch = (& git -C $repositoryRoot branch --show-current 2>$null | Out-String).Trim()
     }
 } catch { }
 
-$summary = [pscustomobject]@{
-    SchemaVersion = 1
-            RunId = $runId
-    Timestamp = (Get-Date).ToString('o')
-    Action = $Action
-    Configuration = $Configuration
-    SourceDirectory = $source
-    BuildDirectory = $build
+$completed = Get-Date
+$completedUtc = Get-RomUtcTimestamp
+$duration = [math]::Round(($completed - $started).TotalSeconds, 2)
+$status = if ($exitCode -eq 0) { 'SUCCESS' } else { 'FAILED' }
+$stage = New-RomReportStage -Name $Action -Status $status -StartedAtUtc $startedUtc -CompletedAtUtc $completedUtc -DurationSeconds $duration -ExitCode $exitCode -FailureMessage $failureMessage -LogPath $log -JUnitPath $(if ($Action -eq 'Test') { $junit } else { $null })
+
+$repository = [ordered]@{
+    Root = $repositoryRoot
     Branch = $branch
     Commit = $commit
-    ExitCode = $exitCode
-    Status = if ($exitCode -eq 0) { 'PASS' } else { 'FAIL' }
-    FailureStage = if ($exitCode -eq 0) { $null } else { $failureStage }
-    DurationSeconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 2)
-    Log = $log
-    Tests = $testSummary
 }
-$jsonPath = Join-Path $reports "$stamp-$($Action.ToLowerInvariant())-summary.json"
-$summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
+$run = [ordered]@{
+    RunId = $runId
+    StartedAtUtc = $startedUtc
+    CompletedAtUtc = $completedUtc
+    DurationSeconds = $duration
+    Repository = $repository
+    Backend = 'Native'
+    EntryPoint = 'tools/rod-build.ps1'
+    Action = $Action
+    Configuration = $Configuration
+    Status = $status
+    ExitCode = $exitCode
+    FailureStage = if ($failureMessage) { $Action } else { $null }
+    FailureMessage = $failureMessage
+}
+$tests = [ordered]@{
+    Total = $testSummary.Total
+    Passed = $testSummary.Passed
+    Failures = $testSummary.Failures
+    Errors = $testSummary.Errors
+    Skipped = $testSummary.Skipped
+    JUnitPaths = @($testSummary.JUnitPaths)
+    # v1 Test summary aliases retained during migration.
+    Tests = $testSummary.Total
+    JUnitReport = if ($testSummary.Available) { $junit } else { $null }
+}
+$artifacts = [ordered]@{
+    JsonSummaryPath = $jsonPath
+    TextSummaryPath = $textPath
+    LogPaths = @($log)
+}
+$summary = New-RomReportV2 -Run $run -Stages @($stage) -Tests $tests -Artifacts $artifacts
 
-Write-Host "STATUS: $($summary.Status)"
+# Preserve the v1 root-level fields as compatibility aliases during migration.
+$summary | Add-Member -NotePropertyName Timestamp -NotePropertyValue $completedUtc
+$summary | Add-Member -NotePropertyName Action -NotePropertyValue $Action
+$summary | Add-Member -NotePropertyName Configuration -NotePropertyValue $Configuration
+$summary | Add-Member -NotePropertyName SourceDirectory -NotePropertyValue $source
+$summary | Add-Member -NotePropertyName BuildDirectory -NotePropertyValue $build
+$summary | Add-Member -NotePropertyName Branch -NotePropertyValue $branch
+$summary | Add-Member -NotePropertyName Commit -NotePropertyValue $commit
+$summary | Add-Member -NotePropertyName ExitCode -NotePropertyValue $exitCode
+$summary | Add-Member -NotePropertyName Status -NotePropertyValue $(if ($exitCode -eq 0) { 'PASS' } else { 'FAIL' })
+$summary | Add-Member -NotePropertyName DurationSeconds -NotePropertyValue $duration
+$summary | Add-Member -NotePropertyName Log -NotePropertyValue $log
+$summary | Add-Member -NotePropertyName LegacyTests -NotePropertyValue $(if ($testSummary.Available) {
+    [pscustomobject]@{
+        Tests = $testSummary.Total
+        Failures = $testSummary.Failures
+        Errors = $testSummary.Errors
+        Skipped = $testSummary.Skipped
+        JUnitReport = $junit
+    }
+} else { $null })
+
+$textLines = @(
+    "Schema version: 2"
+    "Run ID: $runId"
+    "Action: $Action"
+    "Status: $status"
+    "Exit code: $exitCode"
+    "Source: $source"
+    "Build: $build"
+    "Branch: $branch"
+    "Commit: $commit"
+    "Duration seconds: $duration"
+    "Log: $log"
+)
+if ($testSummary.Available) {
+    $textLines += "Tests: $($testSummary.Total); Passed: $($testSummary.Passed); Failures: $($testSummary.Failures); Errors: $($testSummary.Errors); Skipped: $($testSummary.Skipped)"
+}
+if ($failureMessage) { $textLines += "Failure: $failureMessage" }
+
+$writeResult = Write-RomReportFiles -Report $summary -JsonPath $jsonPath -TextPath $textPath -TextLines $textLines
+if (-not $writeResult.Success) {
+    Write-Warning "Could not write automation reports: $($writeResult.Error)"
+    if ($exitCode -eq 0) { $exitCode = 1 }
+}
+
+Write-Host "STATUS: $(if ($exitCode -eq 0) { 'PASS' } else { 'FAIL' })"
 Write-Host "EXIT CODE: $exitCode"
 Write-Host "LOG: $log"
 Write-Host "JSON: $jsonPath"
-if ($testSummary) {
-    Write-Host "TESTS: $($testSummary.Tests); FAILURES: $($testSummary.Failures); ERRORS: $($testSummary.Errors); SKIPPED: $($testSummary.Skipped)"
+if ($testSummary.Available) {
+    Write-Host "TESTS: $($testSummary.Total); FAILURES: $($testSummary.Failures); ERRORS: $($testSummary.Errors); SKIPPED: $($testSummary.Skipped)"
 }
 exit $exitCode

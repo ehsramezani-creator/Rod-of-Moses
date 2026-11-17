@@ -981,3 +981,24 @@ The settings reader should accept the settings file path as an optional explicit
 - مرزبندی مسئولیت درست باقی می‌ماند: rod-dev orchestrator/aggregate؛ rod-build single-operation executor؛ Native مستقل و SharedRunner اختیاری. Workflow هنوز مستقیم CMake/CTest را اجرا می‌کند و تا اعتبارسنجی محلی نباید تغییر کند.
 - نتیجه: طراحی مستنداتی قابل اجراست اما پیاده‌سازی v2 آغاز نشده. این مرحله فقط بررسی ایستا بود؛ هیچ اسکریپت، تنظیمات، workflow یا سورس برنامه تغییر نکرد و هیچ runtime/build/CTest/Actions اجرا نشد.
 - گام بعدی: طراحی گام‌های کوچک automation-only شامل helper قرارداد v2 سازگار با PS5.1/PS7، Runner تک‌مرحله‌ای با aliasهای v1 و exit code واقعی، LDM stage/aggregate mapping و JUnit unknown/null، سپس fixtureهای ایزوله و parity tests. پیش از هر تغییر اسکریپت یا GitHub، مجوز صریح پیاده‌سازی لازم است.
+
+## انتقال نتایج Automation از develop برای ارتقا به hardstone — 2026-11-17
+
+- این بخش خلاصه نتایج تکمیل‌شده در develop است. محتوای قبلی این فایل در hardstone عمداً حفظ شده و جایگزین/حذف نشده است.
+- دامنه تغییرات فقط Automation، ابزارها، تست‌های Fixture، Workflow و مستندات است؛ فایل‌های اصلی برنامه تغییر نکرده‌اند.
+- فایل‌های Runner و گزارش:
+  - `tools/automation-report.ps1` — blob `26b481729ee0d3ae3f0bbf369ba212e332484065`
+  - `tools/rod-build.ps1` — blob `59074e9e54f24b8b549cf70bea020ec7f9a8d41b`
+  - `tools/rod-dev.ps1` — blob `7ef3cada4f36b19892a2d43ecc118a8e006eb312`
+- تست‌ها:
+  - `tools/tests/automation-report.tests.ps1` — blob `9d995bf28c466bc23894d916e6160a980567b58a`
+  - `tools/tests/automation-runner.e2e.tests.ps1` — blob `2b7a017090b96172092ab824007b877fee3b4194`
+  - نتیجه ثبت‌شده کاربر در Windows PowerShell 5.1: Parser بدون خطا و هر ۱۸ سناریوی E2E Fixture با PASS؛ این‌ها آزمون Mock هستند، نه Build/CTest واقعی.
+- ایمنی مسیر: PathGuard در rod-build و rod-dev اضافه/بازبینی شده؛ Fixtureها رد مسیرهای ناامن، حفظ sentinel و مسیر Report مجاز زیر Build را بررسی کرده‌اند.
+- Workflow:
+  - `.github/workflows/windows-ci.yml` — blob `b60a285d73dd5d05a87b46b27ee81fcaec9bcba6`
+  - اجرای مستقیم CMake/CTest با `tools/rod-dev.ps1 validate` جایگزین شده؛ vcpkg setup، triggerها، branch scope، permissions، concurrency و timeout حفظ شده‌اند.
+  - جمع‌آوری Report Schema v2 و Logها با `always()` و انتشار Package مستقل Release فقط پس از موفقیت Runner طراحی شده است.
+- بازبینی ایستای Workflow و Parser دو فایل اصلی انجام شده؛ YAML و Windows runner هنوز در CI واقعی اجرا نشده‌اند.
+- **کار معوق و ممنوع تا اطلاع بعدی:** به علت احتمال اتمام سهمیه رایگان GitHub Actions، هیچ Cloud CI اجرا نشود. پس از شارژ سهمیه، ابتدا هزینه/سهمیه بررسی و سپس تأیید جداگانه کاربر اخذ شود. اولین اجرای کنترل‌شده باید روی Windows، Configure، Debug/Release Build و CTest، گزارش v2، Logها و Package را اعتبارسنجی کند.
+- شاخه `hardstone` در این مرحله هنوز تغییر نکرده است. نسخه آماده ارتقا در شاخه موقت `promotion/automation-to-hardstone-2026-11-17` قرار دارد؛ انتقال نهایی به hardstone به‌دلیل trigger خودکار Windows CI روی push/PR به hardstone، تا بررسی سهمیه و تأیید اجرای CI متوقف است.
