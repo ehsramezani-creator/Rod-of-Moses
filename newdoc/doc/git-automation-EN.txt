@@ -601,3 +601,61 @@ This section records the automation work completed on `develop`, its promotion t
 - Continue recording subsequent completed and remaining automation tasks in `doc/temp.txt`; update this document only with verified milestones, preserving all historical sections.
 
 End of automation promotion record.
+
+## 18. Consolidated Automation Handoff and Outstanding Work (2026-11-17)
+
+This section consolidates the automation-related information still present in `doc/temp.txt` at the time it is being cleared for a different workstream. Earlier sections remain the detailed historical record; this section is the current handoff and must be updated as automation work continues.
+
+### 18.1 Confirmed work and evidence carried forward
+
+- [x] Historical CI run `42486233737` (PR #3 / run #18) was investigated as far as available metadata permits. The exact annotation/log was unavailable; billing exhaustion is a strong contextual explanation based on the later explicit billing annotation from run #387, but the exact cause for run #18 is not proven. Do not label it a source-code or test failure without evidence.
+- [x] Automation Settings v1 design/preparation and settings-helper validation were recorded in the 2026-11-16 history. Shared settings integration into `rod-build.ps1`, exact Git-blob extraction, and parser verification were performed. The settings and vcpkg precedence findings remain part of the design history.
+- [x] Runner mock smoke and negative/preflight checks were performed in isolated fixtures. Successful earlier smoke cases must not be repeated merely for reassurance.
+- [x] The BlockedSummary investigations and fixes were documented. The final `BlockedSummary-Fix03` result confirmed that the original child-process exit code is preserved when summary writing is blocked; the related earlier attempts and corrections remain historical evidence, not separate open tasks.
+- [x] The current `tools/rod-build.ps1` blob `e73f71c32febfd64cf01bfdc34a0778bad7458f5` was extracted from `hardstone` and parsed by Windows PowerShell 5.1 with `SyntaxErrors=0`.
+- [x] RunnerSmoke-05 was completed in the isolated fixture `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SettingsValidation\RunnerSmoke-05-3986147477764ec1bdb4471436aff875`. Seven main mock cases passed: valid-zero; malformed JUnit with exit 29; malformed JUnit with exit 0; missing count with exit 29; no JUnit with exit 29; blocked summary with exit 29; and blocked summary with exit 0. The report-path-is-a-file preflight rejected the path before invoking the mock. Collision checks for log, JUnit, and JSON summary each rejected the collision before mock execution and preserved all 31 sentinel files.
+- [x] Static review of `rod-dev.ps1` blob `16806a4b508503bb396f524003d300997eade99f` and the Report v2 contract was completed. The findings below remain open; no changes to these files were made during those reviews.
+- [x] The automation implementation, tests, and workflow integration were promoted to `hardstone` through PR #8; see Section 17 for the exact files and merge commit. Application source remained frozen.
+
+These are parser, static-review, and mock/fixture results. They do not establish a successful real application Configure/Build/CTest run or a successful GitHub-hosted Windows CI run.
+
+### 18.2 Local automation work still available without Actions quota
+
+- [ ] Resolve the `rod-dev.ps1` RepoRoot behavior for scripts extracted to a temporary directory: callers must pass an explicit repository root, or discovery must be made reliable and tested. The current workflow and extracted-script invocation paths must be considered separately.
+- [ ] Complete the shared Report Schema v2 implementation across the two layers: `rod-build.ps1` remains the single-operation executor; `rod-dev.ps1` remains the orchestration and aggregate-report layer; `automation-report.ps1` owns the shared report contract. Keep compatibility aliases/readers for existing v1 output where required.
+- [ ] Correct Native/SharedRunner parity: validate that JUnit attributes exist and parse successfully; preserve unknown/missing counters as unknown/null rather than silently treating them as zero; aggregate only actual Test stages; and keep stage, backend, entry point, configuration, repository identity, timestamps, artifacts, and failure details consistent.
+- [ ] Preserve the actual child-process exit code structurally through `rod-dev.ps1` and the aggregate report rather than reducing every failure to 0/1. A report/summary-writing failure must never replace the original Configure/Build/CTest result.
+- [ ] Review multi-stage aggregation, artifact naming/path consistency, collision handling, workspace locking, stable snapshot reuse, Native and SharedRunner invocation, and the actual workflow invocation path. Do not assume the workflow uses the same path as a locally extracted script.
+- [ ] Check PowerShell 7 compatibility if that runtime is available; Windows PowerShell 5.1 compatibility remains required.
+- [ ] Investigate the non-blocking `NativeCommandError` console-noise behavior during an intentionally failing CMake Configure, without changing native exit-code/report semantics.
+- [ ] After each justified automation-only change, run focused isolated mock/parser checks and review the complete diff. Do not repeat the already-passed RunnerSmoke-05 or earlier successful smoke cases unless a relevant implementation change invalidates them.
+
+### 18.3 Other recorded automation-workstream items not yet closed
+
+- [ ] Produce the repository-grounded engineering reference from the actual `hardstone` source tree, public headers, implementations, tests, and current documentation. Record the inspected commit and separate implemented behavior from proposals and unresolved questions.
+- [ ] Prepare root `AGENTS.md` with concise repository instructions, links to the engineering reference, scope boundaries, validation requirements, security rules, and approval gates. Avoid duplicate sources of truth.
+- [ ] Finalize the AI Developer/Reviewer operating model: roles, permission matrix, isolated implementation, independent read-only review where practical, escalation rules, and explicit owner approval for architecture/contracts/dependencies/security or Git integration. The roadmap and OpenCode reference documents are identified in the temporary checklist.
+- [ ] Evaluate local/free model options including Ollama and the documented `Qwen3:4B` candidate. Check current quota, context, privacy, data retention/training, processing location, latency, cost, and suitability before recommending cloud models; no paid fallback or automatic billing.
+- [ ] Review Dependabot configuration, open update PRs, release notes, alerts, and Windows/MSVC/CMake/Qt/OpenCV/vcpkg compatibility manually. Do not auto-merge; any `master` change requires separate approval.
+- [ ] Classify GUI-, Direct-, Recorded-, Webcam-, and hardware-dependent tests separately from headless/cloud-suitable tests. Document which require the user's Windows desktop or physical devices.
+
+### 18.4 GitHub Actions work blocked by quota/billing
+
+- [ ] Before any cloud execution, recheck live Actions usage, included compute allowance, billing status, and spending controls. The last recorded billing evidence (2026-11-16) showed the included budget exhausted/usage blocked, with $0.00 budget available and no authorization for paid usage. This is a dated observation, not a claim about the live state today.
+- [ ] Keep additional spending at zero. Do not add paid usage, increase a spending limit, or trigger/rerun a cloud workflow without checking availability and obtaining the owner's explicit approval.
+- [ ] Once Actions is available within the existing free allowance and execution is explicitly approved, investigate the failed PR-triggered run #535 (run ID `44133290850`) using its annotations/logs if accessible. Its job failed in about three seconds and the available log retrieval returned no content; the root cause remains unknown.
+- [ ] Only after the failure is understood and a run is authorized, validate the actual Windows workflow: Configure; Debug and Release Build; Debug and Release CTest; Schema v2 summary and logs; artifact upload/download; and successful Release package generation/verification.
+- [ ] Verify trigger behavior on a naturally occurring eligible event; do not create an artificial PR solely to test a trigger or consume quota.
+- [ ] Compare local and cloud reports for the same commit and keep their evidence clearly separated. Do not present parser or mock results as cloud/real-build validation.
+
+### 18.5 Safety, environment, and change-control rules retained
+
+- The application source remains frozen until the automation-first stage is explicitly closed. Only automation tooling and its documentation may be changed under the current authorization.
+- Use isolated temporary clones/workspaces for experiments. The recorded LDM/SharedRunner safety clone is `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-SafePathTest\repository`; the main repository and its existing build/package directories must not be used as disposable fixtures.
+- Preserve the six timestamped `.bak` files, snapshots, build directories, package directories, and other recorded test environments. Never clean them up as part of routine validation.
+- Keep direct CMake/MSBuild/CTest usable; automation remains optional and must never become a prerequisite for application development.
+- No commit, push, merge, PR, branch change/promotion, destructive Git operation, paid Actions usage, or application-source modification is authorized by this handoff alone. Obtain separate explicit approval when required.
+
+**Handoff status:** the automation implementation has been promoted to `hardstone`; local parser/mock evidence is recorded; real Windows CI and cloud artifact/package validation remain unconfirmed; the local items in Sections 18.2–18.3 remain available; the cloud items in Section 18.4 remain blocked pending quota availability and explicit approval.
+
+End of consolidated automation handoff.
