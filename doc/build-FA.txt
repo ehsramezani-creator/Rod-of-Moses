@@ -24,12 +24,12 @@
 ## ۶. دستورهای پیکربندی، ساخت، آزمون و اجرا
 
 تمام دستورها با فرض بازبودن PowerShell در مسیر زیر نوشته شده‌اند:
-`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active`
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`
 
 ### ۶.۱ ابتدا وضعیت Git را بررسی کنید
 
 ```powershell
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
 git status -sb
 git log -1 --format="%H%n%s%n%cI"
 git branch -vv
@@ -90,7 +90,7 @@ ctest --test-dir .\InputSource\build-validation -C Release --output-on-failure
 ```powershell
 Set-Location ".\InputSource\build-package\Debug"
 .\InputSourceApp.exe
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
 ```
 
 برای بسته مستقل Release:
@@ -98,7 +98,7 @@ Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
 ```powershell
 Set-Location ".\InputSource\build-package\Release"
 .\InputSourceApp.exe
-Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active"
+Set-Location "C:\Users\ehsra\Documents\GitHub\Rod-of-Moses"
 ```
 
 ### ۶.۶ چک‌لیست آزمون دستی منابع

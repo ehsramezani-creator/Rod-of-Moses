@@ -13,8 +13,9 @@ Repository
 GitHub: ehsramezani-creator/Rod-of-Moses
 Primary branch for this plan: master
 Local development environment: Windows 11
-Local repository path:
-C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active
+Authoritative local repository path (the only approved active working copy):
+C:\Users\ehsra\Documents\GitHub\Rod-of-Moses
+Use this exact path in all future local commands and documentation. Treat any other Rod-of-Moses checkout path as historical or separate unless the user explicitly authorizes it.
 
 MAIN OBJECTIVE
 --------------

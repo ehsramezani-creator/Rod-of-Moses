@@ -6,6 +6,13 @@ This file is the concise entry point for resuming work and the index to the proj
 
 ## Repository and documentation layout
 
+## Authoritative Local Repository Path
+
+- The only approved active local working copy of this project is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`.
+- All new PowerShell commands, scripts, build instructions, and project documentation that refer to the local repository root must use this exact path.
+- Do not use `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` as an active working directory. It is a historical checkout path only; do not assume it exists or use it for project operations.
+- Paths for separate tools/dependencies (such as vcpkg), build directories, package directories, and isolated test workspaces are distinct paths and must not be replaced by the repository root.
+
 - Repository: https://github.com/ehsramezani-creator/Rod-of-Moses
 - This documentation update is on branch `hardstone`.
 - `rmf.txt` remains at the repository root as the concise handoff and documentation index.
@@ -292,8 +299,8 @@ The following paths belong to earlier working copies or earlier dependency/build
 
 | Archived item | Historical path / value | Purpose / note |
 |---|---|---|
-| Previous project working copy | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` | Earlier active clone; preserve as a historical reference if it still exists. |
-| Previous validation build tree | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active\InputSource\build-validation` | Build directory associated with the older working copy. |
+| Previous project working copy | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` | Obsolete historical checkout path only; not an approved active working directory. The sole approved current repository root is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. |
+| Previous validation build tree | `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active\InputSource\build-validation` | Historical build directory associated with the obsolete checkout; do not use as the current project build path. |
 | Previous vcpkg toolchain | `C:\Users\ehsra\Documents\GitHub\vcpkg\scripts\buildsystems\vcpkg.cmake` | Toolchain from the original vcpkg checkout; it did not match the new manifest baseline used in the 2026-11-10 fresh-clone validation. |
 | Previous build checkpoint | Branch `feature/source-descriptor-adaptor`, commit `25f4edc3b7a28da29b63cadfad510e2fa96f5c8b` | Historical checkpoint only; do not treat as the current branch or HEAD. |
 | Previous project branch | `feature/source-descriptor-adaptor` | Historical development branch from the earlier working copy. |

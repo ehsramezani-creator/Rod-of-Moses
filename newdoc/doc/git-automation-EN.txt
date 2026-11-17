@@ -16,6 +16,7 @@ Items described in the source documents as proposals or plans are not presented 
 
 ## 2. Agreed Architecture and Principles
 
+- **Authoritative local repository path:** `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses` is the only approved active local working copy. All PowerShell examples, scripts, and automation instructions that refer to the repository root must use this exact path. The former path `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` is historical only and must never be used as an active project directory. Keep independent tool/dependency roots, build/package directories, and isolated test workspaces separate.
 - GitHub is the source of truth for code history, branches, change reviews, and CI execution.
 - The develop branch is used for active development and testing.
 - The hardstone branch is the stable, validated branch.

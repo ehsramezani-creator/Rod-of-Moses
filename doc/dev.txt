@@ -1,6 +1,13 @@
 ROD OF MOSES — DEVELOPMENT WORKFLOW
 ===================================
 
+0. AUTHORITATIVE LOCAL REPOSITORY PATH
+
+- The only approved active local working copy is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`.
+- All PowerShell commands, scripts, build instructions, and future documentation that refer to the project root must use this exact path.
+- Never use `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` as an active working directory; it is historical only.
+- Keep independent dependency/tool roots (for example, vcpkg), build/package directories, and isolated test workspaces distinct from the repository root.
+
 1. BRANCH RESPONSIBILITIES
 
 develop
