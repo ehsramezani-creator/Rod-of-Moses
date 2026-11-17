@@ -559,3 +559,45 @@ This section is the latest verified status for the local automation scripts. It 
 The application-code freeze and the permanent automation-independence rule remain in force as recorded in Sections 11 and 13: automation scripts are optional wrappers, and direct CMake/MSBuild/CTest operations must remain usable. Preserve existing folders, snapshots, build/package directories, and the six untracked backup files. Do not perform further commits, pushes, merges, pull requests, branch promotions, or branch changes without explicit user approval.
 
 End of final local automation validation and publication
+
+## 17. Automation Report v2, Runner Tests, and Workflow Promotion (2026-11-17)
+
+This section records the automation work completed on `develop`, its promotion to `hardstone`, and the observed cloud-workflow result. Earlier sections remain historical records and are not rewritten.
+
+### 17.1 Automation implementation promoted
+
+- [x] Added `tools/automation-report.ps1` as the shared report helper. The promoted file uses the report contract implemented for the automation runner and includes structured run, stage, test, and artifact information.
+- [x] Updated `tools/rod-build.ps1` as the single-operation executor and `tools/rod-dev.ps1` as the orchestration/validation entry point.
+- [x] Added `tools/tests/automation-report.tests.ps1` and `tools/tests/automation-runner.e2e.tests.ps1` for report-contract and isolated runner/fixture coverage.
+- [x] Added/verified PathGuard coverage for unsafe paths, sentinel preservation, and the supported Reports-under-Build layout.
+- [x] Updated `.github/workflows/windows-ci.yml` to call `tools/rod-dev.ps1 validate`, collect and validate the Schema v2 summary, upload reports/logs even after failure, and upload the standalone Release package only after a successful validation run.
+- [x] Preserved the existing workflow trigger scope, vcpkg setup, permissions, concurrency, and timeout settings in the reviewed workflow change.
+- [x] The recorded Windows PowerShell 5.1 fixture result was 18/18 E2E scenarios passing; parser checks for the promoted `rod-dev.ps1` and `automation-report.ps1` reported zero syntax errors. These are parser/mock/fixture results, not a fresh real application Build/CTest run.
+
+### 17.2 Promotion to hardstone
+
+- [x] Prepared the isolated branch `promotion/automation-to-hardstone-2026-11-17` from `hardstone`, avoiding a merge of the unrelated divergent `develop` history.
+- [x] The promotion contained seven files: the Windows workflow, `doc/temp.txt`, three automation scripts, and two automation test files.
+- [x] Preserved the complete pre-existing `doc/temp.txt` content from `hardstone` and appended the promotion record; the historical content was not replaced.
+- [x] Created and merged Pull Request #8, `Promote validated automation tooling to hardstone`.
+- Pull request: https://github.com/ehsramezani-creator/Rod-of-Moses/pull/8
+- Merge commit: `4172850d42ad19cc9301f600e87da53e02caefa3`.
+- [x] The merge completed successfully. The application source files were not part of the promotion.
+
+### 17.3 GitHub-hosted Windows CI result and limitation
+
+- [x] Pull-request-triggered Windows CI run #535 was observed for the promotion head commit `53b90e5651eecc00a2dfa7e0000fa52113ce3681`.
+- [ ] The run concluded `failure`. GitHub reported the single `build-and-test` job as failed; the run completed within approximately three seconds.
+- [ ] The job log could not be retrieved through the available GitHub connection, so the failure cause is unknown. Do not attribute it to quota exhaustion, YAML, PowerShell, CMake, Build, or CTest without further evidence.
+- [ ] No retry or rerun was started. Do not rerun cloud CI until the Actions usage/budget is checked and the owner explicitly approves execution within the zero-additional-cost constraint.
+- [ ] Real Windows Configure, Debug/Release Build, Debug/Release CTest, Schema v2 artifact validation, and Release package verification remain unconfirmed by this CI run.
+
+### 17.4 Current status and next actions
+
+- The automation implementation and workflow integration are now present on `hardstone`; the promotion itself is complete.
+- Keep local fixture/parser evidence distinct from GitHub-hosted CI evidence. The failed run is not a successful end-to-end Windows validation.
+- Next, inspect the failed run's annotation/log evidence when accessible, determine the exact failure cause, and correct only the automation/workflow layer as needed. Preserve the application-code freeze and the automation-independence rule from Sections 11 and 13.
+- Before any cloud rerun, check the repository's current Actions usage and billing state. Do not enable paid usage, raise spending limits, or trigger another run without explicit owner approval.
+- Continue recording subsequent completed and remaining automation tasks in `doc/temp.txt`; update this document only with verified milestones, preserving all historical sections.
+
+End of automation promotion record.
