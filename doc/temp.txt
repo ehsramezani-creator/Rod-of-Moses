@@ -1,13 +1,20 @@
-# قوانین ثابت و غیرقابل‌تغییر این فایل
+# Permanent Rules for This File
 
-قانون اول: اجازه تغییر یا ویرایش فایل‌های اصلی پروژه Rod-of-Moses را نداریم و فقط فایل‌های مربوط به اتوماسیون را می‌توانی ویرایش کنی.
+**Rule 1 — Scope of Changes**
+Do not modify the main Rod-of-Moses application source code or application modules. Only automation-related files may be created or modified.
 
-قانون دوم: بعد از هر بار که جوابی را چاپ کردی، فایل temp.txt را بخوان و در صورت نیاز به‌روزرسانی کن.
+**Rule 2 — Read This File After Every Response**
+After each response, read `doc/temp.txt` from Git and update it when necessary.
 
-قانون سوم: اگر فایلی که می‌خواهی محتوای آن را بخوانی با گیت یکسان است، مستقیم از گیت بخوان و ویرایش کن.
+**Rule 3 — Git-First File Reading**
+Before reading a project file, compare the local file hash with the corresponding Git blob. If they match, read and use the version directly from Git. If they differ, inspect the local version only when needed to understand the changes.
 
-قانون چهارم: برای کار با فایل‌ها، ایجاد و ویرایش را مستقیماً در گیت انجام بده و درخواست Work نده.
+**Rule 4 — Work Directly in Git**
+Create and edit project files directly in Git. Do not request or use Work for these tasks.
 
-**وضعیت این بخش:** این چهار قانون ثابت هستند؛ در ادامه نشست‌ها نباید حذف، بازنویسی یا تضعیف شوند.
+**Rule 5 — Autonomous Git Work and Mandatory Commits**
+As long as testing or running the application on the user's computer is not required, ChatGPT is authorized to perform all necessary work in Git without asking for prior approval. Ask the user only when a step requires the application or tests to be run on the user's computer. Every change must be committed to Git; do not leave completed changes uncommitted.
+
+**Status:** These five rules are permanent and must not be deleted, rewritten, weakened, or contradicted in subsequent sessions.
 
 ---
