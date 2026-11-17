@@ -6,18 +6,18 @@ This file is the concise entry point for resuming work and the index to the proj
 
 ## Repository and documentation layout
 
+- Repository: https://github.com/ehsramezani-creator/Rod-of-Moses
+- This documentation update is on branch `hardstone`.
+- `rmf.txt` remains at the repository root as the concise handoff and documentation index.
+- All other project text documentation, workflow records, and task-list files are stored under `doc/`.
+- The `doc/` directory on `hardstone` contains 20 text documents: 10 English documents and 10 Persian counterparts. It also contains the separate `WoW_CV_Project_Registry.csv` registry (not counted as a text document). The documentation inventory below is limited to files that actually exist on this branch; the `develop` branch has additional documents that have not been copied to `hardstone`.
+
 ## Authoritative Local Repository Path
 
 - The only approved active local working copy of this project is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`.
 - All new PowerShell commands, scripts, build instructions, and project documentation that refer to the local repository root must use this exact path.
 - Do not use `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` as an active working directory. It is a historical checkout path only; do not assume it exists or use it for project operations.
 - Paths for separate tools/dependencies (such as vcpkg), build directories, package directories, and isolated test workspaces are distinct paths and must not be replaced by the repository root.
-
-- Repository: https://github.com/ehsramezani-creator/Rod-of-Moses
-- This documentation update is on branch `hardstone`.
-- `rmf.txt` remains at the repository root as the concise handoff and documentation index.
-- All other project text documentation, workflow records, and task-list files are stored under `doc/`.
-- The `doc/` directory on `hardstone` contains 20 text documents: 10 English documents and 10 Persian counterparts. It also contains the separate `WoW_CV_Project_Registry.csv` registry (not counted as a text document). The documentation inventory below is limited to files that actually exist on this branch; the `develop` branch has additional documents that have not been copied to `hardstone`.
 
 ## Branch-specific documentation index consistency
 
