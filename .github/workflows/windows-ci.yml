@@ -65,29 +65,82 @@ jobs:
           Write-Host "vcpkg baseline checkout: $actual"
           & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
 
-      - name: Configure with vcpkg manifest
+      - name: Run automation validation
+        id: validate
         shell: pwsh
         run: |
-          cmake -S InputSource -B build/ci `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows `
-            -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+          $ErrorActionPreference = 'Continue'
+          $key = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $root = Join-Path $env:RUNNER_TEMP "RodOfMoses"
+          $build = Join-Path $root "build\$key"
+          $reports = Join-Path $root "reports\$key"
 
-      - name: Build Debug
-        run: cmake --build build/ci --config Debug --parallel
+          New-Item -ItemType Directory -Force -Path $build,$reports | Out-Null
 
-      - name: Test Debug
-        run: ctest --test-dir build/ci -C Debug --output-on-failure
+          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\rod-dev.ps1" validate `
+            -RepoRoot "$env:GITHUB_WORKSPACE" `
+            -BuildDirectory $build `
+            -ReportDirectory $reports
 
-      - name: Build Release
-        run: cmake --build build/ci --config Release --parallel
+          $code = $LASTEXITCODE
+          "runner_exit_code=$code" >> $env:GITHUB_OUTPUT
+          exit $code
 
-      - name: Test Release
-        run: ctest --test-dir build/ci -C Release --output-on-failure
+      - name: Collect and validate runner report
+        id: collect
+        if: always()
+        env:
+          RUNNER_EXIT_CODE: ${{ steps.validate.outputs.runner_exit_code }}
+        shell: pwsh
+        run: |
+          $key = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $dir = Join-Path $env:RUNNER_TEMP "RodOfMoses\reports\$key"
+          $files = @(Get-ChildItem -LiteralPath $dir -Filter '*-summary.json' -File)
+
+          if ($files.Count -ne 1) {
+            throw "Expected exactly one runner summary; found $($files.Count)."
+          }
+
+          $report = Get-Content -LiteralPath $files[0].FullName -Raw | ConvertFrom-Json
+          if ($report.SchemaVersion -ne 2 -or $null -eq $report.Run) {
+            throw "Invalid or unsupported runner report schema."
+          }
+
+          if ($report.Run.Status -eq 'SUCCESS' -and
+              [int]$report.Run.ExitCode -eq 0 -and
+              $env:RUNNER_EXIT_CODE -eq '0') {
+            $snapshot = [string]$report.SourceSnapshotDirectory
+            if ([string]::IsNullOrWhiteSpace($snapshot) -or
+                -not (Test-Path -LiteralPath $snapshot -PathType Container)) {
+              throw "Successful report has no valid SourceSnapshotDirectory."
+            }
+
+            $package = Join-Path $snapshot "InputSource\build-package\Release"
+            foreach ($file in @(
+              "InputSourceApp.exe",
+              "qt.conf",
+              "platforms\qwindows.dll"
+            )) {
+              if (-not (Test-Path -LiteralPath (Join-Path $package $file) -PathType Leaf)) {
+                throw "Release package is incomplete: $file"
+              }
+            }
+
+            "package_dir=$package" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Upload automation reports and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Rod-of-Moses-Automation-Reports
+          path: ${{ runner.temp }}/RodOfMoses/reports/${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
 
       - name: Upload standalone Release package
+        if: ${{ success() && steps.collect.outputs.package_dir != '' }}
         uses: actions/upload-artifact@v7
         with:
           name: Rod-of-Moses-InputSource-Windows-Release
-          path: InputSource/build-package/Release/
+          path: ${{ steps.collect.outputs.package_dir }}
           if-no-files-found: error
