@@ -265,6 +265,42 @@ void testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber()
            "Adaptor frame counter advances independently of the source sequence");
 }
 
+void testDirectWindowIdentityStartsFreshStream()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 80s;
+
+    framecore::SourceDescriptor firstWindow;
+    firstWindow.sourceId = "windows-hwnd:100:4096";
+    firstWindow.displayName = "Direct";
+    firstWindow.sourceKind = framecore::SourceKind::ScreenCapture;
+    firstWindow.connectionKind = framecore::ConnectionKind::LocalDevice;
+    firstWindow.backendId = "Windows.Graphics.Capture";
+    firstWindow.available = true;
+    firstWindow.identityStable = false;
+
+    expect(processor.submitFrame(
+        makeFrame(1, start), firstWindow, QStringLiteral("Direct")).succeeded(),
+        "first Direct window frame is accepted");
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start) && output.sequence == 1,
+        "first Direct window starts its sequence at one");
+
+    framecore::SourceDescriptor secondWindow = firstWindow;
+    secondWindow.sourceId = "windows-hwnd:200:8192";
+    expect(processor.submitFrame(
+        makeFrame(1, start + 1s), secondWindow, QStringLiteral("Direct")).succeeded(),
+        "a different Direct window is recognized as a new source despite the shared label");
+    expect(processor.tryGetNext(output, start + 1s),
+        "the first frame from the replacement Direct window is deliverable");
+    expect(output.sequence == 1,
+        "the replacement Direct window may restart its source sequence at one");
+    expect(output.sourceDescriptor.sourceId == secondWindow.sourceId,
+        "normalized output carries the replacement window identity");
+    expect(processor.temporalStats().droppedOutOfOrder == 0,
+        "the replacement window's first frame is not rejected as out of order");
+}
+
 void testInvalidFrameDoesNotCorruptPendingOutput()
 {
     adaptor::AdaptorProcessor processor;
@@ -294,6 +330,7 @@ int main()
     testDisconnectClearsInputAndPendingOutput();
     testTemporaryForwardingPausePreservesAdaptorInput();
     testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber();
+    testDirectWindowIdentityStartsFreshStream();
     testInvalidFrameDoesNotCorruptPendingOutput();
 
     std::cout << "All AdaptorProcessor tests passed.\n";
