@@ -337,7 +337,7 @@ The first approved code batch should be deliberately narrow:
 
 Do not begin R-19 runtime integration before source identity, generation, cancellation, and result-threading contracts are stable. Do not begin R-22 thread migration before source ownership and shutdown behavior are explicit.
 
-**Current execution state:** Planning only. No application source, tests, build files, or runtime behavior were modified by this document update.
+**Current execution state:** Implementation is in progress on the isolated feature branch. R-20 has a source-level test-harness patch; R-18/R-29 now have an initial implementation and focused regression test. No local Windows build or runtime validation has been performed in this Git-only session.
 
 
 ## 14. Source-inspection ledger — hardstone
@@ -381,3 +381,45 @@ Updated `InputSource/FrameCore/tests/FrameCoreTests.cpp` on the feature branch:
 **Validation status:** Source-level verification only. Debug/Release compilation, CTest execution, and an intentional-failure probe have not been run in a Windows build environment during this Git-only session. Therefore R-20 is marked **implemented, runtime validation pending**, not fully complete. The wider test tree still needs a targeted audit for any other configuration-dependent assertions before closing R-20 globally.
 
 No application runtime source was changed in this step. The `hardstone` branch remains the immutable reference.
+
+
+## 16. Implementation progress — R-18 and R-29
+
+**Working branch:** `feature/remediation-hardstone-2026-11`  
+**Reference branch:** `hardstone` — not modified
+
+### R-18 — Source-session lifecycle correction
+
+Changes made on the feature branch:
+
+- Added an idempotent `endSourceSession()` operation to `MainWindow`.
+- Closing a live Webcam, Direct, or loaded Recorded source now ends the active algorithm source session before releasing the capture object.
+- Ending a session advances the dispatcher's generation and clears queued frames through the existing `AlgorithmDispatcher::endSourceSession()` transition.
+- The local `sourceSessionActive_` flag is reset after the transition, so activating Adaptor for a replacement source begins a fresh generation.
+- Temporary Adaptor forwarding deactivation and Recorded playback pause intentionally do not end the session: they preserve the existing source stream and retained Adaptor state. Reset continues to perform an explicit end/begin transition.
+
+**Implementation commit:** `2ea34b8666ce9ccbfa997342ad1a6d3317aefcbb`
+
+### R-29 — Direct window identity
+
+Changes made on the feature branch:
+
+- `DirectFrameSource::descriptor()` now emits a transient identity containing the owning process ID and HWND value: `windows-hwnd:<pid>:<hwnd>`.
+- The identity is deliberately marked `identityStable = false`: HWND values can be reused after a window closes. The source-session generation distinguishes a later capture session from earlier work.
+- The existing Adaptor source-change comparison consumes `sourceId`, so two Direct windows with the same UI label now trigger a fresh Adaptor temporal stream.
+
+**Implementation commit:** `b1845afd8ab47db007b563b8683d0689d3cb43de`
+
+### Focused regression test
+
+Added `testDirectWindowIdentityStartsFreshStream()` to `Adaptor/tests/AdaptorProcessorTests.cpp`. It submits two frames with the same source label and reset sequence number but distinct transient Direct window IDs, and verifies that the replacement source's first frame is accepted and delivered as sequence 1.
+
+**Test commit:** `0398103757c652ab4d3a48dddc37274fe38b1864`
+
+### Validation status
+
+- Source-level read-back and commit inspection: pending final review.
+- Debug/Release compilation and CTest: **not run**; requires the user's Windows development environment.
+- Runtime source switching, Direct A/B window capture, pause/resume, stop/restart, and delayed-result scenarios: **not run**.
+- These findings remain **implemented, validation pending**. The code must not be promoted to `hardstone` until the local matrix passes.
+
