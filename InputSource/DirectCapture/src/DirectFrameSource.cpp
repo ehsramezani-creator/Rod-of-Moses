@@ -89,6 +89,8 @@ bool DirectFrameSource::open()
             DirectXPixelFormat::B8G8R8A8UIntNormalized,
             2,
             size);
+        framePoolWidth_ = size.Width;
+        framePoolHeight_ = size.Height;
 
         session_ = framePool_.CreateCaptureSession(item_);
         session_.StartCapture();
@@ -172,6 +174,28 @@ bool DirectFrameSource::read(RawFrame& frame)
         if (!capturedFrame)
             return false;
 
+        const auto contentSize = capturedFrame.ContentSize();
+        if (contentSize.Width <= 0 || contentSize.Height <= 0)
+            return false;
+
+        if (contentSize.Width != framePoolWidth_ ||
+            contentSize.Height != framePoolHeight_)
+        {
+            framePool_.Recreate(
+                winrtDevice_,
+                DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                2,
+                contentSize);
+            framePoolWidth_ = contentSize.Width;
+            framePoolHeight_ = contentSize.Height;
+            stagingTexture_ = nullptr;
+            stagingWidth_ = 0;
+            stagingHeight_ = 0;
+            // Discard the frame that triggered recreation. The next frame
+            // will be acquired from the pool configured for the new geometry.
+            return false;
+        }
+
         auto access = capturedFrame.Surface().as<
             ::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
 
@@ -241,6 +265,8 @@ void DirectFrameSource::close() noexcept
     stagingTexture_ = nullptr;
     stagingWidth_ = 0;
     stagingHeight_ = 0;
+    framePoolWidth_ = 0;
+    framePoolHeight_ = 0;
     winrtDevice_ = nullptr;
     d3dContext_ = nullptr;
     d3dDevice_ = nullptr;
