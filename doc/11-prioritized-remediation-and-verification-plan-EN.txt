@@ -423,3 +423,37 @@ Added `testDirectWindowIdentityStartsFreshStream()` to `Adaptor/tests/AdaptorPro
 - Runtime source switching, Direct A/B window capture, pause/resume, stop/restart, and delayed-result scenarios: **not run**.
 - These findings remain **implemented, validation pending**. The code must not be promoted to `hardstone` until the local matrix passes.
 
+
+
+## 17. Implementation progress — R-23 and R-30
+
+### R-23 — DirectCapture Map/Unmap exception safety
+
+Changes made on the feature branch:
+
+- Added a non-copyable scoped unmap guard immediately after a successful D3D11 `Map`.
+- The guard calls `ID3D11DeviceContext::Unmap` on every scope exit, including when OpenCV allocation or `cv::Mat::clone()` throws.
+- Removed the manually sequenced `Unmap` call, eliminating the exception window between successful mapping and explicit unmapping.
+
+**Implementation commit:** `92035b8929147d8e95b338d677f09b2dea129b59`
+
+### R-30 — DirectCapture frame-pool resize handling
+
+Changes made on the feature branch:
+
+- Recorded the frame-pool width and height when the pool is initially created.
+- Each acquired frame's `ContentSize()` is checked before accessing its texture.
+- A zero/invalid content size is ignored without attempting to recreate the pool.
+- When valid dimensions change, the pool is recreated with the current WinRT device, pixel format, buffer count, and new content size.
+- The old staging texture and cached dimensions are released/reset. The resize-triggering frame is discarded so the next read comes from the correctly configured pool.
+- Frame-pool dimensions are reset during close and reinitialized on the next open.
+
+**Implementation commits:** `944e2e20858bdbf041f06e224365a76e1179798d` (state fields) and `87d387f1f546d0e2cdd0849560705279ad58bdae` (pool recreation path).
+
+### Validation status
+
+- Source-level read-back: completed for the modified DirectCapture source and header.
+- Windows compilation: **not run**.
+- Injected clone/allocation exception proving exactly one Unmap: **not run**.
+- Live Direct window resize, minimize/restore, and rapid-resize capture: **not run**.
+- The implementation is not considered validated until the Windows build and the R-25 DirectCapture test matrix are completed. In particular, frame-pool recreation and frame lifetime behavior must be checked on the actual Windows Graphics Capture runtime.
