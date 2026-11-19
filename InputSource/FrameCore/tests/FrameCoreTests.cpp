@@ -3,7 +3,6 @@
 
 #include <opencv2/core.hpp>
 
-#include <cassert>
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -14,6 +13,19 @@ using namespace framecore;
 namespace
 {
 
+int failures = 0;
+
+void check(bool condition, const char* expression, int line)
+{
+    if (condition)
+        return;
+
+    std::cerr << "[FAIL] Line " << line << ": " << expression << '\n';
+    ++failures;
+}
+
+#define CHECK(expression) check(static_cast<bool>(expression), #expression, __LINE__)
+
 void testBgrFramePreservesNativeSize()
 {
     FrameManager manager;
@@ -23,16 +35,16 @@ void testBgrFramePreservesNativeSize()
 
     const auto output = manager.process(input, "test", 7);
 
-    assert(output.isValid());
-    assert(output.image.cols == 200);
-    assert(output.image.rows == 100);
-    assert(output.image.type() == CV_8UC3);
-    assert(output.sequence == 7);
-    assert(output.displayFrameNumber == 7);
-    assert(output.sourceName == "test");
+    CHECK(output.isValid());
+    CHECK(output.image.cols == 200);
+    CHECK(output.image.rows == 100);
+    CHECK(output.image.type() == CV_8UC3);
+    CHECK(output.sequence == 7);
+    CHECK(output.displayFrameNumber == 7);
+    CHECK(output.sourceName == "test");
 
     StandardFrame copied = output;
-    assert(copied.displayFrameNumber == 7);
+    CHECK(copied.displayFrameNumber == 7);
 }
 
 void testFrameManagerOwnsIndependentImageData()
@@ -47,9 +59,9 @@ void testFrameManagerOwnsIndependentImageData()
     input.image.setTo(cv::Scalar(90, 80, 70));
 
     const cv::Vec3b pixel = output.image.at<cv::Vec3b>(0, 0);
-    assert(pixel[0] == 10);
-    assert(pixel[1] == 20);
-    assert(pixel[2] == 30);
+    CHECK(pixel[0] == 10);
+    CHECK(pixel[1] == 20);
+    CHECK(pixel[2] == 30);
 }
 
 void testGrayFrameConvertsToBgr()
@@ -61,11 +73,11 @@ void testGrayFrameConvertsToBgr()
 
     const auto output = manager.process(input, "gray-test", 1);
 
-    assert(output.image.type() == CV_8UC3);
-    assert(output.image.cols == 80);
-    assert(output.image.rows == 60);
+    CHECK(output.image.type() == CV_8UC3);
+    CHECK(output.image.cols == 80);
+    CHECK(output.image.rows == 60);
     const cv::Vec3b pixel = output.image.at<cv::Vec3b>(30, 40);
-    assert(pixel[0] == 127 && pixel[1] == 127 && pixel[2] == 127);
+    CHECK(pixel[0] == 127 && pixel[1] == 127 && pixel[2] == 127);
 }
 
 void testPipelineDropsOldestFrameWhenFull()
@@ -80,19 +92,19 @@ void testPipelineDropsOldestFrameWhenFull()
         frame.sequence = sequence;
         frame.capturedAt = std::chrono::steady_clock::now();
         frame.standardizedAt = frame.capturedAt;
-        assert(pipeline.push(std::move(frame)));
+        CHECK(pipeline.push(std::move(frame)));
     }
 
     const auto stats = pipeline.stats();
-    assert(stats.queued == 2);
-    assert(stats.droppedOldest == 1);
+    CHECK(stats.queued == 2);
+    CHECK(stats.droppedOldest == 1);
 
     StandardFrame first;
     StandardFrame second;
-    assert(pipeline.tryPop(first));
-    assert(pipeline.tryPop(second));
-    assert(first.sequence == 2);
-    assert(second.sequence == 3);
+    CHECK(pipeline.tryPop(first));
+    CHECK(pipeline.tryPop(second));
+    CHECK(first.sequence == 2);
+    CHECK(second.sequence == 3);
 }
 
 void testPipelinePoppedFrameSurvivesOtherFrameMutation()
@@ -106,10 +118,10 @@ void testPipelinePoppedFrameSurvivesOtherFrameMutation()
     original.capturedAt = std::chrono::steady_clock::now();
     original.standardizedAt = original.capturedAt;
 
-    assert(pipeline.push(original));
+    CHECK(pipeline.push(original));
 
     StandardFrame popped;
-    assert(pipeline.tryPop(popped));
+    CHECK(pipeline.tryPop(popped));
 
     // Deliberately share the popped frame's image storage.
     StandardFrame alias = popped;
@@ -118,9 +130,9 @@ void testPipelinePoppedFrameSurvivesOtherFrameMutation()
     // This assertion documents whether a shallow StandardFrame copy can
     // mutate another frame that references the same OpenCV allocation.
     const cv::Vec3b pixel = popped.image.at<cv::Vec3b>(0, 0);
-    assert(pixel[0] == 10);
-    assert(pixel[1] == 20);
-    assert(pixel[2] == 30);
+    CHECK(pixel[0] == 10);
+    CHECK(pixel[1] == 20);
+    CHECK(pixel[2] == 30);
 }
 
 void testEmptyInputIsRejected()
@@ -138,7 +150,7 @@ void testEmptyInputIsRejected()
         threw = true;
     }
 
-    assert(threw);
+    CHECK(threw);
 }
 
 } // namespace
@@ -152,6 +164,10 @@ int main()
     testPipelinePoppedFrameSurvivesOtherFrameMutation();
     testEmptyInputIsRejected();
 
-    std::cout << "All FrameCore tests passed.\n";
-    return 0;
+    if (failures == 0)
+        std::cout << "All FrameCore tests passed.\n";
+    else
+        std::cerr << "FrameCore test failures: " << failures << '\n';
+
+    return failures == 0 ? 0 : 1;
 }
