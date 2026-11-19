@@ -683,6 +683,14 @@ private:
             algorithmResultLabel_->setText("Template Matching: waiting for current source");
     }
 
+    void endSourceSession()
+    {
+        if (!sourceSessionActive_)
+            return;
+        algorithmDispatcher_.endSourceSession();
+        sourceSessionActive_ = false;
+    }
+
     void updateStreamStatusFromPlayback()
     {
         updateStreamStatus(adaptorForwardingGate_.isActive() && frameTimer_ && frameTimer_->isActive());
@@ -1573,7 +1581,12 @@ private:
 
     void stopCamera()
     {
-        if (webcamSource_) { webcamSource_->close(); webcamSource_.reset(); }
+        if (webcamSource_)
+        {
+            endSourceSession();
+            webcamSource_->close();
+            webcamSource_.reset();
+        }
         // Stopping a capture source must not clear the last accepted Adaptor frame.
         if (frameTimer_ && !recordedSource_ && !directSourceActive()) frameTimer_->stop();
         const bool selected = webcamOption_ && webcamOption_->isChecked();
@@ -1610,7 +1623,12 @@ private:
 
     void stopRecorded()
     {
-        if (recordedSource_) { recordedSource_->close(); recordedSource_.reset(); }
+        if (recordedSource_)
+        {
+            endSourceSession();
+            recordedSource_->close();
+            recordedSource_.reset();
+        }
         latestSourceFrame_.reset();
         latestSourceConnected_ = false;
         updateAdaptorButtonState();
@@ -1653,7 +1671,12 @@ private:
     void stopDirect()
     {
 #ifdef _WIN32
-        if (directSource_) { directSource_->close(); directSource_.reset(); }
+        if (directSource_)
+        {
+            endSourceSession();
+            directSource_->close();
+            directSource_.reset();
+        }
 #endif
         // Stopping a capture source must not clear the last accepted Adaptor frame.
         if (frameTimer_ && !webcamSource_ && !recordedSource_) frameTimer_->stop();
