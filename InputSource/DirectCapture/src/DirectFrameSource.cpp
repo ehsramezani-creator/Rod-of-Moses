@@ -17,6 +17,31 @@
 #include <vector>
 #include <utility>
 
+namespace
+{
+class ScopedTextureUnmap final
+{
+public:
+    ScopedTextureUnmap(ID3D11DeviceContext* context, ID3D11Texture2D* texture) noexcept
+        : context_(context), texture_(texture)
+    {
+    }
+
+    ~ScopedTextureUnmap()
+    {
+        if (context_ && texture_)
+            context_->Unmap(texture_, 0);
+    }
+
+    ScopedTextureUnmap(const ScopedTextureUnmap&) = delete;
+    ScopedTextureUnmap& operator=(const ScopedTextureUnmap&) = delete;
+
+private:
+    ID3D11DeviceContext* context_ = nullptr;
+    ID3D11Texture2D* texture_ = nullptr;
+};
+} // namespace
+
 namespace framecore
 {
 using namespace winrt;
@@ -167,6 +192,7 @@ bool DirectFrameSource::read(RawFrame& frame)
         if (FAILED(mapResult))
             return false;
 
+        ScopedTextureUnmap unmap(d3dContext_.get(), stagingTexture_.get());
         cv::Mat mappedBgra(
             static_cast<int>(stagingHeight_),
             static_cast<int>(stagingWidth_),
@@ -175,7 +201,6 @@ bool DirectFrameSource::read(RawFrame& frame)
             static_cast<size_t>(mapped.RowPitch));
 
         cv::Mat ownedBgra = mappedBgra.clone();
-        d3dContext_->Unmap(stagingTexture_.get(), 0);
 
         if (ownedBgra.empty())
             return false;
