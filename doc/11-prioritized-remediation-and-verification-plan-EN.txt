@@ -1,0 +1,361 @@
+# Prioritized Remediation and Verification Plan
+
+**Status:** Proposed engineering execution plan — not implementation authorization  
+**Created:** 2026-11-19  
+**Application-code baseline:** `hardstone` at `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`  
+**Working branch:** `feature/remediation-hardstone-2026-11`  
+**Scope:** Findings R-18 through R-30 in document 10  
+**Evidence rule:** Static source findings are distinguished from reproduced runtime defects and from user-reported validation.
+
+## 1. Purpose and execution rules
+
+This plan converts the code-review findings into small, dependency-aware engineering tasks with observable acceptance criteria. It is intended to prevent a superficial fix to one symptom from weakening source-session, frame ownership, worker shutdown, or UI-thread guarantees elsewhere.
+
+The review convention is strict:
+
+- Inspect application code and tests from `hardstone`.
+- Maintain canonical plans and review records under `develop/doc/`.
+- Do not treat a linked library, a passing process exit code, or a successful manual smoke test as proof that an integration contract is complete.
+- Do not mark a static finding as runtime-reproduced unless a reproducible test or trace demonstrates it.
+- Preserve the existing user-reported 24/24 Debug and 24/24 Release CTest results as a dated local checkpoint. They are not a substitute for the new targeted tests below.
+- Implement one logical change at a time. After each change, run its focused tests, the affected component tests, then the complete Debug and Release suites.
+- Keep source code unchanged until the implementation task is explicitly approved. This plan and its acceptance criteria do not authorize code changes.
+
+## 2. Executive priority and dependency order
+
+| Phase | Findings | Priority | Reason |
+|---|---|---|---|
+| A — Source boundary correctness | R-18, R-29 | P0 | A source transition must invalidate old work and distinguish two Direct windows. |
+| B — Capture resource correctness | R-23, R-30 | P0 | DirectCapture must not leak a mapped resource or continue with a stale-size frame pool. |
+| C — Test evidence reliability | R-20, R-25 | P0 | Release tests must execute assertions, and the Windows-only capture path needs automated coverage. |
+| D — Bounded execution lifecycle | R-26, R-21 | P1 | Stop, reset, reconfiguration, and shutdown need explicit limits and resource budgets. |
+| E — Temporal contract correctness | R-27, R-24 | P1 | FPS capability and media time must not be confused with requested pacing or decode arrival time. |
+| F — Coordinate provenance | R-28 | P1 | Algorithm detections must be traceable back to the captured source and, ultimately, screen coordinates. |
+| G — Runtime architecture integration | R-19 | P1 | AlgorithmManagement must either become the real runtime path or remain explicitly experimental; parallel half-integrations are unsafe. |
+| H — GUI responsiveness | R-22 | P2 | Capture and preparation work should not monopolize the Qt event thread. |
+
+P0 means correctness/evidence blockers before relying on the affected behavior. P1 means core architectural and semantic work required before scaling the application into a dependable agent platform. P2 means a major responsiveness improvement that should follow stable ownership and lifecycle contracts.
+
+## 3. Phase A — Source-session and source-identity correctness
+
+### A1. R-18 — Make generation transitions follow explicit source-session boundaries
+
+**Observed in hardstone:** `MainWindow::sourceSessionActive_` becomes true in `beginSourceSession()`. The early return prevents another dispatcher generation from being opened while that flag remains true. The inspected stop/deactivation paths do not consistently clear the flag or close the algorithm source session. Reset performs an explicit end/begin pair, but ordinary pause, source stop, and later source replacement do not have an equally explicit lifecycle contract.
+
+**Required design decision:** Distinguish (1) pausing Adaptor forwarding, (2) stopping a capture source, and (3) ending/replacing the logical algorithm source session. These are not interchangeable. Pausing delivery while retaining the same source may preserve the session; replacing the source must invalidate work from the old source before new frames are admitted.
+
+**Implementation tasks:**
+1. Define a single source-session state machine and document legal transitions.
+2. Make source replacement perform an ordered old-session close/generation invalidation before the first frame of the new session can be submitted.
+3. Ensure every failure path leaves the state machine in a known inactive or recoverable state.
+4. Keep Reset semantics explicit and avoid double generation changes.
+5. Add traceable generation/session identifiers to diagnostics.
+
+**Acceptance criteria:**
+- Activate → deactivate → select another source → activate creates a new generation.
+- Stop → restart the same capture source follows the documented policy and cannot admit stale results.
+- Direct A → Direct B invalidates A's queued and in-flight results before B's results are accepted.
+- Reset advances the generation exactly as specified, with no accidental extra transition.
+- A test injects a deliberately delayed old-generation result and proves it is rejected after the boundary.
+- Repeated activate/deactivate/stop/reset sequences do not leave the source-session state inconsistent.
+
+### A2. R-29 — Give every opened Direct capture instance a distinct session identity
+
+**Observed in hardstone:** `DirectFrameSource::descriptor()` does not populate `sourceId` and reports `identityStable=false`. MainWindow forwards the fixed source label `Direct`. The Adaptor source-change comparison therefore cannot distinguish two different Direct windows from the pair `("Direct", "Unavailable")`.
+
+**Implementation tasks:**
+1. Add a unique per-open session identity that is separate from a provider's stable physical identity.
+2. Propagate that identity unchanged through the frame/source contract, Adaptor, and algorithm input.
+3. Preserve `identityStable=false` when the provider cannot promise a stable physical identity; do not falsely claim a window handle or title is a permanent identity.
+4. Define behavior for HWND destruction/reuse, title changes, and reopening the same window.
+5. Ensure identity changes are coordinated with A1's generation transition.
+
+**Acceptance criteria:**
+- Direct A → Direct B is always recognized as a source boundary, even if titles match.
+- Closing and reopening the same window creates a new capture-session identity.
+- A window title change alone does not silently create a false physical-device identity.
+- Tests verify identity propagation and that the first frame of a new source is not rejected as out-of-order because of a prior source's sequence.
+- Diagnostics can identify the source session without exposing unstable identity as a durable hardware ID.
+
+## 4. Phase B — DirectCapture resource correctness
+
+### B1. R-23 — Guarantee D3D11 Unmap on every successful Map
+
+**Observed in hardstone:** `DirectFrameSource::read()` calls `Map()`, clones the mapped image, and then calls `Unmap()`. If clone/allocation throws, control reaches the catch block before Unmap.
+
+**Implementation tasks:**
+1. Introduce a narrow RAII mapping guard immediately after a successful Map.
+2. Make the guard release exactly once and only for a successful Map.
+3. Keep the mapped pointer and row pitch valid only inside the guard's lifetime.
+4. Preserve the existing error-return contract while ensuring cleanup occurs on all exceptions.
+
+**Acceptance criteria:**
+- A successful Map is paired with exactly one Unmap on success and on injected clone/allocation failure.
+- A failed Map is never followed by Unmap.
+- The frame is not published when cloning fails.
+- A focused test or injectable wrapper verifies cleanup counts; code inspection alone is not the only evidence.
+
+### B2. R-30 — Recreate the Direct3D11 frame pool when captured content size changes
+
+**Observed in hardstone:** `open()` creates the frame pool using the initial `item_.Size()`. `read()` can resize the CPU staging texture from the returned D3D texture dimensions, but does not handle a changed `capturedFrame.ContentSize()` by recreating the frame pool.
+
+**Implementation tasks:**
+1. Track the current frame-pool content size.
+2. Detect valid ContentSize changes and recreate the pool using the documented Windows Graphics Capture lifecycle.
+3. Define handling for zero-sized/minimized windows, restore, rapid resize, and frames already acquired from the old pool.
+4. Reset or resize staging resources consistently with the new pool dimensions.
+5. Ensure recreation and frame acquisition occur on the required apartment/thread.
+
+**Acceptance criteria:**
+- Normal resize in both directions produces complete frames at the new dimensions.
+- Minimize/restore does not leave capture permanently stale or invalid.
+- Rapid resize does not publish a frame with mismatched metadata and pixel dimensions.
+- Resource recreation failures leave the source in a safe, observable state.
+- Windows integration coverage runs when Graphics Capture is supported and reports an explicit skip when the environment cannot provide it; a skip is not counted as a pass of the capture behavior.
+
+## 5. Phase C — Make test results trustworthy
+
+### C1. R-20 — Replace configuration-dependent assertions in tests
+
+**Observed in hardstone:** `FrameCoreTests.cpp` uses standard `assert()`. In ordinary MSVC Release builds, `NDEBUG` disables these checks unless the target explicitly preserves them.
+
+**Implementation tasks:**
+1. Replace standard assertions with the repository's always-active test-check mechanism, or introduce a small test helper that records failures and returns a failing process exit code.
+2. Ensure diagnostic output identifies the failed expression and test case.
+3. Audit other test targets for the same Release-only blind spot.
+4. Do not solve this solely by assuming a particular IDE configuration.
+
+**Acceptance criteria:**
+- A deliberately failing check fails in both Debug and Release.
+- All FrameCore test conditions are evaluated in both configurations.
+- The full Debug and Release CTest suites pass after the harness change.
+- Test output makes the failing case actionable.
+
+### C2. R-25 — Add automated coverage for the Windows DirectCapture path
+
+**Observed in hardstone:** The inspected CMake tree has no dedicated DirectCapture CTest target. User-reported manual GUI testing is useful evidence but does not automate the Windows Graphics Capture/D3D11 lifecycle.
+
+**Implementation tasks:**
+1. Separate deterministic DirectCapture logic from OS-dependent acquisition where feasible.
+2. Add unit coverage for resource guards, dimension transitions, identity, and failure paths.
+3. Add a Windows-only integration smoke test using a controlled test window where the host supports Graphics Capture.
+4. Make unsupported/blocked capture environments explicit skips with a reason; do not silently report success.
+5. Keep non-Windows builds unaffected.
+
+**Acceptance criteria:**
+- The deterministic DirectCapture tests run automatically on Windows in Debug and Release.
+- The integration test proves open/read/resize/close when the platform permits it.
+- Unsupported environments report a skip, not a false pass.
+- Test inventory and CI/local evidence clearly distinguish unit tests, integration tests, and manual GUI checks.
+
+## 6. Phase D — Bounded execution and resource governance
+
+### D1. R-26 — Define cooperative cancellation, deadlines, and bounded shutdown
+
+**Observed in hardstone:** Connector processing is synchronous from the worker's perspective and has no cancellation token or deadline in the connector contract. Stop/join and source-generation transitions can wait for an in-flight process call.
+
+**Implementation tasks:**
+1. Define a versioned processing context with a cancellation signal and optional deadline.
+2. Specify which operations must poll cancellation and how often.
+3. Define timeout outcomes separately from algorithm failure, cancellation, and stale-generation rejection.
+4. Ensure queued work is cancelled/discarded on source transition and shutdown.
+5. Define a safe policy for non-cooperative algorithms. Do not detach a thread that still references application-owned objects; if hard termination is required, evaluate process isolation rather than unsafe thread termination.
+6. Keep UI lifecycle actions asynchronous while workers drain or stop.
+
+**Acceptance criteria:**
+- A cooperative test connector exits promptly after cancellation.
+- A deadline-expired result is classified distinctly and never presented as a valid detection.
+- Source transition prevents new old-generation work and does not wait for the full queue to drain.
+- Shutdown has a documented upper-bound policy for cooperative workers and a safe escalation policy for non-cooperative workers.
+- No worker is detached while it can access destroyed state.
+
+### D2. R-21 — Add explicit memory, queue, dimension, and worker budgets
+
+**Observed in hardstone:** Frame preparation allocates owned frame buffers; per-batch request caching shares identical work only within that batch. No single aggregate budget governs prepared dimensions, memory, queue depth, worker count, or total in-flight bytes. The registry is not internally synchronized and the manager retains a non-owning registry reference.
+
+**Implementation tasks:**
+1. Define maximum input/output dimensions and checked byte-size calculations before allocation.
+2. Set explicit queue limits, per-algorithm worker limits, and aggregate in-flight memory limits.
+3. Define overload behavior (reject, replace-oldest, or back-pressure) per pipeline boundary.
+4. Define registry mutation policy: synchronized mutation or immutable/frozen registry after runtime startup.
+5. Make registry lifetime ownership explicit; prefer shared/owned lifetime over an undocumented non-owning reference.
+6. Add metrics for queue depth, rejected work, estimated in-flight bytes, preparation cache size, and active workers.
+
+**Acceptance criteria:**
+- Oversized dimensions and overflow cases are rejected before allocation.
+- A stress test cannot exceed configured queue/worker/memory budgets.
+- Overload behavior is deterministic and observable.
+- Registry lifetime and concurrent access are safe under the documented policy.
+- Resource metrics can be inspected without racing worker state.
+
+## 7. Phase E — Correct temporal and media-time semantics
+
+### E1. R-27 — Separate requested FPS, source capability, and delivered FPS
+
+**Observed in hardstone:** `ProfileValidator` derives effective output FPS from `ProcessingProfile::targetFps()` when nonzero. `TemporalController` uses that value to throttle or schedule available frames; it does not synthesize frames. Thus a target rate above the source rate can be mistaken for available algorithm input capability.
+
+**Implementation tasks:**
+1. Define separate fields for requested delivery cap, nominal source FPS, measured input FPS, and actual delivered FPS.
+2. Specify whether the algorithm minimum FPS is a hard source-capability requirement or a runtime service-level requirement.
+3. Validate against known source capability, not merely the requested cap. If capability is unknown, report unknown/pending qualification rather than treating the requested target as evidence.
+4. Keep throttling semantics explicit: a cap may reduce delivery; it cannot create missing source frames.
+5. Update tests that currently accept source 20 FPS with target 30 FPS and algorithm minimum 25 FPS.
+
+**Acceptance criteria:**
+- Source 20 / requested cap 30 / algorithm minimum 25 is rejected or explicitly marked unqualified according to the adopted contract; it is never accepted as proven 30 FPS input.
+- Source 60 / cap 30 / minimum 25 can be accepted when the capability contract supports it.
+- Unknown source FPS is handled explicitly.
+- Runtime metrics distinguish nominal, measured, requested, and delivered rates.
+- Tests cover Drop, Latest, and FixedInterval policies with source rates below, equal to, and above the requested cap.
+
+### E2. R-24 — Preserve recorded media timestamps independently of wall/monotonic arrival time
+
+**Observed in hardstone:** `RecordedFrameSource::read()` stamps `RawFrame::capturedAt` with `steady_clock::now()` after decoding. The recorded media position is queried separately by the UI; it is not propagated as a timestamp in the frame contract.
+
+**Implementation tasks:**
+1. Add an optional source/media timestamp and explicit clock-domain/validity metadata to the raw-frame contract.
+2. Keep monotonic arrival/capture time for latency and ordering measurements; do not overload it with media time.
+3. Propagate media time through StandardFrame, Adaptor, and AlgorithmInput without changing existing monotonic-time semantics.
+4. Define seek, replay, range, variable-frame-rate, and missing-PTS behavior.
+5. Make temporal algorithms choose explicitly between media-time and processing-time semantics.
+
+**Acceptance criteria:**
+- Recorded frames expose their media timeline position separately from monotonic decode-arrival time.
+- Seeking backward is represented as a media-time discontinuity, not a monotonic clock reversal.
+- Replayed ranges preserve media-time values and still receive fresh processing/session identity as specified.
+- Live Direct/Webcam inputs can mark media timestamp unavailable without fabricating one.
+- Tests cover constant-rate media, seek, replay, missing timestamp, and discontinuity.
+
+## 8. Phase F — Coordinate provenance
+
+### F1. R-28 — Introduce a versioned transform chain from algorithm output to desktop coordinates
+
+**Observed in hardstone:** `NormalizedFrame` carries pixels, source descriptor, sequence, and timestamps, but no transform metadata for resize/crop/padding. Template Matching output is expressed in normalized-frame coordinates. `AlgorithmManagement::CoordinateMapping` maps prepared pixels to BaseFrame, but is disconnected from the active path and does not map to window/client/desktop coordinates. Its current point mapping also needs finite-input validation.
+
+**Implementation tasks:**
+1. Define coordinate spaces, units, origin convention, pixel-edge/center convention, and rectangle semantics.
+2. Attach immutable, versioned transform metadata to each frame as it passes through crop, resize, padding, normalization, and preparation.
+3. Define source capture geometry: client area, window origin, desktop origin, DPI scaling, and display-layout version where available.
+4. Make algorithm outputs declare the coordinate space and transform/version they reference.
+5. Reject or explicitly mark mappings invalid when metadata is missing, stale, non-finite, or inconsistent.
+6. Keep a mapping chain rather than one mutable transform so results can be mapped using the exact frame metadata that produced them.
+
+**Acceptance criteria:**
+- A detection can be mapped from normalized pixels back to source pixels using the exact input frame's transform.
+- Direct capture can map source pixels to client/window and desktop coordinates when geometry is available.
+- Resize, crop, letterbox padding, and non-uniform stretch are covered by deterministic round-trip tests.
+- NaN, infinity, zero scale, overflow, out-of-content points, and partially clipped rectangles are handled explicitly.
+- A stale window/layout transform cannot silently produce a plausible but incorrect desktop coordinate.
+
+## 9. Phase G — Integrate AlgorithmManagement as one coherent runtime
+
+### G1. R-19 — Decide and execute the real runtime integration boundary
+
+**Observed in hardstone:** AlgorithmManagement is built, linked, and tested, but MainWindow creates and submits directly to AlgorithmDispatcher/TemplateMatchingConnector. TemplateMatchingConnector does not implement `IAlgorithmModule`, and FramePreparationService is not connected to AlgorithmManager or the active Adaptor path. The existence of the library therefore does not demonstrate runtime integration.
+
+**Implementation tasks:**
+1. Decide whether AlgorithmManagement is the canonical runtime manager. If yes, define a module adapter for Template Matching and register it through AlgorithmRegistry.
+2. Make MainWindow depend on the manager-facing application service, not both the manager and a parallel direct dispatcher path.
+3. Define configuration/settings ownership and result delivery to the GUI thread.
+4. Decide where FramePreparationService belongs in the data path and what preparation requests are owned by each module.
+5. Resolve Qt UI coupling in `IAlgorithmSettingsPage` before claiming a framework-independent plugin boundary.
+6. Preserve atomic enable/disable/reconfigure behavior and source-generation filtering during migration.
+
+**Acceptance criteria:**
+- Template Matching is discovered, configured, enabled, disabled, and reconfigured through the chosen management API.
+- There is one authoritative dispatch path; a frame is not submitted twice through parallel paths.
+- Frame preparation is either integrated with explicit contracts and tests or deliberately deferred and documented as such.
+- Result handlers never update Qt widgets directly from worker threads; delivery is queued to the GUI thread.
+- Existing Template Matching behavior and output schema remain compatible or are explicitly versioned.
+- Integration tests prove lifecycle isolation: failure to enable/reconfigure one algorithm does not stop peer algorithms.
+
+## 10. Phase H — Move expensive work off the GUI event thread
+
+### H1. R-22 — Introduce bounded capture/processing scheduling
+
+**Observed in hardstone:** The MainWindow timer callback reads sources, runs FrameCore processing, calls AdaptorProcessor normalization/submission, and updates preview synchronously. Connector execution is on worker threads, but much of the upstream frame path remains on the GUI thread.
+
+**Implementation tasks:**
+1. Define thread ownership for each capture source and its OpenCV/Direct3D resources.
+2. Move blocking capture reads and expensive frame conversion/normalization to controlled workers.
+3. Use bounded latest-frame delivery or an explicitly selected queue policy to avoid unbounded latency and memory growth.
+4. Marshal all widget updates and preview presentation back to the Qt GUI thread.
+5. Coordinate pause, seek, stop, source switch, reset, and shutdown with the cancellation/session contracts from Phases A and D.
+6. Measure frame acquisition, normalization, queue wait, algorithm execution, and UI presentation separately.
+
+**Acceptance criteria:**
+- A deliberately slow capture read or normalizer does not block ordinary Qt input/paint events.
+- Queue depth and frame age remain within configured bounds under overload.
+- No capture resource is concurrently read/closed from unsynchronized threads.
+- Stop/source-switch/shutdown do not race a worker using a destroyed source.
+- UI updates occur only on the GUI thread.
+- Performance tests report latency percentiles and dropped/replaced-frame counts, not FPS alone.
+
+## 11. Cross-phase verification matrix
+
+Every phase must add focused tests and then run the following matrix as applicable:
+
+| Area | Required evidence |
+|---|---|
+| Source sessions | Delayed stale result, source switch, stop/restart, pause/resume, reset, repeated transitions |
+| Direct identity | Two different windows, same-title windows, close/reopen, HWND invalidation/reuse handling |
+| Direct resources | Map/Unmap failure injection, resize, minimize/restore, rapid resize, close during pending frame |
+| Test harness | Intentionally failing assertion in Debug and Release |
+| Cancellation | Cooperative cancellation, deadline expiry, queue invalidation, shutdown behavior |
+| Resource budgets | Oversized input, integer overflow, full queue, worker cap, concurrent preparation |
+| FPS | Source below/equal/above requested cap; unknown nominal rate; all frame-selection policies |
+| Recorded timestamps | Seek backward/forward, replay, selected range, missing/invalid media timestamp |
+| Coordinates | Crop, stretch, fit/padding, DPI/window movement, non-finite values, round trip |
+| Algorithm management | Register/discover, enable/disable, reconfigure rollback, peer isolation, GUI-thread result delivery |
+| GUI scheduling | Slow source, slow normalization, overload, stop/switch while work is in flight |
+
+For each test report, record the exact hardstone commit, compiler/configuration, test target, result, and whether the evidence is unit, integration, manual, or CI. A skipped platform integration test must remain a skip in the report.
+
+## 12. Definition of done for each implementation task
+
+A task is complete only when all applicable items below are true:
+
+1. The code change is confined to the approved logical scope.
+2. Public contracts and ownership/threading semantics are documented.
+3. Focused regression tests fail before the fix where practical and pass after it.
+4. Debug and Release checks execute real assertions and pass.
+5. The affected end-to-end workflow is tested.
+6. No new warning, unbounded queue, hidden fallback, or silent data loss is introduced.
+7. Documentation reflects actual implementation state, not intended future behavior.
+8. The commit identifies the finding IDs and test evidence.
+9. The result is reviewed against the current hardstone baseline before promotion to the known-good branch.
+
+## 13. Recommended first implementation batch
+
+The first approved code batch should be deliberately narrow:
+
+1. **R-20:** make test checks active in Release, because subsequent Release evidence depends on this.
+2. **R-18 + R-29:** define and test source-session identity/generation transitions together; do not patch them independently.
+3. **R-23:** guarantee Map/Unmap pairing with RAII.
+4. **R-30:** implement and test frame-pool resize lifecycle.
+5. **R-25:** add Windows DirectCapture automated coverage around the preceding changes.
+
+Do not begin R-19 runtime integration before source identity, generation, cancellation, and result-threading contracts are stable. Do not begin R-22 thread migration before source ownership and shutdown behavior are explicit.
+
+**Current execution state:** Planning only. No application source, tests, build files, or runtime behavior were modified by this document update.
+
+
+## 14. Source-inspection ledger — hardstone
+
+The branch comparison was repeated during preparation of this plan: `hardstone` was identical to audit commit `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30` (0 ahead, 0 behind). The following source blobs were fetched directly from that branch and inspected for the corresponding contracts. Blob SHAs are recorded so a later implementation review can detect source drift.
+
+| Source path on hardstone | Blob SHA | Review focus |
+|---|---|---|
+| `InputSource/src/main.cpp` | `1365d7cea7249fe12e4becde621fa91b04927017` | MainWindow source-session flag, activation/deactivation, synchronous timer path, source forwarding and reset/stop lifecycle |
+| `InputSource/DirectCapture/src/DirectFrameSource.cpp` | `b55a670cfb5db2868f5e7762b5d64a149bf4f4ce` | D3D11 Map/clone/Unmap exception path, initial frame-pool size, staging texture resize, Direct source descriptor |
+| `InputSource/RecordedCapture/src/RecordedFrameSource.cpp` | `b9c5873a5907f557333dcbc997f4936616118803` | Media decode timestamp, current media position/frame number, seek and range behavior |
+| `Adaptor/src/ProfileValidator.cpp` | `5a3cf4c1465ed2f5314a18d19d1d6032162fa231` | Effective FPS calculation and algorithm FPS constraints |
+| `Adaptor/src/TemporalController.cpp` | `38936dd10edcfbcf3a107fb9a81ee2a41ab78515` | Drop/Latest/FixedInterval behavior and measured input/output FPS |
+| `InputSource/FrameCore/tests/FrameCoreTests.cpp` | `e147ea552e500af4dd0d7719db0a0ca9e192bfc3` | Standard assert-based test checks |
+| `InputSource/AlgorithmManagement/src/AlgorithmManager.cpp` | `7a3168415eedfd6dcb0736ee8bc7df72ff632578` | Registry reference ownership, manager lifecycle, worker stop/reconfigure, result callback threading |
+| `InputSource/AlgorithmManagement/src/FramePreparationService.cpp` | `1fb44e5cf795ada7b590dc99fd768e70a8ecbf32` | BaseFrame validation, target dimensions, per-batch cache and prepared-buffer allocation |
+| `InputSource/AlgorithmManagement/src/CoordinateMapping.cpp` | `05eafc4917f7ced5360ff590f47dbcb65df9baa5` | Point/rectangle mapping validation and finite-value handling |
+| `Adaptor/include/Adaptor/NormalizedFrame.h` | `e1cf3df86170c7d3f396de4672fa31cc66a72f9d` | Normalized frame metadata and absence of an explicit geometric transform |
+| `InputSource/CMakeLists.txt` | `e6e204ad4f8cebbfb50166de880bdb832ea4c379` | Linked runtime modules and declared CTest targets |
+
+The ledger is a reproducibility aid, not a substitute for re-fetching current code. If any blob SHA changes before implementation, re-review the affected finding and update the plan before editing code. The DirectCapture findings are static code-review conclusions; no runtime resize or allocation-failure reproduction was performed in this audit.
