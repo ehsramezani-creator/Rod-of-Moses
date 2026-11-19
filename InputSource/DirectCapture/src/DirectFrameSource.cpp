@@ -255,6 +255,15 @@ SourceDescriptor DirectFrameSource::descriptor() const
     result.connectionKind = ConnectionKind::LocalDevice;
     result.backendId = "Windows.Graphics.Capture";
     result.available = window_ && IsWindow(window_);
+    if (result.available)
+    {
+        DWORD processId = 0;
+        GetWindowThreadProcessId(window_, &processId);
+        result.sourceId = "windows-hwnd:" + std::to_string(processId) + ":" +
+            std::to_string(reinterpret_cast<std::uintptr_t>(window_));
+    }
+    // HWND values are transient and may be reused after a window closes.
+    // The source-session generation, not this identifier, separates reopenings.
     result.identityStable = false;
     return result;
 }
