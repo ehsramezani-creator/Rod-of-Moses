@@ -51,6 +51,8 @@ private:
 
     UINT stagingWidth_ = 0;
     UINT stagingHeight_ = 0;
+    std::int32_t framePoolWidth_ = 0;
+    std::int32_t framePoolHeight_ = 0;
 };
 
 } // namespace framecore
