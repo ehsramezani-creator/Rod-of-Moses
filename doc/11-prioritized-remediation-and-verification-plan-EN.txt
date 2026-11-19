@@ -359,3 +359,25 @@ The branch comparison was repeated during preparation of this plan: `hardstone` 
 | `InputSource/CMakeLists.txt` | `e6e204ad4f8cebbfb50166de880bdb832ea4c379` | Linked runtime modules and declared CTest targets |
 
 The ledger is a reproducibility aid, not a substitute for re-fetching current code. If any blob SHA changes before implementation, re-review the affected finding and update the plan before editing code. The DirectCapture findings are static code-review conclusions; no runtime resize or allocation-failure reproduction was performed in this audit.
+
+
+## 15. Implementation progress — isolated feature branch
+
+**Working branch:** `feature/remediation-hardstone-2026-11`  
+**Branch base:** `hardstone` at `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`
+
+### R-20 — First implementation change committed
+
+Updated `InputSource/FrameCore/tests/FrameCoreTests.cpp` on the feature branch:
+
+- Removed all standard `assert()` calls from this test executable.
+- Added an always-active `CHECK(expression)` helper that records a diagnostic with the source line and expression.
+- Ensured test failures produce a nonzero process exit code in every build configuration.
+- Preserved evaluation of expressions with side effects, including queue push/pop operations, by evaluating each expression exactly once in the helper call.
+- Read-back inspection confirmed 0 remaining `assert()` calls, 29 `CHECK()` occurrences, and the failure-dependent exit code.
+
+**Commit:** `8a980c5a8ce62360eaf1167642313bf6ff1b05a2`
+
+**Validation status:** Source-level verification only. Debug/Release compilation, CTest execution, and an intentional-failure probe have not been run in a Windows build environment during this Git-only session. Therefore R-20 is marked **implemented, runtime validation pending**, not fully complete. The wider test tree still needs a targeted audit for any other configuration-dependent assertions before closing R-20 globally.
+
+No application runtime source was changed in this step. The `hardstone` branch remains the immutable reference.
