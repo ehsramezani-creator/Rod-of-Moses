@@ -20,10 +20,16 @@ BaseFrameCreationResult BaseFrameFactory::create(
 
     const int width = frame.image.cols;
     const int height = frame.image.rows;
+    if (width <= 0 || height <= 0 ||
+        static_cast<std::size_t>(width) >
+            std::numeric_limits<std::size_t>::max() / 3U)
+    {
+        return {{}, BaseFrameCreationErrorCode::InvalidDimensions,
+                "StandardFrame dimensions are invalid."};
+    }
     const std::size_t stride = static_cast<std::size_t>(width) * 3U;
 
-    if (width <= 0 || height <= 0
-        || stride > static_cast<std::size_t>(std::numeric_limits<int>::max())
+    if (stride > static_cast<std::size_t>(std::numeric_limits<int>::max())
         || static_cast<std::size_t>(height) >
             std::numeric_limits<std::size_t>::max() / stride)
     {
