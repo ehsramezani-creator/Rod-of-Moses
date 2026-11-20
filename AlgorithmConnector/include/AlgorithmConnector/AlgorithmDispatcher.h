@@ -218,14 +218,14 @@ public:
             [](const auto& entry) { return entry.second->acceptingSubmissions; });
         if (!hasAcceptingWorker) return 0;
 
-        const auto rowStride = frame->image.step[0];
-        const auto rows = static_cast<std::size_t>(frame->image.rows);
-        if (rowStride == 0 ||
-            rows > std::numeric_limits<std::size_t>::max() / rowStride)
+        // Budget the complete OpenCV backing allocation, not rows * step:
+        // an ROI keeps its parent allocation alive and can be much smaller
+        // than that allocation. Externally owned Mat storage has no reliable
+        // allocation size in OpenCV, so reject it rather than undercount it.
+        const auto* storage = frame->image.u;
+        if (!storage || storage->size == 0)
             return rejectForMemoryBudgetLocked();
-
-        // Count row padding as well as visible pixels.
-        const auto bytes = rows * rowStride;
+        const auto bytes = storage->size;
         auto usage = inFlightFrameBytes_;
         auto current = usage->load(std::memory_order_acquire);
         for (;;)
