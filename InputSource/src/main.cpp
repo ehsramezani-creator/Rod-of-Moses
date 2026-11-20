@@ -559,6 +559,13 @@ protected:
             return;
         }
 
+        if (lifecycleThread_)
+        {
+            closeAfterLifecycle_ = true;
+            event->ignore();
+            return;
+        }
+
         if (shutdownComplete_)
         {
             event->accept();
@@ -634,6 +641,8 @@ private:
     std::shared_ptr<algorithm_connector::AlgorithmDispatcher> algorithmDispatcher_ =
         std::make_shared<algorithm_connector::AlgorithmDispatcher>();
     QThread* shutdownThread_ = nullptr;
+    QThread* lifecycleThread_ = nullptr;
+    bool closeAfterLifecycle_ = false;
     bool shutdownComplete_ = false;
     std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
     QPushButton* selectTemplateButton_ = nullptr;
@@ -1610,25 +1619,96 @@ private:
 
 
 
-    void resetAdaptorStream()
+    void completeAdaptorStreamReset(bool wasForwarding, bool resumeForwarding = true)
     {
-        const bool wasForwarding = adaptorForwardingGate_.isActive();
-        if (sourceSessionActive_)
-        {
-            algorithmDispatcher_->endSourceSession();
-            algorithmDispatcher_->beginSourceSession();
-        }
         setSourceSelectionEnabled(!adaptorForwardingGate_.isActive());
         adaptorProcessor_.disconnectSource();
         adaptorWindow_->clearInputFrameInfo();
         adaptorForwardingGate_.resetSequence();
-        if (wasForwarding && latestSourceFrame_ && latestSourceConnected_)
+        if (resumeForwarding && wasForwarding &&
+            latestSourceFrame_ && latestSourceConnected_)
             submitLatestFrameToAdaptor();
         updateAdaptorButtonState();
         updateStreamStatusFromPlayback();
-        pipelineLabel_->setText(wasForwarding
+        pipelineLabel_->setText(wasForwarding && resumeForwarding
             ? "Pipeline: stream reset; forwarding resumed from sequence 1"
             : "Pipeline: Adaptor input reset; forwarding remains inactive");
+    }
+
+    void resetAdaptorStream()
+    {
+        if (lifecycleThread_ || shutdownThread_)
+            return;
+
+        const bool wasForwarding = adaptorForwardingGate_.isActive();
+        if (!sourceSessionActive_)
+        {
+            completeAdaptorStreamReset(wasForwarding);
+            return;
+        }
+
+        const bool resumeFrameTimer = frameTimer_ && frameTimer_->isActive();
+        if (frameTimer_)
+            frameTimer_->stop();
+        setEnabled(false);
+
+        struct ResetResult
+        {
+            bool ended = false;
+            bool begun = false;
+            std::string error;
+        };
+        const auto result = std::make_shared<ResetResult>();
+        const auto dispatcherOwner = algorithmDispatcher_;
+        auto* thread = QThread::create([dispatcherOwner, result]
+        {
+            try
+            {
+                dispatcherOwner->endSourceSession();
+                result->ended = true;
+                dispatcherOwner->beginSourceSession();
+                result->begun = true;
+            }
+            catch (const std::exception& error)
+            {
+                result->error = error.what();
+            }
+            catch (...)
+            {
+                result->error = "Unknown error during source-session reset";
+            }
+        });
+
+        lifecycleThread_ = thread;
+        thread->setParent(this);
+        connect(thread, &QThread::finished, this,
+            [this, thread, result, wasForwarding, resumeFrameTimer]
+        {
+            lifecycleThread_ = nullptr;
+            thread->deleteLater();
+
+            // If end succeeded but begin failed, do not pretend a session is active.
+            if (result->ended)
+                sourceSessionActive_ = result->begun;
+
+            const bool sessionUsable = !result->ended || result->begun;
+            completeAdaptorStreamReset(wasForwarding, sessionUsable);
+            if (!result->error.empty())
+                statusLabel_->setText(
+                    QString("Adaptor reset failed: %1")
+                        .arg(QString::fromStdString(result->error)));
+
+            setEnabled(true);
+            if (resumeFrameTimer && sessionUsable && frameTimer_)
+                frameTimer_->start();
+
+            if (closeAfterLifecycle_)
+            {
+                closeAfterLifecycle_ = false;
+                close();
+            }
+        }, Qt::QueuedConnection);
+        thread->start();
     }
 
     void stopCamera()
