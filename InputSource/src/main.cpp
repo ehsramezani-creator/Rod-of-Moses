@@ -522,7 +522,7 @@ public:
 
     ~MainWindow() override
     {
-        algorithmDispatcher_.stop();
+        algorithmDispatcher_->stop();
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -582,7 +582,8 @@ private:
     QCheckBox* livePreviewCheckBox_ = nullptr;
     QTimer* statusBlinkTimer_ = nullptr;
     adaptor::AdaptorProcessor adaptorProcessor_;
-    algorithm_connector::AlgorithmDispatcher algorithmDispatcher_;
+    std::shared_ptr<algorithm_connector::AlgorithmDispatcher> algorithmDispatcher_ =
+        std::make_shared<algorithm_connector::AlgorithmDispatcher>();
     std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
     QPushButton* selectTemplateButton_ = nullptr;
     QLabel* templateStatusLabel_ = nullptr;
@@ -677,7 +678,7 @@ private:
     {
         if (sourceSessionActive_)
             return;
-        algorithmDispatcher_.beginSourceSession();
+        algorithmDispatcher_->beginSourceSession();
         sourceSessionActive_ = true;
         if (templateMatchingConnector_)
             algorithmResultLabel_->setText("Template Matching: waiting for current source");
@@ -687,7 +688,7 @@ private:
     {
         if (!sourceSessionActive_)
             return;
-        algorithmDispatcher_.endSourceSession();
+        algorithmDispatcher_->endSourceSession();
         sourceSessionActive_ = false;
     }
 
@@ -1490,11 +1491,11 @@ private:
             {
                 auto sharedFrame = std::make_shared<adaptor::NormalizedFrame>(
                     std::move(normalizedFrame));
-                algorithmDispatcher_.submit(std::move(sharedFrame));
+                algorithmDispatcher_->submit(std::move(sharedFrame));
             }
             if (templateMatchingConnector_)
             {
-                const auto metrics = algorithmDispatcher_.metrics(
+                const auto metrics = algorithmDispatcher_->metrics(
                     templateMatchingConnector_->descriptor().id);
                 pipelineLabel_->setText(QString("Pipeline: queued %1 | processed %2 | rejected %3")
                     .arg(metrics.enqueued).arg(metrics.processed).arg(metrics.rejected));
@@ -1563,8 +1564,8 @@ private:
         const bool wasForwarding = adaptorForwardingGate_.isActive();
         if (sourceSessionActive_)
         {
-            algorithmDispatcher_.endSourceSession();
-            algorithmDispatcher_.beginSourceSession();
+            algorithmDispatcher_->endSourceSession();
+            algorithmDispatcher_->beginSourceSession();
         }
         setSourceSelectionEnabled(!adaptorForwardingGate_.isActive());
         adaptorProcessor_.disconnectSource();
