@@ -17,11 +17,15 @@ namespace algorithm_connector
 class FrameMemoryLease final
 {
 public:
-    FrameMemoryLease(std::shared_ptr<std::atomic<std::size_t>> usage,
-                     std::size_t bytes) noexcept
-        : usage_(std::move(usage)), bytes_(bytes) {}
+    FrameMemoryLease(
+        std::shared_ptr<const adaptor::NormalizedFrame> frameOwner,
+        std::shared_ptr<std::atomic<std::size_t>> usage,
+        std::size_t bytes) noexcept
+        : frameOwner_(std::move(frameOwner)),
+          usage_(std::move(usage)), bytes_(bytes) {}
     ~FrameMemoryLease()
     {
+        frameOwner_.reset();
         if (usage_)
             usage_->fetch_sub(bytes_, std::memory_order_acq_rel);
     }
@@ -30,6 +34,7 @@ public:
     FrameMemoryLease& operator=(const FrameMemoryLease&) = delete;
 
 private:
+    std::shared_ptr<const adaptor::NormalizedFrame> frameOwner_;
     std::shared_ptr<std::atomic<std::size_t>> usage_;
     std::size_t bytes_ = 0;
 };
