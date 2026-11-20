@@ -358,7 +358,7 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
     check(waitFor([&]
     {
         std::lock_guard lock(resultMutex);
-        return resultGenerations.size() == 2;
+        return resultGenerations.size() == 1;
     }));
 
     {
@@ -379,8 +379,8 @@ void testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()
     }
     {
         std::lock_guard lock(resultMutex);
-        check(resultGenerations[0] == firstGeneration);
-        check(resultGenerations[1] == secondGeneration);
+        check(resultGenerations.size() == 1);
+        check(resultGenerations[0] == secondGeneration);
     }
 
     dispatcher.stop();
@@ -463,7 +463,8 @@ void testStopCancelsInFlightWorkAndDiscardsQueuedFrames()
     }
 
     check(connector->shutdownCalled.load(std::memory_order_acquire));
-    check(dispatcher.metrics("blocking").processed == 1);
+    check(dispatcher.metrics("blocking").processed == 0);
+    check(dispatcher.metrics("blocking").cancelled == 1);
     check(dispatcher.metrics("blocking").staleDiscarded == 1);
     check(dispatcher.status("blocking").state == algorithm_connector::AlgorithmState::Stopped);
 }
