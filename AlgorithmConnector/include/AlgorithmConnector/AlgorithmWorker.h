@@ -127,6 +127,8 @@ struct AlgorithmWorker final
             {
                 recordDuration();
                 clearActiveExecution(executionStop);
+                input.memoryLease.reset();
+                input.frame.reset();
                 if (transitionPending->load(std::memory_order_acquire) ||
                     input.generation != generation->load(std::memory_order_acquire))
                 {
@@ -157,6 +159,8 @@ struct AlgorithmWorker final
             {
                 recordDuration();
                 clearActiveExecution(executionStop);
+                input.memoryLease.reset();
+                input.frame.reset();
                 if (transitionPending->load(std::memory_order_acquire) ||
                     input.generation != generation->load(std::memory_order_acquire))
                 {
@@ -191,6 +195,11 @@ struct AlgorithmWorker final
             result.generation = input.generation;
             result.configurationEpoch = input.configurationEpoch;
             result.capturedAt = input.frame->capturedAt;
+
+            // The execution has finished; release pixel memory before the
+            // worker waits for another queue item.
+            input.memoryLease.reset();
+            input.frame.reset();
 
             const bool sourceInvalidated =
                 transitionPending->load(std::memory_order_acquire) ||
