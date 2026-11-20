@@ -205,12 +205,19 @@ public:
             {
                 (void)id;
                 worker->acceptingSubmissions = false;
-                worker->requestActiveExecutionStop();
-                worker->thread.request_stop();
                 worker->queue.close();
                 worker->metrics.recordStaleDiscarded(
                     static_cast<std::uint64_t>(worker->queue.clear()));
             }
+        }
+
+        // Request stop outside mutex_: stop callbacks are user code and may
+        // query dispatcher state. lifecycleMutex_ keeps worker objects stable.
+        for (auto& [id, worker] : workers_)
+        {
+            (void)id;
+            worker->requestActiveExecutionStop();
+            worker->thread.request_stop();
         }
 
         for (auto& [id, worker] : workers_)
@@ -329,14 +336,15 @@ private:
             if (!worker->acceptingSubmissions && !worker->thread.joinable())
                 return false;
             worker->acceptingSubmissions = false;
-            worker->requestActiveExecutionStop();
-            worker->thread.request_stop();
             worker->queue.close();
             if (discardPending)
                 worker->metrics.recordStaleDiscarded(
                     static_cast<std::uint64_t>(worker->queue.clear()));
         }
 
+        // Do not invoke stop callbacks while holding the registry mutex.
+        worker->requestActiveExecutionStop();
+        worker->thread.request_stop();
         if (worker->thread.joinable())
         {
             try { worker->thread.join(); }
