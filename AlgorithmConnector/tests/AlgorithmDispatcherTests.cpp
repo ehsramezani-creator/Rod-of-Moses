@@ -227,8 +227,16 @@ void testSourceTransitionCancelsCooperativeExecution()
     });
     check(transition.wait_for(2s) == std::future_status::ready);
     check(transition.get() == 2);
-    check(dispatcher.metrics("cooperative").cancelled >= 1);
-    check(dispatcher.metrics("cooperative").staleDiscarded >= 2);
+    const auto transitionMetrics = dispatcher.metrics("cooperative");
+    std::cerr << "Cooperative transition metrics: cancelled="
+              << transitionMetrics.cancelled
+              << " staleDiscarded=" << transitionMetrics.staleDiscarded
+              << " queueDepth=" << transitionMetrics.queueDepth
+              << " processed=" << transitionMetrics.processed
+              << " started=" << connector->started.load(std::memory_order_acquire)
+              << '\\n';
+    check(transitionMetrics.cancelled >= 1);
+    check(transitionMetrics.staleDiscarded >= 2);
 
     check(dispatcher.submit(makeFrame(3)) == 1);
     check(waitFor([&] { return connector->started.load(std::memory_order_acquire) == 2; }));
