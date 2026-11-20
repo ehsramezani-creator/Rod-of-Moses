@@ -21,11 +21,11 @@ public:
         std::string& error);
 
     std::shared_ptr<const IAlgorithmModule>
-    find(std::string_view moduleId) const noexcept;
+    find(std::string_view moduleId) const;
 
     std::vector<AlgorithmModuleDescriptor> descriptors() const;
 
-    std::size_t size() const noexcept;
+    std::size_t size() const;
 
 private:
     // Registration is synchronized with concurrent lookups/enumeration.
