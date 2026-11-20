@@ -22,9 +22,19 @@ public:
 
     std::uint64_t transition(const TransitionAction& action)
     {
+        return transition({}, action);
+    }
+
+    // Requests cooperative cancellation before waiting for in-flight work.
+    std::uint64_t transition(const TransitionAction& beforeWait,
+                             const TransitionAction& action)
+    {
         std::lock_guard transitionLock(transitionMutex_);
         transitionPending_.store(true, std::memory_order_release);
         PendingReset reset(transitionPending_);
+
+        if (beforeWait)
+            beforeWait();
 
         std::unique_lock generationLock(processingGate_);
         const auto current = generation_.load(std::memory_order_relaxed);
