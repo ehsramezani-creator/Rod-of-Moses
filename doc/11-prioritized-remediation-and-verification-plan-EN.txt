@@ -545,3 +545,26 @@ The feature branch remains isolated. No merge or promotion was performed; `hards
 **Latest R-26 source checkpoint:** `3bf1c0a50c1a3738dd7bf8cffd554a63b3ff196c`.
 Changed areas: AlgorithmConnector execution context/interface, result outcome and metrics contracts, worker deadline/cancellation lifecycle, source-session transition gate, dispatcher/lifecycle shutdown, Template Matching context polling, and dispatcher regression tests.
 Static read-back confirms the new context, queue-discard shutdown semantics, cancellation/timeout metrics snapshots, and focused tests are present; regression expectations now reject in-flight results cancelled by source transitions or shutdown. Escaped-line-break defects found during review were corrected. No Windows build or CTest result is claimed.
+
+
+## 21. Updated Windows validation — resource governance and cancellation — 2026-11-20
+
+**Validated source commit:** `23fac1f509837e591af30b9d452b4d38c10abb79`  
+**Checked-out branch HEAD during validation:** `9401571a7942de99ea90e1eedeb551c9fa9c7c91` (the only commit after the validated source commit updates `doc/temp.txt`; application and test sources are unchanged).
+
+The user supplied complete Windows build and CTest output for `InputSource/build-validation-r26-baseline`:
+
+| Configuration | Build | CTest | Result |
+|---|---|---|---|
+| Debug | Successful | 27/27 passed, 0 failed | 4.02 s |
+| Release | Successful | 27/27 passed, 0 failed | 4.13 s |
+
+The earlier compile error in `TemplateMatchingConnectorTests.cpp` is resolved by commit `23fac1f`. The Debug DirectCapture resize failure reported at the preceding source checkpoint did **not** reproduce after the successful rebuild: `DirectCaptureWindowsIntegrationTests` passed in Debug (0.48 s) and Release (0.56 s). Both runs executed all 27 registered tests; no skip was reported.
+
+**R-21 status:** The full Debug/Release build and registered-test validation now passes for the resource-governance implementation, including frame allocation/preparation limits, bounded preparation cache, dispatcher worker/queue/in-flight memory budgets, registry synchronization, and manager-held registry lifetime tests. This closes the Windows build/CTest checkpoint, not the remaining design review: validate default ceilings against representative workloads and assess whether estimated `rows * step[0]` accounting adequately represents non-contiguous/ROI backing allocations.
+
+**R-26 status:** The full Debug/Release build and registered CTest matrix passes, including the dispatcher-related tests. This does not close the non-cooperative connector limitation: a legacy connector that blocks inside synchronous processing can still delay source transition or shutdown. Hard termination remains out of scope without process isolation; the cooperative-cancellation policy and its acceptance boundary still require explicit review.
+
+**Correction to prior evidence:** Section 19's earlier 27/27 result applies to commit `3e97cfed...`; this section records the newer R-21/R-26 validation and supersedes the stale compile-blocker / Debug-resize-failure status recorded in the temporary checklists. Do not interpret 27/27 as completion of manual GUI scenarios or every acceptance item in the matrix.
+
+The feature branch remains isolated. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
