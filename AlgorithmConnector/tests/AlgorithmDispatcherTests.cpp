@@ -234,7 +234,7 @@ void testSourceTransitionCancelsCooperativeExecution()
               << " queueDepth=" << transitionMetrics.queueDepth
               << " processed=" << transitionMetrics.processed
               << " started=" << connector->started.load(std::memory_order_acquire)
-              << '\\n';
+              << '\n';
     check(transitionMetrics.cancelled >= 1);
     check(transitionMetrics.staleDiscarded >= 2);
 
