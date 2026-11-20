@@ -67,6 +67,16 @@ TemplateMatchingConnector::failure(const char* message) const
 algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
     const algorithm_connector::AlgorithmInput& input)
 {
+    return process(input, algorithm_connector::AlgorithmExecutionContext{});
+}
+
+algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
+    const algorithm_connector::AlgorithmInput& input,
+    const algorithm_connector::AlgorithmExecutionContext& context)
+{
+    if (context.shouldStop())
+        return failure("Template Matching execution cancelled");
+
     if (state_.load(std::memory_order_relaxed) !=
         algorithm_connector::AlgorithmState::Ready)
         return failure("Template Matching connector is not initialized");
@@ -89,6 +99,8 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
     {
         cv::Mat scores;
         cv::matchTemplate(input.frame->image, templateImage_, scores, config_.method);
+        if (context.shouldStop())
+            return failure("Template Matching execution cancelled");
         double minimum = 0.0;
         double maximum = 0.0;
         cv::Point minimumLocation;
