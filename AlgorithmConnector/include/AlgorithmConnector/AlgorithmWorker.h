@@ -46,11 +46,17 @@ struct AlgorithmWorker final
         return metrics.snapshot(queue.highWaterMark(), queue.size(), queue.capacity());
     }
 
-    void requestActiveExecutionStop() noexcept
+    std::shared_ptr<std::stop_source> activeExecutionSource() const noexcept
     {
         std::lock_guard lock(executionCancellationMutex);
-        if (activeExecutionCancellation)
-            activeExecutionCancellation->request_stop();
+        return activeExecutionCancellation;
+    }
+
+    void requestActiveExecutionStop() noexcept
+    {
+        const auto source = activeExecutionSource();
+        if (source)
+            source->request_stop();
     }
 
     void run(std::stop_token token, std::shared_mutex* gate,
@@ -275,7 +281,7 @@ private:
 
     std::shared_mutex* processingGate = nullptr;
     const std::atomic<std::uint64_t>* generation = nullptr;
-    std::mutex executionCancellationMutex;
+    mutable std::mutex executionCancellationMutex;
     std::shared_ptr<std::stop_source> activeExecutionCancellation;
 };
 } // namespace algorithm_connector
