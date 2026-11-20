@@ -86,17 +86,28 @@ int cvInterpolation(Interpolation interpolation)
 class FramePreparationBatchImpl final : public IFramePreparationBatch
 {
 public:
-    explicit FramePreparationBatchImpl(std::shared_ptr<const BaseFrame> baseFrame)
-        : baseFrame_(std::move(baseFrame))
+    explicit FramePreparationBatchImpl(std::shared_ptr<const BaseFrame> baseFrame,
+                                       FramePreparationLimits limits)
+        : baseFrame_(std::move(baseFrame)), limits_(limits)
     {
     }
 
     FramePreparationResult prepare(const FramePreparationRequest& request) override
     {
         if (!baseFrame_ || !baseFrame_->data() || baseFrame_->width() <= 0
-            || baseFrame_->height() <= 0
-            || baseFrame_->rowStrideBytes() < baseFrame_->width() * 3)
+            || baseFrame_->height() <= 0 || baseFrame_->rowStrideBytes() <= 0
+            || static_cast<std::int64_t>(baseFrame_->rowStrideBytes()) <
+                static_cast<std::int64_t>(baseFrame_->width()) * 3)
             return failure(FramePreparationErrorCode::InvalidBaseFrame, "BaseFrame is invalid.");
+
+        const auto inputWidth = static_cast<std::uint64_t>(baseFrame_->width());
+        const auto inputHeight = static_cast<std::uint64_t>(baseFrame_->height());
+        if (limits_.maxInputDimension <= 0 || limits_.maxInputPixels == 0 ||
+            inputWidth > static_cast<std::uint64_t>(limits_.maxInputDimension) ||
+            inputHeight > static_cast<std::uint64_t>(limits_.maxInputDimension) ||
+            inputWidth > limits_.maxInputPixels / inputHeight)
+            return failure(FramePreparationErrorCode::ResourceLimitExceeded,
+                           "BaseFrame exceeds configured preparation input limits.");
 
         if (!validFormat(request.outputFormat))
             return failure(FramePreparationErrorCode::UnsupportedOutputFormat, "Requested output pixel format is unsupported.");
@@ -107,6 +118,23 @@ public:
         if (roi.x < 0 || roi.y < 0 || roi.width <= 0 || roi.height <= 0
             || roiRight > baseFrame_->width() || roiBottom > baseFrame_->height())
             return failure(FramePreparationErrorCode::InvalidRoi, "ROI must be a non-empty rectangle fully inside BaseFrame.");
+
+        const auto outputWidth = static_cast<std::uint64_t>(
+            request.targetSize ? request.targetSize->width : roi.width);
+        const auto outputHeight = static_cast<std::uint64_t>(
+            request.targetSize ? request.targetSize->height : roi.height);
+        const std::uint64_t channels =
+            request.outputFormat == PixelFormat::BGR8 ? 3U : 1U;
+        if (limits_.maxOutputDimension <= 0 || limits_.maxOutputPixels == 0 ||
+            limits_.maxPreparedBytes == 0 ||
+            outputWidth > static_cast<std::uint64_t>(limits_.maxOutputDimension) ||
+            outputHeight > static_cast<std::uint64_t>(limits_.maxOutputDimension) ||
+            outputWidth > limits_.maxOutputPixels / outputHeight ||
+            outputWidth > static_cast<std::uint64_t>(
+                std::numeric_limits<int>::max()) / channels ||
+            outputWidth * channels > limits_.maxPreparedBytes / outputHeight)
+            return failure(FramePreparationErrorCode::ResourceLimitExceeded,
+                           "Requested output exceeds configured preparation resource limits.");
 
         RequestKey key;
         key.generation = baseFrame_->generation();
@@ -142,7 +170,10 @@ public:
             {
                 producer = std::make_shared<std::promise<FramePreparationResult>>();
                 future = producer->get_future().share();
-                cache_.emplace(key, future);
+                // Once the per-batch cache reaches its ceiling, prepare this
+                // request without retaining another future/result entry.
+                if (cache_.size() < limits_.maxCacheEntries)
+                    cache_.emplace(key, future);
             }
         }
 
@@ -260,6 +291,7 @@ private:
     }
 
     std::shared_ptr<const BaseFrame> baseFrame_;
+    FramePreparationLimits limits_;
     std::mutex cacheMutex_;
     std::map<RequestKey, std::shared_future<FramePreparationResult>> cache_;
 };
@@ -269,7 +301,8 @@ private:
 std::shared_ptr<IFramePreparationBatch> FramePreparationService::beginBatch(
     std::shared_ptr<const BaseFrame> baseFrame) const
 {
-    return std::make_shared<detail::FramePreparationBatchImpl>(std::move(baseFrame));
+    return std::make_shared<detail::FramePreparationBatchImpl>(
+        std::move(baseFrame), limits_);
 }
 
 } // namespace algorithm_management
