@@ -49,3 +49,14 @@ As long as testing or running the application on the user's computer is not requ
 - Regression tests cover budget exhaustion/release, fan-out accounting, and connector-held frame references.
 - Windows build and CTest remain pending at this HEAD. Default budgets still need workload review.
 - `hardstone` and `master` unchanged; no merge or promotion authorized.
+
+
+## Windows validation checkpoint — R-21 / R-26 — 2026-11-20
+
+- User fast-forwarded to feature HEAD `0b55b63f15cc2450350d09778e2608c21f1dc0cf` and ran Debug/Release builds and CTest.
+- **Build blocker in both configurations:** `InputSource/TemplateMatching/tests/TemplateMatchingConnectorTests.cpp:40` still uses the old aggregate `AlgorithmInput` initializer; the added `FrameMemoryLease` field shifts the timestamp/generation arguments. Fix this test fixture before accepting either build.
+- **Debug CTest:** 26/27 passed; `DirectCaptureWindowsIntegrationTests` failed to receive a changed-dimension frame after resize. Because the Debug build failed, confirm this result again after a clean successful build; the executable may be stale.
+- **Release CTest:** 27/27 passed, including DirectCapture integration (0.54 s), but Release build itself failed on the compile blocker, so this is not a clean full validation.
+- R-21 focused tests (dispatcher budgets/in-flight memory, registry, manager lifetime, frame preparation/cache) passed in the supplied CTest runs. Still open: review default limits against workloads and account accurately for non-contiguous/ROI backing allocations.
+- R-26 dispatcher-related tests passed in both configurations. Full R-26 acceptance remains open for non-cooperative connectors: synchronous legacy calls can still delay source transition/shutdown; hard termination would require process isolation.
+- No promotion/merge. `hardstone` and `master` remain untouched.
