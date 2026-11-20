@@ -650,4 +650,16 @@ The feature branch remains isolated. `hardstone` and `master` remain unchanged; 
 
 **Non-goals:** No claim of hard real-time behavior; no forced thread kill; no detached worker; no process isolation in this batch; no claim that GUI stop is already non-blocking.
 
-**Required next work:** Trace MainWindow and all dispatcher stop/reconfigure/source-transition callers; introduce a lifetime-safe asynchronous stop/completion path if required; test cooperative cancellation, deadline expiry, and delayed non-cooperative completion; then request Windows Debug/Release validation.
+**Required next work:** Implement a lifetime-safe asynchronous lifecycle coordinator covering source-session transitions, TemplateMatchingRuntime replacement, MainWindow close, and dispatcher stop; do not merely move one join to a detached/background thread. Add cooperative/deadline/non-cooperative delayed-return tests, then request Windows Debug/Release validation.
+
+
+### R-26 GUI call-graph audit — static finding — 2026-11-20
+
+Inspection of the feature-branch source confirms the non-blocking GUI requirement is not yet met:
+- MainWindow::~MainWindow calls AlgorithmDispatcher::stop() synchronously.
+- MainWindow::closeEvent calls stopCamera(), stopDirect(), and stopRecorded(); these source-stop paths call endSourceSession().
+- SourceSessionGate::transition requests cooperative cancellation, then takes the exclusive processing gate. AlgorithmWorker::run holds the shared processing gate across connector->process(), so a non-cooperative connector can make this transition wait on the GUI thread.
+- TemplateMatchingRuntime::replace also calls endSourceSession() and dispatcher.stop() synchronously from the template-selection UI path.
+- AlgorithmWorkerLifecycle::stop and AlgorithmDispatcher::stop synchronously join worker threads.
+
+**Consequence:** The policy decision is sound, but simply moving dispatcher.stop() to a background thread is insufficient. Source-session transitions and connector replacement must also be sequenced asynchronously, and MainWindow/dispatcher/connector/source lifetimes must remain valid until completion. Closing the window must be deferred until the asynchronous shutdown completes. No application source has been changed for this audit; the next implementation must address all these paths coherently, not hide the block behind a detached thread.
