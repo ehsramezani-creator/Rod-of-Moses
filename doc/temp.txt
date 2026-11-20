@@ -80,3 +80,16 @@ As long as testing or running the application on the user's computer is not requ
 - R-26: Windows build/CTest checkpoint passed, including dispatcher-related tests. Non-cooperative legacy connectors can still delay transitions/shutdown; hard termination requires process isolation and is not implemented. Do not mark R-26 fully complete until this limitation/policy is reviewed.
 - Detailed evidence and scope are recorded in section 21 of `doc/11-prioritized-remediation-and-verification-plan-EN.txt`.
 - `hardstone` and `master` remain untouched. No merge or promotion is authorized.
+
+
+## R-21 backing-allocation correction — Windows validation pending — 2026-11-20
+
+- Code checkpoint: `e44946d2d20b9e4917b6c475a1821b50c5d14d96`.
+- Replaced the dispatcher `rows * image.step[0]` estimate with `cv::Mat::u->size` (the OpenCV-tracked backing allocation size). This prevents an ROI view from hiding the larger parent allocation.
+- Frames with `image.u == nullptr` (externally owned storage without an OpenCV-reported allocation size) are rejected under the strict dispatcher memory budget instead of being accepted with an unverifiable estimate.
+- Added dispatcher regression coverage for an ROI backed by a larger parent Mat and for externally owned storage. Existing budget/fan-out/retained-reference tests remain.
+- Static source read-back completed. **The new code/tests have not yet been built or run on Windows.** User-side Debug and Release builds plus CTest are required before acceptance.
+- Budget semantics: this counts each submitted frame's OpenCV backing allocation and is conservative if separate submissions share an allocation. It is not a process-wide memory/RSS cap; preparation intermediates, BaseFrame and GUI allocations are outside this counter.
+- Default limits remain provisional pending representative workload benchmarks; no tuning was made without measurements.
+- R-26 policy recommendation is recorded in section 22 of the prioritized plan: never detach/forcibly kill in-process worker threads; non-cooperative calls may delay join; strict upper bounds require process isolation. This recommendation is **not Product Owner accepted** and GUI non-blocking lifecycle behavior remains to verify.
+- Latest plan/doc update is commit `b8d27d9aef770b3f3a9b131eb129018b54b5fa68`. `hardstone` and `master` remain untouched; no merge or promotion is authorized.
