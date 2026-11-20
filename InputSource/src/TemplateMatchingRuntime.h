@@ -15,18 +15,23 @@ class TemplateMatchingRuntime final
 {
 public:
     static bool replace(
-        algorithm_connector::AlgorithmDispatcher& dispatcher,
+        const std::shared_ptr<algorithm_connector::AlgorithmDispatcher>& dispatcher,
         std::shared_ptr<templatematching::TemplateMatchingConnector>& activeConnector,
         cv::Mat templateImage,
         QObject* receiver,
         QLabel* resultLabel,
         QString& error)
     {
+        if (!dispatcher)
+        {
+            error = "Algorithm dispatcher is not available.";
+            return false;
+        }
         if (activeConnector)
         {
-            dispatcher.endSourceSession();
-            dispatcher.stop();
-            if (!dispatcher.removeConnector(activeConnector->descriptor().id))
+            dispatcher->endSourceSession();
+            dispatcher->stop();
+            if (!dispatcher->removeConnector(activeConnector->descriptor().id))
             {
                 error = "Could not remove the stopped Template Matching connector.";
                 return false;
@@ -41,14 +46,14 @@ public:
 
         TemplateMatchingResultHandler::install(dispatcher, receiver, resultLabel);
         const auto id = candidate->descriptor().id;
-        if (!dispatcher.addConnector(candidate))
+        if (!dispatcher->addConnector(candidate))
         {
             error = "Could not register the new Template Matching connector.";
             return false;
         }
-        if (!dispatcher.start())
+        if (!dispatcher->start())
         {
-            dispatcher.removeConnector(id);
+            dispatcher->removeConnector(id);
             error = "The new Template Matching connector could not be initialized.";
             return false;
         }
