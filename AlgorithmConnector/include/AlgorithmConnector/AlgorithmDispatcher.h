@@ -10,6 +10,7 @@
 #include "AlgorithmConnector/AlgorithmWorkerSessionTransition.h"
 #include "AlgorithmConnector/SourceSessionGate.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -18,6 +19,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <shared_mutex>
 #include <stdexcept>
 #include <string>
@@ -34,6 +36,7 @@ struct AlgorithmDispatcherLimits final
     std::size_t maxWorkers = 32;
     std::size_t maxQueueCapacityPerWorker = 64;
     std::size_t maxTotalQueueSlots = 96;
+    std::size_t maxInFlightFrameBytes = 512U * 1024U * 1024U;
 };
 
 class AlgorithmDispatcher final
@@ -176,6 +179,12 @@ public:
         return sessionGate_.generation().load(std::memory_order_acquire);
     }
 
+    // Estimated pixel-storage bytes held by queued or executing submissions.
+    std::size_t inFlightFrameBytes() const noexcept
+    {
+        return inFlightFrameBytes_->load(std::memory_order_acquire);
+    }
+
     // Set the epoch before starting a worker (or while it is fully stopped).
     // The value is snapshotted into each AlgorithmInput at submission time.
     bool setConfigurationEpoch(const std::string& id, std::uint64_t epoch)
@@ -203,14 +212,50 @@ public:
         std::shared_lock generationLock(sessionGate_.processingMutex());
         std::lock_guard lock(mutex_);
         if (!started_) return 0;
+        const auto hasAcceptingWorker = std::any_of(
+            workers_.begin(), workers_.end(),
+            [](const auto& entry) { return entry.second->acceptingSubmissions; });
+        if (!hasAcceptingWorker) return 0;
+
+        const auto pixels = frame->image.total();
+        const auto bytesPerPixel = frame->image.elemSize();
+        if (bytesPerPixel == 0 ||
+            pixels > std::numeric_limits<std::size_t>::max() / bytesPerPixel)
+            return rejectForMemoryBudgetLocked();
+
+        const auto bytes = pixels * bytesPerPixel;
+        auto usage = inFlightFrameBytes_;
+        auto current = usage->load(std::memory_order_acquire);
+        for (;;)
+        {
+            if (bytes > limits_.maxInFlightFrameBytes ||
+                current > limits_.maxInFlightFrameBytes - bytes)
+                return rejectForMemoryBudgetLocked();
+            if (usage->compare_exchange_weak(current, current + bytes,
+                    std::memory_order_acq_rel, std::memory_order_acquire))
+                break;
+        }
+
+        std::shared_ptr<const FrameMemoryLease> lease;
+        try
+        {
+            lease = std::make_shared<FrameMemoryLease>(usage, bytes);
+        }
+        catch (const std::bad_alloc&)
+        {
+            usage->fetch_sub(bytes, std::memory_order_acq_rel);
+            return rejectForMemoryBudgetLocked();
+        }
+
         const auto now = std::chrono::steady_clock::now();
         std::size_t accepted = 0;
         for (auto& [id, worker] : workers_)
         {
+            (void)id;
             if (!worker->acceptingSubmissions) continue;
             if (submitFrameToWorker(*worker, frame, now,
                     sessionGate_.generation().load(std::memory_order_acquire),
-                    worker->configurationEpoch))
+                    worker->configurationEpoch, lease))
                 ++accepted;
         }
         return accepted;
@@ -380,12 +425,29 @@ private:
         return true;
     }
 
+private:
+    std::size_t rejectForMemoryBudgetLocked() noexcept
+    {
+        for (auto& [id, worker] : workers_)
+        {
+            (void)id;
+            if (worker->acceptingSubmissions)
+            {
+                worker->metrics.recordSubmitted();
+                worker->metrics.recordRejected();
+            }
+        }
+        return 0;
+    }
+
     mutable std::mutex mutex_;
     // Serializes add/remove/start/stop operations; never held by frame workers.
     std::mutex lifecycleMutex_;
     SourceSessionGate sessionGate_;
     std::unordered_map<std::string, std::unique_ptr<AlgorithmWorker>> workers_;
     AlgorithmDispatcherLimits limits_;
+    std::shared_ptr<std::atomic<std::size_t>> inFlightFrameBytes_ =
+        std::make_shared<std::atomic<std::size_t>>(0);
     ResultHandler resultHandler_;
     bool started_ = false;
     bool stopping_ = false;
