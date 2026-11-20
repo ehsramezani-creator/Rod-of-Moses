@@ -19,6 +19,9 @@ public:
     bool initialize() override;
     algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override;
+    algorithm_connector::AlgorithmExecution process(
+        const algorithm_connector::AlgorithmInput& input,
+        const algorithm_connector::AlgorithmExecutionContext& context) override;
     void shutdown() noexcept override;
     algorithm_connector::AlgorithmStatus status() const noexcept override;
 
