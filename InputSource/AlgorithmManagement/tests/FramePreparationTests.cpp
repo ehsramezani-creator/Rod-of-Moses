@@ -183,6 +183,20 @@ void testConfiguredResourceAndCacheLimits()
     check(second.frame != third.frame);
 }
 
+void testCacheByteBudgetDisablesRetention()
+{
+    auto source = makeFrame();
+    FramePreparationLimits limits;
+    limits.maxCacheBytes = 1;
+    FramePreparationService service(limits);
+    auto batch = service.beginBatch(makeBase(source));
+    FramePreparationRequest request;
+    const auto first = batch->prepare(request);
+    const auto second = batch->prepare(request);
+    check(first.isSuccess() && second.isSuccess());
+    check(first.frame != second.frame);
+}
+
 void testConcurrentEquivalentRequestsShareResult()
 {
     auto source = makeFrame();
@@ -217,6 +231,7 @@ int main()
     runTest("Fit padding and padding point", testFitPaddingAndPaddingPoint);
     runTest("Batch cache and failure isolation", testBatchCacheAndFailureIsolation);
     runTest("Configured resource and cache limits", testConfiguredResourceAndCacheLimits);
+    runTest("Cache byte budget disables retention", testCacheByteBudgetDisablesRetention);
     runTest("Concurrent equivalent requests", testConcurrentEquivalentRequestsShareResult);
     return 0;
 }
