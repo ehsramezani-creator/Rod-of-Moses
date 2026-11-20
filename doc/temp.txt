@@ -20,3 +20,12 @@ As long as testing or running the application on the user's computer is not requ
 ---
 
 **Explicit user authorization — 2026-11-20:** The user has clarified that experimental application-source and module edits are permitted on `feature/remediation-hardstone-2026-11`; this branch was created specifically for such experimental changes. This is a branch-scoped exception to Rule 1 only. Keep `hardstone` and `master` unchanged, and do not promote or merge the experimental work without the user's explicit approval.
+
+
+## Current experimental status — R-21 resource governance — 2026-11-20
+
+- The branch-scoped Rule 1 exception is being used only on this feature branch.
+- Implemented and committed: BaseFrame dimension/byte ceilings; frame-preparation input/output dimension, pixel, byte and cache-entry ceilings; dispatcher worker/per-worker queue/aggregate queue-slot ceilings; synchronized registry access; shared registry ownership by AlgorithmManager.
+- Regression tests were added for the limits, concurrent registry access, and manager-held registry lifetime.
+- These changes are not yet validated by a Windows build or CTest run. Aggregate in-flight byte accounting and overload metrics remain open.
+- `hardstone` and `master` remain untouched. No merge or promotion is authorized.
