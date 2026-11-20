@@ -39,3 +39,13 @@ As long as testing or running the application on the user's computer is not requ
 - AlgorithmRegistry access is synchronized; AlgorithmManager owns its registry through shared ownership.
 - Regression tests were added for these contracts, but Windows build and CTest are still pending at this HEAD.
 - Aggregate in-flight byte accounting and overload/rejection metrics remain open. `hardstone` and `master` are unchanged; no promotion or merge is authorized.
+
+
+## R-21 aggregate in-flight memory budget — 2026-11-20
+
+- Latest implementation checkpoint: `7d73468502fb5f70cbe0c2b6f1673015bf0a736d`.
+- Dispatcher now reserves estimated frame pixel-storage bytes across queued and executing work. Shared fan-out work uses one lease; connector-retained shared frame references keep the reservation alive.
+- Budget rejection is reflected in worker `rejected` counters; `inFlightFrameBytes()` exposes current aggregate usage.
+- Regression tests cover budget exhaustion/release, fan-out accounting, and connector-held frame references.
+- Windows build and CTest remain pending at this HEAD. Default budgets still need workload review.
+- `hardstone` and `master` unchanged; no merge or promotion authorized.
