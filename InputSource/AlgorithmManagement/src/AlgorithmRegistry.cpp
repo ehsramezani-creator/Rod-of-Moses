@@ -10,6 +10,7 @@ bool AlgorithmRegistry::registerModule(
     std::string& error)
 {
     error.clear();
+    std::unique_lock lock(mutex_);
 
     if (!module)
     {
@@ -43,12 +44,14 @@ bool AlgorithmRegistry::registerModule(
 std::shared_ptr<const IAlgorithmModule>
 AlgorithmRegistry::find(std::string_view moduleId) const noexcept
 {
+    std::shared_lock lock(mutex_);
     const auto it = modules_.find(moduleId);
     return it == modules_.end() ? nullptr : it->second;
 }
 
 std::vector<AlgorithmModuleDescriptor> AlgorithmRegistry::descriptors() const
 {
+    std::shared_lock lock(mutex_);
     std::vector<AlgorithmModuleDescriptor> result;
     result.reserve(modules_.size());
 
@@ -63,6 +66,7 @@ std::vector<AlgorithmModuleDescriptor> AlgorithmRegistry::descriptors() const
 
 std::size_t AlgorithmRegistry::size() const noexcept
 {
+    std::shared_lock lock(mutex_);
     return modules_.size();
 }
 
