@@ -17,13 +17,23 @@ public:
                                WorkerMap& workers,
                                std::mutex& registryMutex)
     {
-        return gate.transition([&workers, &registryMutex]
-        {
-            std::lock_guard lock(registryMutex);
-            for (auto& [id, worker] : workers)
-                worker->metrics.recordStaleDiscarded(
-                    static_cast<std::uint64_t>(worker->queue.clear()));
-        });
+        return gate.transition(
+            [&workers, &registryMutex]
+            {
+                std::lock_guard lock(registryMutex);
+                for (auto& [id, worker] : workers)
+                {
+                    (void)id;
+                    worker->requestActiveExecutionStop();
+                }
+            },
+            [&workers, &registryMutex]
+            {
+                std::lock_guard lock(registryMutex);
+                for (auto& [id, worker] : workers)
+                    worker->metrics.recordStaleDiscarded(
+                        static_cast<std::uint64_t>(worker->queue.clear()));
+            });
     }
 };
 
