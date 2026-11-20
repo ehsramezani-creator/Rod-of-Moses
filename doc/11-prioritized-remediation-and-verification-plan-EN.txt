@@ -150,24 +150,32 @@ P0 means correctness/evidence blockers before relying on the affected behavior. 
 
 ## 6. Phase D — Bounded execution and resource governance
 
-### D1. R-26 — Define cooperative cancellation, deadlines, and bounded shutdown
+### D1. R-26 — Define cooperative cancellation, deadlines, and safe shutdown
 
-**Observed in hardstone:** Connector processing is synchronous from the worker's perspective and has no cancellation token or deadline in the connector contract. Stop/join and source-generation transitions can wait for an in-flight process call.
+**Observed in hardstone:** Connector processing is synchronous from the worker's perspective and originally had no cancellation token or deadline in the connector contract. The feature branch now supplies a versioned cooperative execution context and classifies deadline expiry separately. This does not make arbitrary connector code forcibly interruptible.
+
+**Selected policy (engineering decision delegated by the user on 2026-11-20):**
+1. Cooperative cancellation and per-invocation deadlines are the supported in-process contract. Connectors must poll the execution context at bounded intervals around interruptible work and return promptly when cancellation/deadline is observed.
+2. A deadline is a cooperative execution budget, not a mechanism for killing a C++ thread. A connector that ignores it may continue running.
+3. For a non-cooperative connector, preserve the worker, connector, input, and all reachable application-owned state until the call returns; then join and shut down in normal order. Never detach such a worker and never use forced thread termination.
+4. GUI-triggered stop, source replacement, and shutdown must be asynchronous with respect to the Qt event thread. Request cancellation promptly, keep the owner alive while workers drain, and complete destruction only after safe join. The GUI must remain responsive even if a legacy connector delays worker completion.
+5. Do not add process isolation now. If a future product requirement demands a hard upper bound against arbitrary/untrusted connector code, treat out-of-process execution, IPC, crash containment, and process termination as a separate architecture milestone requiring explicit scope and security review.
 
 **Implementation tasks:**
-1. Define a versioned processing context with a cancellation signal and optional deadline.
-2. Specify which operations must poll cancellation and how often.
-3. Define timeout outcomes separately from algorithm failure, cancellation, and stale-generation rejection.
-4. Ensure queued work is cancelled/discarded on source transition and shutdown.
-5. Define a safe policy for non-cooperative algorithms. Do not detach a thread that still references application-owned objects; if hard termination is required, evaluate process isolation rather than unsafe thread termination.
-6. Keep UI lifecycle actions asynchronous while workers drain or stop.
+1. Keep the versioned cancellation/deadline context and distinct Cancelled/TimedOut outcomes covered by deterministic tests.
+2. Specify polling expectations for connector authors and document that deadlines are cooperative.
+3. Ensure queued work is cancelled/discarded on source transition and shutdown.
+4. Trace every GUI lifecycle caller and move blocking joins off the Qt event thread without destroying dispatcher/connector state prematurely.
+5. Add deterministic tests for cooperative cancellation, deadline expiry, source transition, shutdown, and a deliberately non-cooperative connector whose delayed return proves that the GUI-facing request path remains non-blocking while ownership is retained.
+6. Document process isolation as the only supported future escalation when hard termination is a product requirement.
 
 **Acceptance criteria:**
-- A cooperative test connector exits promptly after cancellation.
-- A deadline-expired result is classified distinctly and never presented as a valid detection.
-- Source transition prevents new old-generation work and does not wait for the full queue to drain.
-- Shutdown has a documented upper-bound policy for cooperative workers and a safe escalation policy for non-cooperative workers.
-- No worker is detached while it can access destroyed state.
+- A cooperative test connector exits promptly after cancellation and deadline expiry is reported distinctly from algorithm failure.
+- Source transition prevents new old-generation work and discards queued stale work without waiting for the entire queue to execute.
+- A non-cooperative test connector is never detached or force-terminated; its owner remains alive until it returns and is joined.
+- GUI stop/source-switch/close actions do not block the Qt event thread while workers drain; completion/destruction occurs only after join.
+- No hard shutdown-time guarantee is claimed for arbitrary in-process connector code. The bounded guarantee applies only to cooperative connectors that honor the documented polling contract.
+- Process isolation is not part of this remediation batch and must not be introduced implicitly.
 
 ### D2. R-21 — Add explicit memory, queue, dimension, and worker budgets
 
@@ -628,3 +636,18 @@ The new ROI-backing-allocation and externally-owned-storage regression cases are
 **R-26 status:** This validation confirms the registered cancellation/dispatcher test matrix still passes, but does not resolve the product-policy question for non-cooperative connectors or verify all GUI-thread lifecycle behavior. Keep R-26 open pending explicit policy acceptance and GUI lifecycle verification.
 
 The feature branch remains isolated. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
+
+
+## 24. R-26 engineering decision — cooperative in-process execution — 2026-11-20
+
+**Decision owner:** Technical Lead, with Software Architect and Real-Time Systems Engineer review; user explicitly delegated selection of the best engineering policy based on the repository role definitions.
+
+**Decision:** Retain in-process connector execution with cooperative cancellation and deadlines. Do not attempt forced thread termination and do not introduce process isolation in the current remediation scope. A non-cooperative legacy connector may delay worker completion indefinitely; safety takes precedence over an artificial shutdown deadline. Keep all objects reachable by the call alive until it returns and the worker is joined. The GUI-facing lifecycle must nevertheless remain responsive by requesting stop asynchronously and deferring final destruction until safe completion.
+
+**Why this is preferred now:** It preserves C++ object/thread safety and current module/deployment simplicity, while providing bounded cancellation behavior for connectors that implement the contract. General-purpose desktop scheduling cannot provide a hard real-time guarantee, and forcibly terminating a thread executing arbitrary C++ code risks locks, heaps, driver resources, and shared application state. Process isolation is the correct future option if hard termination becomes a product requirement, but adds IPC, serialization, process supervision, deployment, and security costs not justified by current verified product scope.
+
+**Implementation state:** The feature branch already has AlgorithmExecutionContext with a stop token and optional steady-clock deadline, plus worker-side cancellation propagation and distinct timeout/cancel outcomes. Static inspection of AlgorithmWorkerLifecycle::stop shows synchronous join(); the GUI call graph has not yet been fully traced. Therefore the policy decision is settled, but R-26 implementation/acceptance remains OPEN until GUI lifecycle callers are proven non-blocking and the delayed non-cooperative connector ownership test is added and passes.
+
+**Non-goals:** No claim of hard real-time behavior; no forced thread kill; no detached worker; no process isolation in this batch; no claim that GUI stop is already non-blocking.
+
+**Required next work:** Trace MainWindow and all dispatcher stop/reconfigure/source-transition callers; introduce a lifetime-safe asynchronous stop/completion path if required; test cooperative cancellation, deadline expiry, and delayed non-cooperative completion; then request Windows Debug/Release validation.
