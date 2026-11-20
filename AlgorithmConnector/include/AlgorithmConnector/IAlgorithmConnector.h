@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AlgorithmConnector/AlgorithmDescriptor.h"
+#include "AlgorithmConnector/AlgorithmExecutionContext.h"
 #include "AlgorithmConnector/AlgorithmExecution.h"
 #include "AlgorithmConnector/AlgorithmInput.h"
 #include "AlgorithmConnector/AlgorithmStatus.h"
@@ -21,6 +22,16 @@ public:
     // Return common execution metadata and an optional immutable typed payload.
     // Expected processing errors should be represented by result.succeeded=false.
     virtual AlgorithmExecution process(const AlgorithmInput& input) = 0;
+
+    // Compatibility bridge: legacy connectors remain callable but do not
+    // become cooperative merely by receiving this context. New connectors
+    // should override this overload and poll context.shouldStop().
+    virtual AlgorithmExecution process(const AlgorithmInput& input,
+                                       const AlgorithmExecutionContext& context)
+    {
+        (void)context;
+        return process(input);
+    }
 
     virtual void shutdown() noexcept = 0;
     virtual AlgorithmStatus status() const noexcept = 0;
