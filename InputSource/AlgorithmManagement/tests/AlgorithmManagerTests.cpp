@@ -150,11 +150,11 @@ std::shared_ptr<const adaptor::NormalizedFrame> makeFrame(std::uint64_t sequence
 
 void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
 {
-    AlgorithmRegistry registry;
+    auto registry = std::make_shared<AlgorithmRegistry>();
     std::string error;
-    check(registry.registerModule(std::make_shared<TestModule>("alpha"), error));
-    check(registry.registerModule(std::make_shared<TestModule>("beta"), error));
-    check(registry.registerModule(std::make_shared<TestModule>("gamma"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("alpha"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("beta"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("gamma"), error));
 
     std::atomic<std::uint64_t> alphaResults{0};
     std::atomic<std::uint64_t> betaResults{0};
@@ -244,9 +244,9 @@ void testIndependentLifecycleEpochFilteringAndDynamicRemoval()
 
 void testReconfigureStartFailureRestoresPreviousConfiguration()
 {
-    AlgorithmRegistry registry;
+    auto registry = std::make_shared<AlgorithmRegistry>();
     std::string error;
-    check(registry.registerModule(std::make_shared<TestModule>("rollback"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("rollback"), error));
     AlgorithmManager manager(registry);
     std::atomic<std::uint64_t> results{0};
     auto handler = [&results](AlgorithmManager::ImmutableExecution)
@@ -266,9 +266,9 @@ void testReconfigureStartFailureRestoresPreviousConfiguration()
 
 void testFaultedWorkerRemainsLogicallyEnabledUntilDisabled()
 {
-    AlgorithmRegistry registry;
+    auto registry = std::make_shared<AlgorithmRegistry>();
     std::string error;
-    check(registry.registerModule(std::make_shared<TestModule>("faulted"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("faulted"), error));
     AlgorithmManager manager(registry);
     check(manager.enable("faulted",
         std::make_shared<const TestConfiguration>("faulted", true, true), {}, {}, error));
@@ -286,9 +286,9 @@ void testFaultedWorkerRemainsLogicallyEnabledUntilDisabled()
 
 void testResultCallbackCanTransitionSourceSession()
 {
-    AlgorithmRegistry registry;
+    auto registry = std::make_shared<AlgorithmRegistry>();
     std::string error;
-    check(registry.registerModule(std::make_shared<TestModule>("callback-session"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("callback-session"), error));
     AlgorithmManager manager(registry);
     std::atomic<std::uint64_t> results{0};
     std::atomic<std::uint64_t> callbackGeneration{0};
@@ -308,10 +308,10 @@ void testResultCallbackCanTransitionSourceSession()
 }
 void testValidationAndWorkerStartFailureAreScoped()
 {
-    AlgorithmRegistry registry;
+    auto registry = std::make_shared<AlgorithmRegistry>();
     std::string error;
-    check(registry.registerModule(std::make_shared<TestModule>("healthy"), error));
-    check(registry.registerModule(std::make_shared<TestModule>("broken"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("healthy"), error));
+    check(registry->registerModule(std::make_shared<TestModule>("broken"), error));
 
     std::atomic<std::uint64_t> healthyResults{0};
     AlgorithmManager manager(registry);
