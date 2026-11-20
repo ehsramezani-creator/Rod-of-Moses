@@ -44,6 +44,7 @@ enum class FramePreparationErrorCode
     ResizePolicyRequired,
     InvalidResizePolicy,
     InvalidInterpolation,
+    ResourceLimitExceeded,
     AllocationFailure,
     ProcessingFailure
 };
