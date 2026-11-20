@@ -202,7 +202,11 @@ public:
             {
                 (void)id;
                 worker->acceptingSubmissions = false;
+                worker->requestActiveExecutionStop();
+                worker->thread.request_stop();
                 worker->queue.close();
+                worker->metrics.recordStaleDiscarded(
+                    static_cast<std::uint64_t>(worker->queue.clear()));
             }
         }
 
@@ -322,6 +326,8 @@ private:
             if (!worker->acceptingSubmissions && !worker->thread.joinable())
                 return false;
             worker->acceptingSubmissions = false;
+            worker->requestActiveExecutionStop();
+            worker->thread.request_stop();
             worker->queue.close();
             if (discardPending)
                 worker->metrics.recordStaleDiscarded(
