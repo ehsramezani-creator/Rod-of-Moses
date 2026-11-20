@@ -27,7 +27,7 @@ public:
     // calling worker. beginSourceSession/endSourceSession are permitted.
     using ResultHandler = std::function<void(ImmutableExecution)>;
 
-    explicit AlgorithmManager(const AlgorithmRegistry& registry);
+    explicit AlgorithmManager(std::shared_ptr<const AlgorithmRegistry> registry);
     AlgorithmManager(const AlgorithmManager&) = delete;
     AlgorithmManager& operator=(const AlgorithmManager&) = delete;
     ~AlgorithmManager();
@@ -95,7 +95,7 @@ private:
         std::shared_ptr<algorithm_connector::IAlgorithmConnector>& connector,
         std::string& error) const;
 
-    const AlgorithmRegistry& registry_;
+    std::shared_ptr<const AlgorithmRegistry> registry_;
     algorithm_connector::AlgorithmDispatcher dispatcher_;
     mutable std::mutex mutex_;
     std::mutex lifecycleMutex_;
