@@ -11,6 +11,7 @@
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 
 #include <cstdint>
+#include <string>
 
 namespace framecore
 {
@@ -39,6 +40,7 @@ private:
 
     HWND window_ = nullptr;
     bool opened_ = false;
+    std::string captureSessionId_;
 
     winrt::Windows::Graphics::Capture::GraphicsCaptureItem item_{nullptr};
     winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool framePool_{nullptr};
