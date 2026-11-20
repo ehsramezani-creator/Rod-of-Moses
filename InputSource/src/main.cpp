@@ -1838,6 +1838,11 @@ private:
 
     void stopRecordedStream()
     {
+        if (sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { stopRecordedStream(); });
+            return;
+        }
         if (frameTimer_) frameTimer_->stop();
         if (playPauseButton_) playPauseButton_->setText("Play");
         updatePlaybackButtonState();
