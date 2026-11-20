@@ -33,7 +33,8 @@ public:
     virtual AlgorithmExecution process(const AlgorithmInput& input,
                                        const AlgorithmExecutionContext& context)
     {
-        (void)context;
+        if (context.shouldStop())
+            return {};
         return process(input);
     }
 
