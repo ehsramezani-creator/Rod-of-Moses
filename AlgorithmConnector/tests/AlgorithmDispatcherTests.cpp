@@ -613,6 +613,37 @@ void testConfigurationEpochIsCapturedAndPropagated()
     dispatcher.stop();
 }
 
+void testAggregateInFlightFrameByteBudget()
+{
+    algorithm_connector::AlgorithmDispatcherLimits limits;
+    limits.maxInFlightFrameBytes = 12; // 2x2 CV_8UC3 frame
+    algorithm_connector::AlgorithmDispatcher dispatcher(limits);
+    auto connector = std::make_shared<BlockingConnector>();
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+    check(dispatcher.beginSourceSession() == 1);
+
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->entered.load(std::memory_order_acquire); }));
+    check(dispatcher.inFlightFrameBytes() == 12);
+
+    // The in-flight frame consumes the complete dispatcher-wide byte budget.
+    check(dispatcher.submit(makeFrame(2)) == 0);
+    check(dispatcher.metrics("blocking").rejected == 1);
+
+    connector->release.store(true, std::memory_order_release);
+    check(waitFor([&]
+    {
+        return dispatcher.metrics("blocking").processed == 1 &&
+               dispatcher.inFlightFrameBytes() == 0;
+    }));
+
+    check(dispatcher.submit(makeFrame(3)) == 1);
+    check(waitFor([&] { return dispatcher.metrics("blocking").processed == 2; }));
+    check(waitFor([&] { return dispatcher.inFlightFrameBytes() == 0; }));
+    dispatcher.stop();
+}
+
 void testDispatcherResourceBudgets()
 {
     algorithm_connector::AlgorithmDispatcherLimits limits;
@@ -673,6 +704,7 @@ int main()
     testSingleWorkerStopDiscardsOnlyItsPendingQueue();
     testConfigurationEpochIsCapturedAndPropagated();
     testConfigurationValidation();
+    testAggregateInFlightFrameByteBudget();
     testDispatcherResourceBudgets();
     testDispatcherCanRestartAfterStop();
     return 0;
