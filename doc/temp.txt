@@ -137,3 +137,14 @@ As long as testing or running the application on the user's computer is not requ
 - TemplateMatchingRuntime now receives the shared dispatcher owner and checks for null.
 - TemplateMatchingResultHandler now uses weak dispatcher ownership in worker/queued callbacks and QPointer guards for QObject/QLabel receivers; raw dispatcher reference capture removed.
 - Static read-back passed. Build/tests have not been run. This is preparatory ownership work only: all blocking GUI lifecycle paths remain synchronous and R-26 is still OPEN.
+
+
+## R-26 Qt lifecycle implementation design — 2026-11-20
+
+- Re-read current role definitions in master/roles (README, Technical Lead, Technical Project Manager, Software Architect, Senior Software Engineer, QA Engineer, Real-Time Systems Engineer, C++/Qt Engineer, Build & Release Engineer, Product Owner). Role files are read-only.
+- Re-read the R-26 plan and source call sites on feature/remediation-hardstone-2026-11. Feature HEAD at review start: 6b26e4d48370d9a201e2d38278f545c3ed93419a.
+- Confirmed Qt 6 Widgets is already linked by InputSource; QThread requires no additional Qt component.
+- Selected mechanism for the next code slice: one serialized MainWindow-owned Qt lifecycle coordinator using an owned QThread::create task, with queued GUI-thread continuations. Blocking dispatcher transitions/stop execute off the GUI thread; worker tasks capture no GUI objects; MainWindow close is deferred until safe completion.
+- Convert stop/start, source discovery, reset, template replacement, and close into serialized continuations. Keep owners alive if a non-cooperative connector delays completion. Never detach, force-terminate, or destroy a running task's owner.
+- Design checkpoint only. No source code changed in this step; no build/test is claimed. R-26 remains OPEN. Windows Debug/Release and GUI validation are required after implementation.
+- hardstone and master remain unchanged; no merge/promotion authorized.
