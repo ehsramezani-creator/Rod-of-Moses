@@ -433,7 +433,7 @@ void testEndSessionDrainsQueuedFramesAndAllowsNextSession()
     dispatcher.stop();
 }
 
-void testStopWaitsForInFlightWorkAndDrainsQueuedFrames()
+void testStopCancelsInFlightWorkAndDiscardsQueuedFrames()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
     auto connector = std::make_shared<BlockingConnector>();
@@ -457,15 +457,14 @@ void testStopWaitsForInFlightWorkAndDrainsQueuedFrames()
 
     {
         std::lock_guard lock(connector->mutex);
-        check(connector->sequences.size() == 2);
+        check(connector->sequences.size() == 1);
         check(connector->sequences[0] == 1);
-        check(connector->sequences[1] == 2);
         check(connector->generations[0] == generation);
-        check(connector->generations[1] == generation);
     }
 
     check(connector->shutdownCalled.load(std::memory_order_acquire));
-    check(dispatcher.metrics("blocking").processed == 2);
+    check(dispatcher.metrics("blocking").processed == 1);
+    check(dispatcher.metrics("blocking").staleDiscarded == 1);
     check(dispatcher.status("blocking").state == algorithm_connector::AlgorithmState::Stopped);
 }
 
@@ -636,7 +635,7 @@ int main()
     testFaultIsolation();
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
-    testStopWaitsForInFlightWorkAndDrainsQueuedFrames();
+    testStopCancelsInFlightWorkAndDiscardsQueuedFrames();
     testIndependentWorkerLifecycleAndDynamicRegistration();
     testSingleWorkerStopDiscardsOnlyItsPendingQueue();
     testConfigurationEpochIsCapturedAndPropagated();
