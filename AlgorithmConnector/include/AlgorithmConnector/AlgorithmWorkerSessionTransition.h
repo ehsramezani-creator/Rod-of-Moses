@@ -3,7 +3,7 @@
 #include "AlgorithmConnector/SourceSessionGate.h"
 
 #include <cstdint>
-#include <mutex>
+#include <mutex>\n#include <memory>\n#include <vector>\n#include <stop_token>
 
 namespace algorithm_connector
 {
@@ -20,12 +20,19 @@ public:
         return gate.transition(
             [&workers, &registryMutex]
             {
-                std::lock_guard lock(registryMutex);
-                for (auto& [id, worker] : workers)
+                std::vector<std::shared_ptr<std::stop_source>> activeSources;
                 {
-                    (void)id;
-                    worker->requestActiveExecutionStop();
+                    std::lock_guard lock(registryMutex);
+                    activeSources.reserve(workers.size());
+                    for (auto& [id, worker] : workers)
+                    {
+                        (void)id;
+                        if (auto source = worker->activeExecutionSource())
+                            activeSources.push_back(std::move(source));
+                    }
                 }
+                for (const auto& source : activeSources)
+                    source->request_stop();
             },
             [&workers, &registryMutex]
             {
