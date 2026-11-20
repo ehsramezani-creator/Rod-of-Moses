@@ -486,3 +486,16 @@ Validation status:
 - Windows Debug/Release compilation and execution: pending.
 - A skip of the integration test is not evidence that live capture or resize works.
 - The 24/24 Debug and Release results previously supplied predate these new test targets and do not validate them.
+
+### R-29 follow-up — Per-open identity correction (2026-11-20)
+
+The first implementation used PID + HWND as the Direct source ID. Review against the R-29 acceptance criteria showed that reopening the same window could reproduce the same descriptor identity. The implementation has therefore been tightened:
+
+- `DirectFrameSource` now generates a monotonically unique capture-session token for each successful `open()` within the process.
+- `SourceDescriptor::identityStable` remains `false`; this token identifies one capture session, not a durable physical window.
+- `close()` clears the token. Reopening the same `DirectFrameSource` creates a different token.
+- The Windows integration test now closes and reopens the same window and asserts that the second session ID is non-empty and different.
+
+**Commits:** header `c030ddc7eebe70394330e86a54d2c5b32ea6c89a`; implementation `3231ac827af05dea9c5bc249ca2047ff356da74c`; integration regression test `2f4e34f9f5ba3a8a618951397469767ff9745ff6`.
+
+**Evidence status:** Git read-back confirms the source and test edits are present. Windows Debug/Release compilation, CTest execution, and the live Graphics Capture reopen scenario remain pending on the user's Windows environment. This is an implementation update, not a validation claim.
