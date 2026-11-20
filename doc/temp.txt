@@ -308,3 +308,14 @@ As long as testing or running the application on the user's computer is not requ
 - Static Git read-back confirms both shutdown and reset use the shared helper and the separate shutdown thread member is gone. **No Windows build, CTest, or GUI validation has been run for this change.** User-side Debug/Release builds and full non-empty CTest are required before accepting it.
 - Next: migrate source stop/start as a continuation chain, ensuring old source close (especially WinRT DirectCapture) stays on the GUI thread and new source open happens only after dispatcher transition completes. Then fold discovery, preview failures, and template replacement into the same serialized state.
 - R-26 remains OPEN. All edits are confined to `feature/remediation-hardstone-2026-11`; `master` and `hardstone` remain unchanged; no merge or promotion is authorized.
+
+## R-26 shared lifecycle-task foundation — Windows validation — 2026-11-21
+
+- User reports that source commit `2099e1381fd88da99e7622fa84c762ffb4811765` builds successfully in both Debug and Release on Windows.
+- Debug CTest: **27/27 passed**, 0 failures; `DirectCaptureWindowsIntegrationTests` passed.
+- Release CTest: **27/27 passed**, 0 failures; `DirectCaptureWindowsIntegrationTests` passed.
+- Total: **54/54 test executions passed** across the two configurations.
+- The tested code commit is `2099e13`; current feature branch HEAD at this documentation checkpoint is `4eb75f6e779ab183df8d39af585b8b6b1365eda3`, whose parent is the tested code commit and whose change records this lifecycle foundation in the checklist.
+- This validates the shared MainWindow lifecycle-task helper plus its current shutdown and Adaptor-reset call sites. It does **not** validate the remaining synchronous source stop/start/switch, discovery, preview-error, or TemplateMatching replacement paths, nor manual GUI responsiveness. R-26 remains OPEN.
+- Next: migrate source stop/start as one serialized continuation flow. Keep source-object teardown on the GUI thread, especially WinRT-affine `DirectFrameSource::close()`; worker tasks may perform only dispatcher session transitions/joins while retaining shared ownership.
+- No merge or promotion. `master` and `hardstone` remain unchanged.
