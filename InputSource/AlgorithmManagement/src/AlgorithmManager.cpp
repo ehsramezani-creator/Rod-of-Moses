@@ -3,14 +3,18 @@
 #include <exception>
 #include <limits>
 #include <string_view>
+#include <stdexcept>
 #include <utility>
 
 namespace algorithm_management
 {
 
-AlgorithmManager::AlgorithmManager(const AlgorithmRegistry& registry)
-    : registry_(registry)
+AlgorithmManager::AlgorithmManager(std::shared_ptr<const AlgorithmRegistry> registry)
+    : registry_(std::move(registry))
 {
+    if (!registry_)
+        throw std::invalid_argument("AlgorithmManager requires an owned registry.");
+
     dispatcher_.setResultHandler(
         [this](const algorithm_connector::AlgorithmExecution& execution)
         {
@@ -103,7 +107,7 @@ bool AlgorithmManager::enable(
     std::lock_guard lifecycleLock(lifecycleMutex_);
     error.clear();
 
-    const auto module = registry_.find(algorithmId);
+    const auto module = registry_->find(algorithmId);
     if (!module)
     {
         error = "Algorithm module is not registered.";
