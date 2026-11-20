@@ -93,3 +93,15 @@ As long as testing or running the application on the user's computer is not requ
 - Default limits remain provisional pending representative workload benchmarks; no tuning was made without measurements.
 - R-26 policy recommendation is recorded in section 22 of the prioritized plan: never detach/forcibly kill in-process worker threads; non-cooperative calls may delay join; strict upper bounds require process isolation. This recommendation is **not Product Owner accepted** and GUI non-blocking lifecycle behavior remains to verify.
 - Latest plan/doc update is commit `b8d27d9aef770b3f3a9b131eb129018b54b5fa68`. `hardstone` and `master` remain untouched; no merge or promotion is authorized.
+
+
+## R-21 backing-allocation correction — Windows validation passed — 2026-11-20
+
+- Validated source commit: `e44946d2d20b9e4917b6c475a1821b50c5d14d96`; checked-out feature HEAD: `cbe9e8a688be58f0c0e4df2324db23d73f59352b` (subsequent commits are documentation/checklist updates).
+- User supplied successful Debug and Release builds and full CTest runs: **27/27 passed** in Debug (6.03 s) and **27/27 passed** in Release (4.13 s).
+- The ROI parent-allocation and external-storage rejection regressions are included in the passing `AlgorithmDispatcherUnitTests` target in both configurations.
+- `DirectCaptureWindowsIntegrationTests` passed in Debug (2.18 s) and Release (0.53 s); no skip was reported.
+- This supersedes the preceding pending-validation note. R-21 backing-allocation correction is validated on the user's Windows environment.
+- Still open under R-21: benchmark representative workloads and observe long-session memory before changing provisional limits. Dispatcher accounting is not a process-wide RSS cap.
+- R-26 remains open: the test matrix passes, but non-cooperative connector policy acceptance and GUI non-blocking lifecycle verification are outstanding.
+- Feature branch only. `hardstone` and `master` unchanged; no merge or promotion authorized.
