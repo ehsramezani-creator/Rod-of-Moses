@@ -724,3 +724,16 @@ The next implementation slice will use a single serialized, MainWindow-owned Qt 
 - The coordinator must have an explicit invariant that its owner cannot be destroyed while its QThread is running; the normal window close path enforces this. Completion callbacks use guarded QObject receivers and weak dispatcher references.
 
 Pre-implementation review: Qt 6 Widgets is already a required target dependency; no new Qt component is required for QThread. The current source confirms all synchronous call sites listed in sections 25–26 remain. This design is not yet implemented or tested. Before accepting code, add deterministic delayed non-cooperative connector tests, lifecycle serialization/repeated-request tests, stale-generation tests, and deferred-close tests. R-26 remains OPEN until Windows Debug/Release builds, CTest, and manual GUI validation pass.
+
+
+## 28. R-26 first asynchronous shutdown slice — 2026-11-20
+
+Implemented on the feature branch in InputSource/src/main.cpp:
+- MainWindow close now ignores the first close event, stops the GUI frame timer, disables the window, and launches an owned QThread::create task.
+- The task captures only a shared AlgorithmDispatcher owner; it performs endSourceSession() and stop() off the GUI thread. Exceptions from the transition are contained and stop() is still attempted.
+- A queued finished continuation on the GUI thread closes Direct/Webcam/Recorded source objects, marks shutdown complete, schedules QThread object deletion, and reissues close(). The second close is accepted.
+- MainWindow destructor no longer directly calls dispatcher.stop(); source objects are released only after the deferred shutdown continuation.
+
+This is deliberately only the application-close path, not the complete R-26 lifecycle coordinator. Source stop/start, discovery, resetAdaptorStream, and TemplateMatchingRuntime::replace still have synchronous transitions and remain follow-up work. The shutdown task is owned by MainWindow and no detached thread or forced termination is used. A non-cooperative connector can keep close pending while the GUI event loop remains available.
+
+Static Git read-back confirms the code shape. No build or tests were run in this environment; do not treat this as validated. Required next checks: compile InputSource Debug/Release, add deterministic close/deferred-lifetime tests including delayed non-cooperative connector, then Windows GUI close and source lifecycle validation. R-26 remains OPEN.
