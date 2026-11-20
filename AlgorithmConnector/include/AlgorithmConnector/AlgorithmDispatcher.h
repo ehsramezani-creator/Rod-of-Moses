@@ -180,7 +180,7 @@ public:
         return sessionGate_.generation().load(std::memory_order_acquire);
     }
 
-    // Estimated pixel-storage bytes held by queued or executing submissions.
+    // OpenCV backing-allocation bytes held by queued or executing submissions.
     std::size_t inFlightFrameBytes() const noexcept
     {
         return inFlightFrameBytes_->load(std::memory_order_acquire);
