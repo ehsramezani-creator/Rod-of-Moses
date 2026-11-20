@@ -126,8 +126,8 @@ public:
         return result;
     }
 
-    // Stops one connector, discarding its queued frames and waiting only for
-    // its currently executing process() call. Other workers keep running.
+    // Stops one connector, discarding queued frames and requesting cooperative
+    // cancellation of its in-flight call. Non-cooperative calls must still return.
     bool stopConnector(const std::string& id)
     {
         std::lock_guard lifecycleLock(lifecycleMutex_);
