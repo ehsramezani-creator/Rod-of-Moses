@@ -248,3 +248,11 @@ As long as testing or running the application on the user's computer is not requ
 - Confirmed exit `0xc0000409` is produced by the test's deliberate `std::abort()` after a failed `check`, not independent evidence of memory corruption. The failing condition is `staleDiscarded >= 2`.
 - Added narrow test-only diagnostic output immediately before that assertion: cancelled count, staleDiscarded count, queue depth, processed count, and cooperative connector start count. The assertion is unchanged. This should expose which accounting path is missing on the next Release failure.
 - No production code or assertion weakened. Await user Debug/Release build and repeated full Release CTest to collect the diagnostic line. R-26 remains OPEN; async GUI lifecycle manual tests and remaining source-operation coordination remain pending. Work is limited to `feature/remediation-hardstone-2026-11`; `master` and `hardstone` untouched; no promotion/merge.
+
+## Feature-branch tracking repair — 2026-11-20
+
+- User added the feature branch to `remote.origin.fetch` and successfully configured `feature/remediation-hardstone-2026-11` to track `origin/feature/remediation-hardstone-2026-11`.
+- `git branch -vv` confirms local and remote feature refs are aligned at `7c73ea4`; `git status --short --branch` reports a clean working tree with no ahead/behind indicator.
+- This resolves the earlier tracking configuration issue. No project source or other branch was changed.
+- Next: build Debug and Release at the current feature HEAD and run the complete non-empty 27-test CTest inventory. Capture the new cooperative-transition diagnostic line if the intermittent Release assertion recurs.
+- R-26 remains OPEN. `master` and `hardstone` remain unchanged; no promotion or merge is authorized.
