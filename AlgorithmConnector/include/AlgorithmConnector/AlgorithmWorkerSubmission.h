@@ -19,7 +19,8 @@ inline bool submitFrameToWorker(
     std::shared_ptr<const adaptor::NormalizedFrame> frame,
     std::chrono::steady_clock::time_point deliveredAt,
     std::uint64_t generation,
-    std::uint64_t configurationEpoch = 1)
+    std::uint64_t configurationEpoch = 1,
+    std::shared_ptr<const FrameMemoryLease> memoryLease = {})
 {
     if (worker.faulted.load(std::memory_order_relaxed))
         return false;
@@ -50,6 +51,7 @@ inline bool submitFrameToWorker(
 
     AlgorithmInput input;
     input.frame = std::move(frame);
+    input.memoryLease = std::move(memoryLease);
     input.deliveredAt = deliveredAt;
     input.generation = generation;
     input.configurationEpoch = configurationEpoch;
