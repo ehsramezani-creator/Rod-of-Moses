@@ -178,3 +178,13 @@ As long as testing or running the application on the user's computer is not requ
 - Git inspection confirms InputSource/CMakeLists.txt is the CMake source root and defines BUILD_TESTING/CTest. Root-level CMakeLists.txt and InputSource/CMakePresets.json are absent.
 - Next: configure a fresh isolated build directory (InputSource/build-r26-validation) using the Visual Studio 18 2026 x64 generator and the user's vcpkg toolchain; then require a non-empty CTest inventory before building/testing. Do not delete or overwrite the existing build-validation directory.
 - No source code changes or validation success claimed. R-26 remains OPEN; master and hardstone unchanged.
+
+
+## Windows vcpkg baseline correction — 2026-11-20
+
+- The failed configure used the non-baseline checkout at `C:\Users\ehsra\Documents\GitHub\vcpkg` as `CMAKE_TOOLCHAIN_FILE`. Its version database does not contain the manifest-pinned OpenCV 4.14.0 and Qt 6.11.3 versions, so vcpkg manifest installation failed before CMake generation.
+- Re-read the hardstone build guide and manifest. The authoritative tool root is `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741`; the manifest's `builtin-baseline` is `a4f7741c53c97354fc43222fea17955c657dd549`. The separate `C:\Users\ehsra\Documents\GitHub\vcpkg` checkout is used only for `VCPKG_DOWNLOADS=C:\Users\ehsra\Documents\GitHub\vcpkg\downloads`.
+- Confirmed the feature-branch `InputSource/vcpkg.json` is identical to hardstone's manifest (blob `36a4125763e2ce69a7ab11838b3c83a848608348`); no manifest edit is needed.
+- The prior `build-r26-validation` configure is incomplete and has zero registered tests. No build or tests ran. Do not treat CTest's empty-inventory exit code as success.
+- Next: verify the dedicated baseline checkout's actual HEAD and toolchain file, set the two documented environment variables, then configure a separate clean path `InputSource/build-r26-validation-baseline` (do not delete/overwrite either previous build directory). Require non-zero CTest inventory before any test run.
+- R-26 remains OPEN; no source change, validation pass, promotion, or merge is claimed. `hardstone` and `master` remain unchanged.
