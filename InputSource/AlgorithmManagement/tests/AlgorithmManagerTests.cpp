@@ -341,6 +341,24 @@ void testValidationAndWorkerStartFailureAreScoped()
     check(manager.remove("healthy", error));
 }
 
+void testManagerRetainsRegistryLifetime()
+{
+    auto registry = std::make_shared<AlgorithmRegistry>();
+    std::weak_ptr<AlgorithmRegistry> lifetime = registry;
+    std::string error;
+    check(registry->registerModule(
+        std::make_shared<TestModule>("owned-registry"), error));
+
+    AlgorithmManager manager(registry);
+    registry.reset();
+    check(!lifetime.expired());
+
+    check(manager.enable("owned-registry",
+        std::make_shared<const TestConfiguration>("owned-registry"), {}, {}, error));
+    check(manager.isEnabled("owned-registry"));
+    check(manager.remove("owned-registry", error));
+}
+
 } // namespace
 
 int main()
@@ -350,5 +368,6 @@ int main()
     testFaultedWorkerRemainsLogicallyEnabledUntilDisabled();
     testResultCallbackCanTransitionSourceSession();
     testValidationAndWorkerStartFailureAreScoped();
+    testManagerRetainsRegistryLifetime();
     return 0;
 }
