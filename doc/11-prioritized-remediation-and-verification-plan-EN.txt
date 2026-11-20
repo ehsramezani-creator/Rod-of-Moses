@@ -541,3 +541,7 @@ The feature branch remains isolated. No merge or promotion was performed; `hards
 - The new tests and all Debug/Release suites have **not yet been run on the user's Windows environment**. This checkpoint is source-level implementation evidence only.
 
 **Next verification:** Run the focused `AlgorithmDispatcherUnitTests` and complete Debug/Release CTest suites on Windows. Report actual elapsed time and confirm the cooperative transition/deadline cases pass. Do not mark R-26 complete until this evidence and the non-cooperative policy review are accepted.
+
+**Latest R-26 source checkpoint:** `5e1cf8c5d2c1873e6e13a7d23fc031c941ae4352`.
+Changed areas: AlgorithmConnector execution context/interface, result outcome and metrics contracts, worker deadline/cancellation lifecycle, source-session transition gate, dispatcher/lifecycle shutdown, Template Matching context polling, and dispatcher regression tests.
+Static read-back confirms the new context and tests are present. No Windows build or CTest result is claimed.
