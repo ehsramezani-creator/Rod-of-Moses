@@ -3,7 +3,10 @@
 #include "AlgorithmConnector/SourceSessionGate.h"
 
 #include <cstdint>
-#include <mutex>\n#include <memory>\n#include <vector>\n#include <stop_token>
+#include <mutex>
+#include <memory>
+#include <vector>
+#include <stop_token>
 
 namespace algorithm_connector
 {
