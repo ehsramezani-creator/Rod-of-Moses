@@ -429,7 +429,8 @@ void testEndSessionDrainsQueuedFramesAndAllowsNextSession()
         check(connector->generations[1] == nextGeneration);
     }
 
-    check(dispatcher.metrics("blocking").staleDiscarded == 1);
+    check(dispatcher.metrics("blocking").staleDiscarded == 2);
+    check(dispatcher.metrics("blocking").cancelled == 1);
     dispatcher.stop();
 }
 
