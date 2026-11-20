@@ -11,7 +11,8 @@ namespace algorithm_management
 BaseFrameCreationResult BaseFrameFactory::create(
     const framecore::StandardFrame& frame,
     const framecore::SourceDescriptor& sourceDescriptor,
-    std::uint64_t generation)
+    std::uint64_t generation,
+    BaseFrameCreationLimits limits)
 {
     if (!frame.isValid())
         return {{}, BaseFrameCreationErrorCode::InvalidStandardFrame,
@@ -30,10 +31,21 @@ BaseFrameCreationResult BaseFrameFactory::create(
                 "StandardFrame dimensions or packed storage size are invalid."};
     }
 
+    const auto inputWidth = static_cast<std::size_t>(width);
+    const auto inputHeight = static_cast<std::size_t>(height);
+    const auto byteCount = stride * inputHeight;
+    if (limits.maxDimension <= 0 || limits.maxBytes == 0 ||
+        width > limits.maxDimension || height > limits.maxDimension ||
+        byteCount > limits.maxBytes)
+    {
+        return {{}, BaseFrameCreationErrorCode::ResourceLimitExceeded,
+                "StandardFrame exceeds configured BaseFrame resource limits."};
+    }
+
     try
     {
         auto pixels = std::make_shared<std::vector<std::uint8_t>>(
-            stride * static_cast<std::size_t>(height));
+            byteCount);
 
         for (int row = 0; row < height; ++row)
         {
