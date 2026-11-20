@@ -13,21 +13,34 @@
 class TemplateMatchingResultHandler final
 {
 public:
-    static void install(algorithm_connector::AlgorithmDispatcher& dispatcher,
-                        QObject* receiver, QLabel* resultLabel)
+    static void install(
+        const std::shared_ptr<algorithm_connector::AlgorithmDispatcher>& dispatcher,
+        QObject* receiver, QLabel* resultLabel)
     {
-        QPointer<QLabel> safeLabel(resultLabel);
-        dispatcher.setResultHandler(
-            [&dispatcher, receiver, safeLabel](
+        if (!dispatcher || !receiver || !resultLabel)
+            return;
+
+        const std::weak_ptr<algorithm_connector::AlgorithmDispatcher> weakDispatcher =
+            dispatcher;
+        const QPointer<QObject> safeReceiver(receiver);
+        const QPointer<QLabel> safeLabel(resultLabel);
+
+        dispatcher->setResultHandler(
+            [weakDispatcher, safeReceiver, safeLabel](
                 const algorithm_connector::AlgorithmExecution& execution)
             {
                 const auto result = execution.result;
                 const auto output = execution.output;
-                QMetaObject::invokeMethod(receiver,
-                    [&dispatcher, safeLabel, result, output]()
+                auto* receiverObject = safeReceiver.data();
+                if (!receiverObject)
+                    return;
+
+                QMetaObject::invokeMethod(receiverObject,
+                    [weakDispatcher, safeLabel, result, output]()
                     {
-                        if (!safeLabel ||
-                            result.generation != dispatcher.currentGeneration())
+                        const auto dispatcherOwner = weakDispatcher.lock();
+                        if (!dispatcherOwner || !safeLabel ||
+                            result.generation != dispatcherOwner->currentGeneration())
                             return;
 
                         if (!result.succeeded)
