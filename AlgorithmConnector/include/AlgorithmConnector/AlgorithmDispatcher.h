@@ -45,7 +45,7 @@ class AlgorithmDispatcher final
 public:
     using ResultHandler = std::function<void(const AlgorithmExecution&)>;
 
-    explicit AlgorithmDispatcher(AlgorithmDispatcherLimits limits = {}) noexcept
+    explicit AlgorithmDispatcher(AlgorithmDispatcherLimits limits = {})
         : limits_(limits) {}
     AlgorithmDispatcher(const AlgorithmDispatcher&) = delete;
     AlgorithmDispatcher& operator=(const AlgorithmDispatcher&) = delete;
