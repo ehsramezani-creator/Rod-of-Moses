@@ -1,11 +1,14 @@
 #include "AlgorithmManagement/AlgorithmRegistry.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -113,6 +116,32 @@ void testEnumerationIsDeterministic()
     check(items[2].id == "zeta");
 }
 
+void testConcurrentRegistrationAndReadAccess()
+{
+    AlgorithmRegistry registry;
+    std::atomic<bool> done{false};
+    std::thread reader([&]
+    {
+        while (!done.load(std::memory_order_acquire))
+        {
+            (void)registry.size();
+            (void)registry.find("module-10");
+            (void)registry.descriptors();
+        }
+    });
+
+    for (int i = 0; i < 100; ++i)
+    {
+        std::string error;
+        check(registry.registerModule(
+            std::make_shared<TestModule>("module-" + std::to_string(i)), error));
+    }
+
+    done.store(true, std::memory_order_release);
+    reader.join();
+    check(registry.size() == 100);
+}
+
 } // namespace
 
 int main()
@@ -122,5 +151,6 @@ int main()
     testRejectsDuplicateIds();
     testRejectsIncompatibleApiVersion();
     testEnumerationIsDeterministic();
+    testConcurrentRegistrationAndReadAccess();
     return 0;
 }
