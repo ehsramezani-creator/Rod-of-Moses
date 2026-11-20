@@ -240,7 +240,7 @@ public:
         std::shared_ptr<const FrameMemoryLease> lease;
         try
         {
-            lease = std::make_shared<FrameMemoryLease>(usage, bytes);
+            lease = std::make_shared<FrameMemoryLease>(frame, usage, bytes);
         }
         catch (const std::bad_alloc&)
         {
@@ -248,13 +248,18 @@ public:
             return rejectForMemoryBudgetLocked();
         }
 
+        // Alias the frame through the lease control block so connectors that
+        // retain a shared frame reference also retain its byte reservation.
+        const std::shared_ptr<const adaptor::NormalizedFrame> budgetedFrame(
+            lease, frame.get());
+
         const auto now = std::chrono::steady_clock::now();
         std::size_t accepted = 0;
         for (auto& [id, worker] : workers_)
         {
             (void)id;
             if (!worker->acceptingSubmissions) continue;
-            if (submitFrameToWorker(*worker, frame, now,
+            if (submitFrameToWorker(*worker, budgetedFrame, now,
                     sessionGate_.generation().load(std::memory_order_acquire),
                     worker->configurationEpoch, lease))
                 ++accepted;
