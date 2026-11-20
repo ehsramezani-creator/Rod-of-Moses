@@ -3,6 +3,7 @@
 #include "AlgorithmManagement/BaseFrame.h"
 #include "StandardFrame.h"
 
+#include <cstddef>
 #include <memory>
 #include <string>
 
