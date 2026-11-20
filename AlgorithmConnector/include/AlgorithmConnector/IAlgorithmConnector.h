@@ -24,7 +24,9 @@ public:
     virtual AlgorithmExecution process(const AlgorithmInput& input) = 0;
 
     // Legacy connectors default to non-cooperative execution. A connector may
-    // advertise support only when its implementation polls the supplied context.
+    // advertise support only when it polls before expensive phases and at least
+    // every 10 ms in long-running loops. Non-interruptible API calls must be
+    // documented and must not be represented as promptly cancellable.
     virtual bool supportsCooperativeCancellation() const noexcept { return false; }
 
     // Compatibility bridge: legacy connectors remain callable but do not
