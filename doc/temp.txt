@@ -67,3 +67,16 @@ As long as testing or running the application on the user's computer is not requ
 - Fixed `TemplateMatchingConnectorTests.cpp` aggregate initialization by supplying an empty `FrameMemoryLease` before timestamp and generation.
 - Commit: `23fac1f509837e591af30b9d452b4d38c10abb79`.
 - Windows rebuild and CTest are required to verify the fix and determine whether the Debug DirectCapture resize failure reproduces. No validation is claimed yet.
+
+
+## Windows validation result — R-21 / R-26 — 2026-11-20
+
+- User completed successful Debug and Release builds at checked-out branch HEAD `9401571a7942de99ea90e1eedeb551c9fa9c7c91`; the validated application/test source commit is its parent `23fac1f509837e591af30b9d452b4d38c10abb79`. The intervening commit changes only this checklist.
+- Debug: build succeeded; CTest **27/27 passed**, 0 failures (4.02 s).
+- Release: build succeeded; CTest **27/27 passed**, 0 failures (4.13 s).
+- The compile-fixture correction in `TemplateMatchingConnectorTests.cpp` is verified. The earlier Debug DirectCapture resize failure did not reproduce: the Windows integration test passed in Debug (0.48 s) and Release (0.56 s).
+- This supersedes the preceding compile-blocker and 26/27 Debug failure notes above. The 27-test inventory ran in both configurations; no integration-test skip was reported.
+- R-21: Windows build/CTest checkpoint passed. Still review default memory/queue limits against representative workloads and whether `rows * step[0]` accounts adequately for non-contiguous/ROI backing storage.
+- R-26: Windows build/CTest checkpoint passed, including dispatcher-related tests. Non-cooperative legacy connectors can still delay transitions/shutdown; hard termination requires process isolation and is not implemented. Do not mark R-26 fully complete until this limitation/policy is reviewed.
+- Detailed evidence and scope are recorded in section 21 of `doc/11-prioritized-remediation-and-verification-plan-EN.txt`.
+- `hardstone` and `master` remain untouched. No merge or promotion is authorized.
