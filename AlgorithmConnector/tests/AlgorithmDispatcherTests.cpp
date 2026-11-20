@@ -658,6 +658,33 @@ void testAggregateInFlightFrameByteBudget()
     dispatcher.stop();
 }
 
+void testFrameByteReservationFollowsRetainedFrameReferences()
+{
+    algorithm_connector::AlgorithmDispatcherLimits limits;
+    limits.maxInFlightFrameBytes = 12;
+    algorithm_connector::AlgorithmDispatcher dispatcher(limits);
+    auto connector = std::make_shared<CountingConnector>("retaining", false, true);
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+    check(dispatcher.beginSourceSession() == 1);
+
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->processed.load() == 1; }));
+    check(connector->retainedFrame != nullptr);
+    check(dispatcher.inFlightFrameBytes() == 12);
+
+    // A connector-held shared frame reference keeps the reservation alive.
+    check(dispatcher.submit(makeFrame(2)) == 0);
+    connector->retainedFrame.reset();
+    check(waitFor([&] { return dispatcher.inFlightFrameBytes() == 0; }));
+
+    check(dispatcher.submit(makeFrame(3)) == 1);
+    check(waitFor([&] { return connector->processed.load() == 2; }));
+    connector->retainedFrame.reset();
+    check(waitFor([&] { return dispatcher.inFlightFrameBytes() == 0; }));
+    dispatcher.stop();
+}
+
 void testDispatcherResourceBudgets()
 {
     algorithm_connector::AlgorithmDispatcherLimits limits;
@@ -719,6 +746,7 @@ int main()
     testConfigurationEpochIsCapturedAndPropagated();
     testConfigurationValidation();
     testAggregateInFlightFrameByteBudget();
+    testFrameByteReservationFollowsRetainedFrameReferences();
     testDispatcherResourceBudgets();
     testDispatcherCanRestartAfterStop();
     return 0;
