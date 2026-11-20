@@ -168,3 +168,13 @@ As long as testing or running the application on the user's computer is not requ
 - Source stop/start, discovery, resetAdaptorStream, and TemplateMatchingRuntime::replace remain synchronous and R-26 remains OPEN.
 - Windows validation is now required before further lifecycle implementation: Debug and Release builds plus full CTest. No runtime or build success is claimed.
 - All changes remain on feature/remediation-hardstone-2026-11. master and hardstone unchanged; no promotion/merge.
+
+
+## Windows validation attempt — build directory not configured — 2026-11-20
+
+- User fast-forwarded the feature branch to commit 6a9256a9f4d409f751f44a21941ee6af7e1fd238.
+- Attempted Debug and Release builds using InputSource/build-validation. MSBuild reported missing ALL_BUILD.vcxproj (MSB1009); therefore neither build ran.
+- CTest reported "No tests were found" in both configurations. These are not passing test runs; no tests executed. The shell guard did not catch this because CTest returned success for an empty test inventory.
+- Git inspection confirms InputSource/CMakeLists.txt is the CMake source root and defines BUILD_TESTING/CTest. Root-level CMakeLists.txt and InputSource/CMakePresets.json are absent.
+- Next: configure a fresh isolated build directory (InputSource/build-r26-validation) using the Visual Studio 18 2026 x64 generator and the user's vcpkg toolchain; then require a non-empty CTest inventory before building/testing. Do not delete or overwrite the existing build-validation directory.
+- No source code changes or validation success claimed. R-26 remains OPEN; master and hardstone unchanged.
