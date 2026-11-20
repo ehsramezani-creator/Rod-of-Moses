@@ -663,3 +663,38 @@ Inspection of the feature-branch source confirms the non-blocking GUI requiremen
 - AlgorithmWorkerLifecycle::stop and AlgorithmDispatcher::stop synchronously join worker threads.
 
 **Consequence:** The policy decision is sound, but simply moving dispatcher.stop() to a background thread is insufficient. Source-session transitions and connector replacement must also be sequenced asynchronously, and MainWindow/dispatcher/connector/source lifetimes must remain valid until completion. Closing the window must be deferred until the asynchronous shutdown completes. No application source has been changed for this audit; the next implementation must address all these paths coherently, not hide the block behind a detached thread.
+
+
+## 25. R-26 complete GUI lifecycle call-graph audit and implementation boundary — 2026-11-20
+
+The second static pass traced the MainWindow source-control paths and result callback lifetime. Findings below are from feature-branch source at the audit checkpoint; they are not runtime reproductions.
+
+### Additional blocking/coupled paths
+
+- Source option toggles call stopCamera/stopRecorded/stopDirect when the selected source is deselected.
+- startCamera(), startDirect(), and startRecorded() call the other stop routines before opening/starting their selected source. Converting stop to asynchronous work therefore requires continuation-based start sequencing; the new source must not open while the old source transition is pending.
+- discoverCameras() and discoverWindows() can request source stop and then immediately mutate their discovery lists. These operations must be deferred until source teardown completes.
+- Preview/error handlers also call source-stop methods. They must use the same serialized lifecycle path rather than retaining a synchronous fallback.
+- resetAdaptorStream() performs a synchronous endSourceSession()/beginSourceSession() pair and is another GUI-blocking transition path.
+- TemplateMatchingResultHandler::install captures AlgorithmDispatcher by reference in both the worker callback and the queued GUI lambda. Once dispatcher ownership becomes asynchronous, this is a lifetime hazard; the callback must use safe shared/weak ownership and a guarded Qt receiver.
+- AlgorithmDispatcher is currently a value member of MainWindow and its destructor calls stop(). Moving stop to another thread without changing ownership would leave a dangling dispatcher reference or make MainWindow destruction block again.
+
+### Required implementation shape
+
+1. Give the dispatcher explicit shared lifetime so the asynchronous task owns it until stop/transition and worker joins have completed. The UI must not destroy it while a task or result callback can still access it.
+2. Add one serialized, MainWindow-owned asynchronous lifecycle operation mechanism. A Qt-managed thread/task is acceptable; detached std::thread, detached jthread, and fire-and-forget std::async are not. The UI disables conflicting controls while an operation is pending.
+3. Run potentially blocking endSourceSession() and stop() work off the GUI thread. Do not hold MainWindow or QWidget pointers in the background task. Marshal completion to the GUI thread and perform source close, UI updates, connector replacement/start, or deferred close there.
+4. Convert stop → start and discovery → stop sequences to explicit continuations. Serialize source stop, reset, template replacement, and window shutdown so no two lifecycle mutations race on the dispatcher.
+5. closeEvent() must ignore the first close request, start asynchronous shutdown, and accept a later close only after dispatcher workers have returned and joined. The destructor must not become the primary blocking shutdown mechanism.
+6. Replace the result-handler raw dispatcher reference capture with weak/shared dispatcher ownership; guard the receiver/label and reject results after generation/lifetime changes.
+7. Keep connector processing in-process and cooperative. Never detach or forcibly terminate; if a connector never returns, keep the application owner alive and the GUI event loop responsive rather than destroying reachable state unsafely.
+
+### Test and acceptance additions
+
+- Deterministic delayed non-cooperative connector test: GUI-facing lifecycle request returns promptly; cancellation is requested; connector/dispatcher remain alive while blocked; completion is delivered only after the connector returns and the worker joins.
+- Exercise source stop, source replacement, reset, template replacement, and close through the same serialized mechanism, including repeated requests while an operation is pending.
+- Prove no old-source frame/result is admitted after the asynchronous generation boundary; prove no result callback dereferences a destroyed dispatcher or receiver.
+- Verify close is deferred and accepted exactly once after shutdown completion; verify worker ownership is not released early.
+- Run focused tests, then Windows Debug/Release build and full CTest. GUI responsiveness and real source switching still require user-side Windows validation.
+
+**Current status:** Static GUI call-graph audit is complete for the inspected MainWindow paths and Template Matching result callback. No application source has been changed by this audit. R-26 remains OPEN. The next code change must implement the coordinated lifecycle above; it must not be a one-site join workaround. The feature branch remains isolated; hardstone and master are unchanged and no promotion is authorized.
