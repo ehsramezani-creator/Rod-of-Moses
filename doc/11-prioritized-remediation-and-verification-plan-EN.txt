@@ -1,6 +1,6 @@
 # Prioritized Remediation and Verification Plan
 
-**Status:** Proposed engineering execution plan — not implementation authorization  
+**Status:** Authorized implementation and verification plan — feature branch only  
 **Created:** 2026-11-19  
 **Application-code baseline:** `hardstone` at `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`  
 **Working branch:** `feature/remediation-hardstone-2026-11`  
@@ -19,7 +19,7 @@ The review convention is strict:
 - Do not mark a static finding as runtime-reproduced unless a reproducible test or trace demonstrates it.
 - Preserve the existing user-reported 24/24 Debug and 24/24 Release CTest results as a dated local checkpoint. They are not a substitute for the new targeted tests below.
 - Implement one logical change at a time. After each change, run its focused tests, the affected component tests, then the complete Debug and Release suites.
-- Keep source code unchanged until the implementation task is explicitly approved. This plan and its acceptance criteria do not authorize code changes.
+- Implement approved remediation work only on feature/remediation-hardstone-2026-11; keep hardstone and master unchanged. The user's instruction to proceed according to this roadmap authorizes work on the isolated feature branch.
 
 ## 2. Executive priority and dependency order
 
@@ -431,8 +431,9 @@ Added `testDirectWindowIdentityStartsFreshStream()` to `Adaptor/tests/AdaptorPro
 
 Changes made on the feature branch:
 
-- Added a non-copyable scoped unmap guard immediately after a successful D3D11 `Map`.
-- The guard calls `ID3D11DeviceContext::Unmap` on every scope exit, including when OpenCV allocation or `cv::Mat::clone()` throws.
+- Extracted the non-copyable scoped unmap guard into DirectCapture/src/ScopedTextureUnmap.h and create it immediately after a successful D3D11 Map.
+- The guard calls ID3D11DeviceContext::Unmap on every scope exit, including when OpenCV allocation or cv::Mat::clone() throws.
+- Added deterministic resource tests for normal scope exit, simulated clone failure, and the failed-Map/no-guard path; execution is pending the Windows build.
 - Removed the manually sequenced `Unmap` call, eliminating the exception window between successful mapping and explicit unmapping.
 
 **Implementation commit:** `92035b8929147d8e95b338d677f09b2dea129b59`
@@ -444,7 +445,7 @@ Changes made on the feature branch:
 - Recorded the frame-pool width and height when the pool is initially created.
 - Each acquired frame's `ContentSize()` is checked before accessing its texture.
 - A zero/invalid content size is ignored without attempting to recreate the pool.
-- When valid dimensions change, the pool is recreated with the current WinRT device, pixel format, buffer count, and new content size.
+- When valid dimensions change, the acquired frame is explicitly closed before the pool is recreated with the current WinRT device, pixel format, buffer count, and new content size.
 - The old staging texture and cached dimensions are released/reset. The resize-triggering frame is discarded so the next read comes from the correctly configured pool.
 - Frame-pool dimensions are reset during close and reinitialized on the next open.
 
@@ -457,3 +458,31 @@ Changes made on the feature branch:
 - Injected clone/allocation exception proving exactly one Unmap: **not run**.
 - Live Direct window resize, minimize/restore, and rapid-resize capture: **not run**.
 - The implementation is not considered validated until the Windows build and the R-25 DirectCapture test matrix are completed. In particular, frame-pool recreation and frame lifetime behavior must be checked on the actual Windows Graphics Capture runtime.
+
+## 18. Implementation progress — R-20 and R-25 verification harness
+
+### R-20 — Always-active check failure probe
+
+- Added a dedicated --verify-check-failure mode to FrameCoreTests.
+- Registered FrameCoreCheckFailureExitContract with CTest's WILL_FAIL property. The probe is expected to return a nonzero exit code in both Debug and Release, so CTest passes only when the test-check mechanism actually fails the process.
+- This supplements the 24-test matrix; it has not yet been executed on the Windows build.
+
+### R-25 — DirectCapture automated test coverage
+
+Added two Windows-only CTest targets:
+
+1. DirectCaptureResourceUnitTests
+   - Deterministically verifies exactly one Unmap after normal scope exit.
+   - Simulates an exception during clone/allocation and verifies Unmap still occurs exactly once.
+   - Verifies the failed-Map path does not construct a guard and therefore does not call Unmap.
+
+2. DirectCaptureWindowsIntegrationTests
+   - Creates a controlled Win32 test window and exercises DirectCapture open, initial frame acquisition, resize, changed-size frame acquisition, and close.
+   - Checks the transient source descriptor identity.
+   - Returns CTest skip code 77 only when Windows Graphics Capture is not supported by the host. If the API reports support but capture/open/resize fails, the test fails rather than disguising the defect as a skip.
+
+Validation status:
+- Test sources and CMake registration: committed to the isolated feature branch.
+- Windows Debug/Release compilation and execution: pending.
+- A skip of the integration test is not evidence that live capture or resize works.
+- The 24/24 Debug and Release results previously supplied predate these new test targets and do not validate them.
