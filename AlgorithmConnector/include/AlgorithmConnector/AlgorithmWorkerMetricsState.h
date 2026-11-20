@@ -23,7 +23,9 @@ public:
         (succeeded ? processed_ : failed_).fetch_add(1, relaxed);
     }
 
-    void recordException() noexcept { exceptions_.fetch_add(1, relaxed); }\n    void recordCancelled() noexcept { cancelled_.fetch_add(1, relaxed); }\n    void recordTimedOut() noexcept { timedOut_.fetch_add(1, relaxed); }
+    void recordException() noexcept { exceptions_.fetch_add(1, relaxed); }
+    void recordCancelled() noexcept { cancelled_.fetch_add(1, relaxed); }
+    void recordTimedOut() noexcept { timedOut_.fetch_add(1, relaxed); }
 
     void recordStaleDiscarded(std::uint64_t count = 1) noexcept
     {
@@ -83,7 +85,9 @@ private:
     std::atomic<std::uint64_t> processed_{0};
     std::atomic<std::uint64_t> failed_{0};
     std::atomic<std::uint64_t> exceptions_{0};
-    std::atomic<std::uint64_t> staleDiscarded_{0};\n    std::atomic<std::uint64_t> cancelled_{0};\n    std::atomic<std::uint64_t> timedOut_{0};
+    std::atomic<std::uint64_t> staleDiscarded_{0};
+    std::atomic<std::uint64_t> cancelled_{0};
+    std::atomic<std::uint64_t> timedOut_{0};
     std::atomic<std::uint64_t> processingAttempts_{0};
     std::atomic<std::uint64_t> totalQueueWaitNanoseconds_{0};
     std::atomic<std::uint64_t> maxQueueWaitNanoseconds_{0};
