@@ -2,6 +2,8 @@
 
 #include "AlgorithmManagement/AlgorithmModuleDescriptor.h"
 
+#include <mutex>
+
 namespace algorithm_management
 {
 
