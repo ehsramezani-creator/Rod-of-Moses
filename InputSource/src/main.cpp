@@ -12,6 +12,7 @@
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QTimer>
+#include <QThread>
 #include <QImage>
 #include <QPixmap>
 #include <QCloseEvent>
@@ -522,7 +523,8 @@ public:
 
     ~MainWindow() override
     {
-        algorithmDispatcher_->stop();
+        // closeEvent defers destruction until the dispatcher shutdown task has
+        // completed. Do not join algorithm workers from the GUI destructor.
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -556,10 +558,52 @@ protected:
             event->ignore();
             return;
         }
-        stopCamera();
-        stopDirect();
-        stopRecorded();
-        event->accept();
+
+        if (shutdownComplete_)
+        {
+            event->accept();
+            return;
+        }
+
+        event->ignore();
+        if (shutdownThread_)
+            return;
+
+        // Stop GUI-driven frame submission immediately. Dispatcher transition
+        // and worker joins may wait for a non-cooperative connector, so they
+        // must never execute on the GUI thread.
+        if (frameTimer_)
+            frameTimer_->stop();
+        setEnabled(false);
+
+        const auto dispatcherOwner = algorithmDispatcher_;
+        auto* thread = QThread::create([dispatcherOwner]
+        {
+            try
+            {
+                dispatcherOwner->endSourceSession();
+            }
+            catch (...)
+            {
+                // stop() below still requests cancellation and joins workers.
+            }
+            dispatcherOwner->stop();
+        });
+        shutdownThread_ = thread;
+        thread->setParent(this);
+        connect(thread, &QThread::finished, this, [this, thread]
+        {
+            // Source objects and widgets are GUI-affine; release them only
+            // after dispatcher workers have safely returned and been joined.
+            stopCamera();
+            stopDirect();
+            stopRecorded();
+            shutdownComplete_ = true;
+            shutdownThread_ = nullptr;
+            thread->deleteLater();
+            close();
+        }, Qt::QueuedConnection);
+        thread->start();
     }
 
 private:
@@ -584,6 +628,8 @@ private:
     adaptor::AdaptorProcessor adaptorProcessor_;
     std::shared_ptr<algorithm_connector::AlgorithmDispatcher> algorithmDispatcher_ =
         std::make_shared<algorithm_connector::AlgorithmDispatcher>();
+    QThread* shutdownThread_ = nullptr;
+    bool shutdownComplete_ = false;
     std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
     QPushButton* selectTemplateButton_ = nullptr;
     QLabel* templateStatusLabel_ = nullptr;
