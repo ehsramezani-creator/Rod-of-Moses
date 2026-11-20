@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 #include <stop_token>
+#include <utility>
 
 namespace algorithm_connector
 {
