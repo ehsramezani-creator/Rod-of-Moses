@@ -29,3 +29,13 @@ As long as testing or running the application on the user's computer is not requ
 - Regression tests were added for the limits, concurrent registry access, and manager-held registry lifetime.
 - These changes are not yet validated by a Windows build or CTest run. Aggregate in-flight byte accounting and overload metrics remain open.
 - `hardstone` and `master` remain untouched. No merge or promotion is authorized.
+
+
+## R-21 resource-governance checkpoint — updated — 2026-11-20
+
+- Latest code HEAD: `8671b201cdb94c49d0a963840ba2b52da040d0f8`.
+- BaseFrame and prepared-frame allocation limits now include checked dimensions, pixel counts, byte counts and stride arithmetic. Preparation cache is bounded by both entry count and retained bytes.
+- Dispatcher registration now enforces worker count, per-worker queue capacity and aggregate queue-slot budgets.
+- AlgorithmRegistry access is synchronized; AlgorithmManager owns its registry through shared ownership.
+- Regression tests were added for these contracts, but Windows build and CTest are still pending at this HEAD.
+- Aggregate in-flight byte accounting and overload/rejection metrics remain open. `hardstone` and `master` are unchanged; no promotion or merge is authorized.
