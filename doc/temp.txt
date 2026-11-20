@@ -256,3 +256,13 @@ As long as testing or running the application on the user's computer is not requ
 - This resolves the earlier tracking configuration issue. No project source or other branch was changed.
 - Next: build Debug and Release at the current feature HEAD and run the complete non-empty 27-test CTest inventory. Capture the new cooperative-transition diagnostic line if the intermittent Release assertion recurs.
 - R-26 remains OPEN. `master` and `hardstone` remain unchanged; no promotion or merge is authorized.
+
+## R-26 Windows validation rerun — 2026-11-20
+
+- User rebuilt the current feature source in the isolated `InputSource/build-r26-validation-baseline` directory. CMake automatically reconfigured because `InputSource/CMakeLists.txt` was newer than the prior generation stamp; vcpkg reused the manifest-pinned dependencies and configuration/generation completed successfully.
+- Debug build succeeded; full CTest inventory: **27/27 passed**, 0 failures (5.69 s). `DirectCaptureWindowsIntegrationTests` passed (0.57 s).
+- Release build succeeded; full CTest inventory: **27/27 passed**, 0 failures (5.67 s). `DirectCaptureWindowsIntegrationTests` passed (0.64 s).
+- The diagnostic-instrumented `AlgorithmDispatcherUnitTests` passed in both configurations. No diagnostic failure line was emitted.
+- This validates the current build and one complete test run in each configuration. It does **not** eliminate the previously observed intermittent Release-only `staleDiscarded >= 2` failure; repeat Release CTest runs are still needed to assess its recurrence.
+- R-26 remains OPEN: source stop/start, discovery, preview-error paths, and TemplateMatchingRuntime replacement still require serialized asynchronous lifecycle coordination; delayed non-cooperative lifecycle coverage and manual GUI validation remain outstanding.
+- All work remains on `feature/remediation-hardstone-2026-11`. `master` and `hardstone` are unchanged; no promotion or merge is authorized.
