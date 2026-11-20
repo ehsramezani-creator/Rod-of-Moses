@@ -112,6 +112,11 @@ public:
         if (!validFormat(request.outputFormat))
             return failure(FramePreparationErrorCode::UnsupportedOutputFormat, "Requested output pixel format is unsupported.");
 
+        if (request.targetSize &&
+            (request.targetSize->width <= 0 || request.targetSize->height <= 0))
+            return failure(FramePreparationErrorCode::InvalidTargetSize,
+                           "Target dimensions must be positive.");
+
         const RectI roi = request.roi.value_or(RectI{0, 0, baseFrame_->width(), baseFrame_->height()});
         const std::int64_t roiRight = static_cast<std::int64_t>(roi.x) + roi.width;
         const std::int64_t roiBottom = static_cast<std::int64_t>(roi.y) + roi.height;
@@ -126,7 +131,7 @@ public:
         const std::uint64_t channels =
             request.outputFormat == PixelFormat::BGR8 ? 3U : 1U;
         if (limits_.maxOutputDimension <= 0 || limits_.maxOutputPixels == 0 ||
-            limits_.maxPreparedBytes == 0 ||
+            limits_.maxPreparedBytes == 0 || limits_.maxCacheBytes == 0 ||
             outputWidth > static_cast<std::uint64_t>(limits_.maxOutputDimension) ||
             outputHeight > static_cast<std::uint64_t>(limits_.maxOutputDimension) ||
             outputWidth > limits_.maxOutputPixels / outputHeight ||
@@ -135,6 +140,9 @@ public:
             outputWidth * channels > limits_.maxPreparedBytes / outputHeight)
             return failure(FramePreparationErrorCode::ResourceLimitExceeded,
                            "Requested output exceeds configured preparation resource limits.");
+
+        const auto requestedBytes = static_cast<std::size_t>(
+            outputWidth * channels * outputHeight);
 
         RequestKey key;
         key.generation = baseFrame_->generation();
@@ -145,8 +153,6 @@ public:
 
         if (request.targetSize)
         {
-            if (request.targetSize->width <= 0 || request.targetSize->height <= 0)
-                return failure(FramePreparationErrorCode::InvalidTargetSize, "Target dimensions must be positive.");
             if (request.resizePolicy == ResizePolicy::Unspecified)
                 return failure(FramePreparationErrorCode::ResizePolicyRequired, "A resize policy is required when target size is specified.");
             if (!validPolicy(request.resizePolicy))
@@ -172,8 +178,13 @@ public:
                 future = producer->get_future().share();
                 // Once the per-batch cache reaches its ceiling, prepare this
                 // request without retaining another future/result entry.
-                if (cache_.size() < limits_.maxCacheEntries)
+                if (cache_.size() < limits_.maxCacheEntries &&
+                    cacheBytes_ <= limits_.maxCacheBytes &&
+                    requestedBytes <= limits_.maxCacheBytes - cacheBytes_)
+                {
                     cache_.emplace(key, future);
+                    cacheBytes_ += requestedBytes;
+                }
             }
         }
 
@@ -294,6 +305,7 @@ private:
     FramePreparationLimits limits_;
     std::mutex cacheMutex_;
     std::map<RequestKey, std::shared_future<FramePreparationResult>> cache_;
+    std::size_t cacheBytes_ = 0;
 };
 
 } // namespace detail
