@@ -619,17 +619,22 @@ void testAggregateInFlightFrameByteBudget()
     limits.maxInFlightFrameBytes = 12; // 2x2 CV_8UC3 frame
     algorithm_connector::AlgorithmDispatcher dispatcher(limits);
     auto connector = std::make_shared<BlockingConnector>();
+    auto peer = std::make_shared<CountingConnector>("memory-peer");
     check(dispatcher.addConnector(connector));
+    check(dispatcher.addConnector(peer));
     check(dispatcher.start());
     check(dispatcher.beginSourceSession() == 1);
 
-    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(dispatcher.submit(makeFrame(1)) == 2);
     check(waitFor([&] { return connector->entered.load(std::memory_order_acquire); }));
+    check(waitFor([&] { return peer->processed.load() == 1; }));
+    // Fan-out shares one frame allocation and therefore one byte reservation.
     check(dispatcher.inFlightFrameBytes() == 12);
 
     // The in-flight frame consumes the complete dispatcher-wide byte budget.
     check(dispatcher.submit(makeFrame(2)) == 0);
     check(dispatcher.metrics("blocking").rejected == 1);
+    check(dispatcher.metrics("memory-peer").rejected == 1);
 
     connector->release.store(true, std::memory_order_release);
     check(waitFor([&]
@@ -638,9 +643,13 @@ void testAggregateInFlightFrameByteBudget()
                dispatcher.inFlightFrameBytes() == 0;
     }));
 
-    check(dispatcher.submit(makeFrame(3)) == 1);
-    check(waitFor([&] { return dispatcher.metrics("blocking").processed == 2; }));
-    check(waitFor([&] { return dispatcher.inFlightFrameBytes() == 0; }));
+    check(dispatcher.submit(makeFrame(3)) == 2);
+    check(waitFor([&]
+    {
+        return dispatcher.metrics("blocking").processed == 2 &&
+               peer->processed.load() == 2 &&
+               dispatcher.inFlightFrameBytes() == 0;
+    }));
     dispatcher.stop();
 }
 
