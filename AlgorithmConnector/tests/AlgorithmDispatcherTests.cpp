@@ -685,6 +685,47 @@ void testFrameByteReservationFollowsRetainedFrameReferences()
     dispatcher.stop();
 }
 
+void testMemoryBudgetUsesBackingAllocationAndRejectsExternalStorage()
+{
+    algorithm_connector::AlgorithmDispatcherLimits limits;
+    limits.maxInFlightFrameBytes = 5000;
+    algorithm_connector::AlgorithmDispatcher dispatcher(limits);
+    auto connector = std::make_shared<CountingConnector>("backing-storage");
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+    check(dispatcher.beginSourceSession() == 1);
+
+    // The visible 10x10 ROI is 3,000 bytes by rows*step, but its
+    // 100x100 parent allocation is 30,000 bytes and must be budgeted.
+    auto roiFrame = std::make_shared<adaptor::NormalizedFrame>();
+    cv::Mat parent(100, 100, CV_8UC3, cv::Scalar(0, 0, 0));
+    roiFrame->image = parent(cv::Rect(0, 0, 10, 10));
+    roiFrame->pixelFormat = adaptor::PixelFormat::BGR8;
+    roiFrame->colorSpace = adaptor::ColorSpace::BGR;
+    roiFrame->sourceName = "DispatcherROI";
+    roiFrame->sequence = 1;
+    check(roiFrame->isValid());
+    check(dispatcher.submit(roiFrame) == 0);
+    check(dispatcher.inFlightFrameBytes() == 0);
+    check(dispatcher.metrics("backing-storage").rejected == 1);
+
+    // OpenCV cannot report the backing allocation size for externally-owned
+    // memory (u == nullptr); accepting it would make the hard budget unverifiable.
+    std::vector<std::uint8_t> externalPixels(2U * 2U * 3U);
+    auto externalFrame = std::make_shared<adaptor::NormalizedFrame>();
+    externalFrame->image = cv::Mat(2, 2, CV_8UC3, externalPixels.data());
+    externalFrame->pixelFormat = adaptor::PixelFormat::BGR8;
+    externalFrame->colorSpace = adaptor::ColorSpace::BGR;
+    externalFrame->sourceName = "DispatcherExternal";
+    externalFrame->sequence = 2;
+    check(externalFrame->isValid());
+    check(dispatcher.submit(externalFrame) == 0);
+    check(dispatcher.inFlightFrameBytes() == 0);
+    check(dispatcher.metrics("backing-storage").rejected == 2);
+
+    dispatcher.stop();
+}
+
 void testDispatcherResourceBudgets()
 {
     algorithm_connector::AlgorithmDispatcherLimits limits;
@@ -748,6 +789,7 @@ int main()
     testAggregateInFlightFrameByteBudget();
     testFrameByteReservationFollowsRetainedFrameReferences();
     testDispatcherResourceBudgets();
+    testMemoryBudgetUsesBackingAllocationAndRejectsExternalStorage();
     testDispatcherCanRestartAfterStop();
     return 0;
 }
