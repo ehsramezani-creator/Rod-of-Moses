@@ -218,13 +218,14 @@ public:
             [](const auto& entry) { return entry.second->acceptingSubmissions; });
         if (!hasAcceptingWorker) return 0;
 
-        const auto pixels = frame->image.total();
-        const auto bytesPerPixel = frame->image.elemSize();
-        if (bytesPerPixel == 0 ||
-            pixels > std::numeric_limits<std::size_t>::max() / bytesPerPixel)
+        const auto rowStride = frame->image.step[0];
+        const auto rows = static_cast<std::size_t>(frame->image.rows);
+        if (rowStride == 0 ||
+            rows > std::numeric_limits<std::size_t>::max() / rowStride)
             return rejectForMemoryBudgetLocked();
 
-        const auto bytes = pixels * bytesPerPixel;
+        // Count row padding as well as visible pixels.
+        const auto bytes = rows * rowStride;
         auto usage = inFlightFrameBytes_;
         auto current = usage->load(std::memory_order_acquire);
         for (;;)
