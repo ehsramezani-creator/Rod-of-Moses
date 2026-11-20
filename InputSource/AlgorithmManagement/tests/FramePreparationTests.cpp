@@ -141,6 +141,37 @@ void testBatchCacheAndFailureIsolation()
     check(third.isSuccess() && third.frame != first.frame);
 }
 
+void testConfiguredResourceAndCacheLimits()
+{
+    auto source = makeFrame();
+
+    FramePreparationLimits limits;
+    limits.maxOutputDimension = 2;
+    FramePreparationService limitedService(limits);
+    auto limitedBatch = limitedService.beginBatch(makeBase(source));
+    FramePreparationRequest oversized;
+    oversized.targetSize = SizeI{4, 4};
+    oversized.resizePolicy = ResizePolicy::Stretch;
+    oversized.interpolation = Interpolation::Nearest;
+    const auto rejected = limitedBatch->prepare(oversized);
+    check(!rejected.isSuccess());
+    check(rejected.error.code == FramePreparationErrorCode::ResourceLimitExceeded);
+
+    limits = {};
+    limits.maxCacheEntries = 1;
+    FramePreparationService boundedCacheService(limits);
+    auto boundedBatch = boundedCacheService.beginBatch(makeBase(source));
+    FramePreparationRequest firstRequest;
+    check(boundedBatch->prepare(firstRequest).isSuccess());
+
+    FramePreparationRequest uncachedRequest;
+    uncachedRequest.outputFormat = PixelFormat::GRAY8;
+    const auto second = boundedBatch->prepare(uncachedRequest);
+    const auto third = boundedBatch->prepare(uncachedRequest);
+    check(second.isSuccess() && third.isSuccess());
+    check(second.frame != third.frame);
+}
+
 void testConcurrentEquivalentRequestsShareResult()
 {
     auto source = makeFrame();
@@ -173,6 +204,7 @@ int main()
     runTest("Stretch and coordinate mapping", testStretchAndCoordinateMapping);
     runTest("Fit padding and padding point", testFitPaddingAndPaddingPoint);
     runTest("Batch cache and failure isolation", testBatchCacheAndFailureIsolation);
+    runTest("Configured resource and cache limits", testConfiguredResourceAndCacheLimits);
     runTest("Concurrent equivalent requests", testConcurrentEquivalentRequestsShareResult);
     return 0;
 }
