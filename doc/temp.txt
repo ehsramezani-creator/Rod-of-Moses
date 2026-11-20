@@ -148,3 +148,13 @@ As long as testing or running the application on the user's computer is not requ
 - Convert stop/start, source discovery, reset, template replacement, and close into serialized continuations. Keep owners alive if a non-cooperative connector delays completion. Never detach, force-terminate, or destroy a running task's owner.
 - Design checkpoint only. No source code changed in this step; no build/test is claimed. R-26 remains OPEN. Windows Debug/Release and GUI validation are required after implementation.
 - hardstone and master remain unchanged; no merge/promotion authorized.
+
+
+## R-26 first asynchronous shutdown implementation — 2026-11-20
+
+- Re-read roles in master/roles: Technical Lead, Technical Project Manager, Software Architect, Senior Software Engineer, QA Engineer, Real-Time Systems Engineer, C++/Qt Engineer, Build & Release Engineer, Product Owner. They require narrow scoped work, explicit ownership/thread affinity, tests, and no unverified completion claims.
+- Re-read this file and the prioritized plan before implementation. Current branch: feature/remediation-hardstone-2026-11.
+- Implemented first vertical slice in InputSource/src/main.cpp: first close request is deferred; GUI frame timer stops and window disables; owned QThread::create task captures only shared dispatcher and performs endSourceSession()+stop() away from GUI; queued GUI continuation releases capture sources and reissues close; destructor no longer joins dispatcher workers.
+- Source stop/start, source discovery, resetAdaptorStream, and TemplateMatchingRuntime::replace remain synchronous. This is not full R-26 completion.
+- Static Git read-back passed. Build/tests not run; delayed non-cooperative close test and Windows Debug/Release plus manual GUI validation remain required. R-26 OPEN.
+- No detached thread, forced termination, or promotion. master and hardstone unchanged.
