@@ -119,3 +119,13 @@ As long as testing or running the application on the user's computer is not requ
 
 - Follow-up static audit on 2026-11-20 confirms GUI blocking paths: MainWindow destructor synchronously calls dispatcher.stop(); closeEvent synchronously stops sources; source-stop calls endSourceSession(), whose exclusive processing-gate acquisition waits for connector->process() to return; TemplateMatchingRuntime::replace also synchronously ends the session and stops the dispatcher.
 - Therefore R-26 requires a coordinated asynchronous lifecycle design covering source transitions, connector replacement, dispatcher stop, and deferred window close. Moving only join() to a background thread is insufficient. Do not detach threads; retain owners until join.
+
+
+## R-26 GUI lifecycle call-graph audit — 2026-11-20
+
+- Completed a second static pass over MainWindow source selection, start/stop, discovery, preview-error, reset, template replacement, close, and result callback paths.
+- Additional paths requiring asynchronous sequencing: source toggles; startCamera/startDirect/startRecorded call stop routines before opening a source; discoverCameras/discoverWindows stop before mutating discovery lists; preview-error handlers stop sources; resetAdaptorStream synchronously ends and begins a session.
+- TemplateMatchingResultHandler captures AlgorithmDispatcher by reference in worker and queued callbacks. AlgorithmDispatcher is a value member of MainWindow and its destructor synchronously calls stop(); both must change before asynchronous shutdown is safe.
+- Implementation boundary: explicit shared dispatcher ownership; one serialized MainWindow-owned Qt-managed asynchronous lifecycle task; blocking endSourceSession/stop off the GUI thread; GUI-thread continuations for source close/start/discovery/template replacement; deferred close; weak/shared dispatcher callback ownership and guarded Qt receiver. No detached threads or forced termination.
+- Test delayed non-cooperative connector ownership and prompt GUI-facing return; cover source switch/reset/template replacement/close and stale-result rejection. Then request Windows Debug/Release build and CTest plus manual GUI validation.
+- Static audit only: no application source changed and no new runtime behavior is claimed. R-26 remains OPEN.
