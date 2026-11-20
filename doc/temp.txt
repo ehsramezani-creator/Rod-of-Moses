@@ -204,3 +204,13 @@ As long as testing or running the application on the user's computer is not requ
 - CTest discovery returned **27 registered tests**. The subsequent PowerShell guard threw a false alarm because `-notmatch` against the multi-line output array returns the lines that do not match; it does not mean the test inventory is empty. The visible output explicitly reports `Total Tests: 27`.
 - This is configure/test-discovery evidence only. No compilation or test execution for the current R-26 source state has yet been demonstrated.
 - Next: build Debug, run full CTest; then build Release and run full CTest. R-26 remains OPEN pending results and manual GUI lifecycle validation. hardstone/master unchanged; no promotion or merge.
+
+
+## R-26 Windows Debug/Release validation passed — 2026-11-20
+
+- User reports successful Debug and Release builds using `InputSource/build-r26-validation-baseline` and the documented vcpkg baseline checkout.
+- Debug CTest: **27/27 passed**, 0 failures (5.01 s); DirectCapture Windows Integration passed (0.55 s).
+- Release CTest: **27/27 passed**, 0 failures (5.15 s); DirectCapture Windows Integration passed (0.63 s).
+- Both build commands completed and the PowerShell failure guards did not throw. This supersedes the earlier configure-only/pending-build checkpoint.
+- R-26 is still **OPEN**: the current implementation covers deferred MainWindow close only. Source stop/start, source discovery, resetAdaptorStream, and TemplateMatchingRuntime::replace remain synchronous. Add deterministic delayed non-cooperative connector/lifecycle tests and complete serialized GUI lifecycle coordination; then perform manual GUI checks for prompt close, stop, source switch, reset, discovery, template replacement, and safe delayed completion.
+- Build/CTest evidence does not constitute manual GUI validation. No promotion or merge is authorized; `master` and `hardstone` remain untouched.
