@@ -31,7 +31,6 @@ BaseFrameCreationResult BaseFrameFactory::create(
                 "StandardFrame dimensions or packed storage size are invalid."};
     }
 
-    const auto inputWidth = static_cast<std::size_t>(width);
     const auto inputHeight = static_cast<std::size_t>(height);
     const auto byteCount = stride * inputHeight;
     if (limits.maxDimension <= 0 || limits.maxBytes == 0 ||
