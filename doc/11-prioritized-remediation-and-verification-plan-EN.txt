@@ -710,3 +710,17 @@ A narrow ownership prerequisite was committed on the feature branch:
 Static read-back confirms the shared owner, updated call sites, weak callback capture, and removal of the raw dispatcher reference capture. No build or test has been run for this checkpoint.
 
 **Important limitation:** This is an ownership prerequisite only. MainWindow destructor, closeEvent, source-session transitions, resetAdaptorStream, and TemplateMatchingRuntime::replace still invoke synchronous stop/transition operations. The GUI is not yet proven non-blocking and R-26 remains OPEN. Continue with the serialized Qt-managed asynchronous lifecycle; do not treat this checkpoint as acceptance or ask the user to validate until a coherent async slice is ready.
+
+
+## 27. R-26 asynchronous lifecycle implementation design — 2026-11-20
+
+The next implementation slice will use a single serialized, MainWindow-owned Qt lifecycle coordinator backed by an owned QThread::create task (Qt 6). This is an implementation mechanism, not a new execution policy.
+
+- Exactly one lifecycle task may run at a time. Conflicting source, reset, template, discovery, and close requests are disabled, coalesced, or continued only after the active task completes; they must not race on AlgorithmDispatcher.
+- The worker task captures only shared dispatcher/connector owners and immutable values. It must not capture or dereference MainWindow, QWidget, source objects, or other GUI-affine objects.
+- Potentially blocking endSourceSession() and stop() run on the owned task thread. Completion is delivered through a queued Qt connection; source close/open, widget updates, discovery-list mutation, connector UI publication, and close acceptance run on the GUI thread.
+- MainWindow close is deferred until the task has completed. If a non-cooperative connector never returns, the event loop remains responsive and owners remain alive; the close request stays pending rather than destroying reachable state. No detached thread, fire-and-forget future, forced termination, or GUI-thread join is permitted.
+- Source stop/start and discovery operations become continuations. Reset performs end/begin as one serialized background operation. Template replacement is split so dispatcher teardown is background work and registration/UI publication is safely sequenced after completion.
+- The coordinator must have an explicit invariant that its owner cannot be destroyed while its QThread is running; the normal window close path enforces this. Completion callbacks use guarded QObject receivers and weak dispatcher references.
+
+Pre-implementation review: Qt 6 Widgets is already a required target dependency; no new Qt component is required for QThread. The current source confirms all synchronous call sites listed in sections 25–26 remain. This design is not yet implemented or tested. Before accepting code, add deterministic delayed non-cooperative connector tests, lifecycle serialization/repeated-request tests, stale-generation tests, and deferred-close tests. R-26 remains OPEN until Windows Debug/Release builds, CTest, and manual GUI validation pass.
