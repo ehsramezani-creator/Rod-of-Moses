@@ -105,3 +105,14 @@ As long as testing or running the application on the user's computer is not requ
 - Still open under R-21: benchmark representative workloads and observe long-session memory before changing provisional limits. Dispatcher accounting is not a process-wide RSS cap.
 - R-26 remains open: the test matrix passes, but non-cooperative connector policy acceptance and GUI non-blocking lifecycle verification are outstanding.
 - Feature branch only. `hardstone` and `master` unchanged; no merge or promotion authorized.
+
+
+## R-26 decision — 2026-11-20
+
+- User delegated the engineering choice based on the repository's role definitions. Decision: retain in-process execution with cooperative cancellation/deadlines; do not forcibly terminate or detach threads; do not add process isolation in this remediation batch.
+- A non-cooperative legacy connector may delay worker completion. Keep connector/dispatcher/input state alive until its call returns and the worker is joined. Never claim a hard shutdown bound for arbitrary in-process code.
+- GUI stop/source-switch/close must remain responsive: cancellation is requested asynchronously and final destruction is deferred until safe join.
+- Process isolation is reserved for a future explicit requirement for hard termination of arbitrary/untrusted algorithms; it needs separate architecture/security/deployment review.
+- Static code inspection confirms AlgorithmWorkerLifecycle::stop joins synchronously. GUI call sites are not yet fully traced; therefore R-26 is **not complete**. Next: trace all GUI lifecycle callers, implement a lifetime-safe non-blocking GUI stop path if needed, and add cooperative/deadline/non-cooperative delayed-return tests.
+- Relevant roles consulted: Technical Lead, Software Architect, Real-Time Systems Engineer, Senior Software Engineer, QA Engineer, Product Owner, and Build & Release Engineer. Role definitions in master/roles remain unchanged.
+- hardstone and master remain unchanged; this decision and subsequent implementation are confined to feature/remediation-hardstone-2026-11.
