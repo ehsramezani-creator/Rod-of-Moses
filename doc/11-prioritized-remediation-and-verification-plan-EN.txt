@@ -698,3 +698,15 @@ The second static pass traced the MainWindow source-control paths and result cal
 - Run focused tests, then Windows Debug/Release build and full CTest. GUI responsiveness and real source switching still require user-side Windows validation.
 
 **Current status:** Static GUI call-graph audit is complete for the inspected MainWindow paths and Template Matching result callback. No application source has been changed by this audit. R-26 remains OPEN. The next code change must implement the coordinated lifecycle above; it must not be a one-site join workaround. The feature branch remains isolated; hardstone and master are unchanged and no promotion is authorized.
+
+
+## 26. R-26 dispatcher ownership preparation — source checkpoint — 2026-11-20
+
+A narrow ownership prerequisite was committed on the feature branch:
+- MainWindow now stores AlgorithmDispatcher in std::shared_ptr rather than as a value member, and all seven direct member calls use the pointer.
+- TemplateMatchingRuntime accepts the shared dispatcher owner and rejects a null owner.
+- TemplateMatchingResultHandler captures a weak dispatcher reference rather than a raw reference in worker/queued callbacks; the queued callback locks the owner before checking the current generation. QObject/QLabel receivers are guarded with QPointer.
+
+Static read-back confirms the shared owner, updated call sites, weak callback capture, and removal of the raw dispatcher reference capture. No build or test has been run for this checkpoint.
+
+**Important limitation:** This is an ownership prerequisite only. MainWindow destructor, closeEvent, source-session transitions, resetAdaptorStream, and TemplateMatchingRuntime::replace still invoke synchronous stop/transition operations. The GUI is not yet proven non-blocking and R-26 remains OPEN. Continue with the serialized Qt-managed asynchronous lifecycle; do not treat this checkpoint as acceptance or ask the user to validate until a coherent async slice is ready.
