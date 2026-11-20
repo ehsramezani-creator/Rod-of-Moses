@@ -37,7 +37,7 @@ algorithm_connector::AlgorithmInput makeInput(const cv::Mat& image)
     frame->sourceName = "synthetic-test";
     frame->pixelFormat = adaptor::PixelFormat::BGR8;
     frame->colorSpace = adaptor::ColorSpace::BGR;
-    return {frame, std::chrono::steady_clock::now(), 1};
+    return {frame, {}, std::chrono::steady_clock::now(), 1};
 }
 }
 
