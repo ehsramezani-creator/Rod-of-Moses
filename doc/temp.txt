@@ -275,3 +275,14 @@ As long as testing or running the application on the user's computer is not requ
 - This increases confidence that the previous intermittent failure is not readily reproducible, but does not establish its root cause or prove it impossible. Keep the diagnostic instrumentation and do not weaken the assertion absent further evidence.
 - R-26 remains OPEN. Remaining work: complete serialized asynchronous handling for source stop/start/switch, discovery and preview-error paths, and TemplateMatchingRuntime replacement; add deterministic delayed/non-cooperative lifecycle coverage; perform manual GUI lifecycle validation. Build/CTest success alone does not verify GUI responsiveness.
 - All changes remain confined to `feature/remediation-hardstone-2026-11`. `master` and `hardstone` remain unchanged; no promotion or merge is authorized.
+
+## R-26 repeated Release stability check — confirmed — 2026-11-20
+
+- User completed three consecutive full Release CTest runs from `InputSource/build-r26-validation-baseline` after the successful Debug/Release rebuild.
+- All three runs passed **27/27 tests**, 0 failures each (**81/81 test executions** total). `AlgorithmDispatcherUnitTests` passed in all three runs; the intermittent `staleDiscarded >= 2` assertion did not reproduce.
+- Treat this as a successful repeated stability checkpoint, not proof of root-cause resolution. Keep the diagnostic assertion/instrumentation; do not weaken the test.
+- Re-read the applicable role definitions on `master/roles` and current R-26 GUI call sites. Remaining synchronous dispatcher lifecycle calls include source stop/start/switch and source discovery/preview-error paths; `TemplateMatchingRuntime::replace` also performs session transition and dispatcher stop synchronously.
+- Next implementation slice: introduce serialized asynchronous source-session transition orchestration in MainWindow, beginning with explicit stop/source-switch sequencing. Run blocking `endSourceSession()` off the GUI thread, retain dispatcher ownership through completion, and perform GUI-affine source/UI cleanup only in a queued GUI continuation. Guard duplicate/reentrant requests and defer close while a lifecycle task is active. Do not move WinRT-affine DirectFrameSource teardown to a worker without proving its apartment requirements.
+- Follow with Template Matching replacement, discovery, and preview-error integration; add deterministic delayed-connector tests for GUI-facing prompt return, ownership retention, stale-result rejection, and deferred close. Manual Windows GUI validation remains required.
+- Current user validation: Debug build + CTest 27/27 and Release build + CTest 27/27; then three further Release CTest runs 27/27 each. This validates build/test targets, not GUI responsiveness or hardware behavior.
+- R-26 remains OPEN. All work remains on `feature/remediation-hardstone-2026-11`; `master` and `hardstone` unchanged; no merge or promotion authorized.
