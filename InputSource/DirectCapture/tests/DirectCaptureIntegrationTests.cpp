@@ -149,11 +149,28 @@ int main()
                 }
             }
 
+            const std::string firstSessionId = source.descriptor().sourceId;
             source.close();
             if (source.isOpened())
             {
                 std::cerr << "FAILED: DirectCapture remained open after close().\n";
                 exitCode = EXIT_FAILURE;
+            }
+
+            if (exitCode == EXIT_SUCCESS)
+            {
+                if (!source.open())
+                {
+                    std::cerr << "FAILED: DirectCapture could not reopen the same window.\n";
+                    exitCode = EXIT_FAILURE;
+                }
+                else if (source.descriptor().sourceId.empty() ||
+                         source.descriptor().sourceId == firstSessionId)
+                {
+                    std::cerr << "FAILED: reopening the same window did not create a new capture-session identity.\n";
+                    exitCode = EXIT_FAILURE;
+                }
+                source.close();
             }
         }
 
