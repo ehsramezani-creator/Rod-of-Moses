@@ -499,3 +499,25 @@ The first implementation used PID + HWND as the Direct source ID. Review against
 **Commits:** header `c030ddc7eebe70394330e86a54d2c5b32ea6c89a`; implementation `3231ac827af05dea9c5bc249ca2047ff356da74c`; integration regression test `2f4e34f9f5ba3a8a618951397469767ff9745ff6`.
 
 **Evidence status:** Git read-back confirms the source and test edits are present. Windows Debug/Release compilation, CTest execution, and the live Graphics Capture reopen scenario remain pending on the user's Windows environment. This is an implementation update, not a validation claim.
+
+
+## 19. Windows Debug/Release validation — 2026-11-20
+
+**Validated feature commit:** `3e97cfed0c80d31b81f92f6cbd5e44e4fe4aa9e3`
+
+The user ran the feature-branch build and test matrix on the Windows development environment and supplied the complete CTest summaries:
+
+| Configuration | Build | CTest | Result |
+|---|---|---|---|
+| Debug | Successful | 27/27 passed, 0 failed | 4.12 s |
+| Release | Successful | 27/27 passed, 0 failed | 4.28 s |
+
+Additional evidence:
+- `FrameCoreCheckFailureExitContract` passed in both configurations, verifying that the deliberate failing-check probe is detected by CTest.
+- `DirectCaptureResourceUnitTests` passed in both configurations.
+- `DirectCaptureWindowsIntegrationTests` passed in both configurations and was **not skipped** (0.53 s Debug; 0.58 s Release). The controlled Windows Graphics Capture open/read/resize/close and same-window close/reopen identity scenario therefore ran on this host.
+- The reported CTest inventory contains 27 tests; this is the current tested inventory, not a claim that every manual GUI scenario in the cross-phase matrix has been exercised.
+
+**Status update:** R-20, R-23, R-25, R-29, and R-30 have successful Windows Debug/Release build and registered-test evidence for the validated feature commit. This closes the build/CTest portion of their verification, but does not claim completion of every broader acceptance item (for example, injected real D3D Map/clone failure, minimize/restore, rapid resize, two-window switching, or the complete R-18 delayed in-flight result matrix) unless explicitly covered by the tests above.
+
+The feature branch remains isolated. No merge or promotion was performed; `hardstone` and `master` remain unchanged. Continue with the remaining findings and the full acceptance matrix before proposing promotion.
