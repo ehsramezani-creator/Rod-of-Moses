@@ -742,14 +742,6 @@ private:
             algorithmResultLabel_->setText("Template Matching: waiting for current source");
     }
 
-    void endSourceSession()
-    {
-        if (!sourceSessionActive_)
-            return;
-        algorithmDispatcher_->endSourceSession();
-        sourceSessionActive_ = false;
-    }
-
     void updateStreamStatusFromPlayback()
     {
         updateStreamStatus(adaptorForwardingGate_.isActive() && frameTimer_ && frameTimer_->isActive());
