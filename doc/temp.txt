@@ -18,3 +18,5 @@ As long as testing or running the application on the user's computer is not requ
 **Status:** These five rules are permanent and must not be deleted, rewritten, weakened, or contradicted in subsequent sessions.
 
 ---
+
+**Explicit user authorization — 2026-11-20:** The user has clarified that experimental application-source and module edits are permitted on `feature/remediation-hardstone-2026-11`; this branch was created specifically for such experimental changes. This is a branch-scoped exception to Rule 1 only. Keep `hardstone` and `master` unchanged, and do not promote or merge the experimental work without the user's explicit approval.
