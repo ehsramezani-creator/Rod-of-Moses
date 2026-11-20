@@ -72,6 +72,17 @@ void testBaseFrameOwnsIndependentPixelsAndMetadata()
     check(result.frame->data()[2] == expected[2]);
 }
 
+void testBaseFrameAllocationLimit()
+{
+    auto source = makeFrame();
+    BaseFrameCreationLimits limits;
+    limits.maxDimension = 3;
+    const auto result = BaseFrameFactory::create(
+        source, makeDescriptor(), 7, limits);
+    check(!result.isSuccess());
+    check(result.error == BaseFrameCreationErrorCode::ResourceLimitExceeded);
+}
+
 void testGrayConversionAndRoi()
 {
     auto source = makeFrame();
@@ -200,6 +211,7 @@ void runTest(const char* name, Test test)
 int main()
 {
     runTest("BaseFrame ownership and metadata", testBaseFrameOwnsIndependentPixelsAndMetadata);
+    runTest("BaseFrame allocation limit", testBaseFrameAllocationLimit);
     runTest("Gray conversion and ROI", testGrayConversionAndRoi);
     runTest("Stretch and coordinate mapping", testStretchAndCoordinateMapping);
     runTest("Fit padding and padding point", testFitPaddingAndPaddingPoint);
