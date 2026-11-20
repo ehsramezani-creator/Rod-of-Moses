@@ -1,9 +1,11 @@
 #pragma once
 
+#include "AlgorithmConnector/AlgorithmExecutionContext.h"
 #include "AlgorithmConnector/AlgorithmWorkerConfig.h"
 #include "AlgorithmConnector/AlgorithmWorkerMetricsState.h"
 #include "AlgorithmConnector/BoundedFrameQueue.h"
 #include "AlgorithmConnector/IAlgorithmConnector.h"
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -16,13 +18,14 @@
 #include <string>
 #include <thread>
 #include <utility>
+
 namespace algorithm_connector
 {
 struct AlgorithmWorker final
 {
     AlgorithmWorker(std::shared_ptr<IAlgorithmConnector> value,
-           AlgorithmWorkerConfig workerConfig,
-           std::function<void(const AlgorithmExecution&)> handler)
+                    AlgorithmWorkerConfig workerConfig,
+                    std::function<void(const AlgorithmExecution&)> handler)
         : connector(std::move(value)), config(workerConfig),
           queue(workerConfig.queueCapacity), resultHandler(std::move(handler)) {}
 
@@ -40,6 +43,13 @@ struct AlgorithmWorker final
     AlgorithmMetrics snapshot() const noexcept
     {
         return metrics.snapshot(queue.highWaterMark(), queue.size(), queue.capacity());
+    }
+
+    void requestActiveExecutionStop() noexcept
+    {
+        std::lock_guard lock(executionCancellationMutex);
+        if (activeExecutionCancellation)
+            activeExecutionCancellation->request_stop();
     }
 
     void run(std::stop_token token, std::shared_mutex* gate,
@@ -67,40 +77,69 @@ struct AlgorithmWorker final
                 metrics.recordStaleDiscarded();
                 continue;
             }
+
             const auto processStart = std::chrono::steady_clock::now();
             const auto waitCount = std::chrono::duration_cast<std::chrono::nanoseconds>(
                 processStart - input.deliveredAt).count();
-            metrics.recordProcessingAttempt(static_cast<std::uint64_t>(waitCount > 0 ? waitCount : 0));
+            metrics.recordProcessingAttempt(
+                static_cast<std::uint64_t>(waitCount > 0 ? waitCount : 0));
             const auto recordDuration = [this, &processStart]()
             {
                 const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
                     std::chrono::steady_clock::now() - processStart).count();
-                metrics.recordProcessingDuration(static_cast<std::uint64_t>(elapsed > 0 ? elapsed : 0));
+                metrics.recordProcessingDuration(
+                    static_cast<std::uint64_t>(elapsed > 0 ? elapsed : 0));
             };
+
+            auto executionStop = std::make_shared<std::stop_source>();
+            {
+                std::lock_guard lock(executionCancellationMutex);
+                activeExecutionCancellation = executionStop;
+            }
+            // Close the race where a transition starts after the generation
+            // lock was acquired but before the active cancellation source was set.
+            if (transitionPending->load(std::memory_order_acquire))
+                executionStop->request_stop();
+
+            std::stop_callback workerStopCallback(token, [executionStop]
+            {
+                executionStop->request_stop();
+            });
+
+            std::optional<std::chrono::steady_clock::time_point> deadline;
+            if (config.maxExecutionTime)
+                deadline = processStart + *config.maxExecutionTime;
+            const AlgorithmExecutionContext context(executionStop->get_token(), deadline);
+
+            AlgorithmExecution execution;
             try
             {
-                AlgorithmExecution execution = connector->process(input);
-                recordDuration();
-                auto& result = execution.result;
-                result.algorithmId = connector->descriptor().id;
-                result.inputSequence = input.frame->sequence;
-                result.generation = input.generation;
-                result.configurationEpoch = input.configurationEpoch;
-                result.capturedAt = input.frame->capturedAt;
-                metrics.recordProcessed(result.succeeded);
-                // The source-generation lock protects processing itself, not
-                // observer delivery. Release it before invoking user code so a
-                // callback may safely begin/end a source session.
-                generationLock.unlock();
-                if (resultHandler)
-                {
-                    try { resultHandler(execution); }
-                    catch (...) { /* Result observers cannot terminate a worker. */ }
-                }
+                execution = connector->process(input, context);
             }
             catch (const std::exception& error)
             {
                 recordDuration();
+                clearActiveExecution(executionStop);
+                if (transitionPending->load(std::memory_order_acquire) ||
+                    input.generation != generation->load(std::memory_order_acquire))
+                {
+                    metrics.recordCancelled();
+                    metrics.recordStaleDiscarded();
+                    generationLock.unlock();
+                    continue;
+                }
+                if (token.stop_requested())
+                {
+                    metrics.recordCancelled();
+                    generationLock.unlock();
+                    continue;
+                }
+                if (context.deadlineExceeded())
+                {
+                    metrics.recordTimedOut();
+                    generationLock.unlock();
+                    continue;
+                }
                 metrics.recordException();
                 faulted.store(true, std::memory_order_relaxed);
                 setStatus(AlgorithmState::Faulted, error.what());
@@ -110,17 +149,92 @@ struct AlgorithmWorker final
             catch (...)
             {
                 recordDuration();
+                clearActiveExecution(executionStop);
+                if (transitionPending->load(std::memory_order_acquire) ||
+                    input.generation != generation->load(std::memory_order_acquire))
+                {
+                    metrics.recordCancelled();
+                    metrics.recordStaleDiscarded();
+                    generationLock.unlock();
+                    continue;
+                }
+                if (token.stop_requested())
+                {
+                    metrics.recordCancelled();
+                    generationLock.unlock();
+                    continue;
+                }
+                if (context.deadlineExceeded())
+                {
+                    metrics.recordTimedOut();
+                    generationLock.unlock();
+                    continue;
+                }
                 metrics.recordException();
                 faulted.store(true, std::memory_order_relaxed);
                 setStatus(AlgorithmState::Faulted, "Unknown connector exception");
                 queue.close();
                 return;
             }
+
+            recordDuration();
+            auto& result = execution.result;
+            result.algorithmId = connector->descriptor().id;
+            result.inputSequence = input.frame->sequence;
+            result.generation = input.generation;
+            result.configurationEpoch = input.configurationEpoch;
+            result.capturedAt = input.frame->capturedAt;
+
+            const bool sourceInvalidated =
+                transitionPending->load(std::memory_order_acquire) ||
+                input.generation != generation->load(std::memory_order_acquire);
+            const bool workerStopping = token.stop_requested();
+            const bool deadlineExpired = context.deadlineExceeded();
+            clearActiveExecution(executionStop);
+
+            if (sourceInvalidated)
+            {
+                result.succeeded = false;
+                result.outcome = AlgorithmExecutionOutcome::Stale;
+                metrics.recordCancelled();
+                metrics.recordStaleDiscarded();
+                generationLock.unlock();
+                continue;
+            }
+            if (workerStopping || executionStop->stop_requested())
+            {
+                result.succeeded = false;
+                result.outcome = AlgorithmExecutionOutcome::Cancelled;
+                metrics.recordCancelled();
+                generationLock.unlock();
+                continue;
+            }
+            if (deadlineExpired)
+            {
+                result.succeeded = false;
+                result.outcome = AlgorithmExecutionOutcome::TimedOut;
+                result.message = "Execution deadline exceeded";
+                metrics.recordTimedOut();
+            }
+            else
+            {
+                result.outcome = result.succeeded
+                    ? AlgorithmExecutionOutcome::Succeeded
+                    : AlgorithmExecutionOutcome::Failed;
+                metrics.recordProcessed(result.succeeded);
+            }
+
+            // Observer delivery is outside the generation lock so callbacks
+            // may safely begin/end a source session.
+            generationLock.unlock();
+            if (resultHandler)
+            {
+                try { resultHandler(execution); }
+                catch (...) { /* Result observers cannot terminate a worker. */ }
+            }
         }
     }
 
-    std::shared_mutex* processingGate = nullptr;
-    const std::atomic<std::uint64_t>* generation = nullptr;
     std::shared_ptr<IAlgorithmConnector> connector;
     AlgorithmWorkerConfig config;
     BoundedFrameQueue queue;
@@ -135,5 +249,18 @@ struct AlgorithmWorker final
     AlgorithmStatus currentStatus{};
     std::atomic<bool> faulted{false};
     AlgorithmWorkerMetricsState metrics;
+
+private:
+    void clearActiveExecution(const std::shared_ptr<std::stop_source>& source) noexcept
+    {
+        std::lock_guard lock(executionCancellationMutex);
+        if (activeExecutionCancellation == source)
+            activeExecutionCancellation.reset();
+    }
+
+    std::shared_mutex* processingGate = nullptr;
+    const std::atomic<std::uint64_t>* generation = nullptr;
+    std::mutex executionCancellationMutex;
+    std::shared_ptr<std::stop_source> activeExecutionCancellation;
 };
 } // namespace algorithm_connector
