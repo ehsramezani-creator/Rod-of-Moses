@@ -221,12 +221,26 @@ struct AlgorithmWorker final
                 result.outcome = result.succeeded
                     ? AlgorithmExecutionOutcome::Succeeded
                     : AlgorithmExecutionOutcome::Failed;
-                metrics.recordProcessed(result.succeeded);
             }
 
             // Observer delivery is outside the generation lock so callbacks
-            // may safely begin/end a source session.
+            // may safely begin/end a source session. Recheck after releasing
+            // the lock to reject a transition that began during result finalization.
             generationLock.unlock();
+            if (transitionPending->load(std::memory_order_acquire) ||
+                input.generation != generation->load(std::memory_order_acquire))
+            {
+                metrics.recordCancelled();
+                metrics.recordStaleDiscarded();
+                continue;
+            }
+            if (token.stop_requested() || executionStop->stop_requested())
+            {
+                metrics.recordCancelled();
+                continue;
+            }
+            if (!deadlineExpired)
+                metrics.recordProcessed(result.succeeded);
             if (resultHandler)
             {
                 try { resultHandler(execution); }
