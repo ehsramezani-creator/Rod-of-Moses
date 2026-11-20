@@ -29,12 +29,20 @@
 namespace algorithm_connector
 {
 
+struct AlgorithmDispatcherLimits final
+{
+    std::size_t maxWorkers = 32;
+    std::size_t maxQueueCapacityPerWorker = 64;
+    std::size_t maxTotalQueueSlots = 96;
+};
+
 class AlgorithmDispatcher final
 {
 public:
     using ResultHandler = std::function<void(const AlgorithmExecution&)>;
 
-    AlgorithmDispatcher() = default;
+    explicit AlgorithmDispatcher(AlgorithmDispatcherLimits limits = {}) noexcept
+        : limits_(limits) {}
     AlgorithmDispatcher(const AlgorithmDispatcher&) = delete;
     AlgorithmDispatcher& operator=(const AlgorithmDispatcher&) = delete;
     ~AlgorithmDispatcher() { stop(); }
@@ -45,6 +53,7 @@ public:
         if (!connector || !connector->descriptor().isValid()) return false;
         if (!std::isfinite(config.targetFps) || config.targetFps < 0.0 ||
             config.queueCapacity == 0 ||
+            config.queueCapacity > limits_.maxQueueCapacityPerWorker ||
             (config.maxExecutionTime &&
              *config.maxExecutionTime < std::chrono::milliseconds::zero()))
             return false;
@@ -52,7 +61,22 @@ public:
         const std::string id = connector->descriptor().id;
         std::lock_guard lifecycleLock(lifecycleMutex_);
         std::lock_guard lock(mutex_);
-        if (stopping_ || workers_.contains(id)) return false;
+        if (stopping_ || workers_.contains(id) ||
+            limits_.maxWorkers == 0 || workers_.size() >= limits_.maxWorkers ||
+            config.queueCapacity > limits_.maxTotalQueueSlots)
+            return false;
+
+        std::size_t reservedQueueSlots = 0;
+        for (const auto& [workerId, worker] : workers_)
+        {
+            (void)workerId;
+            if (worker->config.queueCapacity >
+                limits_.maxTotalQueueSlots - reservedQueueSlots)
+                return false;
+            reservedQueueSlots += worker->config.queueCapacity;
+        }
+        if (config.queueCapacity > limits_.maxTotalQueueSlots - reservedQueueSlots)
+            return false;
 
         auto worker = std::make_unique<AlgorithmWorker>(
             std::move(connector), config, resultHandler_);
@@ -361,6 +385,7 @@ private:
     std::mutex lifecycleMutex_;
     SourceSessionGate sessionGate_;
     std::unordered_map<std::string, std::unique_ptr<AlgorithmWorker>> workers_;
+    AlgorithmDispatcherLimits limits_;
     ResultHandler resultHandler_;
     bool started_ = false;
     bool stopping_ = false;
