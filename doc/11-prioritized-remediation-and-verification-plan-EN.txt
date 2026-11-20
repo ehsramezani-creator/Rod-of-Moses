@@ -568,3 +568,42 @@ The earlier compile error in `TemplateMatchingConnectorTests.cpp` is resolved by
 **Correction to prior evidence:** Section 19's earlier 27/27 result applies to commit `3e97cfed...`; this section records the newer R-21/R-26 validation and supersedes the stale compile-blocker / Debug-resize-failure status recorded in the temporary checklists. Do not interpret 27/27 as completion of manual GUI scenarios or every acceptance item in the matrix.
 
 The feature branch remains isolated. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
+
+
+## 22. R-21 backing-allocation accounting correction and remaining policy review — 2026-11-20
+
+**Latest implementation checkpoint:** `e44946d2d20b9e4917b6c475a1821b50c5d14d96`.
+
+### Backing allocation accounting
+
+Code review found that the previous `rows * image.step[0]` estimate could undercount a non-contiguous ROI: the ROI's Mat header retains the full parent allocation, while its visible row count covers only a subset. The dispatcher now reserves `cv::UMatData::size`, which represents the allocation tracked by OpenCV's backing-data object, rather than deriving the reservation from the ROI view. If `Mat::u` is null (externally supplied storage whose allocation size OpenCV cannot report), submission is rejected under the strict memory-budget policy rather than accepting an unverifiable estimate. The lease still follows shared frame ownership, including connector-retained aliases and fan-out.
+
+Regression coverage was added to `AlgorithmDispatcherTests`:
+- A 10x10 ROI backed by a 100x100 BGR parent must be rejected when the budget is below the parent allocation, even though the visible ROI alone would fit.
+- A frame backed by external memory with no OpenCV allocation metadata must be rejected.
+- Existing tests continue to cover fan-out, budget exhaustion/release, and retained shared references.
+
+OpenCV documents `UMatData::size` as a public `size_t` member in `opencv2/core/mat.hpp`; see the [OpenCV UMatData reference](https://docs.opencv.org/4.10.0/db/d58/structcv_1_1UMatData.html). This is source/API review only; the new code and tests require the user's Windows Debug/Release build and CTest before acceptance.
+
+**Accounting scope:** the dispatcher budget is an in-flight backing-allocation reservation, not a process-wide RSS limit. Distinct submissions that happen to share one allocation may be counted more than once, conservatively. Preparation intermediates, BaseFrame storage, GUI buffers, and unrelated OpenCV allocations are not covered by this dispatcher counter.
+
+### Default budget review
+
+Current defaults remain unchanged and provisional:
+- BaseFrame: 16,384 maximum dimension; 512 MiB packed pixel-storage ceiling.
+- Frame preparation: 16,384 input dimension / 67,108,864 input pixels; 8,192 output dimension / 33,554,432 output pixels; 128 MiB per prepared output; cache up to 64 entries / 256 MiB retained outputs.
+- Dispatcher: 32 workers; 64 queue slots per worker; 96 aggregate queue slots; 512 MiB aggregate in-flight backing allocations.
+
+Illustrative BGR8 storage (not a workload benchmark): 3840x2160 is about 23.7 MiB; 7680x4320 is about 94.9 MiB. Thus a 512 MiB dispatcher budget corresponds to roughly 21 4K frames or 5 8K frames before other application memory is considered. No representative capture/algorithm workload measurements are recorded yet, so changing defaults now would be speculative. A workload benchmark and long-session memory observation remain required before tuning.
+
+### R-26 non-cooperative connector policy — proposed, not accepted
+
+The current safe in-process behavior is:
+- Cancellation and deadlines are cooperative; a legacy connector that does not poll the execution context can continue until its synchronous call returns.
+- Stop/join waits for that call. Do not detach the worker or forcibly terminate a thread that may still access application-owned state.
+- Any GUI-triggered stop/transition must be initiated without blocking the Qt event thread, and the dispatcher/connector owner must remain alive until the worker has returned and joined. GUI integration still needs its own verification.
+- If the product requires a strict shutdown/transition upper bound for arbitrary connectors, isolate connectors in a separate process with an explicit IPC and termination protocol. That is a separate architecture/security/deployment work item, not a safe incremental thread change.
+
+This records the recommended safety boundary, not Product Owner acceptance of an indefinite wait for a non-cooperative connector. R-26 remains open until the product policy is accepted and the GUI lifecycle behavior is verified. No process isolation is implemented.
+
+The feature branch remains isolated. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
