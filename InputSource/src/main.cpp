@@ -70,6 +70,7 @@
 #include <cmath>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -573,8 +574,6 @@ protected:
         }
 
         event->ignore();
-        if (shutdownThread_)
-            return;
 
         // Stop GUI-driven frame submission immediately. Dispatcher transition
         // and worker joins may wait for a non-cooperative connector, so they
@@ -584,7 +583,7 @@ protected:
         setEnabled(false);
 
         const auto dispatcherOwner = algorithmDispatcher_;
-        auto* thread = QThread::create([dispatcherOwner]
+        startLifecycleTask([dispatcherOwner]
         {
             try
             {
@@ -595,10 +594,7 @@ protected:
                 // stop() below still requests cancellation and joins workers.
             }
             dispatcherOwner->stop();
-        });
-        shutdownThread_ = thread;
-        thread->setParent(this);
-        connect(thread, &QThread::finished, this, [this, thread]
+        }, [this](std::exception_ptr failure)
         {
             // The dispatcher session was ended on the lifecycle thread.
             // Synchronize the GUI-side mirror before source cleanup so stop
@@ -611,11 +607,10 @@ protected:
             stopDirect();
             stopRecorded();
             shutdownComplete_ = true;
-            shutdownThread_ = nullptr;
-            thread->deleteLater();
+            if (failure && statusLabel_)
+                statusLabel_->setText("Dispatcher shutdown reported an unexpected failure.");
             close();
-        }, Qt::QueuedConnection);
-        thread->start();
+        });
     }
 
 private:
@@ -640,7 +635,6 @@ private:
     adaptor::AdaptorProcessor adaptorProcessor_;
     std::shared_ptr<algorithm_connector::AlgorithmDispatcher> algorithmDispatcher_ =
         std::make_shared<algorithm_connector::AlgorithmDispatcher>();
-    QThread* shutdownThread_ = nullptr;
     QThread* lifecycleThread_ = nullptr;
     bool closeAfterLifecycle_ = false;
     bool shutdownComplete_ = false;
@@ -1635,9 +1629,54 @@ private:
             : "Pipeline: Adaptor input reset; forwarding remains inactive");
     }
 
+    void startLifecycleTask(
+        std::function<void()> task,
+        std::function<void(std::exception_ptr)> completion)
+    {
+        if (lifecycleThread_ || shutdownComplete_)
+            return;
+
+        const auto failure = std::make_shared<std::exception_ptr>();
+        auto* thread = QThread::create([task = std::move(task), failure]() mutable
+        {
+            try
+            {
+                task();
+            }
+            catch (...)
+            {
+                *failure = std::current_exception();
+            }
+        });
+
+        lifecycleThread_ = thread;
+        thread->setParent(this);
+        connect(thread, &QThread::finished, this,
+            [this, thread, failure, completion = std::move(completion)]() mutable
+        {
+            // finished is delivered to the GUI thread; wait() only confirms
+            // termination and never waits for a running lifecycle operation.
+            thread->wait();
+            lifecycleThread_ = nullptr;
+            thread->deleteLater();
+
+            if (completion)
+                completion(*failure);
+
+            // A close request received while another lifecycle operation was
+            // active is replayed only after that operation's GUI continuation.
+            if (closeAfterLifecycle_)
+            {
+                closeAfterLifecycle_ = false;
+                close();
+            }
+        }, Qt::QueuedConnection);
+        thread->start();
+    }
+
     void resetAdaptorStream()
     {
-        if (lifecycleThread_ || shutdownThread_)
+        if (lifecycleThread_)
             return;
 
         const bool wasForwarding = adaptorForwardingGate_.isActive();
@@ -1660,7 +1699,7 @@ private:
         };
         const auto result = std::make_shared<ResetResult>();
         const auto dispatcherOwner = algorithmDispatcher_;
-        auto* thread = QThread::create([dispatcherOwner, result]
+        startLifecycleTask([dispatcherOwner, result]
         {
             try
             {
@@ -1677,18 +1716,8 @@ private:
             {
                 result->error = "Unknown error during source-session reset";
             }
-        });
-
-        lifecycleThread_ = thread;
-        thread->setParent(this);
-        connect(thread, &QThread::finished, this,
-            [this, thread, result, wasForwarding, resumeFrameTimer]
+        }, [this, result, wasForwarding, resumeFrameTimer](std::exception_ptr failure)
         {
-            // Synchronize with actual thread termination before reading its result.
-            thread->wait();
-            lifecycleThread_ = nullptr;
-            thread->deleteLater();
-
             // If end succeeded but begin failed, do not pretend a session is active.
             if (result->ended)
                 sourceSessionActive_ = result->begun;
@@ -1699,18 +1728,13 @@ private:
                 statusLabel_->setText(
                     QString("Adaptor reset failed: %1")
                         .arg(QString::fromStdString(result->error)));
+            if (failure)
+                statusLabel_->setText("Adaptor reset task reported an unexpected failure.");
 
             setEnabled(true);
             if (resumeFrameTimer && sessionUsable && frameTimer_)
                 frameTimer_->start();
-
-            if (closeAfterLifecycle_)
-            {
-                closeAfterLifecycle_ = false;
-                close();
-            }
-        }, Qt::QueuedConnection);
-        thread->start();
+        });
     }
 
     void stopCamera()
