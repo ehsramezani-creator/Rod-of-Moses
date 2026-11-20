@@ -214,3 +214,12 @@ As long as testing or running the application on the user's computer is not requ
 - Both build commands completed and the PowerShell failure guards did not throw. This supersedes the earlier configure-only/pending-build checkpoint.
 - R-26 is still **OPEN**: the current implementation covers deferred MainWindow close only. Source stop/start, source discovery, resetAdaptorStream, and TemplateMatchingRuntime::replace remain synchronous. Add deterministic delayed non-cooperative connector/lifecycle tests and complete serialized GUI lifecycle coordination; then perform manual GUI checks for prompt close, stop, source switch, reset, discovery, template replacement, and safe delayed completion.
 - Build/CTest evidence does not constitute manual GUI validation. No promotion or merge is authorized; `master` and `hardstone` remain untouched.
+
+## R-26 asynchronous Adaptor reset slice — 2026-11-20
+
+- Implemented on `feature/remediation-hardstone-2026-11`: `resetAdaptorStream()` now pauses frame submission and runs dispatcher `endSourceSession()` + `beginSourceSession()` on an owned Qt `QThread`; GUI-affine Adaptor reset, optional latest-frame resubmission, and timer resume occur in the queued GUI continuation.
+- The lifecycle thread is owned by MainWindow; close requests received during reset are deferred until the worker finishes. No detached thread or forced termination is used. Worker exceptions are reported and a failed re-begin does not falsely mark the source session active.
+- Commits: `b10e5b27f09815e72961a68af2927cf8fd235385` (implementation), `ef68428f2fc596fd8c2861a8af755cea55c2dfe1` (wait for actual thread termination before reading worker result).
+- Static diff review completed. **No build or tests have been run for these new commits.** Request Windows Debug/Release builds and full non-empty CTest runs before accepting this slice; manually test reset during a delayed connector and close requested during reset.
+- R-26 remains OPEN. Still synchronous: source stop/start and source switching, camera/window discovery, preview-error stop paths, and TemplateMatchingRuntime replacement. Complete one serialized lifecycle coordinator, add deterministic lifecycle tests, then perform the full manual GUI matrix.
+- `master` and `hardstone` remain untouched. No merge or promotion is authorized.
