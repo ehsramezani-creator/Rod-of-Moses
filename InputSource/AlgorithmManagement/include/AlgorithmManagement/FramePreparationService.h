@@ -17,6 +17,7 @@ struct FramePreparationLimits final
     std::uint64_t maxOutputPixels = 33554432;
     std::size_t maxPreparedBytes = 128U * 1024U * 1024U;
     std::size_t maxCacheEntries = 64;
+    std::size_t maxCacheBytes = 256U * 1024U * 1024U;
 };
 
 class FramePreparationService final : public IFramePreparationService
