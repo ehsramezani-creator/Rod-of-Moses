@@ -61,7 +61,8 @@ public:
             totalQueueWaitNanoseconds_.load(relaxed),
             maxQueueWaitNanoseconds_.load(relaxed),
             totalProcessingNanoseconds_.load(relaxed),
-            maxProcessingNanoseconds_.load(relaxed)
+            maxProcessingNanoseconds_.load(relaxed),
+            cancelled_.load(relaxed), timedOut_.load(relaxed)
         };
     }
 
