@@ -93,12 +93,17 @@ public:
             for (auto& [id, worker] : workers)
             {
                 stoppingWorkers.push_back(worker.get());
-                worker->requestActiveExecutionStop();
-                worker->thread.request_stop();
                 worker->queue.close();
                 worker->metrics.recordStaleDiscarded(
                     static_cast<std::uint64_t>(worker->queue.clear()));
             }
+        }
+
+        // Stop callbacks execute outside the registry lock.
+        for (auto* worker : stoppingWorkers)
+        {
+            worker->requestActiveExecutionStop();
+            worker->thread.request_stop();
         }
 
         // Join outside the registry lock so callbacks may query status/metrics.
