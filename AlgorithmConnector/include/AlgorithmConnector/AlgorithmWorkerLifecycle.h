@@ -93,8 +93,11 @@ public:
             for (auto& [id, worker] : workers)
             {
                 stoppingWorkers.push_back(worker.get());
-                // Close wakes the worker and lets it drain queued frames.
+                worker->requestActiveExecutionStop();
+                worker->thread.request_stop();
                 worker->queue.close();
+                worker->metrics.recordStaleDiscarded(
+                    static_cast<std::uint64_t>(worker->queue.clear()));
             }
         }
 
