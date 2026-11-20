@@ -163,6 +163,7 @@ public:
         return descriptor_;
     }
     bool initialize() override { return true; }
+    bool supportsCooperativeCancellation() const noexcept override { return true; }
     algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput&) override
     {
@@ -206,6 +207,7 @@ void testSourceTransitionCancelsCooperativeExecution()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
     auto connector = std::make_shared<CooperativeConnector>();
+    check(connector->supportsCooperativeCancellation());
     check(dispatcher.addConnector(connector));
     check(dispatcher.start());
     check(dispatcher.beginSourceSession() == 1);
@@ -619,6 +621,9 @@ void testConfigurationValidation()
     check(!dispatcher.addConnector(connector, config));
     config.queueCapacity = 3;
     config.targetFps = -1.0;
+    check(!dispatcher.addConnector(connector, config));
+    config.targetFps = 0.0;
+    config.maxExecutionTime = -1ms;
     check(!dispatcher.addConnector(connector, config));
 }
 } // namespace
