@@ -108,7 +108,7 @@ struct AlgorithmWorker final
             if (transitionPending->load(std::memory_order_acquire))
                 executionStop->request_stop();
 
-            std::stop_callback workerStopCallback(token, [executionStop]
+            [[maybe_unused]] std::stop_callback workerStopCallback(token, [executionStop]
             {
                 executionStop->request_stop();
             });
