@@ -188,3 +188,11 @@ As long as testing or running the application on the user's computer is not requ
 - The prior `build-r26-validation` configure is incomplete and has zero registered tests. No build or tests ran. Do not treat CTest's empty-inventory exit code as success.
 - Next: verify the dedicated baseline checkout's actual HEAD and toolchain file, set the two documented environment variables, then configure a separate clean path `InputSource/build-r26-validation-baseline` (do not delete/overwrite either previous build directory). Require non-zero CTest inventory before any test run.
 - R-26 remains OPEN; no source change, validation pass, promotion, or merge is claimed. `hardstone` and `master` remain unchanged.
+
+
+## vcpkg baseline checkout verified — 2026-11-20
+
+- User verified `C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741\scripts\buildsystems\vcpkg.cmake` exists and the shared downloads directory exists.
+- The dedicated vcpkg checkout HEAD is exactly `a4f7741c53c97354fc43222fea17955c657dd549`; `git status -sb` reports detached HEAD with a clean working tree.
+- This matches `InputSource/vcpkg.json` builtin-baseline and the hardstone build guide. Proceed with a fresh isolated configure at `InputSource/build-r26-validation-baseline`, setting `VCPKG_ROOT` to the dedicated checkout and `VCPKG_DOWNLOADS` to the separate downloads directory. Do not alter either checkout or existing build directories.
+- Previous configure attempt with the other vcpkg root remains invalid; no build or tests have yet run for the current R-26 source state. R-26 remains OPEN; hardstone/master unchanged.
