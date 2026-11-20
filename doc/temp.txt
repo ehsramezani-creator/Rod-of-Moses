@@ -266,3 +266,12 @@ As long as testing or running the application on the user's computer is not requ
 - This validates the current build and one complete test run in each configuration. It does **not** eliminate the previously observed intermittent Release-only `staleDiscarded >= 2` failure; repeat Release CTest runs are still needed to assess its recurrence.
 - R-26 remains OPEN: source stop/start, discovery, preview-error paths, and TemplateMatchingRuntime replacement still require serialized asynchronous lifecycle coordination; delayed non-cooperative lifecycle coverage and manual GUI validation remain outstanding.
 - All work remains on `feature/remediation-hardstone-2026-11`. `master` and `hardstone` are unchanged; no promotion or merge is authorized.
+
+
+## R-26 repeated Release stability check — 2026-11-20
+
+- Following the prior successful Debug/Release validation, the user ran the complete Release CTest suite three additional consecutive times from `InputSource/build-r26-validation-baseline`.
+- All three runs passed **27/27 tests**, 0 failures. Total observed test executions: **81/81 passed** across the three runs. `AlgorithmDispatcherUnitTests` passed each time; the intermittent `staleDiscarded >= 2` assertion did not reproduce.
+- This increases confidence that the previous intermittent failure is not readily reproducible, but does not establish its root cause or prove it impossible. Keep the diagnostic instrumentation and do not weaken the assertion absent further evidence.
+- R-26 remains OPEN. Remaining work: complete serialized asynchronous handling for source stop/start/switch, discovery and preview-error paths, and TemplateMatchingRuntime replacement; add deterministic delayed/non-cooperative lifecycle coverage; perform manual GUI lifecycle validation. Build/CTest success alone does not verify GUI responsiveness.
+- All changes remain confined to `feature/remediation-hardstone-2026-11`. `master` and `hardstone` remain unchanged; no promotion or merge is authorized.
