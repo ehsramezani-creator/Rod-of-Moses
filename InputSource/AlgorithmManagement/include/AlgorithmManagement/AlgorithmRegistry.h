@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <shared_mutex>
 #include <vector>
 
 namespace algorithm_management
@@ -27,7 +28,9 @@ public:
     std::size_t size() const noexcept;
 
 private:
-    // std::map provides stable, deterministic ID ordering for enumeration.
+    // Registration is synchronized with concurrent lookups/enumeration.
+    // std::map preserves deterministic ID ordering.
+    mutable std::shared_mutex mutex_;
     std::map<std::string, std::shared_ptr<const IAlgorithmModule>, std::less<>> modules_;
 };
 
