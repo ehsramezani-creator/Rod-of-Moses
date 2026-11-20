@@ -1,4 +1,5 @@
 #include "DirectFrameSource.h"
+#include "ScopedTextureUnmap.h"
 
 #ifdef _WIN32
 
@@ -16,31 +17,6 @@
 #include <string>
 #include <vector>
 #include <utility>
-
-namespace
-{
-class ScopedTextureUnmap final
-{
-public:
-    ScopedTextureUnmap(ID3D11DeviceContext* context, ID3D11Texture2D* texture) noexcept
-        : context_(context), texture_(texture)
-    {
-    }
-
-    ~ScopedTextureUnmap()
-    {
-        if (context_ && texture_)
-            context_->Unmap(texture_, 0);
-    }
-
-    ScopedTextureUnmap(const ScopedTextureUnmap&) = delete;
-    ScopedTextureUnmap& operator=(const ScopedTextureUnmap&) = delete;
-
-private:
-    ID3D11DeviceContext* context_ = nullptr;
-    ID3D11Texture2D* texture_ = nullptr;
-};
-} // namespace
 
 namespace framecore
 {
@@ -181,6 +157,9 @@ bool DirectFrameSource::read(RawFrame& frame)
         if (contentSize.Width != framePoolWidth_ ||
             contentSize.Height != framePoolHeight_)
         {
+            // Release the frame acquired from the old pool before Recreate.
+            // The frame pool may invalidate outstanding frames during recreation.
+            capturedFrame.Close();
             framePool_.Recreate(
                 winrtDevice_,
                 DirectXPixelFormat::B8G8R8A8UIntNormalized,
@@ -216,7 +195,8 @@ bool DirectFrameSource::read(RawFrame& frame)
         if (FAILED(mapResult))
             return false;
 
-        ScopedTextureUnmap unmap(d3dContext_.get(), stagingTexture_.get());
+        detail::ScopedTextureUnmap<ID3D11DeviceContext, ID3D11Texture2D>
+            unmap(d3dContext_.get(), stagingTexture_.get());
         cv::Mat mappedBgra(
             static_cast<int>(stagingHeight_),
             static_cast<int>(stagingWidth_),
