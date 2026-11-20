@@ -240,3 +240,11 @@ As long as testing or running the application on the user's computer is not requ
 - Inspected `AlgorithmWorker::run`, `AlgorithmWorkerSessionTransition::apply`, `SourceSessionGate::transition`, `BoundedFrameQueue::clear`, and atomic `AlgorithmWorkerMetricsState`. The counter uses atomic increments; transition completion is awaited before the assertion. Static inspection has not yet established why the observed count can be below two. Do not weaken the assertion or claim a root cause.
 - Next investigation: add deterministic diagnostic/synchronization coverage around the in-flight cancellation and queued-frame clear (or identify a production ordering defect) before changing implementation. Rebuild Debug/Release and repeat full Release suite after any fix.
 - No application/test source changed in this investigation. R-26 remains OPEN; async reset and GUI lifecycle manual checks remain outstanding. All work stays on `feature/remediation-hardstone-2026-11`; `master` and `hardstone` remain untouched; no promotion/merge authorized.
+
+
+## R-26 dispatcher Release failure — diagnostic instrumentation
+
+- Re-read `master/roles` role directory and the current feature-branch `doc/temp.txt`; applied Software Architect, Senior Software Engineer, C++/Qt, Real-Time Systems, and QA guidance.
+- Confirmed exit `0xc0000409` is produced by the test's deliberate `std::abort()` after a failed `check`, not independent evidence of memory corruption. The failing condition is `staleDiscarded >= 2`.
+- Added narrow test-only diagnostic output immediately before that assertion: cancelled count, staleDiscarded count, queue depth, processed count, and cooperative connector start count. The assertion is unchanged. This should expose which accounting path is missing on the next Release failure.
+- No production code or assertion weakened. Await user Debug/Release build and repeated full Release CTest to collect the diagnostic line. R-26 remains OPEN; async GUI lifecycle manual tests and remaining source-operation coordination remain pending. Work is limited to `feature/remediation-hardstone-2026-11`; `master` and `hardstone` untouched; no promotion/merge.
