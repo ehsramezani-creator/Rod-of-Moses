@@ -68,3 +68,34 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
             NOMINMAX
     )
 endif()
+
+if(BUILD_TESTING)
+    add_executable(DirectCaptureResourceTests
+        tests/DirectCaptureResourceTests.cpp
+    )
+    target_include_directories(DirectCaptureResourceTests
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    )
+    target_compile_features(DirectCaptureResourceTests PRIVATE cxx_std_20)
+    add_test(
+        NAME DirectCaptureResourceUnitTests
+        COMMAND DirectCaptureResourceTests
+    )
+
+    add_executable(DirectCaptureIntegrationTests
+        tests/DirectCaptureIntegrationTests.cpp
+    )
+    target_link_libraries(DirectCaptureIntegrationTests PRIVATE DirectCapture)
+    target_compile_features(DirectCaptureIntegrationTests PRIVATE cxx_std_20)
+    add_test(
+        NAME DirectCaptureWindowsIntegrationTests
+        COMMAND DirectCaptureIntegrationTests
+    )
+    set_tests_properties(
+        DirectCaptureWindowsIntegrationTests
+        PROPERTIES
+            SKIP_RETURN_CODE 77
+            LABELS "windows;integration"
+    )
+endif()
