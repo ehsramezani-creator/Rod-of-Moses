@@ -131,7 +131,7 @@ public:
         const std::uint64_t channels =
             request.outputFormat == PixelFormat::BGR8 ? 3U : 1U;
         if (limits_.maxOutputDimension <= 0 || limits_.maxOutputPixels == 0 ||
-            limits_.maxPreparedBytes == 0 || limits_.maxCacheBytes == 0 ||
+            limits_.maxPreparedBytes == 0 ||
             outputWidth > static_cast<std::uint64_t>(limits_.maxOutputDimension) ||
             outputHeight > static_cast<std::uint64_t>(limits_.maxOutputDimension) ||
             outputWidth > limits_.maxOutputPixels / outputHeight ||
