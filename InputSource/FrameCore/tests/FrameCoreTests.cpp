@@ -6,6 +6,7 @@
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 using namespace framecore;
@@ -155,8 +156,14 @@ void testEmptyInputIsRejected()
 
 } // namespace
 
-int main()
+int main(int argc, char* argv[])
 {
+    if (argc == 2 && std::string(argv[1]) == "--verify-check-failure")
+    {
+        CHECK(false);
+        return failures == 0 ? 0 : 1;
+    }
+
     testBgrFramePreservesNativeSize();
     testFrameManagerOwnsIndependentImageData();
     testGrayFrameConvertsToBgr();
