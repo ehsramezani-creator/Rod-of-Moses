@@ -23,6 +23,10 @@ public:
     // Expected processing errors should be represented by result.succeeded=false.
     virtual AlgorithmExecution process(const AlgorithmInput& input) = 0;
 
+    // Legacy connectors default to non-cooperative execution. A connector may
+    // advertise support only when its implementation polls the supplied context.
+    virtual bool supportsCooperativeCancellation() const noexcept { return false; }
+
     // Compatibility bridge: legacy connectors remain callable but do not
     // become cooperative merely by receiving this context. New connectors
     // should override this overload and poll context.shouldStop().
