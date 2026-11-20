@@ -44,7 +44,10 @@ public:
     {
         if (!connector || !connector->descriptor().isValid()) return false;
         if (!std::isfinite(config.targetFps) || config.targetFps < 0.0 ||
-            config.queueCapacity == 0 ||\n            (config.maxExecutionTime && *config.maxExecutionTime < std::chrono::milliseconds::zero()))\n            return false;
+            config.queueCapacity == 0 ||
+            (config.maxExecutionTime &&
+             *config.maxExecutionTime < std::chrono::milliseconds::zero()))
+            return false;
 
         const std::string id = connector->descriptor().id;
         std::lock_guard lifecycleLock(lifecycleMutex_);
