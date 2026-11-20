@@ -607,3 +607,24 @@ The current safe in-process behavior is:
 This records the recommended safety boundary, not Product Owner acceptance of an indefinite wait for a non-cooperative connector. R-26 remains open until the product policy is accepted and the GUI lifecycle behavior is verified. No process isolation is implemented.
 
 The feature branch remains isolated. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
+
+
+## 23. R-21 backing-allocation correction — Windows validation — 2026-11-20
+
+**Validated application/test source commit:** `e44946d2d20b9e4917b6c475a1821b50c5d14d96`  
+**Checked-out feature branch HEAD during validation:** `cbe9e8a688be58f0c0e4df2324db23d73f59352b` (the later commits update documentation/checklists only; the backing-allocation implementation and regression test are present in the validated source commit).
+
+The user supplied complete Windows build and CTest output after fast-forwarding to the stated feature HEAD:
+
+| Configuration | Build | CTest | Result |
+|---|---|---|---|
+| Debug | Successful | 27/27 passed, 0 failed | 6.03 s |
+| Release | Successful | 27/27 passed, 0 failed | 4.13 s |
+
+The new ROI-backing-allocation and externally-owned-storage regression cases are part of `AlgorithmDispatcherUnitTests`, which passed in both configurations. `DirectCaptureWindowsIntegrationTests` also passed in Debug (2.18 s) and Release (0.53 s); no test was reported skipped.
+
+**R-21 status:** The backing-allocation correction now has successful Windows Debug/Release build and registered-test evidence. The dispatcher accounts for the OpenCV-tracked backing allocation and rejects storage whose allocation size cannot be verified. This is not a process-wide memory/RSS cap. Default ceilings remain provisional until representative workloads and long-session memory use are measured; do not tune them speculatively.
+
+**R-26 status:** This validation confirms the registered cancellation/dispatcher test matrix still passes, but does not resolve the product-policy question for non-cooperative connectors or verify all GUI-thread lifecycle behavior. Keep R-26 open pending explicit policy acceptance and GUI lifecycle verification.
+
+The feature branch remains isolated. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
