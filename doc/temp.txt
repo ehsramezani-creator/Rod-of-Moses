@@ -319,3 +319,14 @@ As long as testing or running the application on the user's computer is not requ
 - This validates the shared MainWindow lifecycle-task helper plus its current shutdown and Adaptor-reset call sites. It does **not** validate the remaining synchronous source stop/start/switch, discovery, preview-error, or TemplateMatching replacement paths, nor manual GUI responsiveness. R-26 remains OPEN.
 - Next: migrate source stop/start as one serialized continuation flow. Keep source-object teardown on the GUI thread, especially WinRT-affine `DirectFrameSource::close()`; worker tasks may perform only dispatcher session transitions/joins while retaining shared ownership.
 - No merge or promotion. `master` and `hardstone` remain unchanged.
+
+## R-26 asynchronous source stop/start and discovery slice — 2026-11-21
+
+- Added `requestSourceSessionEnd()` to route active source-session invalidation through the shared MainWindow lifecycle task. It stops frame-timer submission immediately, disables the window while the dispatcher transition drains, retains shared dispatcher ownership, and continues on the GUI thread only after successful completion.
+- Routed webcam/Direct/Recorded start or replacement, source stop, camera discovery, and Direct-window discovery through that continuation when a source session is active. The continuation retries the original operation after the session mirror is cleared, so old source cleanup and new source opening remain on the GUI thread.
+- Removed the obsolete synchronous MainWindow `endSourceSession()` wrapper. Close now skips a redundant generation transition when the source session was already ended by an in-flight lifecycle task.
+- DirectFrameSource object teardown remains in GUI-thread stop continuations; no capture source object is passed to the worker. No detached thread or forced termination was introduced.
+- Static Git read-back confirms the new helper is used by the source start/stop/discovery paths and the obsolete synchronous wrapper is absent. `TemplateMatchingRuntime::replace()` still performs synchronous dispatcher end/stop/remove and remains an open R-26 path.
+- **Validation pending:** no Windows build, CTest, or GUI test has been run for this source-transition slice. The earlier 54/54 result validates code commit `2099e13` only, not these newer edits. Request fresh Debug/Release builds and full CTest; manually test source stop/switch/discovery while a delayed connector is processing.
+- Failure behavior: if dispatcher session transition throws, source objects are retained, the UI is re-enabled, and the continuation is not executed. The source timer remains stopped for safe recovery.
+- R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
