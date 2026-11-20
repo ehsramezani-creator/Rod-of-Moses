@@ -158,3 +158,13 @@ As long as testing or running the application on the user's computer is not requ
 - Source stop/start, source discovery, resetAdaptorStream, and TemplateMatchingRuntime::replace remain synchronous. This is not full R-26 completion.
 - Static Git read-back passed. Build/tests not run; delayed non-cooperative close test and Windows Debug/Release plus manual GUI validation remain required. R-26 OPEN.
 - No detached thread, forced termination, or promotion. master and hardstone unchanged.
+
+
+## R-26 shutdown mirror correction — 2026-11-20
+
+- Re-read all ten role files in master/roles and reread this checklist plus the prioritized plan before continuing.
+- Static follow-up found that the async close worker already calls dispatcher.endSourceSession(), but the GUI-side sourceSessionActive_ mirror remained true. The queued close continuation could therefore call endSourceSession() a second time through stopCamera()/stopDirect()/stopRecorded().
+- Corrected the GUI continuation to clear sourceSessionActive_ after the background end/stop task completes and before GUI-affine source cleanup. This avoids a redundant generation transition; it does not complete the serialized lifecycle coordinator.
+- Source stop/start, discovery, resetAdaptorStream, and TemplateMatchingRuntime::replace remain synchronous and R-26 remains OPEN.
+- Windows validation is now required before further lifecycle implementation: Debug and Release builds plus full CTest. No runtime or build success is claimed.
+- All changes remain on feature/remediation-hardstone-2026-11. master and hardstone unchanged; no promotion/merge.
