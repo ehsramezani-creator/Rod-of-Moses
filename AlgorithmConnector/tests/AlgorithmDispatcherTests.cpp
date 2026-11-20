@@ -625,7 +625,9 @@ void testConfigurationValidation()
 
 int main()
 {
-    testSourceTransitionCancelsCooperativeExecution();\n    testCooperativeExecutionDeadlineIsClassified();\n    testFanOutAndIndependentWorkers();
+    testSourceTransitionCancelsCooperativeExecution();
+    testCooperativeExecutionDeadlineIsClassified();
+    testFanOutAndIndependentWorkers();
     testFaultIsolation();
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
