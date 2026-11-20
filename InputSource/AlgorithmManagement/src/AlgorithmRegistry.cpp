@@ -12,7 +12,6 @@ bool AlgorithmRegistry::registerModule(
     std::string& error)
 {
     error.clear();
-    std::unique_lock lock(mutex_);
 
     if (!module)
     {
@@ -33,6 +32,7 @@ bool AlgorithmRegistry::registerModule(
         return false;
     }
 
+    std::unique_lock lock(mutex_);
     if (modules_.find(descriptor.id) != modules_.end())
     {
         error = "An algorithm module with this ID is already registered.";
@@ -44,7 +44,7 @@ bool AlgorithmRegistry::registerModule(
 }
 
 std::shared_ptr<const IAlgorithmModule>
-AlgorithmRegistry::find(std::string_view moduleId) const noexcept
+AlgorithmRegistry::find(std::string_view moduleId) const
 {
     std::shared_lock lock(mutex_);
     const auto it = modules_.find(moduleId);
@@ -66,7 +66,7 @@ std::vector<AlgorithmModuleDescriptor> AlgorithmRegistry::descriptors() const
     return result;
 }
 
-std::size_t AlgorithmRegistry::size() const noexcept
+std::size_t AlgorithmRegistry::size() const
 {
     std::shared_lock lock(mutex_);
     return modules_.size();
