@@ -14,6 +14,7 @@
 #include <opencv2/core.hpp>
 
 #include <chrono>
+#include <atomic>
 #include <string>
 #include <vector>
 #include <utility>
@@ -24,6 +25,11 @@ using namespace winrt;
 using namespace winrt::Windows::Graphics::Capture;
 using namespace winrt::Windows::Graphics::DirectX;
 using namespace winrt::Windows::Graphics::DirectX::Direct3D11;
+
+namespace
+{
+std::atomic<std::uint64_t> nextCaptureSessionId{1};
+}
 
 DirectFrameSource::DirectFrameSource(HWND window)
     : window_(window)
@@ -70,6 +76,9 @@ bool DirectFrameSource::open()
 
         session_ = framePool_.CreateCaptureSession(item_);
         session_.StartCapture();
+        captureSessionId_ = "windows-capture-session:" +
+            std::to_string(GetCurrentProcessId()) + ":" +
+            std::to_string(nextCaptureSessionId.fetch_add(1, std::memory_order_relaxed));
         opened_ = true;
         return true;
     }
@@ -227,6 +236,7 @@ bool DirectFrameSource::isOpened() const
 void DirectFrameSource::close() noexcept
 {
     opened_ = false;
+    captureSessionId_.clear();
 
     try
     {
@@ -287,14 +297,9 @@ SourceDescriptor DirectFrameSource::descriptor() const
     result.backendId = "Windows.Graphics.Capture";
     result.available = window_ && IsWindow(window_);
     if (result.available)
-    {
-        DWORD processId = 0;
-        GetWindowThreadProcessId(window_, &processId);
-        result.sourceId = "windows-hwnd:" + std::to_string(processId) + ":" +
-            std::to_string(reinterpret_cast<std::uintptr_t>(window_));
-    }
-    // HWND values are transient and may be reused after a window closes.
-    // The source-session generation, not this identifier, separates reopenings.
+        result.sourceId = captureSessionId_;
+    // This identifier is unique per successful open within the process. It is
+    // deliberately not a stable physical-window identity.
     result.identityStable = false;
     return result;
 }
