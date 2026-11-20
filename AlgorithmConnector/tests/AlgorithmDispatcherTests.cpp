@@ -613,6 +613,37 @@ void testConfigurationEpochIsCapturedAndPropagated()
     dispatcher.stop();
 }
 
+void testDispatcherResourceBudgets()
+{
+    algorithm_connector::AlgorithmDispatcherLimits limits;
+    limits.maxWorkers = 1;
+    limits.maxQueueCapacityPerWorker = 2;
+    limits.maxTotalQueueSlots = 2;
+    algorithm_connector::AlgorithmDispatcher dispatcher(limits);
+
+    algorithm_connector::AlgorithmWorkerConfig config;
+    config.queueCapacity = 2;
+    check(dispatcher.addConnector(
+        std::make_shared<CountingConnector>("budget-first"), config));
+    check(!dispatcher.addConnector(
+        std::make_shared<CountingConnector>("budget-second"), config));
+
+    algorithm_connector::AlgorithmDispatcherLimits aggregateLimits;
+    aggregateLimits.maxWorkers = 4;
+    aggregateLimits.maxQueueCapacityPerWorker = 4;
+    aggregateLimits.maxTotalQueueSlots = 3;
+    algorithm_connector::AlgorithmDispatcher aggregateDispatcher(aggregateLimits);
+    config.queueCapacity = 2;
+    check(aggregateDispatcher.addConnector(
+        std::make_shared<CountingConnector>("aggregate-first"), config));
+    check(!aggregateDispatcher.addConnector(
+        std::make_shared<CountingConnector>("aggregate-second"), config));
+
+    config.queueCapacity = 5;
+    check(!aggregateDispatcher.addConnector(
+        std::make_shared<CountingConnector>("oversized-queue"), config));
+}
+
 void testConfigurationValidation()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
@@ -642,6 +673,7 @@ int main()
     testSingleWorkerStopDiscardsOnlyItsPendingQueue();
     testConfigurationEpochIsCapturedAndPropagated();
     testConfigurationValidation();
+    testDispatcherResourceBudgets();
     testDispatcherCanRestartAfterStop();
     return 0;
 }
