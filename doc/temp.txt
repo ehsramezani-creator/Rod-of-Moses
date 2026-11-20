@@ -129,3 +129,11 @@ As long as testing or running the application on the user's computer is not requ
 - Implementation boundary: explicit shared dispatcher ownership; one serialized MainWindow-owned Qt-managed asynchronous lifecycle task; blocking endSourceSession/stop off the GUI thread; GUI-thread continuations for source close/start/discovery/template replacement; deferred close; weak/shared dispatcher callback ownership and guarded Qt receiver. No detached threads or forced termination.
 - Test delayed non-cooperative connector ownership and prompt GUI-facing return; cover source switch/reset/template replacement/close and stale-result rejection. Then request Windows Debug/Release build and CTest plus manual GUI validation.
 - Static audit only: no application source changed and no new runtime behavior is claimed. R-26 remains OPEN.
+
+
+## R-26 dispatcher ownership prerequisite — 2026-11-20
+
+- MainWindow dispatcher storage changed from value member to std::shared_ptr; all seven member accesses were updated.
+- TemplateMatchingRuntime now receives the shared dispatcher owner and checks for null.
+- TemplateMatchingResultHandler now uses weak dispatcher ownership in worker/queued callbacks and QPointer guards for QObject/QLabel receivers; raw dispatcher reference capture removed.
+- Static read-back passed. Build/tests have not been run. This is preparatory ownership work only: all blocking GUI lifecycle paths remain synchronous and R-26 is still OPEN.
