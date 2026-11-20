@@ -542,6 +542,6 @@ The feature branch remains isolated. No merge or promotion was performed; `hards
 
 **Next verification:** Run the focused `AlgorithmDispatcherUnitTests` and complete Debug/Release CTest suites on Windows. Report actual elapsed time and confirm the cooperative transition/deadline cases pass. Do not mark R-26 complete until this evidence and the non-cooperative policy review are accepted.
 
-**Latest R-26 source checkpoint:** `38f24570b3e1c09367629d954837e407d6ad930c`.
+**Latest R-26 source checkpoint:** `3bf1c0a50c1a3738dd7bf8cffd554a63b3ff196c`.
 Changed areas: AlgorithmConnector execution context/interface, result outcome and metrics contracts, worker deadline/cancellation lifecycle, source-session transition gate, dispatcher/lifecycle shutdown, Template Matching context polling, and dispatcher regression tests.
-Static read-back confirms the new context, queue-discard shutdown semantics, metrics snapshots, and focused tests are present; escaped-line-break defects found during review were corrected. No Windows build or CTest result is claimed.
+Static read-back confirms the new context, queue-discard shutdown semantics, cancellation/timeout metrics snapshots, and focused tests are present; regression expectations now reject in-flight results cancelled by source transitions or shutdown. Escaped-line-break defects found during review were corrected. No Windows build or CTest result is claimed.
