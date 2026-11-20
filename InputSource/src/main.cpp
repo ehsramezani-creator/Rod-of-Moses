@@ -583,15 +583,19 @@ protected:
         setEnabled(false);
 
         const auto dispatcherOwner = algorithmDispatcher_;
-        startLifecycleTask([dispatcherOwner]
+        const bool endSession = sourceSessionActive_;
+        startLifecycleTask([dispatcherOwner, endSession]
         {
-            try
+            if (endSession)
             {
-                dispatcherOwner->endSourceSession();
-            }
-            catch (...)
-            {
-                // stop() below still requests cancellation and joins workers.
+                try
+                {
+                    dispatcherOwner->endSourceSession();
+                }
+                catch (...)
+                {
+                    // stop() below still requests cancellation and joins workers.
+                }
             }
             dispatcherOwner->stop();
         }, [this](std::exception_ptr failure)
@@ -862,6 +866,11 @@ private:
 
     void discoverCameras()
     {
+        if (webcamSource_ && sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { discoverCameras(); });
+            return;
+        }
         if (webcamSource_)
             stopCamera();
         cameraCombo_->clear();
@@ -909,6 +918,11 @@ private:
     void discoverWindows()
     {
 #ifdef _WIN32
+        if (directSourceActive() && sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { discoverWindows(); });
+            return;
+        }
         if (directSourceActive())
             stopDirect();
         directWindowCombo_->clear();
@@ -940,6 +954,11 @@ private:
             updatePlaybackButtonState();
             updateStreamStatusFromPlayback();
             statusLabel_->setText("WEBCam preview running.");
+            return;
+        }
+        if (sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { startCamera(); });
             return;
         }
         stopDirect();
@@ -1006,6 +1025,11 @@ private:
             updatePlaybackButtonState();
             updateStreamStatusFromPlayback();
             statusLabel_->setText("Direct preview running.");
+            return;
+        }
+        if (sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { startDirect(); });
             return;
         }
         stopRecorded();
@@ -1105,6 +1129,11 @@ private:
     {
         if (!adaptorForwardingGate_.canChangeSource())
             return;
+        if (sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this, filePath] { startRecorded(filePath); });
+            return;
+        }
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -1674,6 +1703,49 @@ private:
         thread->start();
     }
 
+    void requestSourceSessionEnd(std::function<void()> continuation)
+    {
+        if (!sourceSessionActive_)
+        {
+            if (continuation)
+                continuation();
+            return;
+        }
+
+        if (lifecycleThread_ || shutdownComplete_)
+            return;
+
+        const bool restoreEnabled = isEnabled();
+        if (frameTimer_)
+            frameTimer_->stop();
+        setEnabled(false);
+
+        const auto dispatcherOwner = algorithmDispatcher_;
+        startLifecycleTask([dispatcherOwner]
+        {
+            dispatcherOwner->endSourceSession();
+        }, [this, continuation = std::move(continuation), restoreEnabled]
+           (std::exception_ptr failure) mutable
+        {
+            if (failure)
+            {
+                if (statusLabel_)
+                    statusLabel_->setText(
+                        "Source transition failed while ending the algorithm session.");
+                setEnabled(restoreEnabled);
+                return;
+            }
+
+            sourceSessionActive_ = false;
+            setEnabled(restoreEnabled);
+
+            // A close request takes precedence over opening or discovering
+            // another source after the current session has drained.
+            if (!closeAfterLifecycle_ && continuation)
+                continuation();
+        });
+    }
+
     void resetAdaptorStream()
     {
         if (lifecycleThread_)
@@ -1739,9 +1811,13 @@ private:
 
     void stopCamera()
     {
+        if (webcamSource_ && sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { stopCamera(); });
+            return;
+        }
         if (webcamSource_)
         {
-            endSourceSession();
             webcamSource_->close();
             webcamSource_.reset();
         }
@@ -1781,9 +1857,13 @@ private:
 
     void stopRecorded()
     {
+        if (recordedSource_ && sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { stopRecorded(); });
+            return;
+        }
         if (recordedSource_)
         {
-            endSourceSession();
             recordedSource_->close();
             recordedSource_.reset();
         }
@@ -1829,9 +1909,13 @@ private:
     void stopDirect()
     {
 #ifdef _WIN32
+        if (directSource_ && sourceSessionActive_)
+        {
+            requestSourceSessionEnd([this] { stopDirect(); });
+            return;
+        }
         if (directSource_)
         {
-            endSourceSession();
             directSource_->close();
             directSource_.reset();
         }
