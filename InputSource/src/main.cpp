@@ -593,6 +593,11 @@ protected:
         thread->setParent(this);
         connect(thread, &QThread::finished, this, [this, thread]
         {
+            // The dispatcher session was ended on the lifecycle thread.
+            // Synchronize the GUI-side mirror before source cleanup so stop
+            // helpers do not perform a second generation transition.
+            sourceSessionActive_ = false;
+
             // Source objects and widgets are GUI-affine; release them only
             // after dispatcher workers have safely returned and been joined.
             stopCamera();
