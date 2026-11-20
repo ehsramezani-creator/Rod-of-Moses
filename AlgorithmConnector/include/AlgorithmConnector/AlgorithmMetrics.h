@@ -23,7 +23,7 @@ struct AlgorithmMetrics final
     std::uint64_t totalQueueWaitNanoseconds = 0;
     std::uint64_t maxQueueWaitNanoseconds = 0;
     std::uint64_t totalProcessingNanoseconds = 0;
-    std::uint64_t maxProcessingNanoseconds = 0;
+    std::uint64_t maxProcessingNanoseconds = 0;\n    std::uint64_t cancelled = 0;\n    std::uint64_t timedOut = 0;
 };
 
 } // namespace algorithm_connector
