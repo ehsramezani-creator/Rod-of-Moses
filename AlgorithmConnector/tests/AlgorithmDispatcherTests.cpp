@@ -149,6 +149,47 @@ private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
 };
 
+class CooperativeConnector final : public algorithm_connector::IAlgorithmConnector
+{
+public:
+    CooperativeConnector()
+    {
+        descriptor_.id = "cooperative";
+        descriptor_.displayName = "Cooperative cancellation test";
+    }
+
+    const algorithm_connector::AlgorithmDescriptor& descriptor() const noexcept override
+    {
+        return descriptor_;
+    }
+    bool initialize() override { return true; }
+    algorithm_connector::AlgorithmExecution process(
+        const algorithm_connector::AlgorithmInput&) override
+    {
+        return {};
+    }
+    algorithm_connector::AlgorithmExecution process(
+        const algorithm_connector::AlgorithmInput& input,
+        const algorithm_connector::AlgorithmExecutionContext& context) override
+    {
+        started.fetch_add(1, std::memory_order_release);
+        while (!context.shouldStop())
+            std::this_thread::sleep_for(1ms);
+
+        algorithm_connector::AlgorithmExecution execution;
+        execution.result.succeeded = true;
+        execution.result.inputSequence = input.frame->sequence;
+        return execution;
+    }
+    void shutdown() noexcept override {}
+    algorithm_connector::AlgorithmStatus status() const noexcept override { return {}; }
+
+    std::atomic<int> started{0};
+
+private:
+    algorithm_connector::AlgorithmDescriptor descriptor_;
+};
+
 bool waitFor(const std::function<bool()>& predicate)
 {
     const auto deadline = std::chrono::steady_clock::now() + 2s;
@@ -159,6 +200,61 @@ bool waitFor(const std::function<bool()>& predicate)
         std::this_thread::sleep_for(2ms);
     }
     return predicate();
+}
+
+void testSourceTransitionCancelsCooperativeExecution()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<CooperativeConnector>();
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+    check(dispatcher.beginSourceSession() == 1);
+
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->started.load(std::memory_order_acquire) == 1; }));
+    check(dispatcher.submit(makeFrame(2)) == 1);
+
+    auto transition = std::async(std::launch::async, [&]
+    {
+        return dispatcher.beginSourceSession();
+    });
+    check(transition.wait_for(2s) == std::future_status::ready);
+    check(transition.get() == 2);
+    check(dispatcher.metrics("cooperative").cancelled >= 1);
+    check(dispatcher.metrics("cooperative").staleDiscarded >= 2);
+
+    check(dispatcher.submit(makeFrame(3)) == 1);
+    check(waitFor([&] { return connector->started.load(std::memory_order_acquire) == 2; }));
+    const auto stopStart = std::chrono::steady_clock::now();
+    dispatcher.stop();
+    check(std::chrono::steady_clock::now() - stopStart < 2s);
+    check(dispatcher.metrics("cooperative").cancelled >= 2);
+}
+
+void testCooperativeExecutionDeadlineIsClassified()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<CooperativeConnector>();
+    algorithm_connector::AlgorithmWorkerConfig config;
+    config.maxExecutionTime = 25ms;
+
+    std::promise<algorithm_connector::AlgorithmExecution> delivered;
+    auto received = delivered.get_future();
+    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmExecution& execution)
+    {
+        delivered.set_value(execution);
+    });
+    check(dispatcher.addConnector(connector, config));
+    check(dispatcher.start());
+    check(dispatcher.beginSourceSession() == 1);
+    check(dispatcher.submit(makeFrame(4)) == 1);
+    check(received.wait_for(2s) == std::future_status::ready);
+    const auto execution = received.get();
+    check(!execution.result.succeeded);
+    check(execution.result.outcome == algorithm_connector::AlgorithmExecutionOutcome::TimedOut);
+    check(execution.result.message == "Execution deadline exceeded");
+    check(dispatcher.metrics("cooperative").timedOut == 1);
+    dispatcher.stop();
 }
 
 void testFanOutAndIndependentWorkers()
@@ -529,7 +625,7 @@ void testConfigurationValidation()
 
 int main()
 {
-    testFanOutAndIndependentWorkers();
+    testSourceTransitionCancelsCooperativeExecution();\n    testCooperativeExecutionDeadlineIsClassified();\n    testFanOutAndIndependentWorkers();
     testFaultIsolation();
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
