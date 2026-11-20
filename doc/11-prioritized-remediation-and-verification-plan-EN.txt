@@ -521,3 +521,23 @@ Additional evidence:
 **Status update:** R-20, R-23, R-25, R-29, and R-30 have successful Windows Debug/Release build and registered-test evidence for the validated feature commit. This closes the build/CTest portion of their verification, but does not claim completion of every broader acceptance item (for example, injected real D3D Map/clone failure, minimize/restore, rapid resize, two-window switching, or the complete R-18 delayed in-flight result matrix) unless explicitly covered by the tests above.
 
 The feature branch remains isolated. No merge or promotion was performed; `hardstone` and `master` remain unchanged. Continue with the remaining findings and the full acceptance matrix before proposing promotion.
+
+## 20. R-26 — First cooperative-cancellation implementation checkpoint — 2026-11-20
+
+**Design decision:** Connector cancellation is cooperative and per invocation. `AlgorithmExecutionContext` version 1 carries a `std::stop_token` and an optional `steady_clock` deadline. The legacy `process(input)` contract remains available through a compatibility overload; connectors must explicitly advertise and implement cooperative polling. A deadline is not a mechanism for forcibly terminating arbitrary synchronous code.
+
+**Implemented on `feature/remediation-hardstone-2026-11`:**
+- Added `AlgorithmExecutionContext` v1 with `cancellationRequested()`, `deadlineExceeded()`, and `shouldStop()`.
+- Added a context-aware `IAlgorithmConnector::process` overload and an explicit `supportsCooperativeCancellation()` capability (default false for legacy connectors).
+- Added optional per-worker `maxExecutionTime`, explicit result outcomes (`Succeeded`, `Failed`, `Cancelled`, `TimedOut`, `Stale`), and cancellation/timeout metrics.
+- Each worker invocation now has its own stop source. Source-session transitions request cancellation before waiting for the exclusive generation lock; worker stop requests cancellation, requests the jthread stop token, closes the queue, and discards pending frames.
+- Added cooperative cancellation polling around Template Matching's OpenCV operation. `cv::matchTemplate` itself is a synchronous call and cannot be interrupted internally; Template Matching therefore does not advertise full cooperative cancellation.
+- Added regression coverage for a cooperative connector during source transition, cooperative shutdown, deadline classification, and invalid negative deadlines. Existing non-cooperative blocking tests remain to document that shutdown still waits for such calls and never detaches them.
+
+**Safety boundary / incomplete acceptance:**
+- A legacy or non-cooperative connector can still block a source transition or shutdown until its synchronous call returns. No thread is detached or forcibly terminated.
+- Hard termination with a strict upper bound requires a separate process-isolation design; it is not implemented in this checkpoint.
+- Deadline enforcement is cooperative while processing; for a connector that ignores the context, expiry can only be classified after that call returns.
+- The new tests and all Debug/Release suites have **not yet been run on the user's Windows environment**. This checkpoint is source-level implementation evidence only.
+
+**Next verification:** Run the focused `AlgorithmDispatcherUnitTests` and complete Debug/Release CTest suites on Windows. Report actual elapsed time and confirm the cooperative transition/deadline cases pass. Do not mark R-26 complete until this evidence and the non-cooperative policy review are accepted.
