@@ -1684,6 +1684,8 @@ private:
         connect(thread, &QThread::finished, this,
             [this, thread, result, wasForwarding, resumeFrameTimer]
         {
+            // Synchronize with actual thread termination before reading its result.
+            thread->wait();
             lifecycleThread_ = nullptr;
             thread->deleteLater();
 
