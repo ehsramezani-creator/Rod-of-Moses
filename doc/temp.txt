@@ -297,3 +297,14 @@ As long as testing or running the application on the user's computer is not requ
 - Engineering decision for next code slice: implement one MainWindow-owned serialized lifecycle request/continuation mechanism, then migrate the source stop/start paths together (stop old source on GUI after background dispatcher transition; open/start new source only in completion continuation). Route reset, template replacement, discovery, preview errors, and close through the same busy/pending state before claiming R-26 GUI responsiveness. Do not add another independent QThread path.
 - No application source was changed in this review; no build/test claim is made. R-26 remains OPEN. The previous Windows Debug/Release 27/27 results and three repeated Release 27/27 runs remain the latest user-provided validation evidence.
 - All changes remain on `feature/remediation-hardstone-2026-11`; `master` and `hardstone` remain unchanged; no merge/promotion authorized.
+
+
+## R-26 shared lifecycle-task foundation — 2026-11-21
+
+- Re-read the feature-branch checklist and the relevant read-only role definitions on `master/roles`: Role Directory, Technical Lead, Software Architect, Senior Software Engineer, C++/Qt Engineer, Real-Time Systems Engineer, QA Engineer, Build & Release Engineer, and Product Owner.
+- Added one MainWindow-owned `startLifecycleTask()` helper using the existing owned `lifecycleThread_` and queued GUI-thread completion. The helper captures worker exceptions, confirms thread termination before releasing its owner, and serializes tasks by refusing a second active task.
+- Routed both deferred application shutdown and Adaptor stream reset through this same helper; removed the separate `shutdownThread_`. GUI-affine source cleanup remains in the GUI completion callback; the worker only touches the shared dispatcher.
+- Source start/stop/switch, discovery, preview-error handling, and TemplateMatching replacement are still not migrated. This is coordinator infrastructure, not full R-26 completion. No independent QThread path was added.
+- Static Git read-back confirms both shutdown and reset use the shared helper and the separate shutdown thread member is gone. **No Windows build, CTest, or GUI validation has been run for this change.** User-side Debug/Release builds and full non-empty CTest are required before accepting it.
+- Next: migrate source stop/start as a continuation chain, ensuring old source close (especially WinRT DirectCapture) stays on the GUI thread and new source open happens only after dispatcher transition completes. Then fold discovery, preview failures, and template replacement into the same serialized state.
+- R-26 remains OPEN. All edits are confined to `feature/remediation-hardstone-2026-11`; `master` and `hardstone` remain unchanged; no merge or promotion is authorized.
