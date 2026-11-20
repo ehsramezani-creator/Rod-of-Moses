@@ -7,10 +7,19 @@
 namespace algorithm_connector
 {
 
-// Common metadata for one algorithm execution; payloads live in typed outputs.\nenum class AlgorithmExecutionOutcome\n{\n    Failed,\n    Succeeded,\n    Cancelled,\n    TimedOut,\n    Stale\n};
+// Common metadata for one algorithm execution; payloads live in typed outputs.
+enum class AlgorithmExecutionOutcome
+{
+    Failed,
+    Succeeded,
+    Cancelled,
+    TimedOut,
+    Stale
+};
 struct AlgorithmResult final
 {
-    bool succeeded = false;\n    AlgorithmExecutionOutcome outcome = AlgorithmExecutionOutcome::Failed;
+    bool succeeded = false;
+    AlgorithmExecutionOutcome outcome = AlgorithmExecutionOutcome::Failed;
     std::string algorithmId;
     std::uint64_t inputSequence = 0;
     std::uint64_t generation = 0;
