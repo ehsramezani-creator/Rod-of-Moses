@@ -40,8 +40,9 @@ std::shared_ptr<const adaptor::NormalizedFrame> makeFrame(std::uint64_t sequence
 class CountingConnector final : public algorithm_connector::IAlgorithmConnector
 {
 public:
-    explicit CountingConnector(std::string id, bool shouldThrow = false)
-        : shouldThrow_(shouldThrow)
+    explicit CountingConnector(std::string id, bool shouldThrow = false,
+                               bool retainFrame = false)
+        : shouldThrow_(shouldThrow), retainFrame_(retainFrame)
     {
         descriptor_.id = std::move(id);
         descriptor_.displayName = descriptor_.id;
@@ -69,6 +70,8 @@ public:
         result.algorithmId = descriptor_.id;
         result.inputSequence = input.frame->sequence;
         result.succeeded = true;
+        if (retainFrame_)
+            retainedFrame = input.frame;
         processed.fetch_add(1);
         return execution;
     }
@@ -86,10 +89,12 @@ public:
     std::atomic<bool> initialized{false};
     std::atomic<bool> stopped{false};
     std::atomic<std::uint64_t> processed{0};
+    std::shared_ptr<const adaptor::NormalizedFrame> retainedFrame;
 
 private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
     bool shouldThrow_ = false;
+    bool retainFrame_ = false;
 };
 
 class BlockingConnector final : public algorithm_connector::IAlgorithmConnector
