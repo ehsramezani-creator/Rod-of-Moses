@@ -45,6 +45,26 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor"
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../AlgorithmConnector"
                  "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmConnector")
 
+if(BUILD_TESTING)
+    add_executable(R26NonCooperativeLifecycleIntegrationTests
+        tests/R26NonCooperativeLifecycleIntegrationTests.cpp
+    )
+    target_include_directories(R26NonCooperativeLifecycleIntegrationTests PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        ${OpenCV_INCLUDE_DIRS}
+    )
+    target_link_libraries(R26NonCooperativeLifecycleIntegrationTests PRIVATE
+        Qt6::Core
+        AlgorithmConnector
+        ${OpenCV_LIBS}
+    )
+    target_compile_features(R26NonCooperativeLifecycleIntegrationTests PRIVATE cxx_std_20)
+    add_test(
+        NAME R26NonCooperativeLifecycleIntegrationTests
+        COMMAND R26NonCooperativeLifecycleIntegrationTests
+    )
+endif()
+
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/AlgorithmManagement")
 
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/TemplateMatching")
@@ -56,6 +76,14 @@ qt_add_executable(InputSourceApp
 target_compile_definitions(InputSourceApp PRIVATE
     INPUTSOURCE_APP_VERSION="${PROJECT_VERSION}"
 )
+
+option(INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+    "Enable the opt-in non-cooperative R-26 GUI lifecycle probe"
+    OFF
+)
+if(INPUTSOURCE_ENABLE_R26_TEST_HOOKS)
+    target_compile_definitions(InputSourceApp PRIVATE INPUTSOURCE_ENABLE_R26_TEST_HOOKS=1)
+endif()
 
 target_include_directories(InputSourceApp PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/FrameCore/include"
