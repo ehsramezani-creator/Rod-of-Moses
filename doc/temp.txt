@@ -432,3 +432,14 @@ As long as testing or running the application on the user's computer is not requ
 - Test-only correction committed as `e1d4267001f8d2f7bc8a4a881724b489401e1412`: wait up to the existing bounded test timeout for both stale outcomes before taking the metrics snapshot. The stale-discard expectation remains `>= 2`; no assertion was weakened and no production code changed.
 - Next validation: rebuild and rerun focused `AlgorithmDispatcherUnitTests` repeatedly in Release, then full Release CTest. Debug should also be rerun after the test-only change. Do not classify the intermittent failure as resolved until these runs pass.
 - R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
+
+## R-26 post-race-fix Windows validation — 2026-11-21
+
+- User fast-forwarded the feature branch to the expected HEAD `97b9abfc7ccb8ec32563d34d5fe57174179e1526`; both Debug and Release builds completed successfully.
+- Focused Release `AlgorithmDispatcherUnitTests` passed **10/10 consecutive executions** (5.80 sec total). The cooperative source-transition stale-discard assertion remained intact.
+- Full Debug CTest passed **28/28**, 0 failures (4.05 sec), including `DirectCaptureWindowsIntegrationTests` (0.51 sec).
+- Full Release CTest passed **28/28**, 0 failures (3.87 sec), including `DirectCaptureWindowsIntegrationTests` (0.48 sec).
+- Total full-suite validation: **56/56 test executions passed** across Debug and Release, plus 10/10 focused Release dispatcher repetitions.
+- This validates the test synchronization correction at feature HEAD `97b9abf` on the user's Windows environment. The previous Release metric-snapshot race did not recur in the ten focused repetitions or full suite. No production code changed in this correction.
+- R-26 remains OPEN. The next acceptance gap is a real GUI lifecycle test using an intentionally delayed/non-cooperative in-process connector: verify event-loop responsiveness, deferred close/stop behavior, retained object ownership until worker completion, and no detached thread or use-after-free. Do not claim a hard completion bound for a non-cooperative in-process connector.
+- Feature branch only. `master` and `hardstone` remain unchanged; no merge or promotion is authorized.
