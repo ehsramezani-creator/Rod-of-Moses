@@ -766,3 +766,18 @@ R-26 remains OPEN. This is not evidence of a hard shutdown bound for non-coopera
 - Code commit: `f47724aac2b51031215cf826665c37525286cac5`.
 - **Windows build/CTest and GUI validation are pending** for this code commit. Validate Debug and Release builds plus all registered CTests. Manually verify activation remains responsive with a delayed connector, no frames are submitted before session-start completion, activation failure unlocks source selection, and normal activation/deactivation still works.
 - R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
+
+## 30. R-26 Windows deployment and manual GUI validation — 2026-11-21
+
+The user completed the manual deployment/runtime checks on the feature-branch application build:
+
+- **Debug package:** launched successfully; Direct, Recorded, and Webcam input paths were exercised successfully; Adaptor was activated and exercised successfully.
+- **Release package:** launch, Direct, Recorded, Webcam, Adaptor activation, source-selection lock while Adaptor was active, Adaptor stop, and application shutdown were all explicitly reported **PASS**.
+- The earlier Qt platform-plugin startup issue was resolved by launching from the configuration-specific `build-package/Debug` and `build-package/Release` directories. Debug uses `platforms/qwindowsd.dll`; Release uses `platforms/qwindows.dll`.
+- The automated Windows build/CTest evidence remains **27/27 Debug and 27/27 Release** for the application/test source checkpoint `f47724a`; subsequent recorded commits in this sequence update documentation/checklists only. Do not attribute those counts to unverified later source changes.
+
+**What this proves:** normal deployment, all three capture sources, Adaptor activation, Release source-selection locking, Adaptor stop, and Release shutdown work in the user's Windows environment.
+
+**What remains unproven:** a deliberately delayed, non-cooperative in-process connector has not been exercised through the actual GUI lifecycle. The next R-26 task is a deterministic regression test proving that the GUI event loop continues processing events while the lifecycle task waits, and that dispatcher/connector/input ownership remains alive until the connector returns and the worker is safely joined. Then rerun Windows Debug/Release builds and full CTest. R-26 remains **OPEN**; do not claim a hard shutdown-time bound for non-cooperative in-process code.
+
+The work remains isolated to `feature/remediation-hardstone-2026-11`. `hardstone` and `master` are unchanged; no merge or promotion is authorized.
