@@ -815,3 +815,14 @@ R-26 remains **OPEN** until the new test and full Windows matrix pass and the re
 - **Validation pending:** user-side Windows Debug/Release builds, focused `R26NonCooperativeLifecycleIntegrationTests`, full CTest in both configurations, and repeat the opt-in GUI Close test. Confirm that the heartbeat advances during the delay, then the status label reports that shutdown completion was reached after worker join, and the window closes after the short observation interval. Keep the Stop test separate.
 - This diagnostic makes the post-join completion callback observable; it does not create a hard shutdown-time bound for arbitrary non-cooperative in-process code. R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
 
+
+
+## 34. R-26 post-join GUI Close probe — Windows validation passed — 2026-11-21
+
+- The user rebuilt the Release configuration with `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON`; the post-build deployment completed and generated the standalone package in `InputSource/build-package/Release`.
+- The packaged Release application launched with `--r26-test-noncooperative-ms=8000` and completed the GUI Close probe. The user confirmed the visible acknowledgement `R-26 TEST: blocking call returned; completed 1 execution(s)` appeared before the window closed.
+- Earlier Debug GUI evidence showed the heartbeat continuing during the deliberate non-cooperative delay and the window closing only after the call returned. The explicit post-join acknowledgement was newly confirmed in Release; do not claim that exact label was separately observed in Debug.
+- Automated Windows test evidence for this probe remains full CTest **29/29 Debug and 29/29 Release**, as reported by the user.
+- This supersedes the pending GUI Close validation in section 33. The Close-probe item is now **PASS** to the extent described. No hard shutdown-time bound is established for arbitrary non-cooperative in-process code.
+- One focused GUI acceptance item remains: test Stop separately while the delayed non-cooperative connector is active, verifying the event loop remains responsive and source teardown waits until the call returns. Do not repeat the already-confirmed Close test.
+- R-26 remains OPEN pending the Stop observation and final review of lifecycle entry points. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
