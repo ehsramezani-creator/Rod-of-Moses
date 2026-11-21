@@ -456,3 +456,15 @@ As long as testing or running the application on the user's computer is not requ
   2. Build Debug and Release; run focused `R26NonCooperativeLifecycleIntegrationTests` and full CTest in both configurations.
   3. Launch Debug/Release packages with `--r26-test-noncooperative-ms=8000`; start a source, activate Adaptor, wait for the busy heartbeat, deactivate Adaptor, then test Stop and Close in separate runs. Confirm the GUI heartbeat continues during the delay and the app closes only after the connector returns.
 - R-26 remains OPEN. No hard shutdown-time bound is claimed. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
+
+## R-26 non-cooperative connector probe — Windows validation and GUI observations — 2026-11-21
+
+- User reports that the focused `R26NonCooperativeLifecycleIntegrationTests` passed **1/1 in Debug** (0.51 sec) and **1/1 in Release** (0.44 sec).
+- Full Windows CTest passed **29/29 in Debug** and **29/29 in Release**. Combined full-suite result: **58/58**; the focused integration test also passed in both configurations.
+- GUI Stop observation: after Stop is pressed, the test preview becomes static and no longer changes.
+- GUI Close observation: after pressing X, the application remains open during the deliberate non-cooperative delay; the `R-26 TEST: non-cooperative call active (8000 ms); GUI heartbeat N` counter continues increasing. The application closes after the counter stops. The `blocking call returned` label is not observed because the application closes.
+- Interpretation: the continuing heartbeat is evidence that the GUI event loop remains responsive while the connector call is blocked. The delayed close is consistent with deferred shutdown waiting for the non-cooperative call to return. However, the GUI observation alone does not prove the exact return/join/completion-callback ordering or independently verify owner destruction; those properties are covered in part by the focused integration test.
+- **Validation status:** Windows build/CTest validation for the probe is PASS (Debug and Release, 29/29 each). Manual GUI probe is PARTIALLY VERIFIED: heartbeat responsiveness and delayed close observed; explicit post-return completion visibility and end-to-end owner-lifetime evidence remain unconfirmed. Do not claim a hard shutdown-time bound for non-cooperative in-process code.
+- **Next narrow acceptance step:** make the GUI probe expose a completion acknowledgement before deferred close (or provide equivalent timestamped diagnostic evidence), then repeat the Close test in Debug and Release. Keep Stop and Close as separate runs. Do not change normal lifecycle behavior merely to make the label visible.
+- R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
+
