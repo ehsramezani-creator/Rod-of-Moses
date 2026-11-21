@@ -384,3 +384,13 @@ As long as testing or running the application on the user's computer is not requ
 - Total: **54/54 test executions passed** across Debug and Release. This validates the source-start gate consistency change and the full automated test inventory at code commit `9d48a72`.
 - Manual GUI validation remains outstanding: confirm same-source pause/resume is permitted, source replacement is blocked while Adaptor forwarding is active, and source replacement is allowed after Adaptor deactivation for Webcam, Direct, and Recorded.
 - R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
+
+## R-26 asynchronous Adaptor activation — 2026-11-21
+
+- Moved MainWindow's Adaptor-triggered `beginSourceSession()` from the GUI thread to the existing serialized lifecycle worker.
+- Added `sourceSessionStarting_`; source selection is locked during startup, the activation control is disabled, and preview frames are not submitted until the new session generation is ready. The newest frame is submitted from the GUI completion callback.
+- Startup failure deactivates forwarding, unlocks source selection, and reports the failure. Worker captures only the shared dispatcher; GUI state and widgets are updated only in the queued completion callback.
+- Code commit: `f47724aac2b51031215cf826665c37525286cac5`.
+- Static read-back passed. Windows Debug/Release build, CTest, and manual GUI responsiveness checks have **not** yet been run for this commit.
+- Next: user-side Debug/Release build and full CTest, then manually test Adaptor activation/deactivation and responsiveness with a delayed connector. Confirm no frame reaches the dispatcher before session-start completion.
+- R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
