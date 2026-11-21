@@ -948,6 +948,8 @@ private:
             statusLabel_->setText("WEBCam preview running.");
             return;
         }
+        if (!adaptorForwardingGate_.canChangeSource())
+            return;
         if (sourceSessionActive_)
         {
             requestSourceSessionEnd([this] { startCamera(); });
@@ -1019,6 +1021,8 @@ private:
             statusLabel_->setText("Direct preview running.");
             return;
         }
+        if (!adaptorForwardingGate_.canChangeSource())
+            return;
         if (sourceSessionActive_)
         {
             requestSourceSessionEnd([this] { startDirect(); });
