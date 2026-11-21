@@ -443,3 +443,16 @@ As long as testing or running the application on the user's computer is not requ
 - This validates the test synchronization correction at feature HEAD `97b9abf` on the user's Windows environment. The previous Release metric-snapshot race did not recur in the ten focused repetitions or full suite. No production code changed in this correction.
 - R-26 remains OPEN. The next acceptance gap is a real GUI lifecycle test using an intentionally delayed/non-cooperative in-process connector: verify event-loop responsiveness, deferred close/stop behavior, retained object ownership until worker completion, and no detached thread or use-after-free. Do not claim a hard completion bound for a non-cooperative in-process connector.
 - Feature branch only. `master` and `hardstone` remain unchanged; no merge or promotion is authorized.
+
+## R-26 non-cooperative connector GUI probe — validation pending — 2026-11-21
+
+- Added an intentionally non-cooperative legacy connector in `InputSource/src/R26NonCooperativeConnector.h`. It sleeps during `process(input)` and does not poll the cancellation context.
+- Added `R26NonCooperativeLifecycleIntegrationTests` to exercise a real dispatcher with the shared lifecycle task runner; it checks Qt event-loop heartbeat, retained connector ownership, shutdown-after-return/join, and owner-thread completion.
+- Added an opt-in MainWindow probe, disabled by default. CMake option: `INPUTSOURCE_ENABLE_R26_TEST_HOOKS=ON`; launch argument: `--r26-test-noncooperative-ms=8000`. Normal application lifecycle entry points are used; the pipeline label shows heartbeat ticks during the deliberate delay.
+- Code checkpoint: `9d1b6eb188606b3f0ca41012d0a81186cb94aaf3`. Documentation section 32 in `doc/11-prioritized-remediation-and-verification-plan-EN.txt` records implementation and scope.
+- Static Git read-back only. Windows build/CTest and actual GUI probe are pending. Expected CTest inventory: 29.
+- User-side next steps:
+  1. Reconfigure: `cmake -S InputSource -B InputSource/build-r26-validation-baseline -DINPUTSOURCE_ENABLE_R26_TEST_HOOKS=ON`.
+  2. Build Debug and Release; run focused `R26NonCooperativeLifecycleIntegrationTests` and full CTest in both configurations.
+  3. Launch Debug/Release packages with `--r26-test-noncooperative-ms=8000`; start a source, activate Adaptor, wait for the busy heartbeat, deactivate Adaptor, then test Stop and Close in separate runs. Confirm the GUI heartbeat continues during the delay and the app closes only after the connector returns.
+- R-26 remains OPEN. No hard shutdown-time bound is claimed. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
