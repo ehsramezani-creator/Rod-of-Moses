@@ -50,6 +50,9 @@
 #include "TemplateMatchingRuntime.h"
 #include "AdaptorForwardingGate.h"
 #include "LifecycleTaskRunner.h"
+#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+#include "R26NonCooperativeConnector.h"
+#endif
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -198,7 +201,7 @@ static BOOL CALLBACK enumerateTopLevelWindows(HWND hwnd, LPARAM parameter)
 class MainWindow final : public QWidget
 {
 public:
-    explicit MainWindow(QWidget* parent = nullptr)
+    explicit MainWindow(QWidget* parent = nullptr, int r26TestDelayMs = 0)
         : QWidget(parent)
     {
         setWindowTitle(QStringLiteral("Rod of Moses — v") + QString::fromLatin1(INPUTSOURCE_APP_VERSION));
@@ -368,10 +371,16 @@ public:
         {
             statusBlinkOn_ = !statusBlinkOn_;
             updateStreamStatusWidgets();
+#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+            updateR26TestStatus();
+#endif
         });
         statusBlinkTimer_->start();
         frameTimer_->setTimerType(Qt::PreciseTimer);
         initializePipeline();
+#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+        configureR26TestMode(r26TestDelayMs);
+#endif
 
         startTimeSpinBox_->installEventFilter(this);
         endTimeSpinBox_->installEventFilter(this);
@@ -640,6 +649,11 @@ private:
     std::shared_ptr<algorithm_connector::AlgorithmDispatcher> algorithmDispatcher_ =
         std::make_shared<algorithm_connector::AlgorithmDispatcher>();
     inputsource::LifecycleTaskRunner lifecycleTaskRunner_;
+#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+    std::shared_ptr<inputsource::testing::R26NonCooperativeConnector> r26TestConnector_;
+    int r26TestDelayMs_ = 0;
+    int r26GuiHeartbeat_ = 0;
+#endif
     bool closeAfterLifecycle_ = false;
     bool shutdownComplete_ = false;
     std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
@@ -1571,6 +1585,52 @@ private:
     }
 
 
+#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+    void configureR26TestMode(int delayMs)
+    {
+        if (delayMs <= 0)
+            return;
+
+        auto connector = std::make_shared<inputsource::testing::R26NonCooperativeConnector>(
+            std::chrono::milliseconds(delayMs));
+        if (!algorithmDispatcher_->addConnector(connector) || !algorithmDispatcher_->start())
+        {
+            pipelineLabel_->setText("R-26 TEST MODE: connector registration/start failed");
+            return;
+        }
+
+        r26TestConnector_ = std::move(connector);
+        r26TestDelayMs_ = delayMs;
+        selectTemplateButton_->setEnabled(false);
+        templateStatusLabel_->setText("R-26 non-cooperative test connector active");
+        pipelineLabel_->setText(
+            "R-26 TEST MODE: start a source, activate Adaptor, wait for the busy heartbeat, "
+            "then deactivate Adaptor and close or stop the source.");
+    }
+
+    void updateR26TestStatus()
+    {
+        if (!r26TestConnector_)
+            return;
+
+        if (r26TestConnector_->isProcessing())
+        {
+            ++r26GuiHeartbeat_;
+            pipelineLabel_->setText(
+                QString("R-26 TEST: non-cooperative call active (%1 ms); GUI heartbeat %2")
+                    .arg(r26TestDelayMs_)
+                    .arg(r26GuiHeartbeat_));
+        }
+        else if (r26TestConnector_->completedExecutions() > 0)
+        {
+            pipelineLabel_->setText(
+                QString("R-26 TEST: blocking call returned; completed %1 execution(s)")
+                    .arg(r26TestConnector_->completedExecutions()));
+        }
+    }
+#endif
+
+
     struct TemplateStopResult
     {
         bool sessionEnded = false;
@@ -2117,6 +2177,26 @@ private:
 
 int main(int argc, char* argv[])
 {
+    int r26TestDelayMs = 0;
+#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+    const std::string r26OptionPrefix = "--r26-test-noncooperative-ms=";
+    for (int index = 1; index < argc; ++index)
+    {
+        const std::string argument(argv[index]);
+        if (argument.compare(0, r26OptionPrefix.size(), r26OptionPrefix) == 0)
+        {
+            try
+            {
+                r26TestDelayMs = std::stoi(argument.substr(r26OptionPrefix.size()));
+            }
+            catch (...)
+            {
+                r26TestDelayMs = 0;
+            }
+            break;
+        }
+    }
+#endif
 #ifdef _WIN32
     try
     {
@@ -2131,7 +2211,7 @@ int main(int argc, char* argv[])
     }
 #endif
     QApplication app(argc, argv);
-    MainWindow window;
+    MainWindow window(nullptr, r26TestDelayMs);
     window.show();
     return app.exec();
 }
