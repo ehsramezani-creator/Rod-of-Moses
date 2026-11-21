@@ -1558,12 +1558,16 @@ private:
         catch (const std::exception& error)
         {
             reportTemplateReplacementFailure(QString::fromLocal8Bit(error.what()));
+            if (resumeFrameTimer && !closeAfterLifecycle_ && frameTimer_)
+                frameTimer_->start();
             return;
         }
         catch (...)
         {
             reportTemplateReplacementFailure(
                 "Could not install the Template Matching result handler.");
+            if (resumeFrameTimer && !closeAfterLifecycle_ && frameTimer_)
+                frameTimer_->start();
             return;
         }
 
@@ -1589,7 +1593,7 @@ private:
                     "Template Matching: waiting for frames");
                 selectTemplateButton_->setEnabled(true);
                 setEnabled(!closeAfterLifecycle_);
-                if (resumeFrameTimer && sourceSessionActive_ &&
+                if (result->sessionEnded && resumeFrameTimer &&
                     !closeAfterLifecycle_ && frameTimer_)
                     frameTimer_->start();
                 return;
@@ -1603,6 +1607,8 @@ private:
                     ? "Unexpected failure while starting Template Matching."
                     : "The new Template Matching connector could not be started.");
             reportTemplateReplacementFailure(message);
+            if (resumeFrameTimer && !closeAfterLifecycle_ && frameTimer_)
+                frameTimer_->start();
         });
     }
 
