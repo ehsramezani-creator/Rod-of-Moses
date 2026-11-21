@@ -485,8 +485,8 @@ As long as testing or running the application on the user's computer is not requ
 - Together with the earlier Debug GUI observation (heartbeat continued during the non-cooperative wait and the window closed after the call returned), this verifies the opt-in delayed-connector Close probe in both configurations to the extent observed. The explicit post-join acknowledgement was confirmed in Release; the earlier Debug run had already shown continued heartbeat and deferred close.
 - Automated Windows validation remains 29/29 CTest in Debug and 29/29 in Release, as reported by the user for the probe checkpoint.
 - This closes the GUI Close-probe acceptance item. It does not establish a hard shutdown-time bound for arbitrary non-cooperative in-process connectors.
-- Remaining narrow R-26 GUI check: exercise Stop separately while the delayed non-cooperative call is active, confirming the GUI remains responsive and source teardown waits until the connector returns. Do not repeat the already-confirmed Close test.
-- R-26 remains OPEN pending this remaining Stop observation and final lifecycle-path review. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
+- The separate delayed non-cooperative GUI Stop check is now recorded as PASS in the 2026-11-21 observation below. Do not repeat the already-confirmed Close or Stop probes absent a concrete defect.
+- R-26 remains OPEN only for final lifecycle-path review. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
 
 
 ## R-26 Stop-path review clarification — 2026-11-21
