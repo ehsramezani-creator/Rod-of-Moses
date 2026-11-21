@@ -669,6 +669,7 @@ private:
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
     bool sourceSessionActive_ = false;
+    bool sourceSessionStarting_ = false;
     inputsource::AdaptorForwardingGate adaptorForwardingGate_;
     bool streamOnline_ = false;
     bool statusBlinkOn_ = true;
@@ -734,12 +735,45 @@ private:
 
     void beginSourceSession()
     {
-        if (sourceSessionActive_)
+        if (sourceSessionActive_ || sourceSessionStarting_ ||
+            lifecycleThread_ || shutdownComplete_)
             return;
-        algorithmDispatcher_->beginSourceSession();
-        sourceSessionActive_ = true;
-        if (templateMatchingConnector_)
-            algorithmResultLabel_->setText("Template Matching: waiting for current source");
+
+        sourceSessionStarting_ = true;
+        updateAdaptorButtonState();
+        statusLabel_->setText("Starting Adaptor source session...");
+
+        const auto dispatcherOwner = algorithmDispatcher_;
+        startLifecycleTask([dispatcherOwner]
+        {
+            dispatcherOwner->beginSourceSession();
+        }, [this](std::exception_ptr failure)
+        {
+            sourceSessionStarting_ = false;
+            if (failure)
+            {
+                adaptorForwardingGate_.deactivate();
+                setSourceSelectionEnabled(true);
+                updateAdaptorButtonState();
+                updateStreamStatusFromPlayback();
+                statusLabel_->setText(
+                    "Adaptor activation failed while starting the algorithm session.");
+                return;
+            }
+
+            sourceSessionActive_ = true;
+            if (templateMatchingConnector_)
+                algorithmResultLabel_->setText(
+                    "Template Matching: waiting for current source");
+
+            // Frames received while the session was starting were preview-only.
+            // Submit the newest frame once the new generation is ready.
+            submitLatestFrameToAdaptor();
+            updateAdaptorButtonState();
+            updateStreamStatusFromPlayback();
+            statusLabel_->setText(
+                "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
+        });
     }
 
     void updateStreamStatusFromPlayback()
@@ -758,7 +792,8 @@ private:
         confirmButton_->setStyleSheet(forwarding
             ? "QPushButton { background-color: #c62828; color: white; font-weight: bold; padding: 5px 12px; }"
             : "QPushButton { background-color: #2e7d32; color: white; font-weight: bold; padding: 5px 12px; }");
-        confirmButton_->setEnabled(forwarding || latestSourceFrame_.has_value());
+        confirmButton_->setEnabled(!sourceSessionStarting_ &&
+            (forwarding || latestSourceFrame_.has_value()));
         updateStopButtonState();
     }
 
@@ -789,7 +824,10 @@ private:
 
     void submitLatestFrameToAdaptor()
     {
-        if (!latestSourceFrame_ || !latestSourceConnected_ || !adaptorForwardingGate_.isActive()) return;
+        if (!latestSourceFrame_ || !latestSourceConnected_ ||
+            !adaptorForwardingGate_.isActive() || !sourceSessionActive_ ||
+            sourceSessionStarting_)
+            return;
         std::uint64_t streamSequence = 0;
         if (!adaptorForwardingGate_.nextSequence(streamSequence))
         {
@@ -824,13 +862,22 @@ private:
                 "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
             return;
         }
+        if (lifecycleThread_ || shutdownComplete_ || sourceSessionStarting_)
+            return;
         if (!adaptorForwardingGate_.activate()) return;
-        beginSourceSession();
         setSourceSelectionEnabled(false);
-        submitLatestFrameToAdaptor();
-        updateAdaptorButtonState();
-        updateStreamStatusFromPlayback();
-        statusLabel_->setText("Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
+
+        if (sourceSessionActive_)
+        {
+            submitLatestFrameToAdaptor();
+            updateAdaptorButtonState();
+            updateStreamStatusFromPlayback();
+            statusLabel_->setText(
+                "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
+            return;
+        }
+
+        beginSourceSession();
     }
 
 
@@ -1750,7 +1797,8 @@ private:
         latestSourceDescriptor_ = sourceDescriptor;
         latestSourceLabel_ = sourceLabel;
         latestSourceConnected_ = sourceConnected;
-        if (adaptorForwardingGate_.isActive())
+        if (adaptorForwardingGate_.isActive() && sourceSessionActive_ &&
+            !sourceSessionStarting_)
         {
             std::uint64_t streamSequence = 0;
             if (adaptorForwardingGate_.nextSequence(streamSequence))
