@@ -625,6 +625,18 @@ protected:
             shutdownComplete_ = true;
             if (failure && statusLabel_)
                 statusLabel_->setText("Dispatcher shutdown reported an unexpected failure.");
+#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
+            if (r26TestConnector_ && statusLabel_)
+            {
+                statusLabel_->setText(
+                    "R-26 TEST: shutdown completion reached after lifecycle worker join; "
+                    "closing in 1200 ms.");
+                // Keep the opt-in probe window alive briefly so the operator can
+                // observe the post-join completion state before deferred close.
+                QTimer::singleShot(1200, this, [this] { close(); });
+                return;
+            }
+#endif
             close();
         });
     }
