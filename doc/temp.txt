@@ -496,3 +496,12 @@ As long as testing or running the application on the user's computer is not requ
 - Code-path review: Stop dispatches to the selected source's stop helper. If the algorithm source session is active, `requestSourceSessionEnd()` stops frame submission, disables the window, and runs `endSourceSession()` through `LifecycleTaskRunner`. Only after the lifecycle worker completes does the GUI-thread continuation mark the session inactive and perform source-specific cleanup. Direct/Webcam source objects are closed after the session ends; Recorded playback is stopped while the loaded media is retained.
 - The UI heartbeat timer remains on the GUI thread while the window is disabled, so it can demonstrate event-loop responsiveness during the wait. A non-cooperative connector can still delay completion indefinitely; no hard shutdown/stop bound is claimed.
 - This corrects the earlier assumption that the disabled Stop button made the probe unreachable. No source-code defect has yet been established and no code was changed. Next acceptance run: one separate GUI Stop run using the exact sequence above; verify heartbeat continues and cleanup/completion occurs only after the connector returns. R-26 remains OPEN until that observation and final lifecycle review are complete.
+
+
+## R-26 delayed non-cooperative GUI Stop probe — user observation — 2026-11-21
+
+- User executed the separate Stop probe using the documented sequence: wait for the non-cooperative heartbeat, deactivate Adaptor, then Stop.
+- Observed: heartbeat advanced by another 2–3 counts and then stopped advancing; the UI displayed `R-26 TEST: blocking call returned; completed 1 execution(s)`; preview stopped; source selection became available again.
+- Result: GUI Stop probe PASS based on the reported completion acknowledgement, stopped preview, and restored source-selection controls. The heartbeat becoming stationary after the connector reports completion is expected: `updateR26TestStatus()` increments only while `isProcessing()` is true, then displays the completion message after the execution returns.
+- This confirms the tested Stop lifecycle path and GUI event-loop activity during the observed wait. It does not establish a hard upper bound for non-cooperative calls or arbitrary connectors.
+- R-26: remaining work is final code-level lifecycle-path review; do not repeat the Close or Stop probes unless a concrete defect is found. No source-code changes were made.
