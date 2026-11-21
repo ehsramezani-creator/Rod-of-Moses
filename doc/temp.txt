@@ -349,3 +349,12 @@ As long as testing or running the application on the user's computer is not requ
 - All other Release tests passed, including AlgorithmDispatcherConnectorReplacementUnitTests and TemplateMatchingConnectorUnitTests. Do not attribute the DirectCapture resize failure to the R-26 Template Matching lifecycle changes without evidence.
 - QA isolation required: rerun the Release integration test alone, then repeat it to determine reproducibility; inspect DirectFrameSource resize/event handling if it reproduces. Do not weaken the resize assertion or classify the Release suite as passing.
 - R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
+
+## R-26 DirectCapture Release retest — 2026-11-21
+
+- After the full Release CTest run had one failure in DirectCaptureWindowsIntegrationTests (resize did not deliver changed dimensions), the user reran that test independently with `--repeat until-fail:5`.
+- All five consecutive Release executions passed (0.52s, 0.55s, 0.74s, 0.70s, 0.56s; 5/5).
+- This supports classifying the earlier resize failure as intermittent/non-reproduced in isolation; it does not prove the underlying cause or replace a fully passing Release suite. Preserve the resize assertion and keep the intermittent failure visible in the validation record.
+- Debug remains 27/27 passed. Release full-suite result remains 26/27 on its recorded run; isolated DirectCapture retest is 5/5.
+- Next: proceed with the remaining R-26 GUI lifecycle paths in narrow increments, starting with source stop/start and switching. Keep DirectFrameSource/WinRT teardown on the GUI thread; perform only dispatcher session cancellation/join on the lifecycle worker, then close/reopen source objects in the GUI continuation. Serialize requests and avoid duplicate generation transitions.
+- R-26 remains OPEN. Feature branch only; master and hardstone unchanged; no merge or promotion authorized.
