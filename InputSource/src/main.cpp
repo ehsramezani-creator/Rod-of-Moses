@@ -1541,7 +1541,7 @@ private:
         algorithmResultLabel_->setText(
             QString("Template Matching: %1").arg(error));
         selectTemplateButton_->setEnabled(true);
-        setEnabled(true);
+        setEnabled(!closeAfterLifecycle_);
     }
 
     void startTemplateCandidate(
@@ -1656,8 +1656,8 @@ private:
         startLifecycleTask([dispatcherOwner, oldConnectorId, resumeSession, result]
         {
             result->removed = TemplateMatchingRuntime::stopAndRemove(
-                dispatcherOwner, oldConnectorId, resumeSession, result->error);
-            result->sessionEnded = resumeSession && result->removed;
+                dispatcherOwner, oldConnectorId, resumeSession,
+                result->error, result->sessionEnded);
         }, [this, candidate, selectedPath, resumeSession, resumeFrameTimer, result]
            (std::exception_ptr failure)
         {
