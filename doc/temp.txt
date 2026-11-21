@@ -358,3 +358,11 @@ As long as testing or running the application on the user's computer is not requ
 - Debug remains 27/27 passed. Release full-suite result remains 26/27 on its recorded run; isolated DirectCapture retest is 5/5.
 - Next: proceed with the remaining R-26 GUI lifecycle paths in narrow increments, starting with source stop/start and switching. Keep DirectFrameSource/WinRT teardown on the GUI thread; perform only dispatcher session cancellation/join on the lifecycle worker, then close/reopen source objects in the GUI continuation. Serialize requests and avoid duplicate generation transitions.
 - R-26 remains OPEN. Feature branch only; master and hardstone unchanged; no merge or promotion authorized.
+
+## R-26 Release full-suite confirmation — 2026-11-21
+
+- After the isolated DirectCaptureWindowsIntegrationTests Release retest passed 5/5, the user reran the complete Release CTest suite.
+- Complete Release CTest passed 27/27, including DirectCaptureWindowsIntegrationTests (0.49 sec), AlgorithmDispatcherUnitTests, AlgorithmDispatcherConnectorReplacementUnitTests, and TemplateMatchingConnectorUnitTests. Total test time: 4.42 sec.
+- Combined current validation evidence: Debug full suite 27/27; Release full suite 27/27; isolated DirectCapture Release repeat 5/5. The earlier Release resize failure remains recorded as intermittent/non-reproduced; its root cause is unknown. Do not weaken the resize assertion.
+- R-26 remains OPEN pending remaining GUI lifecycle-path implementation/review and manual validation. Next code task: coordinate source Stop/start/switch paths through the shared lifecycle-task helper. Keep source teardown (especially DirectFrameSource/WinRT) on the GUI thread; background work is limited to dispatcher session cancellation/stop/join. Serialize lifecycle operations and preserve exactly-once session-generation transitions.
+- Feature branch only; master and hardstone unchanged; no merge or promotion authorized.
