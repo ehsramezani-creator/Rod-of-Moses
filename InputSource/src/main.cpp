@@ -1520,8 +1520,97 @@ private:
     }
 
 
+    struct TemplateStopResult
+    {
+        bool sessionEnded = false;
+        bool removed = false;
+        QString error;
+    };
+
+    struct TemplateStartResult
+    {
+        bool started = false;
+        bool sessionBegun = false;
+        QString error;
+    };
+
+    void reportTemplateReplacementFailure(const QString& error)
+    {
+        templateStatusLabel_->setText("Template: replacement failed");
+        pipelineLabel_->setText("Pipeline: Template Matching replacement failed");
+        algorithmResultLabel_->setText(
+            QString("Template Matching: %1").arg(error));
+        selectTemplateButton_->setEnabled(true);
+        setEnabled(true);
+    }
+
+    void startTemplateCandidate(
+        const std::shared_ptr<templatematching::TemplateMatchingConnector>& candidate,
+        const QString& selectedPath,
+        bool resumeSession,
+        bool resumeFrameTimer)
+    {
+        try
+        {
+            TemplateMatchingRuntime::installResultHandler(
+                algorithmDispatcher_, this, algorithmResultLabel_);
+        }
+        catch (const std::exception& error)
+        {
+            reportTemplateReplacementFailure(QString::fromLocal8Bit(error.what()));
+            return;
+        }
+        catch (...)
+        {
+            reportTemplateReplacementFailure(
+                "Could not install the Template Matching result handler.");
+            return;
+        }
+
+        const auto result = std::make_shared<TemplateStartResult>();
+        const auto dispatcherOwner = algorithmDispatcher_;
+        startLifecycleTask([dispatcherOwner, candidate, resumeSession, result]
+        {
+            result->started = TemplateMatchingRuntime::addAndStart(
+                dispatcherOwner, candidate, resumeSession,
+                result->error, result->sessionBegun);
+        }, [this, candidate, selectedPath, resumeSession, resumeFrameTimer, result]
+           (std::exception_ptr failure)
+        {
+            if (result->started && !failure)
+            {
+                templateMatchingConnector_ = candidate;
+                sourceSessionActive_ = result->sessionBegun;
+                templateStatusLabel_->setText(
+                    QString("Template: %1").arg(selectedPath));
+                pipelineLabel_->setText(
+                    "Pipeline: Adaptor and Template Matching ready");
+                algorithmResultLabel_->setText(
+                    "Template Matching: waiting for frames");
+                selectTemplateButton_->setEnabled(true);
+                setEnabled(true);
+                if (resumeFrameTimer && sourceSessionActive_ &&
+                    !closeAfterLifecycle_ && frameTimer_)
+                    frameTimer_->start();
+                return;
+            }
+
+            if (resumeSession)
+                sourceSessionActive_ = false;
+            const QString message = !result->error.isEmpty()
+                ? result->error
+                : (failure
+                    ? "Unexpected failure while starting Template Matching."
+                    : "The new Template Matching connector could not be started.");
+            reportTemplateReplacementFailure(message);
+        });
+    }
+
     void selectTemplate()
     {
+        if (lifecycleThread_ || shutdownComplete_)
+            return;
+
         cv::Mat templateImage;
         QString selectedPath;
         QString error;
@@ -1532,22 +1621,70 @@ private:
             return;
         }
 
-        if (!TemplateMatchingRuntime::replace(
-                algorithmDispatcher_, templateMatchingConnector_, std::move(templateImage),
-                this, algorithmResultLabel_, error))
+        std::shared_ptr<templatematching::TemplateMatchingConnector> candidate;
+        try
         {
-            templateStatusLabel_->setText("Template: replacement failed");
-            pipelineLabel_->setText("Pipeline: Template Matching replacement failed");
-            algorithmResultLabel_->setText(
-                QString("Template Matching: %1").arg(error));
-            selectTemplateButton_->setEnabled(true);
+            candidate = TemplateMatchingRuntime::createCandidate(
+                std::move(templateImage));
+        }
+        catch (const std::exception& exception)
+        {
+            reportTemplateReplacementFailure(
+                QString::fromLocal8Bit(exception.what()));
             return;
         }
 
-        templateStatusLabel_->setText(QString("Template: %1").arg(selectedPath));
-        selectTemplateButton_->setEnabled(true);
-        pipelineLabel_->setText("Pipeline: Adaptor and Template Matching ready");
-        algorithmResultLabel_->setText("Template Matching: waiting for frames");
+        const bool resumeSession = sourceSessionActive_;
+        const bool resumeFrameTimer =
+            resumeSession && frameTimer_ && frameTimer_->isActive();
+        if (resumeFrameTimer)
+            frameTimer_->stop();
+
+        selectTemplateButton_->setEnabled(false);
+        setEnabled(false);
+
+        if (!templateMatchingConnector_)
+        {
+            startTemplateCandidate(
+                candidate, selectedPath, resumeSession, resumeFrameTimer);
+            return;
+        }
+
+        const auto oldConnectorId = templateMatchingConnector_->descriptor().id;
+        const auto result = std::make_shared<TemplateStopResult>();
+        const auto dispatcherOwner = algorithmDispatcher_;
+        startLifecycleTask([dispatcherOwner, oldConnectorId, resumeSession, result]
+        {
+            result->removed = TemplateMatchingRuntime::stopAndRemove(
+                dispatcherOwner, oldConnectorId, resumeSession, result->error);
+            result->sessionEnded = resumeSession && result->removed;
+        }, [this, candidate, selectedPath, resumeSession, resumeFrameTimer, result]
+           (std::exception_ptr failure)
+        {
+            if (result->sessionEnded)
+                sourceSessionActive_ = false;
+            if (result->removed)
+                templateMatchingConnector_.reset();
+
+            if (failure || !result->removed)
+            {
+                const QString message = !result->error.isEmpty()
+                    ? result->error
+                    : "The previous Template Matching connector could not be stopped safely.";
+                reportTemplateReplacementFailure(message);
+                if (resumeFrameTimer && sourceSessionActive_ &&
+                    !closeAfterLifecycle_ && frameTimer_)
+                    frameTimer_->start();
+                return;
+            }
+
+            // A pending close takes precedence over installing a replacement.
+            if (closeAfterLifecycle_)
+                return;
+
+            startTemplateCandidate(
+                candidate, selectedPath, resumeSession, resumeFrameTimer);
+        });
     }
 
     bool submitFrameToAdaptor(
