@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 find_package(OpenCV 4 REQUIRED COMPONENTS
     core
     imgproc
@@ -23,6 +23,12 @@ if(BUILD_TESTING)
     target_include_directories(AdaptorForwardingGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_compile_features(AdaptorForwardingGateTests PRIVATE cxx_std_20)
     add_test(NAME AdaptorForwardingGateUnitTests COMMAND AdaptorForwardingGateTests)
+
+    add_executable(LifecycleTaskRunnerTests tests/LifecycleTaskRunnerTests.cpp)
+    target_include_directories(LifecycleTaskRunnerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(LifecycleTaskRunnerTests PRIVATE Qt6::Core)
+    target_compile_features(LifecycleTaskRunnerTests PRIVATE cxx_std_20)
+    add_test(NAME LifecycleTaskRunnerUnitTests COMMAND LifecycleTaskRunnerTests)
 endif()
 
 add_subdirectory(FrameCore)
