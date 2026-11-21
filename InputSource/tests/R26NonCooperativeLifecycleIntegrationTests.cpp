@@ -23,7 +23,7 @@ void check(bool condition, const char* message)
 {
     if (!condition)
     {
-        std::cerr << "FAILED: " << message << '\\n';
+        std::cerr << "FAILED: " << message << '\n';
         std::exit(1);
     }
 }
@@ -143,6 +143,6 @@ int main(int argc, char* argv[])
           "connector ownership is released after dispatcher and lifecycle task complete");
 
     std::cout << "R26NonCooperativeLifecycleIntegrationTests passed; GUI heartbeat ticks: "
-              << guiHeartbeat.load(std::memory_order_relaxed) << '\\n';
+              << guiHeartbeat.load(std::memory_order_relaxed) << '\n';
     return 0;
 }
