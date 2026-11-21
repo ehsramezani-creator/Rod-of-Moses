@@ -9,6 +9,7 @@
 #include <QString>
 
 #include <memory>
+#include <string>
 #include <utility>
 
 class TemplateMatchingRuntime final
