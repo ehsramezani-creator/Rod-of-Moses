@@ -1593,7 +1593,7 @@ private:
                     "Template Matching: waiting for frames");
                 selectTemplateButton_->setEnabled(true);
                 setEnabled(!closeAfterLifecycle_);
-                if (result->sessionEnded && resumeFrameTimer &&
+                if (resumeFrameTimer && sourceSessionActive_ &&
                     !closeAfterLifecycle_ && frameTimer_)
                     frameTimer_->start();
                 return;
@@ -1678,7 +1678,7 @@ private:
                     ? result->error
                     : "The previous Template Matching connector could not be stopped safely.";
                 reportTemplateReplacementFailure(message);
-                if (resumeFrameTimer && sourceSessionActive_ &&
+                if (result->sessionEnded && resumeFrameTimer &&
                     !closeAfterLifecycle_ && frameTimer_)
                     frameTimer_->start();
                 return;
