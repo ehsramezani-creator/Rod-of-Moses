@@ -468,3 +468,11 @@ As long as testing or running the application on the user's computer is not requ
 - **Next narrow acceptance step:** make the GUI probe expose a completion acknowledgement before deferred close (or provide equivalent timestamped diagnostic evidence), then repeat the Close test in Debug and Release. Keep Stop and Close as separate runs. Do not change normal lifecycle behavior merely to make the label visible.
 - R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
 
+## R-26 probe completion acknowledgement — implementation checkpoint — 2026-11-21
+
+- Static review found why the GUI did not display `blocking call returned` during Close: the shutdown completion callback immediately called `close()` after dispatcher shutdown and source cleanup.
+- Added an opt-in-only observation interval: after the lifecycle completion callback runs, the status label reports that shutdown completion was reached after worker join, then the test window closes after 1200 ms. This behavior is guarded by `INPUTSOURCE_ENABLE_R26_TEST_HOOKS` and an installed `R26NonCooperativeConnector`; normal application shutdown is unchanged.
+- Source commit: `6daf95e39e594132173df39924bec6626c01e979`. Canonical plan update: `7fa72d33d252b02185ebd698d5ef980779dbed29`.
+- **Windows validation pending:** rebuild Debug and Release, run focused `R26NonCooperativeLifecycleIntegrationTests` and full CTest in both configurations, then repeat GUI Close separately in Debug and Release. Expected observation: heartbeat continues during the blocked call; after the worker returns and is joined, the status label shows the completion acknowledgement for 1200 ms before the window closes.
+- R-26 remains OPEN until these checks pass. No hard shutdown-time bound is claimed. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
+
