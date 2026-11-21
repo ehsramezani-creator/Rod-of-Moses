@@ -781,3 +781,16 @@ The user completed the manual deployment/runtime checks on the feature-branch ap
 **What remains unproven:** a deliberately delayed, non-cooperative in-process connector has not been exercised through the actual GUI lifecycle. The next R-26 task is a deterministic regression test proving that the GUI event loop continues processing events while the lifecycle task waits, and that dispatcher/connector/input ownership remains alive until the connector returns and the worker is safely joined. Then rerun Windows Debug/Release builds and full CTest. R-26 remains **OPEN**; do not claim a hard shutdown-time bound for non-cooperative in-process code.
 
 The work remains isolated to `feature/remediation-hardstone-2026-11`. `hardstone` and `master` are unchanged; no merge or promotion is authorized.
+
+## 31. R-26 lifecycle-task runner regression coverage — 2026-11-21
+
+A focused test seam was extracted from MainWindow's inline QThread lifecycle code so the exact mechanism used by the GUI can be tested independently:
+
+- Added `InputSource/src/LifecycleTaskRunner.h`, an owned QObject helper that permits one active task, runs blocking work on an owned `QThread::create()` thread, captures exceptions, and delivers completion through a queued GUI-thread callback. It clears its active state only after the worker has finished and `wait()` confirms termination.
+- MainWindow now owns this helper and uses its `isRunning()` state for serialization/close guards. The existing deferred-close and GUI-thread continuation behavior is preserved; no detached thread, forced termination, or GUI-thread join was introduced.
+- Added `InputSource/tests/LifecycleTaskRunnerTests.cpp` and registered `LifecycleTaskRunnerUnitTests` in `InputSource/CMakeLists.txt`. The test blocks a task until a GUI-thread timer runs, checks that a shared owner remains alive while blocked, rejects a concurrent second task, verifies completion follows task return, and checks exception delivery/reuse.
+- Relevant commits: helper `601b0a9`; initial test `15a4a37`; MainWindow integration `4c08ee6`; CMake registration `f73a0e9`; test timing/exception coverage `56d53c8`.
+
+**Static review only:** Git read-back confirms MainWindow no longer directly stores/manages a `QThread*` for lifecycle work and the new CTest target is registered in CMake. No build or test has been run for these new commits. User-side Windows Debug/Release builds and focused plus full CTest are now required. The new helper test demonstrates the GUI event-loop property at the shared lifecycle-task mechanism; it does not by itself exercise every MainWindow UI path with a real non-cooperative algorithm. Follow with the targeted manual delayed-connector GUI check if a safe test connector can be enabled.
+
+R-26 remains **OPEN** until the new test and full Windows matrix pass and the remaining GUI lifecycle edge cases are accepted. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
