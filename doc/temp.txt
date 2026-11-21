@@ -411,7 +411,7 @@ As long as testing or running the application on the user's computer is not requ
 - **Debug package:** User successfully launched `InputSourceApp.exe` from `InputSource/build-package/Debug`; Direct, Recorded, and Webcam input paths were exercised successfully; Adaptor was activated and exercised successfully.
 - **Release package:** User explicitly reported PASS for launch, Direct, Recorded, Webcam, Adaptor activation, source-selection lock, Adaptor stop, and application shutdown.
 - The configuration-specific package layout resolved the earlier Qt platform-plugin startup issue: Debug uses `platforms/qwindowsd.dll`; Release uses `platforms/qwindows.dll`.
-- Automated Windows validation remains Debug 27/27 and Release 27/27 for application/test source checkpoint `f47724a`; subsequent commits in this record are documentation/checklist-only.
+- Automated Windows validation remains Debug 27/27 and Release 27/27 for application/test source checkpoint `f47724a`; commits through this manual GUI checkpoint were documentation/checklist-only. The later LifecycleTaskRunner source/test changes are recorded below.
 - Normal deployment and GUI workflows are now manually verified in both configurations to the extent listed above. A deliberately delayed, non-cooperative connector has **not** yet been tested through the actual GUI lifecycle; event-loop responsiveness and owner retention during that delay remain the next R-26 acceptance gap. R-26 remains OPEN.
 - No application source changes, branch promotion, or merge were made in this checkpoint. `master` and `hardstone` remain unchanged.
 
