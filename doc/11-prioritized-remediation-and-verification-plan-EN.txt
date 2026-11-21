@@ -740,3 +740,18 @@ Static Git read-back confirms the code shape. No build or tests were run in this
 
 
 **Follow-up static correction — 2026-11-20:** The close-completion callback now clears MainWindow's GUI-side `sourceSessionActive_` mirror after the background task has completed `endSourceSession()+stop()` and before invoking source cleanup. Without this synchronization, the first active-source stop helper could issue a redundant second generation transition against an already stopped dispatcher. This is a narrow consistency correction, not the serialized lifecycle coordinator. Source stop/start, discovery, reset, and template replacement remain synchronous. The updated source has not been built or tested; Windows Debug/Release build and full CTest are required before further lifecycle edits.
+
+## 29. R-26 asynchronous source and Template Matching lifecycle slices — 2026-11-21
+
+Following the shared MainWindow lifecycle-task foundation, the feature branch now contains two additional asynchronous slices:
+
+- Source stop/start/switch and camera/Direct-window discovery use a serialized continuation through the shared lifecycle task when an algorithm source session is active. Frame submission is paused before the dispatcher transition; capture-source cleanup/open and all WinRT-affine DirectFrameSource operations remain on the GUI thread.
+- Template Matching replacement no longer calls a synchronous runtime replace operation from the GUI. The first lifecycle task ends the active source session when needed, stops/joins dispatcher workers, and removes the old connector. The GUI continuation updates the session mirror and installs the Qt result handler. A second lifecycle task adds/initializes/starts the candidate and begins a new source session if the prior session was active.
+- Template connector initialization is performed on the lifecycle worker because AlgorithmDispatcher::start() invokes connector initialization synchronously on its caller. Qt result-handler installation and widget updates remain on the GUI thread. Candidate and dispatcher lifetimes are retained across tasks; no detached threads or forced termination are used.
+- The exact `sessionEnded` state is returned from the stop/remove stage so MainWindow does not retain a stale `sourceSessionActive_` mirror if removal fails after the generation transition.
+
+Relevant feature-branch commits: `412eb76` (source stop/start/discovery slice); `cead305`, `5245441`, `c4d8e0a`, `bb302d5`, `3d90f0d`, and `41237ba` (asynchronous Template Matching replacement and follow-up corrections); checklist update follows separately.
+
+**Validation boundary:** The user supplied successful Windows Debug and Release builds and 27/27 CTest results in each configuration (54/54 total) for code commit `412eb76`. Those results do not validate the later Template Matching changes. The current Template Matching code requires fresh Debug/Release builds and full CTest. Manual Windows GUI checks remain required: template replacement with forwarding inactive and active, repeated replacement, replacement during a delayed connector call, source preview/timer restoration, and close requested during either lifecycle stage.
+
+R-26 remains OPEN. This is not evidence of a hard shutdown bound for non-cooperative in-process connectors; they can still delay lifecycle completion indefinitely while the GUI event loop remains available. Only `feature/remediation-hardstone-2026-11` is modified. `master` and `hardstone` remain unchanged; no merge or promotion is authorized.
