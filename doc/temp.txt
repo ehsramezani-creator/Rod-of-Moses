@@ -487,3 +487,12 @@ As long as testing or running the application on the user's computer is not requ
 - This closes the GUI Close-probe acceptance item. It does not establish a hard shutdown-time bound for arbitrary non-cooperative in-process connectors.
 - Remaining narrow R-26 GUI check: exercise Stop separately while the delayed non-cooperative call is active, confirming the GUI remains responsive and source teardown waits until the connector returns. Do not repeat the already-confirmed Close test.
 - R-26 remains OPEN pending this remaining Stop observation and final lifecycle-path review. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
+
+
+## R-26 Stop-path review clarification — 2026-11-21
+
+- The Stop button is intentionally disabled only while Adaptor forwarding is active: `updateStopButtonState()` requires both `AdaptorForwardingGate::canStopSource()` and an active source.
+- Therefore the delayed non-cooperative GUI Stop probe is reachable: wait until the R-26 busy heartbeat is visible, click **Deactivate Adaptor** (this pauses forwarding but does not end the source session), then click **Stop** while the delayed connector call is still active.
+- Code-path review: Stop dispatches to the selected source's stop helper. If the algorithm source session is active, `requestSourceSessionEnd()` stops frame submission, disables the window, and runs `endSourceSession()` through `LifecycleTaskRunner`. Only after the lifecycle worker completes does the GUI-thread continuation mark the session inactive and perform source-specific cleanup. Direct/Webcam source objects are closed after the session ends; Recorded playback is stopped while the loaded media is retained.
+- The UI heartbeat timer remains on the GUI thread while the window is disabled, so it can demonstrate event-loop responsiveness during the wait. A non-cooperative connector can still delay completion indefinitely; no hard shutdown/stop bound is claimed.
+- This corrects the earlier assumption that the disabled Stop button made the probe unreachable. No source-code defect has yet been established and no code was changed. Next acceptance run: one separate GUI Stop run using the exact sequence above; verify heartbeat continues and cleanup/completion occurs only after the connector returns. R-26 remains OPEN until that observation and final lifecycle review are complete.
