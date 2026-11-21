@@ -394,3 +394,13 @@ As long as testing or running the application on the user's computer is not requ
 - Static read-back passed. Windows Debug/Release build, CTest, and manual GUI responsiveness checks have **not** yet been run for this commit.
 - Next: user-side Debug/Release build and full CTest, then manually test Adaptor activation/deactivation and responsiveness with a delayed connector. Confirm no frame reaches the dispatcher before session-start completion.
 - R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
+
+## R-26 asynchronous Adaptor activation — Windows validation passed — 2026-11-21
+
+- User reports that code commit `f47724aac2b51031215cf826665c37525286cac5` builds successfully in both Debug and Release on Windows.
+- Debug CTest: **27/27 passed**, 0 failures (4.50 sec); DirectCaptureWindowsIntegrationTests passed (0.50 sec).
+- Release CTest: **27/27 passed**, 0 failures (4.01 sec); DirectCaptureWindowsIntegrationTests passed (0.50 sec).
+- Total: **54/54 test executions passed** across Debug and Release.
+- This validates compilation and the full automated 27-test inventory for the asynchronous Adaptor activation change. Manual GUI validation remains outstanding: confirm activation/deactivation responsiveness and that no frame is submitted before asynchronous source-session startup completes.
+- R-26 remains OPEN; automated tests do not establish GUI responsiveness or resolve the known limitation that a non-cooperative in-process connector can delay lifecycle completion.
+- All work remains on `feature/remediation-hardstone-2026-11`; `master` and `hardstone` remain unchanged. No merge or promotion is authorized.
