@@ -375,3 +375,12 @@ As long as testing or running the application on the user's computer is not requ
 - Automated Windows build/CTest and GUI validation have NOT yet been run for this code commit. Next user-side validation: Debug and Release build/CTest, then verify that pausing/resuming the same source still works, source replacement is blocked while Adaptor is active, and replacement works after deactivation for Webcam, Direct, and Recorded.
 - The completed documentation-reorganization roadmap in root `temp.txt` on `develop` was read as requested. It explicitly has no remaining roadmap tasks, so it was not modified; its permanent rules and scope were preserved. The engineering remediation remains separately tracked on this feature branch.
 - R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
+
+## R-26 source-start gate consistency — Windows validation passed — 2026-11-21
+
+- User reports that code commit `9d48a726be0978c5741897db79119631a3816b55` builds successfully in both Debug and Release on Windows.
+- Debug CTest: **27/27 passed**, 0 failures (4.27 sec); DirectCaptureWindowsIntegrationTests passed (0.51 sec).
+- Release CTest: **27/27 passed**, 0 failures (4.19 sec); DirectCaptureWindowsIntegrationTests passed (0.56 sec).
+- Total: **54/54 test executions passed** across Debug and Release. This validates the source-start gate consistency change and the full automated test inventory at code commit `9d48a72`.
+- Manual GUI validation remains outstanding: confirm same-source pause/resume is permitted, source replacement is blocked while Adaptor forwarding is active, and source replacement is allowed after Adaptor deactivation for Webcam, Direct, and Recorded.
+- R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
