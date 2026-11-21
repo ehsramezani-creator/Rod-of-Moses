@@ -227,6 +227,14 @@ void testSourceTransitionCancelsCooperativeExecution()
     });
     check(transition.wait_for(2s) == std::future_status::ready);
     check(transition.get() == 2);
+    // A queued old-generation frame may already have been dequeued while
+    // the transition waits for the in-flight call to release the processing
+    // gate. Its stale-discard metric is then recorded by the worker just after
+    // the transition returns, rather than by queue.clear() inside the transition.
+    check(waitFor([&]
+    {
+        return dispatcher.metrics("cooperative").staleDiscarded >= 2;
+    }));
     const auto transitionMetrics = dispatcher.metrics("cooperative");
     std::cerr << "Cooperative transition metrics: cancelled="
               << transitionMetrics.cancelled
