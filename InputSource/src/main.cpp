@@ -1588,7 +1588,7 @@ private:
                 algorithmResultLabel_->setText(
                     "Template Matching: waiting for frames");
                 selectTemplateButton_->setEnabled(true);
-                setEnabled(true);
+                setEnabled(!closeAfterLifecycle_);
                 if (resumeFrameTimer && sourceSessionActive_ &&
                     !closeAfterLifecycle_ && frameTimer_)
                     frameTimer_->start();
