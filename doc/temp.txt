@@ -366,3 +366,12 @@ As long as testing or running the application on the user's computer is not requ
 - Combined current validation evidence: Debug full suite 27/27; Release full suite 27/27; isolated DirectCapture Release repeat 5/5. The earlier Release resize failure remains recorded as intermittent/non-reproduced; its root cause is unknown. Do not weaken the resize assertion.
 - R-26 remains OPEN pending remaining GUI lifecycle-path implementation/review and manual validation. Next code task: coordinate source Stop/start/switch paths through the shared lifecycle-task helper. Keep source teardown (especially DirectFrameSource/WinRT) on the GUI thread; background work is limited to dispatcher session cancellation/stop/join. Serialize lifecycle operations and preserve exactly-once session-generation transitions.
 - Feature branch only; master and hardstone unchanged; no merge or promotion authorized.
+
+## R-26 source-start gate consistency — 2026-11-21
+
+- Static review found an inconsistency in MainWindow source-start entry points: Recorded already rejected source changes while Adaptor forwarding was active, but Webcam and Direct could proceed past their start handlers without the same `AdaptorForwardingGate::canChangeSource()` check.
+- Added the same guard to `startCamera()` and `startDirect()`, after the existing-source resume fast path. This preserves Play/resume of the currently opened source while blocking opening/replacing a source during active Adaptor forwarding. Recorded behavior remains unchanged.
+- Code commit: `9d48a726be0978c5741897db79119631a3816b55` (`InputSource/src/main.cpp` only). Git read-back confirmed all three source-start methods contain the gate check.
+- Automated Windows build/CTest and GUI validation have NOT yet been run for this code commit. Next user-side validation: Debug and Release build/CTest, then verify that pausing/resuming the same source still works, source replacement is blocked while Adaptor is active, and replacement works after deactivation for Webcam, Direct, and Recorded.
+- The completed documentation-reorganization roadmap in root `temp.txt` on `develop` was read as requested. It explicitly has no remaining roadmap tasks, so it was not modified; its permanent rules and scope were preserved. The engineering remediation remains separately tracked on this feature branch.
+- R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
