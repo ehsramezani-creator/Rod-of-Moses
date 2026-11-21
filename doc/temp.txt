@@ -414,3 +414,12 @@ As long as testing or running the application on the user's computer is not requ
 - Automated Windows validation remains Debug 27/27 and Release 27/27 for application/test source checkpoint `f47724a`; subsequent commits in this record are documentation/checklist-only.
 - Normal deployment and GUI workflows are now manually verified in both configurations to the extent listed above. A deliberately delayed, non-cooperative connector has **not** yet been tested through the actual GUI lifecycle; event-loop responsiveness and owner retention during that delay remain the next R-26 acceptance gap. R-26 remains OPEN.
 - No application source changes, branch promotion, or merge were made in this checkpoint. `master` and `hardstone` remain unchanged.
+
+## R-26 lifecycle-task runner and GUI event-loop regression test — 2026-11-21
+
+- Extracted the existing MainWindow-owned asynchronous QThread mechanism into `InputSource/src/LifecycleTaskRunner.h`. The helper owns its QThread, serializes one lifecycle task, captures exceptions, queues completion to its QObject owner thread, and reports idle only after the worker has finished and been joined.
+- MainWindow now owns `LifecycleTaskRunner`; lifecycle guards and deferred close use its active-state query. No detached worker, forced termination, or GUI-thread join was added.
+- Added `InputSource/tests/LifecycleTaskRunnerTests.cpp` and CTest registration `LifecycleTaskRunnerUnitTests`. The test holds a task blocked until a GUI-thread timer executes, verifies the captured owner remains alive during the block, rejects overlapping work, checks completion ordering, checks exception delivery, and confirms runner reuse.
+- Commits: helper `601b0a9`; test `15a4a37`; MainWindow integration `4c08ee6`; CMake registration `f73a0e9`; stabilized timer and exception test `56d53c8` (current feature HEAD at this update).
+- Static Git read-back passed. **No Windows build or tests have run for these new commits.** The new test adds one CTest, so the expected registered inventory is 28. Run Debug and Release builds, focused `LifecycleTaskRunnerUnitTests`, then full CTest in both configurations. Do not report an empty or incomplete CTest inventory as success.
+- The helper-level test proves the shared event-loop/ownership mechanism, not every MainWindow lifecycle path with a real delayed connector. R-26 remains OPEN pending Windows validation and any remaining manual delayed-connector GUI acceptance. `hardstone` and `master` remain unchanged; no merge or promotion is authorized.
