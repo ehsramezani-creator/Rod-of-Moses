@@ -476,3 +476,14 @@ As long as testing or running the application on the user's computer is not requ
 - **Windows validation pending:** rebuild Debug and Release, run focused `R26NonCooperativeLifecycleIntegrationTests` and full CTest in both configurations, then repeat GUI Close separately in Debug and Release. Expected observation: heartbeat continues during the blocked call; after the worker returns and is joined, the status label shows the completion acknowledgement for 1200 ms before the window closes.
 - R-26 remains OPEN until these checks pass. No hard shutdown-time bound is claimed. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
 
+
+
+## R-26 post-join GUI Close probe — Windows validation passed — 2026-11-21
+
+- User reports the Release package was rebuilt successfully with `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON`; the post-build deployment target completed and produced the standalone package under `InputSource/build-package/Release`.
+- The user launched the packaged Release application with `--r26-test-noncooperative-ms=8000`. The run completed correctly and displayed `R-26 TEST: blocking call returned; completed 1 execution(s)` before the window closed.
+- Together with the earlier Debug GUI observation (heartbeat continued during the non-cooperative wait and the window closed after the call returned), this verifies the opt-in delayed-connector Close probe in both configurations to the extent observed. The explicit post-join acknowledgement was confirmed in Release; the earlier Debug run had already shown continued heartbeat and deferred close.
+- Automated Windows validation remains 29/29 CTest in Debug and 29/29 in Release, as reported by the user for the probe checkpoint.
+- This closes the GUI Close-probe acceptance item. It does not establish a hard shutdown-time bound for arbitrary non-cooperative in-process connectors.
+- Remaining narrow R-26 GUI check: exercise Stop separately while the delayed non-cooperative call is active, confirming the GUI remains responsive and source teardown waits until the connector returns. Do not repeat the already-confirmed Close test.
+- R-26 remains OPEN pending this remaining Stop observation and final lifecycle-path review. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
