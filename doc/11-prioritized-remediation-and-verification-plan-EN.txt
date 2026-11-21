@@ -755,3 +755,14 @@ Relevant feature-branch commits: `412eb76` (source stop/start/discovery slice); 
 **Validation boundary:** The user supplied successful Windows Debug and Release builds and 27/27 CTest results in each configuration (54/54 total) for code commit `412eb76`. Those results do not validate the later Template Matching changes. The current Template Matching code requires fresh Debug/Release builds and full CTest. Manual Windows GUI checks remain required: template replacement with forwarding inactive and active, repeated replacement, replacement during a delayed connector call, source preview/timer restoration, and close requested during either lifecycle stage.
 
 R-26 remains OPEN. This is not evidence of a hard shutdown bound for non-cooperative in-process connectors; they can still delay lifecycle completion indefinitely while the GUI event loop remains available. Only `feature/remediation-hardstone-2026-11` is modified. `master` and `hardstone` remain unchanged; no merge or promotion is authorized.
+
+## R-26 asynchronous Adaptor activation — 2026-11-21
+
+- Static audit found one remaining potentially blocking GUI-thread transition: `MainWindow::toggleAdaptorForwarding()` called `beginSourceSession()` synchronously after activating the forwarding gate.
+- Moved the dispatcher `beginSourceSession()` operation into the existing MainWindow-owned lifecycle task. The GUI continuation marks the session active only after successful completion, then submits the newest preview frame.
+- Added an explicit `sourceSessionStarting_` state. While the transition is pending, the Adaptor activation control is disabled and source selection remains locked; preview frames remain visible but are not submitted to Adaptor. `showFrame()` and `submitLatestFrameToAdaptor()` now require an active, fully started session.
+- On transition failure, forwarding is deactivated, source selection is unlocked, and the GUI reports activation failure. No GUI-thread wait/join, detached thread, or source-object access from the worker was introduced.
+- Static Git read-back confirms there are no direct `algorithmDispatcher_->beginSourceSession()` calls in MainWindow; its dispatcher transition is captured by the lifecycle worker. Reset and Template Matching initialization retain their existing background-worker transitions.
+- Code commit: `f47724aac2b51031215cf826665c37525286cac5`.
+- **Windows build/CTest and GUI validation are pending** for this code commit. Validate Debug and Release builds plus all registered CTests. Manually verify activation remains responsive with a delayed connector, no frames are submitted before session-start completion, activation failure unlocks source selection, and normal activation/deactivation still works.
+- R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
