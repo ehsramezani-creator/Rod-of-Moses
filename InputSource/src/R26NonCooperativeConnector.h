@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <string>
 #include <thread>
-#include <utility>
 
 namespace inputsource::testing
 {
@@ -29,7 +28,6 @@ public:
 
     bool initialize() override
     {
-        initialized_.store(true, std::memory_order_release);
         return true;
     }
 
@@ -78,7 +76,6 @@ public:
 private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
     std::chrono::milliseconds delay_;
-    std::atomic<bool> initialized_{false};
     std::atomic<bool> processing_{false};
     std::atomic<bool> shutdownCalled_{false};
     std::atomic<std::uint64_t> completedExecutions_{0};
