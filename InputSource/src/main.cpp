@@ -12,7 +12,6 @@
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QTimer>
-#include <QThread>
 #include <QImage>
 #include <QPixmap>
 #include <QCloseEvent>
@@ -50,6 +49,7 @@
 #include "TemplateMatchingResultHandler.h"
 #include "TemplateMatchingRuntime.h"
 #include "AdaptorForwardingGate.h"
+#include "LifecycleTaskRunner.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -560,7 +560,7 @@ protected:
             return;
         }
 
-        if (lifecycleThread_)
+        if (lifecycleTaskRunner_.isRunning())
         {
             closeAfterLifecycle_ = true;
             event->ignore();
@@ -639,7 +639,7 @@ private:
     adaptor::AdaptorProcessor adaptorProcessor_;
     std::shared_ptr<algorithm_connector::AlgorithmDispatcher> algorithmDispatcher_ =
         std::make_shared<algorithm_connector::AlgorithmDispatcher>();
-    QThread* lifecycleThread_ = nullptr;
+    inputsource::LifecycleTaskRunner lifecycleTaskRunner_;
     bool closeAfterLifecycle_ = false;
     bool shutdownComplete_ = false;
     std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
@@ -736,7 +736,7 @@ private:
     void beginSourceSession()
     {
         if (sourceSessionActive_ || sourceSessionStarting_ ||
-            lifecycleThread_ || shutdownComplete_)
+            lifecycleTaskRunner_.isRunning() || shutdownComplete_)
             return;
 
         sourceSessionStarting_ = true;
@@ -862,7 +862,7 @@ private:
                 "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
             return;
         }
-        if (lifecycleThread_ || shutdownComplete_ || sourceSessionStarting_)
+        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_ || sourceSessionStarting_)
             return;
         if (!adaptorForwardingGate_.activate()) return;
         setSourceSelectionEnabled(false);
@@ -1665,7 +1665,7 @@ private:
 
     void selectTemplate()
     {
-        if (lifecycleThread_ || shutdownComplete_)
+        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_)
             return;
 
         cv::Mat templateImage;
@@ -1849,45 +1849,23 @@ private:
         std::function<void()> task,
         std::function<void(std::exception_ptr)> completion)
     {
-        if (lifecycleThread_ || shutdownComplete_)
+        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_)
             return;
 
-        const auto failure = std::make_shared<std::exception_ptr>();
-        auto* thread = QThread::create([task = std::move(task), failure]() mutable
+        lifecycleTaskRunner_.start(std::move(task),
+            [this, completion = std::move(completion)](std::exception_ptr failure) mutable
         {
-            try
-            {
-                task();
-            }
-            catch (...)
-            {
-                *failure = std::current_exception();
-            }
-        });
-
-        lifecycleThread_ = thread;
-        thread->setParent(this);
-        connect(thread, &QThread::finished, this,
-            [this, thread, failure, completion = std::move(completion)]() mutable
-        {
-            // finished is delivered to the GUI thread; wait() only confirms
-            // termination and never waits for a running lifecycle operation.
-            thread->wait();
-            lifecycleThread_ = nullptr;
-            thread->deleteLater();
-
             if (completion)
-                completion(*failure);
+                completion(failure);
 
             // A close request received while another lifecycle operation was
-            // active is replayed only after that operation's GUI continuation.
+            // active is replayed only after its GUI-thread continuation.
             if (closeAfterLifecycle_)
             {
                 closeAfterLifecycle_ = false;
                 close();
             }
-        }, Qt::QueuedConnection);
-        thread->start();
+        });
     }
 
     void requestSourceSessionEnd(std::function<void()> continuation)
@@ -1899,7 +1877,7 @@ private:
             return;
         }
 
-        if (lifecycleThread_ || shutdownComplete_)
+        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_)
             return;
 
         const bool restoreEnabled = isEnabled();
@@ -1935,7 +1913,7 @@ private:
 
     void resetAdaptorStream()
     {
-        if (lifecycleThread_)
+        if (lifecycleTaskRunner_.isRunning())
             return;
 
         const bool wasForwarding = adaptorForwardingGate_.isActive();
