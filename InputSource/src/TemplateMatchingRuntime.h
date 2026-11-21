@@ -14,12 +14,20 @@
 class TemplateMatchingRuntime final
 {
 public:
-    static bool replace(
+    using Connector = templatematching::TemplateMatchingConnector;
+
+    static std::shared_ptr<Connector> createCandidate(cv::Mat templateImage)
+    {
+        templatematching::TemplateMatchingConfig config;
+        config.templateImage = std::move(templateImage);
+        return std::make_shared<Connector>(std::move(config));
+    }
+
+    // Must run only after dispatcher workers have been stopped and joined.
+    static bool stopAndRemove(
         const std::shared_ptr<algorithm_connector::AlgorithmDispatcher>& dispatcher,
-        std::shared_ptr<templatematching::TemplateMatchingConnector>& activeConnector,
-        cv::Mat templateImage,
-        QObject* receiver,
-        QLabel* resultLabel,
+        const std::string& connectorId,
+        bool endSession,
         QString& error)
     {
         if (!dispatcher)
@@ -27,24 +35,43 @@ public:
             error = "Algorithm dispatcher is not available.";
             return false;
         }
-        if (activeConnector)
-        {
+
+        if (endSession)
             dispatcher->endSourceSession();
-            dispatcher->stop();
-            if (!dispatcher->removeConnector(activeConnector->descriptor().id))
-            {
-                error = "Could not remove the stopped Template Matching connector.";
-                return false;
-            }
-            activeConnector.reset();
+
+        dispatcher->stop();
+        if (!dispatcher->removeConnector(connectorId))
+        {
+            error = "Could not remove the stopped Template Matching connector.";
+            return false;
+        }
+        return true;
+    }
+
+    // Qt object connections and result-handler installation remain GUI-thread work.
+    static void installResultHandler(
+        const std::shared_ptr<algorithm_connector::AlgorithmDispatcher>& dispatcher,
+        QObject* receiver,
+        QLabel* resultLabel)
+    {
+        TemplateMatchingResultHandler::install(dispatcher, receiver, resultLabel);
+    }
+
+    // Run on the lifecycle worker: connector initialization can execute user/module code.
+    static bool addAndStart(
+        const std::shared_ptr<algorithm_connector::AlgorithmDispatcher>& dispatcher,
+        const std::shared_ptr<Connector>& candidate,
+        bool beginSession,
+        QString& error,
+        bool& sessionBegun)
+    {
+        sessionBegun = false;
+        if (!dispatcher || !candidate)
+        {
+            error = "Dispatcher or Template Matching connector is unavailable.";
+            return false;
         }
 
-        templatematching::TemplateMatchingConfig config;
-        config.templateImage = std::move(templateImage);
-        auto candidate =
-            std::make_shared<templatematching::TemplateMatchingConnector>(std::move(config));
-
-        TemplateMatchingResultHandler::install(dispatcher, receiver, resultLabel);
         const auto id = candidate->descriptor().id;
         if (!dispatcher->addConnector(candidate))
         {
@@ -58,7 +85,20 @@ public:
             return false;
         }
 
-        activeConnector = std::move(candidate);
+        if (beginSession)
+        {
+            try
+            {
+                dispatcher->beginSourceSession();
+                sessionBegun = true;
+            }
+            catch (...)
+            {
+                dispatcher->stop();
+                dispatcher->removeConnector(id);
+                throw;
+            }
+        }
         return true;
     }
 };
