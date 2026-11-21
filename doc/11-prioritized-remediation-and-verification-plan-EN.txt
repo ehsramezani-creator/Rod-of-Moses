@@ -774,7 +774,7 @@ The user completed the manual deployment/runtime checks on the feature-branch ap
 - **Debug package:** launched successfully; Direct, Recorded, and Webcam input paths were exercised successfully; Adaptor was activated and exercised successfully.
 - **Release package:** launch, Direct, Recorded, Webcam, Adaptor activation, source-selection lock while Adaptor was active, Adaptor stop, and application shutdown were all explicitly reported **PASS**.
 - The earlier Qt platform-plugin startup issue was resolved by launching from the configuration-specific `build-package/Debug` and `build-package/Release` directories. Debug uses `platforms/qwindowsd.dll`; Release uses `platforms/qwindows.dll`.
-- The automated Windows build/CTest evidence remains **27/27 Debug and 27/27 Release** for the application/test source checkpoint `f47724a`; subsequent recorded commits in this sequence update documentation/checklists only. Do not attribute those counts to unverified later source changes.
+- The automated Windows build/CTest evidence remains **27/27 Debug and 27/27 Release** for the application/test source checkpoint `f47724a`. Commits between that source checkpoint and this manual GUI record were documentation/checklist-only; the later LifecycleTaskRunner source/test changes are recorded in section 31. Do not attribute the earlier 27/27 counts to those later source changes.
 
 **What this proves:** normal deployment, all three capture sources, Adaptor activation, Release source-selection locking, Adaptor stop, and Release shutdown work in the user's Windows environment.
 
