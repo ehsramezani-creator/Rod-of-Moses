@@ -28,7 +28,8 @@ public:
         const std::shared_ptr<algorithm_connector::AlgorithmDispatcher>& dispatcher,
         const std::string& connectorId,
         bool endSession,
-        QString& error)
+        QString& error,
+        bool& sessionEnded)
     {
         if (!dispatcher)
         {
@@ -36,8 +37,12 @@ public:
             return false;
         }
 
+        sessionEnded = false;
         if (endSession)
+        {
             dispatcher->endSourceSession();
+            sessionEnded = true;
+        }
 
         dispatcher->stop();
         if (!dispatcher->removeConnector(connectorId))
