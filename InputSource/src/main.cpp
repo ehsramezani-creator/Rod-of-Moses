@@ -381,6 +381,8 @@ public:
         initializePipeline();
 #ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
         configureR26TestMode(r26TestDelayMs);
+#else
+        (void)r26TestDelayMs;
 #endif
 
         startTimeSpinBox_->installEventFilter(this);
@@ -1591,6 +1593,11 @@ private:
     {
         if (delayMs <= 0)
             return;
+        if (delayMs < 250 || delayMs > 60000)
+        {
+            pipelineLabel_->setText("R-26 TEST MODE: delay must be between 250 and 60000 ms");
+            return;
+        }
 
         auto connector = std::make_shared<inputsource::testing::R26NonCooperativeConnector>(
             std::chrono::milliseconds(delayMs));
