@@ -341,3 +341,11 @@ As long as testing or running the application on the user's computer is not requ
 - Static Git read-back confirms no remaining TemplateMatchingRuntime::replace() call and that stopAndRemove() exposes the exact session-ended state to the GUI continuation.
 - **Windows build/CTest validation is pending for this change.** The user's latest 54/54 result applies to code commit 412eb76, not these Template Matching changes. Run Debug and Release builds plus the full 27-test CTest suite; then manually verify replacing a template both with Adaptor forwarding inactive and active, including a delayed/non-cooperative connector if available.
 - R-26 remains OPEN. Only feature/remediation-hardstone-2026-11 changed. master, hardstone, and the completed documentation roadmap on develop remain untouched; no merge or promotion authorized.
+
+## R-26 Windows validation checkpoint — 2026-11-21
+
+- User reports Debug build succeeded and Debug CTest passed 27/27, including DirectCaptureWindowsIntegrationTests.
+- User reports Release build succeeded; Release CTest passed 26/27. The sole failure was DirectCaptureWindowsIntegrationTests with: `capture did not deliver a frame with changed dimensions after resize.`
+- All other Release tests passed, including AlgorithmDispatcherConnectorReplacementUnitTests and TemplateMatchingConnectorUnitTests. Do not attribute the DirectCapture resize failure to the R-26 Template Matching lifecycle changes without evidence.
+- QA isolation required: rerun the Release integration test alone, then repeat it to determine reproducibility; inspect DirectFrameSource resize/event handling if it reproduces. Do not weaken the resize assertion or classify the Release suite as passing.
+- R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge or promotion authorized.
