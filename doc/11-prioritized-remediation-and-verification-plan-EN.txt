@@ -806,3 +806,12 @@ R-26 remains **OPEN** until the new test and full Windows matrix pass and the re
 - Acceptance requires the UI heartbeat to continue while stop/close waits, no premature connector/dispatcher/source destruction, clean completion only after the deliberate delay returns, and no crash/use-after-free. This probe does not provide or claim a hard upper bound for non-cooperative in-process code.
 - The automated integration test exercises the real dispatcher plus the exact shared lifecycle runner; the opt-in manual mode exercises the actual MainWindow close/stop entry points. Neither has been run on Windows yet. R-26 remains **OPEN**.
 - Feature branch only. `master`, `hardstone`, and the completed documentation roadmap on `develop` remain unchanged; no merge or promotion is authorized.
+
+## 33. R-26 probe post-join shutdown acknowledgement — 2026-11-21
+
+- Updated the opt-in `INPUTSOURCE_ENABLE_R26_TEST_HOOKS` close path so that, after the lifecycle completion callback has run (the runner has observed the worker finish and joined it), the GUI displays an explicit shutdown-completion acknowledgement and remains visible for 1200 ms before closing.
+- This diagnostic delay applies only when the R-26 non-cooperative test connector is installed. Normal application shutdown behavior is unchanged.
+- Source commit: `6daf95e39e594132173df39924bec6626c01e979`.
+- **Validation pending:** user-side Windows Debug/Release builds, focused `R26NonCooperativeLifecycleIntegrationTests`, full CTest in both configurations, and repeat the opt-in GUI Close test. Confirm that the heartbeat advances during the delay, then the status label reports that shutdown completion was reached after worker join, and the window closes after the short observation interval. Keep the Stop test separate.
+- This diagnostic makes the post-join completion callback observable; it does not create a hard shutdown-time bound for arbitrary non-cooperative in-process code. R-26 remains OPEN. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
+
