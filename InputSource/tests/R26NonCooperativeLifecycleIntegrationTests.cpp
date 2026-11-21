@@ -5,7 +5,9 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QTimer>
+#include <QThread>
 
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <exception>
@@ -36,7 +38,7 @@ bool waitUntil(const std::function<bool()>& predicate, std::chrono::milliseconds
         if (predicate())
             loop.quit();
     });
-    QTimer::singleShot(timeout, &loop, &QEventLoop::quit);
+    QTimer::singleShot(static_cast<int>(timeout.count()), &loop, &QEventLoop::quit);
     poll.start();
     loop.exec();
     poll.stop();
@@ -103,9 +105,11 @@ int main(int argc, char* argv[])
         completionCalled = true;
     }), "start asynchronous lifecycle shutdown");
 
-    const auto duringShutdown = connectorOwner.lock();
-    check(duringShutdown && !duringShutdown->shutdownCalled(),
-          "connector remains alive and is not shut down while process is blocked");
+    {
+        const auto duringShutdown = connectorOwner.lock();
+        check(duringShutdown && !duringShutdown->shutdownCalled(),
+              "connector remains alive and is not shut down while process is blocked");
+    }
 
     QEventLoop completionLoop;
     QTimer monitor;
@@ -115,7 +119,7 @@ int main(int argc, char* argv[])
         if (completionCalled)
             completionLoop.quit();
     });
-    QTimer::singleShot(3s, &completionLoop, &QEventLoop::quit);
+    QTimer::singleShot(3000, &completionLoop, &QEventLoop::quit);
     monitor.start();
     completionLoop.exec();
     monitor.stop();
@@ -128,7 +132,7 @@ int main(int argc, char* argv[])
           "Qt event loop continues processing heartbeat events while connector blocks");
     check(!runner.isRunning(), "runner becomes idle only after worker completion");
 
-    const auto afterShutdown = connectorOwner.lock();
+    auto afterShutdown = connectorOwner.lock();
     check(afterShutdown && afterShutdown->shutdownCalled(),
           "connector shutdown occurs after its blocking process call returns and worker stops");
     check(afterShutdown->completedExecutions() == 1,
