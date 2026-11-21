@@ -406,11 +406,11 @@ As long as testing or running the application on the user's computer is not requ
 - All work remains on `feature/remediation-hardstone-2026-11`; `master` and `hardstone` remain unchanged. No merge or promotion is authorized.
 
 
-## R-26 Debug deployment and manual GUI validation — 2026-11-21
+## R-26 Debug and Release deployment/manual GUI validation — 2026-11-21
 
-- User successfully launched `InputSourceApp.exe` from `InputSource/build-package/Debug`; the documented package layout resolved the earlier Qt platform-plugin startup error.
-- User manually tested all three input sources (Direct, Recorded, Webcam) and confirmed they worked.
-- User activated and exercised Adaptor and confirmed it worked correctly.
-- This is manual GUI/runtime evidence for the Debug deployment. The Release package was confirmed to contain its executable, `qt.conf`, and Release `qwindows.dll`, but the user has not yet reported a successful manual Release launch/test; do not mark Release GUI validation complete.
-- The earlier Windows automated validation remains Debug 27/27 and Release 27/27 for code commit `f47724a`. These results plus the current manual Debug checks do not establish responsiveness with a deliberately delayed/non-cooperative connector, nor complete R-26 acceptance. R-26 remains OPEN.
+- **Debug package:** User successfully launched `InputSourceApp.exe` from `InputSource/build-package/Debug`; Direct, Recorded, and Webcam input paths were exercised successfully; Adaptor was activated and exercised successfully.
+- **Release package:** User explicitly reported PASS for launch, Direct, Recorded, Webcam, Adaptor activation, source-selection lock, Adaptor stop, and application shutdown.
+- The configuration-specific package layout resolved the earlier Qt platform-plugin startup issue: Debug uses `platforms/qwindowsd.dll`; Release uses `platforms/qwindows.dll`.
+- Automated Windows validation remains Debug 27/27 and Release 27/27 for application/test source checkpoint `f47724a`; subsequent commits in this record are documentation/checklist-only.
+- Normal deployment and GUI workflows are now manually verified in both configurations to the extent listed above. A deliberately delayed, non-cooperative connector has **not** yet been tested through the actual GUI lifecycle; event-loop responsiveness and owner retention during that delay remain the next R-26 acceptance gap. R-26 remains OPEN.
 - No application source changes, branch promotion, or merge were made in this checkpoint. `master` and `hardstone` remain unchanged.
