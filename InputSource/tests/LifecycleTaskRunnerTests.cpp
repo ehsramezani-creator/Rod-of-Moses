@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <thread>
 
 using namespace std::chrono_literals;
@@ -62,7 +63,7 @@ int main(int argc, char** argv)
     retainedOwner.reset();
 
     check(started, "lifecycle task starts");
-    QTimer::singleShot(25ms, &loop, [&]
+    QTimer::singleShot(100ms, &loop, [&]
     {
         guiEventHandled = true;
         ownerRetainedDuringBlock =
@@ -93,6 +94,20 @@ int main(int argc, char** argv)
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     QCoreApplication::processEvents();
     check(weakOwner.expired(), "captured owner is released after worker completion and thread cleanup");
+
+    bool exceptionDelivered = false;
+    QEventLoop exceptionLoop;
+    check(runner.start(
+        [] { throw std::runtime_error("expected lifecycle task failure"); },
+        [&exceptionLoop, &exceptionDelivered](std::exception_ptr failure)
+        {
+            exceptionDelivered = static_cast<bool>(failure);
+            exceptionLoop.quit();
+        }), "runner accepts a new task after the previous task completes");
+    exceptionLoop.exec();
+    check(exceptionDelivered, "task exceptions are delivered to the completion callback");
+    check(!runner.isRunning(), "runner returns to idle after exception completion");
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 
     std::cout << "All LifecycleTaskRunner tests passed.\n";
     return EXIT_SUCCESS;
