@@ -345,3 +345,47 @@ This section refines section 22 into implementation-ready contract responsibilit
 - Container runtime and remote execution service are not selected. Local process execution is not automatically considered a secure sandbox.
 - Adapter packaging/distribution and third-party plugin trust/signature model require a separate security design before external adapter installation.
 - Write workflows, build/test execution, package deployment, and autonomous code modification are intentionally outside the first vertical slice.
+
+
+## 24. Initial technology choices for GitHub repository integration — 2026-11-22
+
+This is a constrained first implementation choice, not a claim that any integration code exists.
+
+### 1. GitHub authentication and API
+
+- Target a **GitHub App** rather than a classic OAuth app or broad PAT. Use repository-scoped, minimum read permissions for the first slice; request no write permissions.
+- Because Rod-of-Moses is a native desktop application, use the GitHub App **user authorization/device flow** where appropriate. Never embed an App private key or client secret in the desktop executable or repository. GitHub explicitly warns that a native client cannot protect an App private key; its device-flow guidance identifies desktop applications as a suitable use case.
+- Store user tokens via the Windows Credential Manager / OS credential facility, not project configuration, source files, command-line arguments, or logs. Support expiry, refresh/re-authorize, revocation, and disconnect.
+- Prefer REST for the initial repository/ref/content operations. Isolate HTTP transport and GitHub response DTOs inside the GitHub provider; keep core contracts provider-neutral. Add GraphQL only when a demonstrated query/pagination need justifies it.
+- Public repository inspection should work without authentication where GitHub permits it. Private repository discovery must be gated by explicit user authorization and the app's granted repository access.
+
+### 2. Native Git operations
+
+- Start with the installed **Git CLI** behind \`IGitClient\`; do not add libgit2 as a mandatory dependency in the first slice.
+- Rationale: native Git provides direct compatibility with the user's installed Git configuration, SSH/credential helpers, and Git behavior, while avoiding a new embedded Git implementation and its dependency/licensing/deployment review. The adapter boundary preserves the option to add libgit2 or another implementation later.
+- Invoke Git as a process with a structured executable path and argument list; never compose repository-controlled strings into a shell command. Validate paths and refs, bound output, set timeouts, support cancellation, and capture exit codes/stderr as structured diagnostics.
+- Never put tokens in command arguments, URLs saved to remotes, logs, or crash reports. Prefer OS-backed credential helpers or a dedicated credential callback/askpass channel with protected lifetime and redacted diagnostics.
+- For the first workspace implementation, favor a dedicated per-task clone/workspace pinned to a resolved commit SHA. Do not silently reuse dirty workspaces. Shared object caches/worktrees are optimization candidates only after concurrency, cleanup, and isolation tests.
+
+### 3. Execution and isolation
+
+- The first vertical slice performs repository metadata/ref inspection and project-marker scanning only. It does not execute CMake, MSBuild, Python, shell scripts, workflow files, package managers, or repository binaries.
+- Later process execution must go through \`IExecutionBackend\`, never directly from a project adapter or GUI.
+- On Windows, Job Objects are a useful process-tree lifecycle and resource-accounting primitive (including process termination and selected resource limits), but they are **not by themselves a complete security sandbox**. Evaluate restricted tokens/AppContainer or container/remote execution separately before running untrusted repository code.
+- Every future execution plan needs explicit user/policy approval, workspace boundary, executable allow/deny policy, environment allowlist, network policy, CPU/memory/time/output limits, cancellation, and audit record.
+
+### 4. First implementation boundary
+
+Implement only:
+1. Provider-neutral repository/ref value types and error/result model.
+2. GitHub read-only provider, initially public repository lookup/listing and authorized private repository listing.
+3. Git CLI adapter for clone/fetch/ref resolution/status, with no commit/push in the first slice.
+4. Dedicated workspace creation pinned to commit SHA and safe cleanup.
+5. Static project detection for CMake/C++, Visual Studio/MSBuild, and Python; support multiple project roots and Unknown/Generic.
+6. Unit/contract tests with fake provider/Git process boundary, plus safe read-only integration tests against diverse repositories.
+
+Do not implement build/test/run, arbitrary script execution, plugin loading, remote writes, automatic PRs, or autonomous code changes in this slice.
+
+### Decision status
+
+The GitHub App + device flow, Git CLI-first, and no-repository-code-execution-first-slice choices are the recommended baseline for this native desktop product. Exact permission list, token lifecycle details, Git credential handoff, workspace cleanup/recovery, and process sandbox remain design/test items before implementation. No source code, dependency, CMake, credential, GitHub App registration, or repository setting has been changed.
