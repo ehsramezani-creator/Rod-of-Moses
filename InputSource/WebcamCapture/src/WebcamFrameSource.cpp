@@ -24,6 +24,7 @@ bool WebcamFrameSource::open()
 
 bool WebcamFrameSource::read(RawFrame& frame)
 {
+    frame.mediaTimestamp.reset();
     cv::Mat capturedImage;
 
     if (!capture_.read(capturedImage) || capturedImage.empty())
