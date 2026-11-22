@@ -104,7 +104,17 @@ int main()
         int exitCode = EXIT_SUCCESS;
         {
             framecore::DirectFrameSource source(window);
-            if (!source.open())
+            framecore::RawFrame unavailableFrame;
+            unavailableFrame.mediaTimestamp = framecore::MediaTimestamp{
+                std::chrono::milliseconds(500),
+                framecore::MediaTimestampClockDomain::MediaTimeline};
+            if (source.read(unavailableFrame) || unavailableFrame.mediaTimestamp.has_value())
+            {
+                std::cerr << "FAILED: unavailable Direct source retained stale media timestamp metadata.\n";
+                exitCode = EXIT_FAILURE;
+            }
+
+            if (exitCode == EXIT_SUCCESS && !source.open())
             {
                 std::cerr << "FAILED: DirectFrameSource could not open the test window.\n";
                 exitCode = EXIT_FAILURE;
