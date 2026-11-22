@@ -93,6 +93,9 @@ framecore::SourceDescriptor RecordedFrameSource::descriptor() const
     result.sourceKind = framecore::SourceKind::RecordedFile;
     result.connectionKind = framecore::ConnectionKind::File;
     result.backendId = "OpenCV.VideoCapture";
+    const double nominalFps = fps();
+    result.nominalFps = std::isfinite(nominalFps) && nominalFps > 0.0
+        ? nominalFps : 0.0;
     result.available = capture_.isOpened();
     result.identityStable = false;
     return result;
