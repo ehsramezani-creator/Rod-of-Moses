@@ -676,3 +676,13 @@ As long as testing or running the application on the user's computer is not requ
 - `develop/temp.txt`, `master`, and `hardstone` remain unchanged; no merge/promotion authorized.
 
 - Follow-up commit `a04208d` adds a production post-decode half-open range-end guard based on the reported decoded-frame media position, while retaining the pre-read guard. This addresses the backend-position lag exposed by the range diagnostic. Validate the focused Debug test before broader suites.
+
+
+## R-24 — Windows focused Debug validation checkpoint — 2026-11-22
+
+- User fast-forwarded the clean local feature branch to HEAD `85c81b0`; `git diff --check cfe017f..HEAD` passed.
+- Full Debug build succeeded, including `InputSourceApp` and standalone Debug deployment.
+- `RecordedFrameSourceUnitTests` passed **1/1** (1.95 s). This validates the expanded MSMF-compatible range fixture and the post-decode exclusive range-end guard at this revision.
+- Working tree is clean and the local branch tracks `origin/feature/remediation-hardstone-2026-11`.
+- **Still pending:** run the focused R-24 set (`FrameCore`, `RecordedFrameSource`, `FrameNormalizer`, `AdaptorProcessor`) and full Debug CTest; then build Release and run focused plus full Release CTest. Do not mark R-24 complete until both full configurations pass.
+- `develop/temp.txt`, `master`, and `hardstone` remain unchanged. No merge or promotion authorized.
