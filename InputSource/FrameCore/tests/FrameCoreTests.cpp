@@ -56,6 +56,9 @@ void testBgrFramePreservesNativeSize()
 
 void testMissingMediaTimestampRemainsUnavailable()
 {
+    MediaTimestamp unknownTimestamp;
+    CHECK(!unknownTimestamp.isValid());
+
     FrameManager manager;
     RawFrame input;
     input.image = cv::Mat(8, 8, CV_8UC3, cv::Scalar(0, 0, 0));
