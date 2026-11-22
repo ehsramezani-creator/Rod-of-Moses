@@ -577,3 +577,16 @@ As long as testing or running the application on the user's computer is not requ
 - No code, CMake, test, queue policy, or resource ceiling changed. No benchmark has yet been run. No budget tuning or merge/promotion authorized.
 - Before choosing the representative operating point, obtain the expected normal and maximum resolution/FPS, simultaneous algorithm-worker count, and whether freshest-frame latency or frame completeness has priority.
 - `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
+
+
+## GitHub-connected project architecture decision — 2026-11-22
+
+- Re-read \`master/roles/README.txt\` and selected role definitions: Technical Lead, Software Architect, Business/System Analyst, Product Owner, Senior Software Engineer, Software Security Engineer, QA Engineer, Technical Writer, and Technical Project Manager. Supporting C++/Qt, Systems Performance, and AI Agent roles were reviewed where relevant.
+- Re-read \`feature/remediation-hardstone-2026-11/doc/temp.txt\`, \`develop/temp.txt\`, \`doc/architecture.txt\`, and \`doc/decisions.txt\`. \`develop/temp.txt\` is independent and remains unchanged.
+- Product objective clarified: connect to different GitHub-hosted projects without assuming one language, framework, repository layout, build/test system, or runtime.
+- Adopted design direction in \`doc/decisions.txt\` section 22: provider-neutral source-control contract (GitHub first), separate Git client/workspace lifecycle, evidence-based multi-project detection, versioned project adapters, replaceable execution backends, and explicit capability/security boundaries.
+- GitHub authentication recommendation: GitHub App with minimum fine-grained permissions, selected repository access, short-lived tokens, and required webhooks only; begin read-only. Native Git transport remains behind a separate Git client contract.
+- This separates three concerns that must not be conflated: hosting provider (GitHub), project ecosystem (CMake/C++, MSBuild, Python, etc.), and execution environment (local isolated/container/remote).
+- No application source, CMake, tests, credentials, GitHub settings, or upstream project repositories were changed. No arbitrary repository code is authorized to execute. No remote writes, PR creation, merge, or promotion.
+- Next design task: specify the provider-neutral domain model and contracts, then the GitHub read-only discovery flow and repository workspace lifecycle. Validate against diverse repositories before implementation.
+- \`master\`, \`hardstone\`, and \`develop/temp.txt\` remain unchanged; all work is documentation-only on \`feature/remediation-hardstone-2026-11\`.
