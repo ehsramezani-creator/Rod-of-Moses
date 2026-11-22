@@ -645,7 +645,7 @@ As long as testing or running the application on the user's computer is not requ
 - Direct/Webcam explicitly clear optional media timestamp metadata on every read (including failed reads), preventing stale Recorded timestamps from leaking through a reused RawFrame.
 - Propagated media time through `StandardFrame`, `FrameManager`, `NormalizedFrame`, and the existing `AlgorithmInput.frame` path. Copy operations preserve it. Monotonic capture/normalization/delivery times and TemporalController pacing are unchanged.
 - Seek/replay can move media time backward while monotonic arrival time continues forward. Recorded range remains half-open; failed reads clear stale media timestamp state.
-- Regression coverage added for FrameCore propagation and missing metadata, Recorded progression/seek/replay/range/EOF, normalization/copy, and algorithm-facing propagation.
+- Regression coverage added for FrameCore propagation, absent/unknown metadata, Recorded progression/seek/replay/range/EOF, normalization/copy, algorithm-facing propagation, and stale timestamp clearing on failed Direct/Webcam reads.
 - Implementation commits: `c8730ce`, `498f583`, `4dc02d8`, `d90d34a`, `0628013`, `7f6b135`, `45126aa`, `4d76bb3`, `625b016`, `fda7c62`, `75f259e`, `539e2fe`, `63e1df0`, `dd07f0b`, `2c5c65c`, `99910b9`, `75b0ec9`, `2a116db`, `b6fc4a4`, `6109d34`, `aefae1d`.
 - **Windows validation pending:** Debug and Release build, focused FrameCore/RecordedFrameSource/FrameNormalizer/AdaptorProcessor tests, then full CTest in both configurations. R-24 remains OPEN until those checks pass.
 - No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge/promotion authorized.
