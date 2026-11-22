@@ -774,3 +774,14 @@ R-24 and R-26 are not open tasks. R-21 is not blocked on cache metrics validatio
 - R-23 remains OPEN until Windows validation and any feasible device/driver-level failure evidence are reviewed. R-25/R-29/R-30 remain open for the additional DirectCapture acceptance matrix described in the current remaining-work list.
 
 Feature branch HEAD after these commits: `2a453a371ed2ba623d26bd7bf5c9c34dbd3fff13`. `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
+
+
+## R-23 Windows validation — first post-seam result — 2026-11-22
+
+- User-reported Debug and Release builds succeeded after the injectable Map/Unmap seam was added.
+- Focused DirectCapture tests passed 2/2 in Debug and 2/2 in Release.
+- Full Debug CTest passed 29/29.
+- Full Release CTest passed 28/29. The sole failure was `DirectCaptureWindowsIntegrationTests` (8.30 s): `capture did not deliver a frame with changed dimensions after resize`.
+- Static review: `DirectFrameSource::read()` detects a changed `capturedFrame.ContentSize()`, closes that frame, recreates the frame pool at the new size, resets staging resources, and waits for a subsequent frame. The integration test waits up to 8 seconds for a frame whose dimensions differ from the initial frame.
+- No root cause is established. Keep the resize assertion unchanged. Repeat the exact Release integration test in isolation (five runs) and retain each result; if it passes, run the full Release suite once more. If it fails, add narrowly scoped diagnostics for initial size, observed ContentSize, frame-pool dimensions, and recreation attempts before changing production behavior.
+- R-23 remains OPEN pending a clean post-seam Debug/Release full-suite result and review of real device/driver failure-injection feasibility. No promotion/merge; `master` and `hardstone` unchanged.
