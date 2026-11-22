@@ -70,7 +70,7 @@ void testExplicitProfileDimensionsOverrideSourceDimensions()
     expect(result.isCompatible(), "explicit target dimensions are used instead of source dimensions");
 }
 
-void testPreservedAndExplicitFps()
+void testRequestedCapCannotExceedSourceCapability()
 {
     adaptor::AlgorithmInputSpec spec;
     expect(spec.setMinimumFps(25.0), "minimum FPS configured");
@@ -78,15 +78,17 @@ void testPreservedAndExplicitFps()
     auto source = makeSource();
     source.fps = 20.0;
 
-    const auto preservedResult = adaptor::ProfileValidator::validate(
-        adaptor::ProcessingProfile{}, spec, source);
-    expect(!preservedResult.isCompatible(), "preserved source FPS below minimum is rejected");
-
     adaptor::ProcessingProfile profile;
-    expect(profile.setTargetFps(30.0), "target FPS configured");
+    expect(profile.setTargetFps(30.0), "requested delivery cap configured");
 
-    const auto explicitResult = adaptor::ProfileValidator::validate(profile, spec, source);
-    expect(explicitResult.isCompatible(), "explicit target FPS is checked against algorithm limits");
+    const auto insufficientSource = adaptor::ProfileValidator::validate(profile, spec, source);
+    expect(!insufficientSource.isCompatible(),
+           "a 30 FPS request cannot make a 20 FPS source satisfy a 25 FPS minimum");
+
+    source.fps = 60.0;
+    const auto capableSource = adaptor::ProfileValidator::validate(profile, spec, source);
+    expect(capableSource.isCompatible(),
+           "a 60 FPS source capped at 30 FPS satisfies a 25 FPS minimum");
 }
 
 void testUnknownSourceFpsCannotSatisfyMinimum()
@@ -198,7 +200,7 @@ int main()
     testDefaultProfileUsesSourceDimensionsAndFps();
     testPreservedSourceDimensionsAreChecked();
     testExplicitProfileDimensionsOverrideSourceDimensions();
-    testPreservedAndExplicitFps();
+    testRequestedCapCannotExceedSourceCapability();
     testUnknownSourceFpsCannotSatisfyMinimum();
     testUnknownSourceFpsCannotSatisfyMaximumConstraint();
     testPixelFormatAndColorSpaceConstraints();
