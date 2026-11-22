@@ -35,6 +35,7 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     backendValueLabel_ = new QLabel(inputGroup);
     identityValueLabel_ = new QLabel(inputGroup);
     resolutionValueLabel_ = new QLabel(inputGroup);
+    nominalFpsValueLabel_ = new QLabel(inputGroup);
     fpsValueLabel_ = new QLabel(inputGroup);
     pixelFormatValueLabel_ = new QLabel(inputGroup);
     colorSpaceValueLabel_ = new QLabel(inputGroup);
@@ -51,7 +52,8 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     formLayout->addRow("Capture Backend:", backendValueLabel_);
     formLayout->addRow("Stable Identity:", identityValueLabel_);
     formLayout->addRow("Resolution:", resolutionValueLabel_);
-    formLayout->addRow("Measured Frame Rate:", fpsValueLabel_);
+    formLayout->addRow("Nominal Source FPS:", nominalFpsValueLabel_);
+    formLayout->addRow("Measured Input FPS:", fpsValueLabel_);
     formLayout->addRow("Pixel Format:", pixelFormatValueLabel_);
     formLayout->addRow("Color Space:", colorSpaceValueLabel_);
     formLayout->addRow("Frame Number:", frameNumberValueLabel_);
@@ -124,6 +126,16 @@ void AdaptorWindow::updateInputInformationLabels()
     else
     {
         resolutionValueLabel_->setText(QStringLiteral("Not available"));
+    }
+
+    if (inputFrameInfo_.nominalFps > 0.0)
+    {
+        nominalFpsValueLabel_->setText(
+            QStringLiteral("%1 FPS").arg(inputFrameInfo_.nominalFps, 0, 'f', 2));
+    }
+    else
+    {
+        nominalFpsValueLabel_->setText(QStringLiteral("Unknown"));
     }
 
     if (inputFrameInfo_.frameAvailable && inputFrameInfo_.fps > 0.0)
