@@ -25,6 +25,7 @@ struct StandardFrame
 {
     cv::Mat image;
     std::optional<MediaTimestamp> mediaTimestamp;
+    // Both timestamps below remain in the monotonic steady_clock domain.
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point standardizedAt{};
     std::string sourceName;
