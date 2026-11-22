@@ -50,9 +50,11 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
         return false;
 
     // Only emit frames inside the configured half-open range [start, end).
-    const double currentPosition = positionMilliseconds();
+    // This pre-read position is the next decode position and remains the
+    // boundary check for the half-open range.
+    const double positionBeforeRead = positionMilliseconds();
     if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
-        currentPosition >= rangeEndMilliseconds_)
+        positionBeforeRead >= rangeEndMilliseconds_)
     {
         return false;
     }
@@ -65,16 +67,18 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
     if (frame.image.empty())
         return false;
 
-    // OpenCV reports the current/next decode position in milliseconds. Capture
-    // the pre-read position so it describes this decoded frame, not the next one.
-    // This is a backend-reported media timeline position, not guaranteed container PTS.
-    if (std::isfinite(currentPosition) && currentPosition >= 0.0 &&
-        currentPosition <= static_cast<double>(
+    // Query after a successful decode: several OpenCV backends expose the
+    // decoded frame's media position only after read(). The pre-read position
+    // can remain stale across consecutive frames. This remains backend-reported
+    // media time, not a guarantee of exact container PTS.
+    const double decodedFramePosition = positionMilliseconds();
+    if (std::isfinite(decodedFramePosition) && decodedFramePosition >= 0.0 &&
+        decodedFramePosition <= static_cast<double>(
             std::numeric_limits<std::int64_t>::max()) / 1'000'000.0)
     {
         frame.mediaTimestamp = framecore::MediaTimestamp{
             std::chrono::duration_cast<std::chrono::nanoseconds>(
-                std::chrono::duration<double, std::milli>(currentPosition)),
+                std::chrono::duration<double, std::milli>(decodedFramePosition)),
             framecore::MediaTimestampClockDomain::MediaTimeline
         };
     }
