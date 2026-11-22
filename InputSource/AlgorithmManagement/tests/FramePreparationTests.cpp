@@ -141,6 +141,11 @@ void testBatchCacheAndFailureIsolation()
     auto second = batch->prepare(request);
     check(first.isSuccess() && second.isSuccess());
     check(first.frame == second.frame);
+    const auto cacheMetrics = batch->metrics();
+    check(cacheMetrics.cachedEntries == 1);
+    check(cacheMetrics.reservedOutputBytes == 24);
+    check(cacheMetrics.cacheHits == 1 && cacheMetrics.cacheMisses == 1);
+    check(cacheMetrics.uncachedRequests == 0);
 
     FramePreparationRequest invalid;
     invalid.roi = RectI{-1, 0, 2, 2};
@@ -181,6 +186,11 @@ void testConfiguredResourceAndCacheLimits()
     const auto third = boundedBatch->prepare(uncachedRequest);
     check(second.isSuccess() && third.isSuccess());
     check(second.frame != third.frame);
+    const auto metrics = boundedBatch->metrics();
+    check(metrics.cachedEntries == 1);
+    check(metrics.reservedOutputBytes == 24);
+    check(metrics.cacheHits == 0 && metrics.cacheMisses == 3);
+    check(metrics.uncachedRequests == 2);
 }
 
 void testCacheByteBudgetDisablesRetention()
@@ -195,6 +205,11 @@ void testCacheByteBudgetDisablesRetention()
     const auto second = batch->prepare(request);
     check(first.isSuccess() && second.isSuccess());
     check(first.frame != second.frame);
+    const auto metrics = batch->metrics();
+    check(metrics.cachedEntries == 0);
+    check(metrics.reservedOutputBytes == 0);
+    check(metrics.cacheHits == 0 && metrics.cacheMisses == 2);
+    check(metrics.uncachedRequests == 2);
 }
 
 void testConcurrentEquivalentRequestsShareResult()
@@ -208,6 +223,9 @@ void testConcurrentEquivalentRequestsShareResult()
     const auto second = b.get();
     check(first.isSuccess() && second.isSuccess());
     check(first.frame == second.frame);
+    const auto metrics = batch->metrics();
+    check(metrics.cachedEntries == 1);
+    check(metrics.cacheHits == 1 && metrics.cacheMisses == 1);
 }
 
 template <typename Test>
