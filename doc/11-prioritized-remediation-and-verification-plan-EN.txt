@@ -1077,3 +1077,27 @@ R-18 and R-20 remain OPEN until this validation is reported. All changes remain 
 - Keep R-21 workload benchmarks/memory observation, R-27 source-rate/UI acceptance, R-28 coordinate provenance, R-19 runtime-boundary decision, and R-22 bounded off-GUI scheduling in their existing dependency order.
 
 Feature branch only. No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge or promotion is authorized.
+
+
+## 41. R-23 post-seam Windows validation — intermittent Release resize failure — 2026-11-22
+
+### User-reported Windows evidence
+- Debug and Release builds succeeded.
+- Focused DirectCapture tests passed **2/2 in Debug** and **2/2 in Release**.
+- Full Debug CTest passed **29/29**.
+- Full Release CTest passed **28/29**. The sole failure was test 9, `DirectCaptureWindowsIntegrationTests` (8.30 s): `capture did not deliver a frame with changed dimensions after resize`.
+
+### Static review
+- `DirectFrameSource::read()` compares each acquired frame's `ContentSize()` with the current frame-pool dimensions.
+- On mismatch, it closes the acquired frame, calls `framePool_.Recreate(..., contentSize)`, updates the cached pool dimensions, clears the staging texture/dimensions, and intentionally discards the resize-triggering frame. A subsequent frame should be read from the recreated pool.
+- The integration test resizes its visible controlled Win32 window using `SetWindowPos(760, 520)`, then waits up to 8 seconds for a frame whose dimensions differ from the first frame.
+- The current failure message does not expose the initial frame size, observed ContentSize, cached pool dimensions, or whether recreation was attempted. The source also converts all exceptions to `false`, so the existing test output cannot identify the failure stage.
+- Static inspection alone does not establish whether the intermittent failure is caused by the capture API, frame-pool recreation, or test timing.
+
+### Required follow-up
+1. Run the exact Release `DirectCaptureWindowsIntegrationTests` CTest target in isolation five times; preserve pass/fail count and per-run failure output.
+2. If all five pass, rerun the complete Release CTest suite once. This would establish non-reproduction, not a root cause.
+3. If any isolated run fails, add bounded diagnostic output for initial frame dimensions, each observed `ContentSize`, current frame-pool dimensions, recreation attempts/results, and exception stage. Do not weaken the resize assertion or silently treat a supported-but-failing host as skipped.
+4. Keep R-23 OPEN until the post-seam Debug/Release validation is clean and real D3D device/driver failure-injection feasibility is reviewed.
+
+This is a new post-seam failure record and does not erase the earlier intermittent resize failure and later successful reruns recorded in section 19. Feature branch only; `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
