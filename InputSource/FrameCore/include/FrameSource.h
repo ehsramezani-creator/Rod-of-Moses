@@ -3,6 +3,8 @@
 #include <opencv2/core/mat.hpp>
 
 #include <chrono>
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace framecore
@@ -46,11 +48,38 @@ struct SourceDescriptor
     bool identityStable = false;
 };
 
+// Clock domain for an optional source/media timestamp. Presence is the validity
+// signal; Unknown must never be treated as a usable timestamp.
+enum class MediaTimestampClockDomain : std::uint8_t
+{
+    Unknown,
+    MediaTimeline
+};
+
+struct MediaTimestamp
+{
+    std::chrono::nanoseconds value{};
+    MediaTimestampClockDomain clockDomain = MediaTimestampClockDomain::Unknown;
+
+    bool isValid() const noexcept
+    {
+        return clockDomain != MediaTimestampClockDomain::Unknown;
+    }
+
+    bool operator==(const MediaTimestamp& other) const noexcept
+    {
+        return value == other.value && clockDomain == other.clockDomain;
+    }
+};
+
 // Image returned by a source before standardization.
 // The source must provide an owned or otherwise valid cv::Mat until read() returns.
 struct RawFrame
 {
     cv::Mat image;
+    // Source/media timeline time, independent of monotonic decode-arrival time.
+    // Empty for live sources or when the provider cannot report a valid value.
+    std::optional<MediaTimestamp> mediaTimestamp;
     std::chrono::steady_clock::time_point capturedAt{
         std::chrono::steady_clock::now()
     };
