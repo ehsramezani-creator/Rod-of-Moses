@@ -33,6 +33,8 @@ void testBgrFramePreservesNativeSize()
 
     RawFrame input;
     input.image = cv::Mat(100, 200, CV_8UC3, cv::Scalar(10, 20, 30));
+    input.mediaTimestamp = MediaTimestamp{std::chrono::milliseconds(125),
+        MediaTimestampClockDomain::MediaTimeline};
 
     const auto output = manager.process(input, "test", 7);
 
@@ -43,9 +45,23 @@ void testBgrFramePreservesNativeSize()
     CHECK(output.sequence == 7);
     CHECK(output.displayFrameNumber == 7);
     CHECK(output.sourceName == "test");
+    CHECK(output.mediaTimestamp.has_value());
+    CHECK(output.mediaTimestamp->isValid());
+    CHECK(output.mediaTimestamp->value == std::chrono::milliseconds(125));
 
     StandardFrame copied = output;
     CHECK(copied.displayFrameNumber == 7);
+    CHECK(copied.mediaTimestamp == output.mediaTimestamp);
+}
+
+void testMissingMediaTimestampRemainsUnavailable()
+{
+    FrameManager manager;
+    RawFrame input;
+    input.image = cv::Mat(8, 8, CV_8UC3, cv::Scalar(0, 0, 0));
+
+    const auto output = manager.process(input, "live-source", 1);
+    CHECK(!output.mediaTimestamp.has_value());
 }
 
 void testFrameManagerOwnsIndependentImageData()
@@ -165,6 +181,7 @@ int main(int argc, char* argv[])
     }
 
     testBgrFramePreservesNativeSize();
+    testMissingMediaTimestampRemainsUnavailable();
     testFrameManagerOwnsIndependentImageData();
     testGrayFrameConvertsToBgr();
     testPipelineDropsOldestFrameWhenFull();
