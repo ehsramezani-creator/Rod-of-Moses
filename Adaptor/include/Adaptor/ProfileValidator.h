@@ -10,12 +10,12 @@ namespace adaptor
 {
 
 // Typed description of the actual source frame used when resolving profile
-// values that preserve source dimensions or source FPS.
+// values that preserve source dimensions or source FPS capability.
 struct SourceFrameInfo final
 {
     int width = 0;
     int height = 0;
-    double fps = 0.0;
+    double nominalFps = 0.0;
     PixelFormat pixelFormat = PixelFormat::BGR8;
     ColorSpace colorSpace = ColorSpace::BGR;
     bool contiguousMemory = false;
