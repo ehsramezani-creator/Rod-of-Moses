@@ -536,8 +536,21 @@ public:
 
     ~MainWindow() override
     {
-        // closeEvent defers destruction until the dispatcher shutdown task has
-        // completed. Do not join algorithm workers from the GUI destructor.
+        // Normal closeEvent shutdown is asynchronous and reaches this
+        // destructor only after its GUI-thread completion. If the application
+        // event loop exits through another route, however, that completion
+        // may never run. Quiesce the lifecycle task first, then synchronously
+        // stop the dispatcher before releasing GUI-affine capture sources.
+        if (frameTimer_)
+            frameTimer_->stop();
+
+        lifecycleTaskRunner_.waitForFinished();
+        sourceSessionActive_ = false;
+        if (algorithmDispatcher_)
+            algorithmDispatcher_->stop();
+
+        // Keep destruction passive: these helpers must not start another
+        // asynchronous session-end task while MainWindow is being destroyed.
         stopCamera();
         stopDirect();
         stopRecorded();
