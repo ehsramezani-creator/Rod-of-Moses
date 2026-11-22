@@ -720,3 +720,24 @@ As long as testing or running the application on the user's computer is not requ
 - **R-24 timestamp metadata pipeline and its Windows automated validation are PASS** for the tested feature source checkpoint. Debug and Release full suites both pass. Preserve the earlier intermittent Release resize failure in the record; do not weaken its assertion or claim its root cause is known.
 - Scope boundary: this validates media timestamp acquisition/propagation, Recorded seek/range behavior represented by the tests, and live-source timestamp clearing. It does not by itself establish that every future temporal algorithm has selected and implemented a media-time versus processing-time policy; that remains an algorithm-level contract to apply when such algorithms require temporal semantics.
 - No merge or promotion is authorized. `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
+
+
+## Current remaining engineering work — reconciled after R-24 — 2026-11-22
+
+This is the current compact status; detailed requirements and historical checkpoints remain in `doc/11-prioritized-remediation-and-verification-plan-EN.txt`.
+
+**Validated:** R-24 media timestamps (focused 5/5 Debug + 5/5 Release; full CTest 29/29 in both); R-26 lifecycle implementation/review (full 29/29 both configurations and reported GUI Close/Stop probes); R-21 cache observability (focused 1/1 and full 29/29 both configurations); R-27 core FPS contract/runtime metadata build and full-test checkpoint (29/29 both configurations).
+
+**Remaining, in dependency order:**
+1. **R-18:** complete delayed stale in-flight result and repeated source-session transition matrix.
+2. **R-20:** finish audit for Release-disabled assertions across the wider test tree; FrameCore failure probe already passes.
+3. **R-23/R-25/R-29/R-30:** extend DirectCapture acceptance for D3D failure injection, minimize/restore, rapid resize, and distinct/same-title window switching. Existing resource tests and Windows resize/reopen integration remain validated.
+4. **R-21:** collect representative dispatcher/FramePreparation benchmarks and long-session Windows process-memory observations; obtain workload targets before tuning provisional limits.
+5. **R-27:** finish the below/equal/above source-rate and Drop/Latest/FixedInterval acceptance matrix; visually verify the four Adaptor FPS labels.
+6. **R-28:** implement versioned coordinate-transform provenance and round-trip/error-boundary tests.
+7. **R-19:** decide and execute (or explicitly defer) AlgorithmManagement runtime integration, preserving one dispatch path.
+8. **R-22:** implement bounded capture/normalization scheduling off the GUI thread after ownership and lifecycle contracts are stable.
+
+R-24 and R-26 are not open tasks. R-21 is not blocked on cache metrics validation; it is open for benchmarks and budget review. R-27's core implementation/build/test checkpoint is validated; its remaining item is the explicit policy/UI acceptance matrix.
+
+`develop/temp.txt` is a separate documentation-reorganization checklist and remains read-only. No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge or promotion is authorized.
