@@ -1126,5 +1126,5 @@ This is a new post-seam failure record and does not erase the earlier intermitte
 - The descriptor's `identityStable=false` remains explicit: per-open session IDs distinguish capture sessions, not stable physical windows. Same-title tests must not be interpreted as stable OS-window identity.
 - **Validation pending:** Debug and Release builds, focused `DirectCaptureWindowsIntegrationTests`, then full CTest suites in both configurations. Record skipped tests separately; do not count a skipped Windows integration test as a pass. No assertion weakening or skip-policy change is authorized.
 - This expands automated window-lifecycle coverage but does not cover real D3D device/driver Map failure injection, exact intermediate geometry delivery, or the full GUI source-switch matrix. Keep the relevant R-23/R-25/R-29/R-30 work open until evidence is reviewed.
-- Source commit: `1293308`. Feature branch only; no changes to `master`, `hardstone`, or `develop/temp.txt`; no merge/promotion authorized.
+- Source commit: `08f9c3d` (follow-up assertion also verifies that same-title and distinct-title HWND sessions differ from both earlier sessions). Feature branch only; no changes to `master`, `hardstone`, or `develop/temp.txt`; no merge/promotion authorized.
 
