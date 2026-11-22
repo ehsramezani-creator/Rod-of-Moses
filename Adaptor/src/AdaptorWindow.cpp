@@ -37,6 +37,8 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     resolutionValueLabel_ = new QLabel(inputGroup);
     nominalFpsValueLabel_ = new QLabel(inputGroup);
     fpsValueLabel_ = new QLabel(inputGroup);
+    targetFpsValueLabel_ = new QLabel(inputGroup);
+    actualOutputFpsValueLabel_ = new QLabel(inputGroup);
     pixelFormatValueLabel_ = new QLabel(inputGroup);
     colorSpaceValueLabel_ = new QLabel(inputGroup);
     frameNumberValueLabel_ = new QLabel(inputGroup);
@@ -54,6 +56,8 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     formLayout->addRow("Resolution:", resolutionValueLabel_);
     formLayout->addRow("Nominal Source FPS:", nominalFpsValueLabel_);
     formLayout->addRow("Measured Input FPS:", fpsValueLabel_);
+    formLayout->addRow("Requested Delivery Cap:", targetFpsValueLabel_);
+    formLayout->addRow("Actual Delivered FPS:", actualOutputFpsValueLabel_);
     formLayout->addRow("Pixel Format:", pixelFormatValueLabel_);
     formLayout->addRow("Color Space:", colorSpaceValueLabel_);
     formLayout->addRow("Frame Number:", frameNumberValueLabel_);
@@ -78,6 +82,16 @@ void AdaptorWindow::setInputFrameInfo(const InputFrameInfo& info)
 {
     inputFrameInfo_ = info;
     updateInputInformationLabels();
+}
+
+void AdaptorWindow::setTemporalStats(const TemporalController::Stats& stats)
+{
+    targetFpsValueLabel_->setText(stats.targetFps > 0.0
+        ? QStringLiteral("%1 FPS").arg(stats.targetFps, 0, 'f', 2)
+        : QStringLiteral("No cap"));
+    actualOutputFpsValueLabel_->setText(stats.delivered > 1 && stats.actualOutputFps > 0.0
+        ? QStringLiteral("%1 FPS").arg(stats.actualOutputFps, 0, 'f', 2)
+        : QStringLiteral("Measuring"));
 }
 
 void AdaptorWindow::clearInputFrameInfo()
