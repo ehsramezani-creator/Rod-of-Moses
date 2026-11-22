@@ -38,7 +38,7 @@ SourceFrameInfo AdaptorProcessor::makeSourceInfo(const InputFrameInfo& info)
     SourceFrameInfo source;
     source.width = info.width;
     source.height = info.height;
-    source.fps = info.fps;
+    source.nominalFps = info.nominalFps;
     source.pixelFormat = PixelFormat::BGR8;
     source.colorSpace = ColorSpace::BGR;
 
