@@ -70,6 +70,13 @@ void testSourceDescriptorPassesThroughProcessor()
     descriptor.available = true;
     descriptor.identityStable = false;
 
+    adaptor::ProcessingProfile fpsProfile;
+    expect(fpsProfile.setTargetFps(30.0), "delivery cap configured");
+    adaptor::AlgorithmInputSpec fpsSpec;
+    expect(fpsSpec.setMinimumFps(25.0), "minimum source capability configured");
+    expect(processor.configure(fpsProfile, fpsSpec).succeeded(),
+           "60 FPS nominal source satisfies a 25 FPS capability requirement under a 30 FPS cap");
+
     const auto result = processor.submitFrame(
         makeFrame(5, start), descriptor, QStringLiteral("Recorded"));
     expect(result.succeeded(), "frame with source descriptor passes the processor");
