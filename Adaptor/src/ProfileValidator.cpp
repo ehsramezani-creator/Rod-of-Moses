@@ -64,7 +64,7 @@ ProfileValidationResult ProfileValidator::validate(
     if (sourceInfo.width <= 0 || sourceInfo.height <= 0)
         result.errors.emplace_back("Source frame dimensions must be positive.");
 
-    if (!std::isfinite(sourceInfo.nominalFps) || sourceInfo.fps < 0.0)
+    if (!std::isfinite(sourceInfo.nominalFps) || sourceInfo.nominalFps < 0.0)
         result.errors.emplace_back("Nominal source FPS capability must be finite and non-negative.");
 
     if (!isSupported(sourceInfo.pixelFormat))
@@ -84,11 +84,11 @@ ProfileValidationResult ProfileValidator::validate(
     // A requested delivery cap can reduce the source rate, but it cannot
     // increase source capability or prove that missing frames will exist.
     const double requestedDeliveryCap = profile.targetFps();
-    const bool sourceFpsKnown = sourceInfo.fps > 0.0;
+    const bool sourceFpsKnown = sourceInfo.nominalFps > 0.0;
     const double effectiveDeliveryFps = sourceFpsKnown
         ? (requestedDeliveryCap > 0.0
-            ? std::min(sourceInfo.fps, requestedDeliveryCap)
-            : sourceInfo.fps)
+            ? std::min(sourceInfo.nominalFps, requestedDeliveryCap)
+            : sourceInfo.nominalFps)
         : requestedDeliveryCap;
 
     if (algorithmSpec.minimumWidth() > 0 &&
