@@ -810,3 +810,31 @@ Feature branch HEAD after these commits: `2a453a371ed2ba623d26bd7bf5c9c34dbd3fff
 - No production capture code, public contract, or CMake target was changed. This is integration coverage for observable window lifecycle behavior; it does not prove stable physical-window identity, exact intermediate resize delivery, or real D3D Map/device failure injection.
 - **Windows validation pending:** build Debug and Release; run the focused `DirectCaptureWindowsIntegrationTests` target and the full CTest suite in both configurations. Preserve logs and distinguish PASS/FAIL/SKIP. Do not close R-23/R-25/R-29/R-30 based on source edits alone.
 - Current source commit: `08f9c3d` (follow-up assertion also verifies that same-title and distinct-title HWND sessions differ from both earlier sessions). Feature branch only; `master`, `hardstone`, and `develop/temp.txt` unchanged. No merge or promotion authorized.
+
+
+## DirectCapture grouped Windows matrix — Debug/Release validation PASS and D3D injection feasibility review — 2026-11-22
+
+### User-reported validation
+The grouped matrix checkpoint at source commit `08f9c3d` was validated on Windows. All six reported steps passed:
+- Debug build — PASS
+- Debug `DirectCaptureWindowsIntegrationTests` — PASS
+- Debug full CTest — PASS
+- Release build — PASS
+- Release `DirectCaptureWindowsIntegrationTests` — PASS
+- Release full CTest — PASS
+
+The integration target now exercises minimize/restore, rapid sequential resize, same-HWND close/reopen, switching to same-title and distinct-title windows, per-open session-ID distinctions, and HWND destruction/invalidation. The user supplied status output reports PASS for the full suites but did not include exact test totals; do not infer totals from earlier checkpoints.
+
+### Real D3D11 Map failure-injection feasibility
+- Production `DirectFrameSource::read()` calls the real `ID3D11DeviceContext::Map` through the injected `withMappedTexture` Map-operation callback. The resource tests substitute a fake Map operation and verify the wrapper's success/failure/exception ownership behavior.
+- This seam deterministically tests the code's response to a Map failure result, but it does **not** cause the D3D runtime or a real driver to fail Map.
+- Deterministically forcing a valid staging-texture Map call to fail on a real device would generally require device removal/reset or another externally induced GPU/runtime fault. Such tests are hardware/driver/environment dependent and are not a reliable routine CI regression. Implementing a fake `ID3D11DeviceContext` COM object solely to intercept Map would require implementing/wrapping a very large COM interface and would test the wrapper rather than the actual driver.
+- **Decision:** retain the current narrow injected Map-operation seam for deterministic ownership/control-flow coverage. Do not add a broad D3D COM abstraction or a flaky device-removal test solely to manufacture a real driver failure. If a production incident or a controllable device-removal test environment becomes available, add a separately scoped hardware-specific diagnostic test. Keep the distinction explicit: driver-level Map failure has not been reproduced.
+- The existing catch-all in `read()` still returns `false`; this validation does not establish driver failure diagnostics or root cause behavior.
+
+### Status
+- Grouped Windows lifecycle/resize/window-switch integration matrix: **PASS** for Debug and Release.
+- Map/Unmap control-flow ownership tests: existing automated coverage retained.
+- Actual D3D driver/device Map failure injection: **not demonstrated; deterministic routine test not justified by current architecture**.
+- Keep remaining DirectCapture GUI/source-switch and broader edge acceptance work open. No production code changed in this validation step.
+- Feature branch only; no changes to `master`, `hardstone`, or `develop/temp.txt`; no merge/promotion authorized.
