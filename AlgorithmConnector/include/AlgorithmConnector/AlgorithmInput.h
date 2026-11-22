@@ -46,6 +46,9 @@ struct AlgorithmInput final
 {
     std::shared_ptr<const adaptor::NormalizedFrame> frame;
     std::shared_ptr<const FrameMemoryLease> memoryLease;
+    // Media time, when present on frame, is independent of deliveredAt and the
+    // frame's steady_clock capture/processing timestamps. Temporal connectors
+    // must explicitly choose the clock domain appropriate to their algorithm.
     std::chrono::steady_clock::time_point deliveredAt{};
     std::uint64_t generation = 0;
     // Captured at enqueue time; independent from the source-session generation.
