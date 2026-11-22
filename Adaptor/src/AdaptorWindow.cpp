@@ -98,6 +98,7 @@ void AdaptorWindow::clearInputFrameInfo()
 {
     inputFrameInfo_ = InputFrameInfo{};
     updateInputInformationLabels();
+    setTemporalStats(TemporalController::Stats{});
 }
 
 QPushButton* AdaptorWindow::resetButton() const noexcept
