@@ -66,6 +66,7 @@ void testSourceDescriptorPassesThroughProcessor()
     descriptor.sourceKind = framecore::SourceKind::RecordedFile;
     descriptor.connectionKind = framecore::ConnectionKind::File;
     descriptor.backendId = "OpenCV.VideoCapture";
+    descriptor.nominalFps = 60.0;
     descriptor.available = true;
     descriptor.identityStable = false;
 
@@ -82,6 +83,8 @@ void testSourceDescriptorPassesThroughProcessor()
            "connection kind reaches Adaptor input metadata");
     expect(info.backendId == QStringLiteral("OpenCV.VideoCapture"),
            "backend ID reaches Adaptor input metadata");
+    expect(info.nominalFps == 60.0,
+           "nominal source capability reaches Adaptor input metadata separately from measured FPS");
 
     adaptor::NormalizedFrame output;
     expect(processor.tryGetNext(output, start), "descriptor-bearing normalized output is delivered");
