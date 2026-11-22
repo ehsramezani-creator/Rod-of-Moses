@@ -158,6 +158,19 @@ void testOpenReadCloseAndReopenSameFile()
     check(source.currentFrameNumber() == 0,
           "Decoded frame position returns to frame 0 after replay");
 
+    check(source.setRangeMilliseconds(100.0, 300.0),
+          "A half-open media range can be selected");
+    check(source.read(frame) && frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value >= std::chrono::milliseconds(99) &&
+          frame.mediaTimestamp->value <= std::chrono::milliseconds(101),
+          "Selected range starts with its media-time position");
+    check(source.read(frame) && frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value >= std::chrono::milliseconds(199) &&
+          frame.mediaTimestamp->value <= std::chrono::milliseconds(201),
+          "Selected range preserves the next frame's media-time position");
+    check(!source.read(frame) && !frame.mediaTimestamp.has_value(),
+          "Range end is exclusive and failed reads clear stale media timestamps");
+
     source.close();
     check(!source.isOpened(), "Source closes after first playback");
 
