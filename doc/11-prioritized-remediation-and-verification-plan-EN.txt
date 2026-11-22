@@ -1101,3 +1101,19 @@ Feature branch only. No changes to `master`, `hardstone`, or `develop/temp.txt`;
 4. Keep R-23 OPEN until the post-seam Debug/Release validation is clean and real D3D device/driver failure-injection feasibility is reviewed.
 
 This is a new post-seam failure record and does not erase the earlier intermittent resize failure and later successful reruns recorded in section 19. Feature branch only; `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
+
+
+## 42. R-23 post-seam Windows validation — clean subsequent full suites — 2026-11-22
+
+### Additional user-reported evidence
+- After the initial post-seam Full Release result of **28/29** (one DirectCapture resize failure), the exact Release `DirectCaptureWindowsIntegrationTests` target passed **5/5 isolated reruns**.
+- The subsequent complete Release CTest rerun reported **PASS** with `100% tests passed`.
+- The post-seam full Debug suite had already passed **29/29**; the post-seam focused DirectCapture tests passed **2/2** in Debug and Release, and both builds succeeded.
+
+### Status and limits
+- **R-23 Windows automated build/test checkpoint: PASS** for the tested source checkpoint, based on the successful Debug full suite and successful subsequent Release full suite.
+- Preserve the initial Release resize failure (28/29) as historical evidence. The isolated 5/5 passes and later full-suite pass show that the failure did not reproduce; they do not establish its root cause.
+- The resize assertion remains unchanged. No source code was changed as part of this validation/documentation update.
+- This does not close the broader R-23/R-25/R-29/R-30 DirectCapture edge matrix: real D3D device/driver Map/clone failure injection feasibility, minimize/restore, rapid resize, distinct/same-title window switching, and source identity/switch semantics remain to be addressed where applicable.
+- No merge or promotion is authorized; `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
+
