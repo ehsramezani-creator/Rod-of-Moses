@@ -686,3 +686,14 @@ As long as testing or running the application on the user's computer is not requ
 - Working tree is clean and the local branch tracks `origin/feature/remediation-hardstone-2026-11`.
 - **Still pending:** run the focused R-24 set (`FrameCore`, `RecordedFrameSource`, `FrameNormalizer`, `AdaptorProcessor`) and full Debug CTest; then build Release and run focused plus full Release CTest. Do not mark R-24 complete until both full configurations pass.
 - `develop/temp.txt`, `master`, and `hardstone` remain unchanged. No merge or promotion authorized.
+
+
+## R-24 — Windows Debug/Release validation checkpoint — 2026-11-22
+
+- User reports successful Release build, including `InputSourceApp` and standalone Release deployment; local Git working tree is clean on `feature/remediation-hardstone-2026-11`.
+- Focused R-24 CTest set passed **5/5 in Debug** and **5/5 in Release**: FrameCoreUnitTests, FrameCoreCheckFailureExitContract, RecordedFrameSourceUnitTests, FrameNormalizerUnitTests, and AdaptorProcessorUnitTests.
+- Full Debug CTest passed **29/29**, 0 failures (5.45 sec), including DirectCaptureWindowsIntegrationTests.
+- Full Release CTest passed **28/29**. The sole failure was DirectCaptureWindowsIntegrationTests (8.30 sec): `capture did not deliver a frame with changed dimensions after resize.` The other 28 tests passed. This is a Windows Graphics Capture resize integration failure, not a failure in the focused R-24 media-timestamp tests.
+- This validates the R-24 focused test set and full Debug suite, but **does not establish a fully passing Release suite**. R-24 remains OPEN pending isolation/repeat of the Release DirectCapture integration test and a clean full Release CTest rerun.
+- Next: run `ctest --test-dir InputSource/build-r26-validation-baseline -C Release -R "^DirectCaptureWindowsIntegrationTests$" --repeat until-fail:5 --output-on-failure`. If it passes, rerun the full Release suite; retain the failure in the record unless a subsequent full run passes. Do not weaken the resize assertion or infer a root cause without evidence.
+- `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
