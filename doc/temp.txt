@@ -518,3 +518,14 @@ As long as testing or running the application on the user's computer is not requ
 - Validation pending: Windows Debug/Release build, focused LifecycleTaskRunnerUnitTests, and full CTest in both configurations. Expected test inventory remains 29. Do not repeat the already-passing GUI Close/Stop probes unless the new test or review reveals a defect.
 - This is a safe-teardown fallback, not a hard shutdown deadline. If a non-cooperative in-process connector never returns, emergency teardown may wait indefinitely; process isolation is still required for enforceable hard termination.
 - master, hardstone, and develop/temp.txt were not changed. No promotion or merge is authorized.
+
+
+## R-26 updated-source automated validation — user results — 2026-11-22
+
+- Local feature branch was fast-forwarded from `308aa41` to `385a221`, matching `origin/feature/remediation-hardstone-2026-11`; working tree was clean before the update.
+- Validation was then run against commit `385a221` using `InputSource/build-r26-validation-baseline`.
+- Debug: build succeeded; `LifecycleTaskRunnerUnitTests` passed (1/1); full CTest passed (29/29), including `DirectCaptureWindowsIntegrationTests`.
+- Release: build succeeded; `LifecycleTaskRunnerUnitTests` passed (1/1); full CTest passed (29/29), including `DirectCaptureWindowsIntegrationTests`.
+- The earlier Release full-suite failure of `DirectCaptureWindowsIntegrationTests` was not reproduced on the updated source; this is consistent with a transient/flaky failure, but does not by itself establish its root cause.
+- Emergency teardown code and its regression test are now build- and test-validated in both configurations. GUI Close/Stop probes remain previously accepted; do not repeat them without a concrete defect.
+- R-26 remains OPEN pending final lifecycle-path review. Feature branch only; no merge or promotion is authorized.
