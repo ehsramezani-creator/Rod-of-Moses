@@ -795,3 +795,18 @@ Feature branch HEAD after these commits: `2a453a371ed2ba623d26bd7bf5c9c34dbd3fff
 - The initial Release resize failure remains historical evidence; five isolated passes and a successful full-suite rerun establish non-reproduction, not its root cause. No resize assertion was weakened.
 - R-23's Windows automated build/test checkpoint is now **PASS** for the tested configuration and commit. Keep the broader DirectCapture edge matrix and review of real D3D device/driver failure-injection feasibility open; do not claim those scenarios are covered by this rerun.
 - No source code changed. Feature branch only; `master`, `hardstone`, and `develop/temp.txt` unchanged. No merge or promotion authorized.
+
+
+## DirectCapture grouped Windows integration matrix — implementation pending validation — 2026-11-22
+
+- Expanded `InputSource/DirectCapture/tests/DirectCaptureIntegrationTests.cpp` on this feature branch. The existing integration target now groups:
+  - open/read and unavailable-source timestamp reset;
+  - minimize/restore followed by frame delivery;
+  - a rapid sequence of three window resizes followed by changed-dimension frame delivery;
+  - close/reopen of the same HWND with a new per-open capture-session ID;
+  - sequential switching to a second HWND with the same title and a third HWND with a distinct title;
+  - verification that same-title windows share the display label but do not reuse the per-session ID, while the descriptor continues to report `identityStable=false`;
+  - HWND destruction while capture is open, followed by unavailable/read-failure verification and safe close.
+- No production capture code, public contract, or CMake target was changed. This is integration coverage for observable window lifecycle behavior; it does not prove stable physical-window identity, exact intermediate resize delivery, or real D3D Map/device failure injection.
+- **Windows validation pending:** build Debug and Release; run the focused `DirectCaptureWindowsIntegrationTests` target and the full CTest suite in both configurations. Preserve logs and distinguish PASS/FAIL/SKIP. Do not close R-23/R-25/R-29/R-30 based on source edits alone.
+- Current source commit: `1293308`. Feature branch only; `master`, `hardstone`, and `develop/temp.txt` unchanged. No merge or promotion authorized.
