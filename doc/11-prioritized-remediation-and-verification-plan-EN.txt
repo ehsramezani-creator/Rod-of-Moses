@@ -1042,3 +1042,38 @@ Run both configurations after fetching this branch checkpoint:
 4. Preserve all failure output; do not weaken stale-result or resize assertions.
 
 R-18 and R-20 remain OPEN until this validation is reported. All changes remain confined to feature/remediation-hardstone-2026-11; master, hardstone, and develop/temp.txt remain unchanged. No merge or promotion is authorized.
+
+
+## 40. R-18 / R-20 validation and R-23 mapped-texture injection seam — 2026-11-22
+
+### R-18 — automated source-session regression validation
+
+- User-reported Windows Debug and Release builds succeeded.
+- Focused `AlgorithmDispatcherUnitTests` passed in both configurations (included in the 3/3 focused set).
+- Full CTest passed 29/29 in Debug and 29/29 in Release.
+- The deterministic repeated-session regression verifies queued old-generation work and delayed in-flight results do not cross end/begin boundaries, including Reset-style generation progression.
+- **Status:** automated dispatcher regression PASS. The full GUI transition matrix remains OPEN: Direct A→B, stop/restart, pause/resume, Reset, and repeated Adaptor activation/deactivation. CTest does not substitute for those GUI acceptance checks.
+
+### R-20 — Release-active test harness
+
+- The 46 standard assertions in `Adaptor/tests/InputFrameAdapterTests.cpp` now use the always-active `CHECK` helper. The prior static scan covered all 28 C++ test source files and found no other standard `assert(...)` uses.
+- User-reported focused tests passed 3/3 in Debug and Release, including `InputFrameAdapterUnitTests` and `FrameCoreCheckFailureExitContract`.
+- Full CTest passed 29/29 in both configurations.
+- **Status:** PASS for the reviewed C++ test harness scope. This is not a claim about unregistered or non-C++ tests.
+
+### R-23 — injectable Map/Unmap control-flow boundary
+
+- Added `detail::withMappedTexture` in `InputSource/DirectCapture/src/ScopedTextureUnmap.h`. It runs an injected Map operation first, creates `ScopedTextureUnmap` only after Map success, then runs the mapped operation while the resource remains mapped.
+- Refactored `DirectFrameSource::read` to invoke the real D3D11 Map call through this helper and to perform the OpenCV clone inside its guarded callback.
+- Reworked `DirectCaptureResourceTests` to exercise the same helper for: successful Map and exactly-one Unmap; failed Map with no callback and no Unmap; mapped-operation exception with exactly-one Unmap.
+- Feature commits: `46ecdda7ea128753a900cca495d68f450ee40471`, `bbd44944ae5c352eb51f21ce5dd52ff9d08758d8`, `2a453a371ed2ba623d26bd7bf5c9c34dbd3fff13`.
+- Static Git read-back confirms production use and all three regression cases. This is injected control-flow testing, not actual D3D driver/device failure injection.
+- **Validation pending:** Windows Debug/Release build; focused `DirectCaptureResourceUnitTests`; full CTest in Debug and Release. Do not close R-23 until this evidence is supplied and the remaining device/driver injection feasibility is reviewed.
+
+### Next acceptance work
+
+- Continue the grouped DirectCapture matrix (R-23/R-25/R-29/R-30): minimize/restore, rapid resize, distinct and same-title windows, source identity/switch semantics, and D3D failure injection at the real API boundary where feasible.
+- Preserve the earlier transient Debug resize failure as history; the subsequent complete Debug run passed 29/29. Do not weaken the resize assertion or infer a root cause.
+- Keep R-21 workload benchmarks/memory observation, R-27 source-rate/UI acceptance, R-28 coordinate provenance, R-19 runtime-boundary decision, and R-22 bounded off-GUI scheduling in their existing dependency order.
+
+Feature branch only. No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge or promotion is authorized.
