@@ -109,6 +109,35 @@ int main(int argc, char** argv)
     check(!runner.isRunning(), "runner returns to idle after exception completion");
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 
+    std::atomic_bool teardownTaskEntered{ false };
+    std::atomic_bool teardownTaskReturned{ false };
+    bool teardownCompletionCalled = false;
+    {
+        auto teardownRunner = std::make_unique<inputsource::LifecycleTaskRunner>();
+        check(teardownRunner->start(
+            [&teardownTaskEntered, &teardownTaskReturned]
+            {
+                teardownTaskEntered.store(true, std::memory_order_release);
+                std::this_thread::sleep_for(100ms);
+                teardownTaskReturned.store(true, std::memory_order_release);
+            },
+            [&teardownCompletionCalled](std::exception_ptr)
+            {
+                teardownCompletionCalled = true;
+            }), "runner starts a task for emergency owner-teardown coverage");
+
+        while (!teardownTaskEntered.load(std::memory_order_acquire))
+            std::this_thread::sleep_for(1ms);
+
+        // No event loop is running here, so emergency teardown must join
+        // the worker and discard its undeliverable queued completion.
+        teardownRunner.reset();
+    }
+    check(teardownTaskReturned.load(std::memory_order_acquire),
+          "runner destruction waits until its active worker has returned");
+    check(!teardownCompletionCalled,
+          "emergency teardown discards the undeliverable GUI completion callback");
+
     std::cout << "All LifecycleTaskRunner tests passed.\n";
     return EXIT_SUCCESS;
 }
