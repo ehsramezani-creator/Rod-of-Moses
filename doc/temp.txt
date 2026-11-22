@@ -666,3 +666,11 @@ As long as testing or running the application on the user's computer is not requ
 - Added test-only backend diagnostics in commit `0427d89`: report OpenCV backend name and raw `CAP_PROP_POS_MSEC` / `CAP_PROP_POS_FRAMES` around a 100 ms seek and two reads. No production source behavior changed in this diagnostic commit.
 - Next: pull `0427d89` and run only `RecordedFrameSourceUnitTests` in Debug; use the raw trace to identify MSMF seek semantics. Do not synthesize media timestamps from nominal FPS. Keep R-24 OPEN; no Release run until focused Debug passes.
 - `develop/temp.txt`, `master`, and `hardstone` remain unchanged; no merge or promotion authorized.
+
+
+## R-24 — MSMF range fixture correction — 2026-11-22
+
+- Diagnostic run on `cfe017f`: Windows Debug build succeeded; RecordedFrameSource focused test still failed only the two range assertions. Raw probe identified MSMF; seek to 100 ms was accepted, but the original temporary AVI had only three frames and MSMF had no second post-seek frame to satisfy the test's two-frame expectation.
+- Commit `a1966ef` removes temporary logging, expands the deterministic MJPEG fixture from 3 to 8 frames, uses range `[100ms, 500ms)`, and checks that every emitted backend-reported timestamp is present, strictly increasing, and within the half-open range. This avoids assuming that MSMF seeks to the exact requested frame.
+- No production code changed. Next: pull latest feature HEAD and run `RecordedFrameSourceUnitTests` Debug. If it passes, run focused plus full Debug/Release validation. R-24 remains OPEN pending those checks.
+- `develop/temp.txt`, `master`, and `hardstone` remain unchanged; no merge/promotion authorized.
