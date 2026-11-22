@@ -826,3 +826,28 @@ R-26 remains **OPEN** until the new test and full Windows matrix pass and the re
 - This supersedes the pending GUI Close validation in section 33. The Close-probe item is now **PASS** to the extent described. No hard shutdown-time bound is established for arbitrary non-cooperative in-process code.
 - One focused GUI acceptance item remains: test Stop separately while the delayed non-cooperative connector is active, verifying the event loop remains responsive and source teardown waits until the call returns. Do not repeat the already-confirmed Close test.
 - R-26 remains OPEN pending the Stop observation and final review of lifecycle entry points. Feature branch only; `master` and `hardstone` unchanged; no merge/promotion authorized.
+
+
+## 35. R-26 final lifecycle-path review and updated-source validation — 2026-11-22
+
+**Reviewed source checkpoint:** `385a221` (documentation-only follow-up: `8599fac`).
+
+- User-side Windows Debug and Release builds both succeeded on `385a221`.
+- `LifecycleTaskRunnerUnitTests`: 1/1 passed in Debug and Release.
+- Full CTest: 29/29 passed in Debug and 29/29 in Release, including `R26NonCooperativeLifecycleIntegrationTests` and `DirectCaptureWindowsIntegrationTests`.
+- The earlier Release DirectCapture integration failure was not reproduced in this updated-source full matrix.
+
+**Final static lifecycle review: PASS — no additional source change required.**
+
+1. `LifecycleTaskRunner` creates and parents its `QThread::create()` object in the runner's owning thread. Normal completion is queued to that owner; it waits for actual thread termination before clearing the active pointer and scheduling QThread deletion. Emergency destruction disconnects completion delivery, joins the worker, clears the pointer, and deletes only the finished QThread.
+2. All seven `MainWindow::startLifecycleTask` call sites were inspected. Worker closures retain shared dispatcher/candidate/result ownership and values; none dereferences `MainWindow`, a widget, or a GUI-affine capture source.
+3. Normal Close and source-session transitions perform potentially blocking dispatcher operations on the owned lifecycle thread. Their GUI continuations perform widget updates and source-object cleanup only after the worker has completed.
+4. Emergency `MainWindow` destruction stops frame submission, joins any lifecycle task, marks the GUI session mirror inactive, synchronously stops/joins the dispatcher, and only then closes/releases GUI-affine capture sources. With the session mirror cleared and dispatcher already stopped, the cleanup helpers do not launch another asynchronous session-end task.
+5. Dispatcher stop closes queues, requests active-execution cancellation, joins worker threads, drains remaining inputs, and invokes connector shutdown after worker return. A non-cooperative connector can still delay this sequence indefinitely; no hard shutdown-time bound is claimed.
+
+**Acceptance evidence and boundary:**
+- The shared runner's emergency-destruction fallback is covered by the new regression test; the non-cooperative dispatcher/lifecycle behavior is covered by the integration test.
+- User-reported GUI Close and delayed GUI Stop probes passed previously. They were not repeated for this review.
+- The full MainWindow destructor fallback triggered by an event-loop exit that bypasses `closeEvent` has been statically reviewed but does not have a dedicated end-to-end GUI test. This is a documented coverage boundary, not a discovered defect.
+- R-26 lifecycle implementation, automated validation, and final static review are complete for the defined scope. The remaining limitation is inherent to non-cooperative in-process code: process isolation is required if a hard termination bound is a product requirement.
+- Feature branch only. `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
