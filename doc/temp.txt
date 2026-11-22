@@ -505,3 +505,16 @@ As long as testing or running the application on the user's computer is not requ
 - Result: GUI Stop probe PASS based on the reported completion acknowledgement, stopped preview, and restored source-selection controls. The heartbeat becoming stationary after the connector reports completion is expected: `updateR26TestStatus()` increments only while `isProcessing()` is true, then displays the completion message after the execution returns.
 - This confirms the tested Stop lifecycle path and GUI event-loop activity during the observed wait. It does not establish a hard upper bound for non-cooperative calls or arbitrary connectors.
 - R-26: remaining work is final code-level lifecycle-path review; do not repeat the Close or Stop probes unless a concrete defect is found. No source-code changes were made.
+
+## R-26 emergency application-teardown safeguard — implementation checkpoint — 2026-11-22
+
+- Final static lifecycle review found a defensive gap outside the already-passing normal GUI Close/Stop paths: if the application event loop exits by another route while a lifecycle task is active, the queued GUI completion may never run. The old LifecycleTaskRunner destructor only asserted in Debug; Release could destroy an active QThread. MainWindow's destructor also called stop helpers that could start another asynchronous task during destruction.
+- Implemented on feature/remediation-hardstone-2026-11:
+  - LifecycleTaskRunner::waitForFinished() disconnects the undeliverable completion, waits for the worker, clears the active pointer, and destroys only the finished QThread; the runner destructor uses the same fallback.
+  - MainWindow emergency destruction stops its frame timer, joins any lifecycle task, synchronously stops the dispatcher, marks the source session inactive, and only then releases GUI-affine capture sources. Its destructor no longer starts asynchronous lifecycle work.
+  - Added a regression case that destroys a runner while its worker is still active with no event loop available; it verifies worker return and intentional suppression of the queued completion callback.
+- Commits: 3a578f4 (runner teardown), f6f914f (regression test), 5ba00f0 (MainWindow emergency teardown).
+- Static follow-up: all lifecycle worker tasks capture dispatcher/result ownership rather than dereferencing MainWindow; dispatcher stop() is noexcept and joins worker threads; the normal deferred Close/Stop paths remain unchanged.
+- Validation pending: Windows Debug/Release build, focused LifecycleTaskRunnerUnitTests, and full CTest in both configurations. Expected test inventory remains 29. Do not repeat the already-passing GUI Close/Stop probes unless the new test or review reveals a defect.
+- This is a safe-teardown fallback, not a hard shutdown deadline. If a non-cooperative in-process connector never returns, emergency teardown may wait indefinitely; process isolation is still required for enforceable hard termination.
+- master, hardstone, and develop/temp.txt were not changed. No promotion or merge is authorized.
