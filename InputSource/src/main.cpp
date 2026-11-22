@@ -1855,6 +1855,7 @@ private:
                     std::move(normalizedFrame));
                 algorithmDispatcher_->submit(std::move(sharedFrame));
             }
+            adaptorWindow_->setTemporalStats(adaptorProcessor_.temporalStats());
             if (templateMatchingConnector_)
             {
                 const auto metrics = algorithmDispatcher_->metrics(
