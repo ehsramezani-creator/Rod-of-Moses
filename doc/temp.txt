@@ -658,3 +658,11 @@ As long as testing or running the application on the user's computer is not requ
 - Root correction: query OpenCV `CAP_PROP_POS_MSEC` after a successful decode for the timestamp attached to that decoded frame. Keep the pre-read position separately for the half-open range-end guard. Do not synthesize media time from nominal FPS.
 - Source commit: `b39a4d9` (`R-24: read recorded media position after decoding`). Updated the canonical remediation plan to reflect the corrected query point.
 - Next validation: pull the feature branch, run the focused R-24 tests and full CTest in Debug and Release. R-24 remains OPEN until both configurations pass. No changes to `develop/temp.txt`, `master`, or `hardstone`; no merge or promotion authorized.
+
+
+## R-24 — selected-range timestamp diagnosis — 2026-11-22
+
+- User pulled feature commit `61602c6`. Windows Debug build succeeded; focused tests passed for FrameCore, FrameNormalizer, and AdaptorProcessor. RecordedFrameSource still failed only the two selected-range media timestamp assertions (range start and next frame). Sequential progression and seek-to-zero/replay now pass. The script stopped at the focused Debug failure; full Debug CTest and Release validation were not run.
+- Added test-only backend diagnostics in commit `0427d89`: report OpenCV backend name and raw `CAP_PROP_POS_MSEC` / `CAP_PROP_POS_FRAMES` around a 100 ms seek and two reads. No production source behavior changed in this diagnostic commit.
+- Next: pull `0427d89` and run only `RecordedFrameSourceUnitTests` in Debug; use the raw trace to identify MSMF seek semantics. Do not synthesize media timestamps from nominal FPS. Keep R-24 OPEN; no Release run until focused Debug passes.
+- `develop/temp.txt`, `master`, and `hardstone` remain unchanged; no merge or promotion authorized.
