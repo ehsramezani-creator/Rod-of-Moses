@@ -931,3 +931,22 @@ Frame sizes/rates should be swept as test parameters (for example 720p, 1080p, a
 
 The product owner/user must identify the expected normal and upper-bound operating workload: typical/max frame resolution and FPS, expected number of simultaneous algorithm workers, and whether the priority is freshest-frame latency or processing every frame. Until confirmed, the matrix remains exploratory and no budget acceptance threshold is set.
 
+
+
+## 38. R-27 source-capability validation correction — implementation checkpoint — 2026-11-22
+
+**Decision:** AlgorithmInputSpec minimum FPS is a source-capability requirement. Maximum FPS is a maximum delivered-rate requirement. ProcessingProfile target FPS is a delivery cap, not a source capability claim and never synthesizes frames.
+
+Implemented on the feature branch:
+- ProfileValidator now derives the effective delivery ceiling as the lower of known nominal source FPS and a nonzero requested cap. If source FPS is unknown, a requested cap can bound maximum delivery but cannot satisfy a minimum source-capability requirement.
+- Replaced the prior test that incorrectly accepted source 20 FPS + requested cap 30 FPS + algorithm minimum 25 FPS.
+- Added coverage that source 20/cap 30/minimum 25 is rejected; source 60/cap 30/minimum 25 is accepted; and unknown source FPS remains unqualified for a minimum even when a 30 FPS cap is requested.
+- Existing unknown-source maximum-only behavior without a cap remains rejected because no finite delivery ceiling is established.
+
+Commits: f057e3f (validator), ce0ba3a and d47c439 (regression tests).
+
+**Validation pending:** Windows Debug/Release build, focused ProfileValidatorUnitTests, and full CTest suites. No test result is claimed yet.
+
+**Remaining R-27 scope:** Runtime observability must clearly expose nominal source FPS, requested delivery cap, measured input FPS, and actual delivered FPS. TemporalController currently exposes target/measured-input/actual-output values, but nominal source capability is not yet carried into its runtime metrics. This requires a separately reviewed metadata/metrics contract change; do not silently rename existing public fields.
+
+No other R-finding, runtime integration, queue policy, or source-rate behavior was changed. GitHub integration design is parked. master, hardstone, and develop/temp.txt remain unchanged; no merge/promotion authorized.
