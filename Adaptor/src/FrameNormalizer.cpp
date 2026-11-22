@@ -133,6 +133,7 @@ FrameNormalizationResult FrameNormalizer::normalize(
         result.frame.image = convertOutput(spatiallyNormalized, profile.pixelFormat());
         result.frame.pixelFormat = profile.pixelFormat();
         result.frame.colorSpace = profile.colorSpace();
+        result.frame.mediaTimestamp = source.mediaTimestamp;
         result.frame.capturedAt = source.capturedAt;
         result.frame.normalizedAt = std::chrono::steady_clock::now();
         result.frame.sourceName = source.sourceName;
