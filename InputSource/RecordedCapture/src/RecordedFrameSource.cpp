@@ -72,6 +72,17 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
     // can remain stale across consecutive frames. This remains backend-reported
     // media time, not a guarantee of exact container PTS.
     const double decodedFramePosition = positionMilliseconds();
+    // Some backends report a pre-read position that lags the decoded frame.
+    // Enforce the half-open range against the post-decode media position too,
+    // so a frame at/after the exclusive end is never delivered.
+    if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
+        std::isfinite(decodedFramePosition) &&
+        decodedFramePosition >= rangeEndMilliseconds_)
+    {
+        frame.image.release();
+        return false;
+    }
+
     if (std::isfinite(decodedFramePosition) && decodedFramePosition >= 0.0 &&
         decodedFramePosition <= static_cast<double>(
             std::numeric_limits<std::int64_t>::max()) / 1'000'000.0)
