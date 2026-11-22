@@ -649,3 +649,12 @@ As long as testing or running the application on the user's computer is not requ
 - Implementation commits: `c8730ce`, `498f583`, `4dc02d8`, `d90d34a`, `0628013`, `7f6b135`, `45126aa`, `4d76bb3`, `625b016`, `fda7c62`, `75f259e`, `539e2fe`, `63e1df0`, `dd07f0b`, `2c5c65c`, `99910b9`, `75b0ec9`, `2a116db`, `b6fc4a4`, `6109d34`, `aefae1d`.
 - **Windows validation pending:** Debug and Release build, focused FrameCore/RecordedFrameSource/FrameNormalizer/AdaptorProcessor tests, then full CTest in both configurations. R-24 remains OPEN until those checks pass.
 - No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge/promotion authorized.
+
+
+## R-24 — Recorded media timestamp backend correction — 2026-11-22
+
+- Re-read the role directory guidance and selected Software Architect, Technical Lead, C++/Qt Engineer, Real-Time Systems Engineer, and QA Engineer responsibilities. Confirmed the active feature branch head before editing; `master/roles` is read-only.
+- User's Windows run on `f97fc40`: Debug build succeeded; focused tests failed only in `RecordedFrameSourceUnitTests` (2 assertions: timestamp progression on the second decoded frame and selected-range second-frame timestamp). `FrameCore`, Webcam, Direct Windows integration, FrameNormalizer, and AdaptorProcessor focused tests passed before the script stopped. Full Debug CTest and Release validation were therefore not completed for this revision.
+- Root correction: query OpenCV `CAP_PROP_POS_MSEC` after a successful decode for the timestamp attached to that decoded frame. Keep the pre-read position separately for the half-open range-end guard. Do not synthesize media time from nominal FPS.
+- Source commit: `b39a4d9` (`R-24: read recorded media position after decoding`). Updated the canonical remediation plan to reflect the corrected query point.
+- Next validation: pull the feature branch, run the focused R-24 tests and full CTest in Debug and Release. R-24 remains OPEN until both configurations pass. No changes to `develop/temp.txt`, `master`, or `hardstone`; no merge or promotion authorized.
