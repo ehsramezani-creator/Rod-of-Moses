@@ -613,3 +613,15 @@ As long as testing or running the application on the user's computer is not requ
 - Recommended first slice: read-only provider/ref discovery -> SHA-pinned dedicated workspace -> static CMake/C++, MSBuild, Python project detection -> Unknown/Generic support. No build/test/run, scripts, plugin loading, remote writes, or PR creation.
 - No source/CMake/tests/dependencies/credentials/GitHub App registration/settings/upstream repos changed. \`master\`, \`hardstone\`, and \`develop/temp.txt\` remain unchanged. No merge/promotion authorized.
 - Remaining design work: exact GitHub permission matrix and device-token lifecycle; Git credential handoff; workspace cancellation/recovery/cleanup; project-marker precedence and monorepo rules; Windows sandbox strategy for the later execution phase; acceptance-test repository set.
+
+
+## Development resumed — R-27 focused implementation — 2026-11-22
+
+- Parked GitHub-connected project integration after recording its architecture and technology choices; no further work on that stream until core remediation advances.
+- Re-read master/roles/README.txt and role instructions for Technical Lead, Software Architect, Product Owner, Technical Project Manager, Senior Software Engineer, QA Engineer, and Real-Time Systems Engineer.
+- Resumed the prioritized remediation roadmap with R-27. Adopted the contract: algorithm minimum FPS is a source-capability requirement; maximum FPS is a delivered-rate ceiling; requested target FPS is only a cap and cannot create source frames.
+- Implemented ProfileValidator correction and regression tests: source 20/cap 30/minimum 25 rejected; source 60/cap 30/minimum 25 accepted; unknown source capability cannot satisfy a minimum even with a requested cap.
+- Commits: f057e3f (validator), ce0ba3a and d47c439 (tests), 219d2b2 (plan checkpoint).
+- Windows validation pending: Debug/Release build, focused ProfileValidatorUnitTests, full CTest both configurations.
+- Remaining R-27 work: add nominal source FPS to runtime observability without conflating it with requested cap, measured input FPS, or actual delivered FPS. Next after R-27: R-24 media timestamps, then R-28 coordinate provenance, then R-19 runtime integration.
+- No GitHub integration code, source-control settings, master, hardstone, or develop/temp.txt changed. No merge/promotion authorized.
