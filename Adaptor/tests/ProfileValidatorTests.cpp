@@ -76,7 +76,7 @@ void testRequestedCapCannotExceedSourceCapability()
     expect(spec.setMinimumFps(25.0), "minimum FPS configured");
 
     auto source = makeSource();
-    source.fps = 20.0;
+    source.nominalFps = 20.0;
 
     adaptor::ProcessingProfile profile;
     expect(profile.setTargetFps(30.0), "requested delivery cap configured");
@@ -85,7 +85,7 @@ void testRequestedCapCannotExceedSourceCapability()
     expect(!insufficientSource.isCompatible(),
            "a 30 FPS request cannot make a 20 FPS source satisfy a 25 FPS minimum");
 
-    source.fps = 60.0;
+    source.nominalFps = 60.0;
     const auto capableSource = adaptor::ProfileValidator::validate(profile, spec, source);
     expect(capableSource.isCompatible(),
            "a 60 FPS source capped at 30 FPS satisfies a 25 FPS minimum");
@@ -97,7 +97,7 @@ void testUnknownSourceFpsCannotSatisfyMinimum()
     expect(spec.setMinimumFps(15.0), "minimum FPS configured");
 
     auto source = makeSource();
-    source.fps = 0.0;
+    source.nominalFps = 0.0;
 
     const auto result = adaptor::ProfileValidator::validate(
         adaptor::ProcessingProfile{}, spec, source);
@@ -117,7 +117,7 @@ void testUnknownSourceFpsCannotSatisfyMaximumConstraint()
     expect(spec.setMaximumFps(60.0), "maximum FPS configured");
 
     auto source = makeSource();
-    source.fps = 0.0;
+    source.nominalFps = 0.0;
 
     const auto result = adaptor::ProfileValidator::validate(
         adaptor::ProcessingProfile{}, spec, source);
