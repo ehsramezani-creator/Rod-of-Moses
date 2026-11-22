@@ -81,8 +81,15 @@ ProfileValidationResult ProfileValidator::validate(
         profile.targetWidth() == 0 ? sourceInfo.width : profile.targetWidth();
     const int outputHeight =
         profile.targetHeight() == 0 ? sourceInfo.height : profile.targetHeight();
-    const double outputFps =
-        profile.targetFps() == 0.0 ? sourceInfo.fps : profile.targetFps();
+    // A requested delivery cap can reduce the source rate, but it cannot
+    // increase source capability or prove that missing frames will exist.
+    const double requestedDeliveryCap = profile.targetFps();
+    const bool sourceFpsKnown = sourceInfo.fps > 0.0;
+    const double effectiveDeliveryFps = sourceFpsKnown
+        ? (requestedDeliveryCap > 0.0
+            ? std::min(sourceInfo.fps, requestedDeliveryCap)
+            : sourceInfo.fps)
+        : requestedDeliveryCap;
 
     if (algorithmSpec.minimumWidth() > 0 &&
         outputWidth < algorithmSpec.minimumWidth())
@@ -126,18 +133,31 @@ ProfileValidationResult ProfileValidator::validate(
     const bool hasFpsConstraint =
         algorithmSpec.minimumFps() > 0.0 || algorithmSpec.maximumFps() > 0.0;
 
-    if (outputFps == 0.0 && hasFpsConstraint)
+    if (hasFpsConstraint && effectiveDeliveryFps == 0.0)
     {
         result.errors.emplace_back(
-            "Effective output FPS is unknown but the algorithm defines FPS constraints.");
+            "Effective delivery FPS is unknown but the algorithm defines FPS constraints.");
     }
     else
     {
-        if (algorithmSpec.minimumFps() > 0.0 && outputFps < algorithmSpec.minimumFps())
-            result.errors.emplace_back("Effective output FPS is below the algorithm minimum.");
+        if (algorithmSpec.minimumFps() > 0.0 && !sourceFpsKnown)
+        {
+            result.errors.emplace_back(
+                "Source FPS capability is unknown and cannot satisfy a minimum FPS requirement.");
+        }
+        else if (algorithmSpec.minimumFps() > 0.0
+            && effectiveDeliveryFps < algorithmSpec.minimumFps())
+        {
+            result.errors.emplace_back(
+                "Effective delivery FPS is below the algorithm minimum.");
+        }
 
-        if (algorithmSpec.maximumFps() > 0.0 && outputFps > algorithmSpec.maximumFps())
-            result.errors.emplace_back("Effective output FPS exceeds the algorithm maximum.");
+        if (algorithmSpec.maximumFps() > 0.0
+            && effectiveDeliveryFps > algorithmSpec.maximumFps())
+        {
+            result.errors.emplace_back(
+                "Effective delivery FPS exceeds the algorithm maximum.");
+        }
     }
 
     const auto& acceptedFormats = algorithmSpec.acceptedPixelFormats();
