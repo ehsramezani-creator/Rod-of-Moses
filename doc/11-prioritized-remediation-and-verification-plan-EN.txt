@@ -851,3 +851,26 @@ R-26 remains **OPEN** until the new test and full Windows matrix pass and the re
 - The full MainWindow destructor fallback triggered by an event-loop exit that bypasses `closeEvent` has been statically reviewed but does not have a dedicated end-to-end GUI test. This is a documented coverage boundary, not a discovered defect.
 - R-26 lifecycle implementation, automated validation, and final static review are complete for the defined scope. The remaining limitation is inherent to non-cooperative in-process code: process isolation is required if a hard termination bound is a product requirement.
 - Feature branch only. `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
+
+
+## 36. R-21 frame-preparation cache observability — implementation checkpoint — 2026-11-22
+
+A focused static audit against the R-21 implementation tasks found that dispatcher metrics were inspectable, but the per-batch FramePreparationService cache exposed no metrics API. This left cache entries/byte reservations and hit/miss behavior unobservable to callers.
+
+Implemented on `feature/remediation-hardstone-2026-11`:
+
+- Added `FramePreparationMetrics` with cached entry count, reserved output bytes, cache hits, cache misses, and requests processed without cache retention.
+- Added a thread-safe `IFramePreparationBatch::metrics()` snapshot. The implementation reads the cache state and counters under the same mutex used by `prepare()`.
+- Added regression assertions for cache hits/misses, entry/byte ceilings, uncached requests, and concurrent equivalent requests sharing one cached result.
+- `reservedOutputBytes` is a conservative reservation based on requested output dimensions for cached entries. It is not process RSS, total live frame storage, or an exact measurement of allocated bytes after failed transformations.
+
+**Static review:** The new counters are updated under `cacheMutex_`; the metrics snapshot takes that same mutex. The existing cache admission and output allocation limits are unchanged. Only the single in-repository `FramePreparationBatchImpl` implements `IFramePreparationBatch`.
+
+**Validation pending:** Windows Debug/Release builds, focused `FramePreparationUnitTests`, and full CTest in both configurations must run against this new source checkpoint before acceptance.
+
+**Benchmark readiness boundary:**
+- Existing defaults remain provisional; do not tune them without representative workload and long-session memory measurements.
+- `InputSource/src/main.cpp` currently does not reference `algorithm_management`, `AlgorithmManager`, or `FramePreparationService`; the library is linked by CMake but the active MainWindow pipeline still uses the direct Adaptor/AlgorithmDispatcher path. Isolated module benchmarks can characterize these components, but an end-to-end application benchmark must wait for the R-19 runtime integration decision.
+- The dispatcher exposes per-worker queue/processing metrics and aggregate in-flight bytes; the frame-preparation cache now exposes per-batch counters/reservations. Process working-set/RSS must be measured separately on Windows during representative long sessions.
+- R-21 remains OPEN pending Windows validation and representative workload/long-session measurements. No default budget changes are authorized by this checkpoint.
+- Feature branch only; `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
