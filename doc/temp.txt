@@ -785,3 +785,13 @@ Feature branch HEAD after these commits: `2a453a371ed2ba623d26bd7bf5c9c34dbd3fff
 - Static review: `DirectFrameSource::read()` detects a changed `capturedFrame.ContentSize()`, closes that frame, recreates the frame pool at the new size, resets staging resources, and waits for a subsequent frame. The integration test waits up to 8 seconds for a frame whose dimensions differ from the initial frame.
 - No root cause is established. Keep the resize assertion unchanged. Repeat the exact Release integration test in isolation (five runs) and retain each result; if it passes, run the full Release suite once more. If it fails, add narrowly scoped diagnostics for initial size, observed ContentSize, frame-pool dimensions, and recreation attempts before changing production behavior.
 - R-23 remains OPEN pending a clean post-seam Debug/Release full-suite result and review of real device/driver failure-injection feasibility. No promotion/merge; `master` and `hardstone` unchanged.
+
+
+## R-23 post-seam Release rerun — full suite passed — 2026-11-22
+
+- After the first post-seam Full Release result of 28/29 (DirectCapture resize failure), the exact `DirectCaptureWindowsIntegrationTests` target passed **5/5 isolated Release reruns**.
+- The subsequent complete Release CTest rerun reported **PASS** (`100% tests passed`).
+- Together with the reported post-seam Debug full-suite result of **29/29**, this provides a clean subsequent full-suite result in both configurations for the tested source checkpoint.
+- The initial Release resize failure remains historical evidence; five isolated passes and a successful full-suite rerun establish non-reproduction, not its root cause. No resize assertion was weakened.
+- R-23's Windows automated build/test checkpoint is now **PASS** for the tested configuration and commit. Keep the broader DirectCapture edge matrix and review of real D3D device/driver failure-injection feasibility open; do not claim those scenarios are covered by this rerun.
+- No source code changed. Feature branch only; `master`, `hardstone`, and `develop/temp.txt` unchanged. No merge or promotion authorized.
