@@ -40,6 +40,8 @@ struct SourceDescriptor
     SourceKind sourceKind = SourceKind::Unknown;
     ConnectionKind connectionKind = ConnectionKind::Unknown;
     std::string backendId;
+    // Provider-reported nominal capability; zero means unknown. Not measured arrival FPS.
+    double nominalFps = 0.0;
     bool available = true;
     bool identityStable = false;
 };
