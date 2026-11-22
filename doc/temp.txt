@@ -741,3 +741,14 @@ This is the current compact status; detailed requirements and historical checkpo
 R-24 and R-26 are not open tasks. R-21 is not blocked on cache metrics validation; it is open for benchmarks and budget review. R-27's core implementation/build/test checkpoint is validated; its remaining item is the explicit policy/UI acceptance matrix.
 
 `develop/temp.txt` is a separate documentation-reorganization checklist and remains read-only. No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge or promotion is authorized.
+
+
+## Grouped R-18 / R-20 regression checkpoint — 2026-11-22
+
+- Added a deterministic repeated source-session test in AlgorithmDispatcherTests.cpp: delayed generation-1 work and a queued old frame are rejected across end/begin; a second end/begin pair verifies Reset-style generation progression through generation 6. Only new-session results from generations 3 and 5 may be delivered.
+- Replaced all 46 standard assert expressions in InputFrameAdapterTests.cpp with an always-active CHECK helper. A static scan of all 28 C++ test files found no other standard assert(...) occurrences.
+- Code/test commits: 0437129 and 709ba68 (InputFrameAdapter Release-check correction); 46aadfd and 189043e (repeated source-session regression).
+- Documentation: prioritized plan checkpoint 39 records scope, evidence and the grouped validation request.
+- **Windows validation is pending** for these latest test changes. Build Debug/Release; run focused AlgorithmDispatcherUnitTests, InputFrameAdapterUnitTests and FrameCoreCheckFailureExitContract; then run full CTest in both configurations and verify all 29 tests execute.
+- R-18 remains open for the full GUI transition matrix (Direct A→B, stop/restart, pause/resume, Reset and repeated Adaptor activation/deactivation). R-20 remains open until the Release build and full test runs verify the always-active checks.
+- The develop/temp.txt documentation-reorganization roadmap was read and remains complete/read-only. Do not edit it. master and hardstone remain unchanged; no merge or promotion is authorized.
