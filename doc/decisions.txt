@@ -222,3 +222,69 @@ This section records the proposed taxonomy and architecture direction only. It d
 - Unresolved: FrameManager versus FrameNormalizer geometry responsibilities; HSV8 consistency; SourceDescriptor propagation downstream; FixedInterval with targetFps=0; dispatcher restart semantics; stale-frame handling across source transitions.
 
 See doc/history.txt for dates, evidence, and detailed backlog.
+
+
+## 22. GitHub-connected project integration — architecture decision — 2026-11-22
+
+### Product objective
+
+The application must connect to and work with different projects hosted on GitHub without assuming a fixed language, framework, repository layout, build system, test runner, or deployment model. GitHub is the first source-control provider; project technology is a separate, independently extensible dimension.
+
+### Adopted architectural direction
+
+Use a layered **Provider + Repository Workspace + Project Adapter + Execution Backend** architecture. Keep the application core independent of GitHub APIs and individual project ecosystems.
+
+1. **Source-control provider layer**
+   - Define a provider-neutral contract for account/repository discovery, repository metadata, refs/branches, commits, file/tree access, pull requests, issues, and event notifications as capabilities.
+   - Implement GitHub first behind \`IGitProvider\` (or equivalent); future GitLab/Bitbucket providers must not require changes to project analysis, build/test orchestration, or the UI.
+   - Keep Git object/working-tree operations behind a separate \`IGitClient\` abstraction. Use native Git-compatible operations for clone/fetch/checkout/commit/push; use provider APIs for hosting-specific metadata and collaboration features. Do not conflate GitHub REST/GraphQL with Git itself.
+
+2. **Repository workspace layer**
+   - Represent a repository by provider, canonical remote identity, owner/namespace, repository name, default branch, selected ref, commit SHA, visibility, and granted capabilities.
+   - Own clone/fetch, isolated workspaces, branch/ref selection, change tracking, and safe cleanup.
+   - Separate remote repository state from local workspace state. Never assume the default branch is writable; never push, open a PR, or alter remote state without an explicit authorized operation.
+
+3. **Project discovery and adapter layer**
+   - Detect project type from repository evidence (manifests, solution/project files, build definitions, lockfiles, workflow files), not repository name or a single extension.
+   - Define \`IProjectAdapter\` capabilities for inspect, configure, build, test, package, and run; each capability is optional and explicitly reported as supported, unsupported, or unavailable due to missing tools.
+   - Start with adapters for CMake/C++, Visual Studio/MSBuild, and Python as representative ecosystems; add .NET, Node.js, Java, Rust, and others independently when justified. A repository may contain multiple projects and therefore use multiple adapters.
+   - Preserve unknown repositories as inspectable generic repositories. Do not reject a repository merely because no adapter recognizes it.
+
+4. **Execution backend layer**
+   - Keep orchestration separate from execution. Define replaceable local-isolated, container, and remote-runner backends; select only a backend whose required capabilities are available.
+   - Treat repository scripts, build steps, tests, plugins, and downloaded artifacts as untrusted input. Apply resource/time limits, workspace boundaries, process cleanup, output capture, and explicit network policy. Never execute arbitrary repository commands merely because a repository was connected.
+   - Do not dynamically load arbitrary repository binaries into the application process. External algorithms/plugins require a separate signed/validated package and isolation policy.
+
+5. **Capability and contract model**
+   - Discover and report capabilities per repository/workspace (read source, inspect history, create branch, edit files, build, test, package, run, create PR); authorization and tool availability are distinct.
+   - Version provider, project-adapter, and execution-backend contracts. Use manifests with schema version, adapter ID/version, supported project markers, capabilities, required tools, and validation rules.
+   - Keep UI dependent on application-level use cases/status models, never on GitHub SDK types or concrete build-system classes.
+
+### Authentication and security decision
+
+For a product-grade GitHub integration, prefer a GitHub App over a broad personal access token or a classic OAuth app: request minimum fine-grained permissions, let the user/organization select accessible repositories, use short-lived tokens, and subscribe only to required webhooks. Keep credentials in the OS credential store/secure secret service; never persist tokens in repository files, logs, or project settings. A local Git credential helper may be used for native Git transport, but must remain behind the Git client abstraction. Start with read-only repository permissions; request write permissions only when a concrete approved workflow needs them.
+
+### Why this direction
+
+- Provider abstraction prevents lock-in to GitHub's API and allows later hosting providers.
+- Project adapters prevent lock-in to CMake, C++, or any one build ecosystem.
+- Execution backends allow local, containerized, and remote execution without changing orchestration.
+- Capability discovery handles mixed, incomplete, and unfamiliar repositories without false assumptions.
+- Explicit trust boundaries and least privilege reduce the risk of executing untrusted repository content.
+
+### Implementation sequence (design accepted; implementation not started)
+
+1. Specify core domain models and provider-neutral contracts: RepositoryIdentity, RepositorySnapshot, Ref/Commit, Workspace, Capability, OperationResult, and provider error/rate-limit semantics.
+2. Specify the GitHub provider authentication/permission matrix and read-only repository discovery flow.
+3. Specify the Git client/workspace lifecycle and branch/worktree isolation rules.
+4. Specify the project manifest and adapter contract, including unknown/multi-project repositories.
+5. Specify execution-backend contract, sandbox policy, cancellation, resource limits, and audit records.
+6. Validate the design against at least three materially different public test repositories (CMake/C++, Python, and a Visual Studio/MSBuild or .NET project), plus one private repository when the user authorizes access. Do not modify upstream repositories during discovery tests.
+7. Only then implement the smallest vertical slice: connect account -> list authorized repositories -> inspect selected repository -> create isolated workspace -> detect project adapters. Build/test execution and remote writes are later independently gated capabilities.
+
+### Non-goals and safeguards
+
+- This decision does not authorize code changes, repository writes, arbitrary command execution, automatic PR creation, or changes to the current Rod-of-Moses application pipeline.
+- Do not build a universal "understand every project" monolith. Use small versioned adapters and expose unsupported capabilities honestly.
+- Do not make GitHub the project model: a repository is a source artifact; its project structure and execution requirements are discovered separately.
+- This decision is an approved architecture direction, not implemented functionality. It does not replace the separate Algorithm Registry/repository-acquisition design already recorded in the architecture reference.
