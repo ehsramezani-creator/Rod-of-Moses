@@ -967,3 +967,6 @@ No other R-finding, runtime integration, queue policy, or source-rate behavior w
 
 
 - **Range-seek diagnostic follow-up:** Commit `0427d89` adds test-only logging of OpenCV backend name, `CAP_PROP_POS_MSEC`, and `CAP_PROP_POS_FRAMES` before and after two reads following a 100 ms seek. No production code was changed by this diagnostic commit. Run the focused RecordedFrameSource test on Windows and use the raw backend trace to select a truthful fix; do not derive media timestamps from nominal FPS. R-24 remains OPEN.
+
+
+- **MSMF fixture diagnosis — 2026-11-22:** The diagnostic run on `cfe017f` showed the temporary AVI contained only three frames. MSMF accepted the 100 ms seek but advanced its reported frame position to the end after the first post-seek decode, leaving no second frame for the test. The test's expectation of two frames from a 3-frame fixture was therefore backend/fixture-invalid. Commit `a1966ef` removes temporary diagnostics, expands the fixture to eight frames, and validates all emitted range timestamps as increasing and within `[100ms, 500ms)`, without assuming MSMF seeks to an exact frame. This is a test correction, not a production timestamp change; Windows focused Debug validation is pending.
