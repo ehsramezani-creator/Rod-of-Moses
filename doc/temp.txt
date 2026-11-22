@@ -590,3 +590,13 @@ As long as testing or running the application on the user's computer is not requ
 - No application source, CMake, tests, credentials, GitHub settings, or upstream project repositories were changed. No arbitrary repository code is authorized to execute. No remote writes, PR creation, merge, or promotion.
 - Next design task: specify the provider-neutral domain model and contracts, then the GitHub read-only discovery flow and repository workspace lifecycle. Validate against diverse repositories before implementation.
 - \`master\`, \`hardstone\`, and \`develop/temp.txt\` remain unchanged; all work is documentation-only on \`feature/remediation-hardstone-2026-11\`.
+
+
+## GitHub project integration — contract design checkpoint — 2026-11-22
+
+- Extended \`doc/decisions.txt\` with section 23: provider-neutral domain records, contract ownership, essential behavior, first vertical-slice acceptance criteria, and deferred technology/security decisions.
+- Core boundaries: \`IGitProvider\` (hosting API), \`IGitClient\` (Git transport/worktree), \`ICredentialBroker\`, \`IWorkspaceManager\`, \`IProjectAdapter\`, \`IExecutionBackend\`, and \`ICapabilityPolicy\`.
+- Key safeguards: pin workspaces to resolved commit SHAs; isolate workspaces per task; support monorepos and unknown project types; report capabilities rather than infer them; require explicit authorization for remote writes; never run repository scripts in the discovery slice.
+- First vertical slice is read-only: authorize GitHub -> list accessible repositories -> inspect refs/commit -> create isolated workspace -> detect CMake/C++, MSBuild, and Python project roots. No build/test/run or remote writes in that slice.
+- Design only. No source, CMake, tests, credentials, app settings, or upstream repositories changed. \`develop/temp.txt\`, \`master\`, and \`hardstone\` remain unchanged.
+- Next: inspect candidate GitHub API/Git implementation and workspace-isolation options against portability, dependency, license, and deployment constraints; then choose a minimal read-only implementation sequence.
