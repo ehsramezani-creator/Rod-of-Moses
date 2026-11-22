@@ -455,6 +455,81 @@ void testEndSessionDrainsQueuedFramesAndAllowsNextSession()
     dispatcher.stop();
 }
 
+void testRepeatedSourceSessionTransitionsRejectStaleWork()
+{
+    algorithm_connector::AlgorithmDispatcher dispatcher;
+    auto connector = std::make_shared<BlockingConnector>();
+    std::mutex resultMutex;
+    std::vector<std::uint64_t> resultGenerations;
+    dispatcher.setResultHandler([&](const algorithm_connector::AlgorithmExecution& execution)
+    {
+        std::lock_guard lock(resultMutex);
+        resultGenerations.push_back(execution.result.generation);
+    });
+    check(dispatcher.addConnector(connector));
+    check(dispatcher.start());
+
+    // Session A: hold one in-flight frame and queue another old-session frame.
+    check(dispatcher.beginSourceSession() == 1);
+    check(dispatcher.submit(makeFrame(1)) == 1);
+    check(waitFor([&] { return connector->entered.load(std::memory_order_acquire); }));
+    check(dispatcher.submit(makeFrame(2)) == 1);
+
+    auto endingA = std::async(std::launch::async, [&]
+    {
+        return dispatcher.endSourceSession();
+    });
+    check(endingA.wait_for(30ms) == std::future_status::timeout);
+    connector->release.store(true, std::memory_order_release);
+    check(endingA.get() == 2);
+
+    // Session B: the queued frame from A and A's delayed result must not cross.
+    check(dispatcher.beginSourceSession() == 3);
+    check(dispatcher.submit(makeFrame(3)) == 1);
+    check(waitFor([&]
+    {
+        std::lock_guard lock(connector->mutex);
+        if (connector->sequences.size() != 2)
+            return false;
+        std::lock_guard resultLock(resultMutex);
+        return resultGenerations.size() == 1;
+    }));
+
+    // Reset is an end/begin pair and must advance exactly two generations.
+    check(dispatcher.endSourceSession() == 4);
+    check(dispatcher.beginSourceSession() == 5);
+    check(dispatcher.submit(makeFrame(4)) == 1);
+    check(waitFor([&]
+    {
+        std::lock_guard lock(connector->mutex);
+        if (connector->sequences.size() != 3)
+            return false;
+        std::lock_guard resultLock(resultMutex);
+        return resultGenerations.size() == 2;
+    }));
+    check(dispatcher.endSourceSession() == 6);
+
+    {
+        std::lock_guard lock(connector->mutex);
+        check(connector->sequences.size() == 3);
+        check(connector->sequences[0] == 1);
+        check(connector->sequences[1] == 3);
+        check(connector->sequences[2] == 4);
+        check(connector->generations[0] == 1);
+        check(connector->generations[1] == 3);
+        check(connector->generations[2] == 5);
+    }
+    {
+        std::lock_guard lock(resultMutex);
+        check(resultGenerations.size() == 2);
+        check(resultGenerations[0] == 3);
+        check(resultGenerations[1] == 5);
+    }
+    check(dispatcher.metrics("blocking").staleDiscarded == 2);
+    check(dispatcher.currentGeneration() == 6);
+    dispatcher.stop();
+}
+
 void testStopCancelsInFlightWorkAndDiscardsQueuedFrames()
 {
     algorithm_connector::AlgorithmDispatcher dispatcher;
