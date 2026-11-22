@@ -32,6 +32,7 @@ private:
     QLabel* backendValueLabel_ = nullptr;
     QLabel* identityValueLabel_ = nullptr;
     QLabel* resolutionValueLabel_ = nullptr;
+    QLabel* nominalFpsValueLabel_ = nullptr;
     QLabel* fpsValueLabel_ = nullptr;
     QLabel* pixelFormatValueLabel_ = nullptr;
     QLabel* colorSpaceValueLabel_ = nullptr;
