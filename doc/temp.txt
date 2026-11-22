@@ -600,3 +600,16 @@ As long as testing or running the application on the user's computer is not requ
 - First vertical slice is read-only: authorize GitHub -> list accessible repositories -> inspect refs/commit -> create isolated workspace -> detect CMake/C++, MSBuild, and Python project roots. No build/test/run or remote writes in that slice.
 - Design only. No source, CMake, tests, credentials, app settings, or upstream repositories changed. \`develop/temp.txt\`, \`master\`, and \`hardstone\` remain unchanged.
 - Next: inspect candidate GitHub API/Git implementation and workspace-isolation options against portability, dependency, license, and deployment constraints; then choose a minimal read-only implementation sequence.
+
+
+## GitHub project integration — technology selection checkpoint — 2026-11-22
+
+- Re-read \`master/roles/README.txt\` and the selected role files: Technical Lead, Software Architect, Business/System Analyst, Product Owner, Senior Software Engineer, Software Security Engineer, QA Engineer, Technical Writer, Technical Project Manager, C++/Qt Engineer, and Build/Release Engineer.
+- Re-read the feature \`doc/temp.txt\`, independent \`develop/temp.txt\`, \`doc/decisions.txt\`, and \`doc/architecture.txt\`. The earlier R-21 benchmark checkpoint remains open; this GitHub integration work is a separate design stream.
+- Researched current official GitHub guidance: GitHub App permissions/installations, installation/user access tokens, and native-client credential/device-flow constraints; also reviewed Git CLI/libgit2 and Windows Job Objects references.
+- Added section 24 to \`doc/decisions.txt\`: recommend GitHub App with minimum read-only repository permissions and desktop device/user authorization; never ship an App private key/client secret; use Windows credential storage; start with REST behind provider-neutral contracts.
+- Git implementation recommendation: native Git CLI behind \`IGitClient\` first; avoid mandatory libgit2 dependency until a concrete need is demonstrated. Invoke with structured arguments, not a shell; never expose tokens in command lines, remotes, or logs.
+- Execution boundary: first slice does not execute repository code. Later Windows Job Objects can help manage process trees/resources but are not a complete security sandbox; restricted-token/AppContainer/container/remote options need separate review.
+- Recommended first slice: read-only provider/ref discovery -> SHA-pinned dedicated workspace -> static CMake/C++, MSBuild, Python project detection -> Unknown/Generic support. No build/test/run, scripts, plugin loading, remote writes, or PR creation.
+- No source/CMake/tests/dependencies/credentials/GitHub App registration/settings/upstream repos changed. \`master\`, \`hardstone\`, and \`develop/temp.txt\` remain unchanged. No merge/promotion authorized.
+- Remaining design work: exact GitHub permission matrix and device-token lifecycle; Git credential handoff; workspace cancellation/recovery/cleanup; project-marker precedence and monorepo rules; Windows sandbox strategy for the later execution phase; acceptance-test repository set.
