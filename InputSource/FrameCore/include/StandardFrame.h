@@ -1,9 +1,12 @@
 #pragma once
 
+#include "FrameSource.h"
+
 #include <opencv2/core/mat.hpp>
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -21,6 +24,7 @@ namespace framecore
 struct StandardFrame
 {
     cv::Mat image;
+    std::optional<MediaTimestamp> mediaTimestamp;
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point standardizedAt{};
     std::string sourceName;
@@ -32,6 +36,7 @@ struct StandardFrame
 
     StandardFrame(const StandardFrame& other)
         : image(other.image.clone()),
+          mediaTimestamp(other.mediaTimestamp),
           capturedAt(other.capturedAt),
           standardizedAt(other.standardizedAt),
           sourceName(other.sourceName),
@@ -47,6 +52,7 @@ struct StandardFrame
             cv::Mat independentImage = other.image.clone();
 
             image = std::move(independentImage);
+            mediaTimestamp = other.mediaTimestamp;
             capturedAt = other.capturedAt;
             standardizedAt = other.standardizedAt;
             sourceName = other.sourceName;
