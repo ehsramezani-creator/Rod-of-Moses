@@ -872,6 +872,7 @@ int main()
     testFaultIsolation();
     testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork();
     testEndSessionDrainsQueuedFramesAndAllowsNextSession();
+    testRepeatedSourceSessionTransitionsRejectStaleWork();
     testStopCancelsInFlightWorkAndDiscardsQueuedFrames();
     testIndependentWorkerLifecycleAndDynamicRegistration();
     testSingleWorkerStopDiscardsOnlyItsPendingQueue();
