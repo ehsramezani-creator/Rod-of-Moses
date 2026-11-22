@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -32,6 +33,18 @@ struct RectI
     int width = 0;
     int height = 0;
     friend bool operator==(const RectI&, const RectI&) = default;
+};
+
+
+struct FramePreparationMetrics
+{
+    std::size_t cachedEntries = 0;
+    // Conservative output-byte reservations for retained cache entries;
+    // this is not process RSS or a measurement of all live frame storage.
+    std::size_t reservedOutputBytes = 0;
+    std::uint64_t cacheHits = 0;
+    std::uint64_t cacheMisses = 0;
+    std::uint64_t uncachedRequests = 0;
 };
 
 enum class FramePreparationErrorCode
