@@ -123,6 +123,9 @@ void testOpenReadCloseAndReopenSameFile()
 
     check(source.open(), "Valid recorded file opens");
     check(source.isOpened(), "Source reports opened after first open");
+    const auto openedDescriptor = source.descriptor();
+    check(openedDescriptor.nominalFps > 9.9 && openedDescriptor.nominalFps < 10.1,
+          "Descriptor exposes the recorded file nominal FPS after open");
     check(source.read(frame) && !frame.image.empty(),
           "A frame can be read after first open");
     check(source.currentFrameNumber() == 0,
