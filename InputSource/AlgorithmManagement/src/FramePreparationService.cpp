@@ -171,9 +171,13 @@ public:
             std::lock_guard<std::mutex> lock(cacheMutex_);
             const auto found = cache_.find(key);
             if (found != cache_.end())
+            {
+                ++cacheHits_;
                 future = found->second;
+            }
             else
             {
+                ++cacheMisses_;
                 producer = std::make_shared<std::promise<FramePreparationResult>>();
                 future = producer->get_future().share();
                 // Once the per-batch cache reaches its ceiling, prepare this
@@ -185,6 +189,8 @@ public:
                     cache_.emplace(key, future);
                     cacheBytes_ += requestedBytes;
                 }
+                else
+                    ++uncachedRequests_;
             }
         }
 
@@ -210,6 +216,18 @@ public:
         }
 
         return future.get();
+    }
+
+    FramePreparationMetrics metrics() const override
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex_);
+        return {
+            cache_.size(),
+            cacheBytes_,
+            cacheHits_,
+            cacheMisses_,
+            uncachedRequests_
+        };
     }
 
 private:
@@ -303,9 +321,12 @@ private:
 
     std::shared_ptr<const BaseFrame> baseFrame_;
     FramePreparationLimits limits_;
-    std::mutex cacheMutex_;
+    mutable std::mutex cacheMutex_;
     std::map<RequestKey, std::shared_future<FramePreparationResult>> cache_;
     std::size_t cacheBytes_ = 0;
+    std::uint64_t cacheHits_ = 0;
+    std::uint64_t cacheMisses_ = 0;
+    std::uint64_t uncachedRequests_ = 0;
 };
 
 } // namespace detail
