@@ -64,8 +64,8 @@ ProfileValidationResult ProfileValidator::validate(
     if (sourceInfo.width <= 0 || sourceInfo.height <= 0)
         result.errors.emplace_back("Source frame dimensions must be positive.");
 
-    if (!std::isfinite(sourceInfo.fps) || sourceInfo.fps < 0.0)
-        result.errors.emplace_back("Source FPS must be finite and non-negative.");
+    if (!std::isfinite(sourceInfo.nominalFps) || sourceInfo.fps < 0.0)
+        result.errors.emplace_back("Nominal source FPS capability must be finite and non-negative.");
 
     if (!isSupported(sourceInfo.pixelFormat))
         result.errors.emplace_back("Source pixel format is unsupported.");
@@ -143,7 +143,7 @@ ProfileValidationResult ProfileValidator::validate(
         if (algorithmSpec.minimumFps() > 0.0 && !sourceFpsKnown)
         {
             result.errors.emplace_back(
-                "Source FPS capability is unknown and cannot satisfy a minimum FPS requirement.");
+                "Nominal source FPS capability is unknown and cannot satisfy a minimum FPS requirement.");
         }
         else if (algorithmSpec.minimumFps() > 0.0
             && effectiveDeliveryFps < algorithmSpec.minimumFps())
