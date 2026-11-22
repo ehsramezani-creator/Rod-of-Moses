@@ -566,3 +566,14 @@ As long as testing or running the application on the user's computer is not requ
 - R-21 remains OPEN for representative workload benchmarks, long-session memory/working-set observation, and review of provisional resource budgets. Cache `reservedOutputBytes` and dispatcher in-flight bytes are component-level accounting, not process RSS.
 - Benchmark boundary remains unchanged: MainWindow does not currently use AlgorithmManagement/FramePreparationService; isolated component benchmarks are possible, while end-to-end application measurement depends on the R-19 runtime integration decision.
 - No default budget tuning, merge, or promotion is authorized. `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
+
+## R-21 representative benchmark protocol — design checkpoint — 2026-11-22
+
+- Re-read the role directory on `master/roles` and selected Technical Lead, Software Architect, Systems Performance, Real-Time Systems, and QA responsibilities for this stage.
+- Re-read this feature checklist and the independent `develop/temp.txt`; the latter remains untouched and is not a source of R-21 tasks.
+- Inspected current feature-branch dispatcher limits/metrics, queue policies, worker configuration, frame-preparation metrics API, and canonical remediation plan.
+- Defined a component-level benchmark protocol in section 37 of `doc/11-prioritized-remediation-and-verification-plan-EN.txt`: controlled dispatcher load/backpressure/fan-out/lifecycle cases; isolated BaseFrame/FramePreparation cases; process memory sampling; metric set; warm-up/repetition/long-session protocol; review criteria.
+- Architecture boundary: the active MainWindow pipeline does not currently instantiate AlgorithmManager or FramePreparationService. These can be benchmarked in isolation; end-to-end AlgorithmManagement measurement awaits the R-19 integration decision.
+- No code, CMake, test, queue policy, or resource ceiling changed. No benchmark has yet been run. No budget tuning or merge/promotion authorized.
+- Before choosing the representative operating point, obtain the expected normal and maximum resolution/FPS, simultaneous algorithm-worker count, and whether freshest-frame latency or frame completeness has priority.
+- `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
