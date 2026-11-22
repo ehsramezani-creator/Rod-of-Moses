@@ -80,6 +80,7 @@ struct RawFrame
     // Source/media timeline time, independent of monotonic decode-arrival time.
     // Empty for live sources or when the provider cannot report a valid value.
     std::optional<MediaTimestamp> mediaTimestamp;
+    // Monotonic source-read/decode-arrival time; never substitute media time.
     std::chrono::steady_clock::time_point capturedAt{
         std::chrono::steady_clock::now()
     };
