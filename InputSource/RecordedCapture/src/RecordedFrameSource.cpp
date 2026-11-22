@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 #include <filesystem>
+#include <limits>
 
 namespace recorded
 {
@@ -43,6 +44,7 @@ bool RecordedFrameSource::open()
 bool RecordedFrameSource::read(framecore::RawFrame& frame)
 {
     frame.image.release();
+    frame.mediaTimestamp.reset();
 
     if (!capture_.isOpened())
         return false;
@@ -62,6 +64,20 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
     frame.image = capturedImage.clone();
     if (frame.image.empty())
         return false;
+
+    // OpenCV reports the current/next decode position in milliseconds. Capture
+    // the pre-read position so it describes this decoded frame, not the next one.
+    // This is a backend-reported media timeline position, not guaranteed container PTS.
+    if (std::isfinite(currentPosition) && currentPosition >= 0.0 &&
+        currentPosition <= static_cast<double>(
+            std::numeric_limits<std::int64_t>::max()) / 1'000'000.0)
+    {
+        frame.mediaTimestamp = framecore::MediaTimestamp{
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::duration<double, std::milli>(currentPosition)),
+            framecore::MediaTimestampClockDomain::MediaTimeline
+        };
+    }
 
     frame.capturedAt = std::chrono::steady_clock::now();
     return true;
