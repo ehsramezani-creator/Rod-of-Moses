@@ -31,6 +31,7 @@ class IFramePreparationBatch
 public:
     virtual ~IFramePreparationBatch() = default;
     virtual FramePreparationResult prepare(const FramePreparationRequest& request) = 0;
+    virtual FramePreparationMetrics metrics() const = 0;
 };
 
 } // namespace algorithm_management
