@@ -21,7 +21,7 @@ adaptor::SourceFrameInfo makeSource()
     adaptor::SourceFrameInfo source;
     source.width = 1920;
     source.height = 1080;
-    source.fps = 30.0;
+    source.nominalFps = 30.0;
     source.pixelFormat = adaptor::PixelFormat::BGR8;
     source.colorSpace = adaptor::ColorSpace::BGR;
     source.contiguousMemory = true;
