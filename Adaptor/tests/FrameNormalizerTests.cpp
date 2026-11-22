@@ -24,6 +24,8 @@ framecore::StandardFrame makeSource(int width = 4, int height = 2)
     frame.image = cv::Mat(height, width, CV_8UC3, cv::Scalar(10, 20, 30));
     frame.sourceName = "UnitTestSource";
     frame.sequence = 42;
+    frame.mediaTimestamp = framecore::MediaTimestamp{std::chrono::milliseconds(345),
+        framecore::MediaTimestampClockDomain::MediaTimeline};
     frame.capturedAt = std::chrono::steady_clock::now();
     frame.standardizedAt = frame.capturedAt;
     return frame;
@@ -45,6 +47,8 @@ void testDefaultProfilePreservesBgrFrame()
            "output color space is recorded");
     expect(result.frame.sequence == 42 && result.frame.sourceName == "UnitTestSource",
            "source identity metadata is preserved");
+    expect(result.frame.mediaTimestamp == source.mediaTimestamp,
+           "media timestamp survives frame normalization independently of capturedAt");
 }
 
 void testSourceDescriptorIsPreserved()
@@ -74,6 +78,8 @@ void testSourceDescriptorIsPreserved()
     expect(copy.sourceDescriptor.sourceId == descriptor.sourceId &&
            copy.sourceDescriptor.backendId == descriptor.backendId,
            "copying NormalizedFrame preserves source descriptor");
+    expect(copy.mediaTimestamp == result.frame.mediaTimestamp,
+           "copying NormalizedFrame preserves media timestamp metadata");
 }
 
 void testStretchResizesToExactDimensions()
