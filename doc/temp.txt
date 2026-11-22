@@ -625,3 +625,14 @@ As long as testing or running the application on the user's computer is not requ
 - Windows validation pending: Debug/Release build, focused ProfileValidatorUnitTests, full CTest both configurations.
 - Remaining R-27 work: add nominal source FPS to runtime observability without conflating it with requested cap, measured input FPS, or actual delivered FPS. Next after R-27: R-24 media timestamps, then R-28 coordinate provenance, then R-19 runtime integration.
 - No GitHub integration code, source-control settings, master, hardstone, or develop/temp.txt changed. No merge/promotion authorized.
+
+
+## R-27 — nominal source FPS and runtime observability — 2026-11-22
+
+- Added `SourceDescriptor::nominalFps` (zero = unknown); this is provider-reported source capability, not measured arrival rate.
+- Recorded source descriptors report the media's nominal FPS when finite and positive. Direct and Webcam currently report unknown rather than inventing a capability value.
+- `InputFrameAdapter` now preserves nominal FPS separately from measured input FPS; `ProfileValidator` consumes nominal capability, not the inter-frame measurement.
+- The Adaptor UI exposes all four rates separately: nominal source FPS, measured input FPS, requested delivery cap, and actual delivered FPS. Existing `TemporalController::Stats` remains authoritative for target/measured/delivered runtime rates.
+- Added/extended tests for nominal metadata propagation, Recorded nominal FPS, and a 60 FPS source satisfying a 25 FPS minimum under a 30 FPS delivery cap.
+- Earlier validator-only code at `19bfb96` passed Debug/Release builds and 29/29 CTest in each configuration. The new metadata/UI changes still require Windows Debug/Release validation.
+- GitHub integration remains parked. No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge or promotion.
