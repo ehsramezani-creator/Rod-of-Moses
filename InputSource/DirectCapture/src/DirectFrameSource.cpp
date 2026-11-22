@@ -150,6 +150,7 @@ bool DirectFrameSource::ensureStagingTexture(ID3D11Texture2D* sourceTexture)
 
 bool DirectFrameSource::read(RawFrame& frame)
 {
+    frame.mediaTimestamp.reset();
     if (!opened_ || !IsWindow(window_))
         return false;
 
