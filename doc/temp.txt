@@ -542,3 +542,18 @@ As long as testing or running the application on the user's computer is not requ
 - Automated validation on source commit `385a221`: Debug and Release builds succeeded; focused LifecycleTaskRunner test 1/1 in each; full CTest 29/29 in each. Previously reported GUI Close and Stop probes remain PASS; they were not repeated.
 - R-26 lifecycle implementation, registered automated validation, and final static review are complete for the defined scope. Limitation remains: an indefinitely non-cooperative in-process connector can delay shutdown indefinitely; a hard termination bound requires process isolation.
 - Latest documentation commit: recorded in the GitHub commit history for this branch. `master`, `hardstone`, and `develop/temp.txt` remain unchanged; no merge or promotion is authorized.
+
+
+## R-21 cache observability follow-up — implementation checkpoint — 2026-11-22
+
+- After completing the R-26 final static review, continued with the next roadmap item (R-21) without changing branch scope.
+- Static audit found a concrete observability gap: `FramePreparationService` enforced per-batch cache entry/byte ceilings but `IFramePreparationBatch` exposed no cache metrics snapshot.
+- Implemented on the feature branch:
+  - `FramePreparationMetrics`: cached entries, conservative reserved output bytes, cache hits, cache misses, and uncached requests.
+  - Thread-safe `IFramePreparationBatch::metrics()` snapshot using the cache mutex shared with `prepare()`.
+  - Regression assertions for cache hits/misses, byte/entry ceilings, uncached requests, and concurrent equivalent requests.
+- Source commits: `8eafd99` (metrics value type), `78be9e8` (batch interface), `42237cc` (implementation), `7e0cff9` (tests).
+- Static read-back confirms the only in-repository implementation of `IFramePreparationBatch` is `FramePreparationBatchImpl`; counters and snapshot are synchronized by `cacheMutex_`. No resource ceilings or cache admission behavior were changed.
+- Validation pending: user-side Windows Debug/Release build, focused `FramePreparationUnitTests`, and full CTest in both configurations. Do not claim acceptance until these pass.
+- R-21 benchmark prep: defaults remain provisional. MainWindow does not currently use AlgorithmManagement/FramePreparationService even though the library is linked; isolated component benchmarks are possible, but end-to-end application measurement depends on the R-19 runtime integration decision. Windows process RSS/working-set observation is separate from the dispatcher's in-flight-byte and cache-reservation counters.
+- No default budget tuning or further source changes until the new metrics API is validated and representative workload requirements are defined. `master`, `hardstone`, and `develop/temp.txt` remain unchanged; no merge or promotion is authorized.
