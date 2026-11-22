@@ -1013,7 +1013,7 @@ This addendum supersedes earlier pending-validation statements where later user-
 
 ## 39. R-18 / R-20 grouped regression checkpoint — 2026-11-22
 
-**Branch:** feature/remediation-hardstone-2026-11-11  
+**Branch:** feature/remediation-hardstone-2026-11  
 **Code/test checkpoint before this documentation update:** 189043ecb8a675ed6c4f01e3a48f3af79cde3fcf
 
 ### R-18 — repeated source-session boundaries
