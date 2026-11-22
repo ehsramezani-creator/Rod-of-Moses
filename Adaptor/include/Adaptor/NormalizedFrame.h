@@ -20,6 +20,8 @@ struct NormalizedFrame final
     cv::Mat image;
     PixelFormat pixelFormat = PixelFormat::BGR8;
     ColorSpace colorSpace = ColorSpace::BGR;
+    // Optional media timeline; capturedAt/normalizedAt remain steady_clock.
+    std::optional<framecore::MediaTimestamp> mediaTimestamp;
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point normalizedAt{};
     std::string sourceName;
@@ -32,6 +34,7 @@ struct NormalizedFrame final
         : image(other.image.clone()),
           pixelFormat(other.pixelFormat),
           colorSpace(other.colorSpace),
+          mediaTimestamp(other.mediaTimestamp),
           capturedAt(other.capturedAt),
           normalizedAt(other.normalizedAt),
           sourceName(other.sourceName),
@@ -48,6 +51,7 @@ struct NormalizedFrame final
             image = std::move(independentImage);
             pixelFormat = other.pixelFormat;
             colorSpace = other.colorSpace;
+            mediaTimestamp = other.mediaTimestamp;
             capturedAt = other.capturedAt;
             normalizedAt = other.normalizedAt;
             sourceName = other.sourceName;
