@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Adaptor/InputFrameInfo.h"
+#include "Adaptor/TemporalController.h"
 
 #include <QWidget>
 
@@ -17,6 +18,7 @@ public:
 
     // Embeddable Adaptor panel displaying metadata prepared by InputFrameAdapter.
     void setInputFrameInfo(const InputFrameInfo& info);
+    void setTemporalStats(const TemporalController::Stats& stats);
     void clearInputFrameInfo();
     QPushButton* resetButton() const noexcept;
 
@@ -34,6 +36,8 @@ private:
     QLabel* resolutionValueLabel_ = nullptr;
     QLabel* nominalFpsValueLabel_ = nullptr;
     QLabel* fpsValueLabel_ = nullptr;
+    QLabel* targetFpsValueLabel_ = nullptr;
+    QLabel* actualOutputFpsValueLabel_ = nullptr;
     QLabel* pixelFormatValueLabel_ = nullptr;
     QLabel* colorSpaceValueLabel_ = nullptr;
     QLabel* frameNumberValueLabel_ = nullptr;
