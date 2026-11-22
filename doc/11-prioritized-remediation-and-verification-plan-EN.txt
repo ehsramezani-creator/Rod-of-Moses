@@ -1009,3 +1009,36 @@ This addendum supersedes earlier pending-validation statements where later user-
 7. **R-22 — bounded off-GUI scheduling:** move blocking capture and expensive normalization/processing to owned bounded workers only after source ownership, lifecycle, cancellation, and shutdown contracts are stable; measure latency distributions and queue freshness.
 
 **Completed validation checkpoints:** R-24 media timestamp pipeline; R-26 lifecycle implementation and review; R-21 cache-observability validation; R-27 core FPS contract/runtime metadata build-and-test validation. This does not authorize merge, promotion, or changes to `master`, `hardstone`, or `develop/temp.txt`.
+
+
+## 39. R-18 / R-20 grouped regression checkpoint — 2026-11-22
+
+**Branch:** feature/remediation-hardstone-2026-11-11  
+**Code/test checkpoint before this documentation update:** 189043ecb8a675ed6c4f01e3a48f3af79cde3fcf
+
+### R-18 — repeated source-session boundaries
+
+- Added testRepeatedSourceSessionTransitionsRejectStaleWork to the existing AlgorithmDispatcherUnitTests executable.
+- The test holds an old-session frame in flight, queues a second old-session frame, ends the session, and verifies that neither the queued frame nor the delayed old-generation result crosses into the next session.
+- It then exercises another end/begin pair as Reset semantics, verifies exact generation progression 1 → 2 → 3 → 4 → 5 → 6, and checks that only frames from generations 3 and 5 deliver results.
+- This complements the existing one-transition delayed-work tests and SourceSessionGate tests. It is a deterministic dispatcher-level regression, not yet a complete GUI acceptance matrix for Direct A→B, stop/restart, pause/resume, and repeated Adaptor activation/deactivation.
+- **Validation pending:** Windows Debug/Release builds; focused AlgorithmDispatcherUnitTests; full CTest in both configurations. No test execution is claimed for this new test yet.
+
+### R-20 — Release-disabled assertion audit
+
+- Audited all 28 C++ test source files registered in the current recursive feature-branch tree for standard assert(...) usage.
+- Found one remaining Release-disabled test harness in Adaptor/tests/InputFrameAdapterTests.cpp (46 assertion expressions).
+- Replaced those expressions with an always-active CHECK helper that reports the expression and line and aborts on failure. Function-call expressions are now evaluated in Release as well as Debug.
+- The existing FrameCore always-active CHECK and FrameCoreCheckFailureExitContract probe remain in place; no CTest target was added or removed, so the expected inventory remains 29.
+- **Static audit status:** no other standard assert(...) occurrences were found in the 28 test source files. This is a source audit, not runtime proof.
+- **Validation pending:** Windows Debug/Release builds; focused InputFrameAdapterUnitTests and FrameCoreCheckFailureExitContract; full CTest in both configurations.
+
+### Grouped Windows validation request
+
+Run both configurations after fetching this branch checkpoint:
+1. Build InputSourceApp and all test targets in Debug and Release.
+2. Run focused tests: AlgorithmDispatcherUnitTests, InputFrameAdapterUnitTests, and FrameCoreCheckFailureExitContract.
+3. Run the complete CTest suite in Debug and Release; verify that the inventory is 29 and no tests are skipped unexpectedly.
+4. Preserve all failure output; do not weaken stale-result or resize assertions.
+
+R-18 and R-20 remain OPEN until this validation is reported. All changes remain confined to feature/remediation-hardstone-2026-11; master, hardstone, and develop/temp.txt remain unchanged. No merge or promotion is authorized.
