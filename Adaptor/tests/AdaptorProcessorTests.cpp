@@ -32,6 +32,8 @@ framecore::StandardFrame makeFrame(
     frame.image = cv::Mat(height, width, CV_8UC3, cv::Scalar(10, 20, 30));
     frame.sourceName = "test-source";
     frame.sequence = sequence;
+    frame.mediaTimestamp = framecore::MediaTimestamp{std::chrono::milliseconds(1234),
+        framecore::MediaTimestampClockDomain::MediaTimeline};
     frame.capturedAt = capturedAt;
     frame.standardizedAt = capturedAt;
     return frame;
@@ -51,6 +53,10 @@ void testEndToEndDefaultPipeline()
     expect(output.isValid(), "pipeline output satisfies NormalizedFrame contract");
     expect(output.sequence == 1 && output.sourceName == "test-source",
            "pipeline preserves source identity and sequence");
+    expect(output.mediaTimestamp.has_value() &&
+           output.mediaTimestamp->value == std::chrono::milliseconds(1234) &&
+           output.mediaTimestamp->clockDomain == framecore::MediaTimestampClockDomain::MediaTimeline,
+           "algorithm-facing normalized frame preserves media time and its clock domain");
     expect(output.image.size() == cv::Size(4, 2),
            "default profile preserves source dimensions");
 }
@@ -95,6 +101,9 @@ void testSourceDescriptorPassesThroughProcessor()
 
     adaptor::NormalizedFrame output;
     expect(processor.tryGetNext(output, start), "descriptor-bearing normalized output is delivered");
+    expect(output.mediaTimestamp.has_value() &&
+           output.mediaTimestamp->value == std::chrono::milliseconds(1234),
+           "media timestamp remains available at the algorithm-facing boundary");
     expect(output.sourceDescriptor.sourceId == descriptor.sourceId &&
            output.sourceDescriptor.displayName == descriptor.displayName &&
            output.sourceDescriptor.sourceKind == descriptor.sourceKind &&
@@ -114,6 +123,9 @@ void testSourceDescriptorPassesThroughProcessor()
            output.sourceDescriptor.backendId == descriptor.backendId &&
            output.sourceDescriptor.identityStable == descriptor.identityStable,
            "source descriptor survives profile re-normalization");
+    expect(output.mediaTimestamp.has_value() &&
+           output.mediaTimestamp->value == std::chrono::milliseconds(1234),
+           "media timestamp survives profile re-normalization");
 }
 
 void testProfileControlsSpatialAndPixelNormalization()
