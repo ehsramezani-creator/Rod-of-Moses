@@ -100,6 +100,7 @@ void testSourceDescriptorPassesThroughProcessor()
            output.sourceDescriptor.sourceKind == descriptor.sourceKind &&
            output.sourceDescriptor.connectionKind == descriptor.connectionKind &&
            output.sourceDescriptor.backendId == descriptor.backendId &&
+           output.sourceDescriptor.nominalFps == descriptor.nominalFps &&
            output.sourceDescriptor.available == descriptor.available &&
            output.sourceDescriptor.identityStable == descriptor.identityStable,
            "all descriptor fields reach the algorithm-facing normalized frame");
