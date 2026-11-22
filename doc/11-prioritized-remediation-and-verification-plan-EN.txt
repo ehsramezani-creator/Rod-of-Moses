@@ -983,3 +983,29 @@ No other R-finding, runtime integration, queue policy, or source-rate behavior w
 - **Status: PASS — R-24 media timestamp metadata pipeline and Windows automated validation.** Evidence covers Debug/Release builds, focused timestamp/propagation tests, and full CTest suites in both configurations.
 - Scope boundary: the timestamp metadata is now available through the frame/algorithm-input contract, but this checkpoint does not assert that every future temporal algorithm has already implemented an explicit media-time versus processing-time policy. Each temporal algorithm must choose its intended clock semantics when its behavior is specified.
 - Retain the initial intermittent DirectCapture Release resize failure as historical evidence; do not infer a root cause or remove/relax the assertion.
+
+
+## Current validation reconciliation — 2026-11-22
+
+This addendum supersedes earlier pending-validation statements where later user-supplied Windows evidence is available; historical entries are retained.
+
+### R-21 cache observability validation
+- The feature checklist records successful Windows Debug and Release builds, focused `FramePreparationUnitTests` **1/1 in each configuration**, and full CTest **29/29 in each configuration** after the cache metrics API and regression assertions were added.
+- Therefore the cache-observability implementation is validated. R-21 remains OPEN only for representative workload benchmarks, long-session process memory/working-set observation, and evidence-based review of provisional resource ceilings.
+- Dispatcher in-flight bytes and FramePreparation cache reservations are component metrics, not process RSS. Do not tune limits before collecting the measurements in section 37 and obtaining the workload inputs listed there.
+
+### R-27 runtime FPS observability validation
+- Later Windows Debug/Release builds and full CTest runs passed **29/29 in each configuration** after the nominal-FPS metadata and Adaptor UI changes were present. This supersedes the earlier statement that those runtime changes still awaited a build/full-suite run.
+- R-27's core implementation and automated build/test checkpoint are therefore validated.
+- Retain a focused acceptance check of the complete source-rate/frame-selection-policy matrix (below, equal to, and above requested cap; unknown nominal rate; Drop/Latest/FixedInterval) and visual confirmation that the four distinct FPS values are correctly labeled in the Adaptor UI. Do not conflate this remaining matrix review with a failed build or an unvalidated core implementation.
+
+### Consolidated remaining acceptance work
+1. **R-18 — source-session edge matrix:** add/complete deterministic delayed old-generation in-flight result rejection across Direct A→B, stop/restart, reset, pause/resume, and repeated activate/deactivate transitions.
+2. **R-20 — Release test-harness audit:** finish the wider test-tree audit for configuration-dependent checks beyond the already validated FrameCore failure probe.
+3. **R-23/R-25/R-29/R-30 — DirectCapture edge matrix:** extend evidence for real D3D Map/clone failure handling where injectable, minimize/restore, rapid resize, and switching between distinct/same-title windows. Existing resource unit tests and Windows open/read/resize/close/reopen integration evidence remain PASS; do not repeat them as if untested.
+4. **R-21 — representative resource benchmarks:** obtain expected normal/maximum resolution and FPS, simultaneous worker count, and freshness-versus-completeness priority; run the section 37 controlled dispatcher/FramePreparation workloads and a long-session Windows Working Set/Private Bytes observation. Keep defaults provisional until measured.
+5. **R-28 — coordinate provenance:** specify and implement the versioned transform chain from normalized/algorithm coordinates back to source, window, and desktop coordinates; cover crop/resize/padding, DPI/window movement, stale transforms, and invalid numeric inputs.
+6. **R-19 — AlgorithmManagement runtime boundary:** make and document the architecture decision, then integrate or deliberately defer FramePreparationService with one authoritative dispatch path and lifecycle/result-threading tests.
+7. **R-22 — bounded off-GUI scheduling:** move blocking capture and expensive normalization/processing to owned bounded workers only after source ownership, lifecycle, cancellation, and shutdown contracts are stable; measure latency distributions and queue freshness.
+
+**Completed validation checkpoints:** R-24 media timestamp pipeline; R-26 lifecycle implementation and review; R-21 cache-observability validation; R-27 core FPS contract/runtime metadata build-and-test validation. This does not authorize merge, promotion, or changes to `master`, `hardstone`, or `develop/temp.txt`.
