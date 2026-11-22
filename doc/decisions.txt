@@ -288,3 +288,60 @@ For a product-grade GitHub integration, prefer a GitHub App over a broad persona
 - Do not build a universal "understand every project" monolith. Use small versioned adapters and expose unsupported capabilities honestly.
 - Do not make GitHub the project model: a repository is a source artifact; its project structure and execution requirements are discovered separately.
 - This decision is an approved architecture direction, not implemented functionality. It does not replace the separate Algorithm Registry/repository-acquisition design already recorded in the architecture reference.
+
+
+## 23. Provider-neutral repository and workspace contracts — design specification — 2026-11-22
+
+This section refines section 22 into implementation-ready contract responsibilities. It is a design specification only; no types or APIs are implemented by this record.
+
+### Core domain records
+
+- **ProviderId:** stable provider identifier (initially \`github\`); never use a provider SDK type as a core-domain type.
+- **RepositoryIdentity:** ProviderId + canonical host + owner/namespace + repository name + provider-native immutable ID when available. Canonical remote URL is metadata, not the sole identity key.
+- **RepositorySnapshot:** identity, display name/description, visibility, archived/fork flags, default branch, timestamps, and observed access capabilities. Treat this as a time-stamped snapshot, not live truth.
+- **RevisionRef:** ref name, ref kind (branch/tag/commit), resolved commit SHA, and optional protection/immutability metadata when the provider exposes it.
+- **RepositoryCapability:** operation plus access level and evidence (provider permission, local tool availability, policy approval). Keep remote authorization separate from local execution capability.
+- **WorkspaceIdentity:** repository identity + workspace ID + base commit SHA + selected revision + local workspace location managed internally. Do not expose credentials or assume a single permanent checkout per repository.
+- **ProjectDetectionResult:** zero or more detected project roots, adapter IDs/versions, marker evidence, confidence/status, and unresolved conflicts. Support monorepos and unknown project types.
+- **OperationResult:** typed success/partial/failure, operation ID, affected repository/workspace/revision, structured diagnostics, retryability, and redacted correlation data.
+
+### Contract ownership
+
+| Contract | Owns | Must not own |
+|---|---|---|
+| \`IGitProvider\` | Hosting identity, authentication session, repository discovery/metadata, refs, provider-native collaboration APIs/events | Local clone/worktree/build execution |
+| \`IGitClient\` | Git clone/fetch/ref resolution/status/diff/commit/push primitives | GitHub repository discovery or project-type inference |
+| \`ICredentialBroker\` | Secure credential acquisition, refresh, scope, expiry, revocation | Business workflows or logging secret values |
+| \`IWorkspaceManager\` | Isolated workspace create/open/snapshot/close/cleanup and base-commit tracking | Build-system-specific command construction |
+| \`IProjectAdapter\` | Project-root detection, project metadata, toolchain requirements, supported configure/build/test/package/run capabilities | Authentication, remote repository writes, process execution |
+| \`IExecutionBackend\` | Execute an approved execution plan with isolation, cancellation, resource limits, output and exit status | Repository discovery or project semantics |
+| \`ICapabilityPolicy\` | Evaluate requested action against user approval, provider permission, workspace state, and execution policy | Provider-specific API calls |
+
+### Essential behavior
+
+1. Repository discovery must be read-only and paginated; preserve provider pagination/rate-limit information and return partial results explicitly.
+2. Resolve every selected branch/tag to a commit SHA before creating a workspace. Record the base SHA so diffs and reproducibility do not depend on a moving branch name.
+3. Workspaces must be isolated per task and repository revision. A task must not silently reuse another task's dirty working tree.
+4. Project detection must return multiple project roots where appropriate and must preserve an Unknown/Generic result when no adapter matches.
+5. An adapter declares capabilities and required tool versions; the application must not infer that build/test/run is available merely because a manifest exists.
+6. Project adapters produce declarative execution plans. The execution backend validates policy and approval, then runs them in an isolated process/container/remote environment. Repository-defined scripts remain untrusted.
+7. Remote writes (branch creation, file updates, push, PR creation) are separate capabilities and require explicit user authorization at the operation boundary.
+8. All long-running operations support cancellation, bounded output, timeout/resource policy, and structured diagnostics. Cancellation request is not reported as successful termination until the process/backend confirms completion.
+9. Provider errors remain distinguishable: authentication required, permission denied, repository not found/inaccessible, rate limited, network failure, conflict, unsupported capability, and partial response.
+10. Contract versions and adapter compatibility are checked before activation. Unknown newer manifest fields should be handled according to a documented forward-compatibility policy, not silently misinterpreted.
+
+### First vertical-slice acceptance criteria
+
+- User can authorize GitHub access and see only repositories granted to the app.
+- User can select a repository and inspect metadata, branches/tags, and a resolved commit SHA without modifying the remote.
+- The application creates a separate workspace pinned to that commit and reports its clean/dirty state.
+- Project detection identifies CMake/C++, Visual Studio/MSBuild, and Python examples; it supports multiple roots and reports unknown repositories without crashing.
+- No repository command, build, test, script, push, or PR is executed in this slice.
+- Tests cover pagination, partial/rate-limited responses, inaccessible repositories, branch movement between listing and selection, workspace isolation, dirty-workspace handling, monorepos, unknown projects, and missing adapter toolchains.
+
+### Deferred decisions
+
+- Exact provider SDK/HTTP library and Git implementation (native Git CLI versus libgit2) require a dependency, portability, licensing, and deployment review.
+- Container runtime and remote execution service are not selected. Local process execution is not automatically considered a secure sandbox.
+- Adapter packaging/distribution and third-party plugin trust/signature model require a separate security design before external adapter installation.
+- Write workflows, build/test execution, package deployment, and autonomous code modification are intentionally outside the first vertical slice.
