@@ -114,7 +114,7 @@ int main()
                 exitCode = EXIT_FAILURE;
             }
 
-            if (exitCode == EXIT_SUCCESS && !source.open())
+            if (!source.open())
             {
                 std::cerr << "FAILED: DirectFrameSource could not open the test window.\n";
                 exitCode = EXIT_FAILURE;
