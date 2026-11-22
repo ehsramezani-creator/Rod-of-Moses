@@ -253,6 +253,7 @@ int main()
                 sameTitleSessionId = descriptor.sourceId;
                 if (descriptor.displayName != firstDisplayName ||
                     sameTitleSessionId.empty() ||
+                    sameTitleSessionId == firstSessionId ||
                     sameTitleSessionId == reopenedSessionId ||
                     descriptor.identityStable)
                 {
@@ -292,6 +293,8 @@ int main()
                 if (descriptor.displayName.empty() ||
                     descriptor.displayName == firstDisplayName ||
                     differentTitleSessionId.empty() ||
+                    differentTitleSessionId == firstSessionId ||
+                    differentTitleSessionId == reopenedSessionId ||
                     differentTitleSessionId == sameTitleSessionId ||
                     descriptor.identityStable)
                 {
