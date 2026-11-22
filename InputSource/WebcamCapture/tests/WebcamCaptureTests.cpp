@@ -4,6 +4,7 @@
 #include <opencv2/core/mat.hpp>
 
 #include <iostream>
+#include <chrono>
 #include <string>
 
 namespace
@@ -109,6 +110,15 @@ int main()
           "Provider-issued camera identity is marked stable");
     check(identifiedDescriptor.connectionKind == framecore::ConnectionKind::LocalDevice,
           "Camera descriptor identifies a local device connection");
+
+    framecore::RawFrame reusedFrame;
+    reusedFrame.mediaTimestamp = framecore::MediaTimestamp{
+        std::chrono::milliseconds(500),
+        framecore::MediaTimestampClockDomain::MediaTimeline};
+    check(!identifiedSource.read(reusedFrame),
+          "Closed webcam source does not produce a frame");
+    check(!reusedFrame.mediaTimestamp.has_value(),
+          "Live webcam read clears any stale media timestamp");
 
     std::cout << "\nFailures: " << failures << '\n';
     return failures == 0 ? 0 : 1;
