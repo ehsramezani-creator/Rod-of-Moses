@@ -706,3 +706,17 @@ As long as testing or running the application on the user's computer is not requ
 - The earlier resize failure was not reproduced in five isolated runs. Its root cause remains unknown; preserve the resize assertion and do not classify the prior full Release run as passing.
 - Next: rerun the **complete Release CTest suite**. R-24 remains OPEN until the full Release suite passes; Debug full suite is already 29/29 and focused R-24 tests are 5/5 in both configurations.
 - Feature branch only; `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
+
+
+## R-24 — full Windows Debug/Release validation passed — 2026-11-22
+
+- User reports successful Debug and Release builds, including the Release standalone deployment.
+- Focused R-24 test set: **5/5 passed in Debug and 5/5 in Release**.
+- Full Debug CTest: **29/29 passed**, 0 failures.
+- Initial full Release CTest: **28/29**; sole failure was DirectCaptureWindowsIntegrationTests reporting that resize did not deliver a changed-dimension frame.
+- Isolated Release retest of DirectCaptureWindowsIntegrationTests with `--repeat until-fail:5`: **5/5 passed** (2.48 sec total). The earlier failure was not reproduced; root cause remains unknown.
+- Subsequent full Release CTest: **29/29 passed**, 0 failures (4.93 sec), including DirectCaptureWindowsIntegrationTests.
+- User reports `git status -sb` clean on `feature/remediation-hardstone-2026-11`, tracking `origin/feature/remediation-hardstone-2026-11`.
+- **R-24 timestamp metadata pipeline and its Windows automated validation are PASS** for the tested feature source checkpoint. Debug and Release full suites both pass. Preserve the earlier intermittent Release resize failure in the record; do not weaken its assertion or claim its root cause is known.
+- Scope boundary: this validates media timestamp acquisition/propagation, Recorded seek/range behavior represented by the tests, and live-source timestamp clearing. It does not by itself establish that every future temporal algorithm has selected and implemented a media-time versus processing-time policy; that remains an algorithm-level contract to apply when such algorithms require temporal semantics.
+- No merge or promotion is authorized. `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
