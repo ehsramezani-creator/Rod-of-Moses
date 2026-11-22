@@ -23,8 +23,24 @@ public:
 
     ~LifecycleTaskRunner() override
     {
-        Q_ASSERT_X(thread_ == nullptr, "LifecycleTaskRunner",
-            "The owner must outlive the running task and its queued completion.");
+        waitForFinished();
+    }
+
+    // Emergency owner teardown may happen after the application event loop
+    // has stopped, when the queued GUI-thread completion cannot be delivered.
+    // Disconnect it, join the worker, and destroy the now-finished QThread.
+    // The completion callback is intentionally discarded in this path.
+    void waitForFinished() noexcept
+    {
+        QThread* thread = thread_;
+        if (!thread)
+            return;
+
+        QObject::disconnect(thread, nullptr, this, nullptr);
+        thread->wait();
+        if (thread_ == thread)
+            thread_ = nullptr;
+        delete thread;
     }
 
     bool start(Task task, Completion completion)
