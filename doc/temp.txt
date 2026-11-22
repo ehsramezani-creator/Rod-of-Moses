@@ -752,3 +752,25 @@ R-24 and R-26 are not open tasks. R-21 is not blocked on cache metrics validatio
 - **Windows validation is pending** for these latest test changes. Build Debug/Release; run focused AlgorithmDispatcherUnitTests, InputFrameAdapterUnitTests and FrameCoreCheckFailureExitContract; then run full CTest in both configurations and verify all 29 tests execute.
 - R-18 remains open for the full GUI transition matrix (Direct A→B, stop/restart, pause/resume, Reset and repeated Adaptor activation/deactivation). R-20 remains open until the Release build and full test runs verify the always-active checks.
 - The develop/temp.txt documentation-reorganization roadmap was read and remains complete/read-only. Do not edit it. master and hardstone remain unchanged; no merge or promotion is authorized.
+
+
+## R-18 / R-20 — Windows Debug/Release validation passed — 2026-11-22
+
+- User supplied successful Debug and Release builds on `InputSource/build-r26-validation-baseline`.
+- Focused tests passed **3/3 in Debug** and **3/3 in Release**: `AlgorithmDispatcherUnitTests`, `InputFrameAdapterUnitTests`, and `FrameCoreCheckFailureExitContract`.
+- Full CTest passed **29/29 in Debug** (4.79 s) and **29/29 in Release** (4.98 s), with zero failures. `DirectCaptureWindowsIntegrationTests` passed in both full runs.
+- The first full Debug run immediately after the build had one transient DirectCapture resize failure (28/29); a subsequent complete Debug run passed 29/29. No root cause is established; retain the historical failure and do not weaken the resize assertion.
+- **R-18 automated dispatcher regression: PASS** for the repeated end/begin and stale in-flight/queued work cases represented by the new test. The full GUI transition acceptance matrix (Direct A→B, stop/restart, pause/resume, Reset, repeated Adaptor activation/deactivation) remains OPEN.
+- **R-20 Release-active test harness audit: PASS** for the reviewed 28 C++ test source files: the 46 InputFrameAdapter assertions were replaced with CHECK, no other standard `assert(...)` uses were found, and the focused Debug/Release plus full 29-test suites passed. This does not claim coverage for unregistered or non-C++ test harnesses.
+- This supersedes the R-18/R-20 Windows-validation-pending status in checkpoint 39. No source-session GUI matrix is inferred from CTest alone.
+
+## R-23 — injectable mapped-texture failure seam — 2026-11-22
+
+- Added `detail::withMappedTexture` to `DirectCapture/src/ScopedTextureUnmap.h`. The production DirectFrameSource now invokes its actual D3D `Map` call through this shared seam; the unmap guard is created only after Map succeeds and remains alive throughout the mapped-image clone.
+- Reworked DirectCaptureResourceTests to exercise the same seam with an injected Map operation: successful Map invokes the callback and unmaps once; failed Map skips the callback and does not Unmap; an exception from the mapped operation still unmaps exactly once.
+- Commits: `46ecdda` (seam), `bbd4494` (production use), `2a453a3` (regression tests).
+- Static Git read-back confirms the production Map path uses the seam and all three regression cases are present.
+- **Windows validation pending** for this latest source/test change: Debug and Release builds, focused `DirectCaptureResourceUnitTests`, and full CTest in both configurations. The fake Map injection verifies the shared control-flow boundary; it is not a hardware/driver-level D3D failure injection.
+- R-23 remains OPEN until Windows validation and any feasible device/driver-level failure evidence are reviewed. R-25/R-29/R-30 remain open for the additional DirectCapture acceptance matrix described in the current remaining-work list.
+
+Feature branch HEAD after these commits: `2a453a371ed2ba623d26bd7bf5c9c34dbd3fff13`. `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
