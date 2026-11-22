@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 namespace framecore::detail
 {
 
@@ -29,5 +31,21 @@ private:
     Context* context_ = nullptr;
     Texture* texture_ = nullptr;
 };
+
+// Shared injectable boundary for Map success/failure and mapped-resource use.
+// The callback runs while the resource is mapped; Unmap is guaranteed on exit.
+template <typename Context, typename Texture, typename MapOperation, typename MappedOperation>
+bool withMappedTexture(
+    Context* context,
+    Texture* texture,
+    MapOperation&& mapOperation,
+    MappedOperation&& mappedOperation)
+{
+    if (!std::forward<MapOperation>(mapOperation)())
+        return false;
+
+    ScopedTextureUnmap<Context, Texture> unmap(context, texture);
+    return static_cast<bool>(std::forward<MappedOperation>(mappedOperation)());
+}
 
 } // namespace framecore::detail
