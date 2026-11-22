@@ -101,7 +101,14 @@ void testUnknownSourceFpsCannotSatisfyMinimum()
 
     const auto result = adaptor::ProfileValidator::validate(
         adaptor::ProcessingProfile{}, spec, source);
-    expect(!result.isCompatible(), "unknown preserved FPS cannot satisfy a minimum FPS requirement");
+    expect(!result.isCompatible(), "unknown source FPS cannot satisfy a minimum FPS requirement");
+
+    adaptor::ProcessingProfile cappedProfile;
+    expect(cappedProfile.setTargetFps(30.0), "requested delivery cap configured");
+    const auto cappedResult = adaptor::ProfileValidator::validate(
+        cappedProfile, spec, source);
+    expect(!cappedResult.isCompatible(),
+           "a requested cap cannot prove unknown source capability meets a minimum"); 
 }
 
 void testUnknownSourceFpsCannotSatisfyMaximumConstraint()
