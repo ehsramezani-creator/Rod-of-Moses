@@ -21,7 +21,8 @@ struct InputFrameInfo
 
     int width = 0;
     int height = 0;
-    double fps = 0.0;
+    double nominalFps = 0.0;
+    double fps = 0.0; // measured from capturedAt intervals
 
     QString pixelFormat = QStringLiteral("Unknown");
     QString colorSpace = QStringLiteral("Unknown");
