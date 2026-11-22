@@ -54,6 +54,7 @@ void testSourceDescriptorIsPreservedAsMetadata()
     descriptor.sourceKind = framecore::SourceKind::Camera;
     descriptor.connectionKind = framecore::ConnectionKind::USB;
     descriptor.backendId = "Media Foundation";
+    descriptor.nominalFps = 59.94;
     descriptor.available = true;
     descriptor.identityStable = true;
 
@@ -65,6 +66,8 @@ void testSourceDescriptorIsPreservedAsMetadata()
     assert(info.sourceKind == QStringLiteral("Camera"));
     assert(info.connectionKind == QStringLiteral("USB"));
     assert(info.backendId == QStringLiteral("Media Foundation"));
+    assert(info.nominalFps > 59.9 && info.nominalFps < 60.0);
+    assert(info.fps == 0.0); // nominal capability is not measured arrival rate
     assert(info.identityStable);
 }
 
@@ -98,6 +101,7 @@ void testSecondFrameUpdatesMeasuredFps()
         makeFrame(2, start + std::chrono::milliseconds(40)),
         QStringLiteral("Direct"), true));
 
+    assert(adapter.latestInfo().nominalFps == 0.0);
     assert(adapter.latestInfo().fps > 24.0);
     assert(adapter.latestInfo().fps < 26.0);
     assert(adapter.latestInfo().frameNumber == 2);
