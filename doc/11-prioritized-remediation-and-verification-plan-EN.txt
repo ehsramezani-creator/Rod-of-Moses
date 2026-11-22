@@ -945,8 +945,10 @@ Implemented on the feature branch:
 
 Commits: f057e3f (validator), ce0ba3a and d47c439 (regression tests).
 
-**Validation pending:** Windows Debug/Release build, focused ProfileValidatorUnitTests, and full CTest suites. No test result is claimed yet.
+**Historical validation:** Validator-only changes were validated at `19bfb96` as recorded above; subsequent runtime metadata/UI changes remain unvalidated.
 
-**Remaining R-27 scope:** Runtime observability must clearly expose nominal source FPS, requested delivery cap, measured input FPS, and actual delivered FPS. TemporalController currently exposes target/measured-input/actual-output values, but nominal source capability is not yet carried into its runtime metrics. This requires a separately reviewed metadata/metrics contract change; do not silently rename existing public fields.
+**Runtime FPS observability implementation checkpoint (feature branch):** `SourceDescriptor::nominalFps` now carries provider-reported capability (zero means unknown); `InputFrameInfo::nominalFps` is kept separate from measured `fps`; `SourceFrameInfo` and `ProfileValidator` consume nominal capability only. Recorded sources populate nominal FPS from the media header when finite and positive; Direct and Webcam remain unknown until their providers can report a defensible nominal rate. The Adaptor UI now displays nominal source FPS, measured input FPS, requested delivery cap, and actual delivered FPS. `TemporalController::Stats` remains the source of target/measured-input/actual-output counters. Focused regression coverage was extended for metadata propagation and source-capability validation.
+
+**Validation status:** The validator-only implementation at `19bfb96` passed Debug and Release builds, focused ProfileValidator tests, and full CTest (29/29 each). The new runtime metadata/UI changes are later commits and still require Windows Debug/Release build and full test validation.
 
 No other R-finding, runtime integration, queue policy, or source-rate behavior was changed. GitHub integration design is parked. master, hardstone, and develop/temp.txt remain unchanged; no merge/promotion authorized.
