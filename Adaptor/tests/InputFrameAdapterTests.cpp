@@ -15,7 +15,7 @@ void check(bool condition, const char* expression, int line)
     if (condition)
         return;
 
-    std::cerr << "[FAIL] Line " << line << ": " << expression << '\\n';
+    std::cerr << "[FAIL] Line " << line << ": " << expression << '\n';
     std::abort();
 }
 
