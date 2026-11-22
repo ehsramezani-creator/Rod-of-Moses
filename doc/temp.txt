@@ -529,3 +529,16 @@ As long as testing or running the application on the user's computer is not requ
 - The earlier Release full-suite failure of `DirectCaptureWindowsIntegrationTests` was not reproduced on the updated source; this is consistent with a transient/flaky failure, but does not by itself establish its root cause.
 - Emergency teardown code and its regression test are now build- and test-validated in both configurations. GUI Close/Stop probes remain previously accepted; do not repeat them without a concrete defect.
 - R-26 remains OPEN pending final lifecycle-path review. Feature branch only; no merge or promotion is authorized.
+
+
+## R-26 final lifecycle-path review — 2026-11-22
+
+- Read the complete role directory on `master/roles`; applied the Technical Lead, Software Architect, Senior Software Engineer, C++/Qt Engineer, Real-Time Systems Engineer, QA Engineer, Build/Release Engineer, and Technical Writer responsibilities to this review.
+- Re-read the independent `develop/temp.txt` documentation-reorganization checklist. It remains separate and was not modified; no R-26 work was transferred into it.
+- Reviewed `LifecycleTaskRunner.h`, all seven `MainWindow::startLifecycleTask` call sites, MainWindow Close/destructor/source-stop paths, `AlgorithmDispatcher::stop()`, worker session transitions, and Template Matching result delivery on the feature branch.
+- Static review PASS: lifecycle worker closures retain shared dispatcher/candidate/result ownership and do not access MainWindow, widgets, or GUI-affine capture sources. Blocking dispatcher transitions and joins remain off the GUI thread; GUI-affine cleanup occurs after worker completion. Emergency MainWindow teardown joins the lifecycle task, stops/joins the dispatcher, then releases capture sources without starting another asynchronous task.
+- No additional source-code defect was found; no application source change was made during this review.
+- Documentation update: prioritized remediation plan section 35 records the review, exact validation evidence, and coverage boundary (the MainWindow event-loop-bypass destructor route is statically reviewed but has no dedicated end-to-end GUI test).
+- Automated validation on source commit `385a221`: Debug and Release builds succeeded; focused LifecycleTaskRunner test 1/1 in each; full CTest 29/29 in each. Previously reported GUI Close and Stop probes remain PASS; they were not repeated.
+- R-26 lifecycle implementation, registered automated validation, and final static review are complete for the defined scope. Limitation remains: an indefinitely non-cooperative in-process connector can delay shutdown indefinitely; a hard termination bound requires process isolation.
+- Latest documentation commit: recorded in the GitHub commit history for this branch. `master`, `hardstone`, and `develop/temp.txt` remain unchanged; no merge or promotion is authorized.
