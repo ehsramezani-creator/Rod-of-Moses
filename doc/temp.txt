@@ -809,4 +809,4 @@ Feature branch HEAD after these commits: `2a453a371ed2ba623d26bd7bf5c9c34dbd3fff
   - HWND destruction while capture is open, followed by unavailable/read-failure verification and safe close.
 - No production capture code, public contract, or CMake target was changed. This is integration coverage for observable window lifecycle behavior; it does not prove stable physical-window identity, exact intermediate resize delivery, or real D3D Map/device failure injection.
 - **Windows validation pending:** build Debug and Release; run the focused `DirectCaptureWindowsIntegrationTests` target and the full CTest suite in both configurations. Preserve logs and distinguish PASS/FAIL/SKIP. Do not close R-23/R-25/R-29/R-30 based on source edits alone.
-- Current source commit: `1293308`. Feature branch only; `master`, `hardstone`, and `develop/temp.txt` unchanged. No merge or promotion authorized.
+- Current source commit: `08f9c3d` (follow-up assertion also verifies that same-title and distinct-title HWND sessions differ from both earlier sessions). Feature branch only; `master`, `hardstone`, and `develop/temp.txt` unchanged. No merge or promotion authorized.
