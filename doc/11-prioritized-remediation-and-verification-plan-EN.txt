@@ -874,3 +874,60 @@ Implemented on `feature/remediation-hardstone-2026-11`:
 - The dispatcher exposes per-worker queue/processing metrics and aggregate in-flight bytes; the frame-preparation cache now exposes per-batch counters/reservations. Process working-set/RSS must be measured separately on Windows during representative long sessions.
 - R-21 remains OPEN pending Windows validation and representative workload/long-session measurements. No default budget changes are authorized by this checkpoint.
 - Feature branch only; `master`, `hardstone`, and `develop/temp.txt` remain unchanged. No merge or promotion is authorized.
+
+## 37. R-21 representative benchmark protocol — design checkpoint — 2026-11-22
+
+**Purpose:** establish measured workload baselines before changing any resource ceiling. This is a component-level benchmark plan, not an end-to-end application performance claim.
+
+### Scope and architecture boundary
+
+- Benchmark the active Direct/Adaptor/AlgorithmDispatcher path separately from the currently isolated AlgorithmManagement components.
+- `InputSource/src/main.cpp` does not currently instantiate `AlgorithmManager` or `FramePreparationService`. Therefore FramePreparation/BaseFrameFactory results characterize those modules only; do not present them as application pipeline throughput.
+- End-to-end benchmarking of AlgorithmManagement remains blocked on the R-19 runtime integration decision. No R-19 architecture decision is implied here.
+- Do not modify default budgets, queue policies, worker counts, or application source as part of baseline collection.
+
+### Workload dimensions to record
+
+- Frame geometry and pixel format (at minimum BGR8; include GRAY8 only where the exercised path supports it).
+- Input rate and measured delivered/submitted rate; source type (Direct, Recorded, Webcam) where physically available.
+- Number of active connector workers, each worker's target FPS, queue policy (Latest/FIFO/FixedInterval), and queue capacity.
+- Connector service-time profile (fast, near input cadence, and deliberately slower than input cadence).
+- Build/configuration, exact source commit, CPU model/core count, RAM, Windows version, camera/video characteristics, and background load.
+
+Use a small controlled matrix first, not a full Cartesian product:
+1. **Unsaturated baseline:** one worker, Latest, default queue capacity, service time comfortably below the input frame interval.
+2. **Saturation/backpressure:** one worker, Latest, service time above the input interval; verify replacement and bounded queue behavior.
+3. **FIFO pressure:** one worker, FIFO, same overload profile; quantify rejection and completeness trade-off.
+4. **Fan-out:** two and then four workers receiving the same submitted frame; compare aggregate throughput and in-flight accounting.
+5. **Lifecycle repetition:** repeated start/stop/source-session transitions with a fixed workload; inspect residual queue and memory behavior.
+
+Frame sizes/rates should be swept as test parameters (for example 720p, 1080p, and 4K; 15/30/60 FPS) only if the selected source and machine can sustain them. These are experimental points, not product requirements or acceptance targets.
+
+### Measurements
+
+- Dispatcher per-worker metric deltas: submitted, enqueued, replaced, rejected, processed, failed, exceptions, staleDiscarded, cancelled, timedOut, queue high-water/depth/capacity, total/max queue wait, and total/max processing duration.
+- Dispatcher aggregate `inFlightFrameBytes()` sampled during the run and after all work/retained references are released.
+- FramePreparation batch metrics: cachedEntries, reservedOutputBytes, cacheHits, cacheMisses, uncachedRequests; record external elapsed time and completed requests because this metrics API does not measure duration.
+- Windows process memory separately: Working Set, Private Bytes/commit, and peak Working Set; sample at a fixed interval and retain time series. Component counters are not RSS and must not be added together as if they were process memory.
+- Throughput (completed frames/sec), input-to-result age/latency distribution, CPU utilization, failures, and queue policy outcomes. Existing aggregate max/total timing counters do not provide p50/p95/p99; obtain those from a benchmark harness or timestamped samples rather than inferring percentiles.
+- Record warm-up, measurement window, and cool-down separately. Proposed starting protocol: 30-second warm-up, at least 3 repeated 2-minute measurement runs per short case, then one 30-minute steady-state run for the selected representative case. Adjust duration only with a recorded reason.
+
+### FramePreparation isolated cases
+
+- BaseFrame creation at selected dimensions and format.
+- BGR8-to-GRAY8 conversion; ROI-only preparation; resize; FitWithPadding; and repeated identical requests within one batch versus distinct requests that cannot reuse cache entries.
+- Record input/output dimensions, request type, elapsed time, cache metrics, and process memory. Keep each batch's lifetime explicit; do not compare cache counters across batches as if they were process-wide.
+
+### Review criteria and safeguards
+
+- Confirm queue depth never exceeds configured capacity; explain expected Latest replacements versus FIFO/FixedInterval rejections.
+- Confirm in-flight byte reservations return to baseline after queued/executing/connector-retained frame references are released.
+- Look for memory stabilization after warm-up and repeated lifecycle cycles, not a simplistic requirement that RSS immediately returns to its startup value (allocator/runtime retention may keep pages resident).
+- Compare throughput, freshness/latency, completeness, and memory together. No single metric authorizes a budget increase.
+- Do not tune ceilings until workload requirements and repeatable measurements exist. Do not claim hard real-time behavior on Windows.
+- No application source, CMake, tests, or runtime integration changes are part of this design checkpoint.
+
+### Inputs still needed before selecting the representative run
+
+The product owner/user must identify the expected normal and upper-bound operating workload: typical/max frame resolution and FPS, expected number of simultaneous algorithm workers, and whether the priority is freshest-frame latency or processing every frame. Until confirmed, the matrix remains exploratory and no budget acceptance threshold is set.
+
