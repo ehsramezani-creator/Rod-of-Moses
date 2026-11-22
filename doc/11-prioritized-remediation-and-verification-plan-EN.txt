@@ -972,3 +972,14 @@ No other R-finding, runtime integration, queue policy, or source-rate behavior w
 - **MSMF fixture diagnosis — 2026-11-22:** The diagnostic run on `cfe017f` showed the temporary AVI contained only three frames. MSMF accepted the 100 ms seek but advanced its reported frame position to the end after the first post-seek decode, leaving no second frame for the test. The test's expectation of two frames from a 3-frame fixture was therefore backend/fixture-invalid. Commit `a1966ef` removes temporary diagnostics, expands the fixture to eight frames, and validates all emitted range timestamps as increasing and within `[100ms, 500ms)`, without assuming MSMF seeks to an exact frame. This is a test correction, not a production timestamp change; Windows focused Debug validation is pending.
 
 - **Range-boundary implementation follow-up — 2026-11-22:** Commit `a04208d` adds a post-decode exclusive-end check using the backend-reported media position, in addition to the existing pre-read guard. This prevents a backend whose pre-read position lags the decoded frame from delivering a frame whose reported media position is at/after the range end. The expanded 8-frame fixture and range assertions are in `a1966ef`. Windows focused validation is pending; do not treat R-24 as closed.
+
+
+**Final Windows validation — 2026-11-22:**
+- User reports successful Debug and Release builds for the tested feature source checkpoint.
+- Focused R-24 test set passed **5/5 in Debug and 5/5 in Release**.
+- Full Debug CTest passed **29/29**, 0 failures.
+- The first full Release run passed **28/29**; the sole failure was `DirectCaptureWindowsIntegrationTests` (resize did not deliver changed dimensions). The exact Release integration test was then repeated in isolation five times and passed **5/5** (2.48 sec total). Its earlier failure was not reproduced; root cause remains unknown and the resize assertion was not weakened.
+- A subsequent full Release CTest passed **29/29**, 0 failures (4.93 sec), including DirectCapture integration.
+- **Status: PASS — R-24 media timestamp metadata pipeline and Windows automated validation.** Evidence covers Debug/Release builds, focused timestamp/propagation tests, and full CTest suites in both configurations.
+- Scope boundary: the timestamp metadata is now available through the frame/algorithm-input contract, but this checkpoint does not assert that every future temporal algorithm has already implemented an explicit media-time versus processing-time policy. Each temporal algorithm must choose its intended clock semantics when its behavior is specified.
+- Retain the initial intermittent DirectCapture Release resize failure as historical evidence; do not infer a root cause or remove/relax the assertion.
