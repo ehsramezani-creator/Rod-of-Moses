@@ -160,6 +160,38 @@ void testOpenReadCloseAndReopenSameFile()
 
     check(source.setRangeMilliseconds(100.0, 300.0),
           "A half-open media range can be selected");
+
+    // Diagnostic probe: report the selected OpenCV backend's raw seek/read
+    // position behavior independently of RecordedFrameSource's range logic.
+    {
+        cv::VideoCapture probe(videoPath.string());
+        if (probe.isOpened())
+        {
+            std::cout << "[DIAG] Range probe backend: "
+                      << probe.getBackendName() << '\\n';
+            const bool seekAccepted = probe.set(cv::CAP_PROP_POS_MSEC, 100.0);
+            std::cout << "[DIAG] Seek 100ms accepted=" << seekAccepted
+                      << ", posMsecBeforeRead="
+                      << probe.get(cv::CAP_PROP_POS_MSEC)
+                      << ", posFramesBeforeRead="
+                      << probe.get(cv::CAP_PROP_POS_FRAMES) << '\\n';
+            for (int index = 0; index < 2; ++index)
+            {
+                cv::Mat probeImage;
+                const bool decoded = probe.read(probeImage);
+                std::cout << "[DIAG] Range probe read " << index
+                          << " decoded=" << decoded
+                          << ", posMsecAfterRead="
+                          << probe.get(cv::CAP_PROP_POS_MSEC)
+                          << ", posFramesAfterRead="
+                          << probe.get(cv::CAP_PROP_POS_FRAMES) << '\\n';
+            }
+        }
+        else
+        {
+            std::cout << "[DIAG] Range probe could not open the fixture\\n";
+        }
+    }
     check(source.read(frame) && frame.mediaTimestamp.has_value() &&
           frame.mediaTimestamp->value >= std::chrono::milliseconds(99) &&
           frame.mediaTimestamp->value <= std::chrono::milliseconds(101),
