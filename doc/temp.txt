@@ -197,7 +197,6 @@ As long as testing or running the application on the user's computer is not requ
 - This matches `InputSource/vcpkg.json` builtin-baseline and the hardstone build guide. Proceed with a fresh isolated configure at `InputSource/build-r26-validation-baseline`, setting `VCPKG_ROOT` to the dedicated checkout and `VCPKG_DOWNLOADS` to the separate downloads directory. Do not alter either checkout or existing build directories.
 - Previous configure attempt with the other vcpkg root remains invalid; no build or tests have yet run for the current R-26 source state. R-26 remains OPEN; hardstone/master unchanged.
 
-
 ## R-26 Windows configure and test discovery — 2026-11-20
 
 - User successfully configured a fresh Visual Studio 18 2026 x64 build at `InputSource/build-r26-validation-baseline` using the dedicated vcpkg checkout at the manifest baseline. vcpkg installed the pinned Qt 6.11.3 and OpenCV 4.14.0 packages; CMake configure and generation completed successfully.
@@ -397,8 +396,7 @@ As long as testing or running the application on the user's computer is not requ
 
 ## R-26 asynchronous Adaptor activation — Windows validation passed — 2026-11-21
 
-- User reports that code commit `f47724aac2b51031215cf826665c37525286cac5` builds successfully in both Debug and Release on Windows.
-- Debug CTest: **27/27 passed**, 0 failures (4.50 sec); DirectCaptureWindowsIntegrationTests passed (0.50 sec).
+- User reports that code commit `f47724aac2b51031215cf826665c37525286cac5` builds successfully in both Debug and Release on Windows.- Debug CTest: **27/27 passed**, 0 failures (4.50 sec); DirectCaptureWindowsIntegrationTests passed (0.50 sec).
 - Release CTest: **27/27 passed**, 0 failures (4.01 sec); DirectCaptureWindowsIntegrationTests passed (0.50 sec).
 - Total: **54/54 test executions passed** across Debug and Release.
 - This validates compilation and the full automated 27-test inventory for the asynchronous Adaptor activation change. Manual GUI validation remains outstanding: confirm activation/deactivation responsiveness and that no frame is submitted before asynchronous source-session startup completes.
@@ -557,3 +555,14 @@ As long as testing or running the application on the user's computer is not requ
 - Validation pending: user-side Windows Debug/Release build, focused `FramePreparationUnitTests`, and full CTest in both configurations. Do not claim acceptance until these pass.
 - R-21 benchmark prep: defaults remain provisional. MainWindow does not currently use AlgorithmManagement/FramePreparationService even though the library is linked; isolated component benchmarks are possible, but end-to-end application measurement depends on the R-19 runtime integration decision. Windows process RSS/working-set observation is separate from the dispatcher's in-flight-byte and cache-reservation counters.
 - No default budget tuning or further source changes until the new metrics API is validated and representative workload requirements are defined. `master`, `hardstone`, and `develop/temp.txt` remain unchanged; no merge or promotion is authorized.
+
+## R-21 cache observability — Windows validation passed — 2026-11-22
+
+- User fast-forwarded the local feature branch to source/documentation HEAD `14b8dc8`; working tree was clean and matched origin.
+- Debug and Release builds both succeeded using `InputSource/build-r26-validation-baseline`.
+- Focused `FramePreparationUnitTests`: **1/1 passed** in Debug and **1/1 passed** in Release.
+- Full CTest: **29/29 passed** in Debug and **29/29 passed** in Release, including `DirectCaptureWindowsIntegrationTests`.
+- The new cache metrics API, synchronized snapshot, and regression assertions are now validated on the user's Windows environment. No test failures or build errors were reported.
+- R-21 remains OPEN for representative workload benchmarks, long-session memory/working-set observation, and review of provisional resource budgets. Cache `reservedOutputBytes` and dispatcher in-flight bytes are component-level accounting, not process RSS.
+- Benchmark boundary remains unchanged: MainWindow does not currently use AlgorithmManagement/FramePreparationService; isolated component benchmarks are possible, while end-to-end application measurement depends on the R-19 runtime integration decision.
+- No default budget tuning, merge, or promotion is authorized. `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
