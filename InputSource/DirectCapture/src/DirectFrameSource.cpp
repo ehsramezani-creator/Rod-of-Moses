@@ -199,29 +199,31 @@ bool DirectFrameSource::read(RawFrame& frame)
         d3dContext_->CopyResource(stagingTexture_.get(), sourceTexture.get());
 
         D3D11_MAPPED_SUBRESOURCE mapped{};
-        const HRESULT mapResult = d3dContext_->Map(
-            stagingTexture_.get(), 0, D3D11_MAP_READ, 0, &mapped);
+        return detail::withMappedTexture(
+            d3dContext_.get(),
+            stagingTexture_.get(),
+            [&]
+            {
+                return SUCCEEDED(d3dContext_->Map(
+                    stagingTexture_.get(), 0, D3D11_MAP_READ, 0, &mapped));
+            },
+            [&]
+            {
+                cv::Mat mappedBgra(
+                    static_cast<int>(stagingHeight_),
+                    static_cast<int>(stagingWidth_),
+                    CV_8UC4,
+                    mapped.pData,
+                    static_cast<size_t>(mapped.RowPitch));
 
-        if (FAILED(mapResult))
-            return false;
+                cv::Mat ownedBgra = mappedBgra.clone();
+                if (ownedBgra.empty())
+                    return false;
 
-        detail::ScopedTextureUnmap<ID3D11DeviceContext, ID3D11Texture2D>
-            unmap(d3dContext_.get(), stagingTexture_.get());
-        cv::Mat mappedBgra(
-            static_cast<int>(stagingHeight_),
-            static_cast<int>(stagingWidth_),
-            CV_8UC4,
-            mapped.pData,
-            static_cast<size_t>(mapped.RowPitch));
-
-        cv::Mat ownedBgra = mappedBgra.clone();
-
-        if (ownedBgra.empty())
-            return false;
-
-        frame.image = std::move(ownedBgra);
-        frame.capturedAt = std::chrono::steady_clock::now();
-        return true;
+                frame.image = std::move(ownedBgra);
+                frame.capturedAt = std::chrono::steady_clock::now();
+                return true;
+            });
     }
     catch (...)
     {
