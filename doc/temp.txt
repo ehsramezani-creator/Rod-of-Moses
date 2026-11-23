@@ -722,25 +722,31 @@ As long as testing or running the application on the user's computer is not requ
 - No merge or promotion is authorized. `master`, `hardstone`, and `develop/temp.txt` remain unchanged.
 
 
-## Current remaining engineering work — reconciled after R-24 — 2026-11-22
+## Current remaining engineering work — reconciled after Windows validation — 2026-11-23
 
-This is the current compact status; detailed requirements and historical checkpoints remain in `doc/11-prioritized-remediation-and-verification-plan-EN.txt`.
+This is the current compact status. Detailed requirements and historical evidence remain in `doc/11-prioritized-remediation-and-verification-plan-EN.txt`.
 
-**Validated:** R-24 media timestamps (focused 5/5 Debug + 5/5 Release; full CTest 29/29 in both); R-26 lifecycle implementation/review (full 29/29 both configurations and reported GUI Close/Stop probes); R-21 cache observability (focused 1/1 and full 29/29 both configurations); R-27 core FPS contract/runtime metadata build and full-test checkpoint (29/29 both configurations).
+**Validated checkpoints:**
+- **R-24:** media-timestamp pipeline; focused tests 5/5 and full CTest 29/29 in Debug and Release.
+- **R-26:** lifecycle implementation and static ownership review; full CTest 29/29 in Debug and Release; reported GUI Close and delayed Stop probes PASS. No hard shutdown-time bound is claimed for non-cooperative connectors.
+- **R-21:** cache observability implementation; focused test 1/1 and full CTest 29/29 in Debug and Release.
+- **R-27:** core source-capability/FPS metadata and Adaptor labels; full CTest 29/29 in Debug and Release.
+- **R-18 automated regression:** repeated end/begin generation test rejects queued and delayed stale work; focused and full Debug/Release validation PASS. The separate GUI transition matrix remains OPEN.
+- **R-20:** Release-active CHECK conversion and audit PASS for the reviewed 28 registered C++ test source files; focused tests and full CTest 29/29 in Debug and Release PASS.
+- **R-23/R-25/R-29/R-30 DirectCapture grouped integration:** minimize/restore, rapid resize, same-HWND reopen, same-title/distinct-title window switching, session-ID distinctions, and HWND invalidation passed the reported Debug/Release build, focused integration, and full CTest checks. The summary supplied for this checkpoint did not include exact CTest totals.
+- **D3D failure-injection boundary:** deterministic Map/Unmap success/failure/exception ownership tests use the production seam. A real driver/device Map failure was not reproduced; the recorded decision is not to add a broad COM mock or flaky device-removal test solely for this purpose.
 
-**Remaining, in dependency order:**
-1. **R-18:** complete delayed stale in-flight result and repeated source-session transition matrix.
-2. **R-20:** finish audit for Release-disabled assertions across the wider test tree; FrameCore failure probe already passes.
-3. **R-23/R-25/R-29/R-30:** extend DirectCapture acceptance for D3D failure injection, minimize/restore, rapid resize, and distinct/same-title window switching. Existing resource tests and Windows resize/reopen integration remain validated.
-4. **R-21:** collect representative dispatcher/FramePreparation benchmarks and long-session Windows process-memory observations; obtain workload targets before tuning provisional limits.
-5. **R-27:** finish the below/equal/above source-rate and Drop/Latest/FixedInterval acceptance matrix; visually verify the four Adaptor FPS labels.
-6. **R-28:** implement versioned coordinate-transform provenance and round-trip/error-boundary tests.
-7. **R-19:** decide and execute (or explicitly defer) AlgorithmManagement runtime integration, preserving one dispatch path.
-8. **R-22:** implement bounded capture/normalization scheduling off the GUI thread after ownership and lifecycle contracts are stable.
+**Remaining work, in dependency order:**
+1. **R-18 GUI acceptance:** Direct A→B, stop/restart, pause/resume, Reset, and repeated Adaptor activation/deactivation. Automated dispatcher coverage does not replace this GUI matrix.
+2. **R-21:** collect representative dispatcher/FramePreparation benchmarks and long-session Windows Working Set/Private Bytes observations; obtain workload targets before tuning provisional limits.
+3. **R-27:** complete below/equal/above source-rate and Drop/Latest/FixedInterval policy acceptance, and visually verify the four distinct Adaptor FPS labels. Core implementation and automated tests are already validated.
+4. **R-28:** implement versioned coordinate-transform provenance and round-trip/error-boundary tests.
+5. **R-19:** decide and document the AlgorithmManagement runtime boundary; integrate or explicitly defer FramePreparationService while preserving one authoritative dispatch path.
+6. **R-22:** implement bounded capture/normalization scheduling off the GUI thread only after ownership, lifecycle, cancellation, and shutdown contracts are stable.
 
-R-24 and R-26 are not open tasks. R-21 is not blocked on cache metrics validation; it is open for benchmarks and budget review. R-27's core implementation/build/test checkpoint is validated; its remaining item is the explicit policy/UI acceptance matrix.
+Do not repeat the already-passing DirectCapture grouped automated matrix without a concrete defect. Do not describe actual driver-level D3D Map failure as tested. The broader GUI source/session acceptance remains separate.
 
-`develop/temp.txt` is a separate documentation-reorganization checklist and remains read-only. No changes to `master`, `hardstone`, or `develop/temp.txt`; no merge or promotion is authorized.
+`develop/temp.txt` is an independent documentation-reorganization checklist and remains read-only. `master` and `hardstone` remain read-only; no merge or promotion is authorized.
 
 
 ## Grouped R-18 / R-20 regression checkpoint — 2026-11-22
