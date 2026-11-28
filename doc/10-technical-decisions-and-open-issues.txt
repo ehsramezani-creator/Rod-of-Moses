@@ -529,3 +529,30 @@ This section supersedes older status summaries in Sections 8, 15, 18, and 20–2
 - **Other gated work:** CV-EVAL and ALG-2B remain approval-gated; REL-VER and REL-DBG remain optional/non-blocking.
 
 `doc/DEVELOPMENT-BACKLOG.txt` is the sole authority for active task status, sequencing, blockers, and acceptance criteria. This section is a concise technical cross-reference, not a duplicate checklist. `develop` remains the sole authorized write branch; `hardstone` and `master` remain read-only. No branch promotion/synchronization, hosted CI/cloud action, account/security-setting change, or additional spend is authorized here.
+
+## 25. ENG-R19 architecture assessment — 2026-11-29
+
+**Status: PROPOSED — Project Owner decision required.** This is a technical recommendation based on the current `develop` source review; it is not an accepted decision and does not authorize runtime migration.
+
+### Verified current boundary
+
+- MainWindow currently sends `adaptor::NormalizedFrame` directly to `AlgorithmDispatcher`; Template Matching is attached directly to that dispatcher.
+- `AlgorithmManager` already owns an `AlgorithmDispatcher`, accepts `shared_ptr<const adaptor::NormalizedFrame>`, and forwards submissions to that dispatcher. Its registry/manager/module lifecycle foundation is therefore usable as the future application-facing boundary without inventing a second frame-ingress type.
+- `AlgorithmConnector::AlgorithmInput` retains the immutable normalized frame plus memory lease, delivery time, source generation, and configuration epoch.
+- `BaseFrameFactory` and `FramePreparationService` form a separate preparation path from `StandardFrame` to `PreparedFrame`. It is not part of `AlgorithmManager::submit` and no production PreparedFrame-to-AlgorithmInput bridge exists.
+
+### Recommendation for owner decision
+
+1. Adopt AlgorithmManager as the only application-facing algorithm lifecycle/dispatch boundary; retain AlgorithmDispatcher as its internal execution/fan-out engine.
+2. Keep NormalizedFrame/AlgorithmInput as the authoritative ingress contract for the first integration stage, preserving immutable shared ownership, source/session generation, configuration epoch, sequence, descriptor, and time metadata.
+3. Explicitly defer mandatory FramePreparationService/PreparedFrame integration. Preserve those types and tests; do not add a conversion/copy to every frame until real module input requirements and measured reuse justify it.
+4. Keep static module registration for the current stage. Dynamic plugin loading, ABI guarantees, external installation, and the generic management UI remain separate design/approval topics.
+5. Require queued GUI result delivery and prohibit synchronous lifecycle calls from worker-thread result handlers.
+
+### Risks and gates
+
+- The synchronous connector process API has no cooperative cancellation/deadline; resolve R-26 bounded shutdown before introducing long-running/untrusted algorithms.
+- The migration must preserve existing Template Matching behavior and source-session generation semantics. Its actual migration to an `IAlgorithmModule` and related UI work remain under the separate ALG-2B approval gate.
+- Any accepted decision must specify manager/registry lifetime, registration timing, callback threading, source-session forwarding, migration/rollback, and focused tests.
+
+**Current disposition:** ENG-R19 preparatory review is complete at the documentation level; the architecture choice remains pending Project Owner approval. No source/API/runtime changes or validation runs were performed. See document 06, Section 13. R-19 remains OPEN — APPROVAL GATED until the owner records the decision.
