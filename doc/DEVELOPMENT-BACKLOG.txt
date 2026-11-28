@@ -142,7 +142,8 @@ The Project Owner's 2026-11-28 direction supersedes the temporary `auto`-only au
 - **Fixture coverage added:** Both XML shapes; nullable Errors; nonzero generic Errors; Disabled counts; multi-suite and two-report Debug/Release-style aggregation; schema v2 Disabled field; single-run and integrated Native report propagation.
 - **Evidence boundary:** Changes were read back from Git and statically reviewed. Fixture tests were **not executed**; no Windows/MSVC Debug or Release CTest XML was generated or validated. The owner currently excludes Windows tests and CI, so these checks are deferred until that restriction changes. No CI or cloud runner was used.
 - **Return to:** R-16 in document 10 Section 18 and parser/report architecture in document 09; dated evidence in document 01.
-- **Remaining:** Execute the report and runner fixture suites, then verify fresh Windows/MSVC Debug/Release CTest XML and integrated report behavior when explicitly authorized.
+- **Combined fixture entry point (2026-11-29):** `tools/tests/automation-all.tests.ps1` runs the report-parser fixture and Native runner E2E fixture sequentially in one PowerShell invocation, preserving each suite's exit code and aggregating assertion counts. This combines local fixture execution only; it does not invoke GitHub Actions or replace real Windows/MSVC XML verification.
+- **Remaining:** Execute the combined fixture entry point, then verify fresh Windows/MSVC Debug/Release CTest XML and integrated report behavior. The 2026-11-29 local Debug/Release Build and CTest run passed, but no matching XML report was generated/found; exact CTest counts were not included in the supplied summary.
 
 ### AUTO-MAINT — Recurring automation/security maintenance
 
