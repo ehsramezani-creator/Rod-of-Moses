@@ -1,5 +1,6 @@
 #include "FrameManager.h"
 #include "FramePipeline.h"
+#include "FrameSource.h"
 
 #include <opencv2/core.hpp>
 
@@ -26,6 +27,56 @@ void check(bool condition, const char* expression, int line)
 }
 
 #define CHECK(expression) check(static_cast<bool>(expression), #expression, __LINE__)
+
+void testSourceLifecycleContractFailsClosedByDefault()
+{
+    class DefaultSource final : public IFrameSource
+    {
+    public:
+        bool open() override { return true; }
+        bool read(RawFrame&) override { return false; }
+        bool isOpened() const override { return false; }
+        void close() noexcept override {}
+        std::string name() const override { return "default-source"; }
+    } source;
+
+    const auto admission = evaluateBoundedLifecycleAdmission(source);
+    CHECK(!admission.admitted);
+    CHECK(admission.failedOperation == SourceOperation::Open);
+    CHECK(!admission.reason.empty());
+}
+
+void testSourceLifecycleContractRequiresEvidenceAndFiniteBounds()
+{
+    SourceLifecycleContract contract;
+    const auto qualify = [](SourceOperationGuarantee& operation,
+                            const char* evidence)
+    {
+        operation.mode = SourceCancellationMode::InterruptibleCall;
+        operation.maxStopToReturn = std::chrono::milliseconds(20);
+        operation.evidenceId = evidence;
+        operation.environment = "Windows test backend / version pinned";
+    };
+
+    qualify(contract.open, "open-cancel-test");
+    qualify(contract.read, "read-cancel-test");
+    qualify(contract.close, "close-cancel-test");
+    CHECK(contract.supportsBoundedLifecycle());
+
+    contract.read.evidenceId.clear();
+    CHECK(!contract.supportsBoundedLifecycle());
+    CHECK(contract.firstUnqualifiedOperation() == SourceOperation::Read);
+
+    contract.read.evidenceId = "read-cancel-test";
+    contract.close.maxStopToReturn = std::chrono::nanoseconds::zero();
+    CHECK(!contract.supportsBoundedLifecycle());
+    CHECK(contract.firstUnqualifiedOperation() == SourceOperation::Close);
+
+    contract.close.maxStopToReturn = std::chrono::milliseconds(20);
+    contract.seek.required = true;
+    CHECK(!contract.supportsBoundedLifecycle());
+    CHECK(contract.firstUnqualifiedOperation() == SourceOperation::Seek);
+}
 
 void testBgrFramePreservesNativeSize()
 {
@@ -183,6 +234,8 @@ int main(int argc, char* argv[])
         return failures == 0 ? 0 : 1;
     }
 
+    testSourceLifecycleContractFailsClosedByDefault();
+    testSourceLifecycleContractRequiresEvidenceAndFiniteBounds();
     testBgrFramePreservesNativeSize();
     testMissingMediaTimestampRemainsUnavailable();
     testFrameManagerOwnsIndependentImageData();
