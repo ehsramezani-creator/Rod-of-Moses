@@ -35,6 +35,20 @@ public:
         return true;
     }
 
+    bool supportsCooperativeCancellation() const noexcept override
+    {
+        return true;
+    }
+
+    algorithm_connector::AlgorithmExecution process(
+        const algorithm_connector::AlgorithmInput& input,
+        const algorithm_connector::AlgorithmExecutionContext& context) override
+    {
+        if (context.shouldStop())
+            return {};
+        return process(input);
+    }
+
     algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
     {
