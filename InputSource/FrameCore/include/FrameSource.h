@@ -219,6 +219,5 @@ inline SourceLifecycleAdmission evaluateBoundedLifecycleAdmission(
         std::string("Source is not eligible for bounded lifecycle: missing verified ") +
         operation + " cancellation/maximum-blocking contract"};
 }
-};
 
 } // namespace framecore
