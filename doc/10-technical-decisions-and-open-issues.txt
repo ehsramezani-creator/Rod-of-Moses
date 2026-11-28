@@ -513,3 +513,19 @@ The integrated report consumed the two JUnit inputs and reported 58 total / 58 p
 - **Preservation:** No snapshot, build/cache directory, JUnit file, JSON report, or text report was deleted. No cloud execution or additional cloud spend occurred.
 
 This dated result supersedes the earlier pending-validation statements for R-15 and R-16 only within the evidence stated above; historical records remain as chronology.
+
+
+## 24. Current backlog and validation disposition — 2026-11-29
+
+This section supersedes older status summaries in Sections 8, 15, 18, and 20–21 wherever they describe AUTO-R15/AUTO-R16 as open or treat the 2026-11-19 automation pause as a continuing block on the local validation explicitly authorized and completed on 2026-11-29. Older technical findings and dated review statements remain historical unless explicitly superseded here.
+
+- **AUTO-R15 — CLOSED:** persistent LDM source/build identity, cache mismatch rejection, exclusive lock/contention, real Configure + Debug/Release Build/CTest, and repeat Configure passed. Evidence: Section 23 and document 09 Section 27.9.
+- **AUTO-R16 — CLOSED:** local fixture suite passed 35/35 assertions; fresh Debug/Release CTest JUnit XML and integrated Schema v2 aggregation passed with 58/58 tests and zero failures. Evidence: Section 23 and document 09 Section 27.9.
+- **AUTO-R07 — OPEN / APPROVAL GATED:** hosted Windows CI, artifact retrieval, and clean-machine Release package evidence remain outstanding; no cloud execution or additional spend is authorized.
+- **AUTO-R10 — DEFERRED BY OWNER:** AI-tool adoption remains unapproved.
+- **AUTO-R14 — DEFERRED BY OWNER:** shared-settings integration remains deferred; preserve the helper/configuration pair until explicitly reopened.
+- **AUTO-MAINT — OPEN / READ-ONLY:** recurring PR, security-alert, release-note, and compatibility review; no settings changes or dependency merges.
+- **Engineering work:** ENG-R18, ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28 remain in the central backlog with their individual acceptance and approval gates. R-20, R-23, R-24, R-25, and R-26 are recorded as completed/implemented in Section 20 and must not be listed as remaining tasks without new evidence.
+- **Other gated work:** CV-EVAL and ALG-2B remain approval-gated; REL-VER and REL-DBG remain optional/non-blocking.
+
+`doc/DEVELOPMENT-BACKLOG.txt` is the sole authority for active task status, sequencing, blockers, and acceptance criteria. This section is a concise technical cross-reference, not a duplicate checklist. `develop` remains the sole authorized write branch; `hardstone` and `master` remain read-only. No branch promotion/synchronization, hosted CI/cloud action, account/security-setting change, or additional spend is authorized here.
