@@ -15,9 +15,9 @@ If instructions conflict, follow the higher-authority source and stop for the Pr
 
 ## 2. Current repository operating boundary
 
-- **Current automation write scope:** the Project Owner's latest explicit direction authorizes writes only on `auto` for the bounded non-Windows automation tasks. All other branches are read-only for this work. This scoped instruction supersedes the older develop-only working direction for automation tasks; it does not authorize branch promotion or synchronization.
-- **Source protection / Rule 1:** the default restriction is no modification of application source code or application modules; only automation-related files are otherwise in scope. A later, explicit, task-specific Project Owner instruction may create a narrow exception for the documentation or role files it names. That exception authorizes only those named documentation changes, does not amend the six permanent rules in `temp.txt`, and never authorizes application source/module changes or unrelated automation work.
-- **Automation:** bounded non-Windows automation investigation, documentation, and tooling changes are reopened on `auto` only. Do not run Windows tests/builds, application/package validation, GitHub Actions, cloud execution, paid fallback, or change quota/account/security settings. Keep additional cloud spend at $0. AI-tool adoption, installation, model download, account connection, and pilot remain separately approval-gated.
+- **Current write scope:** `develop` is the sole authorized write branch. The Project Owner has authorized task-scoped changes to application source code, modules, automation, and documentation on `develop`; keep every change within the active task and its acceptance criteria. `hardstone` and `master` remain read-only. `auto` is a temporary branch and is not an authorized write target; preserve it without deleting or changing its ref because the Project Owner will handle it.
+- **Source changes:** task-scoped application source/module changes are authorized on `develop` by the Project Owner's current direction. Keep changes within the active backlog item and its acceptance criteria. Material architecture/public-contract decisions, dependencies, settings, and unrelated work remain approval-gated; this authorization does not grant validation permission.
+- **Automation:** automation implementation and its integration are carried on `develop`. Remaining Windows validation, application/package validation, GitHub Actions/cloud execution, paid fallback, quota/account/security-setting changes, and additional cloud spend remain separately gated. Keep additional cloud spend at $0. AI-tool adoption, installation, model download, account connection, and pilot remain deferred unless the Project Owner makes a new explicit decision.
 - **Cost:** additional cloud spend must remain $0. Do not enable paid usage, increase quotas/spending limits, or trigger paid fallback.
 - **Validation:** do not run builds, tests, GUI/hardware checks, package validation, or CI unless the Project Owner explicitly requests it.
 - **Security:** never access, request, expose, or commit secrets, credentials, tokens, private keys, or `.env` contents.
@@ -28,7 +28,7 @@ If instructions conflict, follow the higher-authority source and stop for the Pr
 
 ### Before work
 
-1. Read this `AGENTS.md` first, then read root `temp.txt` from `auto` and preserve its six permanent rules.
+1. Read this `AGENTS.md` first, then read root `temp.txt` from `develop` and preserve its six permanent rules.
 2. Confirm the exact branch and HEAD; inspect target paths and relevant repository state. Do not rely on an old commit or another branch's inventory.
 3. Read `roles/README.txt` and only the role instructions relevant to the task.
 4. Read the canonical topic documents relevant to the task. The detailed index is `doc/README-EN.txt`.
