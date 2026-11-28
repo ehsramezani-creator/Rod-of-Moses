@@ -1,6 +1,6 @@
 # Development Automation and AI Tools
 
-**Status:** PAUSED by Project Owner as of 2026-11-19 — existing tools and historical backlog are preserved; do not resume implementation or cloud execution until explicitly reopened  
+**Status:** Local automation implementation and validation active scope completed for AUTO-R15/AUTO-R16 (2026-11-29); hosted/cloud automation remains paused and separately approval-gated  
 **Created:** 2026-11-18
 
 ## 1. Purpose and boundary
@@ -41,7 +41,7 @@ All of these are dated records. Inspect current workflow files and recent runs b
 - Historical local isolated validation of the earlier SharedRunner/Native implementations recorded successful end-to-end Configure, Debug Build, Debug CTest (24/24), Release Build, and Release CTest (24/24) sequences across both backends (96 test executions). These results do not validate the later Native-only entry points or their current source-snapshot/build-directory behavior; they are not GitHub-hosted CI results.
 - The later Windows CI run for PR #8 (run ID `44133290850`) concluded failure after approximately three seconds. The available connection did not return the job log, so the cause remains unknown. Do not attribute the failure to quota, YAML, PowerShell, CMake, Build, or CTest without evidence.
 - Real Windows Configure, Debug/Release Build, Debug/Release CTest, Schema v2 artifact validation, and Release package verification remain unconfirmed by that CI run.
-- Current remaining work is narrower: R-07 requires real cloud Windows CI/build/test/artifact and clean-machine Release-package evidence; R-14 requires an owner decision on shared-settings reintegration versus deferral; R-15 requires an owner-approved local LDM build-tree/concurrency policy plus sequential and overlapping Windows validation; and R-16 requires parser remediation and fresh current-version Debug/Release JUnit XML verification. The `-RepoRoot` caller contract is documented and the current workflow/E2E fixture pass it explicitly. Schema v2 construction and fixture coverage are present; current Windows integration evidence and desirable current-version report-write-failure regression coverage remain separate follow-ups. R-11's branch-topology decision is a prerequisite to choosing an implementation/promotion route. Do not infer authorization to resume automation, edit implementation files, or trigger cloud runs from this status summary.
+- Current automation disposition (2026-11-29): AUTO-R15 and AUTO-R16 are CLOSED after local Windows/MSVC validation on `develop` (35/35 fixture assertions; Debug and Release each 29/29 CTest; integrated Schema v2 report 58/58; repeat Configure on the persistent LDM tree PASS). AUTO-R07 remains gated for hosted Windows CI, artifact retrieval, and clean-machine Release-package acceptance; AUTO-R10 remains deferred by owner decision; AUTO-R14 remains deferred until its Windows resume gate is explicitly reopened; AUTO-MAINT is read-only and recurring. Current task status is authoritative in `doc/DEVELOPMENT-BACKLOG.txt`; the old R-11 promotion prerequisite is superseded by the 2026-11-28 develop-only branch direction. Report-write-failure injection remains a possible maintenance improvement, not a registered acceptance blocker. Do not infer authorization for hosted/cloud execution or account/security-setting changes.
 
 The dated implementation and validation chronology is in document 01, Section 12. Current automation architecture and technical interpretation are in this document; the authoritative review register and detailed open items are in document 10, Sections 14–15 and 18. Keep local fixture evidence separate from cloud CI evidence.
 
@@ -887,3 +887,17 @@ The Project Owner supplied the output of `tools/rod-dev.ps1 validate -RepoRoot <
 - **AUTO-R15 disposition:** The real persistent workspace completed Configure, both builds, and both CTest runs. A subsequent `rod-dev configure` against the same persistent LDM build tree also passed: CMake Configure completed in 7.82 s, vcpkg dependencies were already installed, and the Schema v2 report returned SUCCESS with exit code 0. Together with the repeated-Configure E2E fixture, this closes the persistent-tree repeatability acceptance check. AUTO-R15 is CLOSED for the implementation and validation scope recorded here.
 - **AUTO-R16 disposition:** Fresh current-toolchain Debug/Release JUnit generation and integrated Schema v2 parsing/aggregation are now validated. Close R-16; generic JUnit and CTest nullable-Errors/Disabled semantics remain covered by the 35-assertion fixtures.
 - **Scope boundary:** No GitHub Actions, cloud execution, GUI/manual capture, or clean-machine package acceptance occurred. Build-time standalone deployment output is not clean-machine package validation. No existing snapshot, build tree, cache, or report was deleted.
+
+
+## 27.10 Current automation disposition reconciliation — 2026-11-29
+
+This current-state note supersedes older OPEN/PAUSED summaries in Sections 4, 12, 20, 21, 24, and 26 wherever they describe R-15 or R-16 as unfinished, or imply that the 2026-11-19 global automation pause still blocks the owner-authorized local work completed on 2026-11-29. Those dated passages remain historical evidence.
+
+- **AUTO-R15 — CLOSED:** persistent source/build identity, cache mismatch rejection, exclusive workspace locking, fixture concurrency, real persistent LDM Configure/Debug/Release Build/CTest, and repeat Configure all passed. See Section 27.9 and the central backlog.
+- **AUTO-R16 — CLOSED:** 35/35 local fixture assertions passed; fresh current-toolchain Debug/Release JUnit XML was generated and parsed; the integrated report reconciled 58/58 tests with zero failures. See Section 27.9 and the central backlog.
+- **AUTO-R07 — OPEN / SEPARATELY GATED:** hosted Windows CI, artifact retrieval, and clean-machine Release package evidence remain outstanding. No Actions/cloud run is authorized by this note; additional cloud spend remains $0.
+- **AUTO-R10 — DEFERRED BY OWNER:** no tooling installation, model download, account connection, agent setup, or pilot.
+- **AUTO-R14 — DEFERRED BY OWNER:** shared-settings helper/configuration pair remains preserved; resume only after the Windows gate and explicit owner reopening.
+- **AUTO-MAINT — OPEN / READ-ONLY:** periodic review only; no dependency merges or repository/security-setting changes.
+
+The 2026-11-28 branch direction makes `develop` the sole write branch and `hardstone`/`master` read-only. This does not authorize branch promotion/synchronization or hosted/cloud execution. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task/status register; do not maintain a duplicate checklist here.
