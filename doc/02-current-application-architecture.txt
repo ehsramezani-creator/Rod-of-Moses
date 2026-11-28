@@ -272,3 +272,13 @@ The implementation and validation evidence is historical evidence carried from t
 ## Development-task tracking
 
 Open lifecycle, performance, rate-policy, coordinate-provenance, AlgorithmManagement, and GUI-scheduling work described by this architecture is tracked centrally in `doc/DEVELOPMENT-BACKLOG.txt` under ENG-R18, ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28. This document remains the source of architectural facts and requirements; the central register owns task status and completion/return tracking.
+
+## 13. ENG-R22 off-GUI scheduling design — develop review, 2026-11-29
+
+The current `MainWindow` QTimer callback still performs source reads, FrameManager conversion, AdaptorProcessor validation/normalization, temporal admission, and algorithm submission synchronously on the GUI thread. Algorithm connector processing alone is delegated to AlgorithmDispatcher workers. The one-shot LifecycleTaskRunner used for source/lifecycle operations is not a frame scheduler and its teardown joins the task without a cancellation deadline.
+
+The proposed ENG-R22 topology is a single explicitly owned capture/processing worker per active source session. It owns source open/read/seek/close and performs FrameManager plus AdaptorProcessor work serially. GUI controls send queued, generation-tagged commands; immutable frame/status results return to the GUI through queued delivery. Widgets and presentation remain GUI-thread-only. A GUI timer may refresh presentation but must not perform capture or normalization.
+
+Admission must be bounded: live sources use a latest-frame mailbox (initial capacity one, with replacement/drop metrics); Recorded playback uses a small bounded FIFO with backpressure and strict order. Source open, stop, switch, seek/range reset, and close advance a generation; stale work is rejected before GUI presentation or algorithm submission. All mutable source/processor state stays within its owning worker; only immutable owned payloads cross threads.
+
+This is a design baseline, not an implemented topology. See document 10, Section 26 for ownership, cancellation, backpressure, error, shutdown, migration, and acceptance details. R-26's non-cooperative connector and unbounded join residual means bounded shutdown is not yet established. No source code was changed and no runtime validation was performed.
