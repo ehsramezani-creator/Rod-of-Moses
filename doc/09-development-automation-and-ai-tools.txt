@@ -752,9 +752,9 @@ No automation script, workflow, GitHub setting, build, test, package, or cloud r
 Paused automation tasks R-07, R-10, R-14, R-15, and R-16 are tracked as AUTO-R07, AUTO-R10, AUTO-R14, AUTO-R15, and AUTO-R16 in `doc/DEVELOPMENT-BACKLOG.txt`. This document remains the technical home for automation architecture, historical analysis, requirements, and evidence limitations; it is not a parallel live task checklist. Do not resume any paused item until the Project Owner explicitly reopens the automation workstream.
 
 
-## 27. Owner-authorized non-Windows automation continuation — 2026-11-24
+## 27. Historical owner-authorized automation continuation — 2026-11-24 (superseded 2026-11-28)
 
-The Project Owner explicitly reopened the automation workstream for execution of its remaining tasks, with the following current limits: do not perform Windows tests/builds or application/package validation; do not trigger or rerun GitHub Actions; keep additional cloud spend at $0; modify only the `auto` branch; do not modify application source/modules. This authorization supersedes the 2026-11-19 pause only within those limits. It does not authorize paid services, quota changes, account/security-setting changes, or Windows execution.
+The 2026-11-24 instruction temporarily reopened non-Windows automation work on `auto` only and excluded application-source/module changes, Windows tests/builds, application/package validation, GitHub Actions, cloud execution, and additional spend. This remains a historical record of the work completed under that scope. The Project Owner's 2026-11-28 direction now makes `develop` the sole authorized write branch and authorizes task-scoped application source/module, automation, and documentation changes there. The old validation, cloud-cost, account/security, and AI-adoption gates remain unless separately changed.
 
 ### 27.1 AUTO-R07 / hosted-runner diagnosis — read-only evidence
 
@@ -772,7 +772,7 @@ The run records and job metadata do not expose retrievable execution logs or art
 
 The selected model is a **stable source-snapshot path plus a persistent default CMake build path, serialized by an exclusive local workspace lock**. This preserves the separate `configure`, `build`, `test`, and `run` action workflow while keeping CMake's `CMAKE_HOME_DIRECTORY` identity stable between invocations.
 
-Changes on `auto`:
+Changes originally implemented on `auto` and now included in the integrated `develop` baseline:
 - `tools/rod-dev.ps1` now uses `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot` and the persistent `build` directory by default.
 - The script acquires `rod-dev.lock` with exclusive file sharing before operating on the workspace. A competing `rod-dev` invocation fails with an actionable message instead of concurrently modifying/using the same snapshot/build tree.
 - Configure checks an existing `CMakeCache.txt` and rejects a missing or mismatched `CMAKE_HOME_DIRECTORY` before invoking CMake.
@@ -785,11 +785,11 @@ Changes on `auto`:
 
 - AUTO-R10: OpenCode/Ollama/model adoption remains an explicit owner decision. No model, service, connection, or pilot was initiated.
 - AUTO-R14: reintegrate shared settings or deliberately defer remains an owner/maintenance decision. No settings integration or configuration change was made.
-- AUTO-R16: parser implementation remains on `auto`; fixture execution and fresh Windows/MSVC Debug/Release XML validation remain pending.
+- AUTO-R16: parser implementation is included in the integrated `develop` baseline; fixture execution and fresh Windows/MSVC Debug/Release XML validation remain pending.
 - AUTO-R07: current hosted CI, report/artifact retrieval, and clean-machine Release package acceptance remain deferred because Windows/cloud execution is excluded.
 - AUTO-MAINT: only read-only repository metadata and configuration review is permitted under the current $0/no-settings-change boundary; dependency merges and security-setting changes remain excluded.
 
-This addendum supersedes earlier statements that the automation workstream remains globally paused, but only for the explicitly authorized non-Windows, no-cloud work described above. All other branch and application-source restrictions remain in force.
+This addendum superseded the earlier global automation pause only within its dated 2026-11-24 scope. Its temporary `auto`-only and no-source-change restrictions were superseded on 2026-11-28; its Windows/cloud, account/security, and AI-adoption gates remain unless separately changed.
 
 
 ## 27.4 AUTO-R14 / AUTO-R10 non-Windows feasibility review — 2026-11-24
@@ -857,3 +857,18 @@ A read-only GitHub refresh was performed after the AUTO-R10 owner deferral:
 - No dependency proposal was available to review. No merge, dependency/configuration edit, repository/security-setting change, workflow execution, or cloud action was performed.
 
 **Disposition:** AUTO-MAINT remains an open recurring read-only task. Recheck future PRs/releases and alert state when an authorized interface is available. Dependency merges, security-setting changes, and Windows compatibility validation remain outside the current authorization.
+
+
+## 27.8 Owner direction — develop integration and source-change authorization — 2026-11-28
+
+The Project Owner has confirmed `develop` as the sole active write branch and authorized task-scoped changes to application source code, modules, automation, and documentation on that branch. This supersedes the temporary `auto`-only automation scope in Sections 27 and 27.5 and the corresponding 2026-11-24 handoff restrictions.
+
+- The integrated baseline is `c8104a5a5b10f5bfb3841d601bec635d8b652bfa`; GitHub `develop` was verified identical to this commit after the owner-authorized force-with-lease update.
+- AUTO-R15 and AUTO-R16 implementation is included in `develop`. Their fixture/Windows validation evidence remains pending; implementation presence is not test acceptance.
+- AUTO-R07 hosted Windows CI, report/artifact retrieval, and clean-machine Release package acceptance remain separately gated. No Actions run or cloud execution is authorized by the branch/source instruction.
+- AUTO-R14 remains deferred until its Windows validation gate is available and the Project Owner explicitly reopens it. Keep the helper/configuration pair unchanged while deferred.
+- AUTO-R10 remains deferred by the Project Owner. Do not install tools, download/select models, connect accounts, configure agents, or run a pilot.
+- AUTO-MAINT remains read-only; do not merge dependencies or change repository/security settings without separate authorization.
+- Preserve the additional-cloud-spend limit at $0. Do not run Windows builds/tests, PowerShell fixtures, GUI/hardware checks, package/deployment validation, CI, or cloud operations without explicit authorization for that validation step.
+- `hardstone` and `master` remain read-only. The temporary `auto` ref is preserved for owner-managed disposition; do not write to or delete it.
+- The sole active task/status register remains `doc/DEVELOPMENT-BACKLOG.txt`. Dated 2026-11-24 observations above remain historical evidence and are superseded only where this section explicitly states.
