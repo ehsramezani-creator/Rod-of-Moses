@@ -381,6 +381,23 @@ void testManagerRetainsRegistryLifetime()
     check(manager.remove("owned-registry", error));
 }
 
+void testNonCooperativeConnectorIsRejectedByManagedAdmission()
+{
+    auto registry = std::make_shared<AlgorithmRegistry>();
+    std::string error;
+    check(registry->registerModule(
+        std::make_shared<TestModule>("legacy.connector"), error));
+
+    AlgorithmManager manager(registry);
+    const auto legacyConfiguration =
+        std::make_shared<const TestConfiguration>("legacy.connector", true, false, false);
+
+    check(!manager.enable("legacy.connector", legacyConfiguration, {}, {}, error));
+    check(error.find("does not support cooperative cancellation") != std::string::npos);
+    check(manager.activeCount() == 0);
+    check(!manager.isEnabled("legacy.connector"));
+}
+
 } // namespace
 
 int main()
