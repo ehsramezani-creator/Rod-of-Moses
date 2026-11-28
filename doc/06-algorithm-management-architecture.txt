@@ -231,3 +231,15 @@ Before any runtime migration, the Project Owner must accept or revise:
 The current synchronous connector `process()` contract has no cooperative cancellation/deadline. The R-26 bounded-cancellation/shutdown decision must be resolved before integrating long-running or untrusted modules; otherwise source transitions and shutdown can wait indefinitely. The separate ALG-2B approval gate still governs the independent Algorithm Management UI and Template Matching module migration.
 
 **No application source, CMake target, runtime wiring, or public API was changed by this assessment. No Build, test, GUI, or hardware validation was run.**
+
+## 14. ENG-R19 owner decision — accepted 2026-11-29
+
+**Decision:** The Project Owner accepted the Section 13 recommendation.
+
+- AlgorithmManager is the intended sole application-facing algorithm lifecycle and submission boundary.
+- AlgorithmDispatcher remains the internal execution/fan-out engine owned by AlgorithmManager.
+- NormalizedFrame/AlgorithmInput remains the authoritative ingress contract for the first integration stage.
+- FramePreparationService/PreparedFrame and CoordinateMapping remain preserved foundations but are not mandatory on every live frame in the first integration stage.
+- Static module registration remains the current scope. Dynamic plugin loading, ABI guarantees, generic management UI, and Template Matching migration are separate topics; ALG-2B approval remains required for the independent management UI and Template Matching migration.
+
+This is an accepted architecture decision, not evidence that MainWindow has already been migrated. Runtime wiring, source changes, and validation remain separate work with their own authorization and evidence. ENG-R19's decision prerequisite for ENG-R22 is satisfied.
