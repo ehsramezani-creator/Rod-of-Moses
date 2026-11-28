@@ -870,5 +870,5 @@ The Project Owner has confirmed `develop` as the sole active write branch and au
 - AUTO-R10 remains deferred by the Project Owner. Do not install tools, download/select models, connect accounts, configure agents, or run a pilot.
 - AUTO-MAINT remains read-only; do not merge dependencies or change repository/security settings without separate authorization.
 - Preserve the additional-cloud-spend limit at $0. Do not run Windows builds/tests, PowerShell fixtures, GUI/hardware checks, package/deployment validation, CI, or cloud operations without explicit authorization for that validation step.
-- `hardstone` and `master` remain read-only. The temporary `auto` ref is preserved for owner-managed disposition; do not write to or delete it.
+- `hardstone` and `master` remain read-only. The remote `auto` branch is no longer listed as of 2026-11-28; do not recreate it or alter any residual local ref without owner direction.
 - The sole active task/status register remains `doc/DEVELOPMENT-BACKLOG.txt`. Dated 2026-11-24 observations above remain historical evidence and are superseded only where this section explicitly states.
