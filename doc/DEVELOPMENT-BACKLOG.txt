@@ -77,12 +77,12 @@ These items are carried forward from the current develop engineering checklist. 
 
 ### ENG-R22 — Bounded off-GUI capture/normalization scheduling
 
-- **Status:** IN PROGRESS — DESIGN BASELINE RECORDED; IMPLEMENTATION/VALIDATION BLOCKED ON CANCELLATION AND SHUTDOWN CONTRACTS
+- **Status:** IN PROGRESS — DESIGN BASELINE RECORDED; IMPLEMENTATION BLOCKED ON OWNER ACCEPTANCE OF THE R-26 NON-COOPERATIVE EXECUTION POLICY
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-22); doc/02-current-application-architecture.txt, GUI-thread boundary; doc/11-prioritized-remediation-and-verification-plan-EN.txt, scheduling/ownership requirements.
 - **Task:** Implement the documented single-owner capture/processing worker topology with bounded source-specific admission, generation-tagged commands/results, queued GUI presentation, and serialized Adaptor processing; do not create a second algorithm dispatch path.
-- **Acceptance:** Design baseline recorded in document 10 Section 26 and document 02 Section 13. Before implementation, resolve R-26 cooperative cancellation/bounded shutdown, then test bounded mailboxes/FIFO, source lifecycle, stale generations, GUI affinity, overload, error propagation, and close.
+- **Acceptance:** Design baseline recorded in document 10 Section 26 and document 02 Section 13. R-26 cooperative in-process cancellation/lifecycle support exists, but arbitrary non-cooperative connector shutdown is still unbounded. Before implementation, obtain owner approval for the in-process eligibility policy (or separately authorize process isolation), define bounded/cancellable source operations, then test bounded mailboxes/FIFO, source lifecycle, stale generations, GUI affinity, overload, error propagation, and close.
 - **Return to:** R-22 in document 10 Section 20 and current pipeline description in document 02; implementation/validation chronology in document 01.
-- **Dependencies:** ENG-R19 architecture decision accepted; R-26 cancellation and shutdown contract remains an implementation blocker.
+- **Dependencies:** ENG-R19 architecture decision accepted; R-26 cooperative path implemented, but non-cooperative connector policy and bounded source-operation cancellation remain unresolved and block implementation.
 - **Permission boundary:** No source changes, Build/Test, GUI, or hardware validation are authorized by this design record alone; implementation and execution require explicit task approval.
 
 ## 3. Paused automation backlog

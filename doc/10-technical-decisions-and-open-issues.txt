@@ -433,7 +433,7 @@ The detailed dependency order, implementation tasks, acceptance criteria, cross-
 | R-23 | **CLOSED — Map/Unmap ownership seam** | Production DirectCapture uses a narrow injectable Map boundary and scoped Unmap guard; success/failure/exception tests passed 2/2 in Debug and Release. No real D3D driver/device Map failure was reproduced. |
 | R-24 | **CLOSED — media timestamp propagation** | Optional media-timeline timestamp propagates through Recorded capture, FrameCore, normalization, and algorithm input; Direct/Webcam clear stale metadata. Focused 5/5 and full 29/29 Debug/Release results recorded. The intermittent Release resize failure's cause remains unknown. |
 | R-25 | **CLOSED — DirectCapture automated/integration coverage added** | Windows DirectCapture resource/integration targets cover the documented controlled-window scenarios. The grouped integration run was user-reported PASS; its exact full-suite total was not supplied. |
-| R-26 | **IMPLEMENTED — cooperative asynchronous lifecycle** | Serialized lifecycle tasks, asynchronous/deferred source/Adaptor/template operations, lifetime-safe callbacks, and teardown safeguards are present. Focused LifecycleTaskRunner 1/1 and full 29/29 Debug/Release results recorded; GUI Close and delayed Stop probes were user-reported PASS. Non-cooperative connectors may still delay shutdown indefinitely; process isolation is deferred. |
+| R-26 | **IMPLEMENTED — cooperative in-process cancellation; hard-bounded shutdown NOT established** | Execution context/stop-token propagation, cooperative cancellation requests, serialized lifecycle operations, and teardown safeguards are present. Focused LifecycleTaskRunner 1/1 and full 29/29 Debug/Release results are historical evidence; GUI Close and delayed Stop probes were user-reported PASS. Legacy/non-cooperative connectors, non-cancellable external calls, and synchronous joins can still delay shutdown indefinitely; process isolation remains deferred. See Section 26.8 for the current develop contract audit. |
 | R-29 | **CLOSED — per-open Direct session identity** | Each opened Direct capture instance has a distinct session ID while `identityStable=false` is retained when physical identity cannot be guaranteed; same-title/different-title/reopen/invalidation scenarios are covered by the recorded integration run. |
 | R-30 | **CLOSED — DirectCapture resize/frame-pool lifecycle** | DirectCapture integration covers resize, minimize/restore, and rapid size changes. The exact grouped full-suite count was not supplied; actual driver-specific failures remain unobserved. |
 
@@ -551,7 +551,7 @@ This section supersedes older status summaries in Sections 8, 15, 18, and 20–2
 
 ### Risks and gates
 
-- The synchronous connector process API has no cooperative cancellation/deadline; resolve R-26 bounded shutdown before introducing long-running/untrusted algorithms.
+- The connector API now has an optional cooperative execution context and stop/deadline propagation, but legacy synchronous implementations remain non-cooperative by default and deadlines are not preemptive. Do not claim bounded shutdown for arbitrary connectors; resolve the residual R-26 policy in Section 26.8 before introducing long-running/untrusted algorithms.
 - The migration must preserve existing Template Matching behavior and source-session generation semantics. Its actual migration to an `IAlgorithmModule` and related UI work remain under the separate ALG-2B approval gate.
 - Any accepted decision must specify manager/registry lifetime, registration timing, callback threading, source-session forwarding, migration/rollback, and focused tests.
 
@@ -619,6 +619,33 @@ A QObject worker moved to a dedicated QThread with explicit queued commands is p
 5. Connect worker outputs to the single algorithm boundary and queued GUI presentation.
 6. Validate Webcam, Recorded, and Direct independently, then source switching, rapid stop/start, seek/range changes, close during active work, slow reads, normalization overload, and sustained load. Record frame latency, UI responsiveness, queue bounds, drops/replacements, memory high-water, and shutdown duration.
 
-**Unresolved prerequisite:** R-26's connector processing remains synchronous and non-cooperative for arbitrary connectors. The existing LifecycleTaskRunner also waits for its task at teardown. Therefore the design is recorded, but ENG-R22 cannot be called implementation-ready or bounded-shutdown-safe until cancellation and shutdown behavior is specified and tested end to end.
+### 26.8 R-26 cancellation and shutdown contract audit — develop review, 2026-11-29
 
-**Evidence boundary:** static Git source review only. No Build, CTest, GUI, hardware, profiling, or runtime responsiveness validation was performed.
+R-26 is partially implemented and must not be described as wholly missing. The current source establishes a cooperative in-process path, but it does not provide a hard execution or shutdown bound for arbitrary connector code.
+
+**Verified implementation:**
+
+- `IAlgorithmConnector` provides `process(input, context)` and a `supportsCooperativeCancellation()` capability query. Legacy connectors default to `false`; the compatibility overload checks the context once before calling the legacy synchronous `process(input)` and cannot interrupt it after entry.
+- `AlgorithmExecutionContext` carries a `std::stop_token` and optional steady-clock deadline. Cooperative connectors are required by the interface comments to poll `shouldStop()` before expensive phases and at least every 10 ms in long-running loops.
+- `AlgorithmWorker` creates an execution stop source, requests it when the worker stops or a source transition begins, and passes the context to `process`. `maxExecutionTime` is explicitly documented as cooperative; expiry is classified after `process` returns and is not a preemptive timeout.
+- `AlgorithmWorkerLifecycle::stop()` requests cancellation and then joins each `std::jthread`. `SourceSessionGate::transition()` requests cancellation before acquiring the exclusive processing gate, but still waits for in-flight processing to release it.
+- `LifecycleTaskRunner` runs lifecycle work asynchronously, but `waitForFinished()` and its destructor call `QThread::wait()` without a deadline. This protects object lifetime; it does not establish bounded teardown for a task that never returns.
+- Existing dispatcher tests define cooperative transition/deadline cases and blocking-connector cases that are released by the test. Those cases demonstrate cooperative behavior and join/wait semantics; they do not prove forced termination or a finite bound for a non-cooperative connector.
+
+**Limits that remain:**
+
+1. A deadline is advisory/cooperative, not a mechanism that can safely interrupt arbitrary C++ code or a blocked third-party API.
+2. The worker path shown here passes the context but does not use `supportsCooperativeCancellation()` as an admission gate. The capability declaration therefore does not itself prevent a legacy connector from entering the worker.
+3. Stop and source-generation transitions can still wait indefinitely for non-cooperative in-flight processing. LifecycleTaskRunner teardown can likewise wait indefinitely for a non-returning task.
+4. Capture-source `read()` and other thread-affine external operations need their own bounded/cancellable contract before an off-GUI worker can claim bounded close or source switching.
+
+**Recommended policy for Project Owner approval (not yet accepted):**
+
+- Keep trusted, in-process execution cooperative: any connector used in a workflow that promises bounded stop/source transition must advertise cooperative cancellation, poll at the documented interval, and avoid unbounded non-interruptible calls. The runtime must enforce this eligibility rather than relying only on documentation.
+- Require source operations used by the ENG-R22 worker to provide cancellation points or a verified maximum blocking interval; never detach a thread that owns source, COM, or D3D resources.
+- Legacy/non-cooperative connectors may remain supported only where the owner explicitly accepts that stop/shutdown is not time-bounded. They must not be included in a bounded-shutdown claim.
+- If arbitrary or untrusted algorithms require a hard deadline, treat process isolation with IPC and OS-level process termination as a separate architecture/implementation task. Do not attempt unsafe thread termination.
+
+**Current disposition:** cooperative cancellation and asynchronous lifecycle support are implemented; hard-bounded shutdown for arbitrary connectors/source operations is not. ENG-R22 remains blocked until the Project Owner accepts the in-process eligibility policy or separately authorizes process isolation, and the source-operation cancellation contract is specified. This is a design recommendation, not an accepted owner decision or implementation authorization.
+
+**Evidence boundary:** static Git source and test-definition review only. No Build, CTest, GUI, hardware, profiling, or runtime responsiveness validation was performed.
