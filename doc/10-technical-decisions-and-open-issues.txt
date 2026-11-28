@@ -699,7 +699,7 @@ The current FrameCore source contract and all three concrete source implementati
 4. For each backend, test cancellation before entry, while idle, during an in-flight read, during open/seek where applicable, and during close/teardown; test source switch, repeated stop, failure/device removal, callback quiescence, and owner-thread destruction.
 5. Record worst observed stop-to-return and teardown durations with environment/backend details. Do not publish a numeric bound or hard-real-time claim from unrepresentative measurements.
 
-**Current source eligibility:** Direct, Recorded, and Webcam are all **NOT ELIGIBLE** for the bounded-lifecycle worker on the evidence currently available. Direct is the first investigation candidate only. No source contract/API or backend implementation has been changed by this design decision.
+**Current source eligibility:** Direct, Recorded, and Webcam are all **NOT ELIGIBLE** for the bounded-lifecycle worker on the evidence currently available. Direct is the first investigation candidate only. At the time this design decision was made, no source contract/API or backend implementation had changed; the later initial generic contract and admission predicate are recorded in Section 26.11. No backend has yet implemented or passed the contract.
 
 **Evidence boundary:** current-develop static source review and architecture decision only. No backend prototype, Build, CTest, GUI, hardware, or timing validation was performed.
 
