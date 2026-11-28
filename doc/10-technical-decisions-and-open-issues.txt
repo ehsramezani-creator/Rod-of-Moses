@@ -671,13 +671,14 @@ The current FrameCore source contract and all three concrete source implementati
 **Evidence boundary:** static review of `InputSource/FrameCore/include/FrameSource.h`, DirectFrameSource, RecordedFrameSource, WebcamFrameSource, and WebcamCapture. No Build, CTest, GUI, hardware, or timing validation was performed.
 
 
-### 26.10 ENG-R22 source-operation contract and backend strategy — design decision, 2026-11-29
+### 26.10 ENG-R22 source-operation contract and backend strategy — decision and initial API, 2026-11-29
 
 **Decision:** Do not add a bare std::stop_token overload to IFrameSource and treat it as proof of cancellation. A token checked before or after a synchronous backend call cannot interrupt that call. The source contract must express eligibility per operation and per concrete backend, and bounded-mode admission must reject a source unless every operation used by its lifecycle satisfies the contract.
 
-**Required contract shape (design, not yet implemented):**
+**Required contract shape (initial generic API implemented; no concrete backend is qualified yet):**
 
 - Define operation-level guarantees for open, read, seek (when supported), and close/backend teardown. A source-level boolean such as supportsCancellation() is too coarse: read may be interruptible while open or close is not.
+- `FrameSource.h` now defines versioned `SourceLifecycleContract`, per-operation `SourceOperationGuarantee`, cancellation modes, optional maximum stop-to-return duration, evidence ID, and environment scope. `IFrameSource::lifecycleContract()` fails closed by default. `evaluateBoundedLifecycleAdmission()` is the shared runtime predicate; an operation qualifies only when its mechanism, positive bound, evidence reference, and environment scope are all present. `RecordedFrameSource` explicitly marks seek as required. This metadata/predicate does not itself make a backend cancellable.
 - For each operation, record the cancellation mechanism (none, cooperative checkpoint, interruptible backend call, or asynchronous cancellation/acknowledgement) and, only where established, a maximum stop-to-return interval. State whether the guarantee applies while idle, during an in-flight call, and during teardown.
 - Keep all operations and destruction on the source's owning worker/thread. A cancellation request is delivered to that owner; it must not call close() concurrently with read() or destroy COM/D3D/OpenCV state from another thread.
 - A timeout around a synchronous call, a token checked only at call boundaries, or a benchmark average is not a cancellation guarantee. A measured maximum is admissible only when the test protocol, backend/version, platform, hardware scope, and margin are documented and the guarantee is honestly limited to that supported environment.
@@ -701,3 +702,14 @@ The current FrameCore source contract and all three concrete source implementati
 **Current source eligibility:** Direct, Recorded, and Webcam are all **NOT ELIGIBLE** for the bounded-lifecycle worker on the evidence currently available. Direct is the first investigation candidate only. No source contract/API or backend implementation has been changed by this design decision.
 
 **Evidence boundary:** current-develop static source review and architecture decision only. No backend prototype, Build, CTest, GUI, hardware, or timing validation was performed.
+
+### 26.11 ENG-R22 initial runtime admission enforcement — develop implementation, 2026-11-29
+
+- `AlgorithmManager::validateAndCreate()` now rejects a connector unless `supportsCooperativeCancellation()` is true. This protects the AlgorithmManager-managed lifecycle path before dispatcher registration/initialization; it does not silently use the legacy synchronous compatibility overload.
+- The diagnostic `FrameCountingConnector` now advertises cooperative cancellation and implements the context-aware overload. Its work is a short validation/counter update with a cancellation check at entry.
+- `TemplateMatchingConnector` deliberately remains non-cooperative: its context-aware method checks before and after the synchronous `cv::matchTemplate()` call, which cannot be interrupted while executing. It is therefore rejected if created through AlgorithmManager until its execution is redesigned or separately qualified.
+- The current MainWindow Template Matching path still uses `AlgorithmDispatcher` directly and AlgorithmManager is not yet the active MainWindow path (see document 06). This change does not migrate or gate that legacy direct path, and does not claim it has bounded shutdown. The separate runtime migration/Template Matching work remains subject to ALG-2B.
+- Tests were added for fail-closed source contracts, qualified-source admission, and rejection of a non-cooperative connector at the managed boundary. They are **defined but not executed**; repository rules prohibit Build/CTest without a separate owner request.
+- Current Direct, Recorded, and Webcam source implementations do not override the default unqualified lifecycle contract. All remain **NOT ELIGIBLE** for bounded source lifecycle. No capture worker or backend cancellation implementation was added.
+
+**Evidence boundary:** current-develop source and test definitions inspected after edits. No Build, CTest, GUI, hardware, backend timing, or CI validation was performed.
