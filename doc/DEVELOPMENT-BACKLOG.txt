@@ -68,9 +68,9 @@ These items are carried forward from the current develop engineering checklist. 
 
 ### ENG-R19 — AlgorithmManagement runtime boundary and authoritative dispatch path
 
-- **Status:** OPEN — APPROVAL GATED
-- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 5 and 20 (R-19); doc/06-algorithm-management-architecture.txt, Sections 2, 4, and 7; doc/02-current-application-architecture.txt, active runtime path.
-- **Task:** Decide and document whether/how AlgorithmManagement becomes the authoritative runtime path. Resolve the boundary between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and BaseFrame / PreparedFrame; decide whether FramePreparationService is integrated or explicitly deferred; avoid parallel incompatible pipelines and redundant full-frame copies.
+- **Status:** IN PROGRESS — PREPARATORY ARCHITECTURE REVIEW RECORDED; OWNER DECISION PENDING
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 5, 20, and 25 (R-19); doc/06-algorithm-management-architecture.txt, Sections 2, 4, and 7; doc/02-current-application-architecture.txt, active runtime path.
+- **Task:** Review the documented proposal to make AlgorithmManager the sole application-facing algorithm lifecycle/dispatch boundary, retain AlgorithmDispatcher internally, keep NormalizedFrame/AlgorithmInput as the first-stage ingress, and defer mandatory PreparedFrame integration pending owner decision. Resolve the boundary between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and BaseFrame / PreparedFrame; decide whether FramePreparationService is integrated or explicitly deferred; avoid parallel incompatible pipelines and redundant full-frame copies.
 - **Acceptance:** An owner-reviewed architecture decision identifies one authoritative dispatch path, ownership/lifetime/threading/generation/metadata contracts, shared preparation/fan-out and cache behavior, error isolation, migration/compatibility strategy, and tests—or records a deliberate deferral with rationale and consequences.
 - **Return to:** Document 06 Sections 2 and 7 for architecture/specification; document 10 Sections 5 and 20 for accepted decision and R-19 disposition; document 02 for the verified active runtime path.
 - **Permission boundary:** No application-source change or runtime migration without separate explicit approval.
