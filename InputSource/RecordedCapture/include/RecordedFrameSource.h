@@ -25,6 +25,14 @@ public:
     void close() noexcept override;
     std::string name() const override;
     framecore::SourceDescriptor descriptor() const override;
+    framecore::SourceLifecycleContract lifecycleContract() const override
+    {
+        auto contract = framecore::SourceLifecycleContract{};
+        // Recorded exposes seekMilliseconds()/setRangeMilliseconds(), so seek
+        // must be qualified before this backend can enter bounded lifecycle.
+        contract.seek.required = true;
+        return contract;
+    }
 
     std::string filePath() const;
     double fps() const;
