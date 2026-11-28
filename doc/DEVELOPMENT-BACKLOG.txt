@@ -87,7 +87,7 @@ These items are carried forward from the current develop engineering checklist. 
 
 ## 3. Paused automation backlog
 
-The Project Owner's 2026-11-28 direction supersedes the temporary `auto`-only automation scope: `develop` is the sole write branch, and task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only; preserve the temporary `auto` ref for the owner. The task-specific validation gates below remain in force: no Windows tests/builds, application/package validation, GitHub Actions, cloud execution, paid usage, or account/security-setting changes without separate explicit authorization. Keep additional cloud spend at $0.
+The Project Owner's 2026-11-28 direction supersedes the temporary `auto`-only automation scope: `develop` is the sole write branch, and task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only; GitHub's branch listing no longer includes `auto` as of 2026-11-28. Do not recreate it; leave any residual local ref untouched unless the Project Owner directs otherwise. The task-specific validation gates below remain in force: no Windows tests/builds, application/package validation, GitHub Actions, cloud execution, paid usage, or account/security-setting changes without separate explicit authorization. Keep additional cloud spend at $0.
 
 ### AUTO-R07 — Hosted Windows CI, reports/artifacts, and package evidence
 
@@ -197,7 +197,7 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 
 ## 5. Closed / resolved disposition and provenance notes
 
-- **R-11 — CURRENT OWNER-DIRECTED BRANCH:** `develop` is the sole authorized write branch. Task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only. The temporary `auto` branch is preserved for owner-managed disposition and is not a write target. No branch promotion, synchronization, deletion, or history rewrite is implied. See document 10, Sections 20 and 22, and document 08.
+- **R-11 — CURRENT OWNER-DIRECTED BRANCH:** `develop` is the sole authorized write branch. Task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only. The remote `auto` branch is no longer listed; do not recreate it or alter any residual local ref without owner direction. No branch promotion, synchronization, deletion, or history rewrite is implied. See document 10, Sections 20 and 22, and document 08.
 - The former branch-promotion item is therefore not an active development task. Any future promotion remains a separately authorized Git operation.
 - The former live PreparedFrame connector migration is represented under ENG-R19; it must not be tracked as a second independent copy.
 - The former clean-machine Release package follow-up is represented only under AUTO-R07.
