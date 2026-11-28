@@ -124,7 +124,12 @@ struct SourceOperationGuarantee final
         if (!required)
             return true;
 
-        return mode != SourceCancellationMode::None &&
+        const bool knownMode =
+            mode == SourceCancellationMode::Cooperative ||
+            mode == SourceCancellationMode::InterruptibleCall ||
+            mode == SourceCancellationMode::AsynchronousAcknowledgement ||
+            mode == SourceCancellationMode::BoundedNaturalCompletion;
+        return knownMode &&
             maxStopToReturn.has_value() &&
             *maxStopToReturn > std::chrono::nanoseconds::zero() &&
             !evidenceId.empty() &&
@@ -200,10 +205,19 @@ public:
 inline SourceLifecycleAdmission evaluateBoundedLifecycleAdmission(
     const IFrameSource& source)
 {
-    const auto contract = source.lifecycleContract();
-    const auto failed = contract.firstUnqualifiedOperation();
+    SourceLifecycleContract contract;
+    try
+    {
+        contract = source.lifecycleContract();
+    }
+    catch (...)
+    {
+        return {false, std::nullopt, "Source lifecycle contract query failed"};
+    }
+
     if (contract.version != 1)
         return {false, std::nullopt, "Unsupported source lifecycle contract version"};
+    const auto failed = contract.firstUnqualifiedOperation();
     if (!failed)
         return {true, std::nullopt, {}};
 
