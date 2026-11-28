@@ -256,8 +256,6 @@ exit /b %ROM_MOCK_EXIT%
     Assert-RunnerTest ($lockExitCode -eq 0) $lockCompletionMessage
     $lockProcess = $null
     Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue
-    $lockProcess = $null
-    Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue
 
     $env:ROM_MOCK_JUNIT_MODE = 'valid'
     $env:ROM_MOCK_EXIT = '29'
