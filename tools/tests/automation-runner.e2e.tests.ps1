@@ -220,7 +220,9 @@ exit /b %ROM_MOCK_EXIT%
     $lockStderr = Join-Path $fixtureRoot 'rod-dev-lock-holder.stderr.log'
     $env:ROM_MOCK_CMAKE_STARTED_FILE = $lockStartedFile
     $env:ROM_MOCK_EXIT = '0'
-    $lockArguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" configure -RepoRoot "{1}"' -f $rodDev, $repoRoot
+    $lockBuild = Join-Path $buildRoot 'rod-dev-lock-holder-build'
+    $lockReports = Join-Path $reportRoot 'rod-dev-lock-holder-reports'
+    $lockArguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" configure -RepoRoot "{1}" -BuildDirectory "{2}" -ReportDirectory "{3}"' -f $rodDev, $repoRoot, $lockBuild, $lockReports
     $lockProcess = Start-Process -FilePath (Get-Command powershell.exe -ErrorAction Stop).Source -ArgumentList $lockArguments -PassThru -RedirectStandardOutput $lockStdout -RedirectStandardError $lockStderr
     $lockDeadline = (Get-Date).AddSeconds(20)
     while (-not (Test-Path -LiteralPath $lockStartedFile -PathType Leaf) -and
