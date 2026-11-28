@@ -94,6 +94,16 @@ bool AlgorithmManager::validateAndCreate(
         error = "The module created a null connector or a connector with a mismatched algorithm ID.";
         return false;
     }
+
+    // AlgorithmManager is the application-facing managed lifecycle boundary.
+    // Never admit a legacy connector whose synchronous process() cannot honor
+    // cancellation once entered; compatibility must not silently enter this path.
+    if (!connector->supportsCooperativeCancellation())
+    {
+        connector.reset();
+        error = "The connector does not support cooperative cancellation and is ineligible for the managed bounded-lifecycle path.";
+        return false;
+    }
     return true;
 }
 
