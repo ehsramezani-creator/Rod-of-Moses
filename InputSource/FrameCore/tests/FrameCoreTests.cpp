@@ -46,7 +46,7 @@ void testSourceLifecycleContractFailsClosedByDefault()
     CHECK(!admission.reason.empty());
 }
 
-void testQualifiedSourcePassesBoundedAdmission()
+void testDeclaredQualifiedSourcePassesBoundedAdmission()
 {
     class QualifiedSource final : public IFrameSource
     {
@@ -275,7 +275,7 @@ int main(int argc, char* argv[])
 
     testSourceLifecycleContractFailsClosedByDefault();
     testSourceLifecycleContractRequiresEvidenceAndFiniteBounds();
-    testQualifiedSourcePassesBoundedAdmission();
+    testDeclaredQualifiedSourcePassesBoundedAdmission();
     testBgrFramePreservesNativeSize();
     testMissingMediaTimestampRemainsUnavailable();
     testFrameManagerOwnsIndependentImageData();
