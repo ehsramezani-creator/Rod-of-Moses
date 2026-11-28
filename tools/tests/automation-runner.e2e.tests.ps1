@@ -251,42 +251,11 @@ exit /b %ROM_MOCK_EXIT%
     $lockStderrText = if (Test-Path -LiteralPath $lockStderr) { Get-Content -LiteralPath $lockStderr -Raw } else { '<stderr file missing>' }
     $lockExitCodeText = if (Test-Path -LiteralPath $lockExitCodeFile) { (Get-Content -LiteralPath $lockExitCodeFile -Raw).Trim() } else { '<exit-code file missing>' }
     $lockExitCode = 1
-    if ($lockExitCodeText -match '^\d+
-    $lockProcess = $null
-    Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue
-
-    $env:ROM_MOCK_JUNIT_MODE = 'valid'
-    $env:ROM_MOCK_EXIT = '29'
-    $devFailureBuild = Join-Path $buildRoot 'rod-dev-failure'
-    $devFailureReports = Join-Path $reportRoot 'rod-dev-failure'
-    $devFailure = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot, '-BuildDirectory', $devFailureBuild, '-ReportDirectory', $devFailureReports)
-    Assert-RunnerTest ($devFailure.ExitCode -eq 29) 'rod-dev Configure preserves native exit code 29'
-    $devFailureReport = Get-LatestJsonReport -Directory $devFailureReports
-    Assert-RunnerTest ($devFailureReport.Run.ExitCode -eq 29 -and $devFailureReport.Run.Status -eq 'FAILED' -and $devFailureReport.Stages[0].ExitCode -eq 29) 'rod-dev failure report preserves exit code and failed status'
-
-    Write-Host 'ALL AUTOMATION RUNNER E2E FIXTURE TESTS PASSED'
-}
-finally {
-    if ($null -ne $lockProcess) {
-        $lockProcess.Refresh()
-        if (-not $lockProcess.HasExited) {
-            Stop-Process -Id $lockProcess.Id -Force -ErrorAction SilentlyContinue
-            $lockProcess.WaitForExit()
-        }
-    }
-    $env:PATH = $originalPath
-    $env:LOCALAPPDATA = $originalLocalAppData
-    if ($null -eq $originalMockExit) { Remove-Item Env:ROM_MOCK_EXIT -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_EXIT = $originalMockExit }
-    if ($null -eq $originalMockJunit) { Remove-Item Env:ROM_MOCK_JUNIT_MODE -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_JUNIT_MODE = $originalMockJunit }
-    if ($null -eq $originalMockBuild) { Remove-Item Env:ROM_MOCK_BUILD_DIR -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_BUILD_DIR = $originalMockBuild }
-    if ($null -eq $originalMockCmakeStartedFile) { Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_CMAKE_STARTED_FILE = $originalMockCmakeStartedFile }
-    if (Test-Path -LiteralPath $fixtureRoot -PathType Container) {
-        Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
-    }
-}
-) { $lockExitCode = [int]$lockExitCodeText }
+    if ($lockExitCodeText -match '^\d+$') { $lockExitCode = [int]$lockExitCodeText }
     $lockCompletionMessage = "rod-dev lock-holder Configure completes successfully after contention (exit=$lockExitCode; wrapper=$($lockProcess.ExitCode)); stdout: $lockStdoutText; stderr: $lockStderrText"
     Assert-RunnerTest ($lockExitCode -eq 0) $lockCompletionMessage
+    $lockProcess = $null
+    Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue
     $lockProcess = $null
     Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue
 
