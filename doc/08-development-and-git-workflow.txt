@@ -118,9 +118,9 @@ Git/GitHub governance, branch responsibilities, review gates, preservation rules
 - Documentation-only changes are committed to develop. Preserve root `AGENTS.md`, `rmf.txt`, and `temp.txt`; keep historical evidence and unresolved items in their canonical destinations.
 - Root `temp.txt` retains only its five permanent operating rules; `doc/DEVELOPMENT-BACKLOG.txt` owns the current application and paused-automation task registers. Durable project history belongs in document 01/history; architecture and design in documents 02–06; build/test evidence in document 07; branch governance in this document; automation in document 09; decisions/open issues in document 10; and remediation sequencing in document 11.
 
-## 10. Owner-directed scope — 2026-11-23
+## 10. Owner-directed scope — updated 2026-11-28
 
-The active branch is `develop`. The assistant's current working responsibilities combine Technical Lead, Technical Writer, and Technical Project Manager, with Software Architect review where architecture boundaries are affected. This role assignment does not grant permission to change application source, alter architecture contracts, run tests, or modify read-only branches. The present task authorizes documentation reconciliation only; every documentation change must be committed and verified on develop.
+The active and sole authorized write branch is `develop`. Task-scoped changes to application source code, modules, automation, and documentation are authorized on this branch, subject to the central backlog, architecture/owner approval gates, and explicit validation permissions. `hardstone` and `master` remain read-only. The temporary `auto` branch is not a write target and must be preserved for owner-managed disposition. The assistant's working responsibilities combine Technical Lead, Technical Writer, and Technical Project Manager, with Software Architect review where architecture boundaries are affected. Every completed authorized change must be committed and read back from Git.
 
 The five permanent rules in root `temp.txt` remain authoritative. In particular, no tests or local application execution are to be initiated unless the Project Owner explicitly requests them.
 
@@ -162,15 +162,14 @@ Never run writes to the same path in parallel. If the expected blob or branch SH
 - The bilingual filename and equivalence rules, external-project research workflow, and actual project-analysis inventory are maintained in `doc/README-EN.txt`.
 
 
-## 16. Current owner-scoped automation branch and execution boundary — 2026-11-24
+## 16. Historical temporary automation-branch scope — superseded 2026-11-28
 
-The Project Owner's latest explicit instruction supersedes the earlier 2026-11-23 develop-only working direction **for the current automation workstream**:
+The 2026-11-24 owner instruction temporarily restricted non-Windows automation work to branch `auto` and excluded application-source/module changes, Windows validation, GitHub Actions, cloud execution, and additional spend. That instruction is retained here as historical context only. It is superseded by the Project Owner's 2026-11-28 direction:
 
-- Write only to branch `auto`; all other branches are read-only for this work.
-- The authorization covers non-Windows automation investigation, documentation, and tooling changes only.
-- Do not modify application source/modules; do not run Windows tests/builds, application/package validation, GitHub Actions runs/reruns, or any cloud execution.
-- Keep additional cloud spend at $0. Do not change quota, billing, repository/security settings, or branch protections.
-- Do not install or download AI tools/models, connect accounts, or start an agent pilot without a separate owner decision.
-- This scoped branch instruction does not authorize branch promotion, synchronization, deletion, or a permanent global branch-topology decision.
+- `develop` is now the sole authorized write branch.
+- Task-scoped application source/module, automation, and documentation changes are authorized on `develop`, subject to the active backlog and architecture approval gates.
+- `hardstone` and `master` remain read-only. The temporary `auto` branch must be preserved for owner-managed disposition and is not a write target.
+- Build, test, GUI/hardware, package/deployment, GitHub Actions, cloud, paid, quota, account, security-setting, and branch-protection operations remain separately gated; no such permission is implied by the branch/source authorization.
+- AI-tool adoption remains deferred by the owner decision recorded in the automation documents.
 
-Root `temp.txt` currently contains six permanent rules plus the dated P0–P7 automation handoff. Preserve the six rules verbatim. The handoff is supplementary; `doc/DEVELOPMENT-BACKLOG.txt` remains the canonical development-task register. Earlier develop-only statements in this document are dated historical instructions and are superseded only within the scope stated above.
+Root `temp.txt` contains the six current permanent rules and dated historical audit/handoff material. `doc/DEVELOPMENT-BACKLOG.txt` remains the sole canonical development-task register.
