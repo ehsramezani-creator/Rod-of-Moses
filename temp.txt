@@ -1,7 +1,7 @@
 # Permanent Rules for This File
 
 **Rule 1 — Scope of Changes**
-Do not modify the main Rod-of-Moses application source code or application modules. Only automation-related files may be created or modified.
+The Project Owner authorizes task-scoped changes to application source code, application modules, automation, and documentation on `develop`. Make only changes required by the active task and its acceptance criteria; do not broaden scope or treat this standing authorization as approval for unrelated architecture decisions, dependencies, settings, or validation.
 
 **Rule 2 — Read This File After Every Response**
 After each response, read the root `temp.txt` (this file) from Git and update it when necessary.
@@ -19,7 +19,7 @@ As long as testing or running the application on the user's computer is not requ
 
 
 **Rule 6 — Branch Restriction**
-You are permitted to read files from all branches. You may create, edit, or otherwise modify files only on the `auto` branch. You must not modify any file on any other branch.
+You are permitted to read files from all branches. You may create, edit, or otherwise modify files only on the `develop` branch. You must not modify any file on any other branch. The `auto` branch is temporary and is not a write target; preserve its ref because the Project Owner will handle its disposition.
 
 ---
 
@@ -597,3 +597,16 @@ This is a concise execution-order handoff only. The sole active task/status regi
 - Report each stage as NOT STARTED / PASS / FAIL / BLOCKED, with exact commit, environment, test counts, failures, and evidence type. Never label static review, fixture execution, GUI observation, hosted CI, or package launch as interchangeable evidence.
 - AUTO-R10 remains deferred by owner and is not part of this Windows plan. AUTO-MAINT remains read-only and recurring.
 
+
+
+## Owner direction superseding temporary-branch restrictions — 2026-11-28
+
+The Project Owner has directed that all active work continue on `develop`. This supersedes the 2026-11-24 temporary `auto`-only write scope and its associated automation-only/source-code restrictions.
+
+- `develop` is the sole authorized write branch. Task-scoped application source/module changes, automation changes, and documentation changes are authorized there, subject to the active backlog, architecture approval gates, and the explicit validation boundary.
+- `hardstone` and `master` remain read-only. Do not promote, merge, rebase, reset, or synchronize branches without separate authorization.
+- `auto` is a temporary branch. Do not write to, delete, or otherwise alter its ref; the Project Owner will handle its disposition.
+- The documentation/automation consolidation is committed as `c8104a5a5b10f5bfb3841d601bec635d8b652bfa` on `develop` and is now the GitHub `develop` head.
+- This branch/source authorization does not itself authorize Build, CTest, PowerShell fixture execution, GUI/hardware checks, package/deployment validation, GitHub Actions, cloud execution, or paid services. Preserve the $0 additional-cloud-spend constraint.
+- AUTO-R10 remains deferred by owner decision. AUTO-R14 remains deferred until its Windows validation gate is available and explicitly reopened. AUTO-R07 hosted Windows CI/package evidence remains separately gated. AUTO-R15 and AUTO-R16 implementation is present in the integrated develop baseline; their Windows/fixture evidence remains pending.
+- Keep this file's six permanent rules as the current operating rules. Dated audit snapshots below remain historical evidence and are superseded only where this addendum explicitly says so.
