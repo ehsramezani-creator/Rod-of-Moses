@@ -19,7 +19,7 @@ As long as testing or running the application on the user's computer is not requ
 
 
 **Rule 6 — Branch Restriction**
-You are permitted to read files from all branches. You may create, edit, or otherwise modify files only on the `develop` branch. You must not modify any file on any other branch. The `auto` branch is temporary and is not a write target; preserve its ref because the Project Owner will handle its disposition.
+You are permitted to read files from all branches. You may create, edit, or otherwise modify files only on the `develop` branch. You must not modify any file on any other branch. GitHub's branch listing no longer includes `auto` as of 2026-11-28. Do not recreate it; leave any residual local ref untouched unless the Project Owner directs otherwise.
 
 ---
 
@@ -609,7 +609,7 @@ The Project Owner has directed that all active work continue on `develop`. This 
 
 - `develop` is the sole authorized write branch. Task-scoped application source/module changes, automation changes, and documentation changes are authorized there, subject to the active backlog, architecture approval gates, and the explicit validation boundary.
 - `hardstone` and `master` remain read-only. Do not promote, merge, rebase, reset, or synchronize branches without separate authorization.
-- `auto` is a temporary branch. Do not write to, delete, or otherwise alter its ref; the Project Owner will handle its disposition.
+- GitHub's branch listing no longer includes `auto` as of 2026-11-28. Do not recreate it; leave any residual local ref untouched unless the Project Owner directs otherwise.
 - The documentation/automation consolidation is committed as `c8104a5a5b10f5bfb3841d601bec635d8b652bfa` on `develop` and is now the GitHub `develop` head.
 - This branch/source authorization does not itself authorize Build, CTest, PowerShell fixture execution, GUI/hardware checks, package/deployment validation, GitHub Actions, cloud execution, or paid services. Preserve the $0 additional-cloud-spend constraint.
 - AUTO-R10 remains deferred by owner decision. AUTO-R14 remains deferred until its Windows validation gate is available and explicitly reopened. AUTO-R07 hosted Windows CI/package evidence remains separately gated. AUTO-R15 and AUTO-R16 implementation is present in the integrated develop baseline; their Windows/fixture evidence remains pending.
