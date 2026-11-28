@@ -295,6 +295,29 @@ P0 means correctness/evidence blockers before relying on the affected behavior. 
 - Stop/source-switch/shutdown do not race a worker using a destroyed source.
 - UI updates occur only on the GUI thread.
 - Performance tests report latency percentiles and dropped/replaced-frame counts, not FPS alone.
+### H1. R-22 — Introduce bounded capture/processing scheduling
+
+**Current develop finding:** The MainWindow timer callback reads sources, runs FrameCore processing, calls AdaptorProcessor normalization/submission, and updates preview synchronously. Connector execution is on worker threads, but much of the upstream frame path remains on the GUI thread. The current IFrameSource contract and all three source backends lack a verified cancellation/maximum-blocking guarantee for their complete lifecycle operations.
+
+**Implementation sequence (do not reorder):**
+1. Define an operation-level source contract for open/read/seek/close/teardown. Record cancellation mechanism and verified stop-to-return bound per concrete backend; do not use a bare stop_token or timeout wrapper as a substitute.
+2. Add runtime bounded-mode admission and reject all legacy/unqualified source backends. Add tests proving rejection before any source is admitted. Apply the same runtime admission requirement to non-cooperative algorithm connectors.
+3. Investigate Direct first: preserve polling frame acquisition and evaluate non-waiting D3D readback; cover Map/Unmap, resize/recreate, device removal, in-flight close, and owner-thread teardown.
+4. Investigate Webcam second: asynchronous Media Foundation Source Reader with cancellation/flush acknowledgement and callback-quiescence teardown. Keep the OpenCV fallback ineligible unless separately proven.
+5. Investigate Recorded third: an interruptible/asynchronous decoder API; current synchronous OpenCV VideoCapture operations remain ineligible.
+6. Only after an individual source passes its operation contract, move that source into the single-owner worker. Keep unqualified sources on the existing path; do not silently downgrade bounded mode to an unbounded worker.
+7. Then introduce bounded live latest-frame mailbox / Recorded FIFO, generation-tagged commands/results, serialized FrameManager/AdaptorProcessor work, queued GUI presentation, and source-specific lifecycle tests.
+8. Measure frame acquisition, normalization, queue wait, algorithm execution, presentation, stop-to-return, and teardown separately.
+
+**Acceptance criteria:**
+- A deliberately slow but contract-compliant source/normalizer does not block ordinary Qt input/paint events.
+- Queue depth and frame age remain within configured bounds under overload.
+- No capture resource is concurrently read/closed from unsynchronized threads.
+- Stop/source-switch/shutdown do not race a worker using a destroyed source.
+- Bounded-mode admission rejects every source/backend without complete operation guarantees and rejects non-cooperative connectors.
+- UI updates occur only on the GUI thread.
+- Backend tests cover cancellation before/during operations, callback quiescence, close/teardown, failures, source switch, and owner-thread destruction.
+- Performance tests report latency percentiles and dropped/replaced-frame counts, not FPS alone. Numeric shutdown bounds are published only for the explicitly tested backend/environment and only after teardown overhead is included.
 
 ## 11. Cross-phase verification matrix
 
