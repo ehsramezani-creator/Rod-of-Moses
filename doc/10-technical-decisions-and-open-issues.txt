@@ -653,3 +653,19 @@ R-26 is partially implemented and must not be described as wholly missing. The c
 **Current disposition:** The Project Owner has selected the cooperative-only policy for bounded in-process lifecycle and deferred process isolation. The policy decision is accepted; its runtime enforcement is not yet implemented or validated. ENG-R22 remains blocked on (a) enforcement and tests for connector eligibility, and (b) a verified cancellation/maximum-blocking contract for each capture source operation. This decision does not authorize Build, CTest, GUI, hardware, or profiling runs.
 
 **Evidence boundary:** static Git source and test-definition review only. No Build, CTest, GUI, hardware, profiling, or runtime responsiveness validation was performed.
+
+
+### 26.9 ENG-R22 source-operation cancellation audit — develop static review, 2026-11-29
+
+The current FrameCore source contract and all three concrete source implementations were inspected on the same develop baseline. The interface does not currently expose a cancellation token, interrupt-read operation, timeout, or maximum-blocking guarantee:
+
+- `IFrameSource` defines `open()`, `read(RawFrame&)`, `isOpened()`, and `close()`, with no cancellation or deadline parameter/hook.
+- **Direct:** `DirectFrameSource::read()` calls WinRT `TryGetNextFrame()`, then performs D3D11 resource access/copy and `Map()`. The frame-pool call is a polling-style API, but the full D3D/WinRT read path has no documented or tested maximum blocking interval and no cancellation hook. It is therefore not yet eligible for a bounded-shutdown claim.
+- **Recorded:** `RecordedFrameSource::read()` calls synchronous `cv::VideoCapture::read()`; open/release are also backend operations without a cancellation contract in `IFrameSource`. No maximum read/close latency is specified.
+- **Webcam:** the Windows Media Foundation path calls synchronous `IMFSourceReader::ReadSample()`; the fallback path calls synchronous `cv::VideoCapture::read()`. Neither path exposes cancellation or a verified maximum blocking interval through the current source interface.
+
+**Decision consequence:** none of Direct, Recorded, or Webcam may yet be described as providing bounded source shutdown merely because reads are moved off the GUI thread. ENG-R22 may still improve GUI responsiveness with a worker, but the worker must retain source/resource ownership until an in-flight operation returns; it must not close the source concurrently, detach the worker, or destroy thread-affine COM/D3D state from another thread. A source mode enters the bounded-lifecycle path only after its concrete backend provides a documented cancellation/maximum-blocking contract and deterministic tests; hardware/backend validation is then required for the real source path.
+
+**Required source contract evidence before admission:** bounded/cancellable open, read, seek (where supported), and close behavior; a defined owner-thread stop sequence; cancellation while idle and during an in-flight operation; source-switch/close behavior; and a measured upper bound on the supported Windows backend. If a backend cannot provide safe in-process interruption, keep it outside bounded mode until a separate isolation decision is approved. Do not infer that a timeout wrapper interrupts the underlying call.
+
+**Evidence boundary:** static review of `InputSource/FrameCore/include/FrameSource.h`, DirectFrameSource, RecordedFrameSource, WebcamFrameSource, and WebcamCapture. No Build, CTest, GUI, hardware, or timing validation was performed.
