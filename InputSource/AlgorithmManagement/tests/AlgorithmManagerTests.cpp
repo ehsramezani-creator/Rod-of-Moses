@@ -34,26 +34,32 @@ class TestConfiguration final : public IAlgorithmConfiguration
 {
 public:
     explicit TestConfiguration(std::string id, bool initializeSucceeds = true,
-                               bool processThrows = false)
+                               bool processThrows = false,
+                               bool cooperativeCancellation = true)
         : id_(std::move(id)), initializeSucceeds_(initializeSucceeds),
-          processThrows_(processThrows) {}
+          processThrows_(processThrows),
+          cooperativeCancellation_(cooperativeCancellation) {}
 
     std::string_view typeId() const noexcept override { return id_; }
     std::uint32_t schemaVersion() const noexcept override { return 1; }
     bool initializeSucceeds() const noexcept { return initializeSucceeds_; }
     bool processThrows() const noexcept { return processThrows_; }
+    bool cooperativeCancellation() const noexcept { return cooperativeCancellation_; }
 
 private:
     std::string id_;
     bool initializeSucceeds_ = true;
     bool processThrows_ = false;
+    bool cooperativeCancellation_ = true;
 };
 
 class TestConnector final : public algorithm_connector::IAlgorithmConnector
 {
 public:
-    TestConnector(std::string id, bool initializeSucceeds, bool processThrows)
-        : initializeSucceeds_(initializeSucceeds), processThrows_(processThrows)
+    TestConnector(std::string id, bool initializeSucceeds, bool processThrows,
+                  bool cooperativeCancellation)
+        : initializeSucceeds_(initializeSucceeds), processThrows_(processThrows),
+          cooperativeCancellation_(cooperativeCancellation)
     {
         descriptor_.id = std::move(id);
         descriptor_.displayName = descriptor_.id;
@@ -65,6 +71,20 @@ public:
     }
 
     bool initialize() override { return initializeSucceeds_; }
+
+    bool supportsCooperativeCancellation() const noexcept override
+    {
+        return cooperativeCancellation_;
+    }
+
+    algorithm_connector::AlgorithmExecution process(
+        const algorithm_connector::AlgorithmInput& input,
+        const algorithm_connector::AlgorithmExecutionContext& context) override
+    {
+        if (context.shouldStop())
+            return {};
+        return process(input);
+    }
 
     algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override
@@ -87,6 +107,7 @@ private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
     bool initializeSucceeds_ = true;
     bool processThrows_ = false;
+    bool cooperativeCancellation_ = true;
 };
 
 class TestModule final : public IAlgorithmModule
@@ -117,7 +138,8 @@ public:
         if (!typed)
             return {};
         return std::make_shared<TestConnector>(
-            id_, typed->initializeSucceeds(), typed->processThrows());
+            id_, typed->initializeSucceeds(), typed->processThrows(),
+            typed->cooperativeCancellation());
     }
 
 private:
@@ -363,6 +385,7 @@ void testManagerRetainsRegistryLifetime()
 
 int main()
 {
+    testNonCooperativeConnectorIsRejectedByManagedAdmission();
     testIndependentLifecycleEpochFilteringAndDynamicRemoval();
     testReconfigureStartFailureRestoresPreviousConfiguration();
     testFaultedWorkerRemainsLogicallyEnabledUntilDisabled();
