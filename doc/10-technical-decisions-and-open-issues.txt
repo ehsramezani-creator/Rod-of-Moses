@@ -1,0 +1,481 @@
+# Technical Decisions and Open Issues
+
+**Status:** Consolidated decision register and unresolved-question index  
+**Created:** 2026-11-18  
+**Purpose:** Explain what governs the design, why, and what still needs a decision. The chronology itself belongs in document 01.
+
+## 1. Status vocabulary
+
+- **Accepted:** explicitly adopted rule or design constraint.
+- **Agreed / pending:** requirement accepted, implementation or validation not complete at the cited checkpoint.
+- **Proposed:** target architecture or recommendation not yet adopted/implemented.
+- **Completed / evidenced:** completion recorded with dated commit/test/user confirmation.
+- **Historical:** valid for an earlier checkpoint, not automatically current.
+- **Superseded:** a later dated decision or verified result replaces the earlier status.
+- **Needs reconciliation:** source documents conflict or rely on different baselines.
+
+## 2. Accepted architectural decisions
+
+1. Capture sources acquire frames; they do not contain algorithm-specific CV logic.
+2. FrameCore owns shared frame/source contracts.
+3. StandardFrame and SourceDescriptor are separate contracts; do not embed source identity into StandardFrame.
+4. Adaptor validates and normalizes according to generic ProcessingProfile and AlgorithmInputSpec.
+5. Adaptor and FrameCore remain independent of individual CV algorithms and should not acquire algorithm-specific CV library dependencies.
+6. AlgorithmConnector owns downstream delivery/connector lifecycle and concrete algorithm adaptation.
+7. GUI presents controls/state and does not own capture or image-processing logic.
+8. Modules expose stable, explicit contracts and should be replaceable without unrelated module changes.
+9. A Game Skill is not the same thing as a CV algorithm. Skills consume semantic information; algorithms extract visual information.
+10. Screen-region classification is a separate spatial layer: it describes where information appears and whether its displayed position is stable.
+
+## 3. Dated requirements and later completion
+
+### Source-selection lifecycle
+
+The requirement (agreed 2026-11-03) is to lock source selection while Adaptor is active and permit switching only after safely leaving/stopping the prior source.
+
+An older architecture/decision snapshot says pending. Later `doc/12-development-history-archive.txt` records Priority 2 as completed and manually verified by 2026-11-07. Therefore:
+- Keep the requirement as accepted.
+- Treat the older pending status as historical/superseded by the later completion record.
+- Recheck current code if a future change touches the lifecycle.
+
+## 4. Algorithm taxonomy and contracts
+
+The initial 15-category CV taxonomy is an accepted classification framework, not an implementation checklist. Category membership does not determine input/output.
+
+Every algorithm/version should declare actual input requirements, output schema, temporal assumptions, metadata, error/empty/partial semantics, dependencies, license, and provenance. Metadata should be versioned and validated.
+
+Hardstone c71a3a0 contains an experimental, runtime-connected OpenCV TemplateMatchingConnector. It is a real image-matching method, but not a selected/validated WoW semantic-perception algorithm. AlgorithmRegistry and AlgorithmManager code now exist, but MainWindow does not use them; a complete managed algorithm catalog, result-fusion subsystem, and World State Model remain unestablished.
+
+## 5. Partially implemented AlgorithmManagement direction
+
+The hardstone code contains a compiled and linked AlgorithmManagement static library with AlgorithmRegistry, AlgorithmManager, module/configuration/settings interfaces, BaseFrameFactory, FramePreparationService, PreparedFrame, CoordinateMapping, and three focused test executables. AlgorithmManager wraps AlgorithmDispatcher for module lifecycle and result routing.
+
+This is not yet the active application architecture: MainWindow does not instantiate the manager or registry; TemplateMatchingConnector is wired directly to AlgorithmDispatcher; no production IAlgorithmModule is registered; and FramePreparationService/PreparedFrame is not connected to AlgorithmManager::submit or AlgorithmConnector::AlgorithmInput. The static-vs-dynamic plugin model remains unresolved. See document 06.
+
+## 6. Game Agent and Screen-Region status
+
+The 12 Game Agent capabilities and nine proposed components are conceptual target architecture. They must not be presented as implemented application modules.
+
+Fixed/Dynamic screen-region classification is likewise a conceptual model. Actual region labels require representative captured frames, target layout/resolution/UI scale, annotation, and validation.
+
+## 7. Completed Priority 4 decisions and implementation evidence
+
+The 2026-11-04 consolidated completion checkpoint in `doc/12-development-history-archive.txt` explicitly marks Priority 4 complete and supersedes earlier pending statements. The following are accepted/completed, not open questions:
+
+1. **Frame geometry:** FrameManager preserves native input dimensions; FrameNormalizer owns profile-driven spatial normalization. The earlier 1280x720 fit-with-padding description is superseded.
+2. **HSV8 contract:** HSV8 support is consistent between ProcessingProfile and AlgorithmInputSpec. The current NormalizedFrame contract validates HSV8 with HSV color space.
+3. **Source metadata:** SourceDescriptor is forwarded separately through NormalizedFrame and AlgorithmInput; it is not embedded into StandardFrame.
+4. **Temporal semantics:** FixedInterval with `targetFps=0` disables FPS throttling (unlimited admission). TemporalController regression tests cover zero-target-FPS behavior.
+5. **Dispatcher lifecycle:** AlgorithmDispatcher supports restart after `stop()`. A dedicated regression test, `testDispatcherCanRestartAfterStop()`, is recorded.
+
+The checkpoint records focused TemporalController and AlgorithmDispatcher tests/builds passing in Debug and Release. It also records the full 13-target CTest suite passing in both configurations. These are historical results tied to that checkpoint, not a claim that a later code revision has been tested.
+
+## 8. Remaining open technical questions
+
+These are genuine areas for future design, integration, measurement, or validation. Recheck the current code and tests before treating any as a defect:
+
+- Static versus dynamic module loading, binary ABI/version compatibility, deployment, security, and plugin trust.
+- Integration of the implemented AlgorithmManager/AlgorithmRegistry into MainWindow, including a production IAlgorithmModule registration and a generic settings/status UI.
+- A single coherent frame-preparation path: bridge Adaptor NormalizedFrame/AlgorithmInput with BaseFrame/PreparedFrame and determine where shared preparation and coordinate mapping belong.
+- Source-session generation handling when Adaptor is deactivated, the source is changed, and forwarding is reactivated (R-18).
+- Release-safe test assertions for FrameCoreTests (R-20).
+- Global resource admission, worker/queue/memory budgets, registry thread-safety, registry/manager lifetime, and bounded preparation dimensions (R-21).
+- Selection and evaluation of an additional WoW-relevant semantic CV candidate: license, maintenance, Windows support, dependencies, model/data availability, input/output contract, accuracy, and latency. The existing Template Matching path is experimental and does not satisfy this need.
+- Realistic-load measurements for queue depth/age, end-to-end latency, throughput, CPU, GPU, and memory.
+
+These questions are distinct from the completed Priority 4 items. This decision register documents the existing foundation and its gaps; it does not itself authorize application-code implementation.
+
+## 9. Validation and integration decisions
+
+- Build/test results must be tied to commit, configuration, and exact test inventory.
+- Debug and Release results are separate.
+- User-reported GUI/hardware tests must be labeled as manual, not automated.
+- Cloud CI cannot prove webcam or interactive GUI behavior.
+- A further semantic CV candidate must be evaluated for license, maintenance, Windows compatibility, dependencies, input/output contract, accuracy, and latency before selection. The existing Template Matching connector is a limited experimental implementation, not evidence of semantic WoW understanding.
+- AlgorithmManagement exists as code but is not wired into MainWindow; integration must be treated as a separate engineering task with its own approval and validation.
+
+## 10. Decision-record maintenance
+
+For a new significant decision, record:
+- Title and date.
+- Status.
+- Context/problem.
+- Considered options and constraints.
+- Decision and rationale.
+- Consequences/trade-offs.
+- Validation/evidence and affected contracts.
+- Related/superseded decisions.
+
+Do not silently rewrite the historical meaning of an accepted decision. Add a dated amendment or a new superseding record.
+
+## 11. Historical source provenance
+
+The decision register was consolidated from historical source documents, with chronology/evidence from doc/12-development-history-archive.txt and domain material now maintained in documents 02–06. The original source paths are provenance identities and are not present as active bodies on develop. This document is the canonical decision/open-issue register; doc/README-EN.txt Section 9 records source disposition.
+
+## 12. External references
+
+A lightweight ADR records context, decision, and consequences: https://ddt.beta.education.gov.uk/guides/architecture-documentation  
+ADR templates and lifecycle guidance (including proposed/accepted/superseded status and immutable-by-default records): https://github.com/architecture-decision-record/architecture-decision-record
+A compact Nygard ADR template is available at: https://github.com/architecture-decision-record/architecture-decision-record/blob/main/skills/architecture-decision-record-skill/reference/templates.md  
+C4 is useful for separating architecture views from decision records: https://c4model.com/introduction
+
+These references guide future decision-record hygiene. The project's accepted decisions remain those supported by its own records and user approvals.
+
+
+## 13. Code and repository review findings — 2026-11-18
+
+The following static review was performed against the hardstone code baseline at HEAD c71a3a0ea2c08f0c136bf80ed1b437a38753ab30. It was a source/test inspection only; no Build, CTest, or GUI execution was performed.
+
+### 13.1 Verified in source and regression-test definitions
+
+- FrameManager preserves native input dimensions and creates owned BGR8 output; FrameCore tests cover native-size preservation and independent image ownership.
+- SourceDescriptor remains a separate FrameCore contract rather than a StandardFrame field. InputSource retains the active descriptor separately, passes it to AdaptorProcessor, FrameNormalizer stores it in NormalizedFrame, and AlgorithmInput carries the NormalizedFrame downstream. FrameNormalizer tests cover descriptor preservation.
+- HSV8 is included in ProcessingProfile and AlgorithmInputSpec; tests cover default acceptance and HSV8 normalization.
+- FixedInterval with targetFps=0 bypasses schedule waiting; testFixedIntervalZeroTargetFpsDisablesSchedule is present.
+- AlgorithmDispatcher reopens worker queues on restart; testDispatcherCanRestartAfterStop is present.
+- Dispatcher tests cover queued-frame discard and waiting for in-flight work during generation transitions. These are dispatcher-level tests, not a full GUI/source integration test.
+- Queue/worker metrics include depth, capacity, high-water mark, attempts, queue-wait totals/maxima, and connector-processing duration totals/maxima. Processing duration is recorded around connector->process and before the result callback, so callback time is excluded. Counters and queue high-water mark are cumulative for the worker/queue lifetime; queue depth is a current snapshot.
+- InputSource code disables source selection and prevents source stop/change while Adaptor forwarding is active; deactivation unlocks source selection.
+
+### 13.2 Open or limited findings
+
+- Static inspection originally identified a possible gap between UI source switching and dispatcher source generations after Adaptor forwarding is deactivated. Follow-up local Debug/Release builds, 24/24 CTest results in each configuration, and user-confirmed manual GUI validation closed R-12 for the scenarios tested on 2026-11-19. This does not establish exhaustive race-condition coverage; see Section 14 and the linked report.
+- The source-tree map in doc/15-historical-repository-tree-map.txt was checked against the hardstone tree as a historical snapshot. Newer AlgorithmManagement and tools/ modules, plus expanded worker/metrics internals, are not represented in that old map.
+- GitHub reports develop as a documentation-only tree and hardstone as the application-code tree; their histories are diverged (125 commits ahead/behind in the comparison). See R-11. No branch synchronization was performed.
+- Workflow runs 42486233737 and 44133290850 both failed with a build-and-test job that recorded no steps. Job-log retrieval did not provide logs. Their root causes remain unknown; do not attribute them to the build scripts or quota without evidence.
+- Static inspection of DeployWindows.cmake shows missing required Qt/CRT inputs are fatal, while unresolved runtime dependencies are reported as a warning. This code inspection is not a clean-machine deployment test.
+
+The findings above do not replace the historical build/test checkpoints in doc/12-development-history-archive.txt and do not establish that the current source has been rebuilt or tested at the reviewed hardstone HEAD.
+
+
+## 14. Review disposition update — 2026-11-19
+
+The following clarifications supplement the static findings above; they do not erase the dated 2026-11-18 inspection record:
+
+- **R-01:** the 79-entry directory map is verified only as a historical snapshot against the reviewed hardstone tree; it is not a current complete inventory.
+- **R-02 to R-04:** the frame/source contracts, temporal semantics, dispatcher restart behavior, and metrics semantics were statically checked against the cited hardstone checkpoint. The later local 24-test Debug/Release run adds execution evidence for the current local source tree, but does not retroactively turn the original static inspection into a build at hardstone commit `c71a3a0`.
+- **R-05 and R-06:** UI source-selection locking and descriptor forwarding, and dispatcher-level generation/queue behavior, are distinct subclaims. The dispatcher unit tests do not themselves exercise the Qt GUI lifecycle.
+- **R-08 and R-09:** migration of the research/discussion details and reconciliation of superseded working rules are recorded as completed in the review register; historical source paths remain traceable as provenance; the files are absent from develop.
+- **R-12:** closed for the scenarios tested after successful local Debug/Release builds, 24/24 CTest tests in each configuration, and user-confirmed manual GUI validation. This is not exhaustive race proof.
+- **R-13 and R-17:** documentation path/provenance and roadmap/permission-boundary reconciliations are complete. This does not mean future agent workflows are implemented.
+- **Still open:** automation items R-07, R-10, R-11, and R-14 to R-16 remain preserved but paused under the owner's 2026-11-19 direction. The code audit adds R-18 through R-30, covering source-session generation, AlgorithmManagement integration, Release test assertions, resource limits, GUI-thread scheduling, DirectCapture cleanup, resize handling and test coverage, recorded-media timestamps, algorithm cancellation, FPS semantics, coordinate provenance, and Direct-window identity.
+
+The earlier standalone newdoc lifecycle-review report path is not present in the current develop tree. The tested manual scenarios remain recorded in document 01, Section 10; the additional static source finding and its limits are recorded in Section 19 below.
+
+
+## 15. Complete review-register crosswalk — 2026-11-19
+
+This crosswalk is the canonical current disposition of every R-item. Detailed evidence remains in the relevant topic documents, `doc/09-development-automation-and-ai-tools.txt`, and dated review reports; chronology remains in document 01 and `doc/12-development-history-archive.txt`.
+
+| Review item | Current disposition | Interpretation and destination |
+|---|---|---|
+| R-01 | **CLOSED — historical snapshot checked** | The 79-entry map in `doc/15-historical-repository-tree-map.txt` was checked against the reviewed hardstone tree. It is not a current complete inventory. See document 02 and README Section 9. |
+| R-02 | **STATIC REVIEW COMPLETE** | Frame/source contracts were inspected at hardstone `c71a3a0`. Later local tests add evidence for the user's local source tree, not a retroactive build at that historical commit. |
+| R-03 | **STATIC REVIEW COMPLETE** | Temporal semantics, zero-target-FPS behavior, dispatcher restart, and queue lifecycle were checked against the cited hardstone checkpoint. Keep the original execution limitation attached to that review. |
+| R-04 | **STATIC REVIEW COMPLETE** | Queue/worker metric fields and timing boundaries were inspected. Instrumentation does not substitute for realistic-load performance measurements. |
+| R-05 | **STATIC SUBCLAIMS VERIFIED; tested lifecycle scenarios covered through R-12** | Source-selection lock/unlock and descriptor forwarding were statically confirmed. The later manual GUI validation covers the scenarios the user tested, including source/session transitions, stop/restart, and Reset. The distinct deactivate/change/reactivate sequence found later is tracked separately as R-18. Do not claim exhaustive lifecycle/race proof. |
+| R-06 | **DISPATCHER TEST CONTRACT CONFIRMED; GUI evidence is manual** | Dispatcher test definitions cover in-flight work, queued stale-frame discard, and generation transition. They do not instantiate the Qt GUI. The later user-confirmed manual checks supplement this boundary but no automated Qt GUI integration test was added. |
+| R-07 | **OPEN — hosted CI/package evidence** | The failed cloud runs have no retrievable step logs. Real cloud Windows configure/build/CTest, current report/artifact integration, and clean-machine Release-package evidence remain unconfirmed. Local 2026-11-19 application validation does not close this item. |
+| R-08 | **CLOSED — migrated** | Comparative-game notes, research links, caveats, and the research method/template references are represented in document 04 and the project-analysis workspace. The old source file is retired from develop and retained only as a provenance identity. |
+| R-09 | **CLOSED — superseded rules reconciled** | The old one-command-at-a-time and pause-after-checkpoint restrictions were superseded by later explicit user instructions. Durable safety, scope, preservation, and validation rules remain. |
+| R-10 | **DEFERRED BY OWNER (2026-11-24)** | The owner selected defer. The OpenCode/Ollama/model setup remains a dated experiment, not an adopted project toolchain; no installation, model selection/download, account connection, or pilot is authorized. Reopen only after a new explicit adoption decision. |
+| R-11 | **OPEN — owner decision required** | Develop/hardstone remain diverged with different tree roles. The intended long-term branch topology must be decided before code-development/promotion or implementation synchronization. |
+| R-12 | **CLOSED FOR TESTED SCENARIOS; NEW R-18 PATH OPEN** | Local Debug/Release builds, 24/24 CTest in each, and user-confirmed manual Direct/Recorded/Webcam lifecycle checks close the scenarios tested. A separate deactivate/change/reactivate path was identified by later static review and is tracked as R-18. This is not exhaustive race proof or automated GUI integration coverage. |
+| R-13 | **CLOSED — documentation provenance reconciled** | Current develop paths, historical hardstone source locations, and branch-specific checklist references are distinguished. |
+| R-14 | **OPEN — owner/maintenance decision** | Shared automation-settings integration was added and later removed. Decide whether to reintegrate it or leave it deferred; no active broken integration is asserted. |
+| R-15 | **OPEN — design decision and Windows validation** | The Native LDM creates a unique source snapshot but reuses a persistent default build directory. CMake's source/cache identity guard makes repeated Configure calls against that same build tree incompatible. Choose per-run build directories or a stable source path, then test sequential and overlapping runs on Windows. |
+| R-16 | **OPEN — parser remediation and current Windows evidence** | CMake 4.3.1 emits a `testsuite` root with `name="Win32-MSBuild"`, no aggregate `errors`, and a `disabled` count. Preserve absent Errors as null, parse Disabled separately, maintain generic JUnit support, add regression fixtures, and verify fresh current-version Debug/Release XML. |
+| R-17 | **CLOSED — roadmap/permission reconciliation** | Roadmap paths, code baseline, sequencing, and future Developer Agent permission boundaries are reconciled. No Developer/Reviewer workflow is implemented. |
+| R-18 | **OPEN — source-session generation on reactivation** | After simple Adaptor deactivation, source selection unlocks but sourceSessionActive_ remains true. A subsequent source change and reactivation can skip beginSourceSession() and leave old queued/in-flight results eligible. Static finding at hardstone c71a3a0; add focused test and GUI validation. |
+| R-19 | **OPEN — AlgorithmManagement runtime integration** | Registry/manager/preparation foundations exist and are built/tested, but MainWindow does not instantiate them, Template Matching bypasses them, and PreparedFrame is not bridged into AlgorithmInput. Define and validate the integration boundary. |
+| R-20 | **OPEN — Release-safe FrameCore assertions** | FrameCoreTests.cpp uses standard assert(); normal Release builds define NDEBUG unless explicitly overridden. Ensure checks execute in Release and rerun both configurations. |
+| R-21 | **OPEN — global resource and lifecycle contracts** | Per-worker bounded queues exist, but global worker/memory/CPU/GPU admission limits are absent; BaseFrameFactory and distinct preparation requests copy pixel storage; AlgorithmRegistry is not synchronized and AlgorithmManager holds a non-owning registry reference. Define resource budgets, thread-safety, lifetime rules, and maximum preparation dimensions before scaling modules. |
+| R-22 | **OPEN — GUI-thread capture and normalization** | MainWindow's QTimer callback performs source reads, FrameCore conversion, AdaptorProcessor normalization, and frame submission synchronously on the GUI thread. AlgorithmDispatcher moves connector execution to worker threads only. Measure responsiveness/latency and define a worker boundary before increasing frame rates or preprocessing cost. |
+| R-23 | **OPEN — DirectCapture mapped-resource cleanup** | DirectFrameSource::read() maps a D3D11 staging texture, clones the mapped pixels, then unmaps. If cloning throws, the catch path returns without Unmap. Add RAII cleanup for every successful Map path and validate failure handling. |
+| R-24 | **OPEN — recorded-media time semantics** | RecordedFrameSource::read() assigns steady_clock::now() to RawFrame::capturedAt and does not carry media presentation timestamp/PTS through RawFrame. Temporal algorithms therefore see decode/arrival time rather than the recorded timeline. Define optional source/media time and preserve it through FrameCore/Adaptor before temporal CV or replay synchronization depends on it. |
+| R-25 | **OPEN — DirectCapture automated coverage** | The hardstone tree has no dedicated DirectCapture CTest target; Direct capture is covered by source-level inspection and user-reported manual GUI checks, not an automated Windows capture test. Define a Windows-capable integration/contract test strategy and keep manual hardware evidence distinct. |
+| R-26 | **OPEN — algorithm cancellation, timeout, and bounded shutdown** | IAlgorithmConnector::process() is synchronous and receives no cancellation token/deadline. Worker shutdown joins the processing thread, and source-generation transitions wait for in-flight processing under the exclusive gate. A hung/very slow algorithm can therefore delay stop, reset, source transition, or GUI actions indefinitely. Define cooperative cancellation/deadlines and a bounded shutdown policy before integrating untrusted or long-running models. |
+| R-27 | **OPEN — requested FPS versus achievable FPS** | ProfileValidator treats nonzero targetFps as effective output FPS even when it exceeds measured source FPS. TemporalController only throttles/drops available frames and cannot synthesize frames. The current ProfileValidator test explicitly accepts source=20 FPS, target=30 FPS, algorithm minimum=25 FPS. Separate requested cap, source rate, and observed delivery rate; update validation semantics and tests. |
+| R-28 | **OPEN — coordinate-transform provenance** | NormalizedFrame does not carry the transform applied by FrameNormalizer; Template Matching outputs normalized-frame coordinates. PreparedFrame has CoordinateMapping to BaseFrame but is not connected to the active Adaptor/AlgorithmConnector path, and BaseFrame/SourceDescriptor do not provide a complete desktop/window-origin transform. Define a versioned coordinate-space chain before detections drive screen actions. |
+| R-29 | **OPEN — Direct-window source identity** | DirectFrameSource leaves SourceDescriptor.sourceId empty and sets identityStable=false. MainWindow passes the same sourceLabel `Direct` for every target window; AdaptorProcessor compares only sourceName/sourceId and maps the empty ID to `Unavailable`, ignoring the changed window descriptor. Switching Direct windows can therefore be treated as the same source and may trigger an out-of-order first-frame rejection when sequence restarts. Introduce an explicit session/window identity and regression-test window changes. |
+| R-30 | **OPEN — DirectCapture frame-pool resize handling** | DirectFrameSource creates Direct3D11CaptureFramePool at the initial window size and does not recreate it when captured content size changes. The staging texture adapts to the returned D3D texture dimensions, but the frame pool itself is not recreated. Validate window resize/minimize/restore behavior and implement the documented pool-recreation lifecycle with regression coverage. |
+
+The later R-12 validation remains valid for the manual scenarios the user reported, but the new R-18 static finding identifies a distinct deactivate/change/reactivate path that was not established as covered. R-20 qualifies the Release test evidence for FrameCore. R-19 and R-21 describe implementation/integration gaps found by the cross-branch code audit. The R-16 source-contract review still confirms a historical Windows format gap; current-version remediation and verification remain open.
+
+Detailed automation architecture and technical interpretation remain in `doc/09-development-automation-and-ai-tools.txt`; the dated AI roadmap is `doc/13-ai-agent-roadmap-EN.txt`. This crosswalk is a documentation status index, not authorization to change application/automation code, run cloud CI, or synchronize branches.
+
+
+## 16. Detailed static review evidence retained in the canonical decision record — 2026-11-19
+
+This section preserves the completed findings for temporal/dispatcher behavior and queue/worker metrics. The source review was performed against hardstone HEAD `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`; test definitions were inspected, not executed at that historical HEAD.
+
+### 16.1 Temporal and dispatcher semantics
+
+- `TemporalController::frameInterval()` returns zero when `targetFps=0`; the FixedInterval admission path waits only when the interval is positive. The regression test `testFixedIntervalZeroTargetFpsDisablesSchedule()` is present.
+- AlgorithmDispatcher worker startup reopens its queue. The regression test `testDispatcherCanRestartAfterStop()` is present.
+- Bounded queue tests cover close/reopen and bounded behavior. Dispatcher test definitions cover generation changes, in-flight work, queued stale-frame discard, and subsequent-session behavior.
+- These are static source/test-definition findings for the named baseline. Later local Debug/Release validation is recorded separately in documents 01 and 07; it must not be described as a build at the historical hardstone commit.
+
+### 16.2 Queue and worker metrics semantics
+
+The inspected AlgorithmMetrics/worker implementation exposes queue depth, capacity, high-water mark, processing attempts, total/max queue wait, and total/max connector-processing duration. Processing duration is measured around `connector->process()` and before the result callback, so callback time is excluded. Counters are cumulative for the worker instance; queue high-water mark is retained across queue reopen; queue depth is a current snapshot.
+
+These counters establish instrumentation and focused metric assertions, not realistic-load latency, throughput, CPU, or memory performance. Any performance claim beyond the recorded instrumentation requires a separately measured workload and stated conditions.
+
+### 16.3 Source-map verification boundary
+
+The 79 concrete entries in `doc/15-historical-repository-tree-map.txt` were checked against hardstone HEAD `c71a3a0` and were present at that historical snapshot. The map is not a current complete inventory and does not include newer AlgorithmManagement/tools paths or later worker/metrics internals. The full map caveat and verification method are in document 02, Section 11.1.
+
+
+### 16.4 Supporting source and test identities from the 2026-11-18 audit
+
+The audit compared the following source/test blobs on the application branches. These hashes identify the exact inspected files at that historical checkpoint; they are not substitutes for a fresh current-source review.
+
+| File | Blob SHA |
+|---|---|
+| `InputSource/FrameCore/src/FrameManager.cpp` | `8dd6eb09b82d927f96e8d5e2b83f56f2332fa37a` |
+| `InputSource/FrameCore/tests/FrameCoreTests.cpp` | `e147ea552e500af4dd0d7719db0a0ca9e192bfc3` |
+| `Adaptor/include/Adaptor/AlgorithmInputSpec.h` | `cf6aed44fdd94a2163f8102989ccf00e923dc5f9` |
+| `Adaptor/include/Adaptor/NormalizedFrame.h` | `e1cf3df86170c7d3f396de4672fa31cc66a72f9d` |
+| `Adaptor/src/AlgorithmInputSpec.cpp` | `438bde6e0eaa30e63abc31ea44b6c7209d250a35` |
+| `Adaptor/src/TemporalController.cpp` | `38936dd10edcfbcf3a107fb9a81ee2a41ab78515` |
+| `Adaptor/tests/TemporalControllerTests.cpp` | `8819bccde6a5a183ca17d42a817e7e3da0b913ad` |
+| `AlgorithmConnector/include/AlgorithmConnector/AlgorithmInput.h` | `488c5486a278ea4f1c9eab0ca1533b6068bff631` |
+| `AlgorithmConnector/include/AlgorithmConnector/AlgorithmDispatcher.h` | `20b2068d2b7d30ff81b578ca0b3e487aee7beb9f` |
+| `AlgorithmConnector/tests/AlgorithmDispatcherTests.cpp` | `9d6a06f70dca9e62b7691f854cd47c3a855f61eb` |
+
+The audit also observed `doc/12-development-history-archive.txt` at blob `b39adc05efe57d1e81c78f31cfff97b0f848e5c2` on the three branch snapshots checked at that time. This is historical comparison evidence, not a statement that the branches remain synchronized.
+
+The following abbreviated commit IDs were surfaced as search leads for the completed Priority 4 work: FrameManager/FrameNormalizer (`1d6b54e`, `c007c89`, `648c43b`); HSV8 (`5f02a23`, `faa934d`, `9db3798`); SourceDescriptor propagation (`91f9bac`, `1220152`, `841c595`, `86ce4fc`); FixedInterval temporal policy (`b3b3f39`); and dispatcher restart (`d1abe90`, `9299a62`). These abbreviated IDs are navigation leads only. Resolve the full commit and inspect its diff before relying on it as evidence for a new decision.
+
+
+## 17. Review governance and migration acceptance
+
+The review process previously recorded in a separate review.txt source is now consolidated into this decision register and the source-disposition table in doc/README-EN.txt.
+
+### 17.1 Review purpose and evidence rule
+
+- Review records identify source statements that require comparison with current code, tests, dated Git history, or an explicit owner decision before they are treated as current.
+- Preserving a historical statement does not promote it to current truth. Keep its date, branch, commit, test configuration, and evidence type visible.
+- A later dated completion record supersedes an earlier pending status only for the same claim and only within the scope actually tested or verified.
+- Static source inspection, automated tests, user-reported manual GUI checks, hosted CI, and clean-machine package validation are distinct evidence classes.
+
+### 17.2 Source-retirement acceptance
+
+A source section or file may be retired only when every durable fact, decision, requirement, example, and caveat has a canonical destination; chronology and validation limitations remain traceable; code-dependent claims are checked or labeled checkpoint-specific; and no unique research source, project decision, or operational rule is lost. The per-file outcome is recorded in README Section 9; no separate content-source-matrix file currently exists in the develop tree.
+
+### 17.3 Current review ownership
+
+- This document, especially Sections 14–20, is the canonical technical disposition register for findings, evidence boundaries, accepted decisions, and technical open/partial/closed status. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for task status, sequencing, approval gates, and return-to-source lifecycle.
+- Topic documents 01–09 own the corresponding chronology, architecture, build, workflow, and automation detail.
+- `doc/09-development-automation-and-ai-tools.txt` owns detailed automation chronology, technical interpretation, execution boundaries, and R-07/R-10/R-11/R-14/R-15/R-16 handoff.
+- `doc/README-EN.txt` Section 9 owns the original-source retirement disposition.
+- README Section 9 owns the original-source disposition and this document owns current review-item status. The historical review.txt and content-source-matrix paths are not present as active files on develop.
+
+
+## 18. Detailed automation review items and current handoff — 2026-11-19
+
+**Owner-directed status (updated 2026-11-24):** the Project Owner reopened the automation task list for bounded non-Windows work on branch `auto`. Authorized work includes read-only investigation, documentation, and automation-tooling implementation on `auto` only. Explicit exclusions remain: Windows tests/builds, application/package validation, GitHub Actions runs/reruns, paid fallback, quota changes, additional cloud spend, application-source/module changes, and writes to other branches. These exclusions remain in force until separately changed by the owner. Current Actions allowance/billing is unverified; preserve the $0 additional-cloud-spend constraint. See document 09, Section 27.
+
+This section is the authoritative technical specification and evidence record for automation review items. Active task status and lifecycle are tracked in `doc/DEVELOPMENT-BACKLOG.txt` (AUTO-R07, AUTO-R10, AUTO-R14, AUTO-R15, and AUTO-R16). Section 15 remains the concise technical disposition crosswalk; this section provides requirements and evidence boundaries. Document 09 owns the broader automation architecture and historical technical analysis.
+
+### 18.1 Technical requirements for recorded open items
+
+The following entries preserve the technical requirements and evidence boundaries for automation review items. Their current task status is maintained in `doc/DEVELOPMENT-BACKLOG.txt`; implementation and validation remain limited by the 2026-11-24 owner authorization above.
+
+#### R-07 — Real Windows/cloud CI and package evidence — OPEN
+
+- Historical Windows cloud workflow runs `42486233737` and `44133290850` failed without retrievable step logs; their causes remain unknown. Earlier run #535 also failed with unavailable job logs. Do not infer a cause from the failure status alone.
+- The latest user-reported local Debug and Release builds and 24/24 CTest results are application-validation evidence only. They do not establish hosted CI success, current automation-report/artifact integration, or clean-machine Release-package certification.
+- Remaining evidence: a real current Windows/cloud Configure, Debug/Release Build and CTest run; verification of Schema v2 report/log/artifact upload and retrieval; and a standalone Release package launch on a clean machine.
+- Before any cloud execution, inspect current Actions availability/usage and preserve the zero-additional-spend constraint. Do not enable paid usage, raise spending limits, or trigger a rerun without explicit owner authorization. Prefer a naturally occurring eligible event; do not create an artificial PR just to consume quota.
+- Keep local results, fixture/mock results, hosted workflow results, and clean-machine package results clearly separated.
+
+#### R-10 — Historical AI-tooling experiment and current adoption — DEFERRED BY OWNER (2026-11-24)
+
+- The 2026-11-07 OpenCode/Ollama/model experiment remains historical context, not a standing mandate or adopted project toolchain.
+- **Owner decision (2026-11-24): DEFER.** The Project Owner selected option 2. No installation, model selection/download, account connection, agent workflow setup, or pilot is authorized.
+- A non-Windows feasibility review is recorded in `doc/09-development-automation-and-ai-tools.txt`, Section 27.4. Current official documentation supports local Ollama models with OpenCode and local-only mode; OpenCode's shell permissions are not an OS sandbox.
+- The staged future plan is in `doc/13-ai-agent-roadmap-EN.txt`. Developer Agent and Reviewer Agent roles, permission boundaries, model evaluation, and a limited reversible pilot remain unimplemented.
+- Reopen only after a new explicit owner decision to adopt. Additional cloud spend remains $0.
+
+#### R-11 — develop/hardstone branch topology — OPEN (owner decision; implementation prerequisite)
+
+- At the reviewed checkpoint, `develop` was a documentation-only tree (40 paths) and `hardstone` held the application/tools tree (244 paths); GitHub reported 125 commits of divergence.
+- The Project Owner must decide whether this split is intentional or whether application source was unintentionally removed/left behind, and define the intended integration topology.
+- Until that decision, do not merge, synchronize, reset, rebase, force-push, recreate, or delete branches, and do not modify `hardstone` or promote implementation changes.
+- R-11 is a prerequisite to selecting an implementation route for R-16 or any other work that would change the automation implementation on `hardstone`.
+
+#### R-14 — Shared automation settings — DEFERRED BY OWNER PENDING WINDOWS VALIDATION
+
+- The history is verified: commit `a3829f8a59a0bea25bbad87877cd1b718054a673` added settings consumption to `rod-build.ps1`; commit `ab629480276a6eb346de4bebb71a2505e071b788` later replaced the entry point and removed that integration.
+- The helper and JSON settings files remain present but are not consumed by the current Native entry points. This is not evidence of a currently broken active integration.
+- The 2026-11-24 non-Windows comparison is recorded in document 09, Section 27.4. It found differing vcpkg-root fallback behavior and separately hard-coded defaults/configure values between the two entry points; the JSON also defines local/shared-runner/CI distinctions. A partial include would therefore risk creating a second, conflicting settings authority.
+- **Owner decision (2026-11-24):** defer integration until Windows validation is available. Preserve the helper, JSON, and both Native entry points unchanged; this is not a retirement decision.
+- **Resume gate:** verify parameter/environment precedence (`VCPKG_ROOT` and `VCPKG_INSTALLATION_ROOT`), parallel/configuration/triplet/deployment settings, and local/shared-runner/CI distinctions on Windows. If a consistent contract can be established, integrate the helper/JSON as the single source of truth and validate both `rod-build.ps1` and `rod-dev.ps1` across Configure/Build/Test and report behavior. CI/cloud remains separately gated. No P4 code or configuration change is authorized by this deferral.
+
+#### R-15 — Local LDM build-tree identity and concurrency — OPEN (owner/design decision plus Windows validation)
+
+- The current Native `rod-dev.ps1` creates a unique `source-snapshot-<RunStamp>` for each Configure/Validate invocation but, by default, reuses `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`.
+- CMake 4.3.1 checks the source path recorded in `CMAKE_HOME_DIRECTORY`. A new snapshot path paired with the prior persistent build tree is statically incompatible; a second sequential default Configure/Validate is therefore expected to encounter a source/cache identity conflict. This is a source/path analysis, not a Windows runtime reproduction.
+- The shared default build directory also creates a plausible concurrent-run contention risk because the current script has no workspace lock. The workflow uses run-attempt-specific Build/Report paths, so this local-default concern must not be generalized to separate workflow attempts.
+- The Project Owner must choose the intended local model: unique Build directory per run alongside each unique snapshot, or a stable source path with an explicit persistence/concurrency policy (or another justified design).
+- After the decision and only after the R-11 implementation boundary is resolved, validate at least two sequential Configure/Validate runs and overlapping runs on Windows. Do not delete/overwrite prior snapshots or build directories as an implicit workaround.
+
+#### R-16 — CTest JUnit parser compatibility — OPEN (implementation and Windows evidence)
+
+- CMake 4.3.1's `WriteJUnitXML()` emits a `testsuite` root with aggregate `tests`, `failures`, `disabled`, and `skipped` attributes; it does not emit aggregate `errors`. `Win32-MSBuild` is the root `name` attribute value, not the XML element name.
+- The current parser requires `errors` and does not expose `disabled`, so the historical CMake 4.3.1 output contract is incompatible with the parser.
+- Required semantics: preserve `Errors = null` when CTest does not report it; expose `Disabled` separately; compute CTest Passed as `Total - Failures - Skipped - Disabled`; retain support for generic JUnit inputs that explicitly provide `errors`.
+- Add fixtures for the CMake 4.3.1 shape and generic JUnit, and cover nullable Errors, Disabled aggregation, Debug/Release aggregation, required-count validation, and the passed-count invariant. Review Schema v2 and text-summary compatibility; if the contract cannot be represented compatibly, make an explicit schema-version decision rather than substituting zero for unknown.
+- Inspect fresh current-version Windows/MSVC Debug and Release XML and verify the integrated reports before closing R-16.
+- The parser implementation is on the implementation branch. Do not change it or select a promotion route until R-11 is resolved and the owner-authorized branch path is clear.
+
+
+## 19. Cross-branch code audit findings — 2026-11-19
+
+**Code baseline:** hardstone c71a3a0ea2c08f0c136bf80ed1b437a38753ab30.  
+**Documentation branch:** develop.  
+**Review type:** static source, CMake, public-interface, implementation, and test-definition inspection. No new build, CTest, or GUI execution was performed during this audit.
+
+### 19.1 Active application path and implemented algorithms
+
+- MainWindow owns an AdaptorProcessor and AlgorithmDispatcher. It loads a user-selected template image and installs TemplateMatchingConnector through TemplateMatchingRuntime.
+- TemplateMatchingConnector accepts BGR8/BGR normalized frames, supports the six OpenCV template-matching methods, compares the raw score using method-dependent direction, and emits TemplateMatchingOutputV1 (type ID opencv.template-matching, schema 1).
+- A NoMatch outcome is a successful execution with a typed NoMatch payload; it is not the same as an execution failure.
+- This is an experimental image-matching integration, not a trained semantic detector, general object tracker, or WoW game-state recognizer.
+
+### 19.2 AlgorithmManagement implementation boundary
+
+- AlgorithmManagement is a compiled static library linked into InputSourceApp. Registry, manager, module/configuration/settings interfaces, BaseFrameFactory, FramePreparationService, PreparedFrame, CoordinateMapping, and three dedicated test targets exist.
+- MainWindow does not instantiate AlgorithmManager/AlgorithmRegistry. No production IAlgorithmModule is registered in the active GUI path.
+- TemplateMatchingConnector bypasses AlgorithmManager and is registered directly with AlgorithmDispatcher.
+- AlgorithmManager::submit() accepts NormalizedFrame; FramePreparationService produces PreparedFrame. No production adapter connects these contracts, so shared preparation is not part of the active algorithm path.
+- AlgorithmRegistry is unsynchronized; AlgorithmManager retains a non-owning reference to it. The registry lifetime must exceed the manager lifetime, and registration should currently be treated as startup-only.
+- IAlgorithmSettingsPage exposes QWidget, coupling the management interface to Qt Widgets. This is a design choice to review before supporting non-Qt hosts.
+
+### 19.3 Source-session generation risk
+
+MainWindow::beginSourceSession() returns immediately when sourceSessionActive_ is true. The flag is set on the first activation. The simple deactivation path in toggleAdaptorForwarding() deactivates the forwarding gate and unlocks source selection, but does not call AlgorithmDispatcher::endSourceSession() or reset sourceSessionActive_. The only direct end/begin pair found in MainWindow is in resetAdaptorStream().
+
+Therefore, deactivate → change source → reactivate can call beginSourceSession() without advancing the dispatcher generation. The dispatcher queue is not cleared by the UI forwarding-gate deactivation. An old queued/in-flight result may consequently remain eligible for callback delivery after the new source is activated. This is a static control-flow risk, not a runtime reproduction. Existing user-reported manual tests remain evidence for the scenarios actually tested; this path needs a focused regression test and a targeted GUI retest.
+
+### 19.4 Release test-harness qualification
+
+InputSource/FrameCore/tests/FrameCoreTests.cpp uses standard assert() for its checks. Under normal MSVC Release compilation, NDEBUG disables those assertions unless the target explicitly undefines NDEBUG or uses an always-active check helper. Thus a 24/24 Release CTest result does not prove those FrameCore assertions were evaluated. This does not invalidate the successful build or the process-level CTest result; it limits the strength of the Release test evidence for that target.
+
+### 19.5 Resource and preparation constraints
+
+- AlgorithmDispatcher allocates one worker and one bounded queue per registered connector. The queue bounds per-worker pending frames, not total process resources.
+- There is no global worker admission limit, memory budget, CPU/GPU budget, or algorithm-count policy in the inspected manager.
+- BaseFrameFactory copies each full BGR frame into owned storage. Each distinct prepared representation allocates another output buffer; equivalent requests are shared only within one batch. This creates measurable copy/bandwidth and peak-memory costs.
+- FramePreparationService checks positive target dimensions and catches allocation/processing exceptions, but no configured upper bound or aggregate preparation-memory budget is defined.
+- CoordinateMapping exposes point/rectangle conversion, but its public contract should define behavior for non-finite coordinates and invalid mapping parameters before external algorithms depend on it.
+
+### 19.6 GUI-thread scheduling boundary
+
+MainWindow's QTimer timeout invokes updatePreview(). The source-specific read and FrameManager processing occur in that callback; showFrame() synchronously calls submitFrameToAdaptor(), which calls AdaptorProcessor::submitFrame() and drains normalized frames before submitting them to AlgorithmDispatcher. The algorithm connector's process() runs on its worker thread, but capture and Adaptor normalization remain on the GUI thread. This can create UI stalls or cap throughput when capture/normalization becomes expensive. No profiling or responsiveness test was performed in this static audit.
+
+### 19.7 DirectCapture mapped-resource lifetime
+
+DirectFrameSource::read() successfully maps the D3D11 staging texture, constructs a cv::Mat view over mapped memory, clones it into owned memory, and then calls Unmap. The catch-all exception handler returns false, but the Unmap call is not protected by an RAII guard. If clone/allocation throws after Map succeeds, the staging texture can remain mapped. Treat this as a resource-lifetime defect candidate and add unconditional unmapping.
+
+### 19.8 Recorded-media timestamp semantics
+
+RawFrame exposes capturedAt as a steady_clock timestamp. Direct/Webcam sources can use this as capture time. RecordedFrameSource also assigns steady_clock::now() after decoding each frame and does not attach the video's media presentation timestamp or media-time position to RawFrame. The recorded source exposes positionMilliseconds() and currentFrameNumber() separately, but those values are not part of the common frame contract propagated to AlgorithmInput. A temporal algorithm or replay synchronizer therefore cannot rely on capturedAt as the original media timeline. Define a separate optional source/media timestamp and frame index contract before sequence-based CV depends on it.
+
+### 19.9 DirectCapture test evidence
+
+The inspected hardstone tree contains no dedicated DirectCapture unit/integration test target under DirectCapture. The user has reported manual GUI testing of Direct capture, but the 24-target CTest inventory does not prove the Windows Graphics Capture/D3D11 read/map/unmap path through an automated test. Keep this manual evidence separate and consider a Windows-only integration test or a testable D3D resource abstraction.
+
+### 19.10 Cancellation and bounded lifecycle
+
+IAlgorithmConnector::process() is synchronous and accepts only AlgorithmInput; it has no stop token, deadline, or cancellation interface. AlgorithmWorker executes process() inline. Worker stop/join cannot interrupt a connector that is blocked or takes unbounded time. SourceSessionGate transitions acquire the exclusive processing gate and wait for in-flight connector processing to release its shared lock. Since MainWindow initiates source-session transitions from its GUI event path, a slow or hung algorithm can block source switching/reset and may stall shutdown. Queue capacity bounds pending inputs, not processing duration. Define cooperative cancellation/deadline semantics, timeout policy, and bounded shutdown behavior before integrating long-running or externally sourced algorithms.
+
+### 19.11 FPS compatibility semantics
+
+ProfileValidator::validate() currently computes effective output FPS as profile.targetFps() when it is nonzero; otherwise it uses measured sourceInfo.fps. TemporalController uses targetFps only as a delivery-rate interval for Drop/Latest/FixedInterval selection. It does not synthesize or duplicate frames to raise a slower source to the target rate. The inspected ProfileValidatorTests.cpp includes testPreservedAndExplicitFps(): source FPS is set to 20, target FPS to 30, the algorithm minimum to 25, and the test expects compatibility. That expectation is inconsistent with a throttle-only controller: the source cannot deliver 25 FPS from a 20-FPS stream. In addition, a configured cap does not guarantee that the runtime can sustain that rate under processing load. Separate requested maximum/cadence, measured source FPS, and observed delivered FPS; define whether minimum FPS is a hard precondition or a runtime service-level objective, then update the validator and tests.
+
+### 19.12 Coordinate-transform provenance
+
+Adaptor::NormalizedFrame stores image, pixel/color format, capture/normalization timestamps, source identity, and sequence, but no transform describing resize, crop, or padding performed by FrameNormalizer. TemplateMatchingOutputV1 rectangles are in normalized-frame coordinates. AlgorithmManagement::PreparedFrame does carry CoordinateMapping back to BaseFrame, but it is not used by the active MainWindow/Adaptor/AlgorithmConnector path. Even that mapping stops at BaseFrame; the current SourceDescriptor does not define client-area origin, window position, or desktop coordinate mapping. A future visual agent needs an explicit, versioned transform chain from algorithm output through normalized pixels and captured pixels to client/window and desktop coordinates, including source-window/layout versioning.
+
+### 19.13 Direct-window identity boundary
+
+DirectFrameSource::descriptor() sets the display name from the selected window title, leaves sourceId empty, and sets identityStable=false. MainWindow::updateDirectPreview() submits the frame with the fixed source label "Direct". InputFrameAdapter maps an empty sourceId to "Unavailable". AdaptorProcessor::submitFrame() detects a source change by comparing only the previous sourceName and sourceId with the incoming sourceLabel and descriptor sourceId; it does not compare a per-session token or the window handle/identity. Consequently, changing from one Direct target window to another produces the same pair ("Direct", "Unavailable") and is not recognized as a new Adaptor source. Because MainWindow also resets frameSequence_ on source start, the first frame can be rejected by TemporalController as out-of-order; the error path then resets the temporal controller, so subsequent frames may recover, but this is not a correct explicit source-boundary contract. This is distinct from R-18's dispatcher generation issue.
+
+Use a unique source-session identity for every opened capture instance (not merely a display title or a reusable device index), propagate it through StandardFrame/Adaptor, and test Direct-window A → stop/deactivate → Direct-window B. Preserve identityStable=false semantics for providers that cannot supply a stable physical identity; a session token can still distinguish one opened instance from another.
+
+### 19.14 DirectCapture frame-pool resize lifecycle
+
+DirectFrameSource::open() creates a Direct3D11CaptureFramePool using item_.Size() at the time the window is opened. In read(), the code inspects the returned D3D11 texture and recreates the CPU-readable staging texture when its width/height change, but it does not inspect capturedFrame.ContentSize for a change or call framePool_.Recreate() with the new content size. Windows Graphics Capture frame pools are size-configured resources; resizing the captured window requires an explicit content-size/frame-pool lifecycle. The current code may continue with the original pool dimensions or produce clipped/stale frames after resize. This is a static source finding; no resize runtime reproduction was performed. Test normal resize, minimize/restore, and rapid size changes, then add a safe frame-pool recreation path.
+
+### 19.15 Required disposition
+
+R-18 through R-30 record the resulting integration, lifecycle, test-quality, performance, timestamp, cancellation, FPS-contract, coordinate-provenance, source-identity, frame-pool, and resource-governance work. These are not authorizations to modify application code. Keep the code unchanged until the relevant implementation task and acceptance criteria are separately approved.
+
+
+### 19.16 Remediation execution plan
+
+The detailed dependency order, implementation tasks, acceptance criteria, cross-phase test matrix, and definition of done for R-18 through R-30 are maintained in `doc/11-prioritized-remediation-and-verification-plan-EN.txt`. The plan prioritizes source-session/identity correctness, DirectCapture resource lifecycle, and trustworthy Debug/Release evidence before broader runtime integration or GUI-thread migration. It is planning only: no application-code change is authorized by the plan itself. Revalidate every finding against the current `hardstone` head before implementation; the audit baseline cited above is a fixed review snapshot, not a promise that the branch has not advanced.
+
+
+## 20. Remediation implementation disposition after develop integration — 2026-11-23
+
+**Integration commit:** `5315cc1de7c6127b967cb99c762037ca461bb0a3`  
+**Current develop HEAD:** `69f8a99b3d1ed2bc469bff814a0ce86a691b77da`  
+**Evidence rule:** the implementation and test results below are carried from the feature branch's recorded checkpoints. This documentation update did not execute tests or rebuild the application.
+
+### Closed implementation findings
+
+| Finding | Current disposition | Evidence and boundary |
+|---|---|---|
+| R-20 | **CLOSED — Release-active checks** | 46 standard `assert` expressions in `InputFrameAdapterTests.cpp` were replaced by always-active CHECK; 28 registered C++ test files were audited without other standard assert uses. Focused and full Debug/Release validation recorded as passed. |
+| R-23 | **CLOSED — Map/Unmap ownership seam** | Production DirectCapture uses a narrow injectable Map boundary and scoped Unmap guard; success/failure/exception tests passed 2/2 in Debug and Release. No real D3D driver/device Map failure was reproduced. |
+| R-24 | **CLOSED — media timestamp propagation** | Optional media-timeline timestamp propagates through Recorded capture, FrameCore, normalization, and algorithm input; Direct/Webcam clear stale metadata. Focused 5/5 and full 29/29 Debug/Release results recorded. The intermittent Release resize failure's cause remains unknown. |
+| R-25 | **CLOSED — DirectCapture automated/integration coverage added** | Windows DirectCapture resource/integration targets cover the documented controlled-window scenarios. The grouped integration run was user-reported PASS; its exact full-suite total was not supplied. |
+| R-26 | **IMPLEMENTED — cooperative asynchronous lifecycle** | Serialized lifecycle tasks, asynchronous/deferred source/Adaptor/template operations, lifetime-safe callbacks, and teardown safeguards are present. Focused LifecycleTaskRunner 1/1 and full 29/29 Debug/Release results recorded; GUI Close and delayed Stop probes were user-reported PASS. Non-cooperative connectors may still delay shutdown indefinitely; process isolation is deferred. |
+| R-29 | **CLOSED — per-open Direct session identity** | Each opened Direct capture instance has a distinct session ID while `identityStable=false` is retained when physical identity cannot be guaranteed; same-title/different-title/reopen/invalidation scenarios are covered by the recorded integration run. |
+| R-30 | **CLOSED — DirectCapture resize/frame-pool lifecycle** | DirectCapture integration covers resize, minimize/restore, and rapid size changes. The exact grouped full-suite count was not supplied; actual driver-specific failures remain unobserved. |
+
+### Partially completed findings — acceptance remains open
+
+- **R-18 — PARTIAL:** automated stale-session regression for repeated end/begin transitions is implemented and passed focused/full Debug/Release validation. GUI acceptance for Direct A→B, stop/restart, pause/resume, Reset, and repeated Adaptor activation/deactivation remains OPEN.
+- **R-21 — PARTIAL:** configured dimension/pixel/byte/stride/cache and worker/queue/in-flight-byte governance, OpenCV allocation accounting, registry ownership/synchronization, and frame-preparation cache metrics are implemented. Representative benchmarks, long-session Working Set/Private Bytes observations, and review of provisional limits remain OPEN.
+- **R-27 — PARTIAL:** nominal source FPS, measured input FPS, requested delivery cap, and actual delivered FPS are separated; Recorded reports nominal media FPS and Direct/Webcam report unknown where appropriate; ProfileValidator uses source capability. Drop/Latest/FixedInterval below/equal/above-rate acceptance and visual verification of four Adaptor FPS labels remain OPEN.
+
+### Still-open architecture findings
+
+- **R-19 — OPEN:** decide the AlgorithmManagement runtime boundary; integrate or explicitly defer FramePreparationService while preserving one authoritative dispatch path. The active Template Matching path still uses AlgorithmDispatcher directly.
+- **R-22 — OPEN:** define bounded capture/normalization scheduling away from the GUI thread after ownership, lifecycle, cancellation, and shutdown contracts are stable.
+- **R-28 — OPEN:** define versioned coordinate-transform provenance and round-trip/error-boundary behavior from algorithm output to source/window/desktop coordinates.
+
+### Branch-topology item
+
+**R-11 — RESOLVED for current work scope, not a branch synchronization claim.** The remediation integration made develop a full application/source/tools branch rather than the documentation-only tree observed on 2026-11-18. The Project Owner has directed that only develop be used; hardstone and master remain read-only. Historical divergence remains, and no promotion or synchronization is authorized.
+
+The automation items R-07, R-10, R-14, R-15, and R-16 remain OPEN and paused under the 2026-11-19 owner direction; their detailed records remain in document 09. The six engineering items R-18, R-19, R-21, R-22, R-27, and R-28 are tracked centrally in `doc/DEVELOPMENT-BACKLOG.txt` as ENG tasks. Older sections above are dated review evidence and must be read with this later disposition.
+
+
+## 21. Central development-task lifecycle — 2026-11-24
+
+`doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for unfinished development work. It consolidates engineering acceptance items R-18, R-19, R-21, R-22, R-27, and R-28; paused automation items R-07, R-10, R-14, R-15, and R-16; and the approval-gated Algorithm Management / Template Matching and optional release follow-ups. Each entry identifies its source document and section, acceptance criteria, prerequisites, approval boundary, and destination for returning the final result.
+
+This document remains authoritative for technical decisions, issue evidence, and engineering disposition; the central backlog is authoritative for task lifecycle and execution status. When a task is completed, return the durable decision/result and evidence to the exact source section, replace the task backlink with a result reference, and remove the task from the active backlog. Root `temp.txt` is no longer a development checklist and retains its five permanent rules only.
+
+### 21.1 Reconciliation of historical review statements — 2026-11-24
+
+- **R-20:** CLOSED as recorded in Section 20. The older Section 8/9 discussion of Release-active test assertions is historical context, not an outstanding repair task. Document 01 Section 6 and the central backlog must not list R-20 as remaining work.
+- **R-10 / repository reference:** Section 18.1 records the accurate 2026-11-18/19 checkpoint when root `AGENTS.md` and a separately named consolidated engineering-reference artifact were absent. That statement is historical, not current. The current develop tree contains root `AGENTS.md` as the mandatory entry point, canonical engineering topic documents, and the role catalog/permission workflow in `roles/README.txt`. Creation of those documentation artifacts is therefore not an outstanding AUTO-R10 deliverable. Current adoption of the historical OpenCode/Ollama/model experiment, model/runtime evaluation, tool-enforced isolation, and any reversible pilot remain unresolved and paused; see the central backlog and document 09.
+- **R-11:** Section 20 resolves R-11 for the current work scope: work only on develop; hardstone and master remain read-only. Older OPEN statements in Sections 14–15 and dated supporting synthesis are historical and do not authorize synchronization or promotion.
+
+
+
+
+## 22. Owner clarification — current automation branch scope — 2026-11-24
+
+The Section 20 R-11 disposition records the earlier owner direction to use `develop` after the remediation integration. The Project Owner has since issued a narrower, later instruction for the current automation workstream: **write only on `auto`; all other branches are read-only**. This later instruction controls the present automation task and supersedes the earlier develop-only working direction within this scope.
+
+This does not authorize synchronization/promotion and does not silently settle the project's permanent branch topology. R-11's historical branch-role analysis remains dated evidence. For the automation work now authorized, the branch-write prerequisite is satisfied by the explicit `auto`-only instruction. AUTO-R14 still requires a substantive owner/maintenance choice about integrating or retiring the shared-settings helper/configuration; AUTO-R10 still requires an explicit adoption/defer/reject decision.
+
+The automation workstream is reopened only for non-Windows investigation, documentation, and automation-tooling changes on `auto`. Windows tests/builds, application/package validation, GitHub Actions runs/reruns, cloud execution, paid fallback, quota/account/security-setting changes, application-source/module changes, and AI-tool installation/download/account connection/pilot remain excluded unless separately authorized. Additional cloud spend remains $0.

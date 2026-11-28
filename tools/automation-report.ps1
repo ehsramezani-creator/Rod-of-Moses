@@ -44,6 +44,7 @@ function Get-RomJUnitSummary {
         Passed = $null
         Failures = $null
         Errors = $null
+        Disabled = $null
         Skipped = $null
         JUnitPaths = @()
         Error = $null
@@ -54,7 +55,8 @@ function Get-RomJUnitSummary {
         return $empty
     }
 
-    $totals = @{ Total = 0; Failures = 0; Errors = 0; Skipped = 0 }
+    $totals = @{ Total = 0; Failures = 0; Disabled = 0; Skipped = 0; Errors = 0 }
+    $errorsKnown = $true
     foreach ($file in $paths) {
         if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
             $empty.Error = "JUnit report was not found: $file"
@@ -82,14 +84,15 @@ function Get-RomJUnitSummary {
             }
 
             foreach ($suite in $suites) {
-                foreach ($metric in @('Total', 'Failures', 'Errors', 'Skipped')) {
+                foreach ($metric in @('Total', 'Failures', 'Disabled', 'Skipped')) {
                     $attribute = switch ($metric) {
                         'Total' { 'tests' }
                         'Failures' { 'failures' }
-                        'Errors' { 'errors' }
+                        'Disabled' { 'disabled' }
                         'Skipped' { 'skipped' }
                     }
                     if (-not $suite.HasAttribute($attribute)) {
+                        if ($metric -eq 'Disabled') { continue }
                         throw "JUnit suite is missing required '$attribute' attribute."
                     }
                     $value = 0
@@ -98,6 +101,16 @@ function Get-RomJUnitSummary {
                     }
                     $totals[$metric] += $value
                 }
+
+                if ($suite.HasAttribute('errors')) {
+                    $errorCount = 0
+                    if (-not [int]::TryParse($suite.GetAttribute('errors'), [ref]$errorCount) -or $errorCount -lt 0) {
+                        throw "JUnit suite has an invalid 'errors' value."
+                    }
+                    $totals.Errors += $errorCount
+                } else {
+                    $errorsKnown = $false
+                }
             }
         } catch {
             $empty.Error = "Could not parse JUnit report '$file': $($_.Exception.Message)"
@@ -105,9 +118,9 @@ function Get-RomJUnitSummary {
         }
     }
 
-    $passed = $totals.Total - $totals.Failures - $totals.Errors - $totals.Skipped
+    $passed = $totals.Total - $totals.Failures - $totals.Skipped - $totals.Disabled
     if ($passed -lt 0) {
-        $empty.Error = 'JUnit failure/error/skipped counts exceed the total test count.'
+        $empty.Error = 'JUnit failure/skipped/disabled counts exceed the total test count.'
         return $empty
     }
 
@@ -116,7 +129,8 @@ function Get-RomJUnitSummary {
         Total = $totals.Total
         Passed = $passed
         Failures = $totals.Failures
-        Errors = $totals.Errors
+        Errors = if ($errorsKnown) { $totals.Errors } else { $null }
+        Disabled = $totals.Disabled
         Skipped = $totals.Skipped
         JUnitPaths = @($paths | ForEach-Object { [System.IO.Path]::GetFullPath($_) })
         Error = $null
@@ -137,7 +151,7 @@ function New-RomReportV2 {
             throw "Report Run section is missing required field '$required'."
         }
     }
-    foreach ($required in @('Total', 'Passed', 'Failures', 'Errors', 'Skipped', 'JUnitPaths')) {
+    foreach ($required in @('Total', 'Passed', 'Failures', 'Errors', 'Disabled', 'Skipped', 'JUnitPaths')) {
         if (-not $Tests.Contains($required)) {
             throw "Report Tests section is missing required field '$required'."
         }

@@ -1,0 +1,504 @@
+# Consolidated Project Documentation Review — Rod-of-Moses
+
+**Repository:** `ehsramezani-creator/Rod-of-Moses`  
+**Branch:** `develop`  
+**Updated:** 2026-11-20  
+**Status:** Supplemental cross-document synthesis; subordinate to canonical topic documents 01–10, supporting plan 11, and later explicit Project Owner decisions.
+
+## 1. Purpose, scope, and authority
+
+This document provides one coherent overview of the project's documented status, implemented application architecture, target designs, engineering rules, validation evidence, and unresolved decisions. It is a synthesis and navigation aid; it does not replace the detailed specifications or decision records.
+
+The current documentation authority is the ten canonical topic documents (01–10) in `doc/`, with document 11 serving as a supporting remediation plan:
+
+1. `doc/01-project-status-and-development-history.txt`
+2. `doc/02-current-application-architecture.txt`
+3. `doc/03-computer-vision-algorithm-catalog.txt`
+4. `doc/04-game-agent-target-architecture.txt`
+5. `doc/05-screen-region-model.txt`
+6. `doc/06-algorithm-management-architecture.txt`
+7. `doc/07-build-test-and-deployment-guide.txt`
+8. `doc/08-development-and-git-workflow.txt`
+9. `doc/09-development-automation-and-ai-tools.txt`
+10. `doc/10-technical-decisions-and-open-issues.txt`
+
+The index and reading rules are in `doc/README-EN.txt`. The detailed chronological record remains in `doc/12-development-history-archive.txt`; the historical repository tree snapshot remains in `doc/15-historical-repository-tree-map.txt`. The AI-assisted development plan is in `doc/13-ai-agent-roadmap-EN.txt`. Research material is maintained separately under `doc/project-analysis/`.
+
+### 1.1 Evidence and precedence
+
+When statements differ, use this order:
+
+1. Directly inspected current repository/code and current test results for the exact branch and commit.
+2. The latest dated, commit-specific validation or explicit user confirmation.
+3. Later dated project-history entries.
+4. Current accepted decisions and architecture contracts.
+5. Earlier checkpoints, proposals, and planning material.
+
+A later result supersedes an earlier status only for the same claim and only within the scope actually verified. Preserve the older checkpoint as history when it explains a decision or change.
+
+Keep these evidence classes distinct:
+- Static source or test-definition inspection.
+- Automated tests actually executed.
+- User-reported manual GUI/hardware checks.
+- Hosted CI runs and their retrieved logs/artifacts.
+- Standalone package checks on a separate clean machine.
+- Proposed designs, assumptions, and unverified expectations.
+
+A design, roadmap, test definition, or historical success is not proof of current implementation or current validation.
+
+## 2. Project identity and current scope
+
+Rod-of-Moses is a modular C++20 / CMake / Qt 6 Windows application intended to acquire image frames from multiple sources and prepare them for computer-vision algorithms. The target game context is World of Warcraft: Wrath of the Lich King 3.3.5a.
+
+The current application infrastructure is not a completed autonomous game-playing agent and does not include a documented integrated real CV algorithm at the latest recorded project checkpoint.
+
+The three documented active capture sources are:
+- **Direct:** live capture from a Windows application/game window.
+- **Recorded:** frame retrieval from a video recording.
+- **Webcam:** camera-device capture.
+
+TightVNC is obsolete and is not an active source.
+
+The project must keep three levels distinct:
+1. **Current application infrastructure:** capture, frame/source contracts, Adaptor preparation, and AlgorithmConnector delivery/dispatch.
+2. **Future algorithm-management capability:** independent registration, preparation reuse, per-algorithm execution, isolation, and result routing.
+3. **Target Game Agent:** semantic game-state understanding, goals, reasoning, planning, action control, memory, feedback, and evaluation.
+
+Only the first level is the documented current application architecture. The latter two are design targets with separate implementation and authorization requirements.
+
+## 3. Current application architecture
+
+### 3.1 Architectural invariants
+
+1. Each module has a bounded responsibility and stable public contract.
+2. A module should be replaceable or internally reimplemented without unrelated modules changing.
+3. Capture modules acquire frames; they do not own algorithm-specific vision processing.
+4. FrameCore owns shared frame/source contracts and frame-management infrastructure.
+5. Adaptor validates and prepares frames using generic declared requirements; it remains independent of individual algorithms.
+6. AlgorithmConnector owns downstream algorithm-facing contracts, bounded delivery, dispatch, and connector lifecycle.
+7. GUI code presents controls and state; it does not own capture or image-processing logic.
+8. FrameCore and Adaptor must not acquire dependencies on individual CV algorithms or model-specific APIs.
+9. StandardFrame and SourceDescriptor are separate contracts; source identity must not be embedded into StandardFrame.
+
+### 3.2 Module responsibilities and data flow
+
+**Capture sources** — Direct, Recorded, and Webcam acquire frames behind shared FrameCore interfaces.
+
+**FrameCore**
+- `FrameSource` defines the common capture-source interface and source metadata contracts.
+- `StandardFrame` is the standardized image-frame contract with image and frame metadata.
+- `SourceDescriptor` separately describes source identity/availability.
+- `FrameManager` validates each valid RawFrame, creates owned BGR8 output from supported 8-bit grayscale/BGR/BGRA input, assigns frame/source metadata, and preserves native input width and height. It does not resize, crop, or pad the frame.
+
+**Adaptor**
+- `InputFrameAdapter` accepts standardized frames and tracks accepted input metadata.
+- `ProcessingProfile` declares requested output dimensions, aspect policy, target FPS, frame selection, pixel format/color space, and interpolation.
+- `AlgorithmInputSpec` separately declares downstream algorithm input requirements.
+- `ProfileValidator` checks compatibility between the profile and input specification.
+- `FrameNormalizer` owns profile-driven spatial normalization and output pixel/color conversion. A zero target dimension preserves that source dimension; two zero dimensions retain native geometry. Preserve fits and pads; Crop fills the target by cropping; Stretch resizes to the target.
+- `TemporalController` controls temporal admission/delivery.
+- `NormalizedFrame` is the prepared output-frame contract and carries relevant metadata/validity.
+- `AdaptorProcessor` coordinates acceptance, validation, normalization, and temporal output.
+- `AdaptorWindow` presents incoming-frame and source information.
+
+Adaptor must not contain OCR, detection, tracking, model-specific preprocessing, or model APIs.
+
+**AlgorithmConnector**
+- Defines connector input/result/status/descriptor contracts.
+- `BoundedFrameQueue` provides bounded frame delivery and queue policy.
+- `AlgorithmDispatcher` manages connector registration, dispatch, worker lifecycle, target-FPS admission, and metrics/diagnostics.
+- `FrameCountingConnector` is an initial integration/test connector, not a selected real CV algorithm.
+
+The existence of these contracts does not prove a complete algorithm registry, external repository acquisition service, dynamic plugin loader, or full result-processing subsystem.
+
+### 3.3 Source-selection and session lifecycle
+
+The accepted behavior is that source selection is locked while the Adaptor stage is active and restored only after safely leaving that stage and stopping/releasing the prior source.
+
+The 2026-11-19 local validation checkpoint closed the lifecycle review for the scenarios actually tested:
+- Direct, Recorded, and Webcam operation.
+- Source/session transitions.
+- Stop/restart.
+- Reset/restart behavior.
+- No observed old-session contamination in the tested workflows.
+
+This conclusion is bounded. It is not exhaustive race-condition proof and does not claim an automated Qt GUI integration test. Dispatcher unit tests cover in-flight work, queued stale-frame discard, generation advancement, and subsequent sessions at the dispatcher boundary; they do not instantiate the complete GUI lifecycle.
+
+### 3.4 Frame and temporal decisions already completed
+
+The following are accepted/completed at their recorded implementation checkpoints, not open backlog items:
+1. FrameManager preserves native input geometry; FrameNormalizer owns profile-driven spatial normalization.
+2. HSV8 support is consistent between ProcessingProfile and AlgorithmInputSpec, with the normalized-frame contract validating HSV8/HSV color space.
+3. SourceDescriptor is propagated separately through NormalizedFrame and AlgorithmInput.
+4. FixedInterval with `targetFps=0` disables FPS throttling.
+5. AlgorithmDispatcher can restart after `stop()`.
+
+The relevant regression-test definitions and historical source inspection are documented in Topics 01, 02, and 10. Do not claim those static inspections were executions at a different historical branch/commit.
+
+## 4. Computer-vision algorithm catalog and integration boundary
+
+The initial CV taxonomy has 15 extensible categories:
+
+1. Image Classification
+2. Object Detection
+3. Object Tracking
+4. Image Segmentation
+5. Face Analysis
+6. Pose Estimation
+7. OCR / Text Recognition
+8. Optical Flow / Motion Estimation
+9. Depth Estimation
+10. Image Enhancement
+11. Image Restoration
+12. Anomaly Detection
+13. 3D Reconstruction
+14. Image Registration
+15. Visual SLAM
+
+An algorithm may belong to more than one category. Category membership is descriptive and does not determine its input or output contract.
+
+Every algorithm/version must independently declare:
+- Category IDs and supported tasks.
+- Input modality, dimensions, aspect ratio, pixel format, channels, color space, numeric range, temporal requirements, and required metadata.
+- Preprocessing assumptions and batch/latency constraints.
+- Output modality/schema, coordinate system, units, types, confidence semantics, frame association, and error/empty/partial-result behavior.
+- Version, upstream revision, license, dependencies, platform/build requirements, and provenance.
+
+Before selecting an external algorithm, inspect its actual source/release, license, maintenance, Windows compatibility, dependencies, runtime/hardware requirements, input/output API, accuracy on representative WoW captures, latency/throughput, and integration cost. Do not select from a repository name or README claim alone.
+
+**Current boundary:** no real CV algorithm is documented as selected and integrated. Algorithm selection/evaluation is future work. Any later integration requires explicit authorization, a defined connector boundary, focused tests, and preservation of FrameCore/Adaptor independence.
+
+## 5. Future Algorithm Management architecture
+
+The proposed independent AlgorithmManagement module is distinct from the current AlgorithmConnector/Dispatcher layer.
+
+Its proposed generic responsibilities are:
+- Algorithm discovery/registration metadata and selection.
+- Per-algorithm lifecycle and enable/disable.
+- Shared generic frame preparation based on declared input requirements.
+- Reuse of compatible immutable prepared representations.
+- Independent execution lanes, bounded queues, overflow/latency policies, metrics, fault isolation, and result routing.
+- Generic hosting of algorithm settings/status pages.
+
+Each algorithm should live in an independently buildable/testable module with a stable adapter, declared contracts, local dependencies, and upstream revision/license/attribution records. Algorithm-specific transformations remain inside that algorithm module.
+
+The design must preserve frame sequence, capture timestamp, source-session generation, dimensions, pixel format, and source metadata. A slow or faulty algorithm must not block unrelated lanes.
+
+The exact static versus dynamic registration/plugin-loading model remains unresolved. Do not introduce a plugin framework before ABI, versioning, deployment, security, and compatibility trade-offs are decided.
+
+This architecture is proposed, not implemented. Existing dispatcher/queue infrastructure is only a potential foundation; it does not prove complete multi-algorithm fan-out, registry, or per-algorithm isolation. The proposal is not authorization to start implementation.
+
+## 6. Target Game Agent architecture
+
+The Game Agent is a conceptual target for a future system that may use Rod-of-Moses as visual-input and processing infrastructure. Its twelve capabilities are:
+
+1. Visual Perception
+2. Game State Understanding
+3. Goal Understanding
+4. Planning & Reasoning
+5. Decision Making
+6. Action Control
+7. Real-time Response
+8. Memory
+9. Learning & Adaptation
+10. Prediction
+11. Error Detection & Recovery
+12. Task Verification
+
+Its nine proposed software components are:
+1. Game Capture
+2. Perception Engine
+3. World State Model
+4. AI Reasoning Engine
+5. Planner
+6. Action Controller
+7. Memory System
+8. Feedback Loop
+9. Evaluation System
+
+The World State Model is intended to provide a semantic boundary between raw visual results and task-oriented skills. It should retain typed entities/state, timestamps, confidence, provenance, explicit coordinate spaces, freshness, uncertainty, and conflicts. Screen coordinates must never be silently treated as world coordinates.
+
+**Game Skills**, **CV Algorithms**, and the **Screen-Region Model** are separate layers:
+- Skills describe the task/capability needed.
+- CV algorithms extract or transform visual evidence.
+- Screen regions describe where information appears and how its image position behaves.
+
+Example skill relationships are conceptual, not verified algorithm dependencies. Visual processing does not itself authorize or implement game input. Begin any future agent work with observation/state extraction and measurable evaluation before planning/action automation; retain human approval for consequential or ambiguous actions during early development.
+
+The AI-assisted software-development agent roadmap is a separate planning document. It does not mean a Developer Agent, Reviewer Agent, model connection, or automated code-change workflow is currently implemented.
+
+## 7. Screen-Region model
+
+The Screen-Region Model classifies the spatial stability of displayed information in image-frame coordinates. It describes where information appears, not its semantic meaning or the algorithm that must extract it.
+
+### 7.1 Fixed Screen Regions
+Information appears in a relatively stable position under a specified UI layout:
+- Character/target frames, minimap, quest tracker, action bars, party/raid frames, chat.
+- Conditional windows such as inventory or dialogs.
+
+Subtypes:
+- **Always-present Fixed:** normally continuously visible.
+- **Conditional Fixed:** appears under specified conditions but remains spatially stable while visible.
+
+Content can change while the region remains fixed.
+
+### 7.2 Dynamic Screen Regions
+Image coordinates vary with the scene, camera, entities, or effects:
+- Player character, enemies, NPCs, other players, world objects/interactables.
+- Floating indicators, combat text, spell effects, and environmental events.
+
+Subtypes:
+- **World-anchored Dynamic:** belongs to the game world but its projected screen position changes.
+- **Screen-moving Overlay:** an overlay whose displayed position itself moves.
+
+A world-stationary tree can still be dynamic in screen coordinates when the camera moves.
+
+### 7.3 Classification and validation rules
+
+- Classify spatial stability in image coordinates, not physical/world movement.
+- Separate location stability from content stability.
+- A conditional panel can be fixed while visible.
+- Bind each classification to UI layout, resolution, aspect ratio, UI scale, and window mode.
+- Use **Needs Investigation** when evidence is insufficient.
+- Catalog non-visual information separately.
+- Record stable element ID, description, group/subtype, bounds and coordinate system, normalized/pixel coordinates, visibility conditions, temporal behavior, candidate methods, confidence, example frames, annotation provenance, and review date.
+- Validate using representative frames and controlled camera movement; recalibrate after layout/resolution/UI-scale changes.
+
+The model is conceptual. It does not establish that ROI calibration, region detection, OCR, tracking, or WoW HUD understanding is implemented.
+
+## 8. Build, test, deployment, and validation evidence
+
+### 8.1 Recorded environment snapshot
+
+The Windows x64 environment recorded for the 2026-11-19 local validation includes:
+- Visual Studio Community 2026 / MSVC x64.
+- CMake 4.3.1-msvc1 and MSBuild 18.10.1.
+- Windows SDK 10.0.28000.0 targeting Windows 10.0.26300.
+- Qt 6.11.3 and OpenCV 4.14.0.
+- vcpkg triplet `x64-windows`.
+- Pinned vcpkg baseline `a4f7741c53c97354fc43222fea17955c657dd549`.
+
+The environment and paths are checkpoint-specific. Inspect the current branch, commit, working tree, CMake cache, generator, toolchain, triplet, and dependency paths before reusing commands. Do not clean or replace existing build directories as routine preparation.
+
+### 8.2 Latest user-reported local application validation — 2026-11-19
+
+Build directory: `InputSource/build-validation-v2-baseline`.
+
+- Debug build: successful.
+- Debug CTest: **24/24 passed**.
+- Release build: successful.
+- Release CTest: **24/24 passed**.
+- Total: **48 successful test executions** across the two configurations.
+- Both configurations built the application executable and deployed standalone packages to the corresponding Debug/Release package directories.
+- The user confirmed successful manual GUI operation for Direct, Recorded, and Webcam, including the tested source/session transitions, stop/restart, and Reset scenarios.
+
+These are local Windows results and user-confirmed manual checks. They are not GitHub-hosted CI results, clean-machine package certification, or exhaustive race-condition proof. The earlier incomplete build directory is not evidence for this successful checkpoint.
+
+### 8.3 Keep historical test checkpoints separate
+
+Earlier records include a 13-target suite with 13/13 passing in Debug and 13/13 in Release. Another recorded checkpoint reports 24/24 in each configuration. These results belong to different dates/commits/inventories and must not be merged or described as one run. Always retain date, branch, full commit, configuration, exact test inventory, and evidence type.
+
+### 8.4 Validation procedure
+
+Before execution:
+1. Inspect current branch, HEAD, working tree, remotes, and relevant history.
+2. Inspect the existing CMake cache and confirm generator/toolchain/triplet/dependency paths.
+3. Enumerate registered tests before execution.
+4. Build Debug and Release separately.
+5. Run CTest separately for Debug and Release.
+6. Validate the standalone package separately from the build-tree executable.
+7. Test Direct, Recorded, and Webcam manually when GUI/hardware behavior is in scope.
+8. Record exact commit, commands, results, failures, and limitations.
+
+A headless CI build does not prove interactive GUI or physical webcam behavior.
+
+## 9. Development and Git workflow
+
+### 9.1 Intended branch roles
+
+- `develop`: active development and integration branch.
+- `hardstone`: stable, verified promotion branch.
+- `master`: final/release branch; promotion is a separate decision requiring explicit authorization.
+
+The observed branch topology in the 2026-11-18 audit did not match equivalent source trees: develop was a documentation-only tree, hardstone held the application/tools tree, and GitHub reported substantial divergence. The recorded counts and commit IDs are a historical snapshot, not live branch facts. The intended long-term topology remains an owner decision.
+
+Until that decision is made, do not merge, synchronize, reset, rebase, force-push, recreate, or delete branches, and do not promote implementation changes. Documentation work in this phase is confined to develop.
+
+### 9.2 Session and change workflow
+
+1. Inspect current branch, HEAD, working tree, upstreams, and relevant history.
+2. Check the applicable verified implementation baseline without automatically synchronizing branches.
+3. Define a focused task and acceptance criteria.
+4. Make only authorized changes on the authorized branch.
+5. Validate changed material at the appropriate level.
+6. Review the complete diff and all affected references.
+7. Record verified results, unresolved questions, and remaining work.
+8. Promote only through the applicable review/validation path and explicit authorization.
+
+For documentation-only changes, check completeness, cross-references, status consistency, current paths, and GitHub read-back. Application build/test evidence is a separate requirement.
+
+### 9.3 Safety and preservation
+
+- Preserve `AGENTS.md`, `rmf.txt`, and `temp.txt` in Git; none may be deleted. `AGENTS.md` is the single repository entry point; `rmf.txt` is only a compatibility pointer.
+- The five permanent rules at the beginning of the develop root `temp.txt` are immutable.
+- Keep unrelated changes out of a task.
+- Do not delete/rewrite branches, worktrees, stashes, backups, or unrelated files.
+- Do not use reset, clean, force-push, or history rewrite without explicit authorization.
+- Never claim a commit or validation succeeded without observing the result.
+- Obtain explicit approval for promotion, release, branch topology changes, and sensitive implementation decisions.
+
+## 10. Automation and AI-assisted development
+
+### 10.1 Architectural boundary
+
+Automation tools support development and must remain independent of the runtime application. The Local Development Manager and shared build runner are optional PowerShell tools; they must never become dependencies of InputSource, Adaptor, FrameCore, or the running application. Direct CMake/MSBuild/CTest must remain usable without automation.
+
+At the reviewed implementation checkpoint, the Native entry points have different source/build-directory models. In particular, the local development manager creates a unique source snapshot but reuses a persistent default CMake build directory; CMake's source/cache identity check makes that combination statically incompatible across sequential snapshots unless the build-tree strategy is changed. This is an unresolved design finding, not a Windows runtime reproduction. The separate build runner uses a stable source path and its own persistent build directory.
+
+### 10.2 Evidence and cloud-execution boundary
+
+Historical GitHub Actions runs include successful checkpoints and failed runs whose detailed job logs were unavailable. The cause of those failures is unknown and must not be guessed.
+
+The latest local application validation does not establish hosted Windows CI success, current report/artifact integration, or clean-machine Release-package certification. Before any cloud execution, check live Actions availability/usage and preserve the zero-additional-spend constraint. Do not enable paid usage, increase spending limits, or trigger/rerun cloud workflows without explicit owner authorization. Prefer naturally occurring eligible events; do not create artificial PRs solely to consume quota.
+
+### 10.3 AI-assisted development policy
+
+The current model-independent policy requires:
+- Explicit task scope, acceptance criteria, and owner authorization.
+- Repository-grounded engineering references before agent-assisted implementation.
+- A Developer role limited to the authorized task and isolated workspace.
+- An independent, read-only Reviewer role wherever practical.
+- Explicit approval for architecture/contracts, dependencies, security, CI/workflow, and Git integration.
+- No secret/credential exposure to agents.
+- No commit, push, merge, PR, branch change, or destructive Git operation unless separately authorized.
+- Tests and human review remain mandatory; a second-model review does not replace either.
+
+The AI-assisted development roadmap remains planning-only. Developer/Reviewer workflows, model adoption, a pilot, and root-level agent instructions are not represented as implemented capabilities. Current adoption of the historical model/tool experiment requires an owner decision.
+
+### 10.4 Automation work status
+
+The current documented automation/review backlog is:
+- Hosted Windows CI, report/artifact integration, and clean-machine package evidence.
+- Owner decision on adoption of historical AI tooling.
+- Owner decision on the develop/hardstone branch topology.
+- Owner decision on shared automation-settings integration versus deferral.
+- Owner decision on the local build-tree/snapshot and concurrency model, followed by sequential and overlapping Windows validation.
+- CTest JUnit parser compatibility: nullable Errors, explicit Disabled handling, generic JUnit support, regression fixtures, and fresh current-version Windows Debug/Release XML/report verification.
+
+This list is a status summary, not authorization to resume automation implementation, change workflows/settings, or trigger cloud runs.
+
+## 11. Technical decisions and current review dispositions
+
+### 11.1 Accepted decisions
+
+- Capture modules remain independent of algorithm-specific CV logic.
+- FrameCore owns shared frame/source contracts.
+- StandardFrame and SourceDescriptor remain separate.
+- Adaptor uses generic ProcessingProfile and AlgorithmInputSpec and owns generic preparation/normalization.
+- AlgorithmConnector owns downstream delivery and connector lifecycle.
+- GUI owns presentation, not capture or image processing.
+- Game Skills, CV algorithms, and screen regions remain distinct conceptual layers.
+- Current application infrastructure must not be described as a completed Game Agent.
+- Build/test evidence must be tied to exact commit/configuration/inventory and labeled by evidence type.
+- Automation remains optional and must never be a prerequisite for application development.
+
+### 11.2 Review-item crosswalk
+
+| Item | Current disposition | Meaning |
+|---|---|---|
+| R-01 | Closed — historical tree snapshot checked | The 79-entry map is verified only for its named historical code baseline; it is not a current complete inventory. |
+| R-02 | Static review complete | Frame/source contracts were inspected at the cited historical baseline; later local tests are separate evidence. |
+| R-03 | Static review complete | Temporal semantics, zero-target-FPS behavior, dispatcher restart, and queue lifecycle were inspected. |
+| R-04 | Static review complete | Queue/worker metrics semantics were inspected; realistic-load performance is not thereby established. |
+| R-05 | Static subclaims verified; tested lifecycle scenarios covered through R-12 | Source-selection lock/unlock and descriptor forwarding were inspected; manual tests cover only the stated scenarios. |
+| R-06 | Dispatcher test contract confirmed; GUI evidence is manual | Dispatcher tests do not instantiate the Qt GUI; no automated GUI integration test is claimed. |
+| R-07 | **Open** | Hosted Windows CI, report/artifact integration, and clean-machine Release-package evidence remain unconfirmed. |
+| R-08 | Closed — migrated | Research/context material is maintained in the current Game Agent topic and research workspace. |
+| R-09 | Closed — superseded rules reconciled | Later explicit instructions supersede older session-specific restrictions while durable safeguards remain. |
+| R-10 | **Open — owner decision** | Historical AI-tooling experiment is not a current adoption mandate. |
+| R-11 | **Resolved for current work scope** | Use develop only; hardstone and master remain read-only. This does not authorize synchronization or promotion. See document 10, Section 20. |
+| R-12 | Closed for tested scenarios | Local Debug/Release builds, 24/24 CTest in each, and user-confirmed manual source/session checks close only the scenarios tested. |
+| R-13 | Closed — documentation provenance reconciled | Current paths and branch-specific historical locations have been distinguished. |
+| R-14 | **Open — owner/maintenance decision** | Decide whether shared automation settings should be reintegrated or deliberately deferred. |
+| R-15 | **Open — design decision and Windows validation** | Choose a compatible source-snapshot/build-tree persistence model; then validate sequential and overlapping runs on Windows. |
+| R-16 | **Open — implementation and Windows evidence** | Correct CTest JUnit parsing for absent Errors and Disabled counts; verify current Windows Debug/Release XML and integrated reports. |
+| R-17 | Closed — roadmap/permission reconciliation | Planning permissions and owner-delegated documentation work are distinguished; no Developer/Reviewer workflow is implemented. |
+
+R-12 is closed only for the tested scenarios. R-07, R-10, R-14, R-15, and R-16 remain unresolved and paused automation/review items. R-11 is resolved for the current work scope as recorded in document 10, Section 20; older OPEN statements in this non-canonical synthesis are superseded. Their detailed technical requirements and evidence boundaries are maintained in Topics 09 and 10.
+
+### 11.3 Other open technical questions
+
+- Exact static versus dynamic registration/plugin-loading model for future AlgorithmManagement, including ABI/versioning, deployment, security, and compatibility.
+- Full multi-algorithm fan-out, independent queues/workers, enable/disable lifecycle, fault isolation, result routing, and coordinated shutdown.
+- Whether realistic-load measurements are needed for queue age, latency, throughput, CPU, and memory beyond existing instrumentation.
+- Selection and evaluation of a real CV algorithm suitable for the target WoW environment.
+
+These are future design/evaluation topics. No algorithm integration or AlgorithmManagement implementation is authorized by this summary.
+
+## 12. Current canonical document map
+
+| Document | Authoritative subject |
+|---|---|
+| `doc/01-project-status-and-development-history.txt` | Project scope, chronology, dated status and validation evidence |
+| `doc/02-current-application-architecture.txt` | Current application modules, contracts, data flow and lifecycle |
+| `doc/03-computer-vision-algorithm-catalog.txt` | CV taxonomy and per-algorithm input/output specification |
+| `doc/04-game-agent-target-architecture.txt` | Game Agent capabilities, target components, semantic state and research context |
+| `doc/05-screen-region-model.txt` | Fixed/dynamic spatial classification and validation procedure |
+| `doc/06-algorithm-management-architecture.txt` | Proposed independent algorithm management and parallel execution |
+| `doc/07-build-test-and-deployment-guide.txt` | Toolchain snapshot, safe preflight, build/test/deployment procedures |
+| `doc/08-development-and-git-workflow.txt` | Branch responsibilities, session workflow, safety and promotion gates |
+| `doc/09-development-automation-and-ai-tools.txt` | Automation architecture, AI policy, technical findings and execution boundaries |
+| `doc/10-technical-decisions-and-open-issues.txt` | Accepted decisions, review crosswalk, open questions and owner decisions |
+| `doc/11-prioritized-remediation-and-verification-plan-EN.txt` | Supporting dependency-ordered remediation plan for R-18 through R-30; planning artifact, not implementation authorization |
+| `doc/README-EN.txt` | Documentation index and reading rules |
+| `doc/12-development-history-archive.txt` | Detailed dated project history |
+| `doc/15-historical-repository-tree-map.txt` | Historical repository tree snapshot, not a current complete inventory |
+| `doc/13-ai-agent-roadmap-EN.txt` | Planning-only AI-assisted development roadmap |
+
+## 13. Maintenance rules for this synthesis
+
+1. Keep detailed technical definitions in their owning canonical topic document; do not duplicate full specifications here.
+2. Update this synthesis only when a canonical document, verified project state, or explicit owner decision materially changes.
+3. Preserve historical evidence with its original date, branch, commit, configuration, test inventory, and evidence type.
+4. Keep implemented behavior, accepted decisions, proposed architecture, and unresolved questions visibly separate.
+5. Recheck branch and code state before describing a historical checkpoint as current.
+6. Do not use this document as authorization to modify application code, automation, workflows, GitHub settings, branches, or account spending.
+7. When a detail belongs to one topic document, update that authoritative document first and then revise this summary to match it.
+8. Keep the documentation index synchronized when canonical document paths or ownership change.
+
+## 14. Update completion record
+
+This document has been rewritten against the current canonical topic set and the supporting project index, history, architecture snapshot, and AI-agent roadmap. Its former source-file inventory, retired-path navigation, migration-pointer descriptions, and references to the previous review-report locations have been removed. Current project facts, decisions, validation evidence, and unresolved items are now summarized by reference to the present documentation structure.
+
+
+## 15. Current documentation and remediation reconciliation — 2026-11-20
+
+### 15.1 Documentation ownership
+
+The canonical documentation structure is ten topic documents, numbered 01–10. The additional `doc/11-prioritized-remediation-and-verification-plan-EN.txt` is a supporting engineering plan, not an eleventh topic specification. Supporting records 12–15 contain the detailed history, AI-agent roadmap, supplemental review synthesis, and historical repository map. The index and inventory are maintained in `doc/README-EN.txt`.
+
+The supporting records have distinct roles:
+- `doc/12-development-history-archive.txt`: detailed dated chronology.
+- `doc/15-historical-repository-tree-map.txt`: historical repository-tree snapshot, not a current inventory.
+- `doc/13-ai-agent-roadmap-EN.txt`: planning-only future AI-assisted development model.
+- `doc/project-analysis/`: separate research workspace.
+- `doc/14-documentation-review-consolidated.txt`: this non-canonical synthesis; it must follow the owning documents and must not become a competing source of technical truth.
+- Root `temp.txt` on `develop`: five immutable permanent operating rules only. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for engineering, paused automation, approval-gated, and optional development tasks; it links each task to its source and return destination. It does not replace canonical history, decision records, or topic specifications.
+
+### 15.2 R-18 through R-30
+
+Document 10, Section 19, records the R-18 through R-30 findings from static inspection of the named `hardstone` baseline. Document 11 provides their dependency order, implementation tasks, acceptance criteria, verification matrix, and definition of done.
+
+The separate branch `feature/remediation-hardstone-2026-11` is present on GitHub at `831738c545433bb83d938ec6bb7c7246152a6611` and compares as 11 commits ahead and 0 behind `hardstone`, which remains unchanged at `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`. The branch changes five application/test source paths and the remediation-plan document. This is implementation activity, not proof of successful runtime validation.
+
+The user's latest local Debug/Release build and 24/24 CTest results were executed while the local checkout remained on `hardstone`; they validate that baseline only, not the feature branch. The feature-branch implementation must remain unclosed until its exact tree is checked out and the required focused, Debug, Release, DirectCapture, and manual GUI checks are completed. Do not mark a static finding as runtime-reproduced or a remediation as complete based only on the existence of the branch or its commits.
+
+### 15.3 Evidence and change boundary
+
+- Keep the documentation work on `develop`; do not change `hardstone` or `master`.
+- Keep application-code validation evidence tied to the exact branch and commit that was actually tested.
+- Preserve the distinction between static inspection, automated tests, user-reported manual checks, and unverified implementation.
+- The automation workstream remains paused. Its open items are not permission to modify scripts, workflows, settings, or trigger cloud runs.
+- The five permanent rules at the beginning of root `temp.txt` remain verbatim and immutable. The central backlog does not weaken or replace those rules.
+
+This reconciliation updates the synthesis to reflect the current supporting plan and the separate remediation branch. The detailed technical findings and acceptance criteria remain owned by documents 10 and 11.

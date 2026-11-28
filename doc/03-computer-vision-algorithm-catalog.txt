@@ -1,0 +1,174 @@
+# Computer-Vision Algorithm Catalog
+
+**Status:** Taxonomy/specification framework plus one integrated experimental in-repository method (Template Matching); no selected WoW semantic-perception algorithm  
+**Created:** 2026-11-18
+
+## 1. Purpose
+
+This document defines a consistent way to classify computer-vision algorithms and describe each algorithm's actual input and output contract. It is a catalog/specification standard, not a statement that every category is implemented.
+
+## 2. Initial functional taxonomy
+
+| ID | Category | Purpose |
+|---|---|---|
+| CV01 | Image Classification | Assign one or more class labels to an image or region. |
+| CV02 | Object Detection | Locate and classify objects, commonly with bounding boxes and confidence scores. |
+| CV03 | Object Tracking | Maintain object identities and trajectories across sequential frames. |
+| CV04 | Image Segmentation | Produce pixel-level semantic, instance, or panoptic regions/masks. |
+| CV05 | Face Analysis | Detect, compare, or analyze faces, subject to applicable privacy/use constraints. |
+| CV06 | Pose Estimation | Estimate body, hand, or object keypoints and poses. |
+| CV07 | OCR / Text Recognition | Detect text regions and extract textual content. |
+| CV08 | Optical Flow / Motion Estimation | Estimate pixel or region displacement between frames. |
+| CV09 | Depth Estimation | Estimate per-pixel or per-region depth/distance. |
+| CV10 | Image Enhancement | Improve visual quality, contrast, illumination, or sharpness. |
+| CV11 | Image Restoration | Reduce noise/blur or reconstruct degraded/missing image information. |
+| CV12 | Anomaly Detection | Identify unusual objects, regions, events, or deviations from a learned baseline. |
+| CV13 | 3D Reconstruction | Recover 3D structure, geometry, or representations from images/video. |
+| CV14 | Image Registration | Align images or frames into a common coordinate system. |
+| CV15 | Visual SLAM | Estimate camera motion while building/updating a visual map. |
+| CV16 | Template / Feature Matching | Locate a reference patch or feature pattern in an image; this is visual correspondence, not semantic object recognition. |
+
+The taxonomy is extensible. An algorithm may support multiple categories. Do not force it into one exclusive category. Category membership does not determine input or output.
+
+## 3. Required algorithm specification
+
+Every algorithm/version should provide three independent groups of metadata.
+
+### A. Category specification
+
+- Stable category identifier(s) and names.
+- Supported tasks and short description.
+- Optional tags/use-case labels.
+
+### B. Input specification
+
+Declare actual accepted input, including applicable fields:
+- Modality: single image, frame stream, sequence/clip, multiple images, or structured data.
+- Dimensions, accepted resolution range, aspect-ratio limits.
+- Resize/crop/padding assumptions.
+- Frame rate, temporal window, ordering, latency assumptions.
+- Pixel format, channel count/order, color space, numeric type/range.
+- Required metadata: timestamp, sequence/frame number, source identity, camera parameters.
+- Batch size and required/optional fields.
+- Preprocessing and model-specific constraints.
+
+### C. Output specification
+
+Declare actual produced output:
+- Modality/schema: labels, scores, boxes, masks, keypoints, text, flow, depth, 3D data, tracks, or other structured results.
+- Coordinate system, units, dimensions, numeric types.
+- Class/label definitions and confidence semantics.
+- Frame association, timestamps, track/object identifiers, temporal semantics.
+- Optional visualization/overlay and metadata.
+- Error, empty-result, and partial-result semantics.
+
+Only fields actually produced/required should be declared. Mark required versus optional elements.
+
+## 4. Contract rules
+
+1. Category is descriptive, not prescriptive.
+2. Two algorithms in one category may accept different input and return different schemas.
+3. Input/output specifications belong to an algorithm version or declared execution profile.
+4. Adaptor uses generic ProcessingProfile and AlgorithmInputSpec; it must not include model-specific APIs or preprocessing.
+5. AlgorithmConnector owns downstream delivery and concrete algorithm adaptation.
+6. FrameCore and capture modules remain algorithm-independent.
+7. Registry metadata must be versionable and validated. Reject or explicitly report unsupported/contradictory requirements; do not silently coerce them.
+8. Repository acquisition/installation is separate from runtime execution.
+9. Record upstream URL, exact revision/release, license, dependencies, and local modifications for imported algorithms.
+10. Preserve upstream license and attribution notices.
+
+## 5. Candidate evaluation checklist
+
+Before selecting an external algorithm, record:
+- Problem/task fit for the target WoW WotLK 3.3.5a scenario.
+- Evidence of maintenance and reproducible release/source.
+- License compatibility and attribution obligations.
+- Supported OS/compiler/language and Windows build feasibility.
+- Runtime dependencies, model weights, hardware requirements, and footprint.
+- Actual input/output API, formats, coordinate systems, temporal assumptions.
+- Accuracy evidence on representative target screenshots/video.
+- Latency/throughput and resource use under the intended workload.
+- Integration boundary and required adapter code.
+- Security and provenance of downloaded source/model artifacts.
+
+Do not select a candidate based on repository name or README claims alone. Inspect source, examples, issues/releases, license, and test evidence.
+
+Task backlink: execution status and approval gate for this evaluation checklist are tracked as CV-EVAL in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+## 6. Catalog entry template
+
+```text
+Algorithm ID:
+Name / version:
+Category IDs:
+Upstream repository and exact revision:
+License:
+Maintenance/release evidence:
+Supported tasks:
+Input modality and contract:
+Required frame dimensions / aspect ratio:
+Pixel format / channels / color space / numeric range:
+Temporal requirements:
+Required metadata:
+Preprocessing:
+Output schema and coordinate system:
+Error / empty / partial-result behavior:
+Dependencies and Windows build requirements:
+Hardware/runtime requirements:
+Latency / throughput evidence:
+Connector boundary:
+Validation dataset / test evidence:
+Status: candidate | reviewed | approved | integrated | deprecated
+Review date:
+```
+
+## 7. Implementation boundary and current status
+
+### 7.1 Implemented experimental method: OpenCV Template Matching
+
+At hardstone commit c71a3a0, the repository contains a concrete TemplateMatchingConnector and a MainWindow workflow that lets the user load a template image and submits normalized frames to the connector through AlgorithmDispatcher.
+
+Observed contract and behavior:
+- Input: valid BGR8 NormalizedFrame in BGR color space; the template is loaded from a user-selected image file and decoded as color/BGR.
+- Methods: the six OpenCV matchTemplate methods are accepted (TM_SQDIFF, TM_SQDIFF_NORMED, TM_CCORR, TM_CCORR_NORMED, TM_CCOEFF, TM_CCOEFF_NORMED).
+- Default: TM_CCOEFF_NORMED with acceptance threshold 0.8.
+- Output: TemplateMatchingOutputV1, type ID `opencv.template-matching`, schema version 1; contains Matched/NoMatch, raw OpenCV score, method ID, and a rectangle in normalized-frame coordinates.
+- Threshold direction: SQDIFF methods treat lower raw scores as better; other supported methods treat higher scores as better. The score is not a universal confidence probability and must be interpreted together with the method.
+- NoMatch is a successful algorithm execution with an explicit NoMatch payload; execution failure is represented separately through AlgorithmResult.succeeded=false.
+- The connector clones the template on initialization, accepts only BGR8, and rejects templates larger than the input frame.
+- The MainWindow uses one active template connector at a time and presents the typed result through a queued Qt callback.
+- A dedicated CTest target covers exact matching, threshold rejection/no-match, too-large template handling, and unsupported method rejection.
+
+This is an implemented, runtime-connected experimental image-matching method. It is not a learned model, general object detector, multi-object tracker, or semantic WoW perception system.
+
+The reported match rectangle is in the normalized input frame's coordinate system. The current NormalizedFrame contract does not include the spatial transform from source pixels to normalized pixels, so callers cannot reliably map detections back to original capture coordinates when resize/crop/padding is configured. A future algorithm output contract must carry or reference a versioned coordinate transform and identify its coordinate space.
+
+**Historical R-27 correction:** the remediation implementation now distinguishes nominal source FPS, measured input FPS, requested delivery cap, and actual delivered FPS. Recorded reports nominal media FPS; Direct/Webcam report unknown rather than inventing a source rate; ProfileValidator validates against source capability. The remaining R-27 work is acceptance of Drop/Latest/FixedInterval behavior below, at, and above source rate, plus visual verification of the four Adaptor FPS labels. A requested cap still does not synthesize frames or guarantee sustained delivery under load. It is sensitive to scale, rotation, UI layout/resolution, visual changes, and occlusion; the current implementation does not establish scale/rotation invariance, multi-template management, confidence calibration, or representative WoW accuracy.
+
+The current MainWindow wires TemplateMatchingConnector directly to AlgorithmDispatcher. It does not register the connector as an IAlgorithmModule or run it through AlgorithmRegistry/AlgorithmManager. See document 06 for the AlgorithmManagement integration boundary.
+
+### 7.2 What remains unselected or unimplemented
+
+The repository does not yet contain a selected, evaluated, and validated semantic CV algorithm for WoW WotLK 3.3.5a (for example, robust player/NPC/enemy detection, OCR/state extraction, or temporal object tracking). It also does not contain a complete World State Model, general algorithm result-fusion subsystem, or Game Agent.
+
+The taxonomy and specification framework remain the standard for evaluating additional algorithms. For each candidate, inspect current AlgorithmConnector, Adaptor, AlgorithmInputSpec, NormalizedFrame, and the AlgorithmManagement interfaces; define the exact input/output contract, provenance, licensing, model/data requirements, accuracy, latency, and Windows feasibility before selection or implementation.
+
+Task backlink: the WoW semantic-candidate evaluation objective is CV-EVAL in `doc/DEVELOPMENT-BACKLOG.txt`; no candidate is selected or approved by this catalog entry.
+
+## 8. Historical source provenance
+
+The taxonomy and specification framework originated in the historical doc/algorithms.txt source and overlapping architecture/decision material. Those original source paths are not present as active bodies on develop. The current canonical destinations are this catalog, document 02, document 04, and document 06; document 10 owns current review dispositions.
+
+## 9. External references
+
+OpenCV 4.12 documents separate modules for core, image processing, image codecs, video I/O, object detection, DNN, and other CV functions: https://docs.opencv.org/4.12.0/index.html  
+OpenCV's introduction includes VideoCapture and cvtColor usage concepts: https://docs.opencv.org/doc/doxygen/html/d1/dfb/intro.html
+
+These references help identify API areas and vocabulary; they do not recommend or select a specific algorithm for WoW.
+
+
+## 10. FPS-contract implementation update — 2026-11-23
+
+The R-27 semantic correction is implemented in the remediation work integrated into develop: nominal source rate, measured input rate, requested delivery cap, and actual delivered rate are separate concepts. Recorded sources expose nominal media FPS; Direct and Webcam expose unknown when no trustworthy nominal value is available. Profile validation uses source capability rather than treating the requested cap as proof of available frames.
+
+This does not close acceptance testing. Drop, Latest, and FixedInterval behavior still requires below/equal/above-source-rate checks, and the four Adaptor FPS labels still require visual verification. No such tests were run during this documentation update.

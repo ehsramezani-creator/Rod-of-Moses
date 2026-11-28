@@ -1,0 +1,179 @@
+# Algorithm Management Architecture
+
+**Status:** Partially implemented foundation — compiled and unit-tested on hardstone; not integrated into the active MainWindow algorithm path  
+**Created:** 2026-11-18
+
+## 1. Purpose
+
+AlgorithmManagement has progressed beyond proposal: a static CMake library, registry, manager, module/configuration/settings contracts, immutable base/prepared-frame types, frame-preparation service, coordinate mapping, and focused unit tests exist on hardstone commit c71a3a0ea2c08f0c136bf80ed1b437a38753ab30.
+
+It is still a foundation rather than the active application architecture. The MainWindow does not instantiate AlgorithmManager or AlgorithmRegistry; the integrated Template Matching path uses AlgorithmDispatcher directly. The FramePreparationService output is not connected to AlgorithmManager or AlgorithmConnector. Keep the implemented foundation, current runtime path, and remaining target design distinct.
+
+## 2. Proposed module boundaries
+
+### AlgorithmManagement — implemented foundation
+
+The current library contains:
+- AlgorithmModuleDescriptor with a module ID, display name, module version, and exact AlgorithmManagementApiVersion compatibility check.
+- IAlgorithmModule, IAlgorithmConfiguration, and IAlgorithmSettingsPage contracts.
+- AlgorithmRegistry for in-memory registration, duplicate-ID rejection, lookup, and deterministic descriptor enumeration.
+- AlgorithmManager for connector creation, configuration validation, enable/disable/remove/reconfigure, worker status/metrics, result routing, and source-session forwarding.
+- BaseFrameFactory and immutable BaseFrame snapshots preserving source metadata, generation, sequence, timestamps, and owned pixel storage.
+- FramePreparationService, per-frame preparation batches, PreparedFrame, and CoordinateMapping for BGR8/GRAY8, ROI, Stretch/FitWithPadding, interpolation, and equivalent-request caching.
+
+The library is compiled and linked to InputSourceApp and has dedicated registry, manager, and frame-preparation test executables. However, the application does not instantiate this library's manager or registry. The registry is not populated with a production algorithm module in the active GUI path.
+
+Important current API boundaries and limitations:
+- AlgorithmManager holds a non-owning reference to AlgorithmRegistry; the registry must outlive the manager.
+- AlgorithmRegistry has no internal synchronization. Treat registration/enumeration as startup-thread operations unless a future change adds a concurrency contract.
+- AlgorithmManager::submit() accepts adaptor::NormalizedFrame and forwards it to its dispatcher. It does not call BaseFrameFactory or FramePreparationService.
+- FramePreparationService is independently usable and tested, but its PreparedFrame is not accepted by the current AlgorithmConnector::AlgorithmInput contract.
+- BaseFrameFactory copies the full BGR frame into owned immutable storage. Each distinct preparation request then creates its own output pixel storage; identical requests are shared only within one preparation batch. Multiple distinct representations for the same source frame can therefore increase memory bandwidth and peak memory. Benchmark and budget this before enabling many algorithms or large target sizes.
+- PreparedFrame carries CoordinateMapping back to BaseFrame, but the active Adaptor NormalizedFrame has no equivalent transform metadata and the current Template Matching result rectangle is in normalized-frame coordinates. No active adapter maps that result back to source or desktop/window coordinates.
+- ProfileValidator currently treats targetFps as effective output FPS, while TemporalController uses it as a delivery-rate limit and cannot synthesize missing frames. A target above measured source FPS can incorrectly satisfy an algorithm minimum-FPS constraint; define requested cap, source rate, and observed delivery rate separately (R-27).
+- IAlgorithmSettingsPage exposes QWidget, so the current public management interface is Qt Widgets-coupled rather than UI-framework-neutral.
+- Result handlers run on worker threads. They must not synchronously call lifecycle operations that join that worker or destroy the manager; queue GUI work to the GUI thread.
+- IAlgorithmConnector::process() is synchronous and has no cancellation token or deadline. Worker stop/join and source-generation transitions wait for in-flight processing; a hung connector can therefore delay lifecycle operations indefinitely. Define cooperative cancellation, per-execution deadlines, and bounded shutdown before integrating long-running models.
+
+AlgorithmManagement must remain free of OCR, detection, tracking, Template Matching, or other algorithm-specific implementation logic.
+
+### Algorithm modules — target structure, not yet established
+
+The intended Algorithms/<AlgorithmName> layout remains a future target. The current TemplateMatching target exists under InputSource/TemplateMatching, but it implements IAlgorithmConnector directly; it does not implement IAlgorithmModule, is not registered in AlgorithmRegistry, and is not managed by AlgorithmManager.
+
+Future independently maintained algorithm modules should have their own CMake target, tests, public adapter, configuration/resources, dependency declaration, and UPSTREAM.md with source URL, exact revision, license, attribution, and local modifications. No algorithm should depend on another algorithm's private headers or implementation.
+
+### Main application — current versus target
+
+The current MainWindow supports Direct, Recorded, and Webcam, presents Adaptor controls/status, and exposes a Template Matching image-selection/status/result path. That Template Matching integration is currently hard-coded through AlgorithmDispatcher and TemplateMatchingRuntime; it is not an AlgorithmManagement-managed module.
+
+The target MainWindow should remain algorithm-agnostic and provide a generic entry point to Algorithm Management, with algorithm-specific settings and execution isolated behind module contracts.
+
+## 3. Shared frame preparation
+
+The proposed shared preparation service should:
+- Treat the normalized input as immutable shared data.
+- Generate only requested compatible representations (e.g. BGR, grayscale, resized or ROI views).
+- Reuse equivalent prepared representations across algorithms.
+- Avoid unnecessary full-frame copies.
+- Preserve sequence, capture timestamp, source-session generation, dimensions, pixel format, and source metadata.
+- Reject or report incompatible requirements instead of silently coercing them.
+
+Algorithm-specific transformations remain inside the algorithm module.
+
+## 4. Parallel execution and isolation
+
+Each enabled algorithm receives the same logical stream through its own lane:
+- Independent worker and lifecycle.
+- Independent bounded queue with explicit capacity/overflow/latency policy.
+- Independent enable/disable and fault state.
+- Independent metrics: queue depth/drops, processing time, throughput, errors.
+- Results tagged with algorithm identity, frame sequence, source generation, and capture timestamp.
+
+A slow/faulted algorithm must not block unrelated lanes. Disabling one algorithm must stop only its own submissions/lane. Preserve stale-frame protection across source transitions and reconfiguration.
+
+The current AlgorithmConnector/AlgorithmDispatcher already provides per-connector worker threads, independent bounded queues, queue policies, worker lifecycle, fault isolation, generation/configuration epochs, and metrics. AlgorithmManager wraps that dispatcher for registered modules and adds configuration/result lifecycle. These are implemented foundations, but they are not used by MainWindow. Do not describe the complete product-level management workflow as integrated until a real module is registered and exercised through the manager.
+
+Resource limits remain a design gap: each active connector owns a worker and bounded queue, but there is no global admission policy, total worker limit, memory budget, or CPU/GPU scheduling budget. Per-queue capacity alone does not bound aggregate process resource use when module count is unbounded.
+
+## 5. Public algorithm contract
+
+Each module should expose versioned metadata/contracts for:
+- Stable algorithm ID and display metadata.
+- Supported category IDs.
+- Actual input requirements and supported prepared-frame formats.
+- Execution connector and lifecycle hooks.
+- Configuration/settings page.
+- Typed/versioned output schema.
+- Build/dependency metadata and tests.
+
+The current implementation is compile-time/static registration through AlgorithmRegistry::registerModule; no automatic discovery, shared-library plugin loader, or external module installation mechanism exists. The AlgorithmManagementApiVersion check is an API-version gate, not a complete binary ABI compatibility system. The future static-versus-dynamic plugin decision remains open; do not add a plugin framework until ABI, versioning, deployment, security, and compatibility requirements are assessed.
+
+## 6. External source provenance and licensing
+
+Before importing an external project:
+1. Inspect the upstream repository and exact release/commit.
+2. Verify license and preserve notices/attribution.
+3. Record local modifications.
+4. Inspect maintenance, open issues, build requirements, dependencies, and Windows compatibility.
+5. Keep imported code isolated behind the module adapter.
+6. Do not silently alter shared application dependencies.
+
+Repository acquisition/install and runtime execution are separate responsibilities.
+
+## 7. Implementation design considerations
+
+The sequence below remains the technical decomposition and design reference, not a second live task-status list. Runtime-boundary and PreparedFrame work is tracked as ENG-R19 in `doc/DEVELOPMENT-BACKLOG.txt`; the separate Algorithm Management UI and Template Matching migration is tracked as ALG-2B there. The central register is authoritative for status, approval gates, and completion tracking.
+
+1. Decide whether AlgorithmManagement remains Qt Widgets-coupled or whether UI contracts should be split from the core management API.
+2. Define the bridge between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and AlgorithmManagement BaseFrame / PreparedFrame; avoid parallel incompatible frame pipelines.
+3. Decide where shared preparation occurs and ensure it is reused across algorithms without redundant full-frame copies.
+4. Convert Template Matching into an IAlgorithmModule (or deliberately retain it as a legacy connector) and register it through AlgorithmRegistry.
+5. Wire AlgorithmManager into MainWindow through a generic application-facing interface; remove algorithm-specific MainWindow lifecycle branches only after behavior-preserving tests exist.
+6. Define module registration timing, module lifetime, registry thread-safety, and the registry-outlives-manager ownership rule.
+7. Define global resource admission/budgets across workers, queues, CPU/GPU and memory.
+8. Add a second independent algorithm module to prove concurrent execution and isolation through AlgorithmManager.
+9. Test configuration validation, enable/disable/re-enable, reconfigure rollback, faulted-worker recovery, result epoch/generation rejection, callback threading, queue pressure, source transitions, and shutdown.
+10. Measure throughput, queue age, end-to-end latency, CPU, memory, and scaling under representative workloads.
+
+## 8. Non-goals and safeguards
+
+- This is not an authorization to start implementation.
+- Do not move or modify application source as part of this documentation consolidation.
+- Do not put algorithm-specific source into AlgorithmManagement.
+- Do not make Adaptor or FrameCore depend on specific algorithms.
+- Do not assume unlimited threads or queues.
+- Do not introduce dynamic plugin loading before its deployment/security trade-offs are decided.
+
+## 9. Historical source provenance
+
+The original proposal was recorded in doc/algorithm-management-architecture.txt and related historical source documents. Those original source paths are not present as active bodies on develop; this document is the canonical specification and implementation-status record. doc/12-development-history-archive.txt retains the dated chronology, while document 10 owns current review items and decisions.
+
+## 10. External references
+
+Qt documents queued signal-slot connections and cross-thread object affinity: https://doc.qt.io/qt-6/threads-qobject.html  
+Qt documents QThread worker patterns and the distinction between a QThread object and the thread executing run(): https://doc.qt.io/qt-6/qthread.html
+
+These references are relevant to future Qt execution design, but do not prescribe the final AlgorithmManagement implementation.
+
+
+## 11. Code-baseline audit — hardstone c71a3a0 — 2026-11-19
+
+### Confirmed implemented
+- AlgorithmManagement is a real CMake static-library target and is linked into InputSourceApp.
+- Registry and manager APIs, API-version check, configuration validation, connector creation, worker lifecycle, reconfiguration/rollback, generation and configuration-epoch filtering, status/metrics access, and result callback routing exist.
+- BaseFrameFactory creates owned immutable BGR8 snapshots and preserves generation, sequence, timestamps, source name, and SourceDescriptor.
+- FramePreparationService supports BGR8/GRAY8, optional ROI, optional target dimensions, Stretch/FitWithPadding, interpolation, coordinate mapping, and per-batch reuse of equivalent preparation requests.
+- Three dedicated test executables cover registry, manager, and frame preparation.
+
+### Not yet integrated or not established
+- MainWindow does not construct AlgorithmManager or AlgorithmRegistry.
+- No production IAlgorithmModule implementation is registered in the current GUI path.
+- TemplateMatchingConnector is wired directly to AlgorithmDispatcher, not through AlgorithmManager.
+- FramePreparationService is not called by AlgorithmManager and PreparedFrame is not adapted into AlgorithmInput.
+- No generic Algorithm Management UI, automatic discovery, dynamic plugin loader, external algorithm installer, global resource budget, or result-fusion/World State integration is present.
+- No second independent production algorithm module demonstrates the intended end-to-end managed multi-algorithm path.
+
+### Evidence boundary
+This is static source/CMake/test-definition inspection at hardstone c71a3a0. It confirms that the code and test targets exist; it does not claim that these tests were executed at that exact commit in this review. The user's separate 2026-11-19 local Debug/Release 24/24 validation is recorded in document 01 and document 07.
+
+
+## 12. Resource-governance and ownership remediation — develop integration, 2026-11-23
+
+Task-status pointer: remaining R-21 performance acceptance is tracked as ENG-R21 in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+The remediation implementation integrated into develop adds resource and ownership safeguards to the existing AlgorithmManagement/dispatch foundation:
+
+- Frame preparation validates configured input/output dimension, pixel, byte, and stride limits before allocation.
+- Preparation caching has explicit limits and observable cache metrics.
+- Dispatcher/worker queues and in-flight frame storage have bounded resource accounting; OpenCV-backed storage accounting includes ROI parent allocations and rejects external storage whose allocation size cannot be verified.
+- AlgorithmRegistry access is synchronized. AlgorithmManager now holds a shared/owned registry reference rather than the earlier non-owning reference, so the registry lifetime is not dependent on an external stack owner.
+- These controls reduce unbounded allocation and ownership hazards, but do not replace representative throughput, peak-memory, or long-session process-memory benchmarks. The R-21 performance acceptance remains open.
+
+### Current integration boundary remains open
+
+The registry/manager foundation is still not the active MainWindow algorithm path: Template Matching continues to use the direct AlgorithmDispatcher/TemplateMatchingConnector path. No claim is made that a production Template Matching `IAlgorithmModule`, generic Algorithm Management UI, or a complete PreparedFrame-to-AlgorithmInput bridge has been integrated.
+
+R-19 remains open for the runtime-boundary decision and one authoritative dispatch path. R-22 remains open for bounded capture/normalization scheduling away from the GUI thread. R-28 remains open for versioned coordinate-transform provenance. The R-21 implementation work is partially complete, while representative workload benchmarks and long-session Windows memory observations remain outstanding.
+
+**Evidence boundary:** the source changes and test results were carried from the remediation feature branch through merge commit `5315cc1de7c6127b967cb99c762037ca461bb0a3`. This documentation update did not execute tests or rebuild the application.

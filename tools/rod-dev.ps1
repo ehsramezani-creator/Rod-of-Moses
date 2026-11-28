@@ -45,12 +45,19 @@ $script:RepoRoot = [System.IO.Path]::GetFullPath(($repoTopLevel | Out-String).Tr
 if (-not (Test-Path -LiteralPath (Join-Path $script:RepoRoot 'InputSource/CMakeLists.txt') -PathType Leaf)) {
     throw "InputSource/CMakeLists.txt was not found in repository: $script:RepoRoot"
 }
+
+# Keep one stable source/build identity so configure, build, test, and run
+# remain usable as separate actions. Serialize local LDM invocations to prevent
+# concurrent snapshot updates or CMake/MSBuild access to the shared build tree.
+$script:RunStamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N')
+$script:WorkspaceRoot = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM'
+if (-not (Test-Path -LiteralPath $script:WorkspaceRoot -PathType Container)) {
+    New-Item -ItemType Directory -Path $script:WorkspaceRoot -Force -ErrorAction Stop | Out-Null
+}
 if ([string]::IsNullOrWhiteSpace($BuildDirectory)) {
-    # Keep persistent MSBuild intermediates outside both the repository and
-    # Windows TEMP, which MSBuild warns against for incremental builds.
-    $defaultBuildRoot = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM'
-    $BuildDirectory = Join-Path $defaultBuildRoot 'build'
-    Write-Host "Using isolated default build directory: $BuildDirectory"
+    # Keep persistent MSBuild intermediates outside both the repository and Windows TEMP.
+    $BuildDirectory = Join-Path $script:WorkspaceRoot 'build'
+    Write-Host "Using stable local build directory: $BuildDirectory"
 }
 if ([System.IO.Path]::IsPathRooted($BuildDirectory)) {
     $script:BuildPath = [System.IO.Path]::GetFullPath($BuildDirectory)
@@ -67,7 +74,6 @@ if ((Test-PathWithin -Path $script:BuildPath -Parent $script:RepoRoot) -or
     (Test-PathWithin -Path $script:RepoRoot -Parent $script:BuildPath)) {
     throw "BuildDirectory must be separate from the repository and must not contain it. Repository: $script:RepoRoot; Build: $script:BuildPath"
 }
-$script:WorkspaceRoot = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM'
 $script:SourceSnapshotRoot = $null
 if ([string]::IsNullOrWhiteSpace($ReportDirectory)) {
     $ReportDirectory = Join-Path $script:BuildPath 'automation-reports'
@@ -81,14 +87,23 @@ if ((Test-PathWithin -Path $script:ReportPath -Parent $script:RepoRoot) -or
     (Test-PathWithin -Path $script:RepoRoot -Parent $script:ReportPath)) {
     throw "ReportDirectory must be separate from the repository. Repository: $script:RepoRoot; Reports: $script:ReportPath"
 }
-$script:RunStamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N')
-if (-not (Test-Path -LiteralPath $script:WorkspaceRoot -PathType Container)) {
-    New-Item -ItemType Directory -Path $script:WorkspaceRoot -Force -ErrorAction Stop | Out-Null
-}
-$script:SourceSnapshotRoot = Join-Path $script:WorkspaceRoot ('source-snapshot-' + $script:RunStamp)
+$script:SourceSnapshotRoot = Join-Path $script:WorkspaceRoot 'source-snapshot'
 if ((Test-PathWithin -Path $script:SourceSnapshotRoot -Parent $script:BuildPath) -or
     (Test-PathWithin -Path $script:BuildPath -Parent $script:SourceSnapshotRoot)) {
     throw "Source snapshot and CMake build directories must be separate. Snapshot: $script:SourceSnapshotRoot; Build: $script:BuildPath"
+}
+
+$script:WorkspaceLock = $null
+$lockPath = Join-Path $script:WorkspaceRoot 'rod-dev.lock'
+try {
+    $script:WorkspaceLock = [System.IO.File]::Open(
+        $lockPath,
+        [System.IO.FileMode]::OpenOrCreate,
+        [System.IO.FileAccess]::ReadWrite,
+        [System.IO.FileShare]::None
+    )
+} catch {
+    throw "Another rod-dev operation is using the local automation workspace. Wait for it to finish, then retry. Lock: $lockPath"
 }
 $script:RunId = [guid]::NewGuid().ToString('N')
 $script:RunStarted = Get-Date
@@ -233,10 +248,9 @@ function Copy-SourceTree {
 }
 
 function New-SourceSnapshot {
-    if (Test-Path -LiteralPath $script:SourceSnapshotRoot) {
-        throw "Refusing to overwrite an existing source snapshot: $script:SourceSnapshotRoot"
-    }
-    New-Item -ItemType Directory -Path $script:SourceSnapshotRoot -ErrorAction Stop | Out-Null
+    # The workspace lock guarantees that no other rod-dev process can read or
+    # update this stable snapshot while the current invocation is running.
+    New-Item -ItemType Directory -Path $script:SourceSnapshotRoot -Force -ErrorAction Stop | Out-Null
     foreach ($directory in @('InputSource', 'Adaptor', 'AlgorithmConnector')) {
         $sourceDirectory = Join-Path $script:RepoRoot $directory
         if (-not (Test-Path -LiteralPath $sourceDirectory -PathType Container)) {
@@ -257,6 +271,21 @@ function Invoke-Configure {
     $source = Join-Path $script:SourceSnapshotRoot 'InputSource'
     if (-not (Test-Path (Join-Path $source 'CMakeLists.txt'))) {
         throw "CMake source directory was not found: $source"
+    }
+    $cachePath = Join-Path $script:BuildPath 'CMakeCache.txt'
+    if (Test-Path -LiteralPath $cachePath -PathType Leaf) {
+        $cacheEntry = Get-Content -LiteralPath $cachePath |
+            Where-Object { $_ -match '^CMAKE_HOME_DIRECTORY:INTERNAL=' } |
+            Select-Object -First 1
+        $cachedSource = if ($cacheEntry) { $cacheEntry.Substring('CMAKE_HOME_DIRECTORY:INTERNAL='.Length) } else { $null }
+        if ([string]::IsNullOrWhiteSpace($cachedSource)) {
+            throw "BuildDirectory contains a CMake cache without a readable CMAKE_HOME_DIRECTORY entry: $cachePath"
+        }
+        $currentSource = [System.IO.Path]::GetFullPath($source)
+        $cachedSource = [System.IO.Path]::GetFullPath($cachedSource)
+        if (-not $cachedSource.Equals($currentSource, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "BuildDirectory is already configured for a different source snapshot. Supply a fresh BuildDirectory for this run. Existing cache: $cachePath; cached source: $cachedSource; current source: $currentSource"
+        }
     }
     $arguments = @('-S', $source, '-B', $script:BuildPath)
     $selectedVcpkg = $VcpkgRoot
@@ -308,6 +337,7 @@ function Invoke-Test {
         Passed = $testCounts.Passed
         Failures = $testCounts.Failures
         Errors = $testCounts.Errors
+        Disabled = $testCounts.Disabled
         Skipped = $testCounts.Skipped
         JUnitReport = $junit
     }) | Out-Null
@@ -385,7 +415,7 @@ function Write-RunReport {
     if ($testPaths.Count -gt 0) {
         $testAggregate = Get-RomJUnitSummary -Path $testPaths
     } else {
-        $testAggregate = [pscustomobject]@{ Available = $false; Total = $null; Passed = $null; Failures = $null; Errors = $null; Skipped = $null; JUnitPaths = @(); Error = 'No test stage was executed.' }
+        $testAggregate = [pscustomobject]@{ Available = $false; Total = $null; Passed = $null; Failures = $null; Errors = $null; Disabled = $null; Skipped = $null; JUnitPaths = @(); Error = 'No test stage was executed.' }
     }
     if (-not $testAggregate.Available -and $testPaths.Count -gt 0 -and $runExitCode -eq 0) {
         $runExitCode = 1
@@ -400,6 +430,7 @@ function Write-RunReport {
         Passed = $testAggregate.Passed
         Failures = $testAggregate.Failures
         Errors = $testAggregate.Errors
+        Disabled = $testAggregate.Disabled
         Skipped = $testAggregate.Skipped
         JUnitPaths = @($testAggregate.JUnitPaths)
         TestSummaries = @($script:TestSummaries)
@@ -449,7 +480,7 @@ function Write-RunReport {
         $lines.Add(('{0,-24} {1,-5} {2,8}s  {3}' -f $result.Name, $result.Status, $result.DurationSeconds, $result.Message))
     }
     if ($testAggregate.Available) {
-        $lines.Add("Tests: $($testAggregate.Total); Passed: $($testAggregate.Passed); Failures: $($testAggregate.Failures); Errors: $($testAggregate.Errors); Skipped: $($testAggregate.Skipped)")
+        $lines.Add("Tests: $($testAggregate.Total); Passed: $($testAggregate.Passed); Failures: $($testAggregate.Failures); Errors: $($testAggregate.Errors); Disabled: $($testAggregate.Disabled); Skipped: $($testAggregate.Skipped)")
     } else {
         $lines.Add("Tests: unknown ($($testAggregate.Error))")
     }
@@ -533,9 +564,16 @@ try {
     }
 }
 finally {
-    Pop-Location
-    if ($Action -ne 'report') {
-        Write-RunReport
+    try {
+        Pop-Location
+        if ($Action -ne 'report') {
+            Write-RunReport
+        }
+    } finally {
+        if ($null -ne $script:WorkspaceLock) {
+            $script:WorkspaceLock.Dispose()
+            $script:WorkspaceLock = $null
+        }
     }
 }
 

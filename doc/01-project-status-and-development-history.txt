@@ -1,0 +1,601 @@
+# Project Status and Development History
+
+**Status:** Consolidated historical/status reference  
+**Created:** 2026-11-18  
+**Canonical purpose:** Record what happened, what was verified at a dated checkpoint, and what remains open. This is not the architecture specification or the decision register.
+
+## 1. Project identity and actual scope
+
+Rod-of-Moses is a modular C++20 / CMake / Qt 6 Windows application intended to acquire image frames from multiple sources and prepare them for computer-vision algorithms. The target game context is World of Warcraft: Wrath of the Lich King 3.3.5a.
+
+The current application infrastructure must not be described as a completed autonomous WoW agent. The Game Agent capabilities and components in document 04 are a target/conceptual architecture, not a list of implemented Rod-of-Moses features. The hardstone code does include an experimental OpenCV Template Matching connector integrated into the GUI/dispatcher path; this is not semantic WoW perception or an autonomous agent.
+
+## 2. Source-of-truth hierarchy for status
+
+When statements differ, apply this order:
+
+1. Directly verified current repository/code and current test results.
+2. The latest dated, commit-specific validation or user confirmation.
+3. Later dated project history entries.
+4. Earlier architecture/decision snapshots.
+5. Undated plans and proposals.
+
+This hierarchy does not erase older records. Mark them historical or superseded and retain the date/context.
+
+## 3. Documented implementation areas
+
+The source documents describe the following implemented infrastructure at their recorded checkpoints:
+
+- Three capture-source paths: Direct, Recorded, and Webcam. TightVNC is obsolete and must not be presented as an active source.
+- Shared FrameCore contracts, including StandardFrame and separate SourceDescriptor metadata.
+- Adaptor components: InputFrameAdapter, ProcessingProfile, AlgorithmInputSpec, ProfileValidator, FrameNormalizer, NormalizedFrame, TemporalController, and AdaptorProcessor.
+- AlgorithmConnector contracts, bounded frame queue, dispatcher/worker lifecycle, metrics/diagnostics, and the runtime-connected TemplateMatchingConnector experimental path.
+- A partially implemented AlgorithmManagement static library: registry, manager, module/configuration/settings contracts, BaseFrameFactory, FramePreparationService, PreparedFrame, coordinate mapping, and dedicated tests. This foundation is linked into the app but is not instantiated by MainWindow; Template Matching still uses AlgorithmDispatcher directly.
+- Windows build and Release deployment/package procedures.
+
+These statements describe documented project checkpoints. Recheck the current source tree and tests before using them as a claim about a later commit.
+
+## 4. Important dated completion evidence
+
+### 2026-11-02 checkpoint recorded in history
+
+- Debug and Release builds succeeded.
+- CTest reported 13/13 passing in Debug and 13/13 passing in Release.
+- The 13 targets were FrameCore, Webcam, Recorded, InputFrameAdapter, ProcessingProfile, AlgorithmInputSpec, ProfileValidator, FrameNormalizer, TemporalController, AdaptorProcessor, AlgorithmConnectorContract, BoundedFrameQueue, and AlgorithmDispatcher.
+- The Release deployment application was manually launched; Direct, Recorded, and Webcam were manually exercised successfully according to the user's report.
+- These are 26 executions of 13 test targets across two configurations, not 26 distinct tests.
+
+### Later priorities recorded as completed by 2026-11-07
+
+The later history checkpoint records completion of:
+- Priority 1: source-generation protection and stale-frame prevention.
+- Priority 2: Direct, Recorded, and Webcam lifecycle handling, including source-selection locking while Adaptor is open.
+- Priority 3: lifecycle and stability regression tests.
+- Priority 4: FrameCore, Adaptor, and AlgorithmConnector boundary stabilization.
+- Priority 5: queue and dispatcher diagnostics/performance metrics.
+- Priority 6: Windows standalone deployment validation, including execution outside the project directory.
+- Full validation at that checkpoint: 13/13 Debug and 13/13 Release tests passed.
+- The user confirmed manual execution of the standalone Release application and all three input sources.
+
+Treat these as historical completion records for the stated checkpoint. Do not claim that a later untested code change inherits those results automatically.
+
+### 2026-11-08 automation/deployment checkpoint
+
+`doc/GitHubActions.txt` records Windows CI configuration and successful workflow runs, a successful standalone Release artifact check by the user, and promotion PR #2 to hardstone. It also records unresolved items:
+- Verify develop-target PR CI on the next naturally occurring PR; do not create a PR solely for this test.
+- Investigate failed workflow run 42486233737; the summary did not identify the failing step/root cause.
+- Dependabot configuration is read from the default branch; promoting it to master requires a separate authorization.
+- Any hardstone-to-master release promotion requires a separate explicit decision.
+
+## 5. Current documentation reorganization checkpoint — 2026-11-18
+
+The following work is recorded on `develop`:
+
+- The ten topic documents and their README are present under doc/.
+- The original source paths are retained as historical provenance in the documentation, but the retired source files themselves are not present in the current develop tree. The actual current inventory is listed in doc/README-EN.txt; do not describe missing source files as migration pointers.
+- The dedicated external-project analysis workspace is present under doc/project-analysis/, including its comparison index, template, two English reports, and registry CSV.
+- The canonical source-disposition and review records are in doc/README-EN.txt and document 10. There is no separate content-source matrix or findout.txt in the current develop tree.
+- Root `rmf.txt` was intentionally outside the topic-document set at this historical checkpoint and carried a separate handoff; it has since been reduced to a compatibility pointer, with `AGENTS.md` now serving as the single repository entry point.
+
+## 6. Current application-level work and task backlinks
+
+The sole active status and sequencing register is `doc/DEVELOPMENT-BACKLOG.txt`. The six engineering acceptance/runtime items are tracked there as ENG-R18, ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28. The semantic CV candidate evaluation objective is tracked there as CV-EVAL, sourced from document 03 Sections 5 and 7.2. This section is a project-status summary, not a second active task list.
+
+**CV-EVAL — Tracked here:** the semantic CV candidate for WoW WotLK 3.3.5a remains unselected. Template Matching is only an experimental image-matching baseline, not general semantic perception. Evaluation must cover target-task fit, licensing, maintenance, dependencies, Windows/build feasibility, input/output and coordinate contracts, representative accuracy, latency/resource cost, and integration effort. No candidate selection, model/dependency acquisition, or implementation is authorized by this status statement; see document 03 and the approval gate in the central backlog.
+
+**Resolved item:** R-20 (Release-active test assertions) is CLOSED in document 10, Section 20, based on the recorded always-active CHECK migration and historical Debug/Release evidence. It is not remaining work.
+
+AlgorithmManagement runtime integration, global resource admission, GUI lifecycle acceptance, performance/memory acceptance, rate-policy acceptance, coordinate provenance, and bounded off-GUI scheduling are not separately listed here; their current dispositions and task IDs are maintained in documents 02, 06, 10, and the central backlog.
+
+## 7. Evidence discipline
+
+Every new status entry should state:
+- Date and timezone where relevant.
+- Branch and full commit SHA.
+- Build configuration (Debug/Release) and toolchain when relevant.
+- Exact test inventory/count and pass/fail result.
+- Whether evidence is automated, manually observed, or user-reported.
+- Known limitations and tests not performed.
+
+Do not convert an intended test into a completed test. Do not combine test counts from different commits into one current result.
+
+## 8. Historical source provenance
+
+The original source identities and their initial roles are retained for traceability, but the retired source files are not present as migration-pointer files in the current develop tree. doc/12-development-history-archive.txt remains the detailed chronology and doc/15-historical-repository-tree-map.txt retains its historical directory map. Use doc/README-EN.txt Section 9 for the source-disposition record and document 10 Sections 14–19 for current review dispositions. No separate content-source-matrix file is present in the current develop tree.
+
+## 9. External references
+
+The C4 model describes architecture views at different levels of detail and supports retrospective documentation of an existing codebase: https://c4model.com/introduction
+
+Architecture Decision Records are intended to retain decision context and consequences alongside technical documentation: https://ddt.beta.education.gov.uk/guides/architecture-documentation
+
+These references inform documentation structure only; they do not verify Rod-of-Moses implementation.
+
+
+## 10. Source-session validation checkpoint — 2026-11-19
+
+The user completed the follow-up validation following the source-session static review (historically tracked as R-12):
+
+- Local Windows Debug and Release builds succeeded in `InputSource/build-validation-v2-baseline`.
+- CTest reported 24/24 passing in Debug and 24/24 passing in Release (48 successful test executions total).
+- The build produced `InputSourceApp.exe` in both configurations and deployed standalone packages to `InputSource/build-package/Debug` and `InputSource/build-package/Release`.
+- The user confirmed that Direct, Recorded, and Webcam inputs and the discussed source/session lifecycle scenarios—including source changes, stop/restart, and Reset—behaved correctly.
+
+This is a later, separately dated local validation checkpoint. It does not replace the earlier 13-test checkpoint or establish GitHub-hosted CI success, clean-machine package certification, or exhaustive race-condition coverage. Detailed evidence and limitations are consolidated in document 10; the separate newdoc review-report path cited by earlier revisions is not present in the current develop tree.
+
+
+## 11. Documentation consolidation, reconciliation, and retirement history — 2026-11-18 to 2026-11-19
+
+This section records the completed documentation-reorganization work that was previously tracked in the root `temp.txt` and `review.txt`. It is a history of documentation work, not a current task checklist. The canonical source-disposition table is in doc/README-EN.txt Section 9; the historical 22-concept matrix was used during the reorganization but is not present in the current develop tree; current review dispositions are in document 10.
+
+### 11.1 Classification and research method
+
+- The initial source set consisted of 13 original documents under `doc/`. Earlier references to `newdoc/doc/<filename>` meant the same corresponding `doc/<filename>`, not a separate source.
+- The content review mapped 22 concepts to ten canonical topic documents. `rmf.txt` was kept outside this 13-source classification; `project-analysis/` and `WoW_CV_Project_Registry.csv` remained a separate research collection.
+- Project source documents and Git history were examined before external research. External references were used only for general engineering guidance; they do not establish that a Rod-of-Moses feature is implemented. The topic-specific references are retained in each document's External references section.
+- The reconciliation preserved the distinction between current implementation, dated evidence, accepted decisions, proposals, and unresolved questions. In particular, the Game Agent and Screen-Region models remain conceptual; the complete AlgorithmManagement/registry/fan-out architecture remains proposed; existing dispatcher/queue infrastructure does not prove that the proposed full subsystem exists.
+- Dated source conflicts were resolved chronologically. The 2026-11-04 completion checkpoint in `doc/12-development-history-archive.txt` supersedes earlier pending wording for the five Priority 4 topics; older statements remain historical where useful.
+
+### 11.2 Topic-document correction and traceability milestones
+
+- The ten topic documents and README were created and reconciled on `develop`. The audit baseline was `76a1fc1275a4937011c12994319605354489c1fb`.
+- Document 02's stale FrameManager 1280x720 fit/padding claim was corrected; FrameManager preserves native geometry and FrameNormalizer owns profile-driven spatial normalization (commit `63fef4deef9c1c39f7f22ae0598bf8694cbb7dba`).
+- Document 01 was corrected to remove completed Priority 4, Priority 5, and Priority 6 work from the current outstanding list while retaining dated evidence (commit `9ddefdeab10f46f6f6c9e8934ac74faecc4060bc`).
+- Document 10 was reconciled with the authoritative completion checkpoint: the five Priority 4 decisions moved from open questions to completed/evidenced decisions; genuine future AlgorithmManagement and real-CV questions remain open (commit `79d1970b8bf26d1a4a5350825db1f5441ef19a30`).
+- The 22-concept source matrix and findout.txt were created and reconciled during the historical reorganization, then retired; their former commits remain provenance only. Neither file is present in the current develop tree.
+- The develop-specific rmf.txt handoff was updated separately after the structure was finalized (commit 96693c8a006dbf5f1046990806d1d6dfc9108b29).
+
+### 11.3 Canonical path reorganization
+
+- The ten topic documents and README were moved from `newdoc/topic-docs/` directly into `doc/`; the retired directory was removed (commit `daf8bb8770a9367204c4a9bee05016f20fd3c76c`).
+- Five project-analysis resources were moved from `newdoc/project-analysis/` to `doc/project-analysis/`, and their references were corrected (commit `10b0088e29907adbbc113423a0b4d3cadaee6a98`).
+- The AI-agent roadmap was moved to `doc/13-ai-agent-roadmap-EN.txt`; its former `newdoc/` path was retired (commit `ecfddb98ac8bbcf88ae1737dd5ce7b4bc678e3b8`).
+- The 13 original source identities remain traceable. Eleven source bodies were retired from the develop tree; `doc/15-historical-repository-tree-map.txt` retains its historical 79-path tree map; `doc/12-development-history-archive.txt` retains the detailed dated chronology. The per-file destinations and exact disposition are in README Section 9.
+
+### 11.4 Review and validation boundaries
+
+- The source-tree map was checked against the reviewed `hardstone` code tree at the cited historical baseline; that check did not make `develop` and `hardstone` equivalent or authorize synchronization. The develop/hardstone topology remains an owner decision.
+- The source-session lifecycle review was closed only for the scenarios subsequently built/tested locally and manually confirmed by the user on 2026-11-19. A later cross-branch static audit identified a distinct deactivate/change/reactivate generation risk; its findings and limitations are consolidated in document 10, Section 19 (R-18). The separate newdoc review-report file is not present in the current develop tree.
+- The user's later local Debug/Release build and 24/24 CTest results are recorded in Section 10 and document 07. They are not hosted CI, clean-machine package, or exhaustive race-condition evidence.
+- No application source, automation implementation, workflow, branch reference, or GitHub setting was changed as part of the documentation migration. Static source review, local user-run validation, hosted CI, and clean-machine package validation remain distinct evidence classes.
+- All documentation edits in this reorganization were made on `develop`; `hardstone` and `master` were not modified.
+
+
+## 12. Automation implementation and validation chronology — 2026-11-15 to 2026-11-19
+
+This section preserves the dated implementation, test, CI, and handoff evidence consolidated during the documentation migration. These are historical records for the versions and checkpoints named in each subsection. Current automation policy and technical interpretation belong to document 09; current unresolved review items belong to document 10. Later dated corrections supersede earlier status statements where explicitly noted.
+
+### Completed and Recorded Work
+
+#### 3.1 Git Infrastructure and GitHub Connectivity
+
+- SSH connectivity to GitHub through ssh.github.com on port 443 was configured and authentication was tested.
+- The git fetch origin command was successfully tested over this connection.
+- Instructions for inspecting repository status, branch, commit, remote configuration, and status after fetch have been documented.
+- A direct GitHub text-file editing procedure through the Contents API has been documented: fetch the file and its SHA, update it using the current SHA, then fetch it again and verify the result.
+- This direct API method is an alternative for documentation changes only. It does not authorize source-code changes, branch merges, or bypassing user approval.
+
+#### 3.2 Branch Workflow and Review
+
+- The responsibilities of develop, hardstone, and master have been documented.
+- The development, validation, Pull Request, and controlled promotion workflow to hardstone has been defined.
+- Reviewing the complete diff, successful CI, and applicable manual validation before merging is required.
+- Rules for preserving local changes, backup branches, stashes, and worktrees have been documented.
+- `dev.txt`, `temp.txt`, and `rmf.txt` were required to remain tracked in Git at this historical checkpoint.
+- At that time, `temp.txt` held the session checklist, `dev.txt` the development workflow, and `rmf.txt` the project handoff. The current ownership is documented in root `AGENTS.md` and `doc/README-EN.txt`; `rmf.txt` is now a compatibility pointer.
+
+#### 3.3 GitHub Actions and CI
+
+- Windows CI on pushes to develop and hardstone has been configured.
+- CI for Pull Requests targeting develop and hardstone has been recorded; Dependabot update PRs targeting develop are included.
+- GitHub Actions dependencies were upgraded to Node 24-compatible major versions: actions/checkout@v7 and actions/upload-artifact@v7.
+- PowerShell paths used for CTest and the deployment guide were corrected.
+- CI is intended to build and test both Debug and Release configurations on Windows.
+- Build/Release reports and artifacts can be generated and retrieved through workflows.
+- Push-triggered CI on develop and PR-target CI for hardstone were successful at the documented checkpoint.
+- A standalone Release artifact from a workflow was downloaded, extracted, and launched by the user on a clean Windows environment; the user confirmed that it ran correctly.
+- CMakePresets.json was evaluated but intentionally not added because the existing direct CMake/CTest commands were considered sufficient and simple.
+
+#### 3.4 Dependabot and Security Settings
+
+- Dependabot configuration for GitHub Actions and the vcpkg dependency manifest under InputSource has been recorded.
+- The target branch for version-update Pull Requests is develop.
+- Dependency Graph, Dependabot alerts, and Dependabot security updates were enabled at the recorded checkpoint.
+- Automatic dependency submission, grouped security updates, malware alerts, and Dependabot auto-triage were intentionally left disabled at that checkpoint.
+- Dependency updates must not be merged automatically; release notes, compatibility, and Build/Test results must be reviewed.
+
+#### 3.5 Reporting and Validation Standard
+
+- A standard has been defined for retaining full output in a transcript while printing a concise, copyable summary.
+- Each step must report its name, PASS/FAIL status, exit code, and a short result.
+- For native tools such as cmake and ctest, LASTEXITCODE must be checked immediately after execution.
+- The final summary must include Configure, Debug Build, Debug CTest, Release Build, Release CTest, and any other stages actually executed.
+- If a step fails, the workflow must stop as instructed and the failed step must be investigated.
+- Automated results, user-performed manual tests, and unverified items must be reported separately.
+
+#### 3.6 Local Development Manager CLI: implementation and validation
+
+The independent PowerShell CLI is implemented in `tools/rod-dev.ps1`. Its initial development and validation occurred on `develop`; the validated scripts were published to `hardstone` in commit `408253f22905ab45045a6b11cee81649a8f91196`. Section 16 is the 2026-11-16 pre-promotion checkpoint; subsequent replacements and the current status are recorded in Section 19.
+
+- The CLI exposes seven commands: `status`, `configure`, `build`, `test`, `run`, `report`, and `validate`.
+- PowerShell syntax validation passed, and the `status` command completed successfully against the original repository.
+- Full `validate` was run against an archived source snapshot under `%TEMP%`, not against or by modifying the original application source/build directories.
+- CMake configure passed; Debug Build passed; Debug CTest passed (24/24); Release Build passed; Release CTest passed (24/24).
+- Release application launch was verified, and the report command successfully displayed the latest Release CTest summary.
+- Edge cases passed: build before configure, test without CTest metadata, report on an empty directory, and run without a standalone package returned the expected outcomes and reports.
+- A deliberately invalid temporary CMake project confirmed failure propagation: validation stopped after configure failed, generated text/JSON/log reports, returned exit code 1, and did not run later stages.
+- No Rod-of-Moses application source code, existing build directories, project tests, or GitHub workflow files were changed during these validation experiments.
+- A minor console-noise issue remains: PowerShell may display a `NativeCommandError` while CMake writes stderr during an intentionally failing configure. Exit-code handling and report generation remained correct; this can be reviewed as maintenance work.
+
+### Source Documents Reviewed
+
+- newdoc/rmf.txt
+- newdoc/doc/adm.txt
+- newdoc/doc/dev.txt
+- newdoc/doc/GitHubActions.txt
+- newdoc/doc/history.txt
+- newdoc/doc/nextstep.txt
+- newdoc/doc/opencode.txt
+- newdoc/doc/ai-agent-roadmap-EN.txt
+- newdoc/doc/build.txt
+- newdoc/doc/decisions.txt
+
+The other newdoc files were also reviewed to distinguish application infrastructure from development tooling, including architecture.txt, algorithms.txt, ap.txt, screen-regions.txt, and algorithm-management-architecture.txt. Those files primarily describe the application's architecture and capabilities rather than Git automation.
+
+### Report Limitations
+
+This document consolidates the documentation available in newdoc. It is not a live audit of the entire repository and does not verify the current GitHub Actions, Dependabot, or branch-protection configuration. To establish today's definitive status, the workflow/configuration files and the latest Actions runs in the live repository must also be inspected.
+
+End of original consolidated report
+
+The following sections extend the original report with lifecycle classification, resource constraints, project decisions, validation evidence, and the latest publication status.
+
+### Local Development Manager: Isolated Build and Snapshot Safety Validation (2026-11-15)
+
+This section records the completed follow-up validation of the path-isolation changes in `tools/rod-dev.ps1` as of 2026-11-15. At that checkpoint, the tested script was on the develop branch at commit `552249fe7d7b7fba689a4f1febf0ef95db559aef` and had not yet been promoted to `hardstone`; the later publication is recorded in Section 16.
+
+#### 12.1 Verified directory layout
+
+- [x] Default CMake build directory: `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`, outside the repository.
+- [x] Source snapshot: `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot`, a sibling of the build directory and not nested inside the CMake binary tree.
+- [x] CMake configure uses the snapshot's `InputSource` directory as its source tree.
+- [x] Package deployment output is contained in the snapshot at `source-snapshot\\InputSource\\build-package`, not in the repository's original `InputSource\\build-package`.
+- [x] Snapshot refresh recreates the LDM-owned snapshot and excludes repository metadata and build directories.
+
+#### 12.2 Validation evidence
+
+- [x] Fresh-clone validation completed successfully; PowerShell syntax and unsafe build/report path rejection checks passed.
+- [x] CMake configure passed.
+- [x] Debug build and Debug CTest passed (24/24).
+- [x] Release build and Release CTest passed (24/24).
+- [x] The standalone Release application was launched through the CLI; the user confirmed that it behaved correctly.
+- [x] The `report`, `status`, and full `validate` actions completed successfully.
+- [x] Snapshot refresh test passed: a deliberately created stale probe file inside the snapshot disappeared after rerunning `configure`; the snapshot's `InputSource\\CMakeLists.txt` remained present; configure returned exit code 0 and reported `OVERALL: SUCCESS`.
+- [x] Repository-isolation check passed after the tests: `git status --short --branch` showed a clean `develop...origin/develop` state, and `git diff --exit-code` returned without changes.
+- [x] No `InputSource\\build-package` directory was created in the test clone; the Release executable and package were present in the isolated snapshot.
+
+#### 12.3 Current assessment and boundaries
+
+At this 2026-11-15 checkpoint, the tested LDM workflow kept its source snapshot, CMake build tree, and package output outside the original working repository's source/build areas. The earlier path-safety concerns recorded in Section 11 were resolved for the tested configuration. This evidence supported isolated local use of the tested CLI version; it did not establish cloud GitHub Actions success or authorize changes to application code, branch merges, or releases. The later script publication is recorded in Section 16.
+
+The existing project build directories remain protected and were not used as disposable test locations. Continue to keep LDM experiments isolated. GitHub Actions-dependent verification remains pending until execution is available within the existing free allowance and without enabling paid usage.
+
+End of Local Development Manager isolation validation
+
+### Latest Local LDM and Shared Runner End-to-End Validation (2026-11-16)
+
+This section records the 2026-11-16 local validation checkpoint before publication. It supersedes earlier validation-status statements where they differ, but it is itself superseded by the later publication record in Section 16. It records local experiments only and does not establish GitHub-hosted CI success.
+
+#### 14.1 Test isolation and baseline
+
+- [x] Validation was performed in an experimental clone on branch `develop`, based on commit `9fb34b07947197def12ca7bd97e2c284dfce49df`.
+- [x] Build trees, reports, and source snapshots were kept in dedicated temporary/local workspaces rather than the original repository's existing build directories.
+- [x] The application source code was not modified.
+- [x] No branch was merged or promoted, and no commit or push of the experimental script changes was made.
+- [x] No folders were deleted.
+
+#### 14.2 LDM with SharedRunner backend
+
+- [x] LDM Configure (Release) passed with Windows deployment enabled.
+- [x] LDM Debug Build and Release Build passed.
+- [x] LDM Debug Test and Release Test passed: 24/24 tests in each configuration, with zero failures, errors, or skipped tests.
+- [x] The standalone Debug and Release packages were generated under the isolated source snapshot.
+- [x] LDM JSON/TXT summaries and the Runner's own JSON summaries were generated.
+- [x] Debug and Release JUnit reports were generated and validated; each contained 24 tests with zero failures, errors, or skipped tests.
+- [x] The Runner's summary schema differs from the LDM summary schema by design; this is not itself a reporting defect.
+
+#### 14.3 LDM with Native backend
+
+- [x] Native Configure (Release) passed with Windows deployment enabled.
+- [x] Native Debug Build and Release Build passed.
+- [x] Native Debug Test and Release Test passed: 24/24 tests in each configuration, with zero failures, errors, or skipped tests.
+- [x] Debug and Release application packages were generated under the isolated source snapshot.
+- [x] LDM JSON/TXT summaries and Debug/Release JUnit reports were generated; the report paths were confirmed to exist.
+- [x] The CTest JUnit XML uses a `Win32-MSBuild` root element. Its root reports 24 tests, zero failures, and zero skipped tests; the absence of an `errors` attribute is normal for this format. A separate audit-script error caused by expecting that attribute was an audit-script issue, not a test failure.
+
+#### 14.4 Experimental script changes and review status at this checkpoint
+
+The experimental clone currently contains uncommitted changes only in:
+
+- `tools/rod-build.ps1`
+- `tools/rod-dev.ps1`
+
+Validation and review checkpoint:
+
+- [x] PowerShell parser validation: zero syntax errors in both files.
+- [x] `git diff --check`: no whitespace errors; the observed LF-to-CRLF messages are line-ending warnings.
+- [x] The diff contains no application source changes.
+- [ ] Complete the remaining targeted code review before considering these script changes ready for promotion.
+
+Open review topics (not yet established defects):
+
+- [x] Ensure the selected build backend remains consistent throughout a Configure/Build/Test lifecycle, including fallback behavior.
+- [x] Prevent cross-run JUnit selection by scoping report discovery to the current RunId.
+- [x] Replace delayed native-output accumulation with live streaming and validate non-zero exit-code propagation.
+- [x] Validate path containment and reject unsafe overlaps among repository, workspace, build, snapshot, and report paths; preserve the explicitly supported reports-inside-build arrangement.
+- [x] Verify that report-write failures produce a warning without replacing the original operation result.
+
+The current snapshot behavior preserves existing snapshots and chooses a new unique snapshot path rather than deleting the previous snapshot. This preservation rule must remain in place.
+
+#### 14.5 Boundaries and remaining work
+
+- These results are local validation evidence only. No new GitHub Actions run was executed or verified in this checkpoint.
+- The Actions quota/budget restriction remains a separate cloud-execution gate; recheck live account availability before attempting cloud CI and do not enable paid usage or raise the spending limit without explicit owner approval.
+- The scripts were subsequently committed and pushed to `hardstone` with explicit owner authorization. The local branch was rebased onto the fetched remote history first; the 12 remote commits were preserved. See Section 16.
+- Keep the application-code freeze recorded in Section 11 in force until the owner changes that scheduling decision or its stated completion criteria are met.
+- The permanent automation-independence rule in Section 13 continues to apply: LDM and SharedRunner are optional wrappers, and direct CMake/MSBuild/CTest workflows must remain usable.
+
+End of latest local LDM and Shared Runner validation
+
+### Follow-up LDM Reliability Validation (2026-11-16)
+
+This section records follow-up tests completed after the Section 14 checkpoint and before the publication recorded in Section 16. All tests were performed in the isolated experimental clone and temporary fixture workspaces.
+
+#### 15.1 Intentional Child Failures and Parent Reporting
+
+- [x] An intentional Configure failure was executed through the complete LDM workflow. The child failure propagated to the parent; LDM returned a non-zero exit code and identified the Configure failure stage.
+- [x] An intentional Build failure was executed through LDM. The parent returned a non-zero exit code and identified the Build failure stage.
+- [x] An intentional CTest failure was executed through LDM. CTest returned exit code 8; the parent LDM returned exit code 1, identified the Test failure stage, and generated a JUnit report containing the failure.
+- [x] The parent LDM's JUnit aggregation was corrected and retested: the parent summary included the failing test count and the matching JUnit report.
+- [x] Native runner non-zero exit propagation and live output streaming were separately validated.
+- [x] Report-write failure handling was checked; a report-write warning did not replace the original operation result.
+
+#### 15.2 Stable Source Snapshot and Workspace Reuse
+
+- [x] Repeated Configure actions against the same Workspace and Build directory both completed successfully after the snapshot-path correction.
+- [x] On refresh, the previous stable snapshot was moved to a timestamped sibling and preserved; a fresh snapshot was created at the stable `Workspace/source-snapshot` path.
+- [x] The CMake cache continued to reference the stable `source-snapshot/InputSource` path after the second Configure.
+- [x] Separate Build and Test LDM processes reported the same stable source-snapshot path, confirming that later processes do not select a timestamped stale snapshot.
+- [x] The fixture Build completed successfully. Its deliberately failing CTest returned the expected failure; this was the fixture's designed test outcome, not a snapshot-path failure.
+
+#### 15.3 Full LDM Workspace Lock Contention
+
+- [x] Two full LDM Configure processes were launched against the same Workspace.
+- [x] The first process's lock was confirmed active by an exclusive-open probe before starting the second process.
+- [x] The second process was rejected with exit code 1 and the expected `workspace.lock` in-use error.
+- [x] The first process completed Configure successfully; its text report explicitly recorded `OVERALL: SUCCESS`.
+- [x] Historical limitation: the numeric exit code of the first process was not recoverable in that initial test. This was subsequently addressed by adding `ExitCode` and `OverallStatus` to the parent JSON summary; see Section 16.
+
+#### 15.4 Current Assessment and Remaining Reporting Improvement
+
+The four targeted technical review items listed in `doc/temp.txt` have now been exercised successfully: intentional Configure/Build/Test failures, stable snapshot refresh and Workspace reuse, child-process exit-code propagation, and contention between two complete LDM actions.
+
+Reporting improvement completed after this historical checkpoint:
+- [x] Added `ExitCode` and `OverallStatus` to the parent LDM JSON summary. Success is recorded as `SUCCESS` / `0`; failure as `FAILED` / `1`. The TXT report, JSON summary, and process exit result were retested and aligned. See Section 16.
+
+These results are local validation evidence only and do not establish GitHub-hosted Actions success. At this historical checkpoint, publication to `hardstone` had not yet occurred; the later publication is recorded in Section 16. The application source remained unchanged, and the existing main-repository build/package directories were not used as test workspaces.
+
+### Final Local Automation Validation and Publication to hardstone (2026-11-16)
+
+This section is the latest verified status for the local automation scripts. It supersedes earlier statements in Sections 3.6, 4.3, 9.1, 10.2, 14, and 15 wherever those sections describe the scripts as uncommitted, awaiting promotion, or missing the final reporting fields. Historical checkpoints are retained.
+
+#### 16.1 Final local validation
+
+- [x] Both `tools/rod-build.ps1` and `tools/rod-dev.ps1` passed PowerShell parser validation with zero syntax errors.
+- [x] `git diff --check` passed; observed LF-to-CRLF messages were line-ending warnings only.
+- [x] Path validation passed, including rejection of unsafe path overlaps and acceptance of the supported Reports directory nested inside Build.
+- [x] Workspace locking was validated at primitive and full-LDM integration levels. A concurrent second LDM action was rejected with exit code 1 while the first held the lock; the first Configure completed successfully.
+- [x] Backend selection and fallback were validated: SharedRunner is retained when available, Native is selected when SharedRunner is unavailable, and an explicitly selected Native backend remains Native.
+- [x] SharedRunner end-to-end validation passed: Configure, Debug Build, Debug CTest (24/24), Release Build, and Release CTest (24/24). Overall exit code: 0. RunId: `290a3e0462534106b1a3ae9521beee69`.
+- [x] Native end-to-end validation passed: Configure, Debug Build, Debug CTest (24/24), Release Build, and Release CTest (24/24). Overall exit code: 0. RunId: `cd04d29a50354930b7e20b1dd140f535`.
+- [x] Across both backends, 96 test executions completed with no test failures. JSON, TXT, and JUnit reports were generated and audited; each Debug/Release JUnit report contained 24 tests with zero failures and zero skipped tests.
+- [x] Intentional Configure, Build, and Test failures were exercised. The parent LDM returned a non-zero result, identified the failure stage, and generated reports. The failing child CTest returned 8; the parent LDM returned 1 and the JUnit summary included the failed test.
+- [x] Native live output streaming and non-zero exit propagation were validated.
+- [x] Report-write failure handling was validated: a report-write warning did not replace the original operation result.
+- [x] Stable snapshot refresh and Workspace reuse were validated. The previous snapshot was archived under a unique timestamped sibling and preserved; a fresh snapshot was created at the stable `source-snapshot` path, which remained consistent for subsequent Build and Test processes.
+- [x] The parent JSON summary now includes `OverallStatus` and `ExitCode`. The TXT report, JSON summary, and actual process exit were aligned in success and failure fixture retests. Success: `SUCCESS` / `0`; failure: `FAILED` / `1`. The recorded `ActualExit` matched `ExitCode` in both retests.
+
+#### 16.2 Publication record
+
+- [x] The two validated scripts, `tools/rod-build.ps1` and `tools/rod-dev.ps1`, were committed and pushed to `hardstone`.
+- Published commit: `408253f22905ab45045a6b11cee81649a8f91196` — `Add isolated local development and build runner`.
+- The local branch was rebased onto the fetched remote `hardstone` history before the successful push. The 12 remote commits were preserved; the remote advanced from `470cd1f` to `408253f`.
+- Local `HEAD` and `origin/hardstone` were verified identical after the push.
+- Only the two tool scripts were included in this commit. Six timestamped `.bak` files remained untracked and were not staged, committed, or pushed.
+- No Rod-of-Moses application source code was changed. The main working repository and its existing build/package directories were left untouched.
+- No GitHub Actions run was performed as part of this local validation and publication. These results must not be described as cloud CI validation.
+
+#### 16.3 Remaining work and constraints
+
+- [ ] Recheck live GitHub Actions availability and the account's current usage/budget state before attempting cloud execution. Keep spending at zero; do not enable paid usage or raise the spending limit without explicit owner approval.
+- [ ] When permitted under the existing free allowance, verify the GitHub-hosted Windows workflow, Debug/Release Build and CTest, artifacts, and cloud reports. Keep local and cloud evidence distinct.
+- [ ] Investigate historical CI failure run 42486233737 associated with PR #3 if the necessary logs or evidence are available; do not assume it shares the billing-block cause of later runs.
+- [ ] Verify CI on the next naturally occurring eligible Pull Request; do not create an artificial PR solely to test a trigger or consume quota.
+- [ ] Historical automation handoff only: the local/free-tool sequence was recorded in the then-current checklist. On 2026-11-19 the owner paused further automation work; do not resume it from this historical list. The current AI-agent planning document is doc/13-ai-agent-roadmap-EN.txt. The five permanent rules in root temp.txt remain protected and are not a task checklist.
+- [ ] Review and validate future Dependabot proposals manually; do not auto-merge them. Any modification to `master` or release promotion requires separate explicit authorization.
+
+The application-code freeze and the permanent automation-independence rule remain in force as recorded in Sections 11 and 13: automation scripts are optional wrappers, and direct CMake/MSBuild/CTest operations must remain usable. Preserve existing folders, snapshots, build/package directories, and the six untracked backup files. Do not perform further commits, pushes, merges, pull requests, branch promotions, or branch changes without explicit user approval.
+
+End of final local automation validation and publication
+
+### Automation Report v2, Runner Tests, and Workflow Promotion (2026-11-17)
+
+This section records the automation work completed on `develop`, its promotion to `hardstone`, and the observed cloud-workflow result. Earlier sections remain historical records and are not rewritten.
+
+#### 17.1 Automation implementation promoted
+
+- [x] Added `tools/automation-report.ps1` as the shared report helper. The promoted file uses the report contract implemented for the automation runner and includes structured run, stage, test, and artifact information.
+- [x] Updated `tools/rod-build.ps1` as the single-operation executor and `tools/rod-dev.ps1` as the orchestration/validation entry point.
+- [x] Added `tools/tests/automation-report.tests.ps1` and `tools/tests/automation-runner.e2e.tests.ps1` for report-contract and isolated runner/fixture coverage.
+- [x] Added/verified PathGuard coverage for unsafe paths, sentinel preservation, and the supported Reports-under-Build layout.
+- [x] Updated `.github/workflows/windows-ci.yml` to call `tools/rod-dev.ps1 validate`, collect and validate the Schema v2 summary, upload reports/logs even after failure, and upload the standalone Release package only after a successful validation run.
+- [x] Preserved the existing workflow trigger scope, vcpkg setup, permissions, concurrency, and timeout settings in the reviewed workflow change.
+- [x] The recorded Windows PowerShell 5.1 fixture result was 18/18 E2E scenarios passing; parser checks for the promoted `rod-dev.ps1` and `automation-report.ps1` reported zero syntax errors. These are parser/mock/fixture results, not a fresh real application Build/CTest run.
+
+#### 17.2 Promotion to hardstone
+
+- [x] Prepared the isolated branch `promotion/automation-to-hardstone-2026-11-17` from `hardstone`, avoiding a merge of the unrelated divergent `develop` history.
+- [x] The promotion contained seven files: the Windows workflow, `doc/temp.txt`, three automation scripts, and two automation test files.
+- [x] Preserved the complete pre-existing `doc/temp.txt` content from `hardstone` and appended the promotion record; the historical content was not replaced.
+- [x] Created and merged Pull Request #8, `Promote validated automation tooling to hardstone`.
+- Pull request: https://github.com/ehsramezani-creator/Rod-of-Moses/pull/8
+- Merge commit: `4172850d42ad19cc9301f600e87da53e02caefa3`.
+- [x] The merge completed successfully. The application source files were not part of the promotion.
+
+#### 17.3 GitHub-hosted Windows CI result and limitation
+
+- [x] Pull-request-triggered Windows CI run #535 was observed for the promotion head commit `53b90e5651eecc00a2dfa7e0000fa52113ce3681`.
+- [ ] The run concluded `failure`. GitHub reported the single `build-and-test` job as failed; the run completed within approximately three seconds.
+- [ ] The job log could not be retrieved through the available GitHub connection, so the failure cause is unknown. Do not attribute it to quota exhaustion, YAML, PowerShell, CMake, Build, or CTest without further evidence.
+- [ ] No retry or rerun was started. Do not rerun cloud CI until the Actions usage/budget is checked and the owner explicitly approves execution within the zero-additional-cost constraint.
+- [ ] Real Windows Configure, Debug/Release Build, Debug/Release CTest, Schema v2 artifact validation, and Release package verification remain unconfirmed by this CI run.
+
+#### 17.4 Current status and next actions
+
+- The automation implementation and workflow integration are now present on `hardstone`; the promotion itself is complete.
+- Keep local fixture/parser evidence distinct from GitHub-hosted CI evidence. The failed run is not a successful end-to-end Windows validation.
+- Next, inspect the failed run's annotation/log evidence when accessible, determine the exact failure cause, and correct only the automation/workflow layer as needed. Preserve the application-code freeze and the automation-independence rule from Sections 11 and 13.
+- Before any cloud rerun, check the repository's current Actions usage and billing state. Do not enable paid usage, raise spending limits, or trigger another run without explicit owner approval.
+- Continue recording subsequent completed and remaining automation tasks in `doc/temp.txt`; update this document only with verified milestones, preserving all historical sections.
+
+End of automation promotion record.
+
+### Consolidated Automation Handoff and Outstanding Work (2026-11-17)
+
+This section consolidates the automation-related information still present in `doc/temp.txt` at the time it is being cleared for a different workstream. Earlier sections remain the detailed historical record; this section is the current handoff and must be updated as automation work continues.
+
+#### 18.1 Confirmed work and evidence carried forward
+
+- [x] Historical CI run `42486233737` (PR #3 / run #18) was investigated as far as available metadata permits. The exact annotation/log was unavailable; billing exhaustion is a strong contextual explanation based on the later explicit billing annotation from run #387, but the exact cause for run #18 is not proven. Do not label it a source-code or test failure without evidence.
+- [x] Automation Settings v1 design/preparation and settings-helper validation were recorded in the 2026-11-16 history. Shared settings integration into `rod-build.ps1`, exact Git-blob extraction, and parser verification were performed at that historical checkpoint. The integration was subsequently removed when the entry-point scripts were replaced on 2026-11-17; the helper and JSON remain in the tree but are not consumed by the current entry points. See Section 19.
+- [x] Runner mock smoke and negative/preflight checks were performed in isolated fixtures. Successful earlier smoke cases must not be repeated merely for reassurance.
+- [x] The BlockedSummary investigations and fixes were documented. The final `BlockedSummary-Fix03` result confirmed that the original child-process exit code is preserved when summary writing is blocked; the related earlier attempts and corrections remain historical evidence, not separate open tasks.
+- [x] The current `tools/rod-build.ps1` blob `e73f71c32febfd64cf01bfdc34a0778bad7458f5` was extracted from `hardstone` and parsed by Windows PowerShell 5.1 with `SyntaxErrors=0`.
+- [x] RunnerSmoke-05 was completed in the isolated fixture `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-SettingsValidation\RunnerSmoke-05-3986147477764ec1bdb4471436aff875`. Seven main mock cases passed: valid-zero; malformed JUnit with exit 29; malformed JUnit with exit 0; missing count with exit 29; no JUnit with exit 29; blocked summary with exit 29; and blocked summary with exit 0. The report-path-is-a-file preflight rejected the path before invoking the mock. Collision checks for log, JUnit, and JSON summary each rejected the collision before mock execution and preserved all 31 sentinel files.
+- [x] Static review of `rod-dev.ps1` blob `16806a4b508503bb396f524003d300997eade99f` and the Report v2 contract was completed. The findings below remain open; no changes to these files were made during those reviews.
+- [x] The automation implementation, tests, and workflow integration were promoted to `hardstone` through PR #8; see Section 17 for the exact files and merge commit. Application source remained frozen.
+
+These are parser, static-review, and mock/fixture results. They do not establish a successful real application Configure/Build/CTest run or a successful GitHub-hosted Windows CI run.
+
+#### 18.2 Local automation work still available without Actions quota
+
+- [ ] Resolve the `rod-dev.ps1` RepoRoot behavior for scripts extracted to a temporary directory: callers must pass an explicit repository root, or discovery must be made reliable and tested. The current workflow and extracted-script invocation paths must be considered separately.
+- [ ] Complete the shared Report Schema v2 implementation across the two layers: `rod-build.ps1` remains the single-operation executor; `rod-dev.ps1` remains the orchestration and aggregate-report layer; `automation-report.ps1` owns the shared report contract. Keep compatibility aliases/readers for existing v1 output where required.
+- [ ] Validate the current Native execution/report path: confirm JUnit attributes exist and parse successfully; preserve unknown/missing counters as unknown/null rather than silently treating them as zero; aggregate only actual Test stages; and keep stage, backend, entry point, configuration, repository identity, timestamps, artifacts, and failure details consistent. SharedRunner parity belongs to the historical implementation and is not a current entry-point capability.
+- [ ] Preserve the actual child-process exit code structurally through `rod-dev.ps1` and the aggregate report rather than reducing every failure to 0/1. A report/summary-writing failure must never replace the original Configure/Build/CTest result.
+- [ ] Review multi-stage aggregation, artifact naming/path consistency, collision handling, the current unique per-run source snapshots, the shared default CMake build directory, and the actual workflow invocation path. The former workspace lock, stable reusable snapshot, and SharedRunner selection were removed from the current `rod-dev.ps1`; do not treat their earlier successful tests as validation of the current implementation. Assess concurrent-run safety separately.
+- [ ] Check PowerShell 7 compatibility if that runtime is available; Windows PowerShell 5.1 compatibility remains required.
+- [ ] Investigate the non-blocking `NativeCommandError` console-noise behavior during an intentionally failing CMake Configure, without changing native exit-code/report semantics.
+- [ ] After each justified automation-only change, run focused isolated mock/parser checks and review the complete diff. Do not repeat the already-passed RunnerSmoke-05 or earlier successful smoke cases unless a relevant implementation change invalidates them.
+
+#### 18.3 Other recorded automation-workstream items not yet closed
+
+- [ ] Produce the repository-grounded engineering reference from the actual `hardstone` source tree, public headers, implementations, tests, and current documentation. Record the inspected commit and separate implemented behavior from proposals and unresolved questions.
+- [ ] Prepare root `AGENTS.md` with concise repository instructions, links to the engineering reference, scope boundaries, validation requirements, security rules, and approval gates. Avoid duplicate sources of truth.
+- [ ] Finalize the AI Developer/Reviewer operating model: roles, permission matrix, isolated implementation, independent read-only review where practical, escalation rules, and explicit owner approval for architecture/contracts/dependencies/security or Git integration. See the current roadmap at doc/13-ai-agent-roadmap-EN.txt. Earlier newdoc paths are historical provenance only.
+- [ ] Evaluate local/free model options including Ollama and the documented `Qwen3:4B` candidate. Check current quota, context, privacy, data retention/training, processing location, latency, cost, and suitability before recommending cloud models; no paid fallback or automatic billing.
+- [ ] Review Dependabot configuration, open update PRs, release notes, alerts, and Windows/MSVC/CMake/Qt/OpenCV/vcpkg compatibility manually. Do not auto-merge; any `master` change requires separate approval.
+- [ ] Classify GUI-, Direct-, Recorded-, Webcam-, and hardware-dependent tests separately from headless/cloud-suitable tests. Document which require the user's Windows desktop or physical devices.
+
+#### 18.4 GitHub Actions work blocked by quota/billing
+
+- [ ] Before any cloud execution, recheck live Actions usage, included compute allowance, billing status, and spending controls. The last recorded billing evidence (2026-11-16) showed the included budget exhausted/usage blocked, with $0.00 budget available and no authorization for paid usage. This is a dated observation, not a claim about the live state today.
+- [ ] Keep additional spending at zero. Do not add paid usage, increase a spending limit, or trigger/rerun a cloud workflow without checking availability and obtaining the owner's explicit approval.
+- [ ] Once Actions is available within the existing free allowance and execution is explicitly approved, investigate the failed PR-triggered run #535 (run ID `44133290850`) using its annotations/logs if accessible. Its job failed in about three seconds and the available log retrieval returned no content; the root cause remains unknown.
+- [ ] Only after the failure is understood and a run is authorized, validate the actual Windows workflow: Configure; Debug and Release Build; Debug and Release CTest; Schema v2 summary and logs; artifact upload/download; and successful Release package generation/verification.
+- [ ] Verify trigger behavior on a naturally occurring eligible event; do not create an artificial PR solely to test a trigger or consume quota.
+- [ ] Compare local and cloud reports for the same commit and keep their evidence clearly separated. Do not present parser or mock results as cloud/real-build validation.
+
+#### 18.5 Safety, environment, and change-control rules retained
+
+- The application source remains frozen until the automation-first stage is explicitly closed. Only automation tooling and its documentation may be changed under the current authorization.
+- Use isolated temporary clones/workspaces for experiments. The recorded LDM/SharedRunner safety clone is `C:\Users\ehsra\AppData\Local\Temp\RodOfMoses-LDM-SafePathTest\repository`; the main repository and its existing build/package directories must not be used as disposable fixtures.
+- Preserve the six timestamped `.bak` files, snapshots, build directories, package directories, and other recorded test environments. Never clean them up as part of routine validation.
+- Keep direct CMake/MSBuild/CTest usable; automation remains optional and must never become a prerequisite for application development.
+- No commit, push, merge, PR, branch change/promotion, destructive Git operation, paid Actions usage, or application-source modification is authorized by this handoff alone. Obtain separate explicit approval when required.
+
+**Handoff status:** the automation implementation has been promoted to `hardstone`; local parser/mock evidence is recorded; real Windows CI and cloud artifact/package validation remain unconfirmed; the local items in Sections 18.2–18.3 remain available; the cloud items in Section 18.4 remain blocked pending quota availability and explicit approval.
+
+End of consolidated automation handoff (Section 18).
+
+## 13. Cross-branch code audit — 2026-11-19
+
+**Application source:** hardstone commit `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`.  
+**Documentation branch:** develop.  
+**Method:** static inspection of the hardstone source, CMake targets, public headers, implementations, and test definitions; no new Build/CTest/GUI execution was performed during this documentation audit.
+
+### Confirmed implementation status
+- The active GUI path is Direct/Recorded/Webcam → FrameCore → AdaptorProcessor → AlgorithmDispatcher → TemplateMatchingConnector. Template Matching is a concrete OpenCV method with a typed schema-v1 output and a dedicated test target.
+- AlgorithmManagement is compiled as a static library and linked to InputSourceApp. Registry, manager, module/configuration/settings contracts, BaseFrameFactory, FramePreparationService, PreparedFrame, coordinate mapping, and three test executables exist.
+- MainWindow does not instantiate AlgorithmManager/AlgorithmRegistry/FramePreparationService. Template Matching is still registered and managed directly through AlgorithmDispatcher. The prepared-frame service is not bridged into the current connector input contract.
+- The 12-capability Game Agent architecture remains conceptual. No World State Model, general semantic game-state pipeline, autonomous planner, or game-action controller is implemented.
+
+### Newly identified review findings
+- A deactivate → change source → reactivate path can skip the next source-generation transition: sourceSessionActive_ remains true after deactivation, so beginSourceSession() returns early. Old queued/in-flight results may remain eligible. This is a static risk requiring a focused regression test; it does not invalidate the user's manual results for scenarios already tested.
+- FrameCoreTests.cpp uses standard assert(). Under the normal MSVC Release configuration, NDEBUG disables these assertions unless explicitly undefined. The Release CTest result therefore does not establish that the FrameCore assertions were evaluated.
+- AlgorithmManagement currently has no global worker/resource admission budget. A bounded queue per worker does not bound aggregate worker count, memory, CPU, or GPU use.
+- AlgorithmRegistry has no internal synchronization and AlgorithmManager stores a non-owning registry reference; initialization/thread-safety and lifetime assumptions need to be explicit.
+- MainWindow performs capture reads and Adaptor normalization synchronously in the GUI timer callback; only connector execution is moved to AlgorithmDispatcher workers.
+- DirectFrameSource::read() has a Map/Unmap exception-safety gap if cloning mapped D3D11 pixels throws.
+- RecordedFrameSource carries steady-clock decode time but not the original media timestamp through RawFrame/AlgorithmInput.
+- No dedicated DirectCapture CTest target exists; its current evidence is source inspection and user-reported manual GUI testing.
+- IAlgorithmConnector::process() has no cancellation/deadline parameter; worker join and source-generation transitions wait for in-flight processing, so a slow or hung algorithm can delay reset, source switching, or shutdown.
+- ProfileValidator treats targetFps as effective output FPS even though TemporalController only throttles available frames; a 20-FPS source can incorrectly pass a 25-FPS minimum when targetFps is 30.
+- NormalizedFrame does not preserve resize/crop/padding transforms; Template Matching results are normalized-frame coordinates with no active mapping back to source or desktop/window coordinates.
+- DirectFrameSource has no sourceId and declares identityStable=false, but MainWindow labels all Direct windows identically and AdaptorProcessor detects source changes only by sourceName/sourceId. Switching Direct target windows can therefore fail to create a distinct Adaptor source identity.
+- DirectFrameSource creates its Windows Graphics Capture frame pool at the initial window size and does not recreate it when the captured content size changes; window-resize behavior needs explicit validation.
+
+The findings R-18 through R-30 and required dispositions are tracked in document 10. The root `rmf.txt` was read as a cross-reference at that review checkpoint and contained stale file inventories, branch-path claims, and implementation statuses. It was left unchanged because that earlier documentation edit was authorized only for the `doc/` folder on develop. This historical limitation was resolved by the later repository-wide entry-point consolidation recorded in Section 15. They are source-review findings at the named commit, not claims of runtime reproduction or newly executed test results.
+
+
+## 14. Owner-directed pause of automation work — 2026-11-19
+
+The Project Owner requested that work on the development-automation workstream be paused for now. This is a scope/status decision, not a rollback of the automation implementation or a statement that the existing tools are defective. Preserve the current scripts, workflows, settings, reports, and historical evidence. Do not run cloud CI, change automation code/configuration, continue LDM/AI-tooling implementation, or resume automation backlog items until the owner explicitly reopens that workstream. The application-code and algorithm-development workstreams remain separately governed by their own priorities and approvals.
+
+
+## 13. Remediation integration into develop — 2026-11-23
+
+**Integration checkpoint:** `develop` at `69f8a99b3d1ed2bc469bff814a0ce86a691b77da` (the branch head at the time of the remediation merge, not the current head). The user-authorized merge commit is `5315cc1de7c6127b967cb99c762037ca461bb0a3`, with pre-merge develop `442de477729d57dc26711ba3d70f6a3d76dca203` and feature `fda5ac1e9cd6f77d8e0e7abe48735571fd933481` as parents. The feature work is now part of develop; this documentation reconciliation does not alter application code or rerun tests.
+
+### Completed implementation and recorded validation carried into develop
+
+The following results are historical evidence from the remediation feature branch and its named checkpoints. They are not new test results from this documentation update, and the grouped DirectCapture run did not supply an exact full-suite count.
+
+- **R-18 — automated stale-session regression:** repeated end/begin transitions reject queued and delayed stale work; focused and full Debug/Release validation passed at the recorded checkpoint. The separate GUI acceptance matrix remains open.
+- **R-20 — Release-active test assertions:** 46 standard `assert` expressions in `InputFrameAdapterTests.cpp` were replaced by always-active `CHECK`; 28 registered C++ test files were audited without finding other standard `assert(...)` uses. Focused tests and full CTest passed 29/29 in Debug and Release.
+- **R-21 — resource governance and cache observability:** dimension, pixel, byte, stride, cache, worker/queue and in-flight-byte limits were added; OpenCV backing-allocation accounting covers ROI parent allocations and rejects unverifiable external storage; registry ownership/synchronization and frame-preparation cache metrics were hardened. Representative workload benchmarks, long-session memory observations, and provisional-limit review remain open.
+- **R-23 — mapped-texture ownership:** production DirectCapture uses a narrow injectable Map operation and scoped Unmap ownership. Success, failure, and exception paths were covered; focused Windows tests passed 2/2 in Debug and Release. This does not reproduce a real D3D driver/device Map failure.
+- **R-23/R-25/R-29/R-30 — DirectCapture integration:** user-reported Debug/Release builds and integration/full-suite checks covered minimize/restore, rapid resize, same-HWND reopen with a new session ID, same-title and different-title window switching, and HWND destruction/invalidation. The grouped run did not provide an exact full-suite total.
+- **R-24 — recorded media time:** optional media-timeline timestamps propagate from Recorded capture through FrameCore, normalization, and algorithm input; Direct/Webcam clear stale media metadata. Seek/replay and half-open range behavior were covered; focused tests passed 5/5 and full CTest passed 29/29 in Debug and Release. An intermittent Release resize failure was not reproduced in five isolated passes or a later 29/29 run; its root cause remains unknown.
+- **R-26 — asynchronous lifecycle:** shared dispatcher ownership, serialized Qt lifecycle tasks, asynchronous source/Adaptor/template lifecycle operations, deferred Close/Stop, emergency teardown fallback, and lifetime-safe callbacks were implemented. GUI Close and delayed Stop probes were user-reported PASS. At source checkpoint `385a221`, Debug/Release builds passed, focused LifecycleTaskRunner tests passed 1/1 in each configuration, and full CTest passed 29/29 in each. A non-cooperative in-process connector can still delay shutdown indefinitely; no hard termination bound is claimed.
+- **R-27 — FPS semantics:** nominal source FPS, measured input FPS, requested delivery cap, and actual delivered FPS are distinguished. Recorded reports nominal media FPS; Direct/Webcam report unknown rather than inventing a rate; ProfileValidator uses source capability. Core automated validation passed 29/29 in Debug and Release. Rate-policy edge acceptance and visual verification of the four Adaptor FPS labels remain open.
+
+### Durable decisions and limitations
+
+- Retain in-process execution with cooperative cancellation/deadlines. Never detach or forcibly terminate worker threads; owners remain alive until calls return and workers are joined. A hard bound for arbitrary non-cooperative algorithms requires separately designed process isolation.
+- Keep deterministic injected Map/Unmap control-flow tests; do not add a broad fake COM layer or flaky device-removal test solely to simulate a real driver failure. Actual driver-level failure remains unobserved.
+- Keep the GitHub-connected multi-project integration parked. Its proposed provider-neutral contracts and first read-only repository/ref-discovery slice are not implementation authorization.
+- Benchmark dispatcher/backpressure/fan-out/lifecycle and FramePreparation/BaseFrame components with warm-up, repetition, and long-session process-memory observation. End-to-end AlgorithmManagement measurement depends on the R-19 runtime decision.
+
+### Remaining work
+
+The current partial/open technical dispositions are maintained in document 10; active task status for the six engineering items is maintained only in `doc/DEVELOPMENT-BACKLOG.txt` as ENG-R18, ENG-R21, ENG-R27, ENG-R28, ENG-R19, and ENG-R22. The separate approval-gated semantic CV candidate evaluation is tracked there as CV-EVAL; it is not an approved research or implementation activity. This section is a concise status summary, not a parallel task list. No tests were run during the 2026-11-23 documentation reconciliation.
+
+
+## 15. Repository entry-point and documentation ownership consolidation — 2026-11-23
+
+The repository-wide operating instructions and starting workflow have been consolidated into root `AGENTS.md`. It is now the single mandatory starting document for project sessions and points contributors to the owning canonical documents. `doc/README-EN.txt` owns the detailed develop-branch documentation inventory and the bilingual/external-research documentation protocol. `doc/08-development-and-git-workflow.txt` owns branch-specific index synchronization and direct GitHub/local Git procedures. `doc/07-build-test-and-deployment-guide.txt` owns the compact PowerShell validation-reporting standard.
+
+The role system contains 26 role instruction files; `roles/README.txt` owns the catalog, role-selection matrix, authority boundaries, and task workflow. Root `temp.txt` retains only its five permanent rules; the active and paused task register is `doc/DEVELOPMENT-BACKLOG.txt`. Root `rmf.txt` is retained in Git only as a compatibility pointer to `AGENTS.md`; it no longer carries project status, inventories, workflow, or handoff information.
+
+This was a documentation-only consolidation on `develop`. No application source was changed and no build, test, GUI, hardware, package, or CI validation was run. The current branch and resulting commit must be verified from Git; historical test results remain tied to their original commits.

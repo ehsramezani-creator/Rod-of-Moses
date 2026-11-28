@@ -23,19 +23,27 @@ try {
     $validSingle = Join-Path $fixtureRoot 'valid-single.xml'
     $validMultiple = Join-Path $fixtureRoot 'valid-multiple.xml'
     $missingAttribute = Join-Path $fixtureRoot 'missing-attribute.xml'
+    $ctestShape = Join-Path $fixtureRoot 'ctest-shape.xml'
+    $ctestMultiple = Join-Path $fixtureRoot 'ctest-multiple.xml'
     $invalidCount = Join-Path $fixtureRoot 'invalid-count.xml'
     $malformed = Join-Path $fixtureRoot 'malformed.xml'
 
-    Set-Content -LiteralPath $validSingle -Encoding UTF8 -Value '<testsuite tests="5" failures="1" errors="0" skipped="1" />'
+    Set-Content -LiteralPath $validSingle -Encoding UTF8 -Value '<testsuite tests="5" failures="1" errors="1" skipped="1" />'
     Set-Content -LiteralPath $validMultiple -Encoding UTF8 -Value '<testsuites><testsuite tests="2" failures="0" errors="0" skipped="0" /><testsuite tests="3" failures="1" errors="0" skipped="1" /></testsuites>'
+    Set-Content -LiteralPath $ctestShape -Encoding UTF8 -Value '<testsuite tests="8" failures="1" disabled="2" skipped="1" />'
+    Set-Content -LiteralPath $ctestMultiple -Encoding UTF8 -Value '<testsuites><testsuite tests="4" failures="0" disabled="1" skipped="1" /><testsuite tests="4" failures="1" disabled="0" skipped="0" /></testsuites>'
     Set-Content -LiteralPath $missingAttribute -Encoding UTF8 -Value '<testsuite tests="1" failures="0" errors="0" />'
     Set-Content -LiteralPath $invalidCount -Encoding UTF8 -Value '<testsuite tests="x" failures="0" errors="0" skipped="0" />'
     Set-Content -LiteralPath $malformed -Encoding UTF8 -Value '<testsuite tests="2"'
 
     $single = Get-RomJUnitSummary -Path @($validSingle)
-    Assert-ReportTest ($single.Available -and $single.Total -eq 5 -and $single.Passed -eq 3 -and $single.Failures -eq 1 -and $single.Skipped -eq 1) 'single testsuite counts'
+    Assert-ReportTest ($single.Available -and $single.Total -eq 5 -and $single.Passed -eq 3 -and $single.Failures -eq 1 -and $single.Errors -eq 1 -and $single.Disabled -eq 0 -and $single.Skipped -eq 1) 'generic JUnit retains explicit errors and counts'
     $multiple = Get-RomJUnitSummary -Path @($validMultiple)
-    Assert-ReportTest ($multiple.Available -and $multiple.Total -eq 5 -and $multiple.Passed -eq 3 -and $multiple.Failures -eq 1 -and $multiple.Skipped -eq 1) 'multiple testsuite aggregation'
+    Assert-ReportTest ($multiple.Available -and $multiple.Total -eq 5 -and $multiple.Passed -eq 3 -and $multiple.Failures -eq 1 -and $multiple.Errors -eq 0 -and $multiple.Skipped -eq 1) 'multiple generic testsuite aggregation'
+    $ctest = Get-RomJUnitSummary -Path @($ctestShape)
+    Assert-ReportTest ($ctest.Available -and $ctest.Total -eq 8 -and $ctest.Passed -eq 4 -and $ctest.Failures -eq 1 -and $null -eq $ctest.Errors -and $ctest.Disabled -eq 2 -and $ctest.Skipped -eq 1) 'CTest shape supports missing errors and disabled count'
+    $ctestAggregate = Get-RomJUnitSummary -Path @($ctestShape, $ctestMultiple)
+    Assert-ReportTest ($ctestAggregate.Available -and $ctestAggregate.Total -eq 16 -and $ctestAggregate.Passed -eq 9 -and $ctestAggregate.Failures -eq 2 -and $null -eq $ctestAggregate.Errors -and $ctestAggregate.Disabled -eq 3 -and $ctestAggregate.Skipped -eq 2) 'Debug/Release-style CTest aggregation preserves unknown errors and disabled totals'
 
     foreach ($badPath in @($missingAttribute, $invalidCount, $malformed)) {
         $bad = Get-RomJUnitSummary -Path @($badPath)
@@ -64,6 +72,7 @@ try {
     }
     $tests = [ordered]@{
         Total = $single.Total
+        Disabled = $single.Disabled
         Passed = $single.Passed
         Failures = $single.Failures
         Errors = $single.Errors
@@ -76,7 +85,7 @@ try {
         LogPaths = @((Join-Path $fixtureRoot 'test.log'))
     }
     $report = New-RomReportV2 -Run $run -Stages @($stage) -Tests $tests -Artifacts $artifacts
-    Assert-ReportTest ($report.SchemaVersion -eq 2 -and $report.Stages.Count -eq 1 -and $report.Tests.Total -eq 5) 'v2 report contract construction'
+    Assert-ReportTest ($report.SchemaVersion -eq 2 -and $report.Stages.Count -eq 1 -and $report.Tests.Total -eq 5 -and $report.Tests.Disabled -eq 0) 'v2 report contract construction'
 
     $written = Write-RomReportFiles -Report $report -JsonPath $artifacts.JsonSummaryPath -TextPath $artifacts.TextSummaryPath -TextLines @('SchemaVersion: 2', 'Fixture report')
     Assert-ReportTest ($written.Success -and (Test-Path -LiteralPath $written.JsonPath -PathType Leaf) -and (Test-Path -LiteralPath $written.TextPath -PathType Leaf)) 'JSON and text report writing'

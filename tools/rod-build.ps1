@@ -101,6 +101,7 @@ $testSummary = [pscustomobject]@{
     Passed = $null
     Failures = $null
     Errors = $null
+    Disabled = $null
     Skipped = $null
     JUnitPaths = @()
     Error = $null
@@ -213,6 +214,7 @@ $tests = [ordered]@{
     Passed = $testSummary.Passed
     Failures = $testSummary.Failures
     Errors = $testSummary.Errors
+    Disabled = $testSummary.Disabled
     Skipped = $testSummary.Skipped
     JUnitPaths = @($testSummary.JUnitPaths)
     # v1 Test summary aliases retained during migration.
@@ -243,6 +245,7 @@ $summary | Add-Member -NotePropertyName LegacyTests -NotePropertyValue $(if ($te
         Tests = $testSummary.Total
         Failures = $testSummary.Failures
         Errors = $testSummary.Errors
+        Disabled = $testSummary.Disabled
         Skipped = $testSummary.Skipped
         JUnitReport = $junit
     }
@@ -262,7 +265,7 @@ $textLines = @(
     "Log: $log"
 )
 if ($testSummary.Available) {
-    $textLines += "Tests: $($testSummary.Total); Passed: $($testSummary.Passed); Failures: $($testSummary.Failures); Errors: $($testSummary.Errors); Skipped: $($testSummary.Skipped)"
+    $textLines += "Tests: $($testSummary.Total); Passed: $($testSummary.Passed); Failures: $($testSummary.Failures); Errors: $($testSummary.Errors); Disabled: $($testSummary.Disabled); Skipped: $($testSummary.Skipped)"
 }
 if ($failureMessage) { $textLines += "Failure: $failureMessage" }
 
@@ -277,6 +280,6 @@ Write-Host "EXIT CODE: $exitCode"
 Write-Host "LOG: $log"
 Write-Host "JSON: $jsonPath"
 if ($testSummary.Available) {
-    Write-Host "TESTS: $($testSummary.Total); FAILURES: $($testSummary.Failures); ERRORS: $($testSummary.Errors); SKIPPED: $($testSummary.Skipped)"
+    Write-Host "TESTS: $($testSummary.Total); FAILURES: $($testSummary.Failures); ERRORS: $($testSummary.Errors); DISABLED: $($testSummary.Disabled); SKIPPED: $($testSummary.Skipped)"
 }
 exit $exitCode

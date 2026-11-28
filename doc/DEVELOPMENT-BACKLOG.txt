@@ -1,0 +1,222 @@
+# Development Backlog — Central Task Register
+
+**Branch:** auto — current authorized write branch  
+**Status:** Active central register for unfinished development work  
+**Created:** 2026-11-24  
+**Purpose:** Keep every actionable development task in one place while preserving its authoritative origin and return destination. This file manages task lifecycle; it does not replace technical specifications, decision records, historical evidence, or owner approvals.
+
+## 1. Governing lifecycle
+
+1. A development objective is first defined in its owning topic/decision document. This central register receives the actionable task, its stable ID, exact source section, status, acceptance criteria, and return destination.
+2. Once transferred, the source document retains a concise backlink (Tracked here: DB-...) instead of a second active task list. Technical rationale, constraints, and requirements that are not merely execution status remain in the source document.
+3. The central register is the sole active location for task status, execution sequence, blockers, and completion tracking. Do not maintain duplicate active checklists in root temp.txt or topic documents.
+4. A task is not complete merely because code/documentation was changed or a commit was created. Its stated acceptance criteria and required evidence must be satisfied; any required owner approval remains explicit.
+5. On completion, return the durable outcome to the exact source section: final decision, implemented boundary, evidence and limitations, or explicit deferral. Then remove the task from the active sections below; retain a short entry in Section 5 only when a lifecycle audit trail is useful.
+6. If a task is blocked, paused, or awaiting approval, keep it here with that status. Never infer permission to resume paused work from its presence in this register.
+7. A task spanning multiple documents lists every source and destination. Keep one task ID and one central status entry; do not create competing copies.
+8. New development objectives discovered in any document must be registered here and linked back at the point of origin before being treated as scheduled work.
+
+### Status vocabulary
+
+- **OPEN — ACTIVE:** eligible for planning within current project permissions; does not override source-code or validation restrictions.
+- **OPEN — APPROVAL GATED:** no implementation until the named Project Owner decision/approval is recorded.
+- **OPEN — PAUSED:** preserved but execution prohibited until the owner explicitly reopens the workstream.
+- **OPEN — ACCEPTANCE:** implementation is substantially present; specified acceptance/evidence remains.
+- **IN PROGRESS:** work explicitly authorized and currently underway.
+- **BLOCKED:** cannot proceed until a named prerequisite is resolved.
+- **RETURNED / CLOSED:** outcome has been written back to the source document and this entry removed from the active register.
+
+## 2. Active engineering and acceptance backlog
+
+These items are carried forward from the current develop engineering checklist. The central register records their execution status; document 10 remains the authoritative technical review/disposition register.
+
+### ENG-R18 — GUI lifecycle acceptance
+
+- **Status:** OPEN — ACCEPTANCE
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-18); doc/11-prioritized-remediation-and-verification-plan-EN.txt, acceptance matrix; doc/02-current-application-architecture.txt, current lifecycle boundary.
+- **Task:** Complete the remaining GUI acceptance matrix for Direct A→B, stop/restart, pause/resume, Reset, and repeated Adaptor activation/deactivation.
+- **Acceptance:** Each named scenario is exercised on the applicable Windows GUI baseline; observed outcomes and exact commit/build context are recorded. Keep automated stale-generation regression evidence distinct from manual GUI evidence.
+- **Return to:** R-18 disposition in document 10 Section 20, with dated validation details in document 01 and relevant architecture notes in document 02.
+- **Permission boundary:** Do not run GUI/hardware validation until the Project Owner explicitly requests it. No application-source changes are authorized by this entry.
+
+### ENG-R21 — Representative performance and memory acceptance
+
+- **Status:** OPEN — ACCEPTANCE
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-21); doc/06-algorithm-management-architecture.txt, Sections 7 and 12; doc/02-current-application-architecture.txt, performance boundary.
+- **Task:** Measure representative dispatcher, queue/backpressure, fan-out, lifecycle, and FramePreparation/BaseFrame workloads; observe long-session Windows Working Set and Private Bytes; review provisional resource limits.
+- **Acceptance:** Record workload dimensions/FPS, worker count, warm-up/repetitions, throughput, queue age, end-to-end latency, CPU/memory observations, peak behavior, and rationale for any limit changes. Obtain expected normal/maximum resolution and FPS, concurrent worker count, and freshness-versus-completeness priority before tuning.
+- **Return to:** R-21 in document 10 Section 20 and performance/resource sections of document 06; dated evidence in document 01.
+- **Permission boundary:** No benchmark, build, test, or Windows observation until explicitly requested. No source change is authorized here.
+
+### ENG-R27 — Rate-policy acceptance
+
+- **Status:** OPEN — ACCEPTANCE
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-27); doc/02-current-application-architecture.txt, FPS semantics.
+- **Task:** Verify below/equal/above-source-rate behavior for Drop, Latest, and FixedInterval policies and visually verify the four distinct Adaptor FPS labels.
+- **Acceptance:** Record each policy/rate case, expected versus observed delivery behavior, and the four GUI labels; preserve the distinction between nominal source FPS, measured input FPS, requested cap, and actual delivered FPS.
+- **Return to:** R-27 in document 10 Section 20, architecture semantics in document 02, and dated evidence in document 01.
+- **Permission boundary:** GUI and test execution require explicit owner request.
+
+### ENG-R28 — Versioned coordinate-transform provenance
+
+- **Status:** OPEN — ACTIVE DESIGN / IMPLEMENTATION APPROVAL REQUIRED
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 19.12 and 20 (R-28); doc/02-current-application-architecture.txt, coordinate boundary; doc/06-algorithm-management-architecture.txt, CoordinateMapping.
+- **Task:** Define a versioned transform chain from algorithm-output coordinates through normalized/source pixels to client/window/desktop coordinates, including crop/resize/padding, source-window/layout identity, and provenance.
+- **Acceptance:** Specify coordinate spaces, transform ownership/order, versioning, invalid/non-finite/clipped input behavior, round-trip/error bounds, stale-source handling, and focused tests. Do not equate normalized-frame coordinates with screen or game-world coordinates.
+- **Return to:** R-28 in document 10 Section 20 and owning coordinate contracts in documents 02 and 06.
+- **Permission boundary:** Architecture/public-contract changes require explicit Project Owner approval before implementation.
+
+### ENG-R19 — AlgorithmManagement runtime boundary and authoritative dispatch path
+
+- **Status:** OPEN — APPROVAL GATED
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 5 and 20 (R-19); doc/06-algorithm-management-architecture.txt, Sections 2, 4, and 7; doc/02-current-application-architecture.txt, active runtime path.
+- **Task:** Decide and document whether/how AlgorithmManagement becomes the authoritative runtime path. Resolve the boundary between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and BaseFrame / PreparedFrame; decide whether FramePreparationService is integrated or explicitly deferred; avoid parallel incompatible pipelines and redundant full-frame copies.
+- **Acceptance:** An owner-reviewed architecture decision identifies one authoritative dispatch path, ownership/lifetime/threading/generation/metadata contracts, shared preparation/fan-out and cache behavior, error isolation, migration/compatibility strategy, and tests—or records a deliberate deferral with rationale and consequences.
+- **Return to:** Document 06 Sections 2 and 7 for architecture/specification; document 10 Sections 5 and 20 for accepted decision and R-19 disposition; document 02 for the verified active runtime path.
+- **Permission boundary:** No application-source change or runtime migration without separate explicit approval.
+
+### ENG-R22 — Bounded off-GUI capture/normalization scheduling
+
+- **Status:** OPEN — APPROVAL GATED / DEPENDENCY BLOCKED
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-22); doc/02-current-application-architecture.txt, GUI-thread boundary; doc/11-prioritized-remediation-and-verification-plan-EN.txt, scheduling/ownership requirements.
+- **Task:** Define and, if approved, implement bounded capture/normalization scheduling away from the GUI thread.
+- **Acceptance:** First stabilize ownership, lifecycle, cancellation, generation, queue admission, backpressure, error propagation, and shutdown contracts; define bounded resources and GUI-affinity rules; validate source switching, close, cancellation, and overload behavior.
+- **Return to:** R-22 in document 10 Section 20 and current pipeline description in document 02; implementation/validation chronology in document 01.
+- **Dependencies:** ENG-R19 boundary decisions and stable lifecycle/cancellation contracts.
+- **Permission boundary:** No source changes or execution without explicit owner authorization.
+
+## 3. Paused automation backlog
+
+The Project Owner reopened the automation workstream on 2026-11-24 for non-Windows work on `auto`, subject to these limits: no Windows tests/builds or application/package validation; no GitHub Actions trigger/rerun; $0 additional cloud spend; no application-source/module changes; no writes to other branches. Tasks below may proceed only within those limits. Windows/cloud evidence, paid execution, account/security-setting changes, and owner-choice decisions remain gated.
+
+### AUTO-R07 — Hosted Windows CI, reports/artifacts, and package evidence
+
+- **Status:** OPEN — READ-ONLY RUNNER DIAGNOSIS COMPLETE; ROOT CAUSE UNKNOWN; WINDOWS/CLOUD ACCEPTANCE DEFERRED
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-07); doc/09-development-automation-and-ai-tools.txt, Sections 20.2 and 26 (current automation source audit and report/CI evidence boundaries).
+- **Task:** Obtain current Windows/cloud Configure, Debug/Release Build and CTest evidence; verify Schema v2 report/log/artifact upload and retrieval; verify standalone Release package on a clean machine.
+- **Read-only evidence update (2026-11-24):** Runs 42486233737, 44133290850, and 45266373872 each ended in approximately 2–3 seconds with an empty job `steps` array and `runner_id=0`; no retrievable logs or artifacts were available. This shows failure before recorded step execution but does not establish the root cause. Root cause remains UNKNOWN; do not attribute it to quota, billing, YAML, permissions, or toolchain without evidence.
+- **Return to:** R-07 in document 10 Section 18 and current automation status/evidence in document 09; dated execution evidence in document 01.
+- **Acceptance:** A current authorized Windows workflow run with retrievable evidence; separate fixture/mock, hosted-CI, artifact, and clean-machine results. This acceptance is DEFERRED because the owner currently excludes Windows/cloud execution.
+- **Gate:** No GitHub Actions run/rerun under the current owner instruction. Keep cloud spend at $0; current Actions allowance/billing remains unverified.
+
+### AUTO-R10 — AI-tool adoption and controlled agent operating model
+
+- **Status:** DEFERRED BY OWNER — REVISIT ONLY AFTER A NEW EXPLICIT ADOPTION DECISION
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 18.1 (historical requirements) and 21.1 (current reconciliation); doc/09-development-automation-and-ai-tools.txt, Sections 21.3 and 26; doc/13-ai-agent-roadmap-EN.txt.
+- **Task:** Obtain the owner's decision on whether the historical OpenCode/Ollama/model experiment should be adopted. The repository entry point (`AGENTS.md`), canonical engineering documents, role catalog, and written Developer/Reviewer permission model now exist; do not track their creation as unfinished work.
+- **Current feasibility review (2026-11-24):** Official documentation confirms OpenCode can use local Ollama models and Ollama offers a local-only mode. OpenCode permissions support ask/allow/deny rules, but shell execution retains host-user filesystem/process/network authority and scanner inference is best-effort; these rules are not an OS sandbox.
+- **Technical recommendation:** If adopted, start with a local-only, human-supervised read/plan pilot in a disposable clone/worktree checked out to `auto`, with no GitHub write credential available to the agent and no automatic push/merge. Check actual PC hardware, model quality, download size, and model-specific license before selecting/downloading a model.
+- **Owner decision (2026-11-24):** DEFER. The Project Owner selected option 2; adoption is not approved and no further setup or pilot is to proceed.
+- **Acceptance:** Owner deferral recorded consistently in the central backlog and canonical decision/automation documents. Tool-enforced isolation and an operational agent workflow remain unestablished; historical experiments are not current mandates.
+- **Return to:** R-10 disposition in document 10 Section 18; tool/automation policy in document 09; future operating model in document 13; dated evidence in document 01.
+- **Gate:** Keep OpenCode/Ollama/model installation, downloads, model selection, account connections, agent workflow configuration, and pilot deferred. Reopen only on a new explicit owner decision to adopt; additional cloud spend remains $0.
+
+### AUTO-R14 — Shared automation settings decision
+
+- **Status:** DEFERRED BY OWNER — REVISIT WHEN WINDOWS VALIDATION IS AVAILABLE
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-14); doc/09-development-automation-and-ai-tools.txt.
+- **Task:** Preserve the current Native entry points unchanged. Revisit shared-settings integration when Windows validation is available; then reconcile the settings contract and decide the implementation details from verified behavior.
+- **Current-state review (2026-11-24):** The helper validates schema-v1 settings but neither Native entry point calls it. The scripts independently define parallel/configuration/triplet/deployment defaults and differ in Vcpkg-root fallback behavior; the JSON also distinguishes local/shared-runner/CI values. A partial integration could create conflicting sources of truth.
+- **Owner decision (2026-11-24):** Defer integration until Windows testing is available. Keep `tools/automation-settings.ps1`, `tools/automation.settings.json`, `tools/rod-build.ps1`, and `tools/rod-dev.ps1` unchanged in this deferral. This is not a decision to retire the helper/configuration pair.
+- **Resume gate:** On an authorized Windows environment, first establish expected precedence for explicit parameters, `VCPKG_ROOT`, and `VCPKG_INSTALLATION_ROOT`; reconcile parallel/configuration/triplet/deployment values and local/shared-runner/CI distinctions; then integrate the JSON/helper as one validated source of truth only if both Native entry points can consume the same contract. Validate both entry points, fallback precedence, Configure/Build/Test actions, and relevant report behavior in Windows tests. Keep CI/cloud execution separately gated.
+- **Acceptance:** Deferral and rationale recorded by owner; no P4 implementation/configuration change made. Close only after the Windows resume gate is completed and verified, or after a later explicit owner decision to retire the helper/configuration pair.
+- **Return to:** R-14 in document 10 Section 18 and automation architecture/status in document 09, Section 27.4.
+- **Gate:** Integration is deferred until Windows validation is available and explicitly authorized. No settings/configuration or security-setting changes are authorized by this decision.
+
+### AUTO-R15 — Local LDM build-tree identity and concurrency
+
+- **Status:** IMPLEMENTED ON `auto` — STATIC REVIEW COMPLETE; WINDOWS VALIDATION DEFERRED
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-15); doc/09-development-automation-and-ai-tools.txt, Section 27.2.
+- **Selected design:** Stable `%LOCALAPPDATA%\RodOfMoses-LDM\source-snapshot` paired with persistent `%LOCALAPPDATA%\RodOfMoses-LDM\build`, protected by an exclusive `rod-dev.lock` for all `rod-dev` invocations. This preserves separate configure/build/test/run actions and CMake source-path identity while preventing overlapping `rod-dev` operations.
+- **Implementation:** `tools/rod-dev.ps1` now reuses the stable snapshot path, acquires/releases the exclusive workspace lock, and rejects missing/mismatched `CMAKE_HOME_DIRECTORY` cache entries before invoking CMake. Existing historical snapshots/build directories were not deleted. E2E fixture definitions now cover repeated Configure and mismatched-cache rejection.
+- **Evidence boundary:** Changes were committed and read back from Git; static review only. No PowerShell fixture, Windows, MSVC, build, CTest, GUI, package, or CI execution occurred. Windows sequential/overlap validation is deferred by owner instruction. Snapshot sync overwrites current files but does not prune removed files; `rod-build.ps1` has a separate workspace and lock is not shared with it.
+- **Return to:** R-15 in document 10 Section 18 and implementation/evidence in document 09 Section 27.2.
+- **Remaining:** Execute Windows validation when explicitly requested; no destructive cleanup.
+
+### AUTO-R16 — CTest JUnit parser compatibility
+
+- **Status:** IMPLEMENTED ON `auto` — STATIC REVIEW COMPLETE; WINDOWS/MSVC VALIDATION PENDING.
+- **Owner authorization:** On 2026-11-24 the Project Owner reopened the automation task list for non-Windows work on `auto`, while explicitly excluding Windows tests/builds, application/package validation, CI runs/reruns, and additional cloud spend. AUTO-R16 implementation is complete; its fixture and Windows evidence remain unexecuted/deferred.
+- **Task/result:** The shared parser now accepts JUnit suites without `errors`, reports `Errors = null` when any input suite omits it, exposes `Disabled` separately (defaulting absent `disabled` to zero), and computes `Passed = Total - Failures - Skipped - Disabled`. Generic JUnit with an explicit `errors` attribute retains its numeric Errors value.
+- **Changed files:** `tools/automation-report.ps1`, `tools/rod-build.ps1`, `tools/rod-dev.ps1`, `tools/tests/automation-report.tests.ps1`, and `tools/tests/automation-runner.e2e.tests.ps1`.
+- **Fixture coverage added:** Both XML shapes; nullable Errors; nonzero generic Errors; Disabled counts; multi-suite and two-report Debug/Release-style aggregation; schema v2 Disabled field; single-run and integrated Native report propagation.
+- **Evidence boundary:** Changes were read back from Git and statically reviewed. Fixture tests were **not executed**; no Windows/MSVC Debug or Release CTest XML was generated or validated. The owner currently excludes Windows tests and CI, so these checks are deferred until that restriction changes. No CI or cloud runner was used.
+- **Return to:** R-16 in document 10 Section 18 and parser/report architecture in document 09; dated evidence in document 01.
+- **Remaining:** Execute the report and runner fixture suites, then verify fresh Windows/MSVC Debug/Release CTest XML and integrated report behavior when explicitly authorized.
+
+### AUTO-MAINT — Recurring automation/security maintenance
+
+- **Status:** OPEN — READ-ONLY MAINTENANCE REVIEW PARTIALLY COMPLETE
+- **Source:** doc/09-development-automation-and-ai-tools.txt, Sections 9.3, 21.1, 24.3, and 27.3 (periodic maintenance and Dependabot/security review); doc/08-development-and-git-workflow.txt (Git/promotion safeguards); doc/01-project-status-and-development-history.txt, Section 12 (dated automation chronology).
+- **Task:** Manually review Dependabot PRs, security alerts, release notes, and Windows/vcpkg compatibility. Never auto-merge dependency updates.
+- **Read-only review (2026-11-24, refreshed after P5 decision):** GitHub currently reports the repository as public, with 0 open Pull Requests, 0 published Releases, and four branches (`auto`, `develop`, `hardstone`, `master`). The branch API reports `protected=false` for all four; this does not establish the full ruleset/required-check state. Dependabot remains configured for weekly Monday GitHub Actions and vcpkg updates, targeting `develop`, with a five-PR limit per ecosystem. The vcpkg manifest still pins baseline `a4f7741c53c97354fc43222fea17955c657dd549`. No dependency PR was available to review. Dependabot, secret-scanning, and code-scanning alert endpoints were not accessible through the available read-only connector, so live alert/security-setting state remains UNKNOWN.
+- **Acceptance:** Continue periodic read-only review of PRs, alerts, release notes, and compatibility evidence; record outcomes and any separately approved follow-up. Any change to master requires separate explicit authorization.
+- **Return to:** Dated maintenance history in document 01 and relevant automation/workflow/security policy in documents 08–09.
+- **Gate:** No settings changes, dependency merges, automatic merges, or Windows compatibility tests under the current authorization.
+
+## 4. Approval-gated algorithm and release follow-ups
+
+These are approval-gated algorithm objectives and optional release follow-ups. They are distinct from the engineering acceptance backlog above. No research execution, candidate selection, dependency/model acquisition, application-source change, or package validation is authorized by registration alone.
+
+### CV-EVAL — Semantic CV candidate evaluation for WoW WotLK 3.3.5a
+
+- **Status:** OPEN — APPROVAL GATED / NOT STARTED
+- **Source:** doc/03-computer-vision-algorithm-catalog.txt, Sections 5 and 7.2; doc/01-project-status-and-development-history.txt, Section 6.
+- **Task:** Evaluate suitable semantic computer-vision candidates for the target WoW WotLK 3.3.5a scenarios, including player/NPC/enemy recognition and any explicitly scoped OCR/state-extraction or temporal-tracking needs. Compare task fit, licensing/attribution, maintenance and release evidence, Windows/compiler/build feasibility, dependencies and model/data provenance, input/output and coordinate contracts, representative accuracy, latency/throughput, resource cost, and integration effort.
+- **Acceptance:** Produce an evidence-backed comparison against the target scenarios and existing Adaptor/AlgorithmConnector/AlgorithmManagement boundaries. Record candidates rejected and why; distinguish measured results from upstream claims and unverified assumptions. Make no candidate selection, dependency/model acquisition, source change, or integration decision without separate Project Owner approval.
+- **Return to:** Candidate evaluation record and any selected/rejected status in document 03 Sections 5 and 7.2; concise project-status outcome in document 01 Section 6; any accepted architecture decision in document 10.
+- **Gate:** Evaluation scope and target scenarios require explicit Project Owner approval before external research, acquisition, benchmarking, or implementation. This entry does not authorize source changes or model/data downloads.
+
+### ALG-2B — Separate Algorithm Management UI and Template Matching migration
+
+- **Status:** OPEN — APPROVAL GATED / NOT STARTED
+- **Source:** doc/06-algorithm-management-architecture.txt, Sections 2 and 7; historical roadmap formerly in doc/temp.txt on an earlier develop checkpoint.
+- **Task:** Introduce a separate Algorithm Management window. Move Template Matching registration, settings/configuration, lifecycle, and result presentation behind the algorithm-management module boundary; remove Template-Matching-specific controls/branches from Main Application only after behavior-preserving migration.
+- **Acceptance:** One Main Application window plus Adaptor remains the capture/preview experience; Algorithm Management has its own window and generic algorithm-facing UI; Template Matching behavior/configuration/results are owned by its module; MainWindow has no algorithm-specific UI/lifecycle responsibilities; module contracts and tests preserve Adaptor/FrameCore independence.
+- **Return to:** Document 06 (module/UI architecture and migration specification), document 02 (verified application/window/runtime architecture), and document 10 (accepted decision and evidence).
+- **Dependencies:** ENG-R19 architecture decision and one authoritative dispatch path.
+- **Gate:** Explicit Project Owner approval of the architecture and migration scope before implementation. This item is not started.
+
+### REL-VER — Executable version-resource metadata
+
+- **Status:** OPEN — OPTIONAL / NON-BLOCKING
+- **Source:** Root temp.txt prior optional release/deployment follow-ups; doc/07-build-test-and-deployment-guide.txt.
+- **Task:** Define and add appropriate Windows executable version-resource fields, including ProductName, FileVersion, and ProductVersion.
+- **Acceptance:** Metadata values and versioning source are documented; generated executable properties are inspected on the approved package baseline.
+- **Return to:** Build/deployment specification in document 07 and dated release evidence in document 01.
+- **Gate:** Optional follow-up; requires explicit task authorization and applicable build/package validation request.
+
+### REL-DBG — Standalone Debug package launch
+
+- **Status:** OPEN — OPTIONAL / NON-BLOCKING
+- **Source:** Root temp.txt prior optional release/deployment follow-ups; doc/07-build-test-and-deployment-guide.txt.
+- **Task:** Manually launch and inspect the standalone Debug package.
+- **Acceptance:** Record machine/environment, package commit, launch result, runtime dependency observations, and limitations.
+- **Return to:** Deployment evidence in document 07 and dated validation history in document 01.
+- **Gate:** Requires explicit request to run the application/package on the user's machine. Clean-machine Release verification is tracked only under AUTO-R07 and must not be duplicated here.
+
+## 5. Closed / resolved disposition and provenance notes
+
+- **R-11 — SCOPED OWNER OVERRIDE FOR CURRENT AUTOMATION WORK:** the latest instruction authorizes writes only on `auto`; all other branches are read-only for this task. This supersedes the earlier develop-only working direction within the current non-Windows automation scope. It does not authorize branch synchronization/promotion or settle permanent project branch topology. See document 10, Section 22 and document 08, Section 16.
+- The former branch-promotion item is therefore not an active development task. Any future promotion remains a separately authorized Git operation.
+- The former live PreparedFrame connector migration is represented under ENG-R19; it must not be tracked as a second independent copy.
+- The former clean-machine Release package follow-up is represented only under AUTO-R07.
+- Broad target architectures, research topics, and conceptual features in documents 03–05 are not automatically executable backlog items. Register them only when a concrete owner-approved development objective, source section, and acceptance boundary exist.
+
+## 6. Adding, transferring, and returning work
+
+For every new objective discovered in a topic, roadmap, review, or decision document:
+
+1. Identify the owning source document and exact section.
+2. Define a stable task ID, bounded task, status, acceptance criteria, prerequisites, approval gate, and exact return destination.
+3. Add the task here and replace the source's active instruction/checklist with a backlink to the task ID. Preserve durable requirements and technical rationale in the source.
+4. When scope/status changes, update this central entry first; synchronize only concise status references where necessary.
+5. On completion, update the source section with the final decision/result, implementation boundary, evidence, and limitations. Replace its backlink with a result reference.
+6. Verify that no active duplicate remains in the source or root temp.txt; then remove the completed entry from Sections 2–4. Add a closed note to Section 5 only if needed for traceability.
+7. Update the documentation index and repository instructions only when their navigation or governance references change.
+
+A task is not considered transferred until both the central entry and source backlink are committed and read back from Git.
+
+---
+
+End of central development backlog.

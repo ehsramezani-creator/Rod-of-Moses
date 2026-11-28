@@ -65,10 +65,14 @@ try {
 @echo off
 setlocal
 set "builddir="
+set "sourcedir="
 :scan
 if "%~1"=="" goto scanned
 if "%~1"=="-B" (
   set "builddir=%~2"
+  shift
+) else if "%~1"=="-S" (
+  set "sourcedir=%~2"
   shift
 )
 shift
@@ -76,7 +80,7 @@ goto scan
 :scanned
 if defined builddir (
   if not exist "%builddir%" mkdir "%builddir%"
-  > "%builddir%\CMakeCache.txt" echo # isolated mock cache
+  > "%builddir%\CMakeCache.txt" echo CMAKE_HOME_DIRECTORY:INTERNAL=%sourcedir%
   > "%builddir%\CTestTestfile.cmake" echo # isolated mock CTest metadata
 )
 if not defined ROM_MOCK_EXIT set ROM_MOCK_EXIT=0
@@ -99,6 +103,8 @@ if defined junit (
   if /I "%ROM_MOCK_JUNIT_MODE%"=="missing" goto finish
   if /I "%ROM_MOCK_JUNIT_MODE%"=="invalid" (
     > "%junit%" echo ^<testsuite tests="x" failures="0" errors="0" skipped="0" /^>
+  ) else if /I "%ROM_MOCK_JUNIT_MODE%"=="ctest" (
+    > "%junit%" echo ^<testsuite tests="3" failures="0" disabled="1" skipped="0" /^>
   ) else (
     > "%junit%" echo ^<testsuite tests="3" failures="0" errors="0" skipped="0" /^>
   )
@@ -165,10 +171,11 @@ exit /b %ROM_MOCK_EXIT%
     Assert-RunnerTest ($buildFailureReport.Run.ExitCode -eq 29 -and $buildFailureReport.Run.Status -eq 'FAILED' -and $buildFailureReport.Stages[0].ExitCode -eq 29) 'rod-build failure report preserves exit code and failed status'
 
     $env:ROM_MOCK_EXIT = '0'
+    $env:ROM_MOCK_JUNIT_MODE = 'ctest'
     $testSuccess = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Test', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
     Assert-RunnerTest ($testSuccess.ExitCode -eq 0) 'rod-build Test accepts valid mocked JUnit'
     $testSuccessReport = Get-LatestJsonReport -Directory $buildReports
-    Assert-RunnerTest ($testSuccessReport.Tests.Total -eq 3 -and $testSuccessReport.Tests.Passed -eq 3) 'rod-build Test reports JUnit totals'
+    Assert-RunnerTest ($testSuccessReport.Tests.Total -eq 3 -and $testSuccessReport.Tests.Passed -eq 2 -and $null -eq $testSuccessReport.Tests.Errors -and $testSuccessReport.Tests.Disabled -eq 1) 'rod-build Test reports JUnit totals'
 
     $env:ROM_MOCK_JUNIT_MODE = 'missing'
     $missingJunit = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Test', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
@@ -176,8 +183,8 @@ exit /b %ROM_MOCK_EXIT%
     $missingJunitReport = Get-LatestJsonReport -Directory $buildReports
     Assert-RunnerTest ($null -eq $missingJunitReport.Tests.Total -and $missingJunitReport.Run.Status -eq 'FAILED') 'rod-build missing-JUnit report keeps test counts unknown'
 
-    # rod-dev Native path: five-stage validate with two JUnit files, then native failure.
-    $env:ROM_MOCK_JUNIT_MODE = 'valid'
+    # rod-dev Native path: CTest-shaped XML in both configurations, then native failure.
+    $env:ROM_MOCK_JUNIT_MODE = 'ctest'
     $env:ROM_MOCK_EXIT = '0'
     $devBuild = Join-Path $buildRoot 'rod-dev-validate'
     $devReports = Join-Path $reportRoot 'rod-dev-validate'
@@ -185,8 +192,22 @@ exit /b %ROM_MOCK_EXIT%
     Assert-RunnerTest ($validate.ExitCode -eq 0) 'rod-dev Native validate succeeds with mocked CMake/CTest'
     $validateReport = Get-LatestJsonReport -Directory $devReports
     Assert-RunnerTest ($validateReport.SchemaVersion -eq 2 -and $validateReport.Stages.Count -eq 5 -and $validateReport.Run.Backend -eq 'Native') 'rod-dev validate emits five Native v2 stages'
-    Assert-RunnerTest ($validateReport.Tests.Total -eq 6 -and $validateReport.Tests.Passed -eq 6 -and $validateReport.Tests.JUnitPaths.Count -eq 2) 'rod-dev aggregates Debug and Release JUnit reports'
+    Assert-RunnerTest ($validateReport.Tests.Total -eq 6 -and $validateReport.Tests.Passed -eq 4 -and $null -eq $validateReport.Tests.Errors -and $validateReport.Tests.Disabled -eq 2 -and $validateReport.Tests.JUnitPaths.Count -eq 2) 'rod-dev aggregates Debug and Release CTest reports with unknown errors and disabled counts'
 
+    # The stable source path must remain compatible with the persistent default
+    # CMake tree across separate Configure invocations.
+    $defaultConfigureOne = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
+    $defaultConfigureTwo = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
+    $defaultBuild = Join-Path $localAppData 'RodOfMoses-LDM\build'
+    $defaultCache = Join-Path $defaultBuild 'CMakeCache.txt'
+    $stableSource = Join-Path $localAppData 'RodOfMoses-LDM\source-snapshot\InputSource'
+    $cacheText = if (Test-Path -LiteralPath $defaultCache) { Get-Content -LiteralPath $defaultCache -Raw } else { '' }
+    Assert-RunnerTest ($defaultConfigureOne.ExitCode -eq 0 -and $defaultConfigureTwo.ExitCode -eq 0 -and $cacheText.Contains($stableSource)) 'rod-dev default Configure reuses a stable source/build identity'
+    Set-Content -LiteralPath $defaultCache -Value ('CMAKE_HOME_DIRECTORY:INTERNAL=' + (Join-Path $fixtureRoot 'stale-source')) -Encoding ASCII
+    $staleBuild = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
+    Assert-RunnerTest ($staleBuild.ExitCode -ne 0 -and (($staleBuild.Output | Out-String) -match 'different source snapshot')) 'rod-dev rejects a CMake cache with a mismatched source path'
+
+    $env:ROM_MOCK_JUNIT_MODE = 'valid'
     $env:ROM_MOCK_EXIT = '29'
     $devFailureBuild = Join-Path $buildRoot 'rod-dev-failure'
     $devFailureReports = Join-Path $reportRoot 'rod-dev-failure'

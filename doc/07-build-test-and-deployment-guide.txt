@@ -1,0 +1,185 @@
+# Build, Test, and Deployment Guide
+
+**Status:** Consolidated instructions from a dated verified baseline; revalidate before execution  
+**Created:** 2026-11-18  
+**Platform:** Windows x64 / Visual Studio / MSVC / CMake / Qt 6 / OpenCV
+
+## 1. Critical baseline warning
+
+The detailed environment and paths below preserve the historical hardstone checkpoint originally recorded in `doc/build.txt`, whose former body has been retired from the develop tree. They are not guaranteed to match every later machine or commit. Always inspect current repository state and build cache before running commands. Never delete or clean an existing build directory as routine preparation.
+
+## 2. Repository and toolchain snapshot
+
+Repository root:
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`
+
+Remote:
+`git@github.com:ehsramezani-creator/Rod-of-Moses.git`
+
+Recorded toolchain snapshot:
+- Windows 11 x64.
+- Visual Studio Community 2026 / MSVC x64.
+- CMake 4.3.1-msvc1.
+- MSBuild 18.10.1.
+- Windows SDK 10.0.28000.0 (targeting Windows 10.0.26300).
+- Qt 6.11.3.
+- OpenCV 4.14.0.
+- vcpkg triplet: x64-windows.
+- Recorded vcpkg baseline: `a4f7741c53c97354fc43222fea17955c657dd549`.
+
+Recorded vcpkg roots:
+- `VCPKG_ROOT=C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741`
+- `VCPKG_DOWNLOADS=C:\Users\ehsra\Documents\GitHub\vcpkg\downloads`
+
+The source document warns not to substitute the downloads checkout for the validated vcpkg baseline root.
+
+## 3. Safe preflight
+
+From PowerShell:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$repo = 'C:\Users\ehsra\Documents\GitHub\Rod-of-Moses'
+Set-Location $repo
+
+git status -sb
+git branch --show-current
+git log -1 --format="%H%n%s%n%cI"
+git branch -vv
+git remote -v
+```
+
+Inspect the existing CMake cache before reconfiguring:
+```powershell
+$cache = '.\InputSource\build-validation-v2-baseline\CMakeCache.txt'
+if (Test-Path $cache) {
+    Select-String -Path $cache -Pattern 'CMAKE_GENERATOR:|CMAKE_TOOLCHAIN_FILE:|VCPKG_TARGET_TRIPLET:|VCPKG_INSTALLED_DIR:'
+}
+```
+
+## 4. Configure and build
+
+Set the recorded environment only if it still matches the machine:
+```powershell
+$env:VCPKG_ROOT = 'C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741'
+$env:VCPKG_DOWNLOADS = 'C:\Users\ehsra\Documents\GitHub\vcpkg\downloads'
+
+cmake -S '.\InputSource' -B '.\InputSource\build-validation-v2-baseline' -G 'Visual Studio 18 2026' -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+
+cmake --build '.\InputSource\build-validation-v2-baseline' --config Debug --parallel 4
+cmake --build '.\InputSource\build-validation-v2-baseline' --config Release --parallel 4
+```
+
+Do not reconfigure or replace a cache until generator, toolchain, triplet, and installed dependency paths are understood.
+
+## 5. CTest procedure
+
+Enumerate tests before running them:
+```powershell
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -N
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure
+```
+
+The 2026-11-19 validation checkpoint reports 24 CTest targets in each configuration. This is a later inventory than the historical 13-target checkpoint; do not merge the counts or assume they describe the same commit. Record the exact test inventory and commit for each run.
+
+## 6. Application and package validation
+
+Debug/Release application:
+```powershell
+& '.\InputSource\build-validation-v2-baseline\Debug\InputSourceApp.exe'
+& '.\InputSource\build-validation-v2-baseline\Release\InputSourceApp.exe'
+```
+
+Standalone Release package:
+```powershell
+Push-Location '.\InputSource\build-package\Release'
+.\InputSourceApp.exe
+Pop-Location
+```
+
+Manual validation should distinguish Direct, Recorded, and Webcam. Check connection state, dimensions, FPS, pixel format, color space, frame number, timestamp, stop/reconnect, and stale-frame behavior. Hardware/GUI checks are not proven by a headless CI build.
+
+Coverage note at hardstone c71a3a0: the CTest inventory contains FrameCore, Webcam, Recorded, Adaptor, AlgorithmConnector, AlgorithmManagement, and Template Matching targets, but no dedicated DirectCapture test target. Direct Windows Graphics Capture/D3D11 behavior is therefore supported by the user's manual GUI checks and source inspection, not by a dedicated automated CTest target.
+
+## 7. Recorded validation results — do not generalize
+
+The historical `doc/build.txt` checkpoint was recorded at hardstone commit `aef9c5305a5a439d18ef8e2379bedf5cbf20efde`: Debug/Release builds succeeded, CTest passed 24/24 in each configuration, and manual source tests were recorded. The original source file is not present on develop; this guide preserves the checkpoint summary.
+
+`doc/12-development-history-archive.txt` later records a 13-test inventory with 13/13 Debug and 13/13 Release at its dated checkpoint, plus manual Release package/source confirmation.
+
+These are distinct checkpoints. The exact latest validation must be read from current CI/history before reporting a current pass.
+
+## 8. Useful official references
+
+CMake Presets can share project-wide configure/build/test settings; project presets may be version-controlled while user-specific presets should not be committed: https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html  
+CTest supports test execution, configuration selection, and test presets: https://cmake.org/cmake/help/latest/manual/ctest.1.html  
+Qt's deployment guide explains shared-library/plugin deployment trade-offs: https://doc.qt.io/qt-6/deployment.html
+
+The project history records that CMakePresets.json was evaluated and intentionally not added at the 2026-11-08 checkpoint because direct CMake/CTest commands were considered sufficient. The external documentation is not a recommendation to reverse that decision without a new evaluation.
+
+
+## 9. Later local validation checkpoint — 2026-11-19
+
+A subsequent Windows validation used `InputSource/build-validation-v2-baseline` with Visual Studio 18 2026, x64-windows, and the pinned `vcpkg-baseline-a4f7741` toolchain:
+
+- Debug build succeeded; Debug CTest: **24/24 passed**.
+- Release build succeeded; Release CTest: **24/24 passed**.
+- Both configurations built `InputSourceApp.exe` and deployed the standalone package into the corresponding `InputSource/build-package` configuration directory.
+
+The user also confirmed successful manual GUI testing for Direct, Recorded, and Webcam, including the discussed source/session transitions, stop/restart, and Reset. This is local Windows evidence, not GitHub-hosted CI. The 24-test inventory belongs to this validation checkpoint and must not be merged with the older 13-test checkpoint recorded elsewhere in this guide. The earlier build-validation directory was incomplete and was not the successful validation environment.
+
+A later static review of hardstone c71a3a0 found that FrameCoreTests.cpp uses standard assert(). In the normal MSVC Release configuration, NDEBUG disables standard assert checks unless the target explicitly undefines it. The Release test executable still runs, but its FrameCore assertions may not execute. Therefore, the reported 24/24 Release result must be qualified: it is a successful CTest process result, not proof that those particular FrameCore assertions were evaluated. Replace assert-based test checks with an always-active test helper or explicitly configure the target so assertions remain enabled in Release, then rerun Debug and Release.
+
+The deployment script also removes and recreates the active package directory (InputSource/build-package/<Config>) during post-build deployment. Do not store manually maintained files in those package directories; a build can delete them. This is distinct from the CMake build directory itself.
+
+Detailed source-session and test-harness findings are consolidated in document 10. The supplemental review synthesis is retained at `doc/14-documentation-review-consolidated.txt` and is subordinate to the canonical records.
+
+
+## 10. Code-level build and test contract audit — hardstone c71a3a0 — 2026-11-19
+
+The inspected InputSource CMake project requires CMake 3.25 or newer, C++20, Qt 6 Widgets, and OpenCV 4 with core, imgproc, imgcodecs, highgui, and videoio components. The vcpkg manifest pins baseline a4f7741c53c97354fc43222fea17955c657dd549 and requests qtbase Widgets/windeployqt plus OpenCV highgui/msmf features. These are source/build-system constraints; the recorded machine versions in Section 2 remain a separate environment snapshot.
+
+The application target links FrameCore, WebcamCapture, RecordedCapture, DirectCapture on Windows, Adaptor, AlgorithmConnector, AlgorithmManagement, TemplateMatching, Qt Widgets, and OpenCV. The presence of a linked library does not prove its APIs are used by MainWindow; see documents 02 and 06.
+
+Review finding: FrameCoreTests.cpp relies on standard assert(). Unless the Release test target undefines NDEBUG, its assertions are disabled in a normal Release build. A test harness should use checks that remain active in all configurations. This is a test-quality issue, not evidence that the user's reported builds or CTest processes failed.
+
+
+## 11. Remediation validation evidence carried into develop — 2026-11-23
+
+The following are historical validation results from the remediation feature branch integrated into develop by merge commit `5315cc1de7c6127b967cb99c762037ca461bb0a3`. They are not results of a new build/test run during this documentation update.
+
+| Area | Recorded evidence | Qualification |
+|---|---|---|
+| Full CTest | 29/29 Debug and 29/29 Release at recorded checkpoints | Do not combine with the earlier 13/13 or 24/24 inventories or imply one shared source commit for every remediation item. |
+| Release-active FrameCore checks (R-20) | 46 `assert` expressions in `InputFrameAdapterTests.cpp` replaced by always-active CHECK; 28 registered C++ test files audited | Focused and full Debug/Release validation recorded as passed. |
+| DirectCapture mapped-resource seam (R-23) | Focused Windows tests passed 2/2 in Debug and Release | Injected control-flow coverage; not a real D3D driver/device failure reproduction. |
+| Recorded media timestamps (R-24) | Focused tests passed 5/5; full CTest 29/29 in Debug and Release | Media time is separate from monotonic arrival time; the intermittent Release resize failure's root cause remains unknown. |
+| LifecycleTaskRunner (R-26) | Focused tests passed 1/1 in Debug and Release; full CTest 29/29 in each | A non-cooperative in-process connector may still delay shutdown indefinitely. |
+| DirectCapture integration (R-23/R-25/R-29/R-30) | User-reported Debug/Release builds and focused integration/full-suite checks passed | The grouped report did not provide an exact full-suite count. GUI/hardware evidence remains distinct from headless tests. |
+| Source-session stale-work regression (R-18) | Focused and full Debug/Release validation recorded as passed | The separate GUI acceptance matrix remains open. |
+| Resource governance (R-21) and FPS semantics (R-27) | Core automated validation recorded as 29/29 in Debug and Release | Representative performance/long-session measurements and rate-policy edge/visual acceptance remain open. |
+
+Do not treat these historical feature-branch results as freshly rerun on develop. No Build, CTest, application launch, GUI test, or hardware test was performed during this documentation reconciliation.
+
+
+## 12. Compact PowerShell reporting standard
+
+When providing a multi-step Windows PowerShell sequence, make the final output compact and copyable; do not routinely ask the user to paste a full successful console transcript.
+
+- Give every meaningful command a named step and record its PASS/FAIL result, native exit code where applicable, and a short useful result.
+- Use a reusable step wrapper and retain verbose diagnostics in a named transcript/log file.
+- For native executables such as CMake and CTest, capture `$LASTEXITCODE` immediately after each command, before invoking another native command.
+- Use terminating-error behavior for PowerShell cmdlets and record caught exceptions as failures.
+- Stop at the first failure unless the authorized workflow explicitly permits continuation.
+- Stop the transcript before printing the final summary. Print an overall SUCCESS/FAILED result and one concise row for every command actually executed.
+- On success, request only the final summary. On failure, request the summary plus the relevant failure section, or the full log only when necessary.
+
+For a full Windows validation sequence, report separate rows for CMake Configure, Debug Build, Debug CTest (passed/failed counts), Release Build, Release CTest (passed/failed counts), and every additional command actually run, such as package/deployment verification. Include setup/preflight commands as rows when they are part of the requested sequence. Do not report unexecuted stages as passing.
+
+This is a reporting-format requirement only. It does not authorize build, test, application, GUI, hardware, packaging, or CI execution; the current owner authorization boundary remains controlling.
+
+
+## Development follow-up tracking
+
+Optional executable version-resource metadata and standalone Debug-package launch follow-ups are tracked as REL-VER and REL-DBG in `doc/DEVELOPMENT-BACKLOG.txt`. Clean-machine Release-package verification is tracked only under AUTO-R07 there. This guide remains the authoritative technical procedure and evidence destination; the central register owns task status and approval gates.
