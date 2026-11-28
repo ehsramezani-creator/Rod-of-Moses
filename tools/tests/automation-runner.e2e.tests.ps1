@@ -24,6 +24,8 @@ $originalLocalAppData = $env:LOCALAPPDATA
 $originalMockExit = $env:ROM_MOCK_EXIT
 $originalMockJunit = $env:ROM_MOCK_JUNIT_MODE
 $originalMockBuild = $env:ROM_MOCK_BUILD_DIR
+$originalMockCmakeStartedFile = $env:ROM_MOCK_CMAKE_STARTED_FILE
+$lockProcess = $null
 
 function Assert-RunnerTest {
     param([bool]$Condition, [string]$Message)
@@ -82,6 +84,10 @@ if defined builddir (
   if not exist "%builddir%" mkdir "%builddir%"
   > "%builddir%\CMakeCache.txt" echo CMAKE_HOME_DIRECTORY:INTERNAL=%sourcedir%
   > "%builddir%\CTestTestfile.cmake" echo # isolated mock CTest metadata
+)
+if defined ROM_MOCK_CMAKE_STARTED_FILE (
+  > "%ROM_MOCK_CMAKE_STARTED_FILE%" echo started
+  ping -n 7 127.0.0.1 >nul
 )
 if not defined ROM_MOCK_EXIT set ROM_MOCK_EXIT=0
 exit /b %ROM_MOCK_EXIT%
@@ -207,6 +213,35 @@ exit /b %ROM_MOCK_EXIT%
     $staleBuild = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
     Assert-RunnerTest ($staleBuild.ExitCode -ne 0 -and (($staleBuild.Output | Out-String) -match 'different source snapshot')) 'rod-dev rejects a CMake cache with a mismatched source path'
 
+    # Hold the real rod-dev workspace lock inside a delayed mocked CMake call,
+    # then prove a second process cannot enter the same isolated workspace.
+    $lockStartedFile = Join-Path $fixtureRoot 'rod-dev-lock-held.txt'
+    $lockStdout = Join-Path $fixtureRoot 'rod-dev-lock-holder.stdout.log'
+    $lockStderr = Join-Path $fixtureRoot 'rod-dev-lock-holder.stderr.log'
+    $env:ROM_MOCK_CMAKE_STARTED_FILE = $lockStartedFile
+    $env:ROM_MOCK_EXIT = '0'
+    $lockArguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" configure -RepoRoot "{1}"' -f $rodDev, $repoRoot
+    $lockProcess = Start-Process -FilePath (Get-Command powershell.exe -ErrorAction Stop).Source -ArgumentList $lockArguments -PassThru -RedirectStandardOutput $lockStdout -RedirectStandardError $lockStderr
+    $lockDeadline = (Get-Date).AddSeconds(20)
+    while (-not (Test-Path -LiteralPath $lockStartedFile -PathType Leaf) -and
+        -not $lockProcess.HasExited -and (Get-Date) -lt $lockDeadline) {
+        Start-Sleep -Milliseconds 100
+        $lockProcess.Refresh()
+    }
+    Assert-RunnerTest ((Test-Path -LiteralPath $lockStartedFile -PathType Leaf) -and -not $lockProcess.HasExited) 'rod-dev holds its exclusive workspace lock during native Configure'
+
+    $overlap = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
+    $overlapOutput = $overlap.Output | Out-String
+    Assert-RunnerTest ($overlap.ExitCode -ne 0 -and $overlapOutput -match 'Another rod-dev operation is using the local automation workspace') 'rod-dev rejects a concurrent invocation while the workspace lock is held'
+
+    if (-not $lockProcess.WaitForExit(30000)) {
+        throw 'The isolated lock-holder Configure process did not finish within 30 seconds.'
+    }
+    $lockProcess.Refresh()
+    Assert-RunnerTest ($lockProcess.ExitCode -eq 0) 'rod-dev lock-holder Configure completes successfully after contention'
+    $lockProcess = $null
+    Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue
+
     $env:ROM_MOCK_JUNIT_MODE = 'valid'
     $env:ROM_MOCK_EXIT = '29'
     $devFailureBuild = Join-Path $buildRoot 'rod-dev-failure'
@@ -219,11 +254,19 @@ exit /b %ROM_MOCK_EXIT%
     Write-Host 'ALL AUTOMATION RUNNER E2E FIXTURE TESTS PASSED'
 }
 finally {
+    if ($null -ne $lockProcess) {
+        $lockProcess.Refresh()
+        if (-not $lockProcess.HasExited) {
+            Stop-Process -Id $lockProcess.Id -Force -ErrorAction SilentlyContinue
+            $lockProcess.WaitForExit()
+        }
+    }
     $env:PATH = $originalPath
     $env:LOCALAPPDATA = $originalLocalAppData
     if ($null -eq $originalMockExit) { Remove-Item Env:ROM_MOCK_EXIT -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_EXIT = $originalMockExit }
     if ($null -eq $originalMockJunit) { Remove-Item Env:ROM_MOCK_JUNIT_MODE -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_JUNIT_MODE = $originalMockJunit }
     if ($null -eq $originalMockBuild) { Remove-Item Env:ROM_MOCK_BUILD_DIR -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_BUILD_DIR = $originalMockBuild }
+    if ($null -eq $originalMockCmakeStartedFile) { Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_CMAKE_STARTED_FILE = $originalMockCmakeStartedFile }
     if (Test-Path -LiteralPath $fixtureRoot -PathType Container) {
         Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
     }
