@@ -125,12 +125,11 @@ The Project Owner's 2026-11-28 direction supersedes the temporary `auto`-only au
 
 ### AUTO-R15 — Local LDM build-tree identity and concurrency
 
-- **Status:** OPEN — ACCEPTANCE (real persistent LDM Configure/Debug/Release Build/CTest workflow PASS; one repeated Configure on the same persistent build tree remains to be confirmed)
+- **Status:** CLOSED — ACCEPTED (2026-11-29; persistent LDM validation and repeated Configure PASS)
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-15); doc/09-development-automation-and-ai-tools.txt, Sections 27.2 and 27.9.
 - **Selected design:** Stable `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot` paired with persistent `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`, protected by an exclusive `rod-dev.lock` for all `rod-dev` invocations.
 - **Implementation:** `tools/rod-dev.ps1` reuses the stable snapshot path, acquires/releases the exclusive workspace lock, and rejects missing/mismatched `CMAKE_HOME_DIRECTORY` cache entries before invoking CMake. Existing snapshots/build/report data were preserved.
-- **Evidence (2026-11-29):** The combined local fixtures passed 35/35 assertions (report/parser 11/11; runner E2E 24/24), including repeated default Configure, mismatched-cache rejection, and two-process contention (overlapping invocation rejected; lock-holder child and wrapper exit 0). The real persistent LDM `validate` run then passed CMake Configure (20.37 s), Debug Build (80.59 s), Debug CTest (29/29), Release Build (121.24 s), and Release CTest (29/29). The schema-v2 report returned SUCCESS, exit code 0, 58/58 passed, 0 failures, 0 disabled, and 0 skipped. Build directory: `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`; source snapshot: `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot`.
-- **Remaining:** Run one additional `rod-dev configure` against the same persistent LDM workspace to establish repeat Configure behavior on the real persistent tree. Preserve all snapshots, build/cache files, and reports. This remaining check does not block the already-passed Debug/Release build and test evidence.
+- **Evidence (2026-11-29):** The combined local fixtures passed 35/35 assertions (report/parser 11/11; runner E2E 24/24), including repeated default Configure, mismatched-cache rejection, and two-process contention (overlapping invocation rejected; lock-holder child and wrapper exit 0). The real persistent LDM `validate` run then passed CMake Configure (20.37 s), Debug Build (80.59 s), Debug CTest (29/29), Release Build (121.24 s), and Release CTest (29/29). The schema-v2 report returned SUCCESS, exit code 0, 58/58 passed, 0 failures, 0 disabled, and 0 skipped. A subsequent `rod-dev configure` against the same persistent workspace also passed (CMake Configure 7.82 s; schema-v2 report SUCCESS, exit 0), confirming repeat Configure against the real cache. Build directory: `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`; source snapshot: `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot`.
 - **Boundary:** No GUI/manual hardware test, clean-machine package acceptance, GitHub Actions, or cloud execution was performed.
 
 ### AUTO-MAINT — Recurring automation/security maintenance
@@ -185,6 +184,8 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 - **Gate:** Requires explicit request to run the application/package on the user's machine. Clean-machine Release verification is tracked only under AUTO-R07 and must not be duplicated here.
 
 ## 5. Closed / resolved disposition and provenance notes
+
+- **AUTO-R15 — CLOSED (2026-11-29):** Stable source/build identity, cache mismatch rejection, exclusive process lock/contention, persistent LDM Configure/Debug/Release Build/CTest, and repeat Configure against the same persistent build tree are validated. The full validation produced 58/58 passing tests; the subsequent Configure completed successfully in 7.82 s with Schema v2 report SUCCESS/exit 0. No GUI/hardware, clean-machine package, hosted CI, or cloud acceptance is implied. Evidence: document 09, Section 27.9; document 10, Section 23.
 
 - **AUTO-R16 — CLOSED (2026-11-29):** CTest JUnit parser compatibility is implemented and validated by 35/35 local fixture assertions plus a real MSVC Debug/Release run producing both JUnit XML files. The integrated Schema v2 report parsed/aggregated 58/58 tests with 0 failures, Errors unreported (blank/null), Disabled 0, and Skipped 0. Evidence and limitations: document 09, Section 27.9; document 10, Section 23.
 
