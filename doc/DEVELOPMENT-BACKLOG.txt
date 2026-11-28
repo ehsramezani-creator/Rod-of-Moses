@@ -68,22 +68,22 @@ These items are carried forward from the current develop engineering checklist. 
 
 ### ENG-R19 — AlgorithmManagement runtime boundary and authoritative dispatch path
 
-- **Status:** IN PROGRESS — PREPARATORY ARCHITECTURE REVIEW RECORDED; OWNER DECISION PENDING
+- **Status:** DECISION ACCEPTED — 2026-11-29; RUNTIME INTEGRATION NOT CLAIMED
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 5, 20, and 25 (R-19); doc/06-algorithm-management-architecture.txt, Sections 2, 4, and 7; doc/02-current-application-architecture.txt, active runtime path.
-- **Task:** Review the documented proposal to make AlgorithmManager the sole application-facing algorithm lifecycle/dispatch boundary, retain AlgorithmDispatcher internally, keep NormalizedFrame/AlgorithmInput as the first-stage ingress, and defer mandatory PreparedFrame integration pending owner decision. Resolve the boundary between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and BaseFrame / PreparedFrame; decide whether FramePreparationService is integrated or explicitly deferred; avoid parallel incompatible pipelines and redundant full-frame copies.
-- **Acceptance:** An owner-reviewed architecture decision identifies one authoritative dispatch path, ownership/lifetime/threading/generation/metadata contracts, shared preparation/fan-out and cache behavior, error isolation, migration/compatibility strategy, and tests—or records a deliberate deferral with rationale and consequences.
+- **Task:** Implement the accepted boundary only in a separately authorized integration task: AlgorithmManager is the application-facing lifecycle/submission boundary, AlgorithmDispatcher remains internal, NormalizedFrame/AlgorithmInput is first-stage ingress, and mandatory PreparedFrame integration is deferred. Resolve the boundary between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and BaseFrame / PreparedFrame; decide whether FramePreparationService is integrated or explicitly deferred; avoid parallel incompatible pipelines and redundant full-frame copies.
+- **Acceptance:** Owner decision recorded in document 06 Section 14 and document 10 Section 25. Runtime migration, compatibility tests, and validation are not claimed by this decision.
 - **Return to:** Document 06 Sections 2 and 7 for architecture/specification; document 10 Sections 5 and 20 for accepted decision and R-19 disposition; document 02 for the verified active runtime path.
-- **Permission boundary:** No application-source change or runtime migration without separate explicit approval.
+- **Permission boundary:** No application-source change or runtime migration under this decision; any implementation requires its own explicit task scope and validation approval.
 
 ### ENG-R22 — Bounded off-GUI capture/normalization scheduling
 
-- **Status:** OPEN — APPROVAL GATED / DEPENDENCY BLOCKED
+- **Status:** IN PROGRESS — DESIGN BASELINE RECORDED; IMPLEMENTATION/VALIDATION BLOCKED ON CANCELLATION AND SHUTDOWN CONTRACTS
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-22); doc/02-current-application-architecture.txt, GUI-thread boundary; doc/11-prioritized-remediation-and-verification-plan-EN.txt, scheduling/ownership requirements.
-- **Task:** Define and, if approved, implement bounded capture/normalization scheduling away from the GUI thread.
-- **Acceptance:** First stabilize ownership, lifecycle, cancellation, generation, queue admission, backpressure, error propagation, and shutdown contracts; define bounded resources and GUI-affinity rules; validate source switching, close, cancellation, and overload behavior.
+- **Task:** Implement the documented single-owner capture/processing worker topology with bounded source-specific admission, generation-tagged commands/results, queued GUI presentation, and serialized Adaptor processing; do not create a second algorithm dispatch path.
+- **Acceptance:** Design baseline recorded in document 10 Section 26 and document 02 Section 13. Before implementation, resolve R-26 cooperative cancellation/bounded shutdown, then test bounded mailboxes/FIFO, source lifecycle, stale generations, GUI affinity, overload, error propagation, and close.
 - **Return to:** R-22 in document 10 Section 20 and current pipeline description in document 02; implementation/validation chronology in document 01.
-- **Dependencies:** ENG-R19 boundary decisions and stable lifecycle/cancellation contracts.
-- **Permission boundary:** No source changes or execution without explicit owner authorization.
+- **Dependencies:** ENG-R19 architecture decision accepted; R-26 cancellation and shutdown contract remains an implementation blocker.
+- **Permission boundary:** No source changes, Build/Test, GUI, or hardware validation are authorized by this design record alone; implementation and execution require explicit task approval.
 
 ## 3. Paused automation backlog
 
