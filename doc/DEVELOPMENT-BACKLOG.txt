@@ -1,6 +1,6 @@
 # Development Backlog — Central Task Register
 
-**Branch:** auto — current authorized write branch  
+**Branch:** develop — current authorized write branch  
 **Status:** Active central register for unfinished development work  
 **Created:** 2026-11-24  
 **Purpose:** Keep every actionable development task in one place while preserving its authoritative origin and return destination. This file manages task lifecycle; it does not replace technical specifications, decision records, historical evidence, or owner approvals.
@@ -87,7 +87,7 @@ These items are carried forward from the current develop engineering checklist. 
 
 ## 3. Paused automation backlog
 
-The Project Owner reopened the automation workstream on 2026-11-24 for non-Windows work on `auto`, subject to these limits: no Windows tests/builds or application/package validation; no GitHub Actions trigger/rerun; $0 additional cloud spend; no application-source/module changes; no writes to other branches. Tasks below may proceed only within those limits. Windows/cloud evidence, paid execution, account/security-setting changes, and owner-choice decisions remain gated.
+The Project Owner's 2026-11-28 direction supersedes the temporary `auto`-only automation scope: `develop` is the sole write branch, and task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only; preserve the temporary `auto` ref for the owner. The task-specific validation gates below remain in force: no Windows tests/builds, application/package validation, GitHub Actions, cloud execution, paid usage, or account/security-setting changes without separate explicit authorization. Keep additional cloud spend at $0.
 
 ### AUTO-R07 — Hosted Windows CI, reports/artifacts, and package evidence
 
@@ -125,7 +125,7 @@ The Project Owner reopened the automation workstream on 2026-11-24 for non-Windo
 
 ### AUTO-R15 — Local LDM build-tree identity and concurrency
 
-- **Status:** IMPLEMENTED ON `auto` — STATIC REVIEW COMPLETE; WINDOWS VALIDATION DEFERRED
+- **Status:** IMPLEMENTED ON `develop` — STATIC REVIEW COMPLETE; WINDOWS VALIDATION DEFERRED
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-15); doc/09-development-automation-and-ai-tools.txt, Section 27.2.
 - **Selected design:** Stable `%LOCALAPPDATA%\RodOfMoses-LDM\source-snapshot` paired with persistent `%LOCALAPPDATA%\RodOfMoses-LDM\build`, protected by an exclusive `rod-dev.lock` for all `rod-dev` invocations. This preserves separate configure/build/test/run actions and CMake source-path identity while preventing overlapping `rod-dev` operations.
 - **Implementation:** `tools/rod-dev.ps1` now reuses the stable snapshot path, acquires/releases the exclusive workspace lock, and rejects missing/mismatched `CMAKE_HOME_DIRECTORY` cache entries before invoking CMake. Existing historical snapshots/build directories were not deleted. E2E fixture definitions now cover repeated Configure and mismatched-cache rejection.
@@ -135,8 +135,8 @@ The Project Owner reopened the automation workstream on 2026-11-24 for non-Windo
 
 ### AUTO-R16 — CTest JUnit parser compatibility
 
-- **Status:** IMPLEMENTED ON `auto` — STATIC REVIEW COMPLETE; WINDOWS/MSVC VALIDATION PENDING.
-- **Owner authorization:** On 2026-11-24 the Project Owner reopened the automation task list for non-Windows work on `auto`, while explicitly excluding Windows tests/builds, application/package validation, CI runs/reruns, and additional cloud spend. AUTO-R16 implementation is complete; its fixture and Windows evidence remain unexecuted/deferred.
+- **Status:** IMPLEMENTED ON `develop` — STATIC REVIEW COMPLETE; WINDOWS/MSVC VALIDATION PENDING.
+- **Owner authorization:** On 2026-11-28 the Project Owner confirmed `develop` as the sole write branch and authorized task-scoped source/module and automation changes there. AUTO-R16 implementation is included in the integrated `develop` baseline; its fixture and Windows evidence remain unexecuted/deferred.
 - **Task/result:** The shared parser now accepts JUnit suites without `errors`, reports `Errors = null` when any input suite omits it, exposes `Disabled` separately (defaulting absent `disabled` to zero), and computes `Passed = Total - Failures - Skipped - Disabled`. Generic JUnit with an explicit `errors` attribute retains its numeric Errors value.
 - **Changed files:** `tools/automation-report.ps1`, `tools/rod-build.ps1`, `tools/rod-dev.ps1`, `tools/tests/automation-report.tests.ps1`, and `tools/tests/automation-runner.e2e.tests.ps1`.
 - **Fixture coverage added:** Both XML shapes; nullable Errors; nonzero generic Errors; Disabled counts; multi-suite and two-report Debug/Release-style aggregation; schema v2 Disabled field; single-run and integrated Native report propagation.
@@ -197,7 +197,7 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 
 ## 5. Closed / resolved disposition and provenance notes
 
-- **R-11 — SCOPED OWNER OVERRIDE FOR CURRENT AUTOMATION WORK:** the latest instruction authorizes writes only on `auto`; all other branches are read-only for this task. This supersedes the earlier develop-only working direction within the current non-Windows automation scope. It does not authorize branch synchronization/promotion or settle permanent project branch topology. See document 10, Section 22 and document 08, Section 16.
+- **R-11 — CURRENT OWNER-DIRECTED BRANCH:** `develop` is the sole authorized write branch. Task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only. The temporary `auto` branch is preserved for owner-managed disposition and is not a write target. No branch promotion, synchronization, deletion, or history rewrite is implied. See document 10, Sections 20 and 22, and document 08.
 - The former branch-promotion item is therefore not an active development task. Any future promotion remains a separately authorized Git operation.
 - The former live PreparedFrame connector migration is represented under ENG-R19; it must not be tracked as a second independent copy.
 - The former clean-machine Release package follow-up is represented only under AUTO-R07.
