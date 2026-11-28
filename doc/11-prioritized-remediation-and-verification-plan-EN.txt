@@ -165,11 +165,14 @@ P0 means correctness/evidence blockers before relying on the affected behavior. 
 6. Keep UI lifecycle actions asynchronous while workers drain or stop.
 
 **Acceptance criteria:**
-- A cooperative test connector exits promptly after cancellation.
-- A deadline-expired result is classified distinctly and never presented as a valid detection.
+- Bounded lifecycle admission rejects connectors that do not advertise cooperative cancellation; cooperative connectors exit promptly after cancellation at the documented polling interval.
+- A deadline-expired result is classified distinctly and never presented as a valid detection; deadlines remain cooperative, not preemptive.
 - Source transition prevents new old-generation work and does not wait for the full queue to drain.
-- Shutdown has a documented upper-bound policy for cooperative workers and a safe escalation policy for non-cooperative workers.
-- No worker is detached while it can access destroyed state.
+- Every source operation admitted to the bounded worker path has a tested cancellation mechanism or verified maximum blocking interval; shutdown bound is derived from these contracts and measured teardown overhead.
+- No worker is detached or forcibly terminated while it can access application-owned state.
+- Process isolation is deferred for the current trusted in-process scope and requires a separate architecture decision if untrusted algorithms or hard preemptive deadlines become requirements.
+
+**Current develop decision:** The Project Owner accepted the cooperative-only in-process policy on 2026-11-29; see document 10, Section 26.8. The historical hardstone observation above remains tied to its original baseline.
 
 ### D2. R-21 — Add explicit memory, queue, dimension, and worker budgets
 
