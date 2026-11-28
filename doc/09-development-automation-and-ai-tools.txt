@@ -777,15 +777,15 @@ Changes originally implemented on `auto` and now included in the integrated `dev
 - The script acquires `rod-dev.lock` with exclusive file sharing before operating on the workspace. A competing `rod-dev` invocation fails with an actionable message instead of concurrently modifying/using the same snapshot/build tree.
 - Configure checks an existing `CMakeCache.txt` and rejects a missing or mismatched `CMAKE_HOME_DIRECTORY` before invoking CMake.
 - Existing historical per-run snapshots/build directories are not deleted.
-- `tools/tests/automation-runner.e2e.tests.ps1` now models the CMake source identity and includes fixture assertions for repeated default Configure calls and rejection of a mismatched cache.
+- `tools/tests/automation-runner.e2e.tests.ps1` models the CMake source identity and covers repeated default Configure calls, rejection of a mismatched cache, and a process-level overlap fixture. The overlap fixture uses a disposable repository/workspace and a deliberately delayed mocked CMake process; it does not access the user's persistent LDM build tree.
 
-**Evidence boundary:** implementation and fixtures were read back from Git and statically reviewed. No PowerShell fixture, Windows, MSVC, Build, CTest, GUI, package, or CI test was executed. The lock serializes `rod-dev` invocations; `rod-build.ps1` uses a separate default workspace (`RodOfMoses-Build`) and is not governed by this lock. Snapshot synchronization currently copies/overwrites present source files without pruning files removed from the source tree; no cleanup is performed. Sequential and overlapping Windows validation remains pending and is intentionally deferred by the Project Owner.
+**Evidence boundary:** On 2026-11-29, the Project Owner ran the combined report/runner fixtures successfully: 2 suites, 31 assertions, 0 failures. That run covered report parsing, runner behavior, stable default Configure identity, and mismatched-cache rejection; it preceded the newly added concurrency assertion. The concurrency assertion is committed as a fixture but remains pending a fresh local execution. No GUI, package, or CI execution occurred. The lock serializes `rod-dev` invocations; `rod-build.ps1` uses a separate default workspace (`RodOfMoses-Build`) and is not governed by this lock. Snapshot synchronization currently copies/overwrites present source files without pruning files removed from the source tree; no cleanup is performed.
 
 ### 27.3 Remaining owner decisions and deferred evidence
 
 - AUTO-R10: OpenCode/Ollama/model adoption remains an explicit owner decision. No model, service, connection, or pilot was initiated.
 - AUTO-R14: reintegrate shared settings or deliberately defer remains an owner/maintenance decision. No settings integration or configuration change was made.
-- AUTO-R16: parser implementation is included in the integrated `develop` baseline; fixture execution and fresh Windows/MSVC Debug/Release XML validation remain pending.
+- AUTO-R16: parser implementation and its report/runner fixtures are included in `develop`; the Project Owner ran both suites on 2026-11-29 (31 assertions, 0 failures). Fresh Windows/MSVC Debug/Release CTest XML generation and integrated report validation remain pending because the general local build/test run produced no matching XML reports.
 - AUTO-R07: current hosted CI, report/artifact retrieval, and clean-machine Release package acceptance remain deferred because Windows/cloud execution is excluded.
 - AUTO-MAINT: only read-only repository metadata and configuration review is permitted under the current $0/no-settings-change boundary; dependency merges and security-setting changes remain excluded.
 
