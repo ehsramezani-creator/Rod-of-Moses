@@ -183,8 +183,8 @@ This crosswalk is the canonical current disposition of every R-item. Detailed ev
 | R-12 | **CLOSED FOR TESTED SCENARIOS; NEW R-18 PATH OPEN** | Local Debug/Release builds, 24/24 CTest in each, and user-confirmed manual Direct/Recorded/Webcam lifecycle checks close the scenarios tested. A separate deactivate/change/reactivate path was identified by later static review and is tracked as R-18. This is not exhaustive race proof or automated GUI integration coverage. |
 | R-13 | **CLOSED — documentation provenance reconciled** | Current develop paths, historical hardstone source locations, and branch-specific checklist references are distinguished. |
 | R-14 | **OPEN — owner/maintenance decision** | Shared automation-settings integration was added and later removed. Decide whether to reintegrate it or leave it deferred; no active broken integration is asserted. |
-| R-15 | **IMPLEMENTED — fixture-validated; real persistent-workspace validation pending** | `rod-dev` uses a stable source snapshot and persistent build path with an exclusive workspace lock and CMake cache identity guard. Local Windows fixtures passed repeated Configure, mismatched-cache rejection, and two-process contention (lock-holder exit 0; overlapping invocation rejected). A real run against the persistent LDM workspace remains pending. |
-| R-16 | **IMPLEMENTED — fixture-validated; fresh Windows/MSVC XML evidence pending** | The parser preserves absent Errors as null, parses Disabled separately, and retains generic JUnit support. Local fixtures passed 11/11 report assertions and the combined runner suite passed 24/24; fresh current-version Debug/Release CTest XML generation and integrated report verification remain pending. |
+| R-15 | **IMPLEMENTED — persistent LDM workflow validated; repeat Configure check pending** | Real persistent LDM Configure, Debug/Release Build, and Debug/Release CTest passed; 58/58 tests passed. Local fixtures also passed repeated Configure, mismatched-cache rejection, and two-process contention. One additional Configure against the same persistent build tree remains as a narrow acceptance check. |
+| R-16 | **CLOSED — current Windows/MSVC JUnit integration validated (2026-11-29)** | Fresh Debug/Release CTest XML was generated and consumed by the Schema v2 report; 58/58 tests passed, with Errors unreported/null and Disabled/Skipped both 0. The 35 local fixture assertions also passed. See Section 23 and document 09, Section 27.9. |
 | R-17 | **CLOSED — roadmap/permission reconciliation** | Roadmap paths, code baseline, sequencing, and future Developer Agent permission boundaries are reconciled. No Developer/Reviewer workflow is implemented. |
 | R-18 | **OPEN — source-session generation on reactivation** | After simple Adaptor deactivation, source selection unlocks but sourceSessionActive_ remains true. A subsequent source change and reactivation can skip beginSourceSession() and leave old queued/in-flight results eligible. Static finding at hardstone c71a3a0; add focused test and GUI validation. |
 | R-19 | **OPEN — AlgorithmManagement runtime integration** | Registry/manager/preparation foundations exist and are built/tested, but MainWindow does not instantiate them, Template Matching bypasses them, and PreparedFrame is not bridged into AlgorithmInput. Define and validate the integration boundary. |
@@ -478,3 +478,38 @@ On 2026-11-24 the Project Owner temporarily authorized non-Windows automation in
 The Project Owner's 2026-11-28 direction now supersedes the temporary scope: `develop` is the sole authorized write branch, and task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only; the remote `auto` branch is no longer listed as of 2026-11-28. Do not recreate it or alter any residual local ref without owner direction. This does not authorize branch promotion, synchronization, deletion, or history rewriting.
 
 The technical decisions and acceptance gates for AUTO-R07, AUTO-R10, AUTO-R14, AUTO-R15, and AUTO-R16 remain in force as recorded in the backlog and document 09. In particular, Windows validation, hosted CI/cloud execution, account/security-setting changes, additional spend, and AI-tool adoption remain separately gated. Additional cloud spend remains $0.
+
+
+## 23. AUTO-R15 / AUTO-R16 persistent LDM validation outcome — 2026-11-29
+
+The Project Owner supplied a successful local Windows/MSVC validation report from branch `develop`, commit `c8104a5a5b10f5bfb3841d601bec635d8b652bfa`. The run used the stable persistent LDM workspace:
+
+- Source snapshot: `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot`
+- Build tree: `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`
+- Report directory: `%LOCALAPPDATA%\\RodOfMoses-LDM\\build\\automation-reports`
+
+**Observed results**
+
+| Stage | Result |
+|---|---:|
+| CMake Configure | PASS — 20.37 s |
+| Debug Build | PASS — 80.59 s |
+| Debug CTest | PASS — 29/29 |
+| Release Build | PASS — 121.24 s |
+| Release CTest | PASS — 29/29 |
+| Schema v2 report | PASS — SUCCESS, exit 0 |
+| Aggregate tests | 58/58 passed; 0 failures; 0 disabled; 0 skipped |
+
+CTest generated both Debug and Release JUnit files:
+- `20261129-011224-11f151d150a0451daa0dd460de29efeb-Debug-tests.xml`
+- `20261129-011224-11f151d150a0451daa0dd460de29efeb-Release-tests.xml`
+
+The integrated report consumed the two JUnit inputs and reported 58 total / 58 passed. The Errors field was blank/null, consistent with the CTest XML contract; it was not coerced to zero. JSON/text summary files were retained in the report directory. The preceding combined fixture execution passed 35/35 assertions, including JUnit shape/aggregation coverage and the two-process lock-contention scenario.
+
+**Disposition**
+- **R-15:** Real persistent LDM Configure, Debug/Release Build, and CTest workflow is validated. The isolated fixture already covers repeated default Configure; one additional Configure on the same persistent LDM build tree remains to verify repeat behavior against the real cache.
+- **R-16:** CLOSED. Fresh current Windows/MSVC Debug and Release JUnit XML generation and integrated Schema v2 report parsing/aggregation are validated; the parser fixtures also retain generic JUnit compatibility and nullable Errors/Disabled handling.
+- **Not established:** GUI/hardware acceptance, clean-machine package acceptance, hosted Windows CI, GitHub Actions, or cloud execution. The standalone package deployment messages emitted during Build do not constitute clean-machine package validation.
+- **Preservation:** No snapshot, build/cache directory, JUnit file, JSON report, or text report was deleted. No cloud execution or additional cloud spend occurred.
+
+This dated result supersedes the earlier pending-validation statements for R-15 and R-16 only within the evidence stated above; historical records remain as chronology.
