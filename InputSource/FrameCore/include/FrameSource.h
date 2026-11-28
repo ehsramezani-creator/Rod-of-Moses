@@ -88,6 +88,80 @@ struct RawFrame
 
 // All capture modules implement this interface. Implementations can wrap
 // Direct capture, recorded video, a webcam, or another future image source.
+// A bounded-lifecycle claim is made per operation and per concrete backend.
+// A cancellation mechanism alone is insufficient: the stop-to-return bound and
+// the evidence scope must also be supplied by the implementation.
+enum class SourceOperation : std::uint8_t
+{
+    Open,
+    Read,
+    Seek,
+    Close
+};
+
+enum class SourceCancellationMode : std::uint8_t
+{
+    None,
+    Cooperative,
+    InterruptibleCall,
+    AsynchronousAcknowledgement,
+    BoundedNaturalCompletion
+};
+
+struct SourceOperationGuarantee final
+{
+    // Seek is optional for sources that do not expose a seek operation.
+    bool required = true;
+    SourceCancellationMode mode = SourceCancellationMode::None;
+    std::optional<std::chrono::nanoseconds> maxStopToReturn;
+    // Stable reference to the test/report establishing this backend guarantee.
+    std::string evidenceId;
+    // Exact supported backend/platform scope (for example, API + Windows build).
+    std::string environment;
+
+    bool isQualified() const noexcept
+    {
+        if (!required)
+            return true;
+
+        return mode != SourceCancellationMode::None &&
+            maxStopToReturn.has_value() &&
+            *maxStopToReturn > std::chrono::nanoseconds::zero() &&
+            !evidenceId.empty() &&
+            !environment.empty();
+    }
+};
+
+struct SourceLifecycleContract final
+{
+    std::uint32_t version = 1;
+    SourceOperationGuarantee open;
+    SourceOperationGuarantee read;
+    SourceOperationGuarantee seek{false};
+    SourceOperationGuarantee close;
+
+    std::optional<SourceOperation> firstUnqualifiedOperation() const noexcept
+    {
+        if (!open.isQualified()) return SourceOperation::Open;
+        if (!read.isQualified()) return SourceOperation::Read;
+        if (!seek.isQualified()) return SourceOperation::Seek;
+        if (!close.isQualified()) return SourceOperation::Close;
+        return std::nullopt;
+    }
+
+    bool supportsBoundedLifecycle() const noexcept
+    {
+        return version == 1 && !firstUnqualifiedOperation().has_value();
+    }
+};
+
+struct SourceLifecycleAdmission final
+{
+    bool admitted = false;
+    std::optional<SourceOperation> failedOperation;
+    std::string reason;
+};
+
 class IFrameSource
 {
 public:
@@ -111,6 +185,40 @@ public:
         result.displayName = name();
         return result;
     }
+
+    // Fail closed by default. A backend must explicitly provide evidence for
+    // every required operation before a bounded worker may admit it.
+    virtual SourceLifecycleContract lifecycleContract() const
+    {
+        return {};
+    }
+};
+
+// Shared runtime admission predicate for any future bounded source worker.
+// A missing operation guarantee, bound, evidence reference, or environment
+// scope rejects the source; a timeout wrapper is not represented by this API.
+inline SourceLifecycleAdmission evaluateBoundedLifecycleAdmission(
+    const IFrameSource& source)
+{
+    const auto contract = source.lifecycleContract();
+    const auto failed = contract.firstUnqualifiedOperation();
+    if (contract.version != 1)
+        return {false, std::nullopt, "Unsupported source lifecycle contract version"};
+    if (!failed)
+        return {true, std::nullopt, {}};
+
+    const char* operation = "unknown";
+    switch (*failed)
+    {
+    case SourceOperation::Open: operation = "open"; break;
+    case SourceOperation::Read: operation = "read"; break;
+    case SourceOperation::Seek: operation = "seek"; break;
+    case SourceOperation::Close: operation = "close"; break;
+    }
+    return {false, failed,
+        std::string("Source is not eligible for bounded lifecycle: missing verified ") +
+        operation + " cancellation/maximum-blocking contract"};
+}
 };
 
 } // namespace framecore
