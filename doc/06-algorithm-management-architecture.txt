@@ -24,8 +24,8 @@ The current library contains:
 The library is compiled and linked to InputSourceApp and has dedicated registry, manager, and frame-preparation test executables. However, the application does not instantiate this library's manager or registry. The registry is not populated with a production algorithm module in the active GUI path.
 
 Important current API boundaries and limitations:
-- AlgorithmManager holds a non-owning reference to AlgorithmRegistry; the registry must outlive the manager.
-- AlgorithmRegistry has no internal synchronization. Treat registration/enumeration as startup-thread operations unless a future change adds a concurrency contract.
+- AlgorithmManager retains a shared/owned `std::shared_ptr<const AlgorithmRegistry>`; the registry lifetime is therefore not dependent on an external stack owner.
+- AlgorithmRegistry access is synchronized in the current develop implementation. Registration/enumeration concurrency must still follow the registry API's locking behavior; do not infer that module implementations or GUI state are automatically thread-safe.
 - AlgorithmManager::submit() accepts adaptor::NormalizedFrame and forwards it to its dispatcher. It does not call BaseFrameFactory or FramePreparationService.
 - FramePreparationService is independently usable and tested, but its PreparedFrame is not accepted by the current AlgorithmConnector::AlgorithmInput contract.
 - BaseFrameFactory copies the full BGR frame into owned immutable storage. Each distinct preparation request then creates its own output pixel storage; identical requests are shared only within one preparation batch. Multiple distinct representations for the same source frame can therefore increase memory bandwidth and peak memory. Benchmark and budget this before enabling many algorithms or large target sizes.
@@ -177,3 +177,57 @@ The registry/manager foundation is still not the active MainWindow algorithm pat
 R-19 remains open for the runtime-boundary decision and one authoritative dispatch path. R-22 remains open for bounded capture/normalization scheduling away from the GUI thread. R-28 remains open for versioned coordinate-transform provenance. The R-21 implementation work is partially complete, while representative workload benchmarks and long-session Windows memory observations remain outstanding.
 
 **Evidence boundary:** the source changes and test results were carried from the remediation feature branch through merge commit `5315cc1de7c6127b967cb99c762037ca461bb0a3`. This documentation update did not execute tests or rebuild the application.
+
+## 13. ENG-R19 runtime-boundary assessment — develop review, 2026-11-29
+
+**Status:** Technical assessment prepared; Project Owner architecture decision still required. This section is a recommendation, not an accepted architecture decision or implementation authorization.
+
+### 13.1 Current implementation verified on develop
+
+The current source has two distinct paths:
+
+1. **Active MainWindow path:** capture source → FrameCore `StandardFrame` plus separate `SourceDescriptor` → `AdaptorProcessor` → immutable shared `adaptor::NormalizedFrame` → `AlgorithmDispatcher` → per-connector bounded worker queue → connector.
+2. **AlgorithmManagement foundation:** `AlgorithmRegistry` → `AlgorithmManager` → its owned `AlgorithmDispatcher`, with module/configuration/result lifecycle contracts. `AlgorithmManager::submit(shared_ptr<const NormalizedFrame>)` currently forwards the same normalized-frame contract to its dispatcher.
+3. **Separate preparation path:** `StandardFrame` → `BaseFrameFactory` → owned immutable `BaseFrame` → `FramePreparationService` → `PreparedFrame` plus `CoordinateMapping`. This path is not invoked by `AlgorithmManager::submit` and is not bridged into `AlgorithmConnector::AlgorithmInput`.
+
+The current `AlgorithmInput` retains a shared const `NormalizedFrame`, memory lease, delivery time, source generation, and configuration epoch. `NormalizedFrame` carries pixel/color format, media timestamp, steady-clock capture/normalization times, source name/descriptor, and sequence. These are already the live connector-ingress semantics and should not be discarded during integration.
+
+### 13.2 Recommended boundary for owner review
+
+**Recommendation: make AlgorithmManagement the application-facing algorithm lifecycle/registration boundary, while retaining AlgorithmDispatcher as its internal execution engine. Keep the existing NormalizedFrame/AlgorithmInput contract as the authoritative ingress for the first integration stage.**
+
+Consequences:
+
+- MainWindow should eventually submit accepted normalized frames to one application-owned `AlgorithmManager`, not independently manage a second dispatcher path for managed algorithms.
+- AlgorithmManager remains responsible for module registration lookup, configuration validation, enable/disable/reconfigure/remove, worker lifecycle, result routing, and source-session generation forwarding.
+- AlgorithmDispatcher remains the lower-level bounded execution/fan-out/worker mechanism owned by AlgorithmManager; it is not a competing application-level manager.
+- Preserve shared immutable frame ownership and the existing generation, configuration-epoch, sequence, source descriptor, capture/media timestamp, and memory-accounting semantics end to end.
+- UI result handling must remain queued to the GUI thread. Result handlers execute on worker threads and must not synchronously invoke lifecycle operations that can join the calling worker.
+- Keep module registration static/compile-time for now. Dynamic loading, ABI promises, external installation, and generic management UI are separate decisions and are not prerequisites for choosing one runtime dispatch boundary.
+
+### 13.3 FramePreparationService disposition
+
+**Recommendation: explicitly defer FramePreparationService/PreparedFrame from the authoritative runtime ingress for this stage; preserve the implementation and its tests.**
+
+Rationale:
+
+- AlgorithmManager already accepts the production `NormalizedFrame` contract and forwards it without requiring a second full-frame conversion.
+- BaseFrameFactory creates owned pixel storage from StandardFrame, and preparation requests may create additional output storage. Introducing this path into every submitted frame before demonstrating a concrete shared-preparation requirement risks redundant copies, memory bandwidth, and peak-memory growth.
+- The current PreparedFrame contract is not accepted by AlgorithmConnector::AlgorithmInput; a bridge would be a new public contract, not a harmless wiring change.
+- Reconsider shared preparation only when real modules declare incompatible input requirements that cannot be served efficiently by the current normalized input. At that point, specify one conversion/ownership boundary, cache scope and lifetime, CoordinateMapping propagation, and resource accounting before implementation.
+
+This deferral does not delete or deprecate BaseFrame, PreparedFrame, FramePreparationService, or CoordinateMapping. It avoids claiming that they are part of the live dispatch pipeline.
+
+### 13.4 Required decisions and implementation gates
+
+Before any runtime migration, the Project Owner must accept or revise:
+
+1. AlgorithmManager as the sole application-facing algorithm lifecycle/dispatch boundary, with AlgorithmDispatcher internal to it.
+2. NormalizedFrame/AlgorithmInput as the authoritative ingress for the first integration stage.
+3. FramePreparationService/PreparedFrame as preserved but not mandatory in that first stage.
+4. The ownership of AlgorithmManager, registry/module registration lifetime, result callbacks, and source-session generation transitions in MainWindow.
+5. The migration/rollback boundary and behavior-preserving tests for existing Template Matching behavior.
+
+The current synchronous connector `process()` contract has no cooperative cancellation/deadline. The R-26 bounded-cancellation/shutdown decision must be resolved before integrating long-running or untrusted modules; otherwise source transitions and shutdown can wait indefinitely. The separate ALG-2B approval gate still governs the independent Algorithm Management UI and Template Matching module migration.
+
+**No application source, CMake target, runtime wiring, or public API was changed by this assessment. No Build, test, GUI, or hardware validation was run.**
