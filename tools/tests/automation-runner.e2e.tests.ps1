@@ -240,7 +240,10 @@ exit /b %ROM_MOCK_EXIT%
         throw 'The isolated lock-holder Configure process did not finish within 30 seconds.'
     }
     $lockProcess.Refresh()
-    Assert-RunnerTest ($lockProcess.ExitCode -eq 0) 'rod-dev lock-holder Configure completes successfully after contention'
+    $lockStdoutText = if (Test-Path -LiteralPath $lockStdout) { Get-Content -LiteralPath $lockStdout -Raw } else { '<stdout file missing>' }
+    $lockStderrText = if (Test-Path -LiteralPath $lockStderr) { Get-Content -LiteralPath $lockStderr -Raw } else { '<stderr file missing>' }
+    $lockCompletionMessage = "rod-dev lock-holder Configure completes successfully after contention (exit=$($lockProcess.ExitCode)); stdout: $lockStdoutText; stderr: $lockStderrText"
+    Assert-RunnerTest ($lockProcess.ExitCode -eq 0) $lockCompletionMessage
     $lockProcess = $null
     Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue
 
