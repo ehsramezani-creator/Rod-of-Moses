@@ -46,6 +46,45 @@ void testSourceLifecycleContractFailsClosedByDefault()
     CHECK(!admission.reason.empty());
 }
 
+void testQualifiedSourcePassesBoundedAdmission()
+{
+    class QualifiedSource final : public IFrameSource
+    {
+    public:
+        QualifiedSource()
+        {
+            const auto qualify = [](SourceOperationGuarantee& operation,
+                                    const char* evidence)
+            {
+                operation.mode = SourceCancellationMode::AsynchronousAcknowledgement;
+                operation.maxStopToReturn = std::chrono::milliseconds(15);
+                operation.evidenceId = evidence;
+                operation.environment = "Pinned deterministic test backend";
+            };
+            qualify(contract_.open, "open");
+            qualify(contract_.read, "read");
+            qualify(contract_.close, "close");
+        }
+
+        bool open() override { return true; }
+        bool read(RawFrame&) override { return false; }
+        bool isOpened() const override { return false; }
+        void close() noexcept override {}
+        std::string name() const override { return "qualified-source"; }
+        SourceLifecycleContract lifecycleContract() const override
+        {
+            return contract_;
+        }
+
+    private:
+        SourceLifecycleContract contract_;
+    } source;
+
+    const auto admission = evaluateBoundedLifecycleAdmission(source);
+    CHECK(admission.admitted);
+    CHECK(!admission.failedOperation.has_value());
+}
+
 void testSourceLifecycleContractRequiresEvidenceAndFiniteBounds()
 {
     SourceLifecycleContract contract;
@@ -236,6 +275,7 @@ int main(int argc, char* argv[])
 
     testSourceLifecycleContractFailsClosedByDefault();
     testSourceLifecycleContractRequiresEvidenceAndFiniteBounds();
+    testQualifiedSourcePassesBoundedAdmission();
     testBgrFramePreservesNativeSize();
     testMissingMediaTimestampRemainsUnavailable();
     testFrameManagerOwnsIndependentImageData();
