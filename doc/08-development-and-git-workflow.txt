@@ -120,7 +120,7 @@ Git/GitHub governance, branch responsibilities, review gates, preservation rules
 
 ## 10. Owner-directed scope — updated 2026-11-28
 
-The active and sole authorized write branch is `develop`. Task-scoped changes to application source code, modules, automation, and documentation are authorized on this branch, subject to the central backlog, architecture/owner approval gates, and explicit validation permissions. `hardstone` and `master` remain read-only. The temporary `auto` branch is not a write target and must be preserved for owner-managed disposition. The assistant's working responsibilities combine Technical Lead, Technical Writer, and Technical Project Manager, with Software Architect review where architecture boundaries are affected. Every completed authorized change must be committed and read back from Git.
+The active and sole authorized write branch is `develop`. Task-scoped changes to application source code, modules, automation, and documentation are authorized on this branch, subject to the central backlog, architecture/owner approval gates, and explicit validation permissions. `hardstone` and `master` remain read-only. The remote `auto` branch is no longer listed as of 2026-11-28; do not recreate it or alter any residual local ref without owner direction. The assistant's working responsibilities combine Technical Lead, Technical Writer, and Technical Project Manager, with Software Architect review where architecture boundaries are affected. Every completed authorized change must be committed and read back from Git.
 
 The five permanent rules in root `temp.txt` remain authoritative. In particular, no tests or local application execution are to be initiated unless the Project Owner explicitly requests them.
 
@@ -168,7 +168,7 @@ The 2026-11-24 owner instruction temporarily restricted non-Windows automation w
 
 - `develop` is now the sole authorized write branch.
 - Task-scoped application source/module, automation, and documentation changes are authorized on `develop`, subject to the active backlog and architecture approval gates.
-- `hardstone` and `master` remain read-only. The temporary `auto` branch must be preserved for owner-managed disposition and is not a write target.
+- `hardstone` and `master` remain read-only. The remote `auto` branch is no longer listed as of 2026-11-28; do not recreate it or alter any residual local ref without owner direction.
 - Build, test, GUI/hardware, package/deployment, GitHub Actions, cloud, paid, quota, account, security-setting, and branch-protection operations remain separately gated; no such permission is implied by the branch/source authorization.
 - AI-tool adoption remains deferred by the owner decision recorded in the automation documents.
 
