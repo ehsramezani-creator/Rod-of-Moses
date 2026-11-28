@@ -233,13 +233,15 @@ The current central status is in doc/DEVELOPMENT-BACKLOG.txt. These items remain
 - Branch/workflow observation — auto is not included in Windows CI push/PR filters. The branch is unprotected according to the branch listing; branch protection/ruleset details could not be fully inspected because the protection endpoint returned 403.
 - Current billing/usage and live security settings remain unverified in this audit.
 
-### 9. Required boundaries for future automation work
+### 9. Historical audit boundaries (2026-11-24; superseded 2026-11-28)
+
+The restrictions in this subsection describe the 2026-11-24 audit checkpoint only. The 2026-11-28 owner direction in the final addendum supersedes the `auto`-only and no-application-source restrictions; separate validation, cloud-cost, account/security, and AI-adoption gates remain.
 
 - The automation pause dated 2026-11-19 remains in force. This audit is inspection/documentation only.
 - Keep additional cloud spend at $0. Do not enable paid usage, raise spending limits, trigger or rerun Actions, or create artificial PRs.
-- Do not modify application source/modules.
-- Do not modify workflows, scripts, Dependabot settings, repository settings, branch refs, or any branch other than auto.
-- Keep auto as the only writable branch under Rule 6. Reading all other branches is permitted; modifying any file outside auto is prohibited.
+- Historical restriction at the 2026-11-24 checkpoint: do not modify application source/modules. Superseded by the task-scoped source/module authorization on `develop` dated 2026-11-28.
+- Historical 2026-11-24 restriction: no workflow/script/Dependabot/repository-setting or branch-ref changes, and no writes outside `auto`. Current restrictions and permissions are defined by the 2026-11-28 owner addendum.
+- Historical 2026-11-24 branch rule: `auto` was then the only writable branch. Rule 6 now designates `develop` as the sole writable branch.
 - Preserve existing snapshots, build trees, packages, logs, artifacts, branches, and unrelated work.
 - Keep local fixture/mock evidence, local Windows execution, hosted CI evidence, artifact retrieval, and clean-machine package evidence distinct.
 - The direct CMake/MSBuild/CTest path must remain usable independently of automation.
@@ -265,14 +267,16 @@ All active, paused, approval-gated, and optional development tasks are tracked i
 The six permanent rules above remain unchanged and authoritative.
 
 
-## Owner-requested prioritized list of remaining automation work — 2026-11-24
+## Historical owner-requested prioritized automation handoff — 2026-11-24 (superseded 2026-11-28)
+
+The P0–P7 ordering and branch scope below are a dated handoff snapshot, not the current write authorization. The latest task status is in `doc/DEVELOPMENT-BACKLOG.txt`; the 2026-11-28 owner direction at the end of this file supersedes the temporary `auto`-only and source-code restrictions.
 
 **Purpose and authority:** This section is a concise, priority-ordered automation handoff requested by the Project Owner. It summarizes the automation items already tracked in `doc/DEVELOPMENT-BACKLOG.txt`; it does not replace that canonical register or create permission to execute paused work. The automation pause dated 2026-11-19 remains active. All items below are **OPEN / NOT COMPLETE** unless explicitly described otherwise. Priority means recommended dependency/execution order after the owner reopens the workstream, not permission to start now.
 
 ### P0 — Owner reopening and zero-cloud-spend gate
 
 - **SATISFIED FOR SCOPED NON-WINDOWS WORK:** On 2026-11-24 the Project Owner explicitly authorized execution of the listed automation tasks.
-- Scope: read-only investigation, documentation, and automation-tooling implementation on `auto` only.
+- Historical 2026-11-24 scope: read-only investigation, documentation, and automation-tooling implementation on `auto` only. Superseded by the 2026-11-28 `develop` authorization.
 - Restrictions: no Windows tests/builds, application/package validation, GitHub Actions trigger/reruns, paid fallback, quota increase, or additional cloud spend. Application source/modules and all other branches remain read-only.
 - Current Actions allowance/billing is still unverified; maintain the $0 constraint by performing no cloud execution.
 
@@ -285,7 +289,7 @@ The six permanent rules above remain unchanged and authoritative.
 
 ### P2 — Correct CTest JUnit report compatibility (AUTO-R16)
 
-- **IMPLEMENTED ON `auto` — static review only; execution/Windows evidence pending.** The Project Owner's 2026-11-24 reopening now permits non-Windows automation work generally, but Windows tests/builds and CI remain excluded.
+- **Implemented and integrated into `develop` by 2026-11-28 — static review only; fixture/Windows evidence pending.** The Project Owner's 2026-11-24 reopening now permits non-Windows automation work generally, but Windows tests/builds and CI remain excluded.
 - The parser accepts suites with `tests`, `failures`, `disabled`, and `skipped` but no aggregate `errors`; it returns `Errors = null` if any aggregated suite omits `errors`, and exposes `Disabled` separately (missing `disabled` defaults to zero).
 - `Passed` is calculated as `Total - Failures - Skipped - Disabled`. Generic JUnit inputs with explicit `errors` retain their numeric Errors value.
 - Updated `automation-report.ps1`, `rod-build.ps1`, `rod-dev.ps1`, report fixtures, and runner E2E fixtures. Coverage now includes both XML shapes, nonzero generic Errors, nullable Errors, Disabled aggregation, two-report Debug/Release-style aggregation, and Schema v2/report propagation.
@@ -293,7 +297,7 @@ The six permanent rules above remain unchanged and authoritative.
 
 ### P3 — Local LDM source/build identity and concurrency (AUTO-R15)
 
-- **IMPLEMENTED ON `auto` — STATIC REVIEW ONLY; WINDOWS VALIDATION DEFERRED.**
+- **Implemented and integrated into `develop` by 2026-11-28 — STATIC REVIEW ONLY; WINDOWS VALIDATION DEFERRED.**
 - Selected design: stable source snapshot at `%LOCALAPPDATA%\RodOfMoses-LDM\source-snapshot` paired with persistent `%LOCALAPPDATA%\RodOfMoses-LDM\build`.
 - `rod-dev.ps1` now acquires an exclusive `rod-dev.lock`, reuses the stable source path, and rejects missing/mismatched CMake `CMAKE_HOME_DIRECTORY` cache identity. This preserves separate configure/build/test/run actions and prevents overlapping `rod-dev` operations.
 - E2E fixture definitions now cover repeated Configure calls and mismatched-cache rejection. No fixture, PowerShell, Windows, MSVC, Build, CTest, GUI, package, or CI test was run.
@@ -336,8 +340,8 @@ The six permanent rules above remain unchanged and authoritative.
 
 1. P0 owner reopening + zero-cloud-spend gate — **SATISFIED FOR NON-WINDOWS WORK; cloud allowance remains unverified**.
 2. P1 hosted-runner failure diagnosis — **READ-ONLY RECHECK COMPLETE; ROOT CAUSE UNKNOWN**.
-3. P2 JUnit parser compatibility — **IMPLEMENTED ON AUTO; static review only; fixture execution and Windows/MSVC evidence pending**.
-4. P3 LDM source/build identity and concurrency — **IMPLEMENTED ON AUTO; static review only; Windows validation deferred**.
+3. P2 JUnit parser compatibility — **IMPLEMENTED AND INTEGRATED INTO DEVELOP; static review only; fixture execution and Windows/MSVC evidence pending**.
+4. P3 LDM source/build identity and concurrency — **IMPLEMENTED AND INTEGRATED INTO DEVELOP; static review only; Windows validation deferred**.
 5. P4 shared-settings integration — **DEFERRED BY OWNER until Windows validation is available and explicitly authorized**.
 6. P5 AI-tool adoption — **DEFERRED BY OWNER; new explicit adoption decision required to reopen**.
 7. P6 current hosted CI, artifact, and clean-machine acceptance — **BLOCKED; Windows/cloud execution excluded and separate cloud authorization required**.
@@ -359,7 +363,7 @@ This addendum completes the inventory of findings from the requested review of e
 - All **26 files** in `roles/` on `auto` were read, not only the role index or selected examples.
 - The reviewed role set includes Automation Engineer, Build/Release Engineer, QA Engineer, Software Security Engineer, Technical Writer, Developer Agent, Independent Engineering Reviewer, and the other project role definitions.
 - These documents define role responsibilities, review expectations, and engineering practices. They do **not** grant branch-write authority or reopen paused work.
-- For this workstream, the Project Owner's current branch rule in Rule 6 is controlling: read any branch, write only `auto`. Any older role/document wording that implies another writable branch is subordinate to that owner rule.
+- Historical 2026-11-24 conclusion: Rule 6 then designated `auto` as the only writable branch. This conclusion is superseded by the 2026-11-28 owner direction and current Rule 6.
 
 ### B. Cross-branch tree and automation-file comparison
 
@@ -406,7 +410,7 @@ The `master` branch contains the older workflow blob `c80a7f237e136c7beffcc1ca92
 
 The audit found the following inconsistencies requiring documentation reconciliation when separately authorized:
 
-1. `AGENTS.md` and `roles/README.txt` contain older wording that identifies `develop` as the only writable branch. This conflicts with the Project Owner's latest Rule 6 in this file. **Rule 6 controls; only `auto` may be modified.**
+1. Historical 2026-11-24 inconsistency: `AGENTS.md` and `roles/README.txt` then named `develop` as writable while the temporary Rule 6 named `auto`. The current Rule 6 and updated repository instructions now consistently authorize `develop` only.
 2. `AGENTS.md` describes five permanent `temp.txt` rules, while the current file contains six.
 3. `AGENTS.md` says `temp.txt` should not be used as a task list, while this file contains the owner-requested P0–P7 automation handoff. The canonical development task register remains `doc/DEVELOPMENT-BACKLOG.txt`; the P0–P7 list is a concise automation handoff and must not be mistaken for authorization.
 4. Some historical documents describe earlier SharedRunner/LDM capabilities. Those descriptions must remain explicitly historical; the current `rod-dev.ps1` entry point is Native-only and does not implement the earlier lock/stable-snapshot model.
@@ -425,7 +429,7 @@ No other branch or document was changed to reconcile these findings.
 
 The completed work is repository inspection and documentation of historical evidence. The automation foundation exists, but the workstream remains paused. The unresolved technical and approval items are P0–P7 above, including unknown causes for the short hosted-job failures, CTest JUnit compatibility, LDM source/build identity and concurrency, shared-settings direction, AI-tool adoption decision, current hosted/clean-machine acceptance, and recurring manual maintenance.
 
-**Current authority and safety state:** all branches may be read; only `auto` may be written. The automation pause remains active. Keep additional cloud spend at $0. No CI/build/test execution, workflow/script/settings/security changes, application-source changes, or other-branch writes are authorized by this audit update.
+**Authority and safety state at the 2026-11-24 audit checkpoint (historical):** all branches could be read; only `auto` could be written; the automation pause and no-source-change restriction were active. This was superseded on 2026-11-28 by the owner direction recorded at the end of this file. Validation, cloud-spend, account/security, and AI-adoption gates remain separately applicable.
 
 
 ---
