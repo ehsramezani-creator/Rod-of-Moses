@@ -669,3 +669,35 @@ The current FrameCore source contract and all three concrete source implementati
 **Required source contract evidence before admission:** bounded/cancellable open, read, seek (where supported), and close behavior; a defined owner-thread stop sequence; cancellation while idle and during an in-flight operation; source-switch/close behavior; and a measured upper bound on the supported Windows backend. If a backend cannot provide safe in-process interruption, keep it outside bounded mode until a separate isolation decision is approved. Do not infer that a timeout wrapper interrupts the underlying call.
 
 **Evidence boundary:** static review of `InputSource/FrameCore/include/FrameSource.h`, DirectFrameSource, RecordedFrameSource, WebcamFrameSource, and WebcamCapture. No Build, CTest, GUI, hardware, or timing validation was performed.
+
+
+### 26.10 ENG-R22 source-operation contract and backend strategy — design decision, 2026-11-29
+
+**Decision:** Do not add a bare std::stop_token overload to IFrameSource and treat it as proof of cancellation. A token checked before or after a synchronous backend call cannot interrupt that call. The source contract must express eligibility per operation and per concrete backend, and bounded-mode admission must reject a source unless every operation used by its lifecycle satisfies the contract.
+
+**Required contract shape (design, not yet implemented):**
+
+- Define operation-level guarantees for open, read, seek (when supported), and close/backend teardown. A source-level boolean such as supportsCancellation() is too coarse: read may be interruptible while open or close is not.
+- For each operation, record the cancellation mechanism (none, cooperative checkpoint, interruptible backend call, or asynchronous cancellation/acknowledgement) and, only where established, a maximum stop-to-return interval. State whether the guarantee applies while idle, during an in-flight call, and during teardown.
+- Keep all operations and destruction on the source's owning worker/thread. A cancellation request is delivered to that owner; it must not call close() concurrently with read() or destroy COM/D3D/OpenCV state from another thread.
+- A timeout around a synchronous call, a token checked only at call boundaries, or a benchmark average is not a cancellation guarantee. A measured maximum is admissible only when the test protocol, backend/version, platform, hardware scope, and margin are documented and the guarantee is honestly limited to that supported environment.
+- Runtime bounded-mode admission must inspect the concrete source/backend contract and reject any source with an unqualified lifecycle operation. Do not silently downgrade to unbounded operation. If a separately named responsiveness-only mode is ever proposed, it must be explicitly designed and labeled as potentially unbounded; it is not part of this accepted bounded path.
+- Keep the existing synchronous source path unchanged until a backend has passed its own contract tests. Moving an unqualified source to a worker may improve GUI responsiveness, but cannot be represented as bounded shutdown.
+
+**Backend strategy and order:**
+
+1. **Direct / Windows Graphics Capture + D3D11 — first candidate for investigation, not yet eligible.** Preserve TryGetNextFrame() as a polling acquisition rather than introducing a blocking wait. Investigate a non-waiting GPU-readback strategy (for example, a staging-resource ring and non-blocking readiness/Map handling) so a busy GPU causes a dropped/deferred frame rather than an unbounded wait. D3D11_MAP_FLAG_DO_NOT_WAIT and related readiness checks are candidates only; they do not by themselves prove a finite driver-call duration. Include device removal, resize/recreate, Map/Unmap, and close while a frame is in flight in deterministic and Windows integration coverage. Do not claim boundedness until the complete WinRT/D3D path and teardown are covered.
+2. **Webcam / Media Foundation — replace the synchronous read path before bounded admission.** Investigate the asynchronous Source Reader callback model, with a serialized request/response state machine, cancellation/flush acknowledgement, and teardown that waits for callbacks to quiesce before releasing COM/MF objects on the owning thread. Verify the exact cancellation and shutdown semantics on supported Windows versions. The current synchronous IMFSourceReader::ReadSample() path is not eligible. The OpenCV fallback remains explicitly ineligible unless its concrete backend gains an independently verified interruptible/max-blocking contract; backend fallback must not bypass admission.
+3. **Recorded / OpenCV VideoCapture — last, and likely requires a different decoder boundary.** The current synchronous VideoCapture::read/open/set/release API does not expose the required interruption contract. Investigate a decoder/backend API with an explicit interrupt callback or genuinely asynchronous decode and a bounded cancellation acknowledgement. FFmpeg's interrupt-callback mechanism may be evaluated as a candidate only after checking the actual linked backend, vcpkg availability, licensing, Windows support, and teardown semantics; do not assume OpenCV exposes that mechanism. Until then, Recorded remains outside bounded mode.
+
+**Admission and acceptance sequence:**
+
+1. Specify the operation-level capability/result types and lifecycle state machine without changing current source behavior.
+2. Implement runtime admission so legacy/unqualified sources are rejected from bounded mode; test rejection for all current source implementations before any backend is declared eligible.
+3. Implement and validate one backend at a time, starting with Direct as the least disruptive candidate; do not enable it based on API shape alone.
+4. For each backend, test cancellation before entry, while idle, during an in-flight read, during open/seek where applicable, and during close/teardown; test source switch, repeated stop, failure/device removal, callback quiescence, and owner-thread destruction.
+5. Record worst observed stop-to-return and teardown durations with environment/backend details. Do not publish a numeric bound or hard-real-time claim from unrepresentative measurements.
+
+**Current source eligibility:** Direct, Recorded, and Webcam are all **NOT ELIGIBLE** for the bounded-lifecycle worker on the evidence currently available. Direct is the first investigation candidate only. No source contract/API or backend implementation has been changed by this design decision.
+
+**Evidence boundary:** current-develop static source review and architecture decision only. No backend prototype, Build, CTest, GUI, hardware, or timing validation was performed.
