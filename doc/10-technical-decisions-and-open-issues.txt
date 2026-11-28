@@ -530,9 +530,9 @@ This section supersedes older status summaries in Sections 8, 15, 18, and 20–2
 
 `doc/DEVELOPMENT-BACKLOG.txt` is the sole authority for active task status, sequencing, blockers, and acceptance criteria. This section is a concise technical cross-reference, not a duplicate checklist. `develop` remains the sole authorized write branch; `hardstone` and `master` remain read-only. No branch promotion/synchronization, hosted CI/cloud action, account/security-setting change, or additional spend is authorized here.
 
-## 25. ENG-R19 architecture assessment — 2026-11-29
+## 25. ENG-R19 architecture decision — ACCEPTED 2026-11-29
 
-**Status: PROPOSED — Project Owner decision required.** This is a technical recommendation based on the current `develop` source review; it is not an accepted decision and does not authorize runtime migration.
+**Status: ACCEPTED by Project Owner.** AlgorithmManager is the intended sole application-facing algorithm lifecycle/submission boundary; AlgorithmDispatcher remains its internal execution/fan-out engine. NormalizedFrame/AlgorithmInput is the authoritative ingress for the first integration stage. FramePreparationService/PreparedFrame is preserved but not mandatory in that stage. Static registration remains in scope; dynamic plugins, generic management UI, and Template Matching migration remain separate topics, with ALG-2B approval still required.
 
 ### Verified current boundary
 
@@ -555,4 +555,70 @@ This section supersedes older status summaries in Sections 8, 15, 18, and 20–2
 - The migration must preserve existing Template Matching behavior and source-session generation semantics. Its actual migration to an `IAlgorithmModule` and related UI work remain under the separate ALG-2B approval gate.
 - Any accepted decision must specify manager/registry lifetime, registration timing, callback threading, source-session forwarding, migration/rollback, and focused tests.
 
-**Current disposition:** ENG-R19 preparatory review is complete at the documentation level; the architecture choice remains pending Project Owner approval. No source/API/runtime changes or validation runs were performed. See document 06, Section 13. R-19 remains OPEN — APPROVAL GATED until the owner records the decision.
+**Current disposition:** Architecture decision accepted by the Project Owner on 2026-11-29. The decision prerequisite for ENG-R22 is satisfied. This does not claim runtime integration or validation; those remain separate work. No source/API/runtime changes or validation runs were performed during the decision review. See document 06, Sections 13–14.
+
+## 26. ENG-R22 — bounded off-GUI capture and normalization design — 2026-11-29
+
+**Status: DESIGN BASELINE RECORDED; implementation and Windows validation remain outstanding.** This section is based on a static review of current `develop` source, including `InputSource/src/main.cpp`, `InputSource/src/LifecycleTaskRunner.h`, `FrameCore/FrameManager`, and `Adaptor/AdaptorProcessor`. No source code was changed and no runtime measurements were performed.
+
+### 26.1 Current verified GUI-thread work
+
+- A GUI-owned `QTimer` (nominal interval 30 ms) calls `MainWindow::updatePreview()`.
+- That callback selects the active source and synchronously calls Webcam, Recorded, or Direct `read()`.
+- The same GUI callback then calls `FrameManager::process()`, `showFrame()`, and `AdaptorProcessor::submitFrame()`. AdaptorProcessor performs input adaptation, profile validation, spatial/pixel normalization, and temporal admission synchronously under its mutex.
+- `submitFrameToAdaptor()` drains normalized output and submits it to the active AlgorithmDispatcher. Connector execution is already on dispatcher worker threads; capture, FrameCore conversion, Adaptor normalization and GUI presentation remain on the GUI thread.
+- `LifecycleTaskRunner` is a one-shot helper for lifecycle operations, not a continuous frame scheduler. It joins its QThread during teardown and does not provide cancellation or a bounded join for a non-cooperative task.
+
+### 26.2 Accepted architectural constraints
+
+The ENG-R19 decision establishes AlgorithmManager as the future application-facing algorithm boundary, with AlgorithmDispatcher internal to it. ENG-R22 must not add a second application dispatch path. The worker-to-algorithm handoff must preserve the existing immutable `NormalizedFrame` ingress and all source-generation/configuration-epoch/sequence/descriptor/time/memory-accounting semantics.
+
+### 26.3 Recommended worker topology
+
+Use one explicitly owned capture/processing worker per active MainWindow source session (not one unbounded thread per frame):
+
+1. The worker owns the active source object's open/read/seek/close lifecycle and its thread-affine capture resources. Source objects must not be read or mutated concurrently from the GUI thread.
+2. The worker performs source read, FrameManager conversion, and AdaptorProcessor input/normalization/temporal admission in a serialized pipeline. Adaptor configuration changes become commands applied at a defined frame boundary, not unsynchronized cross-thread calls.
+3. The worker publishes immutable, owned presentation snapshots and normalized algorithm frames to consumers. Algorithm submission is performed through the single accepted manager boundary when that runtime integration is separately implemented; until then, preserve the existing dispatcher behavior without creating a parallel path.
+4. All widget access, QPixmap/QImage presentation, labels, controls, dialogs, and GUI state mutation remain on the GUI thread through queued signals or queued invocations. No worker callback may directly touch a QWidget.
+5. A GUI timer may remain for display refresh/status only; it must not call source read, FrameManager conversion, or Adaptor normalization.
+
+A QObject worker moved to a dedicated QThread with explicit queued commands is preferred over subclassing QThread for the work object. Construction, source open, read, seek, stop, close, and destruction must occur on the worker's owning thread.
+
+### 26.4 Bounded admission and backpressure
+
+- Never create one queued task per timer tick or allow an unbounded frame queue.
+- Live Webcam/Direct capture: use a bounded latest-frame mailbox (capacity one is the initial recommendation); replace an obsolete not-yet-consumed frame and count replacements/drops. This bounds memory and favors freshness.
+- Recorded playback: preserve decoded frame order. Use a small bounded FIFO and producer backpressure/pacing rather than silently replacing frames. Seeking/range changes invalidate queued frames from the prior playback epoch.
+- Bound frame dimensions/bytes before allocation, account for in-flight plus queued frame storage, and expose queue depth/high-water/drop/reject/processing-latency metrics.
+- Keep presentation and algorithm consumers from retaining arbitrary unbounded copies. Prefer shared immutable frame ownership where the contract allows it; define explicit limits for outstanding snapshots.
+
+### 26.5 Session identity, cancellation, and error contract
+
+- Every source open/playback epoch receives a monotonically increasing generation. Stop, source switch, seek/range reset, and close invalidate the previous generation before accepting new work.
+- Every worker result carries the generation captured when the work was admitted. The GUI and algorithm boundary discard stale results before presentation/submission.
+- Lifecycle commands are serialized: invalidate generation → stop admission → request cancellation/stop → drain or discard bounded queued work → wait for in-flight read/normalization to reach a defined cancellation point → close source on its owner thread → acknowledge completion → optionally start the next generation.
+- Source read APIs need an explicit bounded/cancellable behavior or a documented maximum blocking interval. A timeout around a non-cancellable call does not make it safe to destroy its source or detach its thread.
+- Errors are returned as typed/status-bearing worker messages with source generation and operation context. A worker failure stops admission for that generation and is surfaced on the GUI thread; it must not silently leave the timer appearing active.
+- Close/shutdown must have a stated bound and escalation policy. Do not detach a thread that still owns source/COM/D3D resources. The current R-26 residual risk—non-cooperative connector processing can delay worker join indefinitely—must be addressed or explicitly bounded before claiming bounded application shutdown.
+
+### 26.6 Thread-affinity and state ownership
+
+- GUI thread owns widgets, selected UI controls, presentation state, and user-facing status.
+- Capture worker owns source instances, read/seek/close operations, FrameManager sequencing for that source generation, and the serialized AdaptorProcessor frame path.
+- Algorithm runtime owns connector workers and its source-session/configuration generation state; source-generation begin/end must be coordinated with worker admission so old frames cannot cross a session boundary.
+- Immutable frame payloads may cross threads; mutable source objects, AdaptorProcessor state, and GUI objects may not be accessed concurrently without an explicit synchronization/ownership contract.
+- Configuration and control commands carry a generation/version and are acknowledged, so a late command cannot reconfigure a newer source session.
+
+### 26.7 Required implementation sequence and acceptance evidence
+
+1. Introduce testable worker command/state and bounded-mailbox abstractions without changing the GUI wiring.
+2. Add deterministic tests for capacity/backpressure, latest-frame replacement, recorded FIFO order, stale-generation rejection, cancellation during read/normalization, source switch, seek, error propagation, and shutdown.
+3. Move one source mode at a time behind the worker boundary; preserve existing source-specific behavior and rollback to the prior mode if acceptance fails.
+4. Move FrameManager and AdaptorProcessor work off the GUI thread with serialized configuration commands.
+5. Connect worker outputs to the single algorithm boundary and queued GUI presentation.
+6. Validate Webcam, Recorded, and Direct independently, then source switching, rapid stop/start, seek/range changes, close during active work, slow reads, normalization overload, and sustained load. Record frame latency, UI responsiveness, queue bounds, drops/replacements, memory high-water, and shutdown duration.
+
+**Unresolved prerequisite:** R-26's connector processing remains synchronous and non-cooperative for arbitrary connectors. The existing LifecycleTaskRunner also waits for its task at teardown. Therefore the design is recorded, but ENG-R22 cannot be called implementation-ready or bounded-shutdown-safe until cancellation and shutdown behavior is specified and tested end to end.
+
+**Evidence boundary:** static Git source review only. No Build, CTest, GUI, hardware, profiling, or runtime responsiveness validation was performed.
