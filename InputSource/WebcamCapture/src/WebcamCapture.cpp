@@ -1,16 +1,18 @@
 #include "WebcamCapture.h"
 #include "WindowsCameraDeviceProvider.h"
 #include "detail/AsyncFrameState.h"
+
 #include <opencv2/imgproc.hpp>
 #include <opencv2/videoio/registry.hpp>
+
 #include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <limits>
-#include <memory>
 #include <mutex>
 #include <new>
 #include <utility>
+
 #ifdef _WIN32
 #include <Windows.h>
 #include <mfapi.h>
@@ -18,290 +20,627 @@
 #include <mfreadwrite.h>
 #include <mferror.h>
 #endif
+
 #ifdef _WIN32
-namespace {
-HRESULT copySampleToBgr(IMFSample* sample,int width,int height,cv::Mat& frame) noexcept {
-    frame.release();
-    if(!sample||width<=0||height<=0) return E_INVALIDARG;
-    IMFMediaBuffer* buffer=nullptr;
-    HRESULT hr=sample->ConvertToContiguousBuffer(&buffer);
-    if(FAILED(hr)||!buffer) return FAILED(hr)?hr:E_POINTER;
-    BYTE* bytes=nullptr; DWORD maxLength=0,currentLength=0;
-    hr=buffer->Lock(&bytes,&maxLength,&currentLength);
-    if(SUCCEEDED(hr)) {
-        static_cast<void>(maxLength);
-        try {
-            const auto w=static_cast<std::size_t>(width), h=static_cast<std::size_t>(height);
-            if(w>std::numeric_limits<std::size_t>::max()/4U) hr=E_INVALIDARG;
-            else {
-                const std::size_t rowBytes=w*4U;
-                if(h>std::numeric_limits<std::size_t>::max()/rowBytes) hr=E_INVALIDARG;
-                else {
-                    const std::size_t required=rowBytes*h;
-                    if(!bytes) hr=E_POINTER;
-                    else if(static_cast<std::size_t>(currentLength)<required) hr=E_FAIL;
-                    else {
-                        cv::Mat bgra(height,width,CV_8UC4);
-                        for(int row=0;row<height;++row)
-                            std::memcpy(bgra.ptr(row),bytes+static_cast<std::size_t>(row)*rowBytes,rowBytes);
-                        cv::cvtColor(bgra,frame,cv::COLOR_BGRA2BGR);
+namespace
+{
+    HRESULT copySampleToBgr(
+        IMFSample* sample,
+        int width,
+        int height,
+        cv::Mat& frame) noexcept
+    {
+        frame.release();
+        if (!sample || width <= 0 || height <= 0)
+            return E_INVALIDARG;
+
+        IMFMediaBuffer* buffer = nullptr;
+        HRESULT hr = sample->ConvertToContiguousBuffer(&buffer);
+        if (FAILED(hr) || !buffer)
+            return FAILED(hr) ? hr : E_POINTER;
+
+        BYTE* bytes = nullptr;
+        DWORD maxLength = 0;
+        DWORD currentLength = 0;
+        hr = buffer->Lock(&bytes, &maxLength, &currentLength);
+
+        if (SUCCEEDED(hr))
+        {
+            static_cast<void>(maxLength);
+            try
+            {
+                const auto widthValue = static_cast<std::size_t>(width);
+                const auto heightValue = static_cast<std::size_t>(height);
+                if (widthValue > std::numeric_limits<std::size_t>::max() / 4U)
+                    hr = E_INVALIDARG;
+                else
+                {
+                    const std::size_t rowBytes = widthValue * 4U;
+                    if (heightValue >
+                        std::numeric_limits<std::size_t>::max() / rowBytes)
+                    {
+                        hr = E_INVALIDARG;
+                    }
+                    else
+                    {
+                        const std::size_t required = rowBytes * heightValue;
+                        if (!bytes)
+                            hr = E_POINTER;
+                        else if (static_cast<std::size_t>(currentLength) < required)
+                            hr = E_FAIL;
+                        else
+                        {
+                            cv::Mat bgra(height, width, CV_8UC4);
+                            for (int row = 0; row < height; ++row)
+                            {
+                                std::memcpy(
+                                    bgra.ptr(row),
+                                    bytes + static_cast<std::size_t>(row) * rowBytes,
+                                    rowBytes);
+                            }
+                            cv::cvtColor(bgra, frame, cv::COLOR_BGRA2BGR);
+                        }
                     }
                 }
             }
-        } catch(...) { hr=E_OUTOFMEMORY; frame.release(); }
-        const HRESULT unlockResult=buffer->Unlock();
-        if(SUCCEEDED(hr)&&FAILED(unlockResult)) hr=unlockResult;
-    }
-    buffer->Release();
-    if(FAILED(hr)) frame.release();
-    return hr;
-}
-class AsyncSourceReaderCallback final : public IMFSourceReaderCallback {
-public:
-    explicit AsyncSourceReaderCallback(std::shared_ptr<webcam_detail::AsyncFrameState> state):state_(std::move(state)){}
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid,void** object) override {
-        if(!object) return E_POINTER;
-        *object=nullptr;
-        if(iid==IID_IUnknown||iid==__uuidof(IMFSourceReaderCallback)) {
-            *object=static_cast<IMFSourceReaderCallback*>(this); AddRef(); return S_OK;
-        }
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return referenceCount_.fetch_add(1,std::memory_order_relaxed)+1; }
-    ULONG STDMETHODCALLTYPE Release() override {
-        const ULONG remaining=referenceCount_.fetch_sub(1,std::memory_order_acq_rel)-1;
-        if(remaining==0) delete this;
-        return remaining;
-    }
-    HRESULT STDMETHODCALLTYPE OnReadSample(HRESULT status,DWORD,DWORD flags,LONGLONG,IMFSample* sample) override {
-        state_->beginCallback();
-        const auto capturedAt=webcam_detail::AsyncFrameState::Clock::now();
-        HRESULT sampleStatus=status;
-        cv::Mat frame;
-        const bool eos=(flags&MF_SOURCE_READERF_ENDOFSTREAM)!=0;
-        try {
-            if(SUCCEEDED(sampleStatus)&&(flags&MF_SOURCE_READERF_ERROR)!=0) sampleStatus=E_FAIL;
-            if(SUCCEEDED(sampleStatus)&&sample&&!eos) {
-                const auto [width,height]=state_->frameSize();
-                sampleStatus=copySampleToBgr(sample,width,height,frame);
+            catch (...)
+            {
+                hr = E_OUTOFMEMORY;
+                frame.release();
             }
-        } catch(...) { sampleStatus=E_OUTOFMEMORY; frame.release(); }
-        state_->completeRead(std::move(frame),static_cast<std::int32_t>(sampleStatus),eos,capturedAt);
-        state_->endCallback();
-        return S_OK;
+
+            // Always unlock after a successful Lock, including conversion errors.
+            const HRESULT unlockResult = buffer->Unlock();
+            if (SUCCEEDED(hr) && FAILED(unlockResult))
+                hr = unlockResult;
+        }
+
+        buffer->Release();
+        if (FAILED(hr))
+            frame.release();
+        return hr;
     }
-    HRESULT STDMETHODCALLTYPE OnFlush(DWORD) override {
-        state_->beginCallback(); state_->completeFlush(); state_->endCallback(); return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE OnEvent(DWORD,IMFMediaEvent*) override {
-        state_->beginCallback(); state_->endCallback(); return S_OK;
-    }
-private:
-    ~AsyncSourceReaderCallback()=default;
-    std::atomic<ULONG> referenceCount_{1};
-    std::shared_ptr<webcam_detail::AsyncFrameState> state_;
-};
+
+    class AsyncSourceReaderCallback final : public IMFSourceReaderCallback
+    {
+    public:
+        explicit AsyncSourceReaderCallback(
+            std::shared_ptr<webcam_detail::AsyncFrameState> state)
+            : state_(std::move(state))
+        {
+        }
+
+        HRESULT STDMETHODCALLTYPE QueryInterface(
+            REFIID interfaceId,
+            void** object) override
+        {
+            if (!object)
+                return E_POINTER;
+
+            *object = nullptr;
+            if (interfaceId == IID_IUnknown ||
+                interfaceId == __uuidof(IMFSourceReaderCallback))
+            {
+                *object = static_cast<IMFSourceReaderCallback*>(this);
+                AddRef();
+                return S_OK;
+            }
+
+            return E_NOINTERFACE;
+        }
+
+        ULONG STDMETHODCALLTYPE AddRef() override
+        {
+            return referenceCount_.fetch_add(1, std::memory_order_relaxed) + 1;
+        }
+
+        ULONG STDMETHODCALLTYPE Release() override
+        {
+            const ULONG remaining =
+                referenceCount_.fetch_sub(1, std::memory_order_acq_rel) - 1;
+            if (remaining == 0)
+                delete this;
+            return remaining;
+        }
+
+        HRESULT STDMETHODCALLTYPE OnReadSample(
+            HRESULT status,
+            DWORD,
+            DWORD streamFlags,
+            LONGLONG,
+            IMFSample* sample) override
+        {
+            state_->beginCallback();
+            const auto capturedAt = webcam_detail::AsyncFrameState::Clock::now();
+            HRESULT sampleStatus = status;
+            cv::Mat frame;
+            const bool endOfStream =
+                (streamFlags & MF_SOURCE_READERF_ENDOFSTREAM) != 0;
+
+            try
+            {
+                if (SUCCEEDED(sampleStatus) &&
+                    (streamFlags & MF_SOURCE_READERF_ERROR) != 0)
+                {
+                    sampleStatus = E_FAIL;
+                }
+
+                if (SUCCEEDED(sampleStatus) && sample && !endOfStream)
+                {
+                    const auto [width, height] = state_->frameSize();
+                    sampleStatus = copySampleToBgr(
+                        sample, width, height, frame);
+                }
+            }
+            catch (...)
+            {
+                sampleStatus = E_OUTOFMEMORY;
+                frame.release();
+            }
+
+            state_->completeRead(
+                std::move(frame),
+                static_cast<std::int32_t>(sampleStatus),
+                endOfStream,
+                capturedAt);
+            state_->endCallback();
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE OnFlush(DWORD) override
+        {
+            state_->beginCallback();
+            state_->completeFlush();
+            state_->endCallback();
+            return S_OK;
+        }
+
+        HRESULT STDMETHODCALLTYPE OnEvent(DWORD, IMFMediaEvent*) override
+        {
+            state_->beginCallback();
+            state_->endCallback();
+            return S_OK;
+        }
+
+    private:
+        ~AsyncSourceReaderCallback() = default;
+
+        std::atomic<ULONG> referenceCount_{1};
+        std::shared_ptr<webcam_detail::AsyncFrameState> state_;
+    };
 }
-struct WebcamCapture::WindowsCapture {
-    IMFMediaSource* mediaSource=nullptr;
-    IMFSourceReader* reader=nullptr;
+
+struct WebcamCapture::WindowsCapture
+{
+    IMFMediaSource* mediaSource = nullptr;
+    IMFSourceReader* reader = nullptr;
     std::shared_ptr<webcam_detail::AsyncFrameState> state;
     mutable std::mutex readerMutex;
-    bool ownsCom=false, mediaFoundationStarted=false;
-    int width=0,height=0;
-    ~WindowsCapture(){close();}
-    void close() {
-        if(reader&&state) {
-            HRESULT flushResult=E_FAIL;
+    bool ownsCom = false;
+    bool mediaFoundationStarted = false;
+    int width = 0;
+    int height = 0;
+
+    ~WindowsCapture()
+    {
+        close();
+    }
+
+    void close()
+    {
+        if (reader && state)
+        {
+            HRESULT flushResult = E_FAIL;
             {
                 std::lock_guard lock(readerMutex);
                 state->beginFlush();
-                flushResult=reader->Flush(MF_SOURCE_READER_ALL_STREAMS);
+                flushResult = reader->Flush(MF_SOURCE_READER_ALL_STREAMS);
             }
-            // Never release callback-owned COM state on an arbitrary timeout.
-            if(SUCCEEDED(flushResult)) state->waitForFlush();
-            else state->waitForReadAndCallbacks();
-        } else if(state) {
+
+            // Do not release callback-owned COM state on an arbitrary timeout.
+            if (SUCCEEDED(flushResult))
+                state->waitForFlush();
+            else
+                state->waitForReadAndCallbacks();
+        }
+        else if (state)
+        {
             state->stopWithoutFlush();
             state->waitForReadAndCallbacks();
         }
+
         {
             std::lock_guard lock(readerMutex);
-            if(reader){reader->Release();reader=nullptr;}
+            if (reader)
+            {
+                reader->Release();
+                reader = nullptr;
+            }
         }
         state.reset();
-        if(mediaSource){mediaSource->Shutdown();mediaSource->Release();mediaSource=nullptr;}
-        if(mediaFoundationStarted){MFShutdown();mediaFoundationStarted=false;}
-        if(ownsCom){CoUninitialize();ownsCom=false;}
-        width=0;height=0;
+
+        if (mediaSource)
+        {
+            mediaSource->Shutdown();
+            mediaSource->Release();
+            mediaSource = nullptr;
+        }
+        if (mediaFoundationStarted)
+        {
+            MFShutdown();
+            mediaFoundationStarted = false;
+        }
+        if (ownsCom)
+        {
+            CoUninitialize();
+            ownsCom = false;
+        }
+
+        width = 0;
+        height = 0;
     }
-    bool open(const std::string& symbolicLink) {
+
+    bool open(const std::string& symbolicLink)
+    {
         close();
-        const HRESULT comResult=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
-        ownsCom=(comResult==S_OK||comResult==S_FALSE);
-        if(FAILED(comResult)&&comResult!=RPC_E_CHANGED_MODE) return false;
-        HRESULT hr=MFStartup(MF_VERSION,MFSTARTUP_FULL);
-        if(FAILED(hr)){close();return false;}
-        mediaFoundationStarted=true;
-        IMFAttributes* attributes=nullptr;
-        hr=MFCreateAttributes(&attributes,2);
-        if(SUCCEEDED(hr)) hr=attributes->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
-        if(SUCCEEDED(hr)) {
-            const int wideLength=MultiByteToWideChar(CP_UTF8,0,symbolicLink.c_str(),-1,nullptr,0);
-            if(wideLength<=0) hr=E_INVALIDARG;
-            else {
-                std::wstring wideLink(static_cast<std::size_t>(wideLength),L'\0');
-                MultiByteToWideChar(CP_UTF8,0,symbolicLink.c_str(),-1,wideLink.data(),wideLength);
-                hr=attributes->SetString(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,wideLink.c_str());
+
+        const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        ownsCom = (comResult == S_OK || comResult == S_FALSE);
+        if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE)
+            return false;
+
+        HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+        if (FAILED(hr))
+        {
+            close();
+            return false;
+        }
+        mediaFoundationStarted = true;
+
+        IMFAttributes* attributes = nullptr;
+        hr = MFCreateAttributes(&attributes, 2);
+        if (SUCCEEDED(hr))
+        {
+            hr = attributes->SetGUID(
+                MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+                MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
+        }
+
+        if (SUCCEEDED(hr))
+        {
+            const int wideLength = MultiByteToWideChar(
+                CP_UTF8, 0, symbolicLink.c_str(), -1, nullptr, 0);
+            if (wideLength <= 0)
+                hr = E_INVALIDARG;
+            else
+            {
+                std::wstring wideLink(
+                    static_cast<std::size_t>(wideLength), L'\0');
+                MultiByteToWideChar(
+                    CP_UTF8, 0, symbolicLink.c_str(), -1,
+                    wideLink.data(), wideLength);
+                hr = attributes->SetString(
+                    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,
+                    wideLink.c_str());
             }
         }
-        if(SUCCEEDED(hr)) hr=MFCreateDeviceSource(attributes,&mediaSource);
-        if(attributes) attributes->Release();
-        state=std::make_shared<webcam_detail::AsyncFrameState>();
-        auto* callback=new(std::nothrow) AsyncSourceReaderCallback(state);
-        if(!callback) hr=E_OUTOFMEMORY;
-        IMFAttributes* readerAttributes=nullptr;
-        if(SUCCEEDED(hr)) hr=MFCreateAttributes(&readerAttributes,2);
-        if(SUCCEEDED(hr)) hr=readerAttributes->SetUINT32(MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING,TRUE);
-        if(SUCCEEDED(hr)) hr=readerAttributes->SetUnknown(MF_SOURCE_READER_ASYNC_CALLBACK,callback);
-        if(SUCCEEDED(hr)) hr=MFCreateSourceReaderFromMediaSource(mediaSource,readerAttributes,&reader);
-        if(readerAttributes) readerAttributes->Release();
-        if(callback) callback->Release();
-        IMFMediaType* mediaType=nullptr;
-        if(SUCCEEDED(hr)) hr=MFCreateMediaType(&mediaType);
-        if(SUCCEEDED(hr)) hr=mediaType->SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Video);
-        if(SUCCEEDED(hr)) hr=mediaType->SetGUID(MF_MT_SUBTYPE,MFVideoFormat_RGB32);
-        if(SUCCEEDED(hr)) hr=reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM,nullptr,mediaType);
-        if(mediaType) mediaType->Release();
-        IMFMediaType* currentType=nullptr;
-        if(SUCCEEDED(hr)) hr=reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM,&currentType);
-        UINT32 frameWidth=0,frameHeight=0;
-        if(SUCCEEDED(hr)) hr=MFGetAttributeSize(currentType,MF_MT_FRAME_SIZE,&frameWidth,&frameHeight);
-        if(currentType) currentType->Release();
-        if(FAILED(hr)||frameWidth==0||frameHeight==0){close();return false;}
-        width=static_cast<int>(frameWidth);height=static_cast<int>(frameHeight);
-        state->setFrameSize(width,height);
+
+        if (SUCCEEDED(hr))
+            hr = MFCreateDeviceSource(attributes, &mediaSource);
+        if (attributes)
+            attributes->Release();
+
+        state = std::make_shared<webcam_detail::AsyncFrameState>();
+        auto* callback = new (std::nothrow) AsyncSourceReaderCallback(state);
+        if (!callback)
+            hr = E_OUTOFMEMORY;
+
+        IMFAttributes* readerAttributes = nullptr;
+        if (SUCCEEDED(hr))
+            hr = MFCreateAttributes(&readerAttributes, 2);
+        if (SUCCEEDED(hr))
+        {
+            hr = readerAttributes->SetUINT32(
+                MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE);
+        }
+        if (SUCCEEDED(hr))
+        {
+            hr = readerAttributes->SetUnknown(
+                MF_SOURCE_READER_ASYNC_CALLBACK, callback);
+        }
+        if (SUCCEEDED(hr))
+        {
+            hr = MFCreateSourceReaderFromMediaSource(
+                mediaSource, readerAttributes, &reader);
+        }
+        if (readerAttributes)
+            readerAttributes->Release();
+        if (callback)
+            callback->Release();
+
+        IMFMediaType* mediaType = nullptr;
+        if (SUCCEEDED(hr))
+            hr = MFCreateMediaType(&mediaType);
+        if (SUCCEEDED(hr))
+            hr = mediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+        if (SUCCEEDED(hr))
+            hr = mediaType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
+        if (SUCCEEDED(hr))
+        {
+            hr = reader->SetCurrentMediaType(
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, mediaType);
+        }
+        if (mediaType)
+            mediaType->Release();
+
+        IMFMediaType* currentType = nullptr;
+        if (SUCCEEDED(hr))
+        {
+            hr = reader->GetCurrentMediaType(
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM, &currentType);
+        }
+        UINT32 frameWidth = 0;
+        UINT32 frameHeight = 0;
+        if (SUCCEEDED(hr))
+        {
+            hr = MFGetAttributeSize(
+                currentType, MF_MT_FRAME_SIZE, &frameWidth, &frameHeight);
+        }
+        if (currentType)
+            currentType->Release();
+
+        if (FAILED(hr) || frameWidth == 0 || frameHeight == 0)
+        {
+            close();
+            return false;
+        }
+
+        width = static_cast<int>(frameWidth);
+        height = static_cast<int>(frameHeight);
+        state->setFrameSize(width, height);
+
+        // Async Source Reader calls require all output parameters to be null.
         {
             std::lock_guard lock(readerMutex);
-            if(!state->beginRead()) hr=E_FAIL;
-            else {
-                hr=reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM,0,nullptr,nullptr,nullptr,nullptr);
-                if(FAILED(hr)) state->failRead(static_cast<std::int32_t>(hr));
+            if (!state->beginRead())
+                hr = E_FAIL;
+            else
+            {
+                hr = reader->ReadSample(
+                    MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                    0, nullptr, nullptr, nullptr, nullptr);
+                if (FAILED(hr))
+                    state->failRead(static_cast<std::int32_t>(hr));
             }
         }
-        if(FAILED(hr)){close();return false;}
+
+        if (FAILED(hr))
+        {
+            close();
+            return false;
+        }
+
         return true;
     }
-    bool read(cv::Mat& frame,std::chrono::steady_clock::time_point& capturedAt) {
-        frame.release();capturedAt={};
+
+    bool read(
+        cv::Mat& frame,
+        std::chrono::steady_clock::time_point& capturedAt)
+    {
+        frame.release();
+        capturedAt = {};
+
         std::lock_guard lock(readerMutex);
-        if(!reader||!state) return false;
-        const bool received=state->takeFrame(frame,capturedAt);
-        if(state->beginRead()) {
-            const HRESULT hr=reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM,0,nullptr,nullptr,nullptr,nullptr);
-            if(FAILED(hr)) state->failRead(static_cast<std::int32_t>(hr));
+        if (!reader || !state)
+            return false;
+
+        const bool received = state->takeFrame(frame, capturedAt);
+        if (state->beginRead())
+        {
+            const HRESULT hr = reader->ReadSample(
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                0, nullptr, nullptr, nullptr, nullptr);
+            if (FAILED(hr))
+                state->failRead(static_cast<std::int32_t>(hr));
         }
+
         return received;
     }
-    bool isOpened() const {
+
+    bool isOpened() const
+    {
         std::lock_guard lock(readerMutex);
-        return reader!=nullptr&&state&&!state->isStopping();
+        return reader != nullptr && state && !state->isStopping();
     }
 };
 #else
 struct WebcamCapture::WindowsCapture {};
 #endif
-WebcamCapture::WebcamCapture()=default;
-WebcamCapture::~WebcamCapture(){release();}
-std::vector<WebcamCapture::CameraInfo> WebcamCapture::discover(int maxIndex) {
+
+WebcamCapture::WebcamCapture() = default;
+
+WebcamCapture::~WebcamCapture()
+{
+    release();
+}
+
+std::vector<WebcamCapture::CameraInfo>
+WebcamCapture::discover(int maxIndex)
+{
     std::vector<CameraInfo> cameras;
-    if(maxIndex<=0) return cameras;
+    if (maxIndex <= 0)
+        return cameras;
+
 #ifdef _WIN32
-    const auto devices=WindowsCameraDeviceProvider::enumerate();
-    const int count=std::min(maxIndex,static_cast<int>(devices.size()));
+    const auto devices = WindowsCameraDeviceProvider::enumerate();
+    const int count = std::min(
+        maxIndex, static_cast<int>(devices.size()));
+
     cameras.reserve(static_cast<std::size_t>(count));
-    for(int i=0;i<count;++i) {
-        CameraInfo info; info.index=i; info.backend=cv::CAP_MSMF; info.backendName="Media Foundation";
-        info.displayName=devices[static_cast<std::size_t>(i)].displayName;
-        info.symbolicLink=devices[static_cast<std::size_t>(i)].symbolicLink;
+    for (int i = 0; i < count; ++i)
+    {
+        CameraInfo info;
+        info.index = i; // UI row/ordinal only; never used as device identity.
+        info.backend = cv::CAP_MSMF;
+        info.backendName = "Media Foundation";
+        info.displayName = devices[static_cast<std::size_t>(i)].displayName;
+        info.symbolicLink = devices[static_cast<std::size_t>(i)].symbolicLink;
         cameras.push_back(std::move(info));
     }
 #else
-    const auto backends=cv::videoio_registry::getCameraBackends();
-    for(const auto backend:backends) {
-        const int backendId=static_cast<int>(backend);
-        for(int index=0;index<maxIndex;++index) {
-            const auto existing=std::find_if(cameras.begin(),cameras.end(),[index](const CameraInfo& item){return item.index==index;});
-            if(existing!=cameras.end()) continue;
+    const auto backends = cv::videoio_registry::getCameraBackends();
+
+    for (const auto backend : backends)
+    {
+        const int backendId = static_cast<int>(backend);
+
+        for (int index = 0; index < maxIndex; ++index)
+        {
+            const auto existingIndex = std::find_if(
+                cameras.begin(), cameras.end(),
+                [index](const CameraInfo& existing)
+                {
+                    return existing.index == index;
+                });
+            if (existingIndex != cameras.end())
+                continue;
+
             cv::VideoCapture probe;
-            if(!probe.open(index,backendId)) continue;
+            if (!probe.open(index, backendId))
+                continue;
+
             cv::Mat frame;
-            if(probe.read(frame)&&!frame.empty()) {
-                CameraInfo info; info.index=index; info.backend=backendId; info.backendName=probe.getBackendName();
-                info.width=frame.cols; info.height=frame.rows; info.displayName="Camera "+std::to_string(index);
+            if (probe.read(frame) && !frame.empty())
+            {
+                CameraInfo info;
+                info.index = index;
+                info.backend = backendId;
+                info.backendName = probe.getBackendName();
+                info.width = frame.cols;
+                info.height = frame.rows;
+                info.displayName = "Camera " + std::to_string(index);
                 cameras.push_back(std::move(info));
             }
             probe.release();
         }
     }
 #endif
+
     return cameras;
 }
-bool WebcamCapture::open(const CameraInfo& camera) {
-    release();
+
+bool WebcamCapture::open(const CameraInfo& camera)
+{
 #ifdef _WIN32
-    if(!camera.symbolicLink.empty()) {
-        auto capture=std::make_unique<WindowsCapture>();
-        if(!capture->open(camera.symbolicLink)) return false;
-        width_=capture->width;height_=capture->height;cameraIndex_=camera.index;backend_=cv::CAP_MSMF;
-        windowsCapture_=std::move(capture);return true;
+    if (!camera.symbolicLink.empty())
+    {
+        release();
+        auto capture = std::make_unique<WindowsCapture>();
+        if (!capture->open(camera.symbolicLink))
+            return false;
+
+        width_ = capture->width;
+        height_ = capture->height;
+        cameraIndex_ = camera.index;
+        backend_ = cv::CAP_MSMF;
+        windowsCapture_ = std::move(capture);
+        return true;
     }
 #endif
-    return open(camera.index,camera.backend);
+    return open(camera.index, camera.backend);
 }
-bool WebcamCapture::open(int index,int backend) {
+
+bool WebcamCapture::open(int index, int backend)
+{
     release();
-    if(index<0||!capture_.open(index,backend)){release();return false;}
-    cameraIndex_=index;backend_=backend;
-    width_=static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_WIDTH));
-    height_=static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_HEIGHT));
+    if (index < 0 || !capture_.open(index, backend))
+    {
+        release();
+        return false;
+    }
+
+    cameraIndex_ = index;
+    backend_ = backend;
+    width_ = static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_WIDTH));
+    height_ = static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_HEIGHT));
     return true;
 }
-bool WebcamCapture::isOpened() const {
+
+bool WebcamCapture::isOpened() const
+{
 #ifdef _WIN32
-    if(windowsCapture_) return windowsCapture_->isOpened();
+    if (windowsCapture_)
+        return windowsCapture_->isOpened();
 #endif
     return capture_.isOpened();
 }
-bool WebcamCapture::read(cv::Mat& frame) {
+
+bool WebcamCapture::read(cv::Mat& frame)
+{
 #ifdef _WIN32
-    if(windowsCapture_) {
-        if(!windowsCapture_->read(frame,lastFrameCapturedAt_)){frame.release();lastFrameCapturedAt_={};return false;}
+    if (windowsCapture_)
+    {
+        if (!windowsCapture_->read(frame, lastFrameCapturedAt_))
+        {
+            frame.release();
+            lastFrameCapturedAt_ = {};
+            return false;
+        }
         return !frame.empty();
     }
 #endif
-    if(!capture_.isOpened()||!capture_.read(frame)||frame.empty()) {
-        frame.release();lastFrameCapturedAt_={};return false;
+
+    if (!capture_.isOpened() || !capture_.read(frame) || frame.empty())
+    {
+        frame.release();
+        lastFrameCapturedAt_ = {};
+        return false;
     }
-    lastFrameCapturedAt_=std::chrono::steady_clock::now();
+
+    lastFrameCapturedAt_ = std::chrono::steady_clock::now();
     return true;
 }
-int WebcamCapture::getWidth() const {
+
+int WebcamCapture::getWidth() const
+{
 #ifdef _WIN32
-    if(windowsCapture_) return windowsCapture_->width;
+    if (windowsCapture_)
+        return windowsCapture_->width;
 #endif
-    return capture_.isOpened()?width_:0;
+    return capture_.isOpened() ? width_ : 0;
 }
-int WebcamCapture::getHeight() const {
+
+int WebcamCapture::getHeight() const
+{
 #ifdef _WIN32
-    if(windowsCapture_) return windowsCapture_->height;
+    if (windowsCapture_)
+        return windowsCapture_->height;
 #endif
-    return capture_.isOpened()?height_:0;
+    return capture_.isOpened() ? height_ : 0;
 }
-int WebcamCapture::getBackend() const{return backend_;}
-int WebcamCapture::getCameraIndex() const{return cameraIndex_;}
-std::chrono::steady_clock::time_point WebcamCapture::getLastFrameCapturedAt() const{return lastFrameCapturedAt_;}
-void WebcamCapture::release() {
-    capture_.release();windowsCapture_.reset();cameraIndex_=-1;backend_=cv::CAP_ANY;
-    width_=0;height_=0;lastFrameCapturedAt_={};
+
+int WebcamCapture::getBackend() const
+{
+    return backend_;
+}
+
+int WebcamCapture::getCameraIndex() const
+{
+    return cameraIndex_;
+}
+
+std::chrono::steady_clock::time_point WebcamCapture::getLastFrameCapturedAt() const
+{
+    return lastFrameCapturedAt_;
+}
+
+void WebcamCapture::release()
+{
+    capture_.release();
+    windowsCapture_.reset();
+    cameraIndex_ = -1;
+    backend_ = cv::CAP_ANY;
+    width_ = 0;
+    height_ = 0;
+    lastFrameCapturedAt_ = {};
 }
