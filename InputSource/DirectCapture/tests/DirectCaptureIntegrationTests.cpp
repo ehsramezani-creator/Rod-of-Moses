@@ -162,7 +162,8 @@ int main()
                 if (exitCode == EXIT_SUCCESS &&
                     !waitForFrame(source, cv::Size(), firstFrame, std::chrono::seconds(5)))
                 {
-                    std::cerr << "FAILED: no initial DirectCapture frame arrived within 5 seconds.\n";
+                    std::cerr << "FAILED: no initial DirectCapture frame arrived within 5 seconds. "
+                              << source.diagnosticSummary() << '\n';
                     exitCode = EXIT_FAILURE;
                 }
 
@@ -275,7 +276,8 @@ int main()
                 cv::Mat frame;
                 if (!waitForFrame(sameTitleSource, cv::Size(), frame, std::chrono::seconds(5)))
                 {
-                    std::cerr << "FAILED: second same-title window did not deliver a frame.\n";
+                    std::cerr << "FAILED: second same-title window did not deliver a frame. "
+                              << sameTitleSource.diagnosticSummary() << '\n';
                     exitCode = EXIT_FAILURE;
                 }
             }
@@ -316,7 +318,8 @@ int main()
                 cv::Mat frame;
                 if (!waitForFrame(differentTitleSource, cv::Size(), frame, std::chrono::seconds(5)))
                 {
-                    std::cerr << "FAILED: distinct-title window did not deliver a frame.\n";
+                    std::cerr << "FAILED: distinct-title window did not deliver a frame. "
+                              << differentTitleSource.diagnosticSummary() << '\n';
                     exitCode = EXIT_FAILURE;
                 }
             }
