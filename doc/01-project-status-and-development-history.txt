@@ -666,3 +666,14 @@ Largest observed timing samples across the reported verbose runs: open 163.920 m
 A subsequent static source/API audit found no operation-level cancellation API or documented maximum stop-to-return duration covering the current Direct open/read/close path. `D3D11_MAP_FLAG_DO_NOT_WAIT` handles the GPU-still-drawing condition by returning a retryable result; `CopyResource()` queues GPU work asynchronously; and `TryGetNextFrame()` returns null for an empty frame pool. None of these API semantics establishes a complete bounded-lifecycle contract. Frame-pool/session close and resource release likewise have no documented bounded cancellation acknowledgement in the inspected API references.
 
 **Disposition:** Direct, Recorded, and Webcam remain NOT ELIGIBLE for bounded source lifecycle. Direct's latest integration and timing evidence is useful for the tested host only. It does not prove bounded stop-to-return or safe bounded teardown with work in flight. See document 10 Sections 26.16–26.17 and document 07 Section 14. ENG-R22 remains IN PROGRESS; no worker migration or process isolation was introduced.
+
+
+## 21. ENG-R22 Webcam asynchronous Source Reader feasibility — 2026-11-30
+
+A static review of the current Windows Webcam implementation confirmed that its Media Foundation Source Reader is created without `MF_SOURCE_READER_ASYNC_CALLBACK` and uses synchronous `IMFSourceReader::ReadSample()`. The existing alternate OpenCV VideoCapture path is also synchronous. The Media Foundation path is selected when a camera symbolic link is supplied; if that open fails, the current code returns failure rather than silently switching to OpenCV.
+
+Microsoft documents an asynchronous Source Reader mode in which `ReadSample()` returns immediately and later reports through `IMFSourceReaderCallback::OnReadSample()`. In that mode, `Flush()` cancels pending sample requests and completes through `OnFlush()`. Callback methods may run on any thread and must be implemented thread-safely.
+
+This is a viable candidate for cancelling an outstanding sample request, but the documentation does not specify a maximum Flush-to-OnFlush delay. Source creation/media-type setup and reader/media-source/MF teardown also remain outside that read cancellation protocol. Therefore neither the current Media Foundation path nor the OpenCV fallback is qualified for bounded lifecycle. A future prototype must serialize one outstanding read, track source generations and callback quiescence, flush before teardown, and release COM/MF resources on the designated owner context. No source change or test was performed during this static review.
+
+See document 10 Section 26.18 for the API references, candidate state-machine sequence, and limitations. ENG-R22 remains IN PROGRESS.

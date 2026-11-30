@@ -844,3 +844,45 @@ The implementation now attempts FrameArrived event unregistration, capture-sessi
 **Next investigation:** keep Direct fail-closed while assessing whether any supported backend/API combination can provide an actual operation-level cancellation acknowledgement or a defensible backend-specific bound, including failure/device-removal and close-with-work-in-flight cases. Process isolation remains deferred under R-26 and is not authorized by this audit. Webcam asynchronous Source Reader and an interruptible Recorded decoder remain later backend investigations; no source worker or responsiveness-only mode is introduced by this record.
 
 **Evidence boundary:** static inspection of current develop source plus the cited Microsoft API documentation, combined with the separate user-reported focused test evidence in Section 26.16. No new Build, CTest, GUI, hardware, driver, or fault-injection test was executed during this audit.
+
+
+### 26.18 ENG-R22 Webcam asynchronous Media Foundation feasibility — static source/API review, 2026-11-30
+
+The current Windows Webcam path in `InputSource/WebcamCapture/src/WebcamCapture.cpp` uses a synchronous Media Foundation Source Reader:
+
+- `WindowsCapture::open()` initializes COM and Media Foundation, creates the camera media source with `MFCreateDeviceSource()`, then creates the Source Reader with `MFCreateSourceReaderFromMediaSource()` without setting `MF_SOURCE_READER_ASYNC_CALLBACK`. It configures RGB32 output and reads the current media type synchronously.
+- `WindowsCapture::read()` calls `IMFSourceReader::ReadSample()` with output parameters, then converts/locks/copies the returned sample into an OpenCV frame.
+- `WindowsCapture::close()` releases the reader, calls `IMFMediaSource::Shutdown()`, releases the media source, calls `MFShutdown()`, and balances COM initialization.
+- The alternate `WebcamCapture::open(index, backend)` / `read()` path uses synchronous OpenCV `VideoCapture`. When a non-empty Windows camera symbolic link is supplied, the Media Foundation path is attempted and a failed open returns false; it does not silently fall back to the OpenCV path.
+
+**Documented asynchronous Source Reader behavior**
+
+Microsoft documents a supported asynchronous mode by setting `MF_SOURCE_READER_ASYNC_CALLBACK` to an `IMFSourceReaderCallback` implementation when creating the Source Reader:
+
+1. In asynchronous mode, `ReadSample()` returns immediately and later reports completion through `IMFSourceReaderCallback::OnReadSample()`. Errors must be checked both at the immediate call boundary and in the callback's `hrStatus`.
+2. The callback interface's methods may be called from any thread; the callback implementation must therefore be thread-safe.
+3. `IMFSourceReader::Flush()` discards queued samples and cancels pending sample requests. With the asynchronous callback configured, flush completes asynchronously and reports completion through `OnFlush()`. While flush is pending, new `ReadSample()` calls return `MF_E_NOTACCEPTING`.
+
+Official references:
+- `MF_SOURCE_READER_ASYNC_CALLBACK`: https://learn.microsoft.com/en-us/windows/win32/medfound/mf-source-reader-async-callback
+- `IMFSourceReader::ReadSample()`: https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nf-mfreadwrite-imfsourcereader-readsample
+- `IMFSourceReader::Flush()`: https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nf-mfreadwrite-imfsourcereader-flush
+- `IMFSourceReaderCallback`: https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nn-mfreadwrite-imfsourcereadercallback
+- `IMFSourceReaderCallback::OnFlush()`: https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nf-mfreadwrite-imfsourcereadercallback-onflush
+
+**Engineering assessment**
+
+The asynchronous Source Reader is a credible way to avoid holding the capture owner thread inside a synchronous `ReadSample()` and to cancel pending sample requests through the documented Flush protocol. It is a real backend cancellation mechanism for pending Source Reader requests, not merely a timeout wrapper. However:
+
+- Microsoft does not document a maximum time from `Flush()` to `OnFlush()`; an acknowledgement mechanism without a verified maximum acknowledgement delay is not a bounded stop-to-return guarantee.
+- The current open sequence still contains synchronous COM/Media Foundation operations (`MFCreateDeviceSource`, Source Reader creation, media-type configuration/query) without an operation-level cancellation contract in this implementation.
+- Teardown still includes reader release, media-source `Shutdown()`, COM release, `MFShutdown()`, and COM uninitialization. The inspected references do not provide a finite teardown bound for this complete sequence.
+- Because callbacks may arrive on any thread, the callback object and state machine must be thread-safe. The source owner must serialize state transitions, prevent new reads during flush, account for outstanding callbacks, wait for flush completion and callback quiescence before releasing reader/source state, and keep COM/MF object destruction on the designated owner context. Callback code must not directly destroy the source or race `close()`.
+- A single outstanding read request is the simplest initial invariant. Each request and callback should carry or validate a source generation so callbacks from a stopped/replaced camera cannot publish stale frames.
+- The OpenCV fallback remains a separate synchronous backend and must not inherit Media Foundation eligibility.
+
+**Candidate implementation sequence (not implemented by this review):** create the Source Reader with the callback attribute; use a serialized one-outstanding-read state machine; have `OnReadSample()` publish a completed sample/error and signal the owner; on stop, stop issuing reads and call `Flush(MF_SOURCE_READER_ALL_STREAMS)`; transition only after `OnFlush()` and all callbacks are quiescent; then release reader/source/MF resources on the owner context. Add deterministic callback-order, callback-after-stop, repeated-stop, flush-failure, source-switch/generation, and teardown tests before Windows device validation.
+
+**Disposition:** asynchronous Source Reader is a promising Webcam read-cancellation design candidate, but it does not currently qualify Webcam for bounded lifecycle. Open and close still lack verified operation-level bounds, and the asynchronous flush acknowledgement has no documented maximum latency. Both Media Foundation and OpenCV Webcam backends remain **NOT ELIGIBLE** until the full open/read/close contract is established and validated.
+
+**Evidence boundary:** static inspection of the current Webcam source and the cited Microsoft API documentation only. No source code was changed, and no Build, CTest, camera, GUI, hardware, or timing test was executed for this review.
