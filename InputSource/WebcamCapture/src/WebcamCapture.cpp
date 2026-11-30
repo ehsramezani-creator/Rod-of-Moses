@@ -198,12 +198,31 @@ namespace
         HRESULT STDMETHODCALLTYPE OnEvent(DWORD, IMFMediaEvent* event) override
         {
             state_->beginCallback();
-            HRESULT eventStatus = E_POINTER;
-            if (event)
+            HRESULT eventStatus = S_OK;
+            if (!event)
             {
-                HRESULT queryResult = event->GetStatus(&eventStatus);
+                eventStatus = E_POINTER;
+            }
+            else
+            {
+                MediaEventType eventType = MEUnknown;
+                HRESULT queryResult = event->GetType(&eventType);
                 if (FAILED(queryResult))
+                {
                     eventStatus = queryResult;
+                }
+                else if (eventType == MEError ||
+                         eventType == MEVideoCaptureDeviceRemoved ||
+                         eventType == MEVideoCaptureDevicePreempted)
+                {
+                    queryResult = event->GetStatus(&eventStatus);
+                    if (FAILED(queryResult))
+                        eventStatus = queryResult;
+                    else if (SUCCEEDED(eventStatus))
+                        eventStatus = E_FAIL;
+                }
+                // MENonFatalError is intentionally not promoted to a terminal
+                // source failure; Media Foundation distinguishes it from MEError.
             }
             state_->completeEventStatus(static_cast<std::int32_t>(eventStatus));
             state_->endCallback();
