@@ -1,6 +1,7 @@
 #include "WebcamCapture.h"
 #include "WebcamFrameSource.h"
 #include "detail/AsyncFrameState.h"
+#include "detail/AsyncSourceReaderCallback.h"
 
 #include <opencv2/core.hpp>
 #include <opencv2/core/mat.hpp>
@@ -8,6 +9,14 @@
 #include <iostream>
 #include <chrono>
 #include <string>
+#include <memory>
+
+#ifdef _WIN32
+#include <Windows.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#endif
 
 namespace
 {
@@ -124,6 +133,81 @@ namespace
               "A fatal media event discards a frame already waiting in the mailbox");
     }
 
+#ifdef _WIN32
+    void testMediaFoundationSourceReaderCallbackEvents()
+    {
+        const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const bool ownsCom = comResult == S_OK || comResult == S_FALSE;
+        if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE)
+        {
+            check(false, "COM initializes for Media Foundation callback tests");
+            return;
+        }
+
+        const HRESULT startupResult = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+        check(SUCCEEDED(startupResult), "Media Foundation starts for callback tests");
+        if (FAILED(startupResult))
+        {
+            if (ownsCom) CoUninitialize();
+            return;
+        }
+
+        const auto verifyEvent = [](MediaEventType eventType,
+                                    HRESULT eventStatus,
+                                    bool expectedFatal,
+                                    const std::string& description)
+        {
+            auto state = std::make_shared<webcam_detail::AsyncFrameState>();
+            IMFSourceReaderCallback* callback =
+                webcam_detail::createAsyncSourceReaderCallback(state);
+            check(callback != nullptr, description + ": callback factory succeeds");
+            if (!callback)
+                return;
+
+            IMFMediaEvent* event = nullptr;
+            const HRESULT createResult = MFCreateMediaEvent(
+                eventType, GUID_NULL, eventStatus, nullptr, &event);
+            check(SUCCEEDED(createResult) && event != nullptr,
+                  description + ": real IMFMediaEvent is created");
+            if (SUCCEEDED(createResult) && event)
+            {
+                check(callback->OnEvent(MF_SOURCE_READER_FIRST_VIDEO_STREAM, event) == S_OK,
+                      description + ": COM callback returns successfully");
+                check(state->hasError() == expectedFatal,
+                      description + ": event classification reaches callback state");
+                event->Release();
+            }
+            callback->Release();
+        };
+
+        verifyEvent(MEError, E_ACCESSDENIED, true,
+                    "MEError is treated as a terminal source failure");
+        verifyEvent(MENonFatalError, E_FAIL, false,
+                    "MENonFatalError remains recoverable");
+        verifyEvent(MEVideoCaptureDeviceRemoved, S_OK, true,
+                    "Device-removed event is terminal even with a success status");
+        verifyEvent(MEVideoCaptureDevicePreempted, S_OK, true,
+                    "Device-preempted event is terminal even with a success status");
+        verifyEvent(MEUnknown, E_FAIL, false,
+                    "Unrelated event types are not promoted to terminal failures");
+
+        auto nullEventState = std::make_shared<webcam_detail::AsyncFrameState>();
+        IMFSourceReaderCallback* nullEventCallback =
+            webcam_detail::createAsyncSourceReaderCallback(nullEventState);
+        check(nullEventCallback != nullptr, "Callback factory creates null-event test callback");
+        if (nullEventCallback)
+        {
+            nullEventCallback->OnEvent(MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr);
+            check(nullEventState->hasError(),
+                  "Null media event fails closed in the callback state");
+            nullEventCallback->Release();
+        }
+
+        MFShutdown();
+        if (ownsCom) CoUninitialize();
+    }
+#endif
+
 }
 
 int main()
@@ -131,6 +215,9 @@ int main()
     std::cout << "=== WebcamCapture Unit Tests ===\n\n";
     testAsyncFrameState();
     testAsyncMediaEventFailure();
+#ifdef _WIN32
+    testMediaFoundationSourceReaderCallbackEvents();
+#endif
 
     WebcamCapture camera;
     check(!camera.isOpened(), "Camera is initially closed");

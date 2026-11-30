@@ -1,6 +1,7 @@
 #include "WebcamCapture.h"
 #include "WindowsCameraDeviceProvider.h"
 #include "detail/AsyncFrameState.h"
+#include "detail/AsyncSourceReaderCallback.h"
 
 #include <opencv2/imgproc.hpp>
 #include <opencv2/videoio/registry.hpp>
@@ -22,6 +23,8 @@
 #endif
 
 #ifdef _WIN32
+namespace webcam_detail
+{
 namespace
 {
     HRESULT copySampleToBgr(
@@ -237,6 +240,15 @@ namespace
     };
 }
 
+IMFSourceReaderCallback* createAsyncSourceReaderCallback(
+    std::shared_ptr<AsyncFrameState> state) noexcept
+{
+    if (!state)
+        return nullptr;
+    return new (std::nothrow) AsyncSourceReaderCallback(std::move(state));
+}
+}
+
 struct WebcamCapture::WindowsCapture
 {
     IMFMediaSource* mediaSource = nullptr;
@@ -358,7 +370,7 @@ struct WebcamCapture::WindowsCapture
             attributes->Release();
 
         state = std::make_shared<webcam_detail::AsyncFrameState>();
-        auto* callback = new (std::nothrow) AsyncSourceReaderCallback(state);
+        auto* callback = webcam_detail::createAsyncSourceReaderCallback(state);
         if (!callback)
             hr = E_OUTOFMEMORY;
 
