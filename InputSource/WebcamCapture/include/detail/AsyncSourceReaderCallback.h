@@ -4,6 +4,7 @@
 
 #include "AsyncFrameState.h"
 
+#include <Windows.h>
 #include <mfreadwrite.h>
 
 #include <memory>
