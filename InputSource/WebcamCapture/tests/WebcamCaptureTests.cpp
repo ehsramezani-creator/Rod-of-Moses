@@ -164,6 +164,15 @@ namespace
             if (!callback)
                 return;
 
+            IMFSourceReaderCallback* queriedCallback = nullptr;
+            const HRESULT queryResult = callback->QueryInterface(
+                __uuidof(IMFSourceReaderCallback),
+                reinterpret_cast<void**>(&queriedCallback));
+            check(SUCCEEDED(queryResult) && queriedCallback != nullptr,
+                  description + ": QueryInterface retains a callback reference");
+            if (queriedCallback)
+                queriedCallback->Release();
+
             IMFMediaEvent* event = nullptr;
             const HRESULT createResult = MFCreateMediaEvent(
                 eventType, GUID_NULL, eventStatus, nullptr, &event);
@@ -175,8 +184,9 @@ namespace
                       description + ": COM callback returns successfully");
                 check(state->hasError() == expectedFatal,
                       description + ": event classification reaches callback state");
-                event->Release();
             }
+            if (event)
+                event->Release();
             callback->Release();
         };
 
