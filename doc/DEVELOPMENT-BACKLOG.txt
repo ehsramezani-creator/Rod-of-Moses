@@ -69,7 +69,7 @@ These items are carried forward from the current develop engineering checklist. 
 ### ENG-R19 — AlgorithmManagement runtime boundary and authoritative dispatch path
 
 - **Status:** DECISION ACCEPTED — 2026-11-29; RUNTIME INTEGRATION NOT CLAIMED
-- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 5, 20, and 25 (R-19); doc/06-algorithm-management-architecture.txt, Sections 2, 4, and 7; doc/02-current-application-architecture.txt, active runtime path.
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 5, 20, 25, and 26.23 (R-19 owner clarification); doc/06-algorithm-management-architecture.txt, Sections 2, 4, 7, and 16; doc/02-current-application-architecture.txt, Sections 4 and 17.
 - **Task:** Implement the accepted boundary only in a separately authorized integration task: AlgorithmManager is the application-facing lifecycle/submission boundary, AlgorithmDispatcher remains internal, NormalizedFrame/AlgorithmInput is first-stage ingress, and mandatory PreparedFrame integration is deferred. Resolve the boundary between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and BaseFrame / PreparedFrame; decide whether FramePreparationService is integrated or explicitly deferred; avoid parallel incompatible pipelines and redundant full-frame copies.
 - **Acceptance:** Owner decision recorded in document 06 Section 14 and document 10 Section 25. Runtime migration, compatibility tests, and validation are not claimed by this decision.
 - **Return to:** Document 06 Sections 2 and 7 for architecture/specification; document 10 Sections 5 and 20 for accepted decision and R-19 disposition; document 02 for the verified active runtime path.

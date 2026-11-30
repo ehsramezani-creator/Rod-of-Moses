@@ -33,7 +33,7 @@ The review convention is strict:
 | D — Bounded execution lifecycle | R-26, R-21 | P1 | Stop, reset, reconfiguration, and shutdown need explicit limits and resource budgets. |
 | E — Temporal contract correctness | R-27, R-24 | P1 | FPS capability and media time must not be confused with requested pacing or decode arrival time. |
 | F — Coordinate provenance | R-28 | P1 | Algorithm detections must be traceable back to the captured source and, ultimately, screen coordinates. |
-| G — Runtime architecture integration | R-19 | P1 | AlgorithmManagement must either become the real runtime path or remain explicitly experimental; parallel half-integrations are unsafe. |
+| G — Runtime architecture integration | R-19 / ALG-2B | P1 | Complete the accepted AlgorithmManager runtime boundary and separate algorithm UI/module migration without retaining parallel dispatch paths in MainWindow. |
 | H — GUI responsiveness | R-22 | P2 | Capture and preparation work should not monopolize the Qt event thread. |
 
 P0 means correctness/evidence blockers before relying on the affected behavior. P1 means core architectural and semantic work required before scaling the application into a dependable agent platform. P2 means a major responsiveness improvement that should follow stable ownership and lifecycle contracts.
