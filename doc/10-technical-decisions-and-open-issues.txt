@@ -1044,7 +1044,7 @@ The three capture backends remain independently NOT ELIGIBLE for bounded source 
 
 ### 26.24 ENG-R22 Media Foundation fatal source-event propagation — 2026-11-30
 
-**Implementation on develop:** event propagation in `1e6bdc2256e63bbddbfa9cf47a599b543002d5da`; COM callback test seam and Windows test coverage in `a553e541894cb52c61769d598ff851d2db7ec236` and `71ace013a65ca2907bd8c36ad9b4c82a29e1436b` (tests added; not yet run by the Project Owner).
+**Implementation on develop:** event propagation in `1e6bdc2256e63bbddbfa9cf47a599b543002d5da`; COM callback test seam and Windows test coverage in `a553e541894cb52c61769d598ff851d2db7ec236` and `71ace013a65ca2907bd8c36ad9b4c82a29e1436b` plus the Windows-header ordering fix in `b5f215e0ef079d680ad1de5731c997eba3ef69ec` (tests added; not yet run by the Project Owner).
 
 The Windows Media Foundation `AsyncSourceReaderCallback::OnEvent()` no longer discards every event. It reads the event type and treats `MEError`, `MEVideoCaptureDeviceRemoved`, and `MEVideoCaptureDevicePreempted` as terminal source failures. For these events it reads `IMFMediaEvent::GetStatus()` and latches the failing HRESULT into the same per-open `AsyncFrameState`. A null event or failure to retrieve the event type/status is handled fail-closed. `MENonFatalError` is deliberately not promoted to terminal source failure because Media Foundation defines it as recoverable.
 
