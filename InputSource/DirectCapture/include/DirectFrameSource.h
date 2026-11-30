@@ -10,7 +10,9 @@
 #include <winrt/Windows.Graphics.Capture.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 namespace framecore
@@ -33,14 +35,24 @@ public:
     void close() noexcept override;
     std::string name() const override;
     SourceDescriptor descriptor() const override;
+    std::string diagnosticSummary() const;
 
 private:
+    struct Diagnostics
+    {
+        std::atomic<std::uint64_t> framesArrived{0};
+        std::atomic<std::int32_t> lastError{0};
+        std::atomic<int> lastReadStage{0};
+    };
+
     void createD3DDevice();
     bool ensureStagingTexture(ID3D11Texture2D* sourceTexture);
 
     HWND window_ = nullptr;
     bool opened_ = false;
     std::string captureSessionId_;
+    std::shared_ptr<Diagnostics> diagnostics_ = std::make_shared<Diagnostics>();
+    winrt::event_token frameArrivedToken_{};
 
     winrt::Windows::Graphics::Capture::GraphicsCaptureItem item_{nullptr};
     winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool framePool_{nullptr};

@@ -705,6 +705,7 @@ private:
 #ifdef _WIN32
     std::vector<WindowEntry> windows_;
     std::unique_ptr<framecore::DirectFrameSource> directSource_;
+    std::chrono::steady_clock::time_point directPreviewStartedAt_{};
 #endif
     framecore::FrameManager frameManager_;
     std::uint64_t frameSequence_ = 0;
@@ -1067,6 +1068,7 @@ private:
                 return;
             }
             frameSequence_ = 0;
+            directPreviewStartedAt_ = std::chrono::steady_clock::now();
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
             previewLabel_->setText("Starting webcam preview...");
@@ -1568,6 +1570,12 @@ private:
             if (!directSource_->read(rawFrame))
             {
                 updateStreamStatus(false);
+                if (std::chrono::steady_clock::now() - directPreviewStartedAt_ >
+                    std::chrono::seconds(3))
+                {
+                    statusLabel_->setText(QString("Direct diagnostic: %1")
+                        .arg(QString::fromStdString(directSource_->diagnosticSummary())));
+                }
                 return;
             }
             ++frameSequence_;

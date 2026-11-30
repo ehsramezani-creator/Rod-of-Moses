@@ -78,6 +78,15 @@ bool DirectFrameSource::open()
         framePoolWidth_ = size.Width;
         framePoolHeight_ = size.Height;
 
+        // Count frame notifications independently of polling so a missing
+        // FrameArrived signal can be distinguished from readback failures.
+        const auto diagnostics = diagnostics_;
+        frameArrivedToken_ = framePool_.FrameArrived(
+            [diagnostics](const auto&, const auto&) noexcept
+            {
+                diagnostics->framesArrived.fetch_add(1, std::memory_order_relaxed);
+            });
+
         session_ = framePool_.CreateCaptureSession(item_);
         session_.StartCapture();
         captureSessionId_ = "windows-capture-session:" +
@@ -158,11 +167,13 @@ bool DirectFrameSource::read(RawFrame& frame)
     if (!opened_ || !IsWindow(window_))
         return false;
 
+    diagnostics_->lastReadStage.store(1, std::memory_order_relaxed);
     try
     {
         auto capturedFrame = framePool_.TryGetNextFrame();
         if (!capturedFrame)
             return false;
+        diagnostics_->lastReadStage.store(2, std::memory_order_relaxed);
 
         const auto contentSize = capturedFrame.ContentSize();
         if (contentSize.Width <= 0 || contentSize.Height <= 0)
@@ -189,6 +200,7 @@ bool DirectFrameSource::read(RawFrame& frame)
             return false;
         }
 
+        diagnostics_->lastReadStage.store(3, std::memory_order_relaxed);
         auto access = capturedFrame.Surface().as<
             ::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
 
@@ -199,11 +211,12 @@ bool DirectFrameSource::read(RawFrame& frame)
 
         if (!ensureStagingTexture(sourceTexture.get()))
             return false;
+        diagnostics_->lastReadStage.store(4, std::memory_order_relaxed);
 
         d3dContext_->CopyResource(stagingTexture_.get(), sourceTexture.get());
 
         D3D11_MAPPED_SUBRESOURCE mapped{};
-        return detail::withMappedTexture(
+        const bool produced = detail::withMappedTexture(
             d3dContext_.get(),
             stagingTexture_.get(),
             [&]
@@ -230,9 +243,19 @@ bool DirectFrameSource::read(RawFrame& frame)
                 frame.capturedAt = std::chrono::steady_clock::now();
                 return true;
             });
+        diagnostics_->lastReadStage.store(produced ? 6 : 5, std::memory_order_relaxed);
+        return produced;
+    }
+    catch (const hresult_error& error)
+    {
+        diagnostics_->lastError.store(error.code().value, std::memory_order_relaxed);
+        diagnostics_->lastReadStage.store(7, std::memory_order_relaxed);
+        return false;
     }
     catch (...)
     {
+        diagnostics_->lastError.store(E_FAIL, std::memory_order_relaxed);
+        diagnostics_->lastReadStage.store(8, std::memory_order_relaxed);
         return false;
     }
 }
@@ -249,6 +272,9 @@ void DirectFrameSource::close() noexcept
 
     try
     {
+        if (framePool_ && frameArrivedToken_.value)
+            framePool_.FrameArrived(frameArrivedToken_);
+        frameArrivedToken_ = {};
         if (session_)
             session_.Close();
         if (framePool_)
@@ -311,6 +337,26 @@ SourceDescriptor DirectFrameSource::descriptor() const
     // deliberately not a stable physical-window identity.
     result.identityStable = false;
     return result;
+}
+
+std::string DirectFrameSource::diagnosticSummary() const
+{
+    const auto count = diagnostics_->framesArrived.load(std::memory_order_relaxed);
+    const auto stage = diagnostics_->lastReadStage.load(std::memory_order_relaxed);
+    const auto error = diagnostics_->lastError.load(std::memory_order_relaxed);
+    return "FrameArrived=" + std::to_string(count) +
+        "; readStage=" + std::to_string(stage) +
+        "; HRESULT=0x" + [] (std::uint32_t value)
+        {
+            constexpr char digits[] = "0123456789ABCDEF";
+            std::string result(8, '0');
+            for (int i = 7; i >= 0; --i)
+            {
+                result[static_cast<std::size_t>(i)] = digits[value & 0xF];
+                value >>= 4;
+            }
+            return result;
+        }(static_cast<std::uint32_t>(error));
 }
 
 } // namespace framecore
