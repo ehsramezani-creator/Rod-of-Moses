@@ -68,7 +68,9 @@ bool DirectFrameSource::open()
         if (size.Width <= 0 || size.Height <= 0)
             throw hresult_error(E_FAIL, L"The selected window has no usable size.");
 
-        framePool_ = Direct3D11CaptureFramePool::Create(
+        // This source is polled by its owning thread; do not require that
+        // thread to own a Windows DispatcherQueue for frame delivery.
+        framePool_ = Direct3D11CaptureFramePool::CreateFreeThreaded(
             winrtDevice_,
             DirectXPixelFormat::B8G8R8A8UIntNormalized,
             2,
