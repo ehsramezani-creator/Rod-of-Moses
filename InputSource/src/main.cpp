@@ -1526,6 +1526,7 @@ private:
         setSourceSelectionEnabled(!adaptorForwardingGate_.isActive());
         adaptorProcessor_.disconnectSource();
         adaptorWindow_->clearInputFrameInfo();
+        adaptorFramesPrepared_ = 0;
         adaptorForwardingGate_.resetSequence();
         if (resumeForwarding && wasForwarding &&
             latestSourceFrame_ && latestSourceConnected_)
