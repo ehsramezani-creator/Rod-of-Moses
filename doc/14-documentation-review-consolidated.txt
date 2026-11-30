@@ -507,3 +507,12 @@ This reconciliation updates the synthesis to reflect the current supporting plan
 ## 16. ENG-R22 Webcam asynchronous Source Reader prototype reconciliation — 2026-11-30
 
 The Windows Media Foundation Webcam reader now has a prototype asynchronous Source Reader path: one outstanding sample request, thread-safe callback state, a one-frame mailbox, per-open state isolation, Flush/OnFlush teardown acknowledgement, callback-quiescence wait, and owner-thread COM/MF release. The OpenCV fallback and the existing MainWindow open/close lifecycle remain synchronous. The implementation and evidence boundary are canonical in document 02 Section 14, document 10 Section 26.19, document 07 Section 15, and document 01 Section 22. The prototype is not qualified for bounded lifecycle, and its tests have not yet been executed.
+
+
+## 17. Project Owner clarification: separate algorithm-management boundary — 2026-11-30
+
+The intended image pipeline is Direct/Recorded/Webcam → FrameCore → Adaptor → application-owned AlgorithmManager → registered algorithm modules. The Main Application window owns input-source controls, preview, and Adaptor configuration/status only. Algorithm Management is a separate window over the application-owned manager; closing that window must not destroy the manager, stop capture, or reset Adaptor.
+
+The current MainWindow Template Matching path is a test harness added only to verify that images pass from the sources through Adaptor and onward to processing. It is not a product feature. Template Matching must be migrated to an ordinary registered IAlgorithmModule, with its settings, lifecycle, status, and results in the independent Algorithm Management window; the test-only algorithm controls/branches must then be removed from MainWindow.
+
+The code has not reached this target: MainWindow still directly uses AlgorithmDispatcher/TemplateMatchingConnector, AlgorithmManager is not wired into the active path, and the independent window is absent. ENG-R19 owns the accepted manager boundary, ALG-2B owns the UI/module migration, and ENG-R22 remains focused on capture/FrameCore/Adaptor scheduling and source lifecycle. This synthesis follows documents 01, 02, 03, 06, 10, and the central backlog; it does not claim implementation or validation.

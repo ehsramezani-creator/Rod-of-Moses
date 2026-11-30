@@ -254,24 +254,25 @@ P0 means correctness/evidence blockers before relying on the affected behavior. 
 
 ## 9. Phase G — Integrate AlgorithmManagement as one coherent runtime
 
-### G1. R-19 — Decide and execute the real runtime integration boundary
+### G1. R-19 — Implement the accepted AlgorithmManager runtime boundary
 
-**Observed in hardstone:** AlgorithmManagement is built, linked, and tested, but MainWindow creates and submits directly to AlgorithmDispatcher/TemplateMatchingConnector. TemplateMatchingConnector does not implement `IAlgorithmModule`, and FramePreparationService is not connected to AlgorithmManager or the active Adaptor path. The existence of the library therefore does not demonstrate runtime integration.
+**Owner decision (develop, 2026-11-29):** AlgorithmManager is the sole application-facing algorithm lifecycle/submission boundary; AlgorithmDispatcher remains its internal execution/fan-out engine. NormalizedFrame/AlgorithmInput is the first-stage ingress. FramePreparationService/PreparedFrame is preserved but not mandatory for the first integration stage. The current MainWindow Template Matching path is a test harness, not the target product architecture.
 
 **Implementation tasks:**
-1. Decide whether AlgorithmManagement is the canonical runtime manager. If yes, define a module adapter for Template Matching and register it through AlgorithmRegistry.
-2. Make MainWindow depend on the manager-facing application service, not both the manager and a parallel direct dispatcher path.
-3. Define configuration/settings ownership and result delivery to the GUI thread.
-4. Decide where FramePreparationService belongs in the data path and what preparation requests are owned by each module.
-5. Resolve Qt UI coupling in `IAlgorithmSettingsPage` before claiming a framework-independent plugin boundary.
+1. Make the application composition root own one AlgorithmManager and its registry/module lifetime.
+2. Route Adaptor NormalizedFrame submissions through the manager-facing application service; do not create a parallel MainWindow-owned dispatcher path.
+3. Adapt Template Matching to IAlgorithmModule, register it through AlgorithmRegistry, and preserve its existing typed output behavior.
+4. Keep algorithm-specific configuration/settings/lifecycle/result handling out of MainWindow; the separate UI migration is tracked by ALG-2B.
+5. Define result delivery to the GUI thread and prohibit synchronous lifecycle calls from worker-thread result handlers.
 6. Preserve atomic enable/disable/reconfigure behavior and source-generation filtering during migration.
+7. Keep FramePreparationService/PreparedFrame deferred from mandatory first-stage ingress unless real module requirements and measured reuse justify a bridge.
 
 **Acceptance criteria:**
-- Template Matching is discovered, configured, enabled, disabled, and reconfigured through the chosen management API.
-- There is one authoritative dispatch path; a frame is not submitted twice through parallel paths.
-- Frame preparation is either integrated with explicit contracts and tests or deliberately deferred and documented as such.
+- AlgorithmManager is the one application-facing algorithm manager and owns the internal AlgorithmDispatcher.
+- No frame is submitted through parallel manager and direct-dispatch paths.
+- Template Matching is registered and managed as an ordinary module, with behavior/output compatibility retained or explicitly versioned.
+- Frame preparation is explicitly deferred or integrated with contracts/tests; no undocumented second pipeline is introduced.
 - Result handlers never update Qt widgets directly from worker threads; delivery is queued to the GUI thread.
-- Existing Template Matching behavior and output schema remain compatible or are explicitly versioned.
 - Integration tests prove lifecycle isolation: failure to enable/reconfigure one algorithm does not stop peer algorithms.
 
 ## 10. Phase H — Move expensive work off the GUI event thread
@@ -297,7 +298,7 @@ P0 means correctness/evidence blockers before relying on the affected behavior. 
 - Performance tests report latency percentiles and dropped/replaced-frame counts, not FPS alone.
 ### H1. R-22 — Introduce bounded capture/processing scheduling
 
-**Current develop finding:** The MainWindow timer callback reads sources, runs FrameCore processing, calls AdaptorProcessor normalization/submission, and updates preview synchronously. Connector execution is on worker threads, but much of the upstream frame path remains on the GUI thread. The current IFrameSource contract and all three source backends lack a verified cancellation/maximum-blocking guarantee for their complete lifecycle operations.
+**Current develop finding:** The MainWindow timer callback reads sources, runs FrameCore processing, calls AdaptorProcessor normalization/submission, and updates preview synchronously. Connector execution is on worker threads, but much of the upstream frame path remains on the GUI thread. The current IFrameSource contract and all three source backends lack a verified cancellation/maximum-blocking guarantee for their complete lifecycle operations. The active MainWindow Template Matching path is a temporary pipeline test harness; its migration belongs to ALG-2B and is not an ENG-R22 source-scheduling blocker.
 
 **Implementation sequence (do not reorder):**
 1. Define an operation-level source contract for open/read/seek/close/teardown. Record cancellation mechanism and verified stop-to-return bound per concrete backend; do not use a bare stop_token or timeout wrapper as a substitute.
@@ -313,7 +314,7 @@ P0 means correctness/evidence blockers before relying on the affected behavior. 
 - `FrameSource.h` contains a versioned fail-closed operation contract and `evaluateBoundedLifecycleAdmission()`; FrameCore tests define default-rejection, evidence/bound validation, and qualified-admission cases.
 - `RecordedFrameSource` marks seek as required. Direct, Recorded, and Webcam still provide no qualified backend evidence and remain ineligible.
 - `AlgorithmManager::validateAndCreate()` rejects non-cooperative connectors before registration. The diagnostic FrameCounting connector supplies a cooperative context-aware path. TemplateMatching remains non-cooperative because `cv::matchTemplate()` is not interruptible during the call.
-- The active MainWindow Template Matching path still bypasses AlgorithmManager and uses AlgorithmDispatcher directly; application-wide connector admission is not yet established. ALG-2B migration remains separately gated.
+- The active MainWindow Template Matching test harness still bypasses AlgorithmManager and uses AlgorithmDispatcher directly. This is a known ALG-2B migration gap, not a required product path or an ENG-R22 source-backend blocker. Application-facing algorithm submissions are intended to use AlgorithmManager after ENG-R19 integration.
 - **User-reported Windows validation on develop `4e8ac9f25506c5e793358d316118de3ba4ecdd46`:** `DirectCaptureResourceTests` built and `DirectCaptureResourceUnitTests` passed 1/1 in both Debug and Release in the detached R-22 validation worktree. This is fake-context unit evidence, not real driver timing or source cancellation evidence.
 - The separate source-admission and managed-connector admission tests were not part of that reported target. The real Windows Graphics Capture integration target remains to be run; no backend is qualified and no bounded lifecycle is established.
 

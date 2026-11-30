@@ -987,9 +987,57 @@ The Project Owner selected capture of the specifically selected window as the re
 - Keep Windows Graphics Capture and the selected-HWND semantics. Do not implement DXGI Desktop Duplication as a substitute.
 - An event-driven frame-notification/mailbox experiment may be investigated within WGC, but it must preserve D3D/WinRT thread-affinity and resource ownership. Moving work to a worker or using FrameArrived does not, by itself, qualify open/read/close or make an in-progress API call cancellable.
 - Do not add a Direct lifecycle guarantee from observed timings, a timeout wrapper, or an event callback. The backend remains NOT ELIGIBLE until every required operation has a supported cancellation/acknowledgement mechanism or defensible maximum, with deterministic owner-thread teardown tests and supported-Windows evidence.
-- Recorded and Webcam remain independently unqualified. The active MainWindow connector path and Template Matching non-cooperative execution remain separate ENG-R22 blockers. Process isolation remains deferred under R-26; changing that policy or introducing a responsiveness-only unbounded mode requires a separate explicit owner decision.
+- Recorded and Webcam remain independently unqualified. The active MainWindow connector path and Template Matching non-cooperative execution remain separate ENG-R22 blockers. Process isolation remains deferred under R-26; no responsiveness-only unbounded mode has been approved. The Project Owner's 2026-11-30 clarification subsequently established that the MainWindow Template Matching path is a temporary validation harness and its migration is tracked separately under ALG-2B; it is not a DirectCapture/source-lifecycle blocker for ENG-R22.
 
 **Next work**
 1. Keep WGC as the only current HWND-target candidate and investigate its event/frame-pool and resource-owner lifecycle without changing capture semantics.
 2. In parallel, determine the acceptable product behavior when a source/connector fails bounded admission: reject/disable it, explicitly allow a separately named unbounded responsiveness-only mode, or authorize a process-isolation architecture. Do not choose among these implicitly.
 3. Continue the Recorded decoder and Webcam callback/COM lifecycle investigations, then resolve the active MainWindow dispatch/admission path. ENG-R22 remains IN PROGRESS; no backend is admitted by this decision.
+
+
+### 26.23 Project Owner clarification: three-source → Adaptor → AlgorithmManager architecture — 2026-11-30
+
+**Decision: ACCEPTED architecture clarification.** The Project Owner explained the development history and intended separation of the image-input pipeline from algorithm management. This section supersedes earlier interpretations that treated the current MainWindow Template Matching path as a required product feature or an ENG-R22 blocker.
+
+**Intended data path**
+
+```text
+Direct / Recorded / Webcam
+            |
+            v
+         FrameCore
+            |
+            v
+          Adaptor
+   validate / normalize / pace
+            |
+            v
+     NormalizedFrame
+            |
+            v
+      AlgorithmManager
+            |
+            v
+   AlgorithmDispatcher (internal)
+            |
+            v
+   Registered algorithm modules
+   (Template Matching, future CV modules)
+```
+
+**Window and ownership boundary**
+- The Main Application window owns input-source selection/control, preview, and Adaptor configuration/status. It must not own algorithm-specific controls, execution, or result presentation.
+- AlgorithmManager is an application-owned service/runtime component. Its lifetime must not be tied to the visibility or lifetime of the management window.
+- A separate Algorithm Management window provides generic algorithm controls and per-module settings/status/results. Closing that window must not stop capture, reset Adaptor, or destroy AlgorithmManager.
+- Adaptor and FrameCore remain algorithm-independent; algorithms must not be embedded into either layer.
+
+**Historical purpose of the current Template Matching path**
+
+The Template Matching button, template-image selection, status, and result presentation currently present in MainWindow were added as a test harness to verify that frames received from the input sources pass through Adaptor and continue into downstream algorithm processing. They are not the intended product architecture. Current develop code still wires this test path directly to AlgorithmDispatcher/TemplateMatchingConnector; AlgorithmManager is not yet the active MainWindow path, and TemplateMatchingConnector is not yet registered as an IAlgorithmModule.
+
+**Task boundary and status**
+- ENG-R19: accepted application-facing runtime boundary — AlgorithmManager is the sole application-facing algorithm lifecycle/submission boundary; AlgorithmDispatcher remains internal; NormalizedFrame/AlgorithmInput is the first-stage ingress.
+- ALG-2B: accepted independent-window architecture and Template Matching migration. Implementation is not yet present; move registration, settings/configuration, lifecycle, and result presentation behind the manager/module boundary, then remove the test-only algorithm controls and branches from MainWindow.
+- ENG-R22: source acquisition, FrameCore, Adaptor preparation, worker scheduling, bounded source lifecycle, and downstream delivery. The temporary Template Matching test harness is not a required product path and must not be treated as an ENG-R22 source-backend blocker.
+
+The three capture backends remain independently NOT ELIGIBLE for bounded source lifecycle on the evidence recorded in Sections 26.19–26.22. This UI/algorithm-boundary clarification does not change those source cancellation findings, authorize an unbounded fallback, or approve process isolation. No code or test was changed as part of this architecture clarification.

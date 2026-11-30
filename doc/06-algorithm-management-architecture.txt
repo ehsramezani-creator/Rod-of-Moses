@@ -1,13 +1,13 @@
 # Algorithm Management Architecture
 
-**Status:** Partially implemented foundation — compiled and unit-tested on hardstone; not integrated into the active MainWindow algorithm path  
+**Status:** Partially implemented foundation — runtime boundary accepted; separate Algorithm Management window and Template Matching migration architecturally accepted by the Project Owner on 2026-11-30; implementation not yet integrated  
 **Created:** 2026-11-18
 
 ## 1. Purpose
 
 AlgorithmManagement has progressed beyond proposal: a static CMake library, registry, manager, module/configuration/settings contracts, immutable base/prepared-frame types, frame-preparation service, coordinate mapping, and focused unit tests exist on hardstone commit c71a3a0ea2c08f0c136bf80ed1b437a38753ab30.
 
-It is still a foundation rather than the active application architecture. The MainWindow does not instantiate AlgorithmManager or AlgorithmRegistry; the integrated Template Matching path uses AlgorithmDispatcher directly. The FramePreparationService output is not connected to AlgorithmManager or AlgorithmConnector. Keep the implemented foundation, current runtime path, and remaining target design distinct.
+It is still a foundation rather than the active application architecture. The MainWindow does not instantiate AlgorithmManager or AlgorithmRegistry; the current Template Matching path uses AlgorithmDispatcher directly as an experimental test harness for validating the source-to-Adaptor-to-algorithm image route. The Project Owner has confirmed that this is not the intended product UI or final runtime boundary. The FramePreparationService output is not connected to AlgorithmManager or AlgorithmConnector. Keep implemented code, the temporary test path, and the accepted target architecture distinct.
 
 ## 2. Proposed module boundaries
 
@@ -45,9 +45,11 @@ Future independently maintained algorithm modules should have their own CMake ta
 
 ### Main application — current versus target
 
-The current MainWindow supports Direct, Recorded, and Webcam, presents Adaptor controls/status, and exposes a Template Matching image-selection/status/result path. That Template Matching integration is currently hard-coded through AlgorithmDispatcher and TemplateMatchingRuntime; it is not an AlgorithmManagement-managed module.
+The current MainWindow supports Direct, Recorded, and Webcam and presents preview plus Adaptor controls/status. It still contains a Template Matching image-selection/status/result path wired through AlgorithmDispatcher and TemplateMatchingRuntime, but the Project Owner has clarified that this was only a pipeline-validation test harness and is not the intended product experience.
 
-The target MainWindow should remain algorithm-agnostic and provide a generic entry point to Algorithm Management, with algorithm-specific settings and execution isolated behind module contracts.
+The target MainWindow is algorithm-agnostic: it owns source selection/control, preview, and Adaptor settings/status, and provides only a generic command to open Algorithm Management. AlgorithmManager is owned by an application-level service/composition root. A separate Algorithm Management window presents generic algorithm selection/status/configuration and hosts each module's settings/results; it is a view/controller over the manager, not the manager's lifetime owner. Closing this window must not stop input capture, reset Adaptor, or destroy the manager.
+
+Template Matching is one algorithm module, not a special MainWindow feature. Its current connector must be adapted to IAlgorithmModule, registered through AlgorithmRegistry, and migrated with its configuration/lifecycle/result presentation to the separate management window. This migration is tracked as ALG-2B.
 
 ## 3. Shared frame preparation
 
@@ -118,8 +120,8 @@ The sequence below remains the technical decomposition and design reference, not
 
 ## 8. Non-goals and safeguards
 
-- This is not an authorization to start implementation.
-- Do not move or modify application source as part of this documentation consolidation.
+- The owner-confirmed architecture is recorded here; this documentation update does not itself implement the separate window or migrate Template Matching.
+- Keep implementation changes scoped to ENG-R19/ALG-2B and their acceptance criteria; do not broaden them into unrelated plugin-loading, ABI, or Game Agent work.
 - Do not put algorithm-specific source into AlgorithmManagement.
 - Do not make Adaptor or FrameCore depend on specific algorithms.
 - Do not assume unlimited threads or queues.
@@ -240,14 +242,39 @@ The current synchronous connector `process()` contract has no cooperative cancel
 - AlgorithmDispatcher remains the internal execution/fan-out engine owned by AlgorithmManager.
 - NormalizedFrame/AlgorithmInput remains the authoritative ingress contract for the first integration stage.
 - FramePreparationService/PreparedFrame and CoordinateMapping remain preserved foundations but are not mandatory on every live frame in the first integration stage.
-- Static module registration remains the current scope. Dynamic plugin loading, ABI guarantees, generic management UI, and Template Matching migration are separate topics; ALG-2B approval remains required for the independent management UI and Template Matching migration.
+- Static module registration remains the current scope. Dynamic plugin loading and ABI guarantees remain separate future decisions. The Project Owner accepted the independent management window and Template Matching migration architecture on 2026-11-30; implementation is tracked by ALG-2B and has not yet been performed.
 
 This is an accepted architecture decision, not evidence that MainWindow has already been migrated. Runtime wiring, source changes, and validation remain separate work with their own authorization and evidence.
 
-## 14. ENG-R22 managed connector admission implementation — develop, 2026-11-29
+## 15. ENG-R22 managed connector admission implementation — develop, 2026-11-29
 
 `AlgorithmManager::validateAndCreate()` now fails closed when a created connector returns false from `supportsCooperativeCancellation()`. The rejection occurs before a worker is registered or initialized. The diagnostic FrameCounting connector implements the context-aware path and advertises support. TemplateMatchingConnector does not advertise support because `cv::matchTemplate()` is a synchronous call that cannot be interrupted after entry; its context checks before and after that call do not make it cooperative.
 
 This gate applies only to connectors created through AlgorithmManager. The current MainWindow Template Matching integration remains a direct AlgorithmDispatcher path, so it has not been migrated to the managed boundary and is not covered by this gate. Do not claim application-wide enforcement or bounded shutdown for that active path. ALG-2B continues to govern migration of Template Matching and the independent management UI.
 
 The new manager test defines rejection of a non-cooperative connector. The test has not been executed. No MainWindow wiring, UI, or Template Matching execution behavior was changed. ENG-R19's decision prerequisite for ENG-R22 is satisfied.
+
+
+## 16. Project Owner clarification: independent Algorithm Management window and Template Matching role — 2026-11-30
+
+**Architecture decision: ACCEPTED by the Project Owner.** The current Template Matching controls in MainWindow were introduced only to verify the end-to-end image path from the three input sources through FrameCore and Adaptor into downstream algorithm processing. They are a test harness, not part of the intended Main Application feature set.
+
+**Target ownership and window boundary**
+- Main Application: source selection/control (Direct, Recorded, Webcam), preview, and Adaptor configuration/status. No Template Matching-specific button, template picker, algorithm status, algorithm result, or algorithm lifecycle branch belongs here.
+- Adaptor: generic validation, normalization, and temporal delivery. It remains independent of specific algorithms.
+- AlgorithmManager: application-owned manager/service receiving adaptor::NormalizedFrame, managing module registration/configuration/lifecycle, and submitting to its internal AlgorithmDispatcher.
+- Algorithm modules: independently declared implementations behind IAlgorithmModule and the connector contracts. Template Matching is one such module, not a privileged application feature.
+- Algorithm Management window: separate UI for generic algorithm selection/status and module-specific settings/results. It interacts with the application-owned manager but does not own its lifetime.
+
+**Current implementation gap**
+- MainWindow still directly wires TemplateMatchingRuntime/TemplateMatchingConnector to AlgorithmDispatcher.
+- AlgorithmManager and AlgorithmRegistry exist, and AlgorithmManager::submit() accepts NormalizedFrame, but MainWindow does not yet instantiate/use them.
+- TemplateMatchingConnector does not yet implement IAlgorithmModule and is not registered in AlgorithmRegistry.
+- The independent management window and its per-algorithm settings/result presentation do not yet exist.
+
+**Execution separation**
+- ENG-R19 owns the accepted AlgorithmManager runtime boundary and one authoritative managed dispatch path.
+- ALG-2B owns the independent management window and migration of the Template Matching test harness into a registered managed module, including removal of algorithm-specific UI/lifecycle logic from MainWindow.
+- ENG-R22 owns capture-source/FrameCore/Adaptor scheduling, bounded source lifecycle, and delivery of normalized frames downstream. The temporary MainWindow Template Matching test path is not an ENG-R22 architecture requirement or source-backend blocker.
+
+The architecture decision is accepted; the implementation remains outstanding. This record does not claim source-code changes, builds, tests, or GUI validation.

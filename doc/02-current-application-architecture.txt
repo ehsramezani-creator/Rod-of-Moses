@@ -69,9 +69,13 @@ The documented connector layer includes:
 
 The presence of these components does not prove that a real vision algorithm has been selected or integrated. Algorithm-specific conversion/API calls belong in the concrete connector for that algorithm.
 
-### GUI
+### GUI and application windows
 
-The GUI owns presentation and user controls. Capture, normalization, algorithm execution, and state transitions must remain in their corresponding modules.
+The Main Application window owns source selection, capture controls, preview, and Adaptor configuration/status. It may expose a generic command to open the separate Algorithm Management window, but it must not own algorithm-specific controls, execution logic, or result presentation.
+
+Algorithm Management is a separate application subsystem with its own window. AlgorithmManager is owned at application/service level; the management window is a presentation/controller surface over that manager, not the owner of its lifetime. Closing or reopening the management window must not implicitly destroy the manager, terminate capture, or reset the Adaptor source session.
+
+Capture, normalization, algorithm execution, and state transitions remain in their corresponding modules; GUI code owns presentation and user commands only.
 
 ## 4. Contract-level processing flow
 
@@ -161,8 +165,9 @@ The directory map in `doc/15-historical-repository-tree-map.txt` is explicitly t
 
 - The full Game Agent reasoning/planning/action architecture remains a target design in document 04.
 - AlgorithmManagement is no longer wholly proposed: its registry, manager, module/configuration/settings contracts, immutable BaseFrame, preparation service, PreparedFrame, coordinate mapping, and focused unit tests exist in the reviewed code. Its integration into the MainWindow runtime remains incomplete; see document 06.
-- The current MainWindow integrates one experimental in-repository CV method, Template Matching, through AlgorithmDispatcher. This is not a selected or validated WoW semantic-perception solution; see document 03.
-- No dynamic plugin discovery/loading, external repository acquisition/install service, generic algorithm-management UI, World State Model, or complete result-fusion subsystem is established by the current code.
+- The current MainWindow still contains an experimental Template Matching path through AlgorithmDispatcher. The Project Owner clarified on 2026-11-30 that this path was added only as a test harness to verify the image route through the input sources and Adaptor; it is not part of the intended product UI. Its migration into the independent Algorithm Management window is tracked by ALG-2B.
+- AlgorithmManagement has a compiled registry/manager foundation, but it is not yet wired as the active MainWindow downstream path and no production Template Matching IAlgorithmModule is registered. The intended application path is Adaptor NormalizedFrame → application-owned AlgorithmManager → registered algorithm modules.
+- No dynamic plugin discovery/loading, external repository acquisition/install service, complete generic algorithm-management UI, World State Model, or complete result-fusion subsystem is established by the current code.
 
 ## 8. Historical source provenance
 
@@ -275,13 +280,13 @@ Open lifecycle, performance, rate-policy, coordinate-provenance, AlgorithmManage
 
 ## 13. ENG-R22 off-GUI scheduling design — develop review, 2026-11-29
 
-The current `MainWindow` QTimer callback still performs source reads, FrameManager conversion, AdaptorProcessor validation/normalization, temporal admission, and algorithm submission synchronously on the GUI thread. Algorithm connector processing alone is delegated to AlgorithmDispatcher workers. The one-shot LifecycleTaskRunner used for source/lifecycle operations is not a frame scheduler and its teardown joins the task without a cancellation deadline.
+The current MainWindow QTimer callback still performs source reads, FrameManager conversion, AdaptorProcessor validation/normalization, temporal admission, and downstream submission synchronously on the GUI thread. The current Template Matching submission is a legacy test-harness path; its migration to AlgorithmManager and the independent management window is ALG-2B, not an additional product requirement of ENG-R22. Algorithm connector processing alone is delegated to AlgorithmDispatcher workers. The one-shot LifecycleTaskRunner used for source/lifecycle operations is not a frame scheduler and its teardown joins the task without a cancellation deadline.
 
 The proposed ENG-R22 topology is a single explicitly owned capture/processing worker per active source session. It owns source open/read/seek/close and performs FrameManager plus AdaptorProcessor work serially. GUI controls send queued, generation-tagged commands; immutable frame/status results return to the GUI through queued delivery. Widgets and presentation remain GUI-thread-only. A GUI timer may refresh presentation but must not perform capture or normalization.
 
 Admission must be bounded: live sources use a latest-frame mailbox (initial capacity one, with replacement/drop metrics); Recorded playback uses a small bounded FIFO with backpressure and strict order. Source open, stop, switch, seek/range reset, and close advance a generation; stale work is rejected before GUI presentation or algorithm submission. All mutable source/processor state stays within its owning worker; only immutable owned payloads cross threads. IFrameSource now exposes a versioned, fail-closed per-operation SourceLifecycleContract and evaluateBoundedLifecycleAdmission() predicate. However, Direct, Recorded, and Webcam do not yet provide qualified backend guarantees or verified read/close bounds; Recorded also declares seek as a required operation. Moving these calls to a worker improves GUI responsiveness but does not establish bounded shutdown. See document 10, Section 26.9; source modes must not enter bounded lifecycle until their backend contracts and tests establish safe cancellation or a maximum blocking interval.
 
-This is a design baseline, not an implemented topology. See document 10, Sections 26 and 26.8 for ownership, cancellation, backpressure, error, shutdown, migration, and acceptance details. R-26 cooperative cancellation is implemented for connectors that honor the context, and AlgorithmManager now rejects non-cooperative connectors at its managed admission boundary. The active MainWindow Template Matching path still bypasses AlgorithmManager and uses AlgorithmDispatcher directly, so application-wide admission enforcement is not established. The Project Owner selected this cooperative-only policy and deferred process isolation for the current trusted in-process scope. Each source operation must also expose cancellation or a verified maximum blocking interval before it is admitted to the ENG-R22 worker. The initial generic source contract and managed connector-admission check are implemented as recorded in document 10, Section 26.11. The DirectCapture resource-unit target subsequently passed in Debug and Release on develop commit `4e8ac9f`; this is fake-context unit evidence only and does not qualify a backend. See document 10, Section 26.13. No source worker, real-backend cancellation proof, or bounded lifecycle is established.
+This is a design baseline, not an implemented topology. See document 10, Sections 26 and 26.8 for ownership, cancellation, backpressure, error, shutdown, migration, and acceptance details. R-26 cooperative cancellation is implemented for connectors that honor the context, and AlgorithmManager rejects non-cooperative connectors at its managed admission boundary. The legacy MainWindow Template Matching test path is not the intended product architecture and is tracked separately under ALG-2B; it must not be used to redefine the ENG-R22 source-scheduling scope. The Project Owner selected the cooperative-only policy and deferred process isolation for the current trusted in-process scope. Each source operation must expose cancellation or a verified maximum blocking interval before it is admitted to the ENG-R22 worker. The initial generic source contract and managed connector-admission check are implemented as recorded in document 10, Section 26.11. The DirectCapture resource-unit target subsequently passed in Debug and Release on develop commit 4e8ac9f; this is fake-context unit evidence only and does not qualify a backend. See document 10, Section 26.13. No source worker, real-backend cancellation proof, or bounded lifecycle is established.
 
 
 ### Source-operation eligibility decision
@@ -312,3 +317,22 @@ On develop commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`, the MainWindow sta
 The Project Owner reported Debug and Release builds of `WebcamCaptureTests` and `InputSourceApp` passing, `WebcamCaptureUnitTests` passing 1/1 in each configuration, and successful manual GUI/camera checks for the status, static-scene frame delivery, Pause/Play/Stop, and camera-selection behavior. See document 01 Section 23 and document 07 Section 15 for the dated evidence and limitations.
 
 This does not qualify the Media Foundation or OpenCV source for bounded lifecycle. Device activation/open, Flush acknowledgement, reader/source teardown, and COM/MF shutdown still lack verified maximum durations; the OpenCV fallback remains synchronous and unqualified.
+
+
+## 16. Project Owner clarification: input pipeline and algorithm-window boundary — 2026-11-30
+
+The Project Owner clarified the intended product architecture and the historical purpose of the current Template Matching controls:
+
+1. The application first acquires images from the three supported input sources: Direct, Recorded, and Webcam.
+2. FrameCore converts source frames into the shared frame contract while preserving source/session metadata.
+3. Adaptor receives frames from FrameCore, validates and prepares them, and emits the normalized image contract for downstream processing.
+4. AlgorithmManager receives the Adaptor output and routes it to registered algorithm modules. Template Matching is one algorithm among current/future modules; it is not a special stage embedded in the capture GUI.
+5. The Main Application window remains responsible for input-source selection/control, preview, and Adaptor configuration/status. AlgorithmManager and its algorithms are exposed through a separate Algorithm Management window with generic module-facing controls and per-algorithm settings/results.
+
+**Important distinction between intent and current code:** the current develop implementation still sends the Adaptor output from MainWindow directly to AlgorithmDispatcher/TemplateMatchingConnector. This was an experimental test path used to verify that source images reached Adaptor and continued downstream. It is not the target product architecture. AlgorithmManager already accepts adaptor::NormalizedFrame and owns an internal AlgorithmDispatcher, but MainWindow does not yet use it and TemplateMatchingConnector is not yet registered as an IAlgorithmModule.
+
+**Window/manager lifetime:** AlgorithmManager should be owned by an application-level service or composition root. The separate management window presents and controls that manager; the window must not be the manager's lifetime owner. Opening/closing the window must not stop input capture or reset the Adaptor pipeline.
+
+**Work-item separation:** the source capture/FrameCore/Adaptor scheduling and lifecycle work remains ENG-R22. The AlgorithmManager runtime boundary remains ENG-R19. The separate management window and migration of the Template Matching test harness into a managed algorithm module is ALG-2B. The latter is not an ENG-R22 source-backend blocker. The current source backends remain unqualified for bounded lifecycle independently of this UI clarification.
+
+This section records an owner-confirmed architecture and a correction to earlier interpretations. It does not claim that the manager wiring, separate window, or Template Matching migration has been implemented or validated.

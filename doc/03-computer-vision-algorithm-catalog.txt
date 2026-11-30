@@ -1,6 +1,6 @@
 # Computer-Vision Algorithm Catalog
 
-**Status:** Taxonomy/specification framework plus one integrated experimental in-repository method (Template Matching); no selected WoW semantic-perception algorithm  
+**Status:** Taxonomy/specification framework plus one in-repository Template Matching implementation used as an experimental input-pipeline test harness; no selected WoW semantic-perception algorithm  
 **Created:** 2026-11-18
 
 ## 1. Purpose
@@ -126,7 +126,7 @@ Review date:
 
 ### 7.1 Implemented experimental method: OpenCV Template Matching
 
-At hardstone commit c71a3a0, the repository contains a concrete TemplateMatchingConnector and a MainWindow workflow that lets the user load a template image and submits normalized frames to the connector through AlgorithmDispatcher.
+At hardstone commit c71a3a0, the repository contains a concrete TemplateMatchingConnector and a MainWindow workflow that lets the user load a template image and submits normalized frames to the connector through AlgorithmDispatcher. The Project Owner clarified on 2026-11-30 that this workflow was introduced only to test whether images travel correctly from the input sources through Adaptor and onward to algorithm processing. It is a validation harness, not the intended production placement of Template Matching or an endorsement of algorithm-specific controls in MainWindow. The target is to migrate it behind an IAlgorithmModule and expose it through the separate Algorithm Management window under ALG-2B.
 
 Observed contract and behavior:
 - Input: valid BGR8 NormalizedFrame in BGR color space; the template is loaded from a user-selected image file and decoded as color/BGR.
@@ -153,7 +153,7 @@ The repository does not yet contain a selected, evaluated, and validated semanti
 
 The taxonomy and specification framework remain the standard for evaluating additional algorithms. For each candidate, inspect current AlgorithmConnector, Adaptor, AlgorithmInputSpec, NormalizedFrame, and the AlgorithmManagement interfaces; define the exact input/output contract, provenance, licensing, model/data requirements, accuracy, latency, and Windows feasibility before selection or implementation.
 
-Task backlink: the WoW semantic-candidate evaluation objective is CV-EVAL in `doc/DEVELOPMENT-BACKLOG.txt`; no candidate is selected or approved by this catalog entry.
+Task backlinks: the WoW semantic-candidate evaluation objective is CV-EVAL in doc/DEVELOPMENT-BACKLOG.txt; migration of the existing Template Matching test harness into the independent management architecture is ALG-2B. No semantic CV candidate is selected or approved by this catalog entry.
 
 ## 8. Historical source provenance
 
