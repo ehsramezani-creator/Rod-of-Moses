@@ -309,6 +309,6 @@ On develop commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`, the MainWindow sta
 - The status is steady rather than blinking. The last known forwarding state is preserved while an asynchronous read poll has no completed frame.
 - Pause stops preview polling while retaining the open camera; Play resumes preview. Stop closes/releases the camera and enables camera selection. Camera switching therefore requires Stop; this behavior is intentional.
 
-The Project Owner reported Debug and Release builds of `WebcamCaptureTests` and `InputSourceApp) passing, `WebcamCaptureUnitTests` passing 1/1 in each configuration, and successful manual GUI/camera checks for the status, static-scene frame delivery, Pause/Play/Stop, and camera-selection behavior. See document 01 Section 23 and document 07 Section 15 for the dated evidence and limitations.
+The Project Owner reported Debug and Release builds of `WebcamCaptureTests` and `InputSourceApp` passing, `WebcamCaptureUnitTests` passing 1/1 in each configuration, and successful manual GUI/camera checks for the status, static-scene frame delivery, Pause/Play/Stop, and camera-selection behavior. See document 01 Section 23 and document 07 Section 15 for the dated evidence and limitations.
 
 This does not qualify the Media Foundation or OpenCV source for bounded lifecycle. Device activation/open, Flush acknowledgement, reader/source teardown, and COM/MF shutdown still lack verified maximum durations; the OpenCV fallback remains synchronous and unqualified.
