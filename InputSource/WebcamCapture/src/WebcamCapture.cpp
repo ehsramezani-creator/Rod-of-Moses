@@ -195,9 +195,17 @@ namespace
             return S_OK;
         }
 
-        HRESULT STDMETHODCALLTYPE OnEvent(DWORD, IMFMediaEvent*) override
+        HRESULT STDMETHODCALLTYPE OnEvent(DWORD, IMFMediaEvent* event) override
         {
             state_->beginCallback();
+            HRESULT eventStatus = E_POINTER;
+            if (event)
+            {
+                HRESULT queryResult = event->GetStatus(&eventStatus);
+                if (FAILED(queryResult))
+                    eventStatus = queryResult;
+            }
+            state_->completeEventStatus(static_cast<std::int32_t>(eventStatus));
             state_->endCallback();
             return S_OK;
         }
@@ -450,7 +458,8 @@ struct WebcamCapture::WindowsCapture
     bool isOpened() const
     {
         std::lock_guard lock(readerMutex);
-        return reader != nullptr && state && !state->isStopping();
+        return reader != nullptr && state &&
+            !state->isStopping() && !state->hasError();
     }
 };
 #else

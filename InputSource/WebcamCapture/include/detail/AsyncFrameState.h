@@ -27,7 +27,18 @@ public:
         if(!stopping_) {
             if(status<0) lastError_=status;
             else if(endOfStream) endOfStream_=true;
-            else if(!frame.empty()) { latestFrame_=std::move(frame); frameCapturedAt_=capturedAt; frameAvailable_=true; }
+            else if(!frame.empty() && lastError_ >= 0) { latestFrame_=std::move(frame); frameCapturedAt_=capturedAt; frameAvailable_=true; }
+        }
+        condition_.notify_all();
+    }
+    // Media Foundation can report device/source failures independently of a
+    // pending sample request. Latch failed event status and discard any frame
+    // that must not be delivered after the source has faulted.
+    void completeEventStatus(std::int32_t status) {
+        std::lock_guard lock(mutex_);
+        if(!stopping_ && status < 0) {
+            lastError_=status;
+            latestFrame_.release(); frameCapturedAt_={}; frameAvailable_=false;
         }
         condition_.notify_all();
     }
@@ -62,6 +73,7 @@ public:
         std::lock_guard lock(mutex_); return flushCompleted_&&!readPending_&&activeCallbacks_==0;
     }
     bool isStopping() const { std::lock_guard lock(mutex_); return stopping_; }
+    bool hasError() const { std::lock_guard lock(mutex_); return lastError_ < 0; }
 private:
     mutable std::mutex mutex_;
     std::condition_variable condition_;

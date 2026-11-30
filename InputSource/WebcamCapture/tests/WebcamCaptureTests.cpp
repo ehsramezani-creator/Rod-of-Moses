@@ -77,12 +77,60 @@ namespace
               "Replacement source owns an independent callback mailbox");
     }
 
+    void testAsyncMediaEventFailure()
+    {
+        using webcam_detail::AsyncFrameState;
+
+        AsyncFrameState healthy;
+        healthy.beginCallback();
+        healthy.completeEventStatus(0);
+        healthy.endCallback();
+        check(!healthy.hasError() && healthy.beginRead(),
+              "Successful Media Foundation event status keeps the reader usable");
+        healthy.failRead(-1);
+
+        AsyncFrameState failedDuringRead;
+        check(failedDuringRead.beginRead(),
+              "Reader has one outstanding request before a media event failure");
+        failedDuringRead.beginCallback(); // OnReadSample is still active.
+        failedDuringRead.beginCallback(); // OnEvent may overlap it.
+        failedDuringRead.completeEventStatus(-1);
+        failedDuringRead.endCallback();
+        failedDuringRead.completeRead(
+            cv::Mat(2, 2, CV_8UC3, cv::Scalar(10, 20, 30)),
+            0, false, AsyncFrameState::Clock::now());
+        failedDuringRead.endCallback();
+
+        cv::Mat delivered;
+        AsyncFrameState::Clock::time_point deliveredAt{};
+        check(failedDuringRead.hasError(),
+              "Failed Media Foundation event status is latched in the source state");
+        check(!failedDuringRead.beginRead(),
+              "A failed media event prevents another Source Reader request");
+        check(!failedDuringRead.takeFrame(delivered, deliveredAt),
+              "A successful sample callback cannot publish after a fatal media event");
+
+        AsyncFrameState queuedFrame;
+        queuedFrame.beginRead();
+        queuedFrame.beginCallback();
+        queuedFrame.completeRead(
+            cv::Mat(2, 2, CV_8UC3, cv::Scalar(1, 2, 3)),
+            0, false, AsyncFrameState::Clock::now());
+        queuedFrame.endCallback();
+        queuedFrame.beginCallback();
+        queuedFrame.completeEventStatus(-1);
+        queuedFrame.endCallback();
+        check(!queuedFrame.takeFrame(delivered, deliveredAt),
+              "A fatal media event discards a frame already waiting in the mailbox");
+    }
+
 }
 
 int main()
 {
     std::cout << "=== WebcamCapture Unit Tests ===\n\n";
     testAsyncFrameState();
+    testAsyncMediaEventFailure();
 
     WebcamCapture camera;
     check(!camera.isOpened(), "Camera is initially closed");
