@@ -708,3 +708,39 @@ The Project Owner reported successful focused validation of exact develop commit
 **Runtime diagnostics:** OpenCV emitted failed-load messages for optional FFmpeg, GStreamer, Intel MFX, and parallel-backend plugins. The same launch log showed Media Foundation using D3D11 video acceleration on Intel UHD Graphics. The user reported correct camera/GUI behavior and no functional error. These optional-plugin diagnostics were recorded, not treated as proof of a broken deployment, and no plugin/DLL changes were made.
 
 **Evidence limits:** This is user-run focused build/test and manual GUI/camera evidence, not independent review. The one CTest target ran once per configuration in this checkpoint; it must not be conflated with earlier repeated runs or the 29-test full suite. This checkpoint does not validate OpenCV fallback operation, disconnect/reconnect behavior, close during every callback/Flush interleaving, a maximum Flush acknowledgement delay, or a bounded stop-to-return duration. The asynchronous Media Foundation read prototype therefore remains NOT ELIGIBLE for bounded source lifecycle; ENG-R22 remains IN PROGRESS.
+
+## 24. ENG-R22 Direct, Recorded, and Webcam backend source audit — 2026-11-30
+
+A source-level review was performed directly against the current `develop` tree (documentation-only commits after the application source snapshot validated on `5ff6c2e`). Files inspected included:
+
+- `InputSource/WebcamCapture/src/WebcamCapture.cpp`, `include/detail/AsyncFrameState.h`, `tests/WebcamCaptureTests.cpp`, and `src/WindowsCameraDeviceProvider.cpp`.
+- `InputSource/DirectCapture/src/DirectFrameSource.cpp`, `include/DirectFrameSource.h`, `include/OperationTiming.h`, and the DirectCapture integration/resource tests.
+- `InputSource/RecordedCapture/src/RecordedFrameSource.cpp`, its header and tests, `InputSource/FrameCore/include/FrameSource.h`, and the active MainWindow source call sites.
+
+**Webcam / Media Foundation findings:**
+- The Source Reader callback uses COM-style QueryInterface/AddRef/Release, an atomic reference count, and a shared per-open `AsyncFrameState`. The state serializes one outstanding read, tracks active callbacks, prevents publication after stopping, and uses Flush acknowledgement plus callback-quiescence waits before reader/source teardown.
+- The fail-safe close path intentionally has no timeout. If Flush fails while a read remains pending, or a successful Flush never reaches its callback/quiescence predicate, close can wait indefinitely rather than release callback-owned COM state unsafely.
+- The unit tests exercise the state object directly; they do not instantiate the private COM callback, a real Source Reader, or a controllable fake reader. They therefore do not prove COM reference-count lifetime, real callback ordering, Flush failure behavior, or callback scheduling races.
+- `OnEvent()` currently only increments/decrements the active-callback count and discards the received media event. Event/error propagation (including whether relevant device-removal notifications arrive through this path) remains to be verified.
+- Current MainWindow open/read/close operations are serialized on the GUI thread. The source class does not establish a general public guarantee that arbitrary concurrent open/read/release calls are safe; any future worker migration must keep all source lifecycle operations on one designated owner thread and separately synchronize callbacks.
+
+**Direct / Windows Graphics Capture findings:**
+- `open()` synchronously creates the D3D device, GraphicsCaptureItem, frame pool and capture session, then starts capture.
+- `read()` synchronously polls `TryGetNextFrame()`, accesses the D3D texture, uses non-waiting Map for staging readback, and queues `CopyResource()`. The non-waiting Map path handles `DXGI_ERROR_WAS_STILL_DRAWING` as a retryable miss; it does not cancel or bound the other WinRT/D3D calls.
+- `close()` revokes FrameArrived, calls capture-session Close and frame-pool Close, and releases resources. The inspected APIs/code provide no operation-level cancellation acknowledgement or verified maximum for the complete open/read/close lifecycle. Existing timing maxima are observed samples, not contractual bounds.
+- A candidate alternative was identified: DXGI Desktop Duplication exposes `IDXGIOutputDuplication::AcquireNextFrame(timeoutMs, ...)`; a finite timeout returns when it elapses and no frame is available, after which a worker can check its stop request. Microsoft explicitly states that this wait itself cannot be cancelled, so an infinite timeout must not be used. This API captures a display output/desktop, not the current per-window `GraphicsCaptureItem` target. Cropping a window from the desktop would change capture semantics and needs an explicit product/architecture decision; it is not a drop-in replacement. Open/close and resource teardown would still need separate analysis.
+
+**Recorded / OpenCV findings:**
+- `RecordedFrameSource` currently uses `cv::VideoCapture::open/read/set/release` directly. Its seek operation is correctly marked required in the lifecycle contract, but no open/read/seek/close cancellation acknowledgement or maximum blocking interval is supplied.
+- The current source code does not configure or expose an FFmpeg interrupt callback. Do not infer that the linked OpenCV backend exposes a usable interrupt mechanism; the actual decoder boundary and linked backend must be investigated before proposing one.
+
+**Current disposition:** the source audit found no evidence that any backend now satisfies all required bounded-lifecycle operations. Direct, Recorded, and Webcam remain **NOT ELIGIBLE**. The Webcam functional prototype validation in Section 23 remains valid for the scenarios tested, but the callback/COM lifecycle review is not an independent reviewer sign-off. No application source or tests were changed and no Build, CTest, GUI, hardware, or timing run was performed during this audit.
+
+Official API references:
+- DXGI `IDXGIOutputDuplication::AcquireNextFrame`: https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/nf-dxgi1_2-idxgioutputduplication-acquirenextframe
+- DXGI `IDXGIOutputDuplication::ReleaseFrame`: https://learn.microsoft.com/en-us/windows/desktop/api/DXGI1_2/nf-dxgi1_2-idxgioutputduplication-releaseframe
+- Windows Graphics Capture frame-pool methods: https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframepool
+- Windows Graphics Capture `FrameArrived`: https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframepool.framearrived
+- Media Foundation callback interface: https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nn-mfreadwrite-imfsourcereadercallback
+
+See document 10 Section 26.21 and ENG-R22 in the central development backlog for the resulting investigation order.

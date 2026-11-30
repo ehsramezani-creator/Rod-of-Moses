@@ -932,3 +932,37 @@ The launch log contained failed-load diagnostics for optional OpenCV FFmpeg, GSt
 **Updated disposition:** the Media Foundation asynchronous-read prototype has now passed its focused camera-independent Debug/Release test and the Project Owner's reported physical-camera/GUI checks. This closes the prototype's initial focused-validation and manual-camera-check gates for the scenarios listed above. It does **not** close ENG-R22 or qualify any capture backend for bounded lifecycle. The OpenCV fallback remains synchronous and unvalidated in this checkpoint; device open, Flush-to-OnFlush acknowledgement, reader/source shutdown, and COM/MF teardown still have no verified maximum blocking interval. No hard real-time, bounded stop-to-return, or exhaustive callback-interleaving guarantee is claimed.
 
 **Remaining independent-review/validation boundary:** callback/COM teardown behavior has not received independent reviewer sign-off. Disconnect/reconnect, forced Flush failure, close during all pending callback states, and a complete Debug/Release CTest suite were not reported in this checkpoint. The user-reported focused test and GUI evidence is not a substitute for those checks. See document 01 Section 23 and document 07 Section 15.
+
+### 26.21 ENG-R22 cross-backend source audit and Direct API candidate — 2026-11-30
+
+A static source audit was performed against the current `develop` tree after the focused Webcam validation checkpoint. No source or test files were changed and no build, test, GUI, hardware, or timing execution was performed.
+
+**Webcam callback/COM review**
+- `AsyncSourceReaderCallback` implements QueryInterface/AddRef/Release with an atomic reference count and retains a shared per-open state. The callback methods update the state under its mutex; sample conversion exceptions are caught before returning through the COM callback boundary.
+- The state machine enforces one outstanding read, waits for active callbacks to leave, rejects frames after stop, and requires Flush completion plus callback quiescence before releasing the reader. If Flush fails, the close path waits for the outstanding read/callback rather than forcing release. This is memory-lifetime conservative but may wait indefinitely.
+- `WebcamCaptureTests.cpp` tests `AsyncFrameState` transitions directly. It does not instantiate/test the private COM callback or exercise a real/fake `IMFSourceReader`; COM reference lifetime, callback scheduling/order, Flush failure, and reader-release interleavings remain unproven.
+- `OnEvent()` currently discards the supplied media event after callback accounting. Determine whether device-removal or other fatal source events need to be propagated into the capture state.
+- MainWindow currently serializes source open/read/close on its GUI thread. Preserve a single owner thread if/when a capture worker is introduced; do not infer general concurrent-call safety from the internal reader mutex.
+
+Microsoft confirms that Source Reader callback methods can run on any thread and that OnEvent is called for certain media-source events:
+- https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nn-mfreadwrite-imfsourcereadercallback
+- https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nf-mfreadwrite-imfsourcereadercallback-onflush
+
+**Direct / Windows Graphics Capture**
+- The current `DirectFrameSource` uses synchronous D3D/WinRT setup, `TryGetNextFrame()`, texture access, Map and CopyResource calls, then event unregistration, session Close, frame-pool Close and resource release. `D3D11_MAP_FLAG_DO_NOT_WAIT` only makes the staging-texture Map attempt non-waiting; it does not provide cancellation for the full read or teardown.
+- A concrete alternative API candidate is DXGI Desktop Duplication. `IDXGIOutputDuplication::AcquireNextFrame` accepts a timeout in milliseconds, returns `DXGI_ERROR_WAIT_TIMEOUT` when no frame arrives before that interval, and explicitly cannot cancel an in-progress wait. A finite timeout can therefore provide a polling point for a stop request, unlike an infinite wait.
+- Desktop Duplication targets a display output/desktop, whereas the current implementation captures a specific HWND through Windows Graphics Capture. Cropping the desktop to a window rectangle would alter behavior for occluded/minimized windows, movement, DPI, display changes, and multi-monitor cases; it must not be adopted as a drop-in replacement without an owner-approved requirement/architecture comparison. The API's open/close and D3D teardown also remain to be qualified.
+- Official references:
+  - https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/nf-dxgi1_2-idxgioutputduplication-acquirenextframe
+  - https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/nf-dxgi1_2-idxgioutputduplication-releaseframe
+  - https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframepool
+
+**Recorded / OpenCV**
+- The current `RecordedFrameSource` calls `cv::VideoCapture::open/read/set/release` directly. Seek is marked required, and all required operations remain unqualified. The repository code does not configure or expose an FFmpeg interrupt callback; the actual linked backend and a different decoder boundary must be examined before assuming interruption is available.
+
+**Disposition and next investigation**
+- Direct, Recorded, and Webcam remain **NOT ELIGIBLE** for bounded source lifecycle. Existing Direct timing maxima are diagnostics, not contractual bounds. Webcam's user-reported functional test remains accepted for its tested scenarios but is not COM teardown sign-off.
+- First, compare DXGI Desktop Duplication against the required per-window capture semantics and investigate its complete open/read/release lifecycle. If it cannot preserve the required target semantics or establish defensible bounds, keep the current Direct backend fail-closed.
+- Next, add a test seam around the actual Source Reader callback/reader lifecycle, cover OnEvent/error propagation, Flush failure, callback ordering, and owner-thread teardown; then test disconnect/reconnect on supported Windows hardware.
+- Keep Recorded outside bounded admission until a decoder API with an explicit interruption/acknowledgement mechanism or a defensible maximum for every required operation is identified.
+- Do not introduce a capture worker or change source architecture before a backend passes its own operation-level contract and tests.
