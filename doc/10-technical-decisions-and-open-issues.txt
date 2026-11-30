@@ -737,3 +737,23 @@ The Project Owner reported successful Debug and Release validation on the exact 
 This executes the deterministic fake-context resource tests added in Section 26.12. It confirms the tested control-flow behavior and test executable on the reported Windows toolchain. It does **not** simulate a real D3D driver/device, measure Map or CopyResource blocking time, test a real Windows Graphics Capture session, or prove cancellation/owner-thread teardown. The separate source-admission and managed-connector admission tests were not part of the reported focused target. Direct, Recorded, and Webcam remain **NOT ELIGIBLE** for bounded source lifecycle.
 
 **Next step:** run the separately registered `DirectCaptureWindowsIntegrationTests` CTest in Debug and Release on a supported interactive Windows desktop. This exercises actual frame acquisition, minimize/restore, rapid resize, reopen/session identity, same-title/different-title window switching, and HWND invalidation. CTest return code 77 is configured as SKIP and must be reported as unsupported/not accepted, not PASS. A passing integration test is still insufficient to establish a finite Map duration or source-operation cancellation/teardown guarantee.
+
+
+### 26.14 ENG-R22 DirectCapture Windows integration validation — user-reported evidence, 2026-11-30
+
+The Project Owner reported the following Windows validation on the detached validation worktree `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f`, build directory `build`, at develop commit `8232fdf9445b7ca8a14a26636e764c8c1eec06e5`:
+
+| Stage | Result |
+|---|---|
+| Debug build — `DirectCaptureIntegrationTests` | PASS |
+| Debug CTest — `DirectCaptureWindowsIntegrationTests` | 1/1 PASS |
+| Release build — `DirectCaptureIntegrationTests` | PASS |
+| Release CTest — `DirectCaptureWindowsIntegrationTests` | 1/1 PASS |
+| Debug repeated CTest — `--repeat until-fail:5` | 5/5 PASS (8.33 s total) |
+| Release repeated CTest — `--repeat until-fail:5` | 5/5 PASS (8.35 s total) |
+
+**Repeatability result:** 10/10 repeated integration executions passed across Debug and Release. The test exercised the registered Windows Graphics Capture integration scenarios on the Project Owner's interactive Windows environment. Earlier executions on commit `264e63d88eb23e17b604c926f9f1778c514e17da` had failed to receive frames in the initial, same-title, and distinct-title cases. Commit `8232fdf` only added diagnostic summaries to those failure messages; it did not change capture runtime behavior. The later 10/10 pass therefore establishes successful repeatability at the tested `8232fdf` snapshot, but does not identify the cause of the earlier intermittent failures or prove they are impossible on other environments.
+
+The Project Owner also reported that the deployed Debug GUI package displayed DirectCapture frames after the readback-slot change on commit `264e63d`. This is manual GUI evidence and is separate from the automated integration results.
+
+**Evidence boundary:** These results establish real-backend frame-delivery/integration behavior for the exercised scenarios on the reported Windows environment. They do not measure a finite maximum duration for WinRT/D3D11 operations, establish cancellation of `TryGetNextFrame`/`CopyResource`/Map, prove safe bounded teardown with work in flight, or qualify DirectCapture for bounded lifecycle admission. Direct, Recorded, and Webcam remain **NOT ELIGIBLE** for bounded source lifecycle until operation-level cancellation or verified blocking bounds and owner-thread teardown evidence exist. ENG-R22 remains open.
