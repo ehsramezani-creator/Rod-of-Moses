@@ -604,3 +604,18 @@ This was a documentation-only consolidation on `develop`. No application source 
 ## 16. ENG-R22 Direct readback classification test seam — 2026-11-30
 
 On `develop` commit `7b68e52194cffbc1d6e5d770f429a6df4b8af192`, DirectCapture staging-texture Map was routed through `detail::tryMapReadbackTexture()`. The helper explicitly uses `D3D11_MAP_FLAG_DO_NOT_WAIT` and classifies `DXGI_ERROR_WAS_STILL_DRAWING` as a retryable miss. Fake-context resource tests were added for ready, pending-copy, and failed-Map outcomes, including callback/Unmap expectations. This is deterministic control-flow coverage only: the tests have not been run, no real driver timing was measured, and Direct/Recorded/Webcam remain unqualified for bounded lifecycle. No build, CTest, GUI, hardware, CI, or cloud execution occurred.
+
+## 17. ENG-R22 DirectCapture resource-unit validation — 2026-11-30
+
+The Project Owner reported successful Windows validation of the DirectCapture resource-unit test on the exact current `develop` commit `4e8ac9f25506c5e793358d316118de3ba4ecdd46`, using a separate detached validation worktree.
+
+- **Worktree:** `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f`
+- **Build:** `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f\\build`
+- **Debug Build:** PASS — target `DirectCaptureResourceTests`.
+- **Debug CTest:** PASS — `DirectCaptureResourceUnitTests`, 1/1 passed.
+- **Release Build:** PASS — target `DirectCaptureResourceTests`.
+- **Release CTest:** PASS — `DirectCaptureResourceUnitTests`, 1/1 passed.
+
+This is automated unit-test evidence for the injected fake-context Map classification and scoped Unmap control flow. The executable does not exercise a real Windows Graphics Capture session or measure a physical D3D driver's Map/CopyResource duration. It therefore does not establish a maximum blocking interval, source-operation cancellation, bounded teardown, or bounded-lifecycle eligibility. Direct, Recorded, and Webcam remain unqualified.
+
+**Next validation:** build and run the separately registered `DirectCaptureWindowsIntegrationTests` CTest in Debug and Release on a supported interactive Windows desktop. Its scope includes real Windows Graphics Capture frame delivery, minimize/restore, rapid resize, reopen/session identity, window switching, and HWND invalidation. A CTest SKIP (return code 77) is not a pass. Even a passing integration test will not by itself establish bounded Map duration or source cancellation/teardown guarantees.
