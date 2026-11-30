@@ -768,7 +768,7 @@ The DirectCapture diagnostic path now records call counts and maximum observed d
 - Frame-pool `Recreate()`.
 - FrameArrived event unregistration, `GraphicsCaptureSession::Close()`, and `Direct3D11CaptureFramePool::Close()`.
 
-The Windows integration test prints the cumulative diagnostic summary for the initial/reopened source, same-title window, distinct-title window, and HWND-invalidation source. The resource unit tests cover maximum aggregation under concurrent updates and verify that the scoped Unmap timing hook records the release operation.
+The Windows integration test prints the cumulative diagnostic summary for the initial/reopened source, same-title window, distinct-title window, and HWND-invalidation source. The resource unit tests cover maximum aggregation under concurrent updates and verify that the scoped Unmap timing hook records the release operation on both normal completion and a mapped-operation exception. The standalone resource-test target now includes both the DirectCapture public include directory and its source directory so the shared timing helper resolves in that test target.
 
 The DirectFrameSource teardown path was also hardened so event unregistration, session close, and frame-pool close are each attempted independently. An exception in one cleanup step no longer skips the later cleanup attempts. The overall close timer includes subsequent COM/resource release in the source's existing owner-thread call.
 

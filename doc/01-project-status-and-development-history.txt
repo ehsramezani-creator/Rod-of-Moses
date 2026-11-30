@@ -644,7 +644,7 @@ The Project Owner separately reported that the deployed Debug GUI package displa
 
 The Project Owner authorized continuation of ENG-R22. On develop, DirectCapture instrumentation was added to record call counts and maximum observed steady-clock duration for open/read/close, TryGetNextFrame, Map/Unmap, CopyResource, frame-pool Recreate, FrameArrived event unregistration, session Close, and frame-pool Close. The Windows integration test emits per-source timing summaries for the initial/reopened, same-title, distinct-title, and HWND-invalidation scenarios.
 
-The DirectFrameSource close path now attempts event unregistration, session close, and frame-pool close independently, so an exception in one cleanup operation does not bypass attempts for the later operations. Resource unit tests cover concurrent maximum aggregation and the Unmap timing hook.
+The DirectFrameSource close path now attempts event unregistration, session close, and frame-pool close independently, so an exception in one cleanup operation does not bypass attempts for the later operations. Resource unit tests cover concurrent maximum aggregation and the Unmap timing hook on normal and exception paths. The standalone resource-test target's include paths were updated to resolve the shared timing helper.
 
 - Implementation commits: `91ecb6bea09985b3851d11c970aac2c4f1e10c97`, `983abc6b69e2036e3f72d801fc5a39663dd0b234`, and `b4a8687552ff1bfefd26303c5daf7564d7f34b90`.
 - Validation: NOT YET RUN for these instrumentation/teardown changes. No Build, CTest, GUI, hardware, or performance result is claimed.
