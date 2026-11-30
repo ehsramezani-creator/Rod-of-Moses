@@ -359,3 +359,15 @@ The structural separation phase is implemented in source/CMake on `develop`:
 No algorithm implementation behavior was intentionally changed. Existing AlgorithmManager and TemplateMatching implementation files were relocated; their CMake source paths were updated. The UI shell is new. The former MainWindow Template Matching test harness and its direct dispatcher/session-lifecycle branches were removed. The R-26 integration test remains, with its test connector helper relocated. This is a structural implementation checkpoint, not completion of the later TemplateMatching-to-IAlgorithmModule migration.
 
 **Validation boundary:** source and CMake edits have been prepared on `develop`; no Build, CTest, GUI, or hardware validation is claimed by this documentation entry. Owner-side Debug/Release build and focused tests are required before continuing.
+
+
+## 20. ALG-2B Phase 1 owner validation — 2026-12-01
+
+The Project Owner reports successful local validation on develop commit 8835ec4ca6e9257893e39d3b448adffc156e71bd:
+
+- Debug build: PASS; CTest: 29/29 passed, 0 failed.
+- Release build: PASS; CTest: 29/29 passed, 0 failed.
+- MainWindow GUI checks: the AlgorithmManager button is disabled before Adaptor activation, enabled while Adaptor forwarding is active, opens the separate placeholder window, and is disabled again after Adaptor deactivation.
+- The Main Application no longer displays Template Matching controls; input-source and Adaptor operations were reported to continue working.
+
+This confirms the Phase 1 structural separation and the stated GUI behavior on the Project Owner's local environment. The new window remains a placeholder: AlgorithmManager is not yet instantiated by the application, TemplateMatching is not yet registered as an IAlgorithmModule, and normalized frames are still consumed locally at the Adaptor boundary. Phase 2 remains deferred. These results do not qualify Direct, Recorded, or Webcam for bounded lifecycle, and do not establish hosted CI or clean-machine package acceptance. See document 01 Section 29, document 06 Section 18, document 10 Section 26.26, and the central ALG-2B backlog entry.

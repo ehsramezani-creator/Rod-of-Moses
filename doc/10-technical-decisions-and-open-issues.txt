@@ -1074,3 +1074,28 @@ When a terminal event is latched, `AsyncFrameState` clears any frame already wai
 **Deferred:** registering TemplateMatching as an `IAlgorithmModule`, connecting AlgorithmManager to an application composition root, implementing generic algorithm list/settings/results in the new window, and forwarding normalized frames through the manager. Do not start Phase 2 until Input Sources & Adaptor development is complete.
 
 **Validation boundary:** no Build, CTest, GUI, or hardware validation is claimed here. The owner must validate Debug/Release builds and focused tests after this structural commit. Any compile or runtime issue must be corrected before proceeding to further source lifecycle work.
+
+
+## 26.26. ALG-2B Phase 1 owner validation — 2026-12-01
+
+**Validated commit:** 8835ec4ca6e9257893e39d3b448adffc156e71bd on develop.
+
+The Project Owner reports the following local Windows results:
+
+| Check | Debug | Release |
+|---|---:|---:|
+| Build | PASS | PASS |
+| CTest | 29/29 passed, 0 failed | 29/29 passed, 0 failed |
+
+The owner also manually checked the active application GUI and reports:
+1. AlgorithmManager is disabled before Adaptor activation.
+2. It becomes enabled while Adaptor forwarding is active.
+3. Clicking the button opens the separate AlgorithmManager placeholder window.
+4. Deactivating Adaptor disables the button again.
+5. The Main Application no longer presents Template Matching controls, and input-source/Adaptor operations continue to work.
+
+**Disposition:** ALG-2B Phase 1 structural separation is validated for the stated local environment and acceptance checks. This is owner-reported local evidence, not independent review or hosted CI. The CTest count is 29 per configuration (58 successful test executions total). The GUI window remains a placeholder; AlgorithmManager runtime ownership/instantiation, TemplateMatching registration as an IAlgorithmModule, generic module controls/settings/results, and managed frame forwarding remain Phase 2 work deferred until Input Sources & Adaptor development is complete.
+
+**Unchanged ENG-R22 boundary:** These build/test/GUI results do not prove cancellation acknowledgement or a maximum blocking interval for source open/read/seek/close. Direct, Recorded, and Webcam remain NOT ELIGIBLE for bounded source lifecycle on the existing backend evidence. Selected-HWND Windows Graphics Capture remains the accepted DirectCapture semantics; process isolation remains deferred under R-26.
+
+The detailed validation chronology is in document 01 Section 29; current architecture is in document 02 Section 20; AlgorithmManagement status is in document 06 Section 18; the central backlog records ALG-2B acceptance and Phase 2 deferral.

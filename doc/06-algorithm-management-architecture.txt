@@ -7,7 +7,7 @@
 
 AlgorithmManagement has progressed beyond proposal: a static CMake library, registry, manager, module/configuration/settings contracts, immutable base/prepared-frame types, frame-preparation service, coordinate mapping, and focused unit tests exist on hardstone commit c71a3a0ea2c08f0c136bf80ed1b437a38753ab30.
 
-It is still a foundation rather than the active application architecture. The MainWindow does not instantiate AlgorithmManager or AlgorithmRegistry; the current Template Matching path uses AlgorithmDispatcher directly as an experimental test harness for validating the source-to-Adaptor-to-algorithm image route. The Project Owner has confirmed that this is not the intended product UI or final runtime boundary. The FramePreparationService output is not connected to AlgorithmManager or AlgorithmConnector. Keep implemented code, the temporary test path, and the accepted target architecture distinct.
+It remains a foundation rather than the active application runtime. Following ALG-2B Phase 1, the former MainWindow Template Matching/AlgorithmDispatcher test path has been removed. The MainWindow does not instantiate AlgorithmManager or AlgorithmRegistry, and the FramePreparationService output is not connected to AlgorithmManager or AlgorithmConnector. The algorithm implementation trees are retained under the independent Algorithms/ directory; InputSourceApp links only the separate placeholder UI shell. Keep the existing foundation, the removed historical test path, and the deferred target runtime architecture distinct.
 
 ## 2. Proposed module boundaries
 
@@ -21,7 +21,7 @@ The current library contains:
 - BaseFrameFactory and immutable BaseFrame snapshots preserving source metadata, generation, sequence, timestamps, and owned pixel storage.
 - FramePreparationService, per-frame preparation batches, PreparedFrame, and CoordinateMapping for BGR8/GRAY8, ROI, Stretch/FitWithPadding, interpolation, and equivalent-request caching.
 
-The library is compiled and linked to InputSourceApp and has dedicated registry, manager, and frame-preparation test executables. However, the application does not instantiate this library's manager or registry. The registry is not populated with a production algorithm module in the active GUI path.
+The library has dedicated registry, manager, and frame-preparation test executables and is built through the independent Algorithms/ CMake hierarchy. The active InputSourceApp does not link the AlgorithmManagement core library; it links only AlgorithmManagementUi, the separate placeholder window-shell target. The application does not instantiate this library's manager or registry, and the registry is not populated with a production algorithm module in the active GUI path.
 
 Important current API boundaries and limitations:
 - AlgorithmManager retains a shared/owned `std::shared_ptr<const AlgorithmRegistry>`; the registry lifetime is therefore not dependent on an external stack owner.
@@ -296,3 +296,16 @@ Phase 1 establishes the repository and application boundary without changing alg
 **Deferred Phase 2:** application-owned AlgorithmManager/registry composition, TemplateMatching adaptation to `IAlgorithmModule`, module registration/configuration/settings/result presentation, and managed frame delivery. Begin only after the Project Owner confirms that Input Sources & Adaptor development is complete. Dynamic plugin loading and mandatory PreparedFrame integration remain out of scope.
 
 **Preservation:** Existing AlgorithmManager and TemplateMatching source implementations were moved, not rewritten. Their library/test targets remain. The R-26 integration test remains, with its test-only connector moved into the Algorithms tree. No Build/CTest/GUI result is implied by this source/documentation checkpoint.
+
+
+## 18. ALG-2B Phase 1 owner validation — 2026-12-01
+
+The Project Owner completed the local acceptance checks for Phase 1 on develop commit 8835ec4ca6e9257893e39d3b448adffc156e71bd:
+
+- Debug Build and Release Build: PASS.
+- Debug CTest and Release CTest: 29/29 passed in each configuration; 0 failures in either run.
+- The AlgorithmManager button's disabled/enabled state follows Adaptor forwarding state as specified.
+- The button opens the separate placeholder management window.
+- The former Template Matching controls are absent from the Main Application, and input-source/Adaptor operations were reported functional.
+
+Phase 1 structural separation is therefore validated for the reported local environment. The window remains a placeholder and does not instantiate or own AlgorithmManager. The existing AlgorithmManagement and TemplateMatching implementations remain separated but are not yet integrated into the application runtime. Phase 2 remains deferred until the Project Owner confirms Input Sources & Adaptor development is complete. These results do not change the independent ENG-R22 bounded-source-lifecycle findings. See document 01 Section 29 and document 10 Section 26.26.

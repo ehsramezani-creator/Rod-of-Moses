@@ -160,7 +160,7 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 ### ALG-2B — Separate Algorithm Management UI and Template Matching migration
 
 - **Status:** IN PROGRESS — PHASE 1 STRUCTURAL SEPARATION IMPLEMENTED; PHASE 2 DEFERRED BY OWNER
-- **Source:** doc/06-algorithm-management-architecture.txt, Sections 2, 7, 16, and 17; doc/02-current-application-architecture.txt, Sections 16 and 19; doc/10-technical-decisions-and-open-issues.txt, Sections 26.23 and 26.25.
+- **Source:** doc/06-algorithm-management-architecture.txt, Sections 2, 7, 16, 17, and 18; doc/02-current-application-architecture.txt, Sections 16, 19, and 20; doc/10-technical-decisions-and-open-issues.txt, Sections 26.23, 26.25, and 26.26.
 - **Owner clarification:** Template Matching in the former MainWindow was only a test harness to verify the source → FrameCore → Adaptor → downstream image route. It is not an intended Main Application feature. AlgorithmManager and TemplateMatching must remain separate from Input Sources/Adaptor. No algorithm feature development is authorized until Input Sources & Adaptor is complete.
 
 **Phase 1 — structural separation (implemented on develop, 2026-11-30):**
@@ -181,8 +181,8 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 
 - **Phase 1 acceptance:** Algorithm source trees are outside InputSource; MainWindow has no algorithm-specific controls or execution/lifecycle code; the generic button is gated by Adaptor active state; separate window opens; InputSourceApp has no runtime link to algorithm core/TemplateMatching; existing algorithm source/tests remain.
 - **Phase 2 acceptance:** TemplateMatching is a registered managed module; manager ownership is application-level; the separate window provides generic and module-specific UI; normalized frames reach modules only through the manager; MainWindow remains limited to input sources and Adaptor.
-- **Validation:** Owner-side Debug/Release Build and focused CTest are pending for the Phase 1 structural commit. No test/build/GUI result is inferred from source inspection.
-- **Return to:** document 06 Sections 16–17; document 02 Section 19; document 10 Section 26.25; dated implementation evidence in document 01 Section 28.
+- **Validation (owner-reported, 2026-12-01; exact develop commit 8835ec4ca6e9257893e39d3b448adffc156e71bd):** Debug Build PASS and CTest 29/29 PASS; Release Build PASS and CTest 29/29 PASS. The owner also confirmed all Phase 1 GUI acceptance checks: button disabled before Adaptor activation, enabled while active, opens the separate placeholder window, disabled again after deactivation, no Template Matching controls in the Main Application, and input-source/Adaptor operations continue to work. Phase 1 acceptance is validated for the reported local environment. This is user-reported local evidence, not hosted CI or clean-machine package evidence. See doc/01 Section 29, doc/02 Section 20, doc/06 Section 18, and doc/10 Section 26.26.
+- **Return to:** document 06 Sections 16–17; document 02 Section 19; document 10 Section 26.25; dated implementation and owner-validation evidence in document 01 Sections 28–29.
 - **Execution boundary:** Phase 1 source/CMake separation is implemented. Phase 2 remains explicitly deferred until the Project Owner confirms Input Sources & Adaptor development is complete.
 
 ### REL-VER — Executable version-resource metadata

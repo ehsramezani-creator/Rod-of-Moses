@@ -29,8 +29,8 @@ The source documents describe the following implemented infrastructure at their 
 - Three capture-source paths: Direct, Recorded, and Webcam. TightVNC is obsolete and must not be presented as an active source.
 - Shared FrameCore contracts, including StandardFrame and separate SourceDescriptor metadata.
 - Adaptor components: InputFrameAdapter, ProcessingProfile, AlgorithmInputSpec, ProfileValidator, FrameNormalizer, NormalizedFrame, TemporalController, and AdaptorProcessor.
-- AlgorithmConnector contracts, bounded frame queue, dispatcher/worker lifecycle, metrics/diagnostics, and the runtime-connected TemplateMatchingConnector experimental path.
-- A partially implemented AlgorithmManagement static library: registry, manager, module/configuration/settings contracts, BaseFrameFactory, FramePreparationService, PreparedFrame, coordinate mapping, and dedicated tests. This foundation is linked into the app but is not instantiated by MainWindow; Template Matching still uses AlgorithmDispatcher directly.
+- AlgorithmConnector contracts, bounded frame queue, dispatcher/worker lifecycle, metrics/diagnostics, and the retained TemplateMatching connector implementation under the independent Algorithms/ tree. The former direct MainWindow Template Matching test path has been removed; these algorithm components are not part of the active InputSourceApp processing path.
+- A partially implemented AlgorithmManagement static-library foundation: registry, manager, module/configuration/settings contracts, BaseFrameFactory, FramePreparationService, PreparedFrame, coordinate mapping, and dedicated tests. The core is kept separate from InputSourceApp. The app links only the independent AlgorithmManagementUi placeholder window shell; it does not yet instantiate AlgorithmManager or register TemplateMatching as an IAlgorithmModule.
 - Windows build and Release deployment/package procedures.
 
 These statements describe documented project checkpoints. Recheck the current source tree and tests before using them as a claim about a later commit.
@@ -790,3 +790,26 @@ The structural separation on develop relocates AlgorithmConnector, AlgorithmMana
 The new window is intentionally a placeholder and does not instantiate or own AlgorithmManager. Adaptor normalized frames are consumed at the module boundary until Phase 2. Existing AlgorithmManager and TemplateMatching logic and tests are preserved; the task is relocation and separation, not algorithm development. The R-26 integration test remains with its helper relocated under Algorithms support.
 
 This is a source/CMake/documentation implementation checkpoint only. Build, CTest, GUI, and hardware validation remain pending owner-side confirmation. Phase 2 manager registration, TemplateMatching-to-IAlgorithmModule adaptation, settings/results UI, and managed frame forwarding remain deferred until Input Sources & Adaptor is completed.
+
+
+## 29. ALG-2B Phase 1 owner validation — 2026-12-01
+
+The Project Owner completed local validation of the structural separation on develop, exact commit 8835ec4ca6e9257893e39d3b448adffc156e71bd.
+
+**Automated validation reported by the Project Owner:**
+- Debug Build: PASS.
+- Debug CTest: 29/29 passed, 0 failed.
+- Release Build: PASS.
+- Release CTest: 29/29 passed, 0 failed.
+- Total: 58 successful test executions across the two configurations (29 tests per configuration; not 58 distinct test cases).
+
+**Manual GUI validation reported by the Project Owner:**
+- AlgorithmManager is disabled before Adaptor activation.
+- It becomes enabled while Adaptor forwarding is active.
+- Clicking it opens the separate AlgorithmManager placeholder window.
+- Deactivating Adaptor disables the button again.
+- The Main Application no longer displays Template Matching controls, and the input-source/Adaptor operations continue to work.
+
+**Evidence classification and limits:** These are owner-reported local Windows build, CTest, and GUI results. The CTest output supplied for this checkpoint reports 29/29 in each configuration. No hosted CI, clean-machine package certification, exhaustive hardware/device-failure testing, or bounded source-lifecycle guarantee is established by this validation. ENG-R22 remains IN PROGRESS; the source backends' bounded-lifecycle qualification remains a separate unresolved requirement. ALG-2B Phase 1 structural separation and its stated acceptance checks are validated. Phase 2 algorithm-manager runtime integration and TemplateMatching module development remain deferred until Input Sources & Adaptor development is complete.
+
+**Local test log directory:** C:\Users\ehsra\AppData\Local\Temp\ROM-ALG2B-20261201-005453.

@@ -526,3 +526,10 @@ The Media Foundation Webcam callback now distinguishes terminal source/device ev
 The current source layout now has two clear top-level areas: `InputSource/` plus the shared `Adaptor/` for acquisition and normalization, and `Algorithms/` for AlgorithmConnector, AlgorithmManagement, and TemplateMatching. The InputSource MainWindow contains no template picker, algorithm result/status UI, direct dispatcher, or algorithm-session lifecycle. It exposes a generic `AlgorithmManager` launch button that is available only while Adaptor forwarding is active. The new window is a placeholder shell; it does not instantiate or own AlgorithmManager. Adaptor output is consumed locally until the future manager integration.
 
 Existing manager and TemplateMatching implementations were relocated without intentional behavior changes. Their tests remain, and the R-26 integration test remains with its connector support header moved under Algorithms. Phase 2 algorithm registration, configuration/settings/result presentation, and managed frame delivery are explicitly deferred until Input Sources & Adaptor is complete. No build/test/GUI validation is claimed by this review update.
+
+
+## 20. ALG-2B Phase 1 validation reconciliation — 2026-12-01
+
+The Project Owner has now reported successful local validation of the structural separation on develop commit 8835ec4ca6e9257893e39d3b448adffc156e71bd: Debug and Release builds passed, and CTest reported 29/29 passed with 0 failures in each configuration. Manual GUI checks also passed for the Adaptor-gated AlgorithmManager button, separate placeholder-window launch, disabled state after Adaptor deactivation, removal of Template Matching controls from the Main Application, and continued input-source/Adaptor operation.
+
+This supersedes the pending-validation wording in the earlier Phase 1 review entries. It does not change the deferred Phase 2 scope or the independent ENG-R22 source-lifecycle limitations. Canonical evidence is recorded in document 01 Section 29, document 02 Section 20, document 06 Section 18, and document 10 Section 26.26.
