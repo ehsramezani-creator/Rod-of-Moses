@@ -278,7 +278,7 @@ The implementation and validation evidence is historical evidence carried from t
 
 Open lifecycle, performance, rate-policy, coordinate-provenance, AlgorithmManagement, and GUI-scheduling work described by this architecture is tracked centrally in `doc/DEVELOPMENT-BACKLOG.txt` under ENG-R18, ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28. This document remains the source of architectural facts and requirements; the central register owns task status and completion/return tracking.
 
-## 13. ENG-R22 off-GUI scheduling design — develop review, 2026-11-29
+## 14. ENG-R22 off-GUI scheduling design — develop review, 2026-11-29
 
 The current MainWindow QTimer callback still performs source reads, FrameManager conversion, AdaptorProcessor validation/normalization, temporal admission, and downstream submission synchronously on the GUI thread. The current Template Matching submission is a legacy test-harness path; its migration to AlgorithmManager and the independent management window is ALG-2B, not an additional product requirement of ENG-R22. Algorithm connector processing alone is delegated to AlgorithmDispatcher workers. The one-shot LifecycleTaskRunner used for source/lifecycle operations is not a frame scheduler and its teardown joins the task without a cancellation deadline.
 
@@ -296,7 +296,7 @@ Do not add a stop_token parameter to the existing synchronous IFrameSource::read
 The backend investigation order is Direct first (polling frame acquisition plus non-waiting D3D readback investigation), Webcam second (asynchronous Media Foundation reader with cancellation/flush acknowledgement; OpenCV fallback remains ineligible), and Recorded third (an interruptible/asynchronous decoder boundary; current OpenCV VideoCapture calls remain ineligible). These are investigation strategies, not implemented capabilities. All three current sources remain outside bounded lifecycle until deterministic cancellation tests and supported-Windows backend evidence pass. Keep the existing source path unchanged until then; do not silently admit an unbounded fallback. See document 10, Section 26.10.
 
 
-## 14. Webcam Media Foundation asynchronous-read prototype — 2026-11-30
+## 15. Webcam Media Foundation asynchronous-read prototype — 2026-11-30
 
 The Windows Media Foundation Webcam implementation now creates the Source Reader with \`MF_SOURCE_READER_ASYNC_CALLBACK\`. It issues one outstanding \`ReadSample()\` request at a time; \`OnReadSample()\` converts and publishes the completed frame into a single-frame mailbox. The existing MainWindow polling call to \`WebcamFrameSource::read()\` consumes a completed frame and schedules the next request without waiting for the camera to produce it. A read with no completed sample returns false, as before.
 
@@ -304,7 +304,7 @@ Each open reader owns a distinct callback-state object. Stop marks that state in
 
 This change only makes the Media Foundation sample-read request asynchronous. MainWindow's current source open/close path remains unchanged; device activation, reader creation, media-type negotiation, Flush acknowledgement, reader/source teardown, and COM/MF shutdown do not have verified maximum durations. The asynchronous prototype is not a bounded-lifecycle guarantee. See document 10 Section 26.19 and ENG-R22 in the central backlog.
 
-## 15. Webcam asynchronous-read runtime behavior and GUI status — 2026-11-30
+## 16. Webcam asynchronous-read runtime behavior and GUI status — 2026-11-30
 
 On develop commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`, the MainWindow status presentation was clarified for the asynchronous Media Foundation polling model:
 
@@ -319,7 +319,7 @@ The Project Owner reported Debug and Release builds of `WebcamCaptureTests` and 
 This does not qualify the Media Foundation or OpenCV source for bounded lifecycle. Device activation/open, Flush acknowledgement, reader/source teardown, and COM/MF shutdown still lack verified maximum durations; the OpenCV fallback remains synchronous and unqualified.
 
 
-## 16. Project Owner clarification: input pipeline and algorithm-window boundary — 2026-11-30
+## 17. Project Owner clarification: input pipeline and algorithm-window boundary — 2026-11-30
 
 The Project Owner clarified the intended product architecture and the historical purpose of the current Template Matching controls:
 

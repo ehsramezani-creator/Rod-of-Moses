@@ -418,8 +418,8 @@ The feature-branch remediation work was integrated into develop by merge commit 
 | R-27 | Source FPS semantics corrected to separate nominal/measured/requested/delivered rates | Rate-policy edge acceptance and four-label visual verification remain open. |
 | R-29 | Per-open Direct session identity implemented | Same-title/different-title/reopen/invalidation scenarios covered by recorded integration evidence. |
 | R-30 | DirectCapture frame-pool resize lifecycle covered by implementation/integration work | Resize/minimize/restore/rapid-resize evidence recorded; grouped suite total was not supplied. |
-| R-19 | No complete runtime integration | Decide AlgorithmManagement boundary and preserve one dispatch path; Template Matching still uses AlgorithmDispatcher directly. |
-| R-22 | Not implemented as bounded off-GUI capture/normalization scheduling | Requires stable ownership, lifecycle, cancellation, and shutdown contracts first. |
+| R-19 | Application-facing AlgorithmManager boundary accepted; runtime integration remains incomplete | Wire one application-owned AlgorithmManager as the sole application-facing manager; migrate the Template Matching test harness as a registered module under ALG-2B; keep AlgorithmDispatcher internal. |
+| R-22 | Not implemented as bounded off-GUI capture/normalization scheduling | Requires qualified per-backend open/read/seek/close lifecycle guarantees, stable ownership, bounded queues, and shutdown evidence. The MainWindow Template Matching test harness is not an R-22 blocker; its migration belongs to ALG-2B. |
 | R-28 | Not implemented as a complete versioned transform chain | Define provenance and round-trip/error-boundary tests before screen actions rely on mapped coordinates. |
 
 ### Evidence and authorization boundary

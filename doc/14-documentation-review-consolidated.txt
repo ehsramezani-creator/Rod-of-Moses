@@ -170,9 +170,9 @@ Before selecting an external algorithm, inspect its actual source/release, licen
 
 ## 5. Future Algorithm Management architecture
 
-The proposed independent AlgorithmManagement module is distinct from the current AlgorithmConnector/Dispatcher layer.
+The accepted target AlgorithmManagement subsystem is distinct from the lower-level AlgorithmConnector/Dispatcher execution layer. A registry/manager foundation and module/configuration/settings contracts are already implemented; the application-facing runtime integration and separate management window remain incomplete.
 
-Its proposed generic responsibilities are:
+Its generic responsibilities are:
 - Algorithm discovery/registration metadata and selection.
 - Per-algorithm lifecycle and enable/disable.
 - Shared generic frame preparation based on declared input requirements.
@@ -186,7 +186,7 @@ The design must preserve frame sequence, capture timestamp, source-session gener
 
 The exact static versus dynamic registration/plugin-loading model remains unresolved. Do not introduce a plugin framework before ABI, versioning, deployment, security, and compatibility trade-offs are decided.
 
-This architecture is proposed, not implemented. Existing dispatcher/queue infrastructure is only a potential foundation; it does not prove complete multi-algorithm fan-out, registry, or per-algorithm isolation. The proposal is not authorization to start implementation.
+The target architecture is owner-accepted, but the complete product workflow is not implemented. The current MainWindow Template Matching path is a temporary test harness and must migrate to an ordinary registered module in the separate management window (ALG-2B). Existing manager/dispatcher foundations do not prove that the end-to-end managed path, generic UI, or per-algorithm isolation is complete. Dynamic plugin loading remains a separate future decision.
 
 ## 6. Target Game Agent architecture
 
