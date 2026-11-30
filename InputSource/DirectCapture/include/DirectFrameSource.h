@@ -52,6 +52,7 @@ private:
         detail::OperationTiming unmap;
         detail::OperationTiming copyResource;
         detail::OperationTiming framePoolRecreate;
+        detail::OperationTiming frameArrivedUnregister;
         detail::OperationTiming sessionClose;
         detail::OperationTiming framePoolClose;
         detail::OperationTiming close;

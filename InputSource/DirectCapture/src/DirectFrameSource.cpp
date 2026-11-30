@@ -328,24 +328,41 @@ void DirectFrameSource::close() noexcept
     opened_ = false;
     captureSessionId_.clear();
 
-    try
+    if (framePool_ && frameArrivedToken_.value)
     {
-        if (framePool_ && frameArrivedToken_.value)
+        try
+        {
+            detail::ScopedOperationTimer unregisterTimer(diagnostics_->frameArrivedUnregister);
             framePool_.FrameArrived(frameArrivedToken_);
-        frameArrivedToken_ = {};
-        if (session_)
+        }
+        catch (...)
+        {
+        }
+    }
+    frameArrivedToken_ = {};
+
+    if (session_)
+    {
+        try
         {
             detail::ScopedOperationTimer sessionCloseTimer(diagnostics_->sessionClose);
             session_.Close();
         }
-        if (framePool_)
+        catch (...)
+        {
+        }
+    }
+
+    if (framePool_)
+    {
+        try
         {
             detail::ScopedOperationTimer framePoolCloseTimer(diagnostics_->framePoolClose);
             framePool_.Close();
         }
-    }
-    catch (...)
-    {
+        catch (...)
+        {
+        }
     }
 
     session_ = nullptr;
@@ -439,6 +456,7 @@ std::string DirectFrameSource::diagnosticSummary() const
         "; Unmap={" + timing(diagnostics_->unmap) + "}" +
         "; CopyResource={" + timing(diagnostics_->copyResource) + "}" +
         "; Recreate={" + timing(diagnostics_->framePoolRecreate) + "}" +
+        "; FrameArrivedUnregister={" + timing(diagnostics_->frameArrivedUnregister) + "}" +
         "; SessionClose={" + timing(diagnostics_->sessionClose) + "}" +
         "; FramePoolClose={" + timing(diagnostics_->framePoolClose) + "}" +
         "; close={" + timing(diagnostics_->close) + "}";
