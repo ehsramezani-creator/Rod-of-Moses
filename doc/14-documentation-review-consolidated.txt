@@ -340,7 +340,7 @@ For documentation-only changes, check completeness, cross-references, status con
 ### 9.3 Safety and preservation
 
 - Preserve `AGENTS.md`, `rmf.txt`, and `temp.txt` in Git; none may be deleted. `AGENTS.md` is the single repository entry point; `rmf.txt` is only a compatibility pointer.
-- The five permanent rules at the beginning of the develop root `temp.txt` are immutable.
+- The six permanent rules at the beginning of the develop root `temp.txt` are immutable.
 - Keep unrelated changes out of a task.
 - Do not delete/rewrite branches, worktrees, stashes, backups, or unrelated files.
 - Do not use reset, clean, force-push, or history rewrite without explicit authorization.
@@ -370,7 +370,7 @@ The current model-independent policy requires:
 - An independent, read-only Reviewer role wherever practical.
 - Explicit approval for architecture/contracts, dependencies, security, CI/workflow, and Git integration.
 - No secret/credential exposure to agents.
-- No commit, push, merge, PR, branch change, or destructive Git operation unless separately authorized.
+- No commit outside explicit/standing owner delegation; current Rule 5 permits task-scoped commits on `develop`. Push, merge, PR, branch change, and destructive Git operations require separate authorization.
 - Tests and human review remain mandatory; a second-model review does not replace either.
 
 The AI-assisted development roadmap remains planning-only. Developer/Reviewer workflows, model adoption, a pilot, and root-level agent instructions are not represented as implemented capabilities. Current adoption of the historical model/tool experiment requires an owner decision.
@@ -483,7 +483,7 @@ The supporting records have distinct roles:
 - `doc/13-ai-agent-roadmap-EN.txt`: planning-only future AI-assisted development model.
 - `doc/project-analysis/`: separate research workspace.
 - `doc/14-documentation-review-consolidated.txt`: this non-canonical synthesis; it must follow the owning documents and must not become a competing source of technical truth.
-- Root `temp.txt` on `develop`: five immutable permanent operating rules only. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for engineering, paused automation, approval-gated, and optional development tasks; it links each task to its source and return destination. It does not replace canonical history, decision records, or topic specifications.
+- Root `temp.txt` on `develop`: six immutable permanent operating rules at the beginning, followed by dated audit/handoff material. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for engineering, paused automation, approval-gated, and optional development tasks; it links each task to its source and return destination. It does not replace canonical history, decision records, or topic specifications.
 
 ### 15.2 R-18 through R-30
 
@@ -499,6 +499,6 @@ The user's latest local Debug/Release build and 24/24 CTest results were execute
 - Keep application-code validation evidence tied to the exact branch and commit that was actually tested.
 - Preserve the distinction between static inspection, automated tests, user-reported manual checks, and unverified implementation.
 - The automation workstream remains paused. Its open items are not permission to modify scripts, workflows, settings, or trigger cloud runs.
-- The five permanent rules at the beginning of root `temp.txt` remain verbatim and immutable. The central backlog does not weaken or replace those rules.
+- The six permanent rules at the beginning of root `temp.txt` remain verbatim and immutable. The central backlog does not weaken or replace those rules.
 
 This reconciliation updates the synthesis to reflect the current supporting plan and the separate remediation branch. The detailed technical findings and acceptance criteria remain owned by documents 10 and 11.

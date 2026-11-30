@@ -63,7 +63,7 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 - A design diagram or roadmap is not proof of implementation.
 - When a newer dated record conflicts with an older status, retain the older entry as history and identify the newer record that supersedes it.
 - Eleven historical source-document bodies have been retired from the develop tree; use Section 9 to distinguish absent provenance paths from the two retained historical records.
-- Root `AGENTS.md` is the single mandatory repository entry point and central navigation document. Root `temp.txt` retains only the five permanent operating rules. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register. Root `rmf.txt` is retained only as a compatibility pointer and is not a handoff, status register, or instruction source. Durable status, history, decisions, and backlogs belong in their owning canonical documents.
+- Root `AGENTS.md` is the single mandatory repository entry point and central navigation document. Root `temp.txt` begins with six permanent operating rules; dated audit/handoff material follows and does not supersede them. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register. Root `rmf.txt` is retained only as a compatibility pointer and is not a handoff, status register, or instruction source. Durable status, history, decisions, and backlogs belong in their owning canonical documents.
 - `project-analysis/` and WoW_CV_Project_Registry.csv are part of the current documentation set and are indexed below.
 
 ## Current file inventory on develop
@@ -162,14 +162,14 @@ The supplemental automation report has been fully distributed and retired. Its d
 
 - The ten canonical topic documents are 01–10. Document 11 is a supporting, dependency-ordered remediation plan for R-18 through R-30; it is not an eleventh topic specification.
 - `doc/14-documentation-review-consolidated.txt` is retained as a non-canonical cross-document synthesis. Its summaries must follow the canonical documents; it must not become a competing status or decision register.
-- On `develop`, root `temp.txt` contains the five permanent rules only. All unfinished development tasks are tracked in `doc/DEVELOPMENT-BACKLOG.txt`, which links each task to its source and return destination.
+- On `develop`, root `temp.txt` begins with six permanent rules; dated audit/handoff material follows. All unfinished development tasks are tracked in `doc/DEVELOPMENT-BACKLOG.txt`, which links each task to its source and return destination.
 - The current R-18 through R-30 static findings are recorded in document 10, Section 19; their dependency order and acceptance criteria are in document 11. Static findings and planned remediation must not be described as runtime-reproduced or completed without new evidence.
 
 
 ## Repository entry point and document ownership
 
 - Start every project session with root `AGENTS.md`. It is the single mandatory repository entry point and defines the common operating boundary and navigation.
-- Read root `temp.txt` after AGENTS.md because it contains the five permanent operating rules. Read `doc/DEVELOPMENT-BACKLOG.txt` for the sole active development-task register. Preserve the five rules verbatim.
+- Read root `temp.txt` after AGENTS.md because it begins with the six permanent operating rules. Read `doc/DEVELOPMENT-BACKLOG.txt` for the sole active development-task register. Preserve all six rules verbatim.
 - Root `rmf.txt` is a legacy compatibility pointer only. Do not use it as a handoff, status register, documentation index, or instruction source.
 - This README is the detailed document inventory for the current branch. Verify the actual tree before assuming that a path exists on another branch.
 - Durable project status and dated validation evidence belong in document 01; technical architecture in documents 02–06; build/test/deployment guidance in document 07; Git workflow in document 08; automation in document 09; decisions/open issues in document 10; remediation sequencing in document 11; and detailed dated records in document 12.

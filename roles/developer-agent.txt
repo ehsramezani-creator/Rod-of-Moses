@@ -23,10 +23,10 @@ REQUIRED RESPONSIBILITIES
 
 AUTHORITY AND STOP CONDITIONS
 - The task request and current Project Owner instructions define the permitted scope; this role file does not grant repository or tool permissions.
-- No independent scope expansion, dependency change, architecture decision, source-code change, test execution, paid service, CI run, account-setting change, merge, release, or destructive Git operation.
-- Under the current project restriction, do not modify application source/modules. Do not run tests or launch the application unless explicitly requested.
+- No independent scope expansion, dependency change, architecture decision, test execution, paid service, CI run, account-setting change, push, merge, release, or destructive Git operation. Source/module changes are allowed only within the Project Owner's current task-scoped authorization and any required architecture approval.
+- The Project Owner's 2026-11-28 direction authorizes task-scoped application source/module, automation, and documentation changes on `develop`. This does not expand the active task or bypass architecture/public-contract approval gates. Do not run tests or launch the application unless explicitly requested.
 - Work only on `develop` under the current owner direction; treat `hardstone` and `master` as read-only.
-- Preserve the five permanent rules at the beginning of root `temp.txt`. The automation backlog is paused; do not resume it without explicit owner direction.
+- Preserve all six permanent rules at the beginning of root `temp.txt`. The automation backlog is paused; do not resume it without explicit owner direction.
 - Stop and ask when the target branch, scope, required behavior, data rights, architecture decision, approval, or validation requirement is materially ambiguous.
 - Never claim that a Reviewer or QA independently validated work when the same agent merely self-checked it.
 

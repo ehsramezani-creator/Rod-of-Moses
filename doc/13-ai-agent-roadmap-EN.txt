@@ -29,7 +29,7 @@ The roadmap is subordinate to the current project policies and approved engineer
 - `doc/07-build-test-and-deployment-guide.txt` defines the current build, test, and deployment guidance. Confirm the applicable branch and implementation baseline before relying on it.
 - The relevant architecture and project-status topic documents under `doc/` define the current application structure, module responsibilities, interfaces, and known limitations.
 - `doc/01-project-status-and-development-history.txt`, Section 12, records dated automation implementation and validation history; `doc/09-development-automation-and-ai-tools.txt` owns automation architecture and technical interpretation; and `doc/10-technical-decisions-and-open-issues.txt` owns current open items and evidence boundaries. This roadmap remains the authority for the future AI-agent operating model.
-- `doc/10-technical-decisions-and-open-issues.txt`, Sections 14–20, is the canonical technical disposition record for review findings and owner decisions. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register and identifies the source section and return destination for each unfinished roadmap/development task. Root `temp.txt` contains only its five permanent operating rules. `doc/temp.txt` on hardstone is a separate historical branch-specific file.
+- `doc/10-technical-decisions-and-open-issues.txt`, Sections 14–20, is the canonical technical disposition record for review findings and owner decisions. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register and identifies the source section and return destination for each unfinished roadmap/development task. Root `temp.txt` begins with its six permanent operating rules; dated audit/handoff material follows. `doc/temp.txt` on hardstone is a separate historical branch-specific file.
 
 If this roadmap conflicts with a governing policy or a later explicit project-owner instruction, the governing policy or later instruction takes precedence. Technical status, test evidence, branch state, and open automation questions must be read from their current authoritative records rather than copied into this roadmap as a second status register.
 
@@ -43,7 +43,7 @@ The Project Owner:
 - Defines the task, scope, constraints, and acceptance criteria.
 - Approves changes to architecture, inter-module contracts, source-code scope, dependencies, CI/workflow configuration, security settings, and other sensitive areas.
 - Reviews the final diff and validation evidence.
-- Retains authority over commits, pushes, Pull Requests, merges, branch promotions, and releases.
+- Retains final authority over Git integration and may delegate bounded operations. The current root `temp.txt` Rule 5 delegates task-scoped commits on `develop`; pushes, Pull Requests, merges, branch promotions, and releases remain separately gated.
 - Decides whether and when the roadmap's stages may be activated.
 
 ### 3.2 Developer Agent
@@ -54,7 +54,7 @@ The Developer Agent:
 - Uses only approved local development, build, and test tools.
 - Runs focused tests and the required Debug/Release validation when applicable.
 - Reports changed files, design decisions, commands, exit codes, test results, known limitations, and unresolved risks.
-- Does not commit, push, merge, open or merge a Pull Request, change branches, or perform destructive Git operations unless the Project Owner separately authorizes the exact operation.
+- Commits only within an explicit or standing Project Owner delegation. The current root `temp.txt` Rule 5 authorizes task-scoped commits on `develop`; push, merge, Pull Request, branch, release, and destructive operations still require separate authorization.
 
 ### 3.3 Reviewer Agent
 
@@ -106,7 +106,7 @@ A permission matrix must be documented before agents are connected to repository
 | Run approved local Build/Test commands | Allowed | May independently inspect/re-run when authorized | Allowed |
 | Change architecture or module contracts | Proposal only; approval required | Assess and report | Approval required |
 | Access secrets or private credentials | Prohibited | Prohibited | Manages outside model context |
-| Commit, push, merge, branch promotion, release | Prohibited by default | Prohibited | Explicitly controls and authorizes |
+| Commit | Only within explicit/standing owner delegation | Prohibited | Delegates bounded commits; current Rule 5 covers task-scoped `develop` work |\n| Push, merge, Pull Request, branch promotion, release | Prohibited without separate authorization | Prohibited | Explicitly controls and authorizes |
 | Destructive Git/file operations | Prohibited by default | Prohibited | Separate explicit authorization |
 
 The task lifecycle should include:
@@ -205,7 +205,7 @@ The AI-assisted development workflow is considered ready for controlled use only
 - Secret handling, provider privacy, quota, cost, and fallback controls are established.
 - The limited pilot is completed with reproducible evidence and accepted by the Project Owner.
 - The workflow preserves the application's architecture, tests, Git safeguards, and direct manual development path.
-- No agent can independently commit, push, merge, promote branches, release, or perform destructive operations.
+- Agents may commit only within explicit or standing Project Owner delegation. Current root `temp.txt` Rule 5 permits ChatGPT to commit task-scoped changes on `develop`; push, merge, Pull Request, branch promotion, release, and destructive operations still require separate explicit authorization.
 
 Readiness for controlled use is not authorization for unrestricted autonomous development. The Project Owner must separately authorize subsequent tasks and any expansion of permissions.
 
