@@ -886,3 +886,31 @@ The asynchronous Source Reader is a credible way to avoid holding the capture ow
 **Disposition:** asynchronous Source Reader is a promising Webcam read-cancellation design candidate, but it does not currently qualify Webcam for bounded lifecycle. Open and close still lack verified operation-level bounds, and the asynchronous flush acknowledgement has no documented maximum latency. Both Media Foundation and OpenCV Webcam backends remain **NOT ELIGIBLE** until the full open/read/close contract is established and validated.
 
 **Evidence boundary:** static inspection of the current Webcam source and the cited Microsoft API documentation only. No source code was changed, and no Build, CTest, camera, GUI, hardware, or timing test was executed for this review.
+
+
+### 26.19 ENG-R22 asynchronous Webcam Source Reader prototype — implementation, 2026-11-30
+
+The Windows Media Foundation Webcam path now creates its Source Reader with \`MF_SOURCE_READER_ASYNC_CALLBACK\` and an \`IMFSourceReaderCallback\` implementation. The OpenCV VideoCapture fallback remains unchanged and synchronous.
+
+**Implemented behavior**
+
+- Maintains one outstanding asynchronous \`ReadSample()\` request. In asynchronous mode, all output parameters are null as required by Microsoft's Source Reader documentation.
+- \`OnReadSample()\` converts a completed RGB32 sample to BGR and publishes it to a single-frame mailbox. There is no unbounded frame queue; another request is not admitted while a read or callback is active.
+- The GUI-facing \`WebcamCapture::read()\` consumes a completed frame if available and submits the next request without waiting for a camera sample. If no completed sample is ready, it returns \`false\`, preserving the existing polling call shape.
+- Callback state is thread-safe. Each opened reader receives a distinct shared state object; after stop, that state rejects new requests and a late completion cannot publish into a replacement reader's mailbox.
+- \`Flush(MF_SOURCE_READER_ALL_STREAMS)\` is issued before reader release. Successful flush waits for \`OnFlush\`, pending-read completion, and callback quiescence. If Flush itself fails, the implementation retains the reader and waits for any outstanding read callback rather than releasing callback-owned COM state unsafely. No timeout, forced termination, or detached resource-owning thread is used.
+- Reader release, media-source \`Shutdown()\`, \`MFShutdown()\`, and \`CoUninitialize()\` remain on the thread that opened the source. The callback does not own or destroy the reader/source.
+- The callback-arrival steady-clock timestamp is retained with the delivered frame and propagated into \`RawFrame::capturedAt\`.
+
+**Boundaries and risks**
+
+1. Device activation, Source Reader creation, media-type negotiation, and initial setup in \`open()\` remain synchronous.
+2. \`Flush()\` cancels pending sample requests, but Microsoft does not specify a maximum Flush-to-OnFlush acknowledgement delay. \`close()\` may therefore wait indefinitely; this is intentional to preserve COM/callback lifetime rather than destroy live resources after an arbitrary timeout.
+3. Reader release, media-source shutdown, MF shutdown, and COM uninitialization have no verified maximum blocking interval in this implementation.
+4. The OpenCV fallback still uses synchronous \`VideoCapture::read/open/release\` and is not changed or qualified.
+5. The existing MainWindow still calls source open/close from its current lifecycle path. This prototype makes the Media Foundation sample-read request asynchronous; it does not migrate source ownership to a worker or make GUI open/close asynchronous.
+6. The one-frame mailbox is a responsiveness/freshness mechanism, not proof of camera-driver boundedness or a hard real-time guarantee.
+
+**Deterministic tests added:** camera-independent tests cover one outstanding read, callback quiescence before resubmission, frame mailbox consumption, error stop, callback timestamp preservation, flush acknowledgement versus active callback completion, stop-time frame rejection, and per-open state isolation. These tests are defined but have **not** been built or executed.
+
+**Disposition:** the Windows Media Foundation Webcam read path is now an asynchronous prototype. Media Foundation Webcam, OpenCV fallback, Direct, and Recorded remain **NOT ELIGIBLE** for bounded source lifecycle. ENG-R22 remains IN PROGRESS pending focused Windows Debug/Release validation, physical-camera lifecycle checks, and independent review of callback/COM teardown behavior.

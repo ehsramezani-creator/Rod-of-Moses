@@ -245,3 +245,29 @@ Interpretation rules:
 - A failure stops acceptance. Preserve its concise diagnostic output; do not clean caches or rerun until the failure is understood.
 - Report the observed maxima with the exact commit and hardware/driver environment. They are sample measurements, not verified upper bounds and not proof of cancellation or bounded teardown.
 - This is a focused DirectCapture validation matrix, not a full-project CTest run or GUI/package acceptance.
+
+
+## 15. ENG-R22 Webcam asynchronous Source Reader prototype validation — 2026-11-30
+
+The prototype adds camera-independent state-machine assertions to \`WebcamCaptureTests\`. Use the existing configured build directory; do not delete or recreate it.
+
+Focused Debug and Release commands:
+
+\`\`\`powershell
+cmake --build .\build --config Debug --target WebcamCaptureTests InputSourceApp --parallel 4
+ctest --test-dir .\build -C Debug -R '^WebcamCaptureUnitTests$' --repeat until-fail:5
+
+cmake --build .\build --config Release --target WebcamCaptureTests InputSourceApp --parallel 4
+ctest --test-dir .\build -C Release -R '^WebcamCaptureUnitTests$' --repeat until-fail:5
+\`\`\`
+
+After successful builds/tests, manually validate on the supported Windows desktop with a physical camera:
+
+1. Discover the camera, open it, and confirm the preview begins after the first asynchronous sample.
+2. Confirm repeated preview delivery and that the GUI remains responsive while no sample is ready.
+3. Pause/resume, stop/reopen, switch cameras, and repeat the sequence.
+4. Close the application while a sample request is pending; verify close waits safely and does not crash or access released COM state.
+5. Disconnect/reconnect the camera and verify errors are surfaced without stale frames appearing in a later open session.
+6. Confirm the OpenCV fallback behavior separately only on a configuration that actually selects that path.
+
+Record exact commit, Windows build, camera model/backend, Debug/Release, test counts, and each manual scenario. A passing camera-independent state test does not exercise Media Foundation, a physical camera driver, Flush timing, or COM teardown. A successful manual run does not establish a finite Flush acknowledgement or bounded lifecycle. No validation has been run for this prototype yet.

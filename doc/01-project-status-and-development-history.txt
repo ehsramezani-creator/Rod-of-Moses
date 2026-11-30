@@ -677,3 +677,12 @@ Microsoft documents an asynchronous Source Reader mode in which `ReadSample()` r
 This is a viable candidate for cancelling an outstanding sample request, but the documentation does not specify a maximum Flush-to-OnFlush delay. Source creation/media-type setup and reader/media-source/MF teardown also remain outside that read cancellation protocol. Therefore neither the current Media Foundation path nor the OpenCV fallback is qualified for bounded lifecycle. A future prototype must serialize one outstanding read, track source generations and callback quiescence, flush before teardown, and release COM/MF resources on the designated owner context. No source change or test was performed during this static review.
 
 See document 10 Section 26.18 for the API references, candidate state-machine sequence, and limitations. ENG-R22 remains IN PROGRESS.
+
+
+## 22. ENG-R22 asynchronous Webcam Source Reader prototype — 2026-11-30
+
+On develop, the Windows Media Foundation Webcam reader was changed from synchronous \`IMFSourceReader::ReadSample()\` to the documented asynchronous callback mode. The implementation uses one outstanding sample request, a thread-safe one-frame mailbox, per-open callback state, and \`Flush()/OnFlush()\` teardown acknowledgement. The callback-arrival steady-clock timestamp is propagated to \`RawFrame::capturedAt\`. The OpenCV fallback remains unchanged and synchronous.
+
+Camera-independent tests were added for request admission, callback quiescence, mailbox consumption, error handling, flush/callback ordering, rejection of frames completing during stop, and isolation between per-open callback states. No build or test was run for this change. Physical-camera GUI validation and an independent callback/COM lifetime review remain outstanding.
+
+This prototype does not qualify Webcam for bounded lifecycle: \`open()\` and teardown operations remain synchronous, the Flush acknowledgement has no documented maximum delay, and close deliberately waits rather than releasing live callback/COM resources after a timeout. ENG-R22 remains IN PROGRESS.

@@ -502,3 +502,8 @@ The user's latest local Debug/Release build and 24/24 CTest results were execute
 - The six permanent rules at the beginning of root `temp.txt` remain verbatim and immutable. The central backlog does not weaken or replace those rules.
 
 This reconciliation updates the synthesis to reflect the current supporting plan and the separate remediation branch. The detailed technical findings and acceptance criteria remain owned by documents 10 and 11.
+
+
+## 16. ENG-R22 Webcam asynchronous Source Reader prototype reconciliation — 2026-11-30
+
+The Windows Media Foundation Webcam reader now has a prototype asynchronous Source Reader path: one outstanding sample request, thread-safe callback state, a one-frame mailbox, per-open state isolation, Flush/OnFlush teardown acknowledgement, callback-quiescence wait, and owner-thread COM/MF release. The OpenCV fallback and the existing MainWindow open/close lifecycle remain synchronous. The implementation and evidence boundary are canonical in document 02 Section 14, document 10 Section 26.19, document 07 Section 15, and document 01 Section 22. The prototype is not qualified for bounded lifecycle, and its tests have not yet been executed.

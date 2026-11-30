@@ -1,6 +1,8 @@
 #include "WebcamCapture.h"
 #include "WebcamFrameSource.h"
+#include "detail/AsyncFrameState.h"
 
+#include <opencv2/core.hpp>
 #include <opencv2/core/mat.hpp>
 
 #include <iostream>
@@ -21,11 +23,66 @@ namespace
             ++failures;
         }
     }
+
+    void testAsyncFrameState()
+    {
+        using webcam_detail::AsyncFrameState;
+        AsyncFrameState state;
+        state.setFrameSize(640, 480);
+        const auto dimensions = state.frameSize();
+        check(dimensions.first == 640 && dimensions.second == 480,
+              "Async callback state retains configured frame dimensions");
+        check(state.beginRead(), "Async state admits the first outstanding read");
+        check(!state.beginRead(), "Async state rejects a second outstanding read");
+        const auto capturedAt = AsyncFrameState::Clock::now();
+        cv::Mat sample(2, 2, CV_8UC3, cv::Scalar(10, 20, 30));
+        state.beginCallback();
+        state.completeRead(sample.clone(), 0, false, capturedAt);
+        check(!state.beginRead(), "Next read waits until callback quiescence");
+        state.endCallback();
+        check(state.beginRead(), "Next read is admitted after callback completion");
+        state.failRead(-1);
+        check(!state.beginRead(), "Immediate Source Reader error stops resubmission");
+        cv::Mat delivered;
+        AsyncFrameState::Clock::time_point deliveredAt{};
+        check(state.takeFrame(delivered, deliveredAt), "Completed callback frame reaches consumer");
+        check(!delivered.empty() && deliveredAt == capturedAt,
+              "Mailbox preserves callback-arrival timestamp");
+        check(!state.takeFrame(delivered, deliveredAt), "Mailbox frame is consumed only once");
+
+        AsyncFrameState stopping;
+        check(stopping.beginRead(), "New source state admits its initial read");
+        stopping.beginCallback();
+        stopping.beginFlush();
+        stopping.completeRead(cv::Mat(2, 2, CV_8UC3), 0, false,
+                              AsyncFrameState::Clock::now());
+        stopping.completeFlush();
+        check(!stopping.canReleaseAfterFlush(),
+              "Flush acknowledgement alone does not release active callback state");
+        stopping.endCallback();
+        check(stopping.canReleaseAfterFlush(),
+              "Flush plus callback quiescence permits owner-thread release");
+        check(!stopping.beginRead(), "Stopping state rejects new read requests");
+        check(!stopping.takeFrame(delivered, deliveredAt),
+              "Frame completing during stop is not published");
+
+        AsyncFrameState replacement;
+        replacement.beginCallback();
+        replacement.completeRead(
+            cv::Mat(1, 1, CV_8UC3, cv::Scalar(1, 2, 3)),
+            0, false, capturedAt);
+        replacement.endCallback();
+        check(replacement.takeFrame(delivered, deliveredAt) &&
+              delivered.rows == 1 && delivered.cols == 1,
+              "Replacement source owns an independent callback mailbox");
+    }
+
 }
 
 int main()
 {
     std::cout << "=== WebcamCapture Unit Tests ===\n\n";
+    testAsyncFrameState();
 
     WebcamCapture camera;
     check(!camera.isOpened(), "Camera is initially closed");
