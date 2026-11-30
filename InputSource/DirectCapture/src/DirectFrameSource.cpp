@@ -206,19 +206,10 @@ bool DirectFrameSource::read(RawFrame& frame)
             stagingTexture_.get(),
             [&]
             {
-                const HRESULT mapResult = d3dContext_->Map(
-                    stagingTexture_.get(),
-                    0,
-                    D3D11_MAP_READ,
-                    D3D11_MAP_FLAG_DO_NOT_WAIT,
-                    &mapped);
-
                 // The GPU copy may still be in flight. Do not block the
                 // caller waiting for it; a later read can retrieve a newer frame.
-                if (mapResult == DXGI_ERROR_WAS_STILL_DRAWING)
-                    return false;
-
-                return SUCCEEDED(mapResult);
+                return detail::tryMapReadbackTexture(
+                    d3dContext_.get(), stagingTexture_.get(), &mapped);
             },
             [&]
             {

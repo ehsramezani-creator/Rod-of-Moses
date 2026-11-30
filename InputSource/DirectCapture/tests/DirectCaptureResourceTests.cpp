@@ -1,5 +1,7 @@
 #include "ScopedTextureUnmap.h"
 
+#include <dxgi.h>
+
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -18,7 +20,11 @@ struct FakeMappedResource
 struct FakeContext
 {
     bool mapResult = true;
+    HRESULT readbackMapResult = S_OK;
     int mapCalls = 0;
+    int readbackMapCalls = 0;
+    D3D11_MAP lastMapType = static_cast<D3D11_MAP>(-1);
+    UINT lastMapFlags = 0;
     int unmapCalls = 0;
     FakeTexture* lastTexture = nullptr;
     unsigned lastSubresource = 99;
@@ -27,6 +33,15 @@ struct FakeContext
     {
         ++mapCalls;
         return mapResult;
+    }
+
+    HRESULT Map(FakeTexture*, UINT, D3D11_MAP mapType, UINT mapFlags,
+                FakeMappedResource*) noexcept
+    {
+        ++readbackMapCalls;
+        lastMapType = mapType;
+        lastMapFlags = mapFlags;
+        return readbackMapResult;
     }
 
     void Unmap(FakeTexture* texture, unsigned subresource) noexcept
@@ -44,6 +59,77 @@ void expect(bool condition, const char* message)
         std::cerr << "FAILED: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
+}
+
+void testReadbackMapUsesDoNotWaitAndAcceptsReadyTexture()
+{
+    FakeContext context;
+    FakeTexture texture;
+    FakeMappedResource mapped;
+    bool operationCalled = false;
+
+    const bool ready = framecore::detail::tryMapReadbackTexture(
+        &context, &texture, &mapped);
+    const bool result = framecore::detail::withMappedTexture(
+        &context,
+        &texture,
+        [&] { return ready; },
+        [&]
+        {
+            operationCalled = true;
+            return true;
+        });
+
+    expect(result, "ready readback texture is accepted");
+    expect(context.readbackMapCalls == 1, "readback Map is attempted exactly once");
+    expect(context.lastMapType == D3D11_MAP_READ, "readback Map requests CPU read access");
+    expect(context.lastMapFlags == D3D11_MAP_FLAG_DO_NOT_WAIT,
+           "readback Map never waits for the GPU copy");
+    expect(operationCalled, "mapped operation runs when readback is ready");
+    expect(context.unmapCalls == 1, "ready readback is unmapped exactly once");
+}
+
+void testPendingGpuCopyIsRetryableAndNeverUnmapped()
+{
+    FakeContext context;
+    context.readbackMapResult = DXGI_ERROR_WAS_STILL_DRAWING;
+    FakeTexture texture;
+    FakeMappedResource mapped;
+    bool operationCalled = false;
+
+    const bool result = framecore::detail::withMappedTexture(
+        &context,
+        &texture,
+        [&]
+        {
+            return framecore::detail::tryMapReadbackTexture(
+                &context, &texture, &mapped);
+        },
+        [&]
+        {
+            operationCalled = true;
+            return true;
+        });
+
+    expect(!result, "pending GPU copy is reported as a non-blocking miss");
+    expect(context.readbackMapCalls == 1, "pending readback is attempted once");
+    expect(!operationCalled, "CPU mapped operation is skipped while GPU copy is pending");
+    expect(context.unmapCalls == 0, "pending readback is never unmapped");
+}
+
+void testFailedReadbackMapIsRejected()
+{
+    FakeContext context;
+    context.readbackMapResult = E_FAIL;
+    FakeTexture texture;
+    FakeMappedResource mapped;
+
+    const bool result = framecore::detail::tryMapReadbackTexture(
+        &context, &texture, &mapped);
+
+    expect(!result, "failed readback Map is rejected");
+    expect(context.readbackMapCalls == 1, "failed readback is attempted once");
+    expect(context.unmapCalls == 0, "failed readback is not unmapped");
 }
 
 void testSuccessfulMapRunsOperationAndUnmapsExactlyOnce()
@@ -128,6 +214,9 @@ void testMappedOperationExceptionStillUnmaps()
 
 int main()
 {
+    testReadbackMapUsesDoNotWaitAndAcceptsReadyTexture();
+    testPendingGpuCopyIsRetryableAndNeverUnmapped();
+    testFailedReadbackMapIsRejected();
     testSuccessfulMapRunsOperationAndUnmapsExactlyOnce();
     testFailedMapDoesNotRunOperationOrUnmap();
     testMappedOperationExceptionStillUnmaps();

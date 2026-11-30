@@ -1,5 +1,8 @@
 #pragma once
 
+#include <d3d11.h>
+#include <dxgi.h>
+
 #include <utility>
 
 namespace framecore::detail
@@ -31,6 +34,23 @@ private:
     Context* context_ = nullptr;
     Texture* texture_ = nullptr;
 };
+
+// Non-blocking staging-texture readback. A pending GPU copy is a normal
+// retry condition, not a fatal source error and must never reach the CPU callback.
+template <typename Context, typename Texture, typename MappedResource>
+bool tryMapReadbackTexture(
+    Context* context,
+    Texture* texture,
+    MappedResource* mapped)
+{
+    const HRESULT result = context->Map(
+        texture,
+        0,
+        D3D11_MAP_READ,
+        D3D11_MAP_FLAG_DO_NOT_WAIT,
+        mapped);
+    return result != DXGI_ERROR_WAS_STILL_DRAWING && SUCCEEDED(result);
+}
 
 // Shared injectable boundary for Map success/failure and mapped-resource use.
 // The callback runs while the resource is mapped; Unmap is guaranteed on exit.
