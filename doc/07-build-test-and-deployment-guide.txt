@@ -85,20 +85,39 @@ The 2026-11-19 validation checkpoint reports 24 CTest targets in each configurat
 
 ## 6. Application and package validation
 
-Debug/Release application:
-```powershell
-& '.\InputSource\build-validation-v2-baseline\Debug\InputSourceApp.exe'
-& '.\InputSource\build-validation-v2-baseline\Release\InputSourceApp.exe'
-```
+**Launch the deployed package, not the raw build-tree executable, for GUI validation.** The raw
+`Debug/InputSourceApp.exe` or `Release/InputSourceApp.exe` output directory is not guaranteed
+to contain the Qt platform plugin. Launching it directly can fail with
+`Could not find the Qt platform plugin "windows"`.
 
-Standalone Release package:
+When `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON` (the Windows default), the
+`InputSourceApp` post-build step creates a standalone package under
+`InputSource/build-package/<Config>`. The deployment script copies the matching Qt platform
+plugin (`qwindowsd.dll` for Debug, `qwindows.dll` for Release), runtime DLLs, and a
+`qt.conf` that points Qt to the package-local `platforms` directory.
+
+Launch Debug and Release from their package directories:
+
 ```powershell
+Push-Location '.\InputSource\build-package\Debug'
+.\InputSourceApp.exe
+Pop-Location
+
 Push-Location '.\InputSource\build-package\Release'
 .\InputSourceApp.exe
 Pop-Location
 ```
 
-Manual validation should distinguish Direct, Recorded, and Webcam. Check connection state, dimensions, FPS, pixel format, color space, frame number, timestamp, stop/reconnect, and stale-frame behavior. Hardware/GUI checks are not proven by a headless CI build.
+If the package executable or its `qt.conf` / `platforms\qwindows*.dll` file is missing,
+inspect the preceding `InputSourceApp` post-build deployment output and the configured
+`INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT` value. Do not copy an arbitrary Qt plugin from a
+different configuration: Debug requires the Debug plugin and Release requires the Release plugin.
+The deployment script removes and recreates the active package directory during deployment;
+do not keep manually maintained files there.
+
+Manual validation should distinguish Direct, Recorded, and Webcam. Check connection state,
+dimensions, FPS, pixel format, color space, frame number, timestamp, stop/reconnect, and
+stale-frame behavior. Hardware/GUI checks are not proven by a headless CI build.
 
 Coverage note at hardstone c71a3a0: the CTest inventory contains FrameCore, Webcam, Recorded, Adaptor, AlgorithmConnector, AlgorithmManagement, and Template Matching targets, but no dedicated DirectCapture test target. Direct Windows Graphics Capture/D3D11 behavior is therefore supported by the user's manual GUI checks and source inspection, not by a dedicated automated CTest target.
 
