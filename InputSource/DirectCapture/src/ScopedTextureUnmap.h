@@ -1,5 +1,7 @@
 #pragma once
 
+#include "OperationTiming.h"
+
 #include <d3d11.h>
 #include <dxgi.h>
 
@@ -14,15 +16,28 @@ template <typename Context, typename Texture>
 class ScopedTextureUnmap final
 {
 public:
-    ScopedTextureUnmap(Context* context, Texture* texture) noexcept
-        : context_(context), texture_(texture)
+    ScopedTextureUnmap(
+        Context* context,
+        Texture* texture,
+        OperationTiming* timing = nullptr) noexcept
+        : context_(context), texture_(texture), timing_(timing)
     {
     }
 
     ~ScopedTextureUnmap() noexcept
     {
         if (context_ && texture_)
-            context_->Unmap(texture_, 0);
+        {
+            if (timing_)
+            {
+                ScopedOperationTimer timer(*timing_);
+                context_->Unmap(texture_, 0);
+            }
+            else
+            {
+                context_->Unmap(texture_, 0);
+            }
+        }
     }
 
     ScopedTextureUnmap(const ScopedTextureUnmap&) = delete;
@@ -33,6 +48,7 @@ public:
 private:
     Context* context_ = nullptr;
     Texture* texture_ = nullptr;
+    OperationTiming* timing_ = nullptr;
 };
 
 // Non-blocking staging-texture readback. A pending GPU copy is a normal
@@ -59,12 +75,13 @@ bool withMappedTexture(
     Context* context,
     Texture* texture,
     MapOperation&& mapOperation,
-    MappedOperation&& mappedOperation)
+    MappedOperation&& mappedOperation,
+    OperationTiming* unmapTiming = nullptr)
 {
     if (!std::forward<MapOperation>(mapOperation)())
         return false;
 
-    ScopedTextureUnmap<Context, Texture> unmap(context, texture);
+    ScopedTextureUnmap<Context, Texture> unmap(context, texture, unmapTiming);
     return static_cast<bool>(std::forward<MappedOperation>(mappedOperation)());
 }
 

@@ -49,8 +49,11 @@ private:
         detail::OperationTiming read;
         detail::OperationTiming tryGetNextFrame;
         detail::OperationTiming readbackMap;
+        detail::OperationTiming unmap;
         detail::OperationTiming copyResource;
         detail::OperationTiming framePoolRecreate;
+        detail::OperationTiming sessionClose;
+        detail::OperationTiming framePoolClose;
         detail::OperationTiming close;
     };
 

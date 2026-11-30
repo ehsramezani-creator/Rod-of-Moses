@@ -178,6 +178,7 @@ void testSuccessfulMapRunsOperationAndUnmapsExactlyOnce()
     FakeContext context;
     FakeTexture texture;
     FakeMappedResource mapped;
+    framecore::detail::OperationTiming unmapTiming;
     bool operationCalled = false;
 
     const bool result = framecore::detail::withMappedTexture(
@@ -188,7 +189,8 @@ void testSuccessfulMapRunsOperationAndUnmapsExactlyOnce()
         {
             operationCalled = true;
             return true;
-        });
+        },
+        &unmapTiming);
 
     expect(result, "successful Map and mapped operation report success");
     expect(context.mapCalls == 1, "Map is called exactly once");
@@ -196,6 +198,8 @@ void testSuccessfulMapRunsOperationAndUnmapsExactlyOnce()
     expect(context.unmapCalls == 1, "successful mapping is unmapped exactly once");
     expect(context.lastTexture == &texture, "the mapped texture is released");
     expect(context.lastSubresource == 0, "the mapped subresource is released");
+    expect(unmapTiming.calls.load(std::memory_order_relaxed) == 1,
+           "Unmap timing records the release operation");
 }
 
 void testFailedMapDoesNotRunOperationOrUnmap()

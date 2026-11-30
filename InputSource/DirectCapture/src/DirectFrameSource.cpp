@@ -225,7 +225,8 @@ bool DirectFrameSource::read(RawFrame& frame)
                     frame.image = std::move(ownedBgra);
                     frame.capturedAt = std::chrono::steady_clock::now();
                     return true;
-                });
+                },
+                &diagnostics_->unmap);
             slot.pending = false;
 
             if (produced)
@@ -333,9 +334,15 @@ void DirectFrameSource::close() noexcept
             framePool_.FrameArrived(frameArrivedToken_);
         frameArrivedToken_ = {};
         if (session_)
+        {
+            detail::ScopedOperationTimer sessionCloseTimer(diagnostics_->sessionClose);
             session_.Close();
+        }
         if (framePool_)
+        {
+            detail::ScopedOperationTimer framePoolCloseTimer(diagnostics_->framePoolClose);
             framePool_.Close();
+        }
     }
     catch (...)
     {
@@ -408,8 +415,8 @@ std::string DirectFrameSource::diagnosticSummary() const
     const auto timing = [](const detail::OperationTiming& operation)
     {
         const auto calls = operation.calls.load(std::memory_order_relaxed);
-        const auto maxUs = operation.maxDurationNanoseconds.load(std::memory_order_relaxed) / 1000;
-        return std::to_string(calls) + " calls/" + std::to_string(maxUs) + "us max";
+        const auto maxNs = operation.maxDurationNanoseconds.load(std::memory_order_relaxed);
+        return std::to_string(calls) + " calls/" + std::to_string(maxNs) + "ns max";
     };
 
     return "FrameArrived=" + std::to_string(count) +
@@ -429,8 +436,11 @@ std::string DirectFrameSource::diagnosticSummary() const
         "; read={" + timing(diagnostics_->read) + "}" +
         "; TryGetNextFrame={" + timing(diagnostics_->tryGetNextFrame) + "}" +
         "; Map={" + timing(diagnostics_->readbackMap) + "}" +
+        "; Unmap={" + timing(diagnostics_->unmap) + "}" +
         "; CopyResource={" + timing(diagnostics_->copyResource) + "}" +
         "; Recreate={" + timing(diagnostics_->framePoolRecreate) + "}" +
+        "; SessionClose={" + timing(diagnostics_->sessionClose) + "}" +
+        "; FramePoolClose={" + timing(diagnostics_->framePoolClose) + "}" +
         "; close={" + timing(diagnostics_->close) + "}";
 }
 
