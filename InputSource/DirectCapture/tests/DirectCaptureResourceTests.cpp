@@ -1,10 +1,13 @@
 #include "ScopedTextureUnmap.h"
+#include "OperationTiming.h"
 
 #include <dxgi.h>
 
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
+#include <thread>
+#include <vector>
 
 namespace
 {
@@ -59,6 +62,42 @@ void expect(bool condition, const char* message)
         std::cerr << "FAILED: " << message << '\n';
         std::exit(EXIT_FAILURE);
     }
+}
+
+void testOperationTimingRetainsMaximumDuration()
+{
+    framecore::detail::OperationTiming timing;
+    framecore::detail::recordOperationDuration(timing, 900);
+    framecore::detail::recordOperationDuration(timing, 100);
+    framecore::detail::recordOperationDuration(timing, 1700);
+
+    expect(timing.calls.load(std::memory_order_relaxed) == 3,
+           "operation timing counts every completed measurement");
+    expect(timing.maxDurationNanoseconds.load(std::memory_order_relaxed) == 1700,
+           "operation timing retains the maximum duration");
+}
+
+void testOperationTimingMaximumIsThreadSafe()
+{
+    framecore::detail::OperationTiming timing;
+    std::vector<std::thread> workers;
+    for (std::uint64_t worker = 1; worker <= 8; ++worker)
+    {
+        workers.emplace_back([&timing, worker]
+        {
+            for (std::uint64_t sample = 0; sample < 1000; ++sample)
+                framecore::detail::recordOperationDuration(
+                    timing, worker * 1000 + sample);
+        });
+    }
+
+    for (auto& worker : workers)
+        worker.join();
+
+    expect(timing.calls.load(std::memory_order_relaxed) == 8000,
+           "concurrent operation timing counts every sample");
+    expect(timing.maxDurationNanoseconds.load(std::memory_order_relaxed) == 8999,
+           "concurrent operation timing retains the global maximum");
 }
 
 void testReadbackMapUsesDoNotWaitAndAcceptsReadyTexture()
@@ -216,6 +255,8 @@ void testMappedOperationExceptionStillUnmaps()
 
 int main()
 {
+    testOperationTimingRetainsMaximumDuration();
+    testOperationTimingMaximumIsThreadSafe();
     testReadbackMapUsesDoNotWaitAndAcceptsReadyTexture();
     testPendingGpuCopyIsRetryableAndNeverUnmapped();
     testFailedReadbackMapIsRejected();

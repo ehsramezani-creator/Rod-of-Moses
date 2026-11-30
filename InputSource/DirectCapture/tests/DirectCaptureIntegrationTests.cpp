@@ -241,6 +241,8 @@ int main()
                 }
                 source.close();
             }
+            std::cout << "DirectCapture timing (first/reopen): "
+                      << source.diagnosticSummary() << '\n';
         }
 
         // Sequentially switch to another HWND with the same title. The title is
@@ -282,6 +284,8 @@ int main()
                 }
             }
             sameTitleSource.close();
+            std::cout << "DirectCapture timing (same-title): "
+                      << sameTitleSource.diagnosticSummary() << '\n';
             DestroyWindow(sameTitleWindow);
         }
 
@@ -324,6 +328,8 @@ int main()
                 }
             }
             differentTitleSource.close();
+            std::cout << "DirectCapture timing (different-title): "
+                      << differentTitleSource.diagnosticSummary() << '\n';
             DestroyWindow(differentTitleWindow);
         }
 
@@ -357,6 +363,8 @@ int main()
                     exitCode = EXIT_FAILURE;
                 }
                 invalidatedSource.close();
+                std::cout << "DirectCapture timing (HWND invalidation): "
+                          << invalidatedSource.diagnosticSummary() << '\n';
             }
         }
 

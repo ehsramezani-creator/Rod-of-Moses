@@ -3,6 +3,7 @@
 #ifdef _WIN32
 
 #include "FrameSource.h"
+#include "OperationTiming.h"
 
 #include <windows.h>
 #include <d3d11.h>
@@ -44,6 +45,13 @@ private:
         std::atomic<std::uint64_t> framesArrived{0};
         std::atomic<std::int32_t> lastError{0};
         std::atomic<int> lastReadStage{0};
+        detail::OperationTiming open;
+        detail::OperationTiming read;
+        detail::OperationTiming tryGetNextFrame;
+        detail::OperationTiming readbackMap;
+        detail::OperationTiming copyResource;
+        detail::OperationTiming framePoolRecreate;
+        detail::OperationTiming close;
     };
 
     void createD3DDevice();

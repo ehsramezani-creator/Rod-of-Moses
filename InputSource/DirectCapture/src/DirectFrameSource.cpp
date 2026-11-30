@@ -46,6 +46,7 @@ DirectFrameSource::~DirectFrameSource()
 
 bool DirectFrameSource::open()
 {
+    detail::ScopedOperationTimer operationTimer(diagnostics_->open);
     if (opened_)
         return true;
 
@@ -170,6 +171,7 @@ bool DirectFrameSource::ensureStagingTexture(
 
 bool DirectFrameSource::read(RawFrame& frame)
 {
+    detail::ScopedOperationTimer operationTimer(diagnostics_->read);
     frame.mediaTimestamp.reset();
     if (!opened_ || !IsWindow(window_))
         return false;
@@ -185,8 +187,12 @@ bool DirectFrameSource::read(RawFrame& frame)
                 continue;
 
             D3D11_MAPPED_SUBRESOURCE mapped{};
-            const HRESULT mapResult = detail::tryMapReadbackTexture(
-                d3dContext_.get(), slot.texture.get(), &mapped);
+            HRESULT mapResult = E_FAIL;
+            {
+                detail::ScopedOperationTimer mapTimer(diagnostics_->readbackMap);
+                mapResult = detail::tryMapReadbackTexture(
+                    d3dContext_.get(), slot.texture.get(), &mapped);
+            }
             diagnostics_->lastError.store(mapResult, std::memory_order_relaxed);
 
             if (mapResult == DXGI_ERROR_WAS_STILL_DRAWING)
@@ -231,7 +237,11 @@ bool DirectFrameSource::read(RawFrame& frame)
             diagnostics_->lastReadStage.store(10, std::memory_order_relaxed);
         }
 
-        auto capturedFrame = framePool_.TryGetNextFrame();
+        auto capturedFrame = [&]
+        {
+            detail::ScopedOperationTimer frameTimer(diagnostics_->tryGetNextFrame);
+            return framePool_.TryGetNextFrame();
+        }();
         if (!capturedFrame)
             return false;
         diagnostics_->lastReadStage.store(2, std::memory_order_relaxed);
@@ -244,11 +254,14 @@ bool DirectFrameSource::read(RawFrame& frame)
             contentSize.Height != framePoolHeight_)
         {
             capturedFrame.Close();
-            framePool_.Recreate(
-                winrtDevice_,
-                DirectXPixelFormat::B8G8R8A8UIntNormalized,
-                2,
-                contentSize);
+            {
+                detail::ScopedOperationTimer recreateTimer(diagnostics_->framePoolRecreate);
+                framePool_.Recreate(
+                    winrtDevice_,
+                    DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                    2,
+                    contentSize);
+            }
             framePoolWidth_ = contentSize.Width;
             framePoolHeight_ = contentSize.Height;
             for (auto& slot : readbackSlots_)
@@ -281,7 +294,10 @@ bool DirectFrameSource::read(RawFrame& frame)
             return false;
         diagnostics_->lastReadStage.store(4, std::memory_order_relaxed);
 
-        d3dContext_->CopyResource(freeSlot->texture.get(), sourceTexture.get());
+        {
+            detail::ScopedOperationTimer copyTimer(diagnostics_->copyResource);
+            d3dContext_->CopyResource(freeSlot->texture.get(), sourceTexture.get());
+        }
         freeSlot->pending = true;
         diagnostics_->lastReadStage.store(5, std::memory_order_relaxed);
         return false;
@@ -307,6 +323,7 @@ bool DirectFrameSource::isOpened() const
 
 void DirectFrameSource::close() noexcept
 {
+    detail::ScopedOperationTimer operationTimer(diagnostics_->close);
     opened_ = false;
     captureSessionId_.clear();
 
@@ -388,6 +405,13 @@ std::string DirectFrameSource::diagnosticSummary() const
     const auto count = diagnostics_->framesArrived.load(std::memory_order_relaxed);
     const auto stage = diagnostics_->lastReadStage.load(std::memory_order_relaxed);
     const auto error = diagnostics_->lastError.load(std::memory_order_relaxed);
+    const auto timing = [](const detail::OperationTiming& operation)
+    {
+        const auto calls = operation.calls.load(std::memory_order_relaxed);
+        const auto maxUs = operation.maxDurationNanoseconds.load(std::memory_order_relaxed) / 1000;
+        return std::to_string(calls) + " calls/" + std::to_string(maxUs) + "us max";
+    };
+
     return "FrameArrived=" + std::to_string(count) +
         "; readStage=" + std::to_string(stage) +
         "; HRESULT=0x" + [] (std::uint32_t value)
@@ -400,7 +424,14 @@ std::string DirectFrameSource::diagnosticSummary() const
                 value >>= 4;
             }
             return result;
-        }(static_cast<std::uint32_t>(error));
+        }(static_cast<std::uint32_t>(error)) +
+        "; open={" + timing(diagnostics_->open) + "}" +
+        "; read={" + timing(diagnostics_->read) + "}" +
+        "; TryGetNextFrame={" + timing(diagnostics_->tryGetNextFrame) + "}" +
+        "; Map={" + timing(diagnostics_->readbackMap) + "}" +
+        "; CopyResource={" + timing(diagnostics_->copyResource) + "}" +
+        "; Recreate={" + timing(diagnostics_->framePoolRecreate) + "}" +
+        "; close={" + timing(diagnostics_->close) + "}";
 }
 
 } // namespace framecore
