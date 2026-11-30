@@ -38,7 +38,7 @@ private:
 // Non-blocking staging-texture readback. A pending GPU copy is a normal
 // retry condition, not a fatal source error and must never reach the CPU callback.
 template <typename Context, typename Texture, typename MappedResource>
-bool tryMapReadbackTexture(
+HRESULT tryMapReadbackTexture(
     Context* context,
     Texture* texture,
     MappedResource* mapped)
@@ -49,7 +49,7 @@ bool tryMapReadbackTexture(
         D3D11_MAP_READ,
         D3D11_MAP_FLAG_DO_NOT_WAIT,
         mapped);
-    return result != DXGI_ERROR_WAS_STILL_DRAWING && SUCCEEDED(result);
+    return result;
 }
 
 // Shared injectable boundary for Map success/failure and mapped-resource use.

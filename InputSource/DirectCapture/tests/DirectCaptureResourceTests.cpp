@@ -68,18 +68,19 @@ void testReadbackMapUsesDoNotWaitAndAcceptsReadyTexture()
     FakeMappedResource mapped;
     bool operationCalled = false;
 
-    const bool ready = framecore::detail::tryMapReadbackTexture(
+    const HRESULT ready = framecore::detail::tryMapReadbackTexture(
         &context, &texture, &mapped);
     const bool result = framecore::detail::withMappedTexture(
         &context,
         &texture,
-        [&] { return ready; },
+        [&] { return SUCCEEDED(ready); },
         [&]
         {
             operationCalled = true;
             return true;
         });
 
+    expect(ready == S_OK, "ready readback preserves the successful HRESULT");
     expect(result, "ready readback texture is accepted");
     expect(context.readbackMapCalls == 1, "readback Map is attempted exactly once");
     expect(context.lastMapType == D3D11_MAP_READ, "readback Map requests CPU read access");
@@ -97,20 +98,20 @@ void testPendingGpuCopyIsRetryableAndNeverUnmapped()
     FakeMappedResource mapped;
     bool operationCalled = false;
 
+    const HRESULT mapResult = framecore::detail::tryMapReadbackTexture(
+        &context, &texture, &mapped);
     const bool result = framecore::detail::withMappedTexture(
         &context,
         &texture,
-        [&]
-        {
-            return framecore::detail::tryMapReadbackTexture(
-                &context, &texture, &mapped);
-        },
+        [&] { return SUCCEEDED(mapResult); },
         [&]
         {
             operationCalled = true;
             return true;
         });
 
+    expect(mapResult == DXGI_ERROR_WAS_STILL_DRAWING,
+           "pending GPU copy preserves DXGI_ERROR_WAS_STILL_DRAWING");
     expect(!result, "pending GPU copy is reported as a non-blocking miss");
     expect(context.readbackMapCalls == 1, "pending readback is attempted once");
     expect(!operationCalled, "CPU mapped operation is skipped while GPU copy is pending");
@@ -124,10 +125,11 @@ void testFailedReadbackMapIsRejected()
     FakeTexture texture;
     FakeMappedResource mapped;
 
-    const bool result = framecore::detail::tryMapReadbackTexture(
+    const HRESULT mapResult = framecore::detail::tryMapReadbackTexture(
         &context, &texture, &mapped);
 
-    expect(!result, "failed readback Map is rejected");
+    expect(mapResult == E_FAIL, "failed readback preserves the original HRESULT");
+    expect(FAILED(mapResult), "failed readback Map is rejected");
     expect(context.readbackMapCalls == 1, "failed readback is attempted once");
     expect(context.unmapCalls == 0, "failed readback is not unmapped");
 }

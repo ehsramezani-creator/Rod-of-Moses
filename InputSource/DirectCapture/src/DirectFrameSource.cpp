@@ -16,6 +16,7 @@
 #include <opencv2/core.hpp>
 
 #include <chrono>
+#include <algorithm>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -127,7 +128,9 @@ void DirectFrameSource::createD3DDevice()
     winrtDevice_ = inspectable.as<IDirect3DDevice>();
 }
 
-bool DirectFrameSource::ensureStagingTexture(ID3D11Texture2D* sourceTexture)
+bool DirectFrameSource::ensureStagingTexture(
+    ReadbackSlot& slot,
+    ID3D11Texture2D* sourceTexture)
 {
     if (!sourceTexture || !d3dDevice_)
         return false;
@@ -138,14 +141,18 @@ bool DirectFrameSource::ensureStagingTexture(ID3D11Texture2D* sourceTexture)
     if (description.Width == 0 || description.Height == 0)
         return false;
 
-    if (stagingTexture_ &&
-        stagingWidth_ == description.Width &&
-        stagingHeight_ == description.Height)
+    if (slot.texture &&
+        slot.width == description.Width &&
+        slot.height == description.Height)
     {
         return true;
     }
 
-    stagingTexture_ = nullptr;
+    // A slot is recreated only after its previous GPU copy has been consumed.
+    if (slot.pending)
+        return false;
+
+    slot.texture = nullptr;
     description.Usage = D3D11_USAGE_STAGING;
     description.BindFlags = 0;
     description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
@@ -154,10 +161,10 @@ bool DirectFrameSource::ensureStagingTexture(ID3D11Texture2D* sourceTexture)
     check_hresult(d3dDevice_->CreateTexture2D(
         &description,
         nullptr,
-        stagingTexture_.put()));
+        slot.texture.put()));
 
-    stagingWidth_ = description.Width;
-    stagingHeight_ = description.Height;
+    slot.width = description.Width;
+    slot.height = description.Height;
     return true;
 }
 
@@ -170,6 +177,60 @@ bool DirectFrameSource::read(RawFrame& frame)
     diagnostics_->lastReadStage.store(1, std::memory_order_relaxed);
     try
     {
+        // First consume an older GPU copy. Pending slots remain untouched and
+        // cannot be overwritten by newer frames until Map succeeds.
+        for (auto& slot : readbackSlots_)
+        {
+            if (!slot.pending || !slot.texture)
+                continue;
+
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            const HRESULT mapResult = detail::tryMapReadbackTexture(
+                d3dContext_.get(), slot.texture.get(), &mapped);
+            diagnostics_->lastError.store(mapResult, std::memory_order_relaxed);
+
+            if (mapResult == DXGI_ERROR_WAS_STILL_DRAWING)
+                continue;
+
+            if (FAILED(mapResult))
+            {
+                slot.pending = false;
+                diagnostics_->lastReadStage.store(9, std::memory_order_relaxed);
+                continue;
+            }
+
+            const bool produced = detail::withMappedTexture(
+                d3dContext_.get(),
+                slot.texture.get(),
+                [] { return true; },
+                [&]
+                {
+                    cv::Mat mappedBgra(
+                        static_cast<int>(slot.height),
+                        static_cast<int>(slot.width),
+                        CV_8UC4,
+                        mapped.pData,
+                        static_cast<size_t>(mapped.RowPitch));
+
+                    cv::Mat ownedBgra = mappedBgra.clone();
+                    if (ownedBgra.empty())
+                        return false;
+
+                    frame.image = std::move(ownedBgra);
+                    frame.capturedAt = std::chrono::steady_clock::now();
+                    return true;
+                });
+            slot.pending = false;
+
+            if (produced)
+            {
+                diagnostics_->lastReadStage.store(6, std::memory_order_relaxed);
+                return true;
+            }
+
+            diagnostics_->lastReadStage.store(10, std::memory_order_relaxed);
+        }
+
         auto capturedFrame = framePool_.TryGetNextFrame();
         if (!capturedFrame)
             return false;
@@ -182,8 +243,6 @@ bool DirectFrameSource::read(RawFrame& frame)
         if (contentSize.Width != framePoolWidth_ ||
             contentSize.Height != framePoolHeight_)
         {
-            // Release the frame acquired from the old pool before Recreate.
-            // The frame pool may invalidate outstanding frames during recreation.
             capturedFrame.Close();
             framePool_.Recreate(
                 winrtDevice_,
@@ -192,11 +251,13 @@ bool DirectFrameSource::read(RawFrame& frame)
                 contentSize);
             framePoolWidth_ = contentSize.Width;
             framePoolHeight_ = contentSize.Height;
-            stagingTexture_ = nullptr;
-            stagingWidth_ = 0;
-            stagingHeight_ = 0;
-            // Discard the frame that triggered recreation. The next frame
-            // will be acquired from the pool configured for the new geometry.
+            for (auto& slot : readbackSlots_)
+            {
+                slot.texture = nullptr;
+                slot.width = 0;
+                slot.height = 0;
+                slot.pending = false;
+            }
             return false;
         }
 
@@ -209,42 +270,21 @@ bool DirectFrameSource::read(RawFrame& frame)
             __uuidof(ID3D11Texture2D),
             sourceTexture.put_void()));
 
-        if (!ensureStagingTexture(sourceTexture.get()))
+        auto freeSlot = std::find_if(
+            readbackSlots_.begin(),
+            readbackSlots_.end(),
+            [](const ReadbackSlot& slot) { return !slot.pending; });
+        if (freeSlot == readbackSlots_.end())
+            return false;
+
+        if (!ensureStagingTexture(*freeSlot, sourceTexture.get()))
             return false;
         diagnostics_->lastReadStage.store(4, std::memory_order_relaxed);
 
-        d3dContext_->CopyResource(stagingTexture_.get(), sourceTexture.get());
-
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        const bool produced = detail::withMappedTexture(
-            d3dContext_.get(),
-            stagingTexture_.get(),
-            [&]
-            {
-                // The GPU copy may still be in flight. Do not block the
-                // caller waiting for it; a later read can retrieve a newer frame.
-                return detail::tryMapReadbackTexture(
-                    d3dContext_.get(), stagingTexture_.get(), &mapped);
-            },
-            [&]
-            {
-                cv::Mat mappedBgra(
-                    static_cast<int>(stagingHeight_),
-                    static_cast<int>(stagingWidth_),
-                    CV_8UC4,
-                    mapped.pData,
-                    static_cast<size_t>(mapped.RowPitch));
-
-                cv::Mat ownedBgra = mappedBgra.clone();
-                if (ownedBgra.empty())
-                    return false;
-
-                frame.image = std::move(ownedBgra);
-                frame.capturedAt = std::chrono::steady_clock::now();
-                return true;
-            });
-        diagnostics_->lastReadStage.store(produced ? 6 : 5, std::memory_order_relaxed);
-        return produced;
+        d3dContext_->CopyResource(freeSlot->texture.get(), sourceTexture.get());
+        freeSlot->pending = true;
+        diagnostics_->lastReadStage.store(5, std::memory_order_relaxed);
+        return false;
     }
     catch (const hresult_error& error)
     {
@@ -287,9 +327,13 @@ void DirectFrameSource::close() noexcept
     session_ = nullptr;
     framePool_ = nullptr;
     item_ = nullptr;
-    stagingTexture_ = nullptr;
-    stagingWidth_ = 0;
-    stagingHeight_ = 0;
+    for (auto& slot : readbackSlots_)
+    {
+        slot.texture = nullptr;
+        slot.width = 0;
+        slot.height = 0;
+        slot.pending = false;
+    }
     framePoolWidth_ = 0;
     framePoolHeight_ = 0;
     winrtDevice_ = nullptr;

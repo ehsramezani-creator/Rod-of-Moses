@@ -10,6 +10,7 @@
 #include <winrt/Windows.Graphics.Capture.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -46,7 +47,15 @@ private:
     };
 
     void createD3DDevice();
-    bool ensureStagingTexture(ID3D11Texture2D* sourceTexture);
+    struct ReadbackSlot
+    {
+        winrt::com_ptr<ID3D11Texture2D> texture;
+        UINT width = 0;
+        UINT height = 0;
+        bool pending = false;
+    };
+
+    bool ensureStagingTexture(ReadbackSlot& slot, ID3D11Texture2D* sourceTexture);
 
     HWND window_ = nullptr;
     bool opened_ = false;
@@ -60,11 +69,10 @@ private:
 
     winrt::com_ptr<ID3D11Device> d3dDevice_;
     winrt::com_ptr<ID3D11DeviceContext> d3dContext_;
-    winrt::com_ptr<ID3D11Texture2D> stagingTexture_;
+    static constexpr std::size_t ReadbackSlotCount = 3;
+    std::array<ReadbackSlot, ReadbackSlotCount> readbackSlots_{};
     winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice winrtDevice_{nullptr};
 
-    UINT stagingWidth_ = 0;
-    UINT stagingHeight_ = 0;
     std::int32_t framePoolWidth_ = 0;
     std::int32_t framePoolHeight_ = 0;
 };
