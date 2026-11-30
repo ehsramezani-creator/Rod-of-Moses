@@ -180,6 +180,23 @@ For a full Windows validation sequence, report separate rows for CMake Configure
 This is a reporting-format requirement only. It does not authorize build, test, application, GUI, hardware, packaging, or CI execution; the current owner authorization boundary remains controlling.
 
 
+## 14. ENG-R22 DirectCapture timing/teardown validation result — 2026-11-30
+
+The Project Owner reported the focused validation on develop commit `3a82d198138d692fc22e139d1b6cb8e856997a88` from detached worktree `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f`.
+
+| Stage | Debug | Release |
+|---|---:|---:|
+| Build `DirectCaptureResourceTests` and `DirectCaptureIntegrationTests` | PASS | PASS |
+| `DirectCaptureResourceUnitTests` with `--repeat until-fail:5` | 5/5 PASS | 5/5 PASS |
+| `DirectCaptureWindowsIntegrationTests` with `--repeat until-fail:5` | 5/5 PASS | 5/5 PASS |
+| Total repeated test executions | 10/10 PASS | 10/10 PASS |
+
+Overall: 20/20 test executions passed; no skip or failure was reported. Build directory: `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f\\build`.
+
+Largest observed timing samples across the verbose Debug/Release output: `open()` 163.920 ms; `read()` 3.478 ms; `TryGetNextFrame()` 0.198 ms; `Map()` 0.893 ms; `Unmap()` 0.019 ms; `CopyResource()` 0.347 ms; `Recreate()` 1.613 ms; FrameArrived unregistration 0.064 ms; session `Close()` 12.138 ms; frame-pool `Close()` 0.032 ms; overall `close()` 28.696 ms.
+
+These values are observed maxima from the finite test sample, not upper bounds or cancellation evidence. This focused matrix does not replace full-project CTest, GUI/package validation, device-loss testing, or controlled in-flight teardown stress. The DirectCapture API/source audit and its limitations are recorded in document 10 Sections 26.16–26.17. Direct, Recorded, and Webcam remain ineligible for bounded source lifecycle.
+
 ## Development follow-up tracking
 
 Optional executable version-resource metadata and standalone Debug-package launch follow-ups are tracked as REL-VER and REL-DBG in `doc/DEVELOPMENT-BACKLOG.txt`. Clean-machine Release-package verification is tracked only under AUTO-R07 there. This guide remains the authoritative technical procedure and evidence destination; the central register owns task status and approval gates.

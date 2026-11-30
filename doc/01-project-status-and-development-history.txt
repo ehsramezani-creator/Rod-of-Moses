@@ -650,3 +650,19 @@ The DirectFrameSource close path now attempts event unregistration, session clos
 - Validation: NOT YET RUN for these instrumentation/teardown changes. No Build, CTest, GUI, hardware, or performance result is claimed.
 
 The measurements are observed maxima only for the exercised sample and environment. They do not establish a finite maximum blocking interval, cancellation, safe bounded teardown under every in-flight condition, or bounded-lifecycle eligibility. Direct, Recorded, and Webcam remain unqualified; ENG-R22 remains open. See document 10 Section 26.15.
+
+
+## 20. ENG-R22 DirectCapture timing and cancellation review — 2026-11-30
+
+The Project Owner reported focused Debug and Release validation on exact `develop` commit `3a82d198138d692fc22e139d1b6cb8e856997a88`, using detached worktree `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f` and build directory `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f\\build`.
+
+- Debug and Release builds of `DirectCaptureResourceTests` and `DirectCaptureIntegrationTests`: PASS.
+- Debug: `DirectCaptureResourceUnitTests` 5/5 and `DirectCaptureWindowsIntegrationTests` 5/5.
+- Release: `DirectCaptureResourceUnitTests` 5/5 and `DirectCaptureWindowsIntegrationTests` 5/5.
+- Overall: 20/20 repeated CTest executions passed; no failure or skip was reported.
+
+Largest observed timing samples across the reported verbose runs: open 163.920 ms; read 3.478 ms; TryGetNextFrame 0.198 ms; Map 0.893 ms; Unmap 0.019 ms; CopyResource 0.347 ms; Recreate 1.613 ms; event unregistration 0.064 ms; session Close 12.138 ms; frame-pool Close 0.032 ms; overall close 28.696 ms. These are sample maxima, not contractual upper bounds or guarantees for other drivers, devices, Windows builds, or failure conditions.
+
+A subsequent static source/API audit found no operation-level cancellation API or documented maximum stop-to-return duration covering the current Direct open/read/close path. `D3D11_MAP_FLAG_DO_NOT_WAIT` handles the GPU-still-drawing condition by returning a retryable result; `CopyResource()` queues GPU work asynchronously; and `TryGetNextFrame()` returns null for an empty frame pool. None of these API semantics establishes a complete bounded-lifecycle contract. Frame-pool/session close and resource release likewise have no documented bounded cancellation acknowledgement in the inspected API references.
+
+**Disposition:** Direct, Recorded, and Webcam remain NOT ELIGIBLE for bounded source lifecycle. Direct's latest integration and timing evidence is useful for the tested host only. It does not prove bounded stop-to-return or safe bounded teardown with work in flight. See document 10 Sections 26.16–26.17 and document 07 Section 14. ENG-R22 remains IN PROGRESS; no worker migration or process isolation was introduced.

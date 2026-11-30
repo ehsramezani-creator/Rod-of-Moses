@@ -777,3 +777,70 @@ The DirectFrameSource teardown path was also hardened so event unregistration, s
 **Validation status at this checkpoint:** source and test changes were committed on develop; no Build, CTest, GUI, hardware, or timing run was executed for these instrumentation changes. Debug/Release validation and capture of the verbose integration summaries remain pending.
 
 **Current eligibility:** Direct, Recorded, and Webcam remain **NOT ELIGIBLE** for bounded source lifecycle. Continue to require operation-level cancellation or a defensible backend-specific blocking guarantee plus owner-thread teardown evidence. ENG-R22 remains IN PROGRESS.
+
+
+### 26.16 ENG-R22 DirectCapture timing/teardown validation — Project Owner-reported Windows evidence, 2026-11-30
+
+The Project Owner reported successful focused validation of the timing and teardown instrumentation on exact `develop` commit `3a82d198138d692fc22e139d1b6cb8e856997a88`, using detached worktree `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f` and build directory `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f\\build`.
+
+| Stage | Debug | Release |
+|---|---:|---:|
+| Build targets `DirectCaptureResourceTests` and `DirectCaptureIntegrationTests` | PASS | PASS |
+| `DirectCaptureResourceUnitTests`, repeated five times | 5/5 PASS | 5/5 PASS |
+| `DirectCaptureWindowsIntegrationTests`, repeated five times | 5/5 PASS | 5/5 PASS |
+| Total CTest executions | 10/10 PASS | 10/10 PASS |
+
+Overall result: **20/20 repeated CTest executions passed**, with no reported failure or skip. This is the focused DirectCapture matrix only; it is not a full-project CTest run, GUI/package acceptance, or a fresh OS/GPU inventory.
+
+The largest values visible in the Project Owner's verbose timing output across the Debug and Release runs were:
+
+| Instrumented operation | Largest observed duration |
+|---|---:|
+| `open()` | 163,919,700 ns |
+| `read()` | 3,477,700 ns |
+| `TryGetNextFrame()` | 197,500 ns |
+| D3D11 `Map()` | 893,100 ns |
+| D3D11 `Unmap()` | 19,300 ns |
+| D3D11 `CopyResource()` | 347,300 ns |
+| Frame-pool `Recreate()` | 1,613,400 ns |
+| FrameArrived event unregistration | 64,000 ns |
+| Capture-session `Close()` | 12,137,600 ns |
+| Frame-pool `Close()` | 31,700 ns |
+| Overall `close()` | 28,695,600 ns |
+
+These values are maxima from the finite calls observed in the exercised integration scenarios. They are **not** contractual upper bounds, worst-case guarantees, or evidence that a call cannot stall under a different driver, device state, Windows build, or failure condition. In particular, the aggregate open/read/close timers include work that is not separately attributed. See Section 26.17 for the API/source audit and remaining gaps.
+
+**Evidence boundary:** user-reported local Windows Build/CTest execution on the exact commit above. No test was run by the documentation author. No full-project tests, GUI/package run, device-loss stress test, or controlled in-flight teardown stress test is claimed.
+
+
+### 26.17 ENG-R22 DirectCapture in-process cancellation audit — static source/API review, 2026-11-30
+
+The current `DirectFrameSource` implementation and the relevant Microsoft API references were reviewed after the focused timing run. The review found no operation-level cancellation token, interrupt request, timeout parameter, cancellation acknowledgement, or documented maximum stop-to-return duration for the complete DirectCapture lifecycle.
+
+**Open path**
+
+`DirectFrameSource::open()` includes D3D device creation, `GraphicsCaptureItem` creation for the HWND, frame-pool creation, event registration, capture-session creation, and `StartCapture()`. These operations are synchronous from the caller's perspective in the current implementation. The operation timer records their aggregate duration, but none has an exposed cancellation contract in the current source wrapper. The successful sample maximum for `open()` is not a bound.
+
+**Read path**
+
+- `TryGetNextFrame()` returns the next frame, or null when the frame pool is empty. The API reference does not specify a maximum call duration or a cancellation parameter.
+- `D3D11_MAP_FLAG_DO_NOT_WAIT` requests that `Map()` return `DXGI_ERROR_WAS_STILL_DRAWING` rather than wait when the GPU is still using the resource. This is useful non-waiting GPU-readiness behavior, but it does not specify a finite upper bound for the complete Map/driver call.
+- `CopyResource()` queues the GPU copy asynchronously. That avoids waiting for completion of the copy at this call site; it does not establish a finite CPU-call duration or a stop-to-return guarantee for the surrounding WinRT/D3D lifecycle.
+- Resize handling calls frame-pool `Recreate()`; resource description/interface acquisition, staging-texture creation, frame close, and COM/WinRT release also occur in the read path. Their durations are not all independently instrumented.
+
+**Close path**
+
+The implementation now attempts FrameArrived event unregistration, capture-session `Close()`, and frame-pool `Close()` independently. This improves best-effort cleanup after an exception, but these APIs are documented as unregister/dispose/release operations, not as bounded cancellation acknowledgements. Cleanup exceptions are swallowed and there are no per-operation failure counters. Overall `close()` includes later COM/resource releases, but does not attribute every release separately.
+
+**Relevant API references (Microsoft Learn):**
+- D3D11 Map flags: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_map_flag
+- D3D11 `Map()`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-map
+- D3D11 `CopyResource()`: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-copyresource
+- `Direct3D11CaptureFramePool.TryGetNextFrame()`: https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframepool.trygetnextframe?view=winrt-28000
+- `Direct3D11CaptureFramePool` methods, including `CreateFreeThreaded()` and `Close()`: https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframepool?view=winrt-28000
+
+**Disposition:** Direct remains **NOT ELIGIBLE** for bounded in-process source lifecycle. The current readback design reduces one avoidable GPU wait, and the timing run provides useful sampled diagnostics, but neither establishes interruptibility or a defensible maximum for every required operation and teardown. `CreateFreeThreaded()` removes the frame pool's dependency on the caller's DispatcherQueue; it is not a cancellation or shutdown-bound mechanism. Do not add a bounded-lifecycle contract based on these timings.
+
+**Next investigation:** keep Direct fail-closed while assessing whether any supported backend/API combination can provide an actual operation-level cancellation acknowledgement or a defensible backend-specific bound, including failure/device-removal and close-with-work-in-flight cases. Process isolation remains deferred under R-26 and is not authorized by this audit. Webcam asynchronous Source Reader and an interruptible Recorded decoder remain later backend investigations; no source worker or responsiveness-only mode is introduced by this record.
+
+**Evidence boundary:** static inspection of current develop source plus the cited Microsoft API documentation, combined with the separate user-reported focused test evidence in Section 26.16. No new Build, CTest, GUI, hardware, driver, or fault-injection test was executed during this audit.
