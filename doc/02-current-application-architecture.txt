@@ -336,3 +336,9 @@ The Project Owner clarified the intended product architecture and the historical
 **Work-item separation:** the source capture/FrameCore/Adaptor scheduling and lifecycle work remains ENG-R22. The AlgorithmManager runtime boundary remains ENG-R19. The separate management window and migration of the Template Matching test harness into a managed algorithm module is ALG-2B. The latter is not an ENG-R22 source-backend blocker. The current source backends remain unqualified for bounded lifecycle independently of this UI clarification.
 
 This section records an owner-confirmed architecture and a correction to earlier interpretations. It does not claim that the manager wiring, separate window, or Template Matching migration has been implemented or validated.
+
+## 18. Webcam Media Foundation source-event failure handling — 2026-11-30
+
+The Windows asynchronous Source Reader callback now inspects Media Foundation event type/status. Serious `MEError`, `MEVideoCaptureDeviceRemoved`, and `MEVideoCaptureDevicePreempted` events are latched as terminal errors in the per-open callback state; `MENonFatalError` remains non-terminal. A terminal event clears any pending mailbox frame, prevents another `ReadSample()` request, and suppresses publication by a sample callback that completes after the fault. `WebcamCapture::isOpened()` reports false for this faulted state, allowing the existing MainWindow polling path to enter its existing stop/release handling.
+
+The new unit cases exercise `AsyncFrameState` transitions only. They do not test the private COM callback or a real/fake `IMFMediaEvent`/`IMFSourceReader`. The change is not a bounded-lifecycle guarantee: Flush/OnFlush, reader/source shutdown, MF/COM teardown, and callback-quiescence still lack verified maximum blocking durations. The source change is recorded in document 10 Section 26.24 and the dated chronology in document 01 Section 27; the central backlog remains authoritative for ENG-R22 status.

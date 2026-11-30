@@ -941,7 +941,7 @@ A static source audit was performed against the current `develop` tree after the
 - `AsyncSourceReaderCallback` implements QueryInterface/AddRef/Release with an atomic reference count and retains a shared per-open state. The callback methods update the state under its mutex; sample conversion exceptions are caught before returning through the COM callback boundary.
 - The state machine enforces one outstanding read, waits for active callbacks to leave, rejects frames after stop, and requires Flush completion plus callback quiescence before releasing the reader. If Flush fails, the close path waits for the outstanding read/callback rather than forcing release. This is memory-lifetime conservative but may wait indefinitely.
 - `WebcamCaptureTests.cpp` tests `AsyncFrameState` transitions directly. It does not instantiate/test the private COM callback or exercise a real/fake `IMFSourceReader`; COM reference lifetime, callback scheduling/order, Flush failure, and reader-release interleavings remain unproven.
-- `OnEvent()` currently discards the supplied media event after callback accounting. Determine whether device-removal or other fatal source events need to be propagated into the capture state.
+- At the time of this static audit, `OnEvent()` discarded the supplied media event after callback accounting. This specific gap was addressed in Section 26.24: the callback now classifies serious/device-removal/preemption events and propagates terminal status into the per-open state. The remaining limitation is that tests still do not instantiate the actual COM callback or an `IMFMediaEvent`/`IMFSourceReader` seam.
 - MainWindow currently serializes source open/read/close on its GUI thread. Preserve a single owner thread if/when a capture worker is introduced; do not infer general concurrent-call safety from the internal reader mutex.
 
 Microsoft confirms that Source Reader callback methods can run on any thread and that OnEvent is called for certain media-source events:
@@ -962,8 +962,8 @@ Microsoft confirms that Source Reader callback methods can run on any thread and
 
 **Disposition and next investigation**
 - Direct, Recorded, and Webcam remain **NOT ELIGIBLE** for bounded source lifecycle. Existing Direct timing maxima are diagnostics, not contractual bounds. Webcam's user-reported functional test remains accepted for its tested scenarios but is not COM teardown sign-off.
-- First, compare DXGI Desktop Duplication against the required per-window capture semantics and investigate its complete open/read/release lifecycle. If it cannot preserve the required target semantics or establish defensible bounds, keep the current Direct backend fail-closed.
-- Next, add a test seam around the actual Source Reader callback/reader lifecycle, cover OnEvent/error propagation, Flush failure, callback ordering, and owner-thread teardown; then test disconnect/reconnect on supported Windows hardware.
+- The selected-HWND decision in Section 26.22 rejected DXGI Desktop Duplication as a drop-in replacement; keep Windows Graphics Capture and investigate its frame-pool/resource-owner lifecycle without assuming FrameArrived alone proves boundedness.
+- Continue the Webcam COM callback/reader test seam, including actual event classification, Flush failure, callback ordering, pending-callback close, and owner-thread teardown; then test disconnect/reconnect on supported Windows hardware.
 - Keep Recorded outside bounded admission until a decoder API with an explicit interruption/acknowledgement mechanism or a defensible maximum for every required operation is identified.
 - Do not introduce a capture worker or change source architecture before a backend passes its own operation-level contract and tests.
 
@@ -1041,3 +1041,17 @@ The Template Matching button, template-image selection, status, and result prese
 - ENG-R22: source acquisition, FrameCore, Adaptor preparation, worker scheduling, bounded source lifecycle, and downstream delivery. The temporary Template Matching test harness is not a required product path and must not be treated as an ENG-R22 source-backend blocker.
 
 The three capture backends remain independently NOT ELIGIBLE for bounded source lifecycle on the evidence recorded in Sections 26.19–26.22. This UI/algorithm-boundary clarification does not change those source cancellation findings, authorize an unbounded fallback, or approve process isolation. No code or test was changed as part of this architecture clarification.
+
+### 26.24 ENG-R22 Media Foundation fatal source-event propagation — 2026-11-30
+
+**Implementation on develop:** `1e6bdc2256e63bbddbfa9cf47a599b543002d5da` (source change; focused tests added but not yet run by the Project Owner).
+
+The Windows Media Foundation `AsyncSourceReaderCallback::OnEvent()` no longer discards every event. It reads the event type and treats `MEError`, `MEVideoCaptureDeviceRemoved`, and `MEVideoCaptureDevicePreempted` as terminal source failures. For these events it reads `IMFMediaEvent::GetStatus()` and latches the failing HRESULT into the same per-open `AsyncFrameState`. A null event or failure to retrieve the event type/status is handled fail-closed. `MENonFatalError` is deliberately not promoted to terminal source failure because Media Foundation defines it as recoverable.
+
+When a terminal event is latched, `AsyncFrameState` clears any frame already waiting in its one-frame mailbox, refuses new `ReadSample()` scheduling, and prevents an already-active successful sample callback from publishing after the fault. `WindowsCapture::isOpened()` then reports false; the existing MainWindow polling path observes that state and enters its existing camera-stop handling.
+
+**Tests added:** camera-independent state tests cover a successful event status, a fatal event arriving while a sample callback is active, suppression of a later successful sample after the fatal event, refusal to schedule another read, and discarding a frame already queued before the event. These tests exercise `AsyncFrameState` directly; they do not instantiate `AsyncSourceReaderCallback`, a real/fake `IMFMediaEvent`, or `IMFSourceReader`. The code and test definitions were statically read back from develop. No build, CTest, GUI, hardware, disconnect/reconnect, or forced-error run was performed for this change.
+
+**External API semantics:** Microsoft documents `MEError` as a serious error and `MENonFatalError` as a recoverable streaming error; the Media Foundation event catalog also defines the video-capture-device-removed and preempted events. References: https://learn.microsoft.com/en-us/windows/win32/medfound/meerror and https://learn.microsoft.com/en-us/windows/win32/medfound/media-foundation-events.
+
+**Disposition:** this closes the source-code gap in fatal `OnEvent` propagation, not the COM callback/reader lifecycle test seam and not bounded source lifecycle. Flush acknowledgement, reader/source/MF/COM teardown, and callback quiescence still have no verified maximum blocking interval. Webcam remains NOT ELIGIBLE for bounded source lifecycle; the OpenCV fallback remains synchronous and independently unqualified.

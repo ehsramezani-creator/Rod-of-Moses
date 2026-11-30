@@ -772,3 +772,11 @@ The Project Owner clarified the development history and intended product boundar
 **Work-item separation:** ENG-R19 owns the accepted AlgorithmManager application-facing runtime boundary; ALG-2B owns the independent window and Template Matching migration; ENG-R22 owns capture-source, FrameCore, Adaptor scheduling and bounded source lifecycle. The Template Matching test path is not an ENG-R22 source-backend blocker. Direct, Recorded, and Webcam remain independently unqualified for bounded lifecycle under the evidence recorded in Section 24–25.
 
 This is an owner-confirmed architecture clarification, not implementation or validation evidence. No application source was changed and no Build, CTest, GUI, or hardware run was performed for this documentation update.
+
+## 27. ENG-R22 Media Foundation fatal source-event propagation — 2026-11-30
+
+On develop commit `1e6bdc2256e63bbddbfa9cf47a599b543002d5da`, the Windows Media Foundation Source Reader callback was updated to inspect `IMFMediaEvent` type/status rather than discarding all `OnEvent` notifications. Serious `MEError`, video-capture-device-removed, and video-capture-device-preempted events now latch a terminal error in the per-open asynchronous state. Recoverable `MENonFatalError` is not treated as terminal. The state clears a queued frame, blocks new read requests, suppresses a successful sample that completes after a fatal event, and causes `isOpened()` to report false so the existing MainWindow stop path can release the source.
+
+Camera-independent state tests were added for successful event status, fatal event during an active sample callback, suppression of later frame publication, prevention of further read scheduling, and discarding a queued frame. These tests have **not yet been built or executed**. They do not instantiate the actual COM callback, `IMFMediaEvent`, or `IMFSourceReader`; actual COM reference lifetime, event ordering, Flush failure, close during pending callbacks, disconnect/reconnect, and owner-thread teardown remain open.
+
+This change improves fatal-device-error propagation but does not establish a bounded cancellation or shutdown guarantee. Webcam remains NOT ELIGIBLE for bounded source lifecycle. No Build, CTest, GUI, or hardware validation was performed for this commit.
