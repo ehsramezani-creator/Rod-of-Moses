@@ -329,13 +329,13 @@ The Project Owner clarified the intended product architecture and the historical
 4. AlgorithmManager receives the Adaptor output and routes it to registered algorithm modules. Template Matching is one algorithm among current/future modules; it is not a special stage embedded in the capture GUI.
 5. The Main Application window remains responsible for input-source selection/control, preview, and Adaptor configuration/status. AlgorithmManager and its algorithms are exposed through a separate Algorithm Management window with generic module-facing controls and per-algorithm settings/results.
 
-**Important distinction between intent and current code:** the current develop implementation still sends the Adaptor output from MainWindow directly to AlgorithmDispatcher/TemplateMatchingConnector. This was an experimental test path used to verify that source images reached Adaptor and continued downstream. It is not the target product architecture. AlgorithmManager already accepts adaptor::NormalizedFrame and owns an internal AlgorithmDispatcher, but MainWindow does not yet use it and TemplateMatchingConnector is not yet registered as an IAlgorithmModule.
+**Current implementation after ALG-2B Phase 1:** MainWindow no longer sends Adaptor output to AlgorithmDispatcher or TemplateMatchingConnector; the former test-harness path has been removed. The separate Algorithm Management window shell and gated launch button now exist. AlgorithmManager is not yet instantiated by the application composition root, and TemplateMatchingConnector is not yet registered as an IAlgorithmModule. Those runtime integration steps are deferred until Input Sources & Adaptor development is complete.
 
 **Window/manager lifetime:** AlgorithmManager should be owned by an application-level service or composition root. The separate management window presents and controls that manager; the window must not be the manager's lifetime owner. Opening/closing the window must not stop input capture or reset the Adaptor pipeline.
 
 **Work-item separation:** the source capture/FrameCore/Adaptor scheduling and lifecycle work remains ENG-R22. The AlgorithmManager runtime boundary remains ENG-R19. The separate management window and migration of the Template Matching test harness into a managed algorithm module is ALG-2B. The latter is not an ENG-R22 source-backend blocker. The current source backends remain unqualified for bounded lifecycle independently of this UI clarification.
 
-This section records an owner-confirmed architecture and a correction to earlier interpretations. It does not claim that the manager wiring, separate window, or Template Matching migration has been implemented or validated.
+This section records the owner-confirmed architecture and the Phase 1 structural implementation. The separate window shell and source-tree separation are implemented; manager runtime wiring and TemplateMatching module registration remain deferred. Build, CTest, GUI, and hardware validation are not claimed here.
 
 ## 18. Webcam Media Foundation source-event failure handling — 2026-11-30
 

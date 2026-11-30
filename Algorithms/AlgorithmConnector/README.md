@@ -41,16 +41,14 @@ read-only pixel storage can be introduced if required by a future API review.
 
 ## Build and test
 
-Run CMake from this directory:
+This is a child module of the top-level `Algorithms/` subsystem and is built
+through the parent `InputSource/CMakeLists.txt` project. The parent project
+creates the FrameCore and Adaptor targets required by this module before
+adding Algorithms. Configure/build/test using the repository's InputSource
+build instructions; do not configure this directory as a standalone project.
 
-```powershell
-cmake -S . -B build -DBUILD_TESTING=ON
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
-```
-
-OpenCV core must be discoverable by CMake. The Adaptor public headers are
-referenced through the sibling `../Adaptor/include` directory.
+The Adaptor public headers are referenced through
+`../../Adaptor/include` relative to this module directory.
 
 ## Current implementation scope
 

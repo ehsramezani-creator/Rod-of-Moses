@@ -250,7 +250,7 @@ This is an accepted architecture decision, not evidence that MainWindow has alre
 
 `AlgorithmManager::validateAndCreate()` now fails closed when a created connector returns false from `supportsCooperativeCancellation()`. The rejection occurs before a worker is registered or initialized. The diagnostic FrameCounting connector implements the context-aware path and advertises support. TemplateMatchingConnector does not advertise support because `cv::matchTemplate()` is a synchronous call that cannot be interrupted after entry; its context checks before and after that call do not make it cooperative.
 
-This gate applies only to connectors created through AlgorithmManager. The current MainWindow Template Matching integration remains a direct AlgorithmDispatcher test path, so it has not been migrated to the managed boundary and is not covered by this gate. This is the known ALG-2B migration gap, not the intended product architecture or an ENG-R22 source-backend blocker. Do not claim application-wide enforcement or bounded shutdown for that temporary path. ALG-2B governs migration of Template Matching and the independent management UI.
+This gate applies only to connectors created through AlgorithmManager. The former MainWindow Template Matching direct-dispatch test path was removed in ALG-2B Phase 1. TemplateMatching remains in the separate Algorithms subsystem, but it is not currently registered through AlgorithmManager and is not active in InputSourceApp. The manager admission gate will apply when the deferred Phase 2 module integration is implemented. This is not an ENG-R22 source-backend blocker.
 
 The new manager test defines rejection of a non-cooperative connector. The test has not been executed. No MainWindow wiring, UI, or Template Matching execution behavior was changed. ENG-R19's decision prerequisite for ENG-R22 is satisfied.
 
@@ -279,7 +279,7 @@ The new manager test defines rejection of a non-cooperative connector. The test 
 - ALG-2B owns the independent management window and migration of the Template Matching test harness into a registered managed module, including removal of algorithm-specific UI/lifecycle logic from MainWindow.
 - ENG-R22 owns capture-source/FrameCore/Adaptor scheduling, bounded source lifecycle, and delivery of normalized frames downstream. The temporary MainWindow Template Matching test path is not an ENG-R22 architecture requirement or source-backend blocker.
 
-The architecture decision is accepted; the implementation remains outstanding. This record does not claim source-code changes, builds, tests, or GUI validation.
+The architecture decision is accepted and Phase 1 structural separation is implemented as recorded in Section 17. Phase 2 manager runtime wiring and TemplateMatching module registration remain outstanding. This record does not claim Build, CTest, or GUI validation.
 
 ## 17. ALG-2B implementation checkpoint: independent module boundary — 2026-11-30
 
