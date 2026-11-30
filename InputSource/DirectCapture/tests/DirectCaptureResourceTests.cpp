@@ -231,6 +231,7 @@ void testMappedOperationExceptionStillUnmaps()
     FakeContext context;
     FakeTexture texture;
     FakeMappedResource mapped;
+    framecore::detail::OperationTiming unmapTiming;
     bool caught = false;
 
     try
@@ -243,7 +244,8 @@ void testMappedOperationExceptionStillUnmaps()
             {
                 throw std::runtime_error("simulated image clone allocation failure");
                 return false;
-            });
+            },
+            &unmapTiming);
     }
     catch (const std::runtime_error&)
     {
@@ -253,6 +255,8 @@ void testMappedOperationExceptionStillUnmaps()
     expect(caught, "mapped-operation exception reaches caller");
     expect(context.mapCalls == 1, "Map is called before mapped operation");
     expect(context.unmapCalls == 1, "exception path still unmaps exactly once");
+    expect(unmapTiming.calls.load(std::memory_order_relaxed) == 1,
+           "exception path records Unmap timing");
 }
 
 } // namespace
