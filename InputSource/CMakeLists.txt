@@ -42,8 +42,8 @@ endif()
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor"
                  "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
 
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../AlgorithmConnector"
-                 "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmConnector")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Algorithms"
+                 "${CMAKE_CURRENT_BINARY_DIR}/Algorithms")
 
 if(BUILD_TESTING)
     add_executable(R26NonCooperativeLifecycleIntegrationTests
@@ -51,6 +51,7 @@ if(BUILD_TESTING)
     )
     target_include_directories(R26NonCooperativeLifecycleIntegrationTests PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../Algorithms/AlgorithmConnector/tests/support"
         ${OpenCV_INCLUDE_DIRS}
     )
     target_link_libraries(R26NonCooperativeLifecycleIntegrationTests PRIVATE
@@ -65,10 +66,6 @@ if(BUILD_TESTING)
     )
 endif()
 
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/AlgorithmManagement")
-
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/TemplateMatching")
-
 qt_add_executable(InputSourceApp
     src/main.cpp
 )
@@ -76,14 +73,6 @@ qt_add_executable(InputSourceApp
 target_compile_definitions(InputSourceApp PRIVATE
     INPUTSOURCE_APP_VERSION="${PROJECT_VERSION}"
 )
-
-option(INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-    "Enable the opt-in non-cooperative R-26 GUI lifecycle probe"
-    OFF
-)
-if(INPUTSOURCE_ENABLE_R26_TEST_HOOKS)
-    target_compile_definitions(InputSourceApp PRIVATE INPUTSOURCE_ENABLE_R26_TEST_HOOKS=1)
-endif()
 
 target_include_directories(InputSourceApp PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/FrameCore/include"
@@ -99,9 +88,7 @@ target_link_libraries(InputSourceApp PRIVATE
     WebcamCapture
     RecordedCapture
     Adaptor
-    AlgorithmConnector
-    AlgorithmManagement
-    TemplateMatching
+    AlgorithmManagementUi
     ${OpenCV_LIBS}
 )
 

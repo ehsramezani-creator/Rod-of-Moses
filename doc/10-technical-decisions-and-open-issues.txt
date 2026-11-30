@@ -1055,3 +1055,22 @@ When a terminal event is latched, `AsyncFrameState` clears any frame already wai
 **External API semantics:** Microsoft documents `MEError` as a serious error and `MENonFatalError` as a recoverable streaming error; the Media Foundation event catalog also defines the video-capture-device-removed and preempted events. References: https://learn.microsoft.com/en-us/windows/win32/medfound/meerror and https://learn.microsoft.com/en-us/windows/win32/medfound/media-foundation-events.
 
 **Disposition:** this closes the source-code gap in fatal `OnEvent` propagation and adds a real COM event-callback test seam, but it does not cover the `IMFSourceReader` lifecycle and does not establish bounded source lifecycle. Flush acknowledgement, reader/source/MF/COM teardown, and callback quiescence still have no verified maximum blocking interval. Webcam remains NOT ELIGIBLE for bounded source lifecycle; the OpenCV fallback remains synchronous and independently unqualified.
+
+## 26.25. ALG-2B Phase 1 — repository and MainWindow algorithm separation — 2026-11-30
+
+**Owner intent:** keep the current Main Application dedicated to the three image sources, FrameCore, Adaptor, preview, and Adaptor controls. AlgorithmManager and TemplateMatching are a separate subsystem. This phase is separation only; algorithm behavior and capabilities are not to be developed until Input Sources & Adaptor is complete.
+
+**Implemented structural boundary on develop:**
+- Moved AlgorithmConnector, AlgorithmManagement, and TemplateMatching under top-level `Algorithms/` with a grouping CMake entry point.
+- Moved the old Template Matching GUI helper headers into `Algorithms/TemplateMatching/ui/` and test-only connector helpers into `Algorithms/AlgorithmConnector/tests/support/`.
+- Removed direct dispatcher/TemplateMatching execution, template selection/result widgets, and algorithm-session lifecycle branches from InputSource MainWindow.
+- InputSourceApp no longer links AlgorithmConnector, AlgorithmManagement core, or TemplateMatching. It links only `AlgorithmManagementUi`, which provides a separate placeholder window.
+- Added a generic `AlgorithmManager` button. It is enabled only while the Adaptor forwarding gate is active and opens the separate window shell.
+- The window shell does not instantiate or own AlgorithmManager. Application/service-level manager ownership is reserved for Phase 2.
+- Adaptor normalized output is consumed locally at the boundary until the future manager integration; no algorithm runs from the current input-source GUI.
+
+**Preserved:** AlgorithmManager, AlgorithmRegistry, TemplateMatchingConnector, their tests, and the R-26 lifecycle integration test remain in the repository. The core algorithm implementations were relocated and CMake paths adjusted, not behaviorally rewritten. The R-26 test-only connector was moved into the Algorithms support tree.
+
+**Deferred:** registering TemplateMatching as an `IAlgorithmModule`, connecting AlgorithmManager to an application composition root, implementing generic algorithm list/settings/results in the new window, and forwarding normalized frames through the manager. Do not start Phase 2 until Input Sources & Adaptor development is complete.
+
+**Validation boundary:** no Build, CTest, GUI, or hardware validation is claimed here. The owner must validate Debug/Release builds and focused tests after this structural commit. Any compile or runtime issue must be corrected before proceeding to further source lifecycle work.

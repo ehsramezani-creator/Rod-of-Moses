@@ -159,15 +159,31 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 
 ### ALG-2B — Separate Algorithm Management UI and Template Matching migration
 
-- **Status:** ARCHITECTURE ACCEPTED BY PROJECT OWNER — 2026-11-30; IMPLEMENTATION NOT STARTED
-- **Source:** doc/06-algorithm-management-architecture.txt, Sections 2, 7, and 16; doc/02-current-application-architecture.txt, Section 17; doc/10-technical-decisions-and-open-issues.txt, Section 26.23; historical roadmap formerly in doc/temp.txt on an earlier develop checkpoint.
-- **Owner clarification:** The Template Matching controls currently in MainWindow were introduced only as a test harness to verify the source → FrameCore → Adaptor → downstream image route. They are not intended product features and must not remain in the Main Application window.
-- **Task:** Create a separate Algorithm Management window over an application-owned AlgorithmManager service. Migrate Template Matching into a registered IAlgorithmModule; move its registration, configuration/settings, enable/disable lifecycle, status, and results behind the manager/module boundary. Remove the test-only Template Matching controls and lifecycle/result branches from MainWindow after behavior-preserving migration.
-- **Ownership:** AlgorithmManager lifetime belongs to the application/service composition root, not the management window. Closing the management window must not stop capture, reset Adaptor, or destroy AlgorithmManager. MainWindow remains limited to input-source control, preview, and Adaptor controls/status.
-- **Acceptance:** One Main Application window plus Adaptor remains the capture/preview experience; a distinct Algorithm Management window provides generic algorithm controls and module-specific settings/results; Template Matching is registered and managed as an ordinary algorithm module; MainWindow contains no algorithm-specific UI or lifecycle logic; frames reach algorithms through the single accepted AlgorithmManager → internal AlgorithmDispatcher path; GUI results are delivered on the GUI thread; module tests preserve FrameCore/Adaptor independence.
-- **Return to:** Document 06 Sections 2, 7, and 16; document 02 Section 17; document 10 Section 26.23; update dated implementation/validation evidence in document 01.
-- **Dependencies:** ENG-R19 accepted manager boundary. Preserve NormalizedFrame/AlgorithmInput as first-stage ingress; mandatory PreparedFrame integration and dynamic plugin loading remain deferred.
-- **Execution boundary:** The architecture decision is accepted. This documentation update does not itself change application source or claim the window/migration implemented. Track implementation and focused validation here without reopening the architecture decision unless new evidence requires it.
+- **Status:** IN PROGRESS — PHASE 1 STRUCTURAL SEPARATION IMPLEMENTED; PHASE 2 DEFERRED BY OWNER
+- **Source:** doc/06-algorithm-management-architecture.txt, Sections 2, 7, 16, and 17; doc/02-current-application-architecture.txt, Sections 16 and 19; doc/10-technical-decisions-and-open-issues.txt, Sections 26.23 and 26.25.
+- **Owner clarification:** Template Matching in the former MainWindow was only a test harness to verify the source → FrameCore → Adaptor → downstream image route. It is not an intended Main Application feature. AlgorithmManager and TemplateMatching must remain separate from Input Sources/Adaptor. No algorithm feature development is authorized until Input Sources & Adaptor is complete.
+
+**Phase 1 — structural separation (implemented on develop, 2026-11-30):**
+- Relocated AlgorithmConnector, AlgorithmManagement, and TemplateMatching beneath the independent top-level `Algorithms/` directory.
+- Moved former Template Matching UI helper headers into `Algorithms/TemplateMatching/ui/`; moved test-only connector helpers into `Algorithms/AlgorithmConnector/tests/support/`.
+- Removed direct AlgorithmDispatcher/TemplateMatchingConnector execution, template picker, algorithm status/results UI, and algorithm source-session lifecycle from InputSource MainWindow.
+- InputSourceApp no longer links AlgorithmConnector, AlgorithmManagement core, or TemplateMatching runtime. It links only the separate `AlgorithmManagementUi` window-shell target.
+- Added the generic `AlgorithmManager` button. It is enabled only while Adaptor forwarding is active and opens the separate window shell.
+- The shell is intentionally a placeholder and does not instantiate or own AlgorithmManager. Adaptor normalized output is consumed locally at the module boundary; no algorithm dispatch runs from the current input-source GUI.
+- Existing AlgorithmManager and TemplateMatching implementation files/tests were relocated, not behaviorally rewritten. The R-26 integration test remains.
+
+**Phase 2 — deferred until Input Sources & Adaptor is complete:**
+- Create the application/service composition root that owns AlgorithmManager and its registry/module lifetime.
+- Adapt TemplateMatching to `IAlgorithmModule` and register it through AlgorithmRegistry.
+- Add generic module selection/status and module-specific settings/results to the independent window.
+- Connect Adaptor normalized-frame delivery to the single AlgorithmManager → internal AlgorithmDispatcher path.
+- Preserve GUI-thread result presentation and source-generation/ownership contracts. Do not introduce dynamic plugin loading or mandatory PreparedFrame conversion as part of this task.
+
+- **Phase 1 acceptance:** Algorithm source trees are outside InputSource; MainWindow has no algorithm-specific controls or execution/lifecycle code; the generic button is gated by Adaptor active state; separate window opens; InputSourceApp has no runtime link to algorithm core/TemplateMatching; existing algorithm source/tests remain.
+- **Phase 2 acceptance:** TemplateMatching is a registered managed module; manager ownership is application-level; the separate window provides generic and module-specific UI; normalized frames reach modules only through the manager; MainWindow remains limited to input sources and Adaptor.
+- **Validation:** Owner-side Debug/Release Build and focused CTest are pending for the Phase 1 structural commit. No test/build/GUI result is inferred from source inspection.
+- **Return to:** document 06 Sections 16–17; document 02 Section 19; document 10 Section 26.25; dated implementation evidence in document 01 Section 28.
+- **Execution boundary:** Phase 1 source/CMake separation is implemented. Phase 2 remains explicitly deferred until the Project Owner confirms Input Sources & Adaptor development is complete.
 
 ### REL-VER — Executable version-resource metadata
 

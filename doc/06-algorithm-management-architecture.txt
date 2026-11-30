@@ -111,7 +111,7 @@ The sequence below remains the technical decomposition and design reference, not
 2. Define the bridge between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and AlgorithmManagement BaseFrame / PreparedFrame; avoid parallel incompatible frame pipelines.
 3. Decide where shared preparation occurs and ensure it is reused across algorithms without redundant full-frame copies.
 4. Convert Template Matching into an IAlgorithmModule (or deliberately retain it as a legacy connector) and register it through AlgorithmRegistry.
-5. Wire AlgorithmManager into MainWindow through a generic application-facing interface; remove algorithm-specific MainWindow lifecycle branches only after behavior-preserving tests exist.
+5. Keep MainWindow algorithm-agnostic. The application composition root will own AlgorithmManager; the separate Algorithm Management window will present its generic controls through an application-facing interface.
 6. Define module registration timing, module lifetime, registry thread-safety, and the registry-outlives-manager ownership rule.
 7. Define global resource admission/budgets across workers, queues, CPU/GPU and memory.
 8. Add a second independent algorithm module to prove concurrent execution and isolation through AlgorithmManager.
@@ -266,11 +266,13 @@ The new manager test defines rejection of a non-cooperative connector. The test 
 - Algorithm modules: independently declared implementations behind IAlgorithmModule and the connector contracts. Template Matching is one such module, not a privileged application feature.
 - Algorithm Management window: separate UI for generic algorithm selection/status and module-specific settings/results. It interacts with the application-owned manager but does not own its lifetime.
 
-**Current implementation gap**
-- MainWindow still directly wires TemplateMatchingRuntime/TemplateMatchingConnector to AlgorithmDispatcher.
-- AlgorithmManager and AlgorithmRegistry exist, and AlgorithmManager::submit() accepts NormalizedFrame, but MainWindow does not yet instantiate/use them.
-- TemplateMatchingConnector does not yet implement IAlgorithmModule and is not registered in AlgorithmRegistry.
-- The independent management window and its per-algorithm settings/result presentation do not yet exist.
+**Implementation state after ALG-2B Phase 1 — 2026-11-30**
+- AlgorithmConnector, AlgorithmManagement, and TemplateMatching source trees have been relocated beneath top-level `Algorithms/`.
+- MainWindow no longer references AlgorithmDispatcher, TemplateMatchingConnector, TemplateMatchingRuntime, or template/result UI helpers.
+- The independent Algorithm Management window shell and gated MainWindow launch button exist.
+- AlgorithmManager core is still not instantiated by the application composition root; the shell does not yet manage algorithms.
+- TemplateMatchingConnector remains unchanged and is not yet an `IAlgorithmModule` registered in AlgorithmRegistry.
+- The actual manager/module/UI integration is Phase 2 and is deferred until Input Sources & Adaptor development is complete.
 
 **Execution separation**
 - ENG-R19 owns the accepted AlgorithmManager runtime boundary and one authoritative managed dispatch path.
@@ -278,3 +280,19 @@ The new manager test defines rejection of a non-cooperative connector. The test 
 - ENG-R22 owns capture-source/FrameCore/Adaptor scheduling, bounded source lifecycle, and delivery of normalized frames downstream. The temporary MainWindow Template Matching test path is not an ENG-R22 architecture requirement or source-backend blocker.
 
 The architecture decision is accepted; the implementation remains outstanding. This record does not claim source-code changes, builds, tests, or GUI validation.
+
+## 17. ALG-2B implementation checkpoint: independent module boundary — 2026-11-30
+
+Phase 1 establishes the repository and application boundary without changing algorithm behavior:
+
+1. The shared execution contract/dispatcher is now under `Algorithms/AlgorithmConnector`.
+2. The existing AlgorithmManager/Registry and preparation foundations are under `Algorithms/AlgorithmManagement`.
+3. The existing Template Matching connector and former UI helper code are under `Algorithms/TemplateMatching`; helper headers are isolated in its `ui/` subdirectory.
+4. A separate `AlgorithmManagementUi` target provides a window shell. The shell does not create, own, or execute AlgorithmManager.
+5. InputSourceApp links only that UI shell. Its MainWindow retains no algorithm-specific UI, dispatcher, connector, result handler, or algorithm-session lifecycle.
+6. The generic `AlgorithmManager` button is disabled by default and enabled only when the Adaptor forwarding gate is active.
+7. Until Phase 2, Adaptor normalized output is consumed at the module boundary. No Template Matching execution is performed from the Main Application.
+
+**Deferred Phase 2:** application-owned AlgorithmManager/registry composition, TemplateMatching adaptation to `IAlgorithmModule`, module registration/configuration/settings/result presentation, and managed frame delivery. Begin only after the Project Owner confirms that Input Sources & Adaptor development is complete. Dynamic plugin loading and mandatory PreparedFrame integration remain out of scope.
+
+**Preservation:** Existing AlgorithmManager and TemplateMatching source implementations were moved, not rewritten. Their library/test targets remain. The R-26 integration test remains, with its test-only connector moved into the Algorithms tree. No Build/CTest/GUI result is implied by this source/documentation checkpoint.

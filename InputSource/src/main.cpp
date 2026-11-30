@@ -43,16 +43,8 @@
 #include "Adaptor/AlgorithmInputSpec.h"
 #include "Adaptor/ProcessingProfile.h"
 #include "Adaptor/AdaptorWindow.h"
-#include "AlgorithmConnector/AlgorithmDispatcher.h"
-#include "TemplateMatching/TemplateMatchingConnector.h"
-#include "TemplateImageLoader.h"
-#include "TemplateMatchingResultHandler.h"
-#include "TemplateMatchingRuntime.h"
+#include "AlgorithmManagement/AlgorithmManagementWindow.h"
 #include "AdaptorForwardingGate.h"
-#include "LifecycleTaskRunner.h"
-#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-#include "R26NonCooperativeConnector.h"
-#endif
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -74,7 +66,6 @@
 #include <cmath>
 #include <cstdint>
 #include <exception>
-#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -202,7 +193,7 @@ static BOOL CALLBACK enumerateTopLevelWindows(HWND hwnd, LPARAM parameter)
 class MainWindow final : public QWidget
 {
 public:
-    explicit MainWindow(QWidget* parent = nullptr, int r26TestDelayMs = 0)
+    explicit MainWindow(QWidget* parent = nullptr)
         : QWidget(parent)
     {
         setWindowTitle(QStringLiteral("Rod of Moses — v") + QString::fromLatin1(INPUTSOURCE_APP_VERSION));
@@ -345,15 +336,14 @@ public:
 
         statusLabel_ = new QLabel("Ready");
         mainLayout->addWidget(statusLabel_);
-        algorithmResultLabel_ = new QLabel("Template Matching: waiting for template");
-        mainLayout->addWidget(algorithmResultLabel_);
-        pipelineLabel_ = new QLabel("Pipeline: initializing");
-        mainLayout->addWidget(pipelineLabel_);
+        adaptorStatusLabel_ = new QLabel("Adaptor: initializing");
+        mainLayout->addWidget(adaptorStatusLabel_);
         auto* buttonLayout = new QHBoxLayout();
-        selectTemplateButton_ = new QPushButton("Select Template");
-        templateStatusLabel_ = new QLabel("Template: not selected");
-        buttonLayout->addWidget(selectTemplateButton_);
-        buttonLayout->addWidget(templateStatusLabel_, 1);
+        algorithmManagerButton_ = new QPushButton("AlgorithmManager");
+        algorithmManagerButton_->setEnabled(false);
+        algorithmManagerButton_->setToolTip(
+            "Open the separate Algorithm Management window while Adaptor is active.");
+        buttonLayout->addWidget(algorithmManagerButton_);
         confirmButton_ = new QPushButton("Active Adaptor");
         confirmButton_->setToolTip(
             "Start sending the currently previewed source frames to the Adaptor.");
@@ -373,18 +363,10 @@ public:
         connect(statusRefreshTimer_, &QTimer::timeout, this, [this]()
         {
             updateAdaptorForwardingStatusWidgets();
-#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-            updateR26TestStatus();
-#endif
         });
         statusRefreshTimer_->start();
         frameTimer_->setTimerType(Qt::PreciseTimer);
-        initializePipeline();
-#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-        configureR26TestMode(r26TestDelayMs);
-#else
-        (void)r26TestDelayMs;
-#endif
+        initializeAdaptor();
 
         startTimeSpinBox_->installEventFilter(this);
         endTimeSpinBox_->installEventFilter(this);
@@ -413,8 +395,8 @@ public:
             if (!checked && directSourceActive())
                 stopDirect();
         });
-        connect(selectTemplateButton_, &QPushButton::clicked,
-                this, [this]() { selectTemplate(); });
+        connect(algorithmManagerButton_, &QPushButton::clicked,
+                this, [this]() { openAlgorithmManagerWindow(); });
         connect(confirmButton_, &QPushButton::clicked,
                 this, [this]() { toggleAdaptorForwarding(); });
         connect(browseVideoButton_, &QPushButton::clicked,
@@ -537,21 +519,8 @@ public:
 
     ~MainWindow() override
     {
-        // Normal closeEvent shutdown is asynchronous and reaches this
-        // destructor only after its GUI-thread completion. If the application
-        // event loop exits through another route, however, that completion
-        // may never run. Quiesce the lifecycle task first, then synchronously
-        // stop the dispatcher before releasing GUI-affine capture sources.
         if (frameTimer_)
             frameTimer_->stop();
-
-        lifecycleTaskRunner_.waitForFinished();
-        sourceSessionActive_ = false;
-        if (algorithmDispatcher_)
-            algorithmDispatcher_->stop();
-
-        // Keep destruction passive: these helpers must not start another
-        // asynchronous session-end task while MainWindow is being destroyed.
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -576,6 +545,7 @@ protected:
         return QWidget::eventFilter(watched, event);
     }
 
+private:
     void closeEvent(QCloseEvent* event) override
     {
         if (adaptorForwardingGate_.isActive())
@@ -585,77 +555,9 @@ protected:
             event->ignore();
             return;
         }
-
-        if (lifecycleTaskRunner_.isRunning())
-        {
-            closeAfterLifecycle_ = true;
-            event->ignore();
-            return;
-        }
-
-        if (shutdownComplete_)
-        {
-            event->accept();
-            return;
-        }
-
-        event->ignore();
-
-        // Stop GUI-driven frame submission immediately. Dispatcher transition
-        // and worker joins may wait for a non-cooperative connector, so they
-        // must never execute on the GUI thread.
-        if (frameTimer_)
-            frameTimer_->stop();
-        setEnabled(false);
-
-        const auto dispatcherOwner = algorithmDispatcher_;
-        const bool endSession = sourceSessionActive_;
-        startLifecycleTask([dispatcherOwner, endSession]
-        {
-            if (endSession)
-            {
-                try
-                {
-                    dispatcherOwner->endSourceSession();
-                }
-                catch (...)
-                {
-                    // stop() below still requests cancellation and joins workers.
-                }
-            }
-            dispatcherOwner->stop();
-        }, [this](std::exception_ptr failure)
-        {
-            // The dispatcher session was ended on the lifecycle thread.
-            // Synchronize the GUI-side mirror before source cleanup so stop
-            // helpers do not perform a second generation transition.
-            sourceSessionActive_ = false;
-
-            // Source objects and widgets are GUI-affine; release them only
-            // after dispatcher workers have safely returned and been joined.
-            stopCamera();
-            stopDirect();
-            stopRecorded();
-            shutdownComplete_ = true;
-            if (failure && statusLabel_)
-                statusLabel_->setText("Dispatcher shutdown reported an unexpected failure.");
-#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-            if (r26TestConnector_ && statusLabel_)
-            {
-                statusLabel_->setText(
-                    "R-26 TEST: shutdown completion reached after lifecycle worker join; "
-                    "closing in 1200 ms.");
-                // Keep the opt-in probe window alive briefly so the operator can
-                // observe the post-join completion state before deferred close.
-                QTimer::singleShot(1200, this, [this] { close(); });
-                return;
-            }
-#endif
-            close();
-        });
+        event->accept();
     }
 
-private:
     QGroupBox* sourceGroupBox_ = nullptr;
     QButtonGroup* sourceGroup_ = nullptr;
     QRadioButton* directOption_ = nullptr;
@@ -675,21 +577,10 @@ private:
     QCheckBox* livePreviewCheckBox_ = nullptr;
     QTimer* statusRefreshTimer_ = nullptr;
     adaptor::AdaptorProcessor adaptorProcessor_;
-    std::shared_ptr<algorithm_connector::AlgorithmDispatcher> algorithmDispatcher_ =
-        std::make_shared<algorithm_connector::AlgorithmDispatcher>();
-    inputsource::LifecycleTaskRunner lifecycleTaskRunner_;
-#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-    std::shared_ptr<inputsource::testing::R26NonCooperativeConnector> r26TestConnector_;
-    int r26TestDelayMs_ = 0;
-    int r26GuiHeartbeat_ = 0;
-#endif
-    bool closeAfterLifecycle_ = false;
-    bool shutdownComplete_ = false;
-    std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
-    QPushButton* selectTemplateButton_ = nullptr;
-    QLabel* templateStatusLabel_ = nullptr;
-    QLabel* algorithmResultLabel_ = nullptr;
-    QLabel* pipelineLabel_ = nullptr;
+    algorithm_management::AlgorithmManagementWindow* algorithmManagementWindow_ = nullptr;
+    QPushButton* algorithmManagerButton_ = nullptr;
+    QLabel* adaptorStatusLabel_ = nullptr;
+    std::uint64_t adaptorFramesPrepared_ = 0;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
     QPushButton* applyRangeButton_ = nullptr;
@@ -712,8 +603,6 @@ private:
     std::uint64_t frameSequence_ = 0;
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
-    bool sourceSessionActive_ = false;
-    bool sourceSessionStarting_ = false;
     inputsource::AdaptorForwardingGate adaptorForwardingGate_;
     bool adaptorForwardingActive_ = false;
     std::optional<framecore::StandardFrame> latestSourceFrame_;
@@ -775,49 +664,6 @@ private:
         updateAdaptorForwardingStatusWidgets();
     }
 
-    void beginSourceSession()
-    {
-        if (sourceSessionActive_ || sourceSessionStarting_ ||
-            lifecycleTaskRunner_.isRunning() || shutdownComplete_)
-            return;
-
-        sourceSessionStarting_ = true;
-        updateAdaptorButtonState();
-        statusLabel_->setText("Starting Adaptor source session...");
-
-        const auto dispatcherOwner = algorithmDispatcher_;
-        startLifecycleTask([dispatcherOwner]
-        {
-            dispatcherOwner->beginSourceSession();
-        }, [this](std::exception_ptr failure)
-        {
-            sourceSessionStarting_ = false;
-            if (failure)
-            {
-                adaptorForwardingGate_.deactivate();
-                setSourceSelectionEnabled(true);
-                updateAdaptorButtonState();
-                updateAdaptorForwardingStatusFromPlayback();
-                statusLabel_->setText(
-                    "Adaptor activation failed while starting the algorithm session.");
-                return;
-            }
-
-            sourceSessionActive_ = true;
-            if (templateMatchingConnector_)
-                algorithmResultLabel_->setText(
-                    "Template Matching: waiting for current source");
-
-            // Frames received while the session was starting were preview-only.
-            // Submit the newest frame once the new generation is ready.
-            submitLatestFrameToAdaptor();
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
-            statusLabel_->setText(
-                "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
-        });
-    }
-
     void updateAdaptorForwardingStatusFromPlayback()
     {
         updateAdaptorForwardingStatus(adaptorForwardingGate_.isActive() && frameTimer_ && frameTimer_->isActive());
@@ -834,8 +680,9 @@ private:
         confirmButton_->setStyleSheet(forwarding
             ? "QPushButton { background-color: #c62828; color: white; font-weight: bold; padding: 5px 12px; }"
             : "QPushButton { background-color: #2e7d32; color: white; font-weight: bold; padding: 5px 12px; }");
-        confirmButton_->setEnabled(!sourceSessionStarting_ &&
-            (forwarding || latestSourceFrame_.has_value()));
+        confirmButton_->setEnabled(forwarding || latestSourceFrame_.has_value());
+        if (algorithmManagerButton_)
+            algorithmManagerButton_->setEnabled(forwarding);
         updateStopButtonState();
     }
 
@@ -867,8 +714,7 @@ private:
     void submitLatestFrameToAdaptor()
     {
         if (!latestSourceFrame_ || !latestSourceConnected_ ||
-            !adaptorForwardingGate_.isActive() || !sourceSessionActive_ ||
-            sourceSessionStarting_)
+            !adaptorForwardingGate_.isActive())
             return;
         std::uint64_t streamSequence = 0;
         if (!adaptorForwardingGate_.nextSequence(streamSequence))
@@ -877,7 +723,7 @@ private:
             setSourceSelectionEnabled(true);
             updateAdaptorButtonState();
             updateAdaptorForwardingStatus(false);
-            pipelineLabel_->setText("Pipeline: Adaptor sequence exhausted; forwarding paused");
+            adaptorStatusLabel_->setText("Adaptor: sequence exhausted; forwarding paused");
             return;
         }
         framecore::StandardFrame streamFrame = *latestSourceFrame_;
@@ -904,25 +750,30 @@ private:
                 "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
             return;
         }
-        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_ || sourceSessionStarting_)
-            return;
         if (!adaptorForwardingGate_.activate()) return;
         setSourceSelectionEnabled(false);
-
-        if (sourceSessionActive_)
-        {
-            submitLatestFrameToAdaptor();
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
-            statusLabel_->setText(
-                "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
-            return;
-        }
-
-        beginSourceSession();
+        submitLatestFrameToAdaptor();
+        updateAdaptorButtonState();
+        updateAdaptorForwardingStatusFromPlayback();
+        statusLabel_->setText(
+            "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
     }
 
 
+
+    void openAlgorithmManagerWindow()
+    {
+        if (!adaptorForwardingGate_.isActive())
+            return;
+
+        if (!algorithmManagementWindow_)
+            algorithmManagementWindow_ =
+                new algorithm_management::AlgorithmManagementWindow(this);
+
+        algorithmManagementWindow_->show();
+        algorithmManagementWindow_->raise();
+        algorithmManagementWindow_->activateWindow();
+    }
 
     double positionToMilliseconds(int sliderPosition) const
     {
@@ -947,11 +798,6 @@ private:
 
     void discoverCameras()
     {
-        if (webcamSource_ && sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { discoverCameras(); });
-            return;
-        }
         if (webcamSource_)
             stopCamera();
         cameraCombo_->clear();
@@ -999,11 +845,6 @@ private:
     void discoverWindows()
     {
 #ifdef _WIN32
-        if (directSourceActive() && sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { discoverWindows(); });
-            return;
-        }
         if (directSourceActive())
             stopDirect();
         directWindowCombo_->clear();
@@ -1039,11 +880,6 @@ private:
         }
         if (!adaptorForwardingGate_.canChangeSource())
             return;
-        if (sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { startCamera(); });
-            return;
-        }
         stopDirect();
         stopRecorded();
         stopCamera();
@@ -1112,11 +948,6 @@ private:
         }
         if (!adaptorForwardingGate_.canChangeSource())
             return;
-        if (sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { startDirect(); });
-            return;
-        }
         stopRecorded();
         stopCamera();
         stopDirect();
@@ -1215,11 +1046,6 @@ private:
     {
         if (!adaptorForwardingGate_.canChangeSource())
             return;
-        if (sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this, filePath] { startRecorded(filePath); });
-            return;
-        }
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -1604,245 +1430,20 @@ private:
     }
 #endif
 
-    void initializePipeline()
+    void initializeAdaptor()
     {
         adaptor::ProcessingProfile profile;
         adaptor::AlgorithmInputSpec inputSpec;
         const auto configured = adaptorProcessor_.configure(profile, inputSpec);
         if (!configured.succeeded())
         {
-            pipelineLabel_->setText("Pipeline: Adaptor configuration failed");
-            selectTemplateButton_->setEnabled(false);
+            adaptorStatusLabel_->setText("Adaptor: configuration failed");
             return;
         }
 
-        pipelineLabel_->setText("Pipeline: Adaptor ready; select a template");
+        adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
     }
 
-
-#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-    void configureR26TestMode(int delayMs)
-    {
-        if (delayMs <= 0)
-            return;
-        if (delayMs < 250 || delayMs > 60000)
-        {
-            pipelineLabel_->setText("R-26 TEST MODE: delay must be between 250 and 60000 ms");
-            return;
-        }
-
-        auto connector = std::make_shared<inputsource::testing::R26NonCooperativeConnector>(
-            std::chrono::milliseconds(delayMs));
-        if (!algorithmDispatcher_->addConnector(connector) || !algorithmDispatcher_->start())
-        {
-            pipelineLabel_->setText("R-26 TEST MODE: connector registration/start failed");
-            return;
-        }
-
-        r26TestConnector_ = std::move(connector);
-        r26TestDelayMs_ = delayMs;
-        selectTemplateButton_->setEnabled(false);
-        templateStatusLabel_->setText("R-26 non-cooperative test connector active");
-        pipelineLabel_->setText(
-            "R-26 TEST MODE: start a source, activate Adaptor, wait for the busy heartbeat, "
-            "then deactivate Adaptor and close or stop the source.");
-    }
-
-    void updateR26TestStatus()
-    {
-        if (!r26TestConnector_)
-            return;
-
-        if (r26TestConnector_->isProcessing())
-        {
-            ++r26GuiHeartbeat_;
-            pipelineLabel_->setText(
-                QString("R-26 TEST: non-cooperative call active (%1 ms); GUI heartbeat %2")
-                    .arg(r26TestDelayMs_)
-                    .arg(r26GuiHeartbeat_));
-        }
-        else if (r26TestConnector_->completedExecutions() > 0)
-        {
-            pipelineLabel_->setText(
-                QString("R-26 TEST: blocking call returned; completed %1 execution(s)")
-                    .arg(r26TestConnector_->completedExecutions()));
-        }
-    }
-#endif
-
-
-    struct TemplateStopResult
-    {
-        bool sessionEnded = false;
-        bool removed = false;
-        QString error;
-    };
-
-    struct TemplateStartResult
-    {
-        bool started = false;
-        bool sessionBegun = false;
-        QString error;
-    };
-
-    void reportTemplateReplacementFailure(const QString& error)
-    {
-        templateStatusLabel_->setText("Template: replacement failed");
-        pipelineLabel_->setText("Pipeline: Template Matching replacement failed");
-        algorithmResultLabel_->setText(
-            QString("Template Matching: %1").arg(error));
-        selectTemplateButton_->setEnabled(true);
-        setEnabled(!closeAfterLifecycle_);
-    }
-
-    void startTemplateCandidate(
-        const std::shared_ptr<templatematching::TemplateMatchingConnector>& candidate,
-        const QString& selectedPath,
-        bool resumeSession,
-        bool resumeFrameTimer)
-    {
-        try
-        {
-            TemplateMatchingRuntime::installResultHandler(
-                algorithmDispatcher_, this, algorithmResultLabel_);
-        }
-        catch (const std::exception& error)
-        {
-            reportTemplateReplacementFailure(QString::fromLocal8Bit(error.what()));
-            if (resumeFrameTimer && !closeAfterLifecycle_ && frameTimer_)
-                frameTimer_->start();
-            return;
-        }
-        catch (...)
-        {
-            reportTemplateReplacementFailure(
-                "Could not install the Template Matching result handler.");
-            if (resumeFrameTimer && !closeAfterLifecycle_ && frameTimer_)
-                frameTimer_->start();
-            return;
-        }
-
-        const auto result = std::make_shared<TemplateStartResult>();
-        const auto dispatcherOwner = algorithmDispatcher_;
-        startLifecycleTask([dispatcherOwner, candidate, resumeSession, result]
-        {
-            result->started = TemplateMatchingRuntime::addAndStart(
-                dispatcherOwner, candidate, resumeSession,
-                result->error, result->sessionBegun);
-        }, [this, candidate, selectedPath, resumeSession, resumeFrameTimer, result]
-           (std::exception_ptr failure)
-        {
-            if (result->started && !failure)
-            {
-                templateMatchingConnector_ = candidate;
-                sourceSessionActive_ = result->sessionBegun;
-                templateStatusLabel_->setText(
-                    QString("Template: %1").arg(selectedPath));
-                pipelineLabel_->setText(
-                    "Pipeline: Adaptor and Template Matching ready");
-                algorithmResultLabel_->setText(
-                    "Template Matching: waiting for frames");
-                selectTemplateButton_->setEnabled(true);
-                setEnabled(!closeAfterLifecycle_);
-                if (resumeFrameTimer && sourceSessionActive_ &&
-                    !closeAfterLifecycle_ && frameTimer_)
-                    frameTimer_->start();
-                return;
-            }
-
-            if (resumeSession)
-                sourceSessionActive_ = false;
-            const QString message = !result->error.isEmpty()
-                ? result->error
-                : (failure
-                    ? "Unexpected failure while starting Template Matching."
-                    : "The new Template Matching connector could not be started.");
-            reportTemplateReplacementFailure(message);
-            if (resumeFrameTimer && !closeAfterLifecycle_ && frameTimer_)
-                frameTimer_->start();
-        });
-    }
-
-    void selectTemplate()
-    {
-        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_)
-            return;
-
-        cv::Mat templateImage;
-        QString selectedPath;
-        QString error;
-        if (!TemplateImageLoader::load(this, templateImage, selectedPath, error))
-        {
-            if (!error.isEmpty())
-                QMessageBox::warning(this, "Template Loading Failed", error);
-            return;
-        }
-
-        std::shared_ptr<templatematching::TemplateMatchingConnector> candidate;
-        try
-        {
-            candidate = TemplateMatchingRuntime::createCandidate(
-                std::move(templateImage));
-        }
-        catch (const std::exception& exception)
-        {
-            reportTemplateReplacementFailure(
-                QString::fromLocal8Bit(exception.what()));
-            return;
-        }
-
-        const bool resumeSession = sourceSessionActive_;
-        const bool resumeFrameTimer =
-            resumeSession && frameTimer_ && frameTimer_->isActive();
-        if (resumeFrameTimer)
-            frameTimer_->stop();
-
-        selectTemplateButton_->setEnabled(false);
-        setEnabled(false);
-
-        if (!templateMatchingConnector_)
-        {
-            startTemplateCandidate(
-                candidate, selectedPath, resumeSession, resumeFrameTimer);
-            return;
-        }
-
-        const auto oldConnectorId = templateMatchingConnector_->descriptor().id;
-        const auto result = std::make_shared<TemplateStopResult>();
-        const auto dispatcherOwner = algorithmDispatcher_;
-        startLifecycleTask([dispatcherOwner, oldConnectorId, resumeSession, result]
-        {
-            result->removed = TemplateMatchingRuntime::stopAndRemove(
-                dispatcherOwner, oldConnectorId, resumeSession,
-                result->error, result->sessionEnded);
-        }, [this, candidate, selectedPath, resumeSession, resumeFrameTimer, result]
-           (std::exception_ptr failure)
-        {
-            if (result->sessionEnded)
-                sourceSessionActive_ = false;
-            if (result->removed)
-                templateMatchingConnector_.reset();
-
-            if (failure || !result->removed)
-            {
-                const QString message = !result->error.isEmpty()
-                    ? result->error
-                    : "The previous Template Matching connector could not be stopped safely.";
-                reportTemplateReplacementFailure(message);
-                if (result->sessionEnded && resumeFrameTimer &&
-                    !closeAfterLifecycle_ && frameTimer_)
-                    frameTimer_->start();
-                return;
-            }
-
-            // A pending close takes precedence over installing a replacement.
-            if (closeAfterLifecycle_)
-                return;
-
-            startTemplateCandidate(
-                candidate, selectedPath, resumeSession, resumeFrameTimer);
-        });
-    }
 
     bool submitFrameToAdaptor(
         const framecore::StandardFrame& frame,
@@ -1857,23 +1458,14 @@ private:
             adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
             adaptor::NormalizedFrame normalizedFrame;
             while (adaptorProcessor_.tryGetNext(normalizedFrame))
-            {
-                auto sharedFrame = std::make_shared<adaptor::NormalizedFrame>(
-                    std::move(normalizedFrame));
-                algorithmDispatcher_->submit(std::move(sharedFrame));
-            }
+                ++adaptorFramesPrepared_;
             adaptorWindow_->setTemporalStats(adaptorProcessor_.temporalStats());
-            if (templateMatchingConnector_)
-            {
-                const auto metrics = algorithmDispatcher_->metrics(
-                    templateMatchingConnector_->descriptor().id);
-                pipelineLabel_->setText(QString("Pipeline: queued %1 | processed %2 | rejected %3")
-                    .arg(metrics.enqueued).arg(metrics.processed).arg(metrics.rejected));
-            }
+            adaptorStatusLabel_->setText(QString("Adaptor: %1 normalized frame(s) prepared")
+                .arg(adaptorFramesPrepared_));
             return true;
         }
 
-        pipelineLabel_->setText("Pipeline: Adaptor rejected frame");
+        adaptorStatusLabel_->setText("Adaptor: rejected input frame");
         return false;
     }
 
@@ -1898,8 +1490,7 @@ private:
         latestSourceDescriptor_ = sourceDescriptor;
         latestSourceLabel_ = sourceLabel;
         latestSourceConnected_ = sourceConnected;
-        if (adaptorForwardingGate_.isActive() && sourceSessionActive_ &&
-            !sourceSessionStarting_)
+        if (adaptorForwardingGate_.isActive())
         {
             std::uint64_t streamSequence = 0;
             if (adaptorForwardingGate_.nextSequence(streamSequence))
@@ -1916,7 +1507,7 @@ private:
                 setSourceSelectionEnabled(true);
                 updateAdaptorButtonState();
                 updateAdaptorForwardingStatus(false);
-                pipelineLabel_->setText("Pipeline: Adaptor sequence exhausted; forwarding paused");
+                adaptorStatusLabel_->setText("Adaptor: sequence exhausted; forwarding paused");
             }
         }
         renderPreviewFrame(standardFrame);
@@ -1941,147 +1532,19 @@ private:
             submitLatestFrameToAdaptor();
         updateAdaptorButtonState();
         updateAdaptorForwardingStatusFromPlayback();
-        pipelineLabel_->setText(wasForwarding && resumeForwarding
-            ? "Pipeline: stream reset; forwarding resumed from sequence 1"
-            : "Pipeline: Adaptor input reset; forwarding remains inactive");
-    }
-
-    void startLifecycleTask(
-        std::function<void()> task,
-        std::function<void(std::exception_ptr)> completion)
-    {
-        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_)
-            return;
-
-        lifecycleTaskRunner_.start(std::move(task),
-            [this, completion = std::move(completion)](std::exception_ptr failure) mutable
-        {
-            if (completion)
-                completion(failure);
-
-            // A close request received while another lifecycle operation was
-            // active is replayed only after its GUI-thread continuation.
-            if (closeAfterLifecycle_)
-            {
-                closeAfterLifecycle_ = false;
-                close();
-            }
-        });
-    }
-
-    void requestSourceSessionEnd(std::function<void()> continuation)
-    {
-        if (!sourceSessionActive_)
-        {
-            if (continuation)
-                continuation();
-            return;
-        }
-
-        if (lifecycleTaskRunner_.isRunning() || shutdownComplete_)
-            return;
-
-        const bool restoreEnabled = isEnabled();
-        if (frameTimer_)
-            frameTimer_->stop();
-        setEnabled(false);
-
-        const auto dispatcherOwner = algorithmDispatcher_;
-        startLifecycleTask([dispatcherOwner]
-        {
-            dispatcherOwner->endSourceSession();
-        }, [this, continuation = std::move(continuation), restoreEnabled]
-           (std::exception_ptr failure) mutable
-        {
-            if (failure)
-            {
-                if (statusLabel_)
-                    statusLabel_->setText(
-                        "Source transition failed while ending the algorithm session.");
-                setEnabled(restoreEnabled);
-                return;
-            }
-
-            sourceSessionActive_ = false;
-            setEnabled(restoreEnabled);
-
-            // A close request takes precedence over opening or discovering
-            // another source after the current session has drained.
-            if (!closeAfterLifecycle_ && continuation)
-                continuation();
-        });
+        adaptorStatusLabel_->setText(wasForwarding && resumeForwarding
+            ? "Adaptor: stream reset; forwarding resumed from sequence 1"
+            : "Adaptor: input reset; forwarding remains inactive");
     }
 
     void resetAdaptorStream()
     {
-        if (lifecycleTaskRunner_.isRunning())
-            return;
-
         const bool wasForwarding = adaptorForwardingGate_.isActive();
-        if (!sourceSessionActive_)
-        {
-            completeAdaptorStreamReset(wasForwarding);
-            return;
-        }
-
-        const bool resumeFrameTimer = frameTimer_ && frameTimer_->isActive();
-        if (frameTimer_)
-            frameTimer_->stop();
-        setEnabled(false);
-
-        struct ResetResult
-        {
-            bool ended = false;
-            bool begun = false;
-            std::string error;
-        };
-        const auto result = std::make_shared<ResetResult>();
-        const auto dispatcherOwner = algorithmDispatcher_;
-        startLifecycleTask([dispatcherOwner, result]
-        {
-            try
-            {
-                dispatcherOwner->endSourceSession();
-                result->ended = true;
-                dispatcherOwner->beginSourceSession();
-                result->begun = true;
-            }
-            catch (const std::exception& error)
-            {
-                result->error = error.what();
-            }
-            catch (...)
-            {
-                result->error = "Unknown error during source-session reset";
-            }
-        }, [this, result, wasForwarding, resumeFrameTimer](std::exception_ptr failure)
-        {
-            // If end succeeded but begin failed, do not pretend a session is active.
-            if (result->ended)
-                sourceSessionActive_ = result->begun;
-
-            const bool sessionUsable = !result->ended || result->begun;
-            completeAdaptorStreamReset(wasForwarding, sessionUsable);
-            if (!result->error.empty())
-                statusLabel_->setText(
-                    QString("Adaptor reset failed: %1")
-                        .arg(QString::fromStdString(result->error)));
-            if (failure)
-                statusLabel_->setText("Adaptor reset task reported an unexpected failure.");
-
-            setEnabled(true);
-            if (resumeFrameTimer && sessionUsable && frameTimer_)
-                frameTimer_->start();
-        });
+        completeAdaptorStreamReset(wasForwarding);
     }
 
     void stopCamera()
     {
-        if (webcamSource_ && sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { stopCamera(); });
-            return;
-        }
         if (webcamSource_)
         {
             webcamSource_->close();
@@ -2112,11 +1575,6 @@ private:
 
     void stopRecordedStream()
     {
-        if (sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { stopRecordedStream(); });
-            return;
-        }
         if (frameTimer_) frameTimer_->stop();
         if (playPauseButton_) playPauseButton_->setText("Play");
         updatePlaybackButtonState();
@@ -2128,11 +1586,6 @@ private:
 
     void stopRecorded()
     {
-        if (recordedSource_ && sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { stopRecorded(); });
-            return;
-        }
         if (recordedSource_)
         {
             recordedSource_->close();
@@ -2180,11 +1633,6 @@ private:
     void stopDirect()
     {
 #ifdef _WIN32
-        if (directSource_ && sourceSessionActive_)
-        {
-            requestSourceSessionEnd([this] { stopDirect(); });
-            return;
-        }
         if (directSource_)
         {
             directSource_->close();
@@ -2218,26 +1666,6 @@ private:
 
 int main(int argc, char* argv[])
 {
-    int r26TestDelayMs = 0;
-#ifdef INPUTSOURCE_ENABLE_R26_TEST_HOOKS
-    const std::string r26OptionPrefix = "--r26-test-noncooperative-ms=";
-    for (int index = 1; index < argc; ++index)
-    {
-        const std::string argument(argv[index]);
-        if (argument.compare(0, r26OptionPrefix.size(), r26OptionPrefix) == 0)
-        {
-            try
-            {
-                r26TestDelayMs = std::stoi(argument.substr(r26OptionPrefix.size()));
-            }
-            catch (...)
-            {
-                r26TestDelayMs = 0;
-            }
-            break;
-        }
-    }
-#endif
 #ifdef _WIN32
     try
     {
@@ -2252,7 +1680,7 @@ int main(int argc, char* argv[])
     }
 #endif
     QApplication app(argc, argv);
-    MainWindow window(nullptr, r26TestDelayMs);
+    MainWindow window;
     window.show();
     return app.exec();
 }

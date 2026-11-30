@@ -79,7 +79,7 @@ Capture, normalization, algorithm execution, and state transitions remain in the
 
 ## 4. Contract-level processing flow
 
-### Active application path at hardstone c71a3a0
+### Historical active application path at hardstone c71a3a0 (superseded by ALG-2B separation)
 
 ```text
 Direct / Recorded / Webcam
@@ -116,7 +116,7 @@ Direct / Recorded / Webcam
              queued Qt result presentation
 ```
 
-The active MainWindow path constructs an AlgorithmDispatcher and a TemplateMatchingConnector directly. Template Matching is therefore a real, in-repository, runtime-connected experimental algorithm path. It is not registered through AlgorithmRegistry or managed by AlgorithmManager.
+At that historical checkpoint, MainWindow constructed an AlgorithmDispatcher and a TemplateMatchingConnector directly. That test-harness path has since been removed from the Main Application as part of the ALG-2B structural separation recorded in Section 19.
 
 ### Separately implemented AlgorithmManagement foundation
 
@@ -165,7 +165,7 @@ The directory map in `doc/15-historical-repository-tree-map.txt` is explicitly t
 
 - The full Game Agent reasoning/planning/action architecture remains a target design in document 04.
 - AlgorithmManagement is no longer wholly proposed: its registry, manager, module/configuration/settings contracts, immutable BaseFrame, preparation service, PreparedFrame, coordinate mapping, and focused unit tests exist in the reviewed code. Its integration into the MainWindow runtime remains incomplete; see document 06.
-- The current MainWindow still contains an experimental Template Matching path through AlgorithmDispatcher. The Project Owner clarified on 2026-11-30 that this path was added only as a test harness to verify the image route through the input sources and Adaptor; it is not part of the intended product UI. Its migration into the independent Algorithm Management window is tracked by ALG-2B.
+- ALG-2B Phase 1 (2026-11-30) has removed the temporary Template Matching/AlgorithmDispatcher test path from MainWindow. The independent Algorithms source tree and separate window shell are recorded in Section 19.
 - AlgorithmManagement has a compiled registry/manager foundation, but it is not yet wired as the active MainWindow downstream path and no production Template Matching IAlgorithmModule is registered. The intended application path is Adaptor NormalizedFrame → application-owned AlgorithmManager → registered algorithm modules.
 - No dynamic plugin discovery/loading, external repository acquisition/install service, complete generic algorithm-management UI, World State Model, or complete result-fusion subsystem is established by the current code.
 
@@ -280,7 +280,7 @@ Open lifecycle, performance, rate-policy, coordinate-provenance, AlgorithmManage
 
 ## 14. ENG-R22 off-GUI scheduling design — develop review, 2026-11-29
 
-The current MainWindow QTimer callback still performs source reads, FrameManager conversion, AdaptorProcessor validation/normalization, temporal admission, and downstream submission synchronously on the GUI thread. The current Template Matching submission is a legacy test-harness path; its migration to AlgorithmManager and the independent management window is ALG-2B, not an additional product requirement of ENG-R22. Algorithm connector processing alone is delegated to AlgorithmDispatcher workers. The one-shot LifecycleTaskRunner used for source/lifecycle operations is not a frame scheduler and its teardown joins the task without a cancellation deadline.
+The current MainWindow QTimer callback still performs source reads, FrameManager conversion, AdaptorProcessor validation/normalization, and temporal admission synchronously on the GUI thread. Normalized output is consumed locally at the Adaptor boundary; no algorithm submission occurs from MainWindow. AlgorithmManager and TemplateMatching reside under `Algorithms/` and are not linked to the active InputSourceApp runtime except for the independent UI shell. This does not resolve ENG-R22 scheduling/lifecycle concerns; source reads and Adaptor work remain synchronous on the GUI thread pending ENG-R22 work.
 
 The proposed ENG-R22 topology is a single explicitly owned capture/processing worker per active source session. It owns source open/read/seek/close and performs FrameManager plus AdaptorProcessor work serially. GUI controls send queued, generation-tagged commands; immutable frame/status results return to the GUI through queued delivery. Widgets and presentation remain GUI-thread-only. A GUI timer may refresh presentation but must not perform capture or normalization.
 
@@ -342,3 +342,20 @@ This section records an owner-confirmed architecture and a correction to earlier
 The Windows asynchronous Source Reader callback now inspects Media Foundation event type/status. Serious `MEError`, `MEVideoCaptureDeviceRemoved`, and `MEVideoCaptureDevicePreempted` events are latched as terminal errors in the per-open callback state; `MENonFatalError` remains non-terminal. A terminal event clears any pending mailbox frame, prevents another `ReadSample()` request, and suppresses publication by a sample callback that completes after the fault. `WebcamCapture::isOpened()` reports false for this faulted state, allowing the existing MainWindow polling path to enter its existing stop/release handling.
 
 The new state cases exercise `AsyncFrameState`; Windows-only cases also invoke the actual COM callback (via the internal `detail/AsyncSourceReaderCallback.h` test seam) with real Media Foundation-created `IMFMediaEvent` objects and verify `QueryInterface` reference retention. They do not instantiate an `IMFSourceReader` or cover reader-owned callback scheduling, concurrent callback interleavings, or Flush/teardown failure. The change is not a bounded-lifecycle guarantee: Flush/OnFlush, reader/source shutdown, MF/COM teardown, and callback-quiescence still lack verified maximum blocking durations. The source change is recorded in document 10 Section 26.24 and the dated chronology in document 01 Section 27; the central backlog remains authoritative for ENG-R22 status.
+
+## 19. ALG-2B source-tree and Main Application separation — 2026-11-30
+
+The structural separation phase is implemented in source/CMake on `develop`:
+
+- `Algorithms/AlgorithmConnector` contains the shared algorithm execution/connector contracts and dispatcher.
+- `Algorithms/AlgorithmManagement` contains the existing AlgorithmRegistry, AlgorithmManager, frame-preparation foundations, and the new UI-shell target.
+- `Algorithms/TemplateMatching` contains the existing Template Matching connector and its former GUI helper headers under `ui/`.
+- Test-only connector helpers used by the R-26 integration test are under `Algorithms/AlgorithmConnector/tests/support/`.
+- `InputSourceApp` no longer links AlgorithmConnector, AlgorithmManagement core, or TemplateMatching. It links only `AlgorithmManagementUi` to open the independent window shell.
+- MainWindow now contains only source acquisition, FrameCore, Adaptor, preview, and the generic window-launch command. The `AlgorithmManager` button is enabled only while the Adaptor forwarding gate is active.
+- The window shell displays the deferred-development state; it does not construct or own AlgorithmManager. The manager's future lifetime remains application/service-owned.
+- The current Adaptor normalized-frame output is consumed locally at the boundary, with no algorithm dispatch. This keeps the Input Sources/Adaptor module functional without retaining the temporary Template Matching test path.
+
+No algorithm implementation behavior was intentionally changed. Existing AlgorithmManager and TemplateMatching implementation files were relocated; their CMake source paths were updated. The UI shell is new. The former MainWindow Template Matching test harness and its direct dispatcher/session-lifecycle branches were removed. The R-26 integration test remains, with its test connector helper relocated. This is a structural implementation checkpoint, not completion of the later TemplateMatching-to-IAlgorithmModule migration.
+
+**Validation boundary:** source and CMake edits have been prepared on `develop`; no Build, CTest, GUI, or hardware validation is claimed by this documentation entry. Owner-side Debug/Release build and focused tests are required before continuing.

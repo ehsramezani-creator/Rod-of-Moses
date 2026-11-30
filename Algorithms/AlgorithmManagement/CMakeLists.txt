@@ -48,3 +48,22 @@ if(BUILD_TESTING)
         COMMAND FramePreparationTests
     )
 endif()
+
+
+# UI shell is intentionally separate from the AlgorithmManager core library.
+# It does not instantiate or own an AlgorithmManager instance.
+add_library(AlgorithmManagementUi STATIC
+    ui/AlgorithmManagementWindow.cpp
+)
+
+target_include_directories(AlgorithmManagementUi
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_link_libraries(AlgorithmManagementUi
+    PUBLIC
+        Qt6::Widgets
+)
+
+target_compile_features(AlgorithmManagementUi PUBLIC cxx_std_20)
