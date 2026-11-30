@@ -744,3 +744,14 @@ Official API references:
 - Media Foundation callback interface: https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nn-mfreadwrite-imfsourcereadercallback
 
 See document 10 Section 26.21 and ENG-R22 in the central development backlog for the resulting investigation order.
+
+
+## 25. ENG-R22 selected-window capture requirement — 2026-11-30
+
+The Project Owner reviewed the DXGI Desktop Duplication alternative and selected preservation of the specifically selected window as the DirectCapture requirement. Capturing a full display output and cropping the window is not accepted as a drop-in replacement. The current Windows Graphics Capture path using the selected HWND remains the preferred implementation candidate.
+
+The decision reflects both semantic correctness (occlusion, minimize/restore, movement, resize, DPI and multi-monitor behavior) and the likely reduction in application-side pixel volume when processing a window-sized frame instead of a full display. The performance rationale is not a measured GPU/compositor comparison.
+
+A follow-up source inspection confirmed that the current WGC FrameArrived handler only increments a diagnostic counter; frame retrieval remains polling-based through TryGetNextFrame(). The current open/read/close operations still have no verified cancellation acknowledgement or maximum stop-to-return bound. A callback/mailbox or worker refactor alone would not prove those operation contracts. Direct, Recorded, and Webcam therefore remain NOT ELIGIBLE for bounded source lifecycle, and ENG-R22 remains IN PROGRESS. The active MainWindow connector admission path and Template Matching's non-cooperative execution are also unresolved. Process isolation remains deferred under R-26.
+
+See document 10 Section 26.22 and ENG-R22 in the central development backlog.

@@ -966,3 +966,30 @@ Microsoft confirms that Source Reader callback methods can run on any thread and
 - Next, add a test seam around the actual Source Reader callback/reader lifecycle, cover OnEvent/error propagation, Flush failure, callback ordering, and owner-thread teardown; then test disconnect/reconnect on supported Windows hardware.
 - Keep Recorded outside bounded admission until a decoder API with an explicit interruption/acknowledgement mechanism or a defensible maximum for every required operation is identified.
 - Do not introduce a capture worker or change source architecture before a backend passes its own operation-level contract and tests.
+
+
+### 26.22 ENG-R22 owner decision: preserve HWND-specific DirectCapture — 2026-11-30
+
+The Project Owner selected capture of the specifically selected window as the required DirectCapture behavior. Capturing an entire display output and cropping a window rectangle is not an acceptable drop-in replacement. DXGI Desktop Duplication is therefore rejected for the current DirectCapture target; reconsideration requires a new explicit product/architecture decision.
+
+**Rationale and scope**
+- Preserve the current Windows Graphics Capture GraphicsCaptureItem created from the selected HWND. Do not change the source target to a monitor/output or silently substitute desktop capture.
+- A window-sized frame can reduce the pixel volume transferred into the application compared with acquiring a full display and cropping it. This is a sound workload rationale, not a measured claim that WGC has lower total GPU/compositor cost on every device.
+- Desktop Duplication changes behavior when the selected window is occluded, minimized, moved, resized, crosses monitors, or encounters display/DPI changes. Those differences conflict with the selected-window requirement.
+
+**Current WGC implementation facts**
+- Direct3D11CaptureFramePool::CreateFreeThreaded is used for the selected window's item size.
+- The current FrameArrived handler only increments a diagnostic counter. It does not retrieve or publish a frame; read() still polls TryGetNextFrame() and performs texture access/readback.
+- open() synchronously creates the D3D device, item, frame pool and session, then starts capture. read() still performs WinRT/D3D calls; non-waiting staging-texture Map only addresses one wait condition. close() unregisters the event, closes the session and frame pool, and releases resources.
+- No inspected API/source contract establishes cancellation acknowledgement or a defensible maximum stop-to-return duration for the complete required open/read/close operations. Existing timing maxima remain observations, not bounds.
+
+**Engineering disposition**
+- Keep Windows Graphics Capture and the selected-HWND semantics. Do not implement DXGI Desktop Duplication as a substitute.
+- An event-driven frame-notification/mailbox experiment may be investigated within WGC, but it must preserve D3D/WinRT thread-affinity and resource ownership. Moving work to a worker or using FrameArrived does not, by itself, qualify open/read/close or make an in-progress API call cancellable.
+- Do not add a Direct lifecycle guarantee from observed timings, a timeout wrapper, or an event callback. The backend remains NOT ELIGIBLE until every required operation has a supported cancellation/acknowledgement mechanism or defensible maximum, with deterministic owner-thread teardown tests and supported-Windows evidence.
+- Recorded and Webcam remain independently unqualified. The active MainWindow connector path and Template Matching non-cooperative execution remain separate ENG-R22 blockers. Process isolation remains deferred under R-26; changing that policy or introducing a responsiveness-only unbounded mode requires a separate explicit owner decision.
+
+**Next work**
+1. Keep WGC as the only current HWND-target candidate and investigate its event/frame-pool and resource-owner lifecycle without changing capture semantics.
+2. In parallel, determine the acceptable product behavior when a source/connector fails bounded admission: reject/disable it, explicitly allow a separately named unbounded responsiveness-only mode, or authorize a process-isolation architecture. Do not choose among these implicitly.
+3. Continue the Recorded decoder and Webcam callback/COM lifecycle investigations, then resolve the active MainWindow dispatch/admission path. ENG-R22 remains IN PROGRESS; no backend is admitted by this decision.
