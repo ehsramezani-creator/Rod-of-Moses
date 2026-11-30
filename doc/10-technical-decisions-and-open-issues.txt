@@ -713,3 +713,12 @@ The current FrameCore source contract and all three concrete source implementati
 - Current Direct, Recorded, and Webcam source implementations do not override the default unqualified lifecycle contract. All remain **NOT ELIGIBLE** for bounded source lifecycle. No capture worker or backend cancellation implementation was added.
 
 **Evidence boundary:** current-develop source and test definitions inspected after edits. No Build, CTest, GUI, hardware, backend timing, or CI validation was performed.
+
+### 26.12 ENG-R22 Direct readback Map classification and deterministic test seam — develop implementation, 2026-11-30
+
+- Extracted the staging-texture readback Map call into `detail::tryMapReadbackTexture()`, which always requests `D3D11_MAP_READ` with `D3D11_MAP_FLAG_DO_NOT_WAIT` and treats `DXGI_ERROR_WAS_STILL_DRAWING` as a retryable frame miss. Other failed HRESULT values are rejected; successful Map proceeds to the existing scoped Unmap path.
+- Added deterministic fake-context resource tests for a ready texture, a pending GPU copy (`DXGI_ERROR_WAS_STILL_DRAWING`), and a failed Map result. The pending path must not invoke the mapped-data callback or Unmap; the ready path must use the non-waiting flags and Unmap exactly once.
+- This isolates and verifies the HRESULT/control-flow decision; it does **not** simulate a real D3D driver, establish a maximum Map duration, prove cancellation of CopyResource/WinRT calls, or qualify DirectFrameSource for bounded lifecycle.
+- Direct, Recorded, and Webcam remain **NOT ELIGIBLE** for bounded source lifecycle. No source worker, cancellation contract, or runtime migration was added.
+
+**Evidence boundary:** static review of the helper and production call site; deterministic test definitions added. No Build, CTest, GUI, hardware, driver, or timing test was run for this checkpoint.

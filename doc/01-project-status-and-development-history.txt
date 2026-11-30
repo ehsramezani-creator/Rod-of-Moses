@@ -599,3 +599,8 @@ The repository-wide operating instructions and starting workflow have been conso
 The role system contains 26 role instruction files; `roles/README.txt` owns the catalog, role-selection matrix, authority boundaries, and task workflow. Root `temp.txt` retains only its five permanent rules; the active and paused task register is `doc/DEVELOPMENT-BACKLOG.txt`. Root `rmf.txt` is retained in Git only as a compatibility pointer to `AGENTS.md`; it no longer carries project status, inventories, workflow, or handoff information.
 
 This was a documentation-only consolidation on `develop`. No application source was changed and no build, test, GUI, hardware, package, or CI validation was run. The current branch and resulting commit must be verified from Git; historical test results remain tied to their original commits.
+
+
+## 16. ENG-R22 Direct readback classification test seam — 2026-11-30
+
+On `develop` commit `7b68e52194cffbc1d6e5d770f429a6df4b8af192`, DirectCapture staging-texture Map was routed through `detail::tryMapReadbackTexture()`. The helper explicitly uses `D3D11_MAP_FLAG_DO_NOT_WAIT` and classifies `DXGI_ERROR_WAS_STILL_DRAWING` as a retryable miss. Fake-context resource tests were added for ready, pending-copy, and failed-Map outcomes, including callback/Unmap expectations. This is deterministic control-flow coverage only: the tests have not been run, no real driver timing was measured, and Direct/Recorded/Webcam remain unqualified for bounded lifecycle. No build, CTest, GUI, hardware, CI, or cloud execution occurred.
