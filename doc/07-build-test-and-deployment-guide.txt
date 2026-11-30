@@ -289,4 +289,21 @@ After successful builds/tests, manually validate on the supported Windows deskto
 5. Disconnect/reconnect the camera and verify errors are surfaced without stale frames appearing in a later open session.
 6. Confirm the OpenCV fallback behavior separately only on a configuration that actually selects that path.
 
-Record exact commit, Windows build, camera model/backend, Debug/Release, test counts, and each manual scenario. A passing camera-independent state test does not exercise Media Foundation, a physical camera driver, Flush timing, or COM teardown. A successful manual run does not establish a finite Flush acknowledgement or bounded lifecycle. No validation has been run for this prototype yet.
+Record exact commit, Windows build, camera model/backend, Debug/Release, test counts, and each manual scenario. A passing camera-independent state test does not exercise Media Foundation, a physical camera driver, Flush timing, or COM teardown. A successful manual run does not establish a finite Flush acknowledgement or bounded lifecycle.
+
+### 15.1 User-reported validation result — commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`
+
+**Automated validation (Windows 11, user-run):**
+
+| Configuration | Build targets | Focused CTest |
+|---|---|---|
+| Debug | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS |
+| Release | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS |
+
+The configured CMake build directories were `InputSource/build-validation/Debug` and `InputSource/build-validation/Release`. The deployed GUI was launched from `InputSource/build-package/Debug`; this package directory is a deployment/runtime directory, not the CMake build tree.
+
+**Manual validation (Project Owner-reported):** The deployed application launched; the physical webcam opened and delivered live frames; Adaptor status remained steady and correctly represented forwarding state; a static scene continued delivering frames; Pause/Play behaved as intended; Stop released the camera and allowed camera selection; and no functional camera/GUI error was reported.
+
+**Runtime diagnostics:** OpenCV logged failed attempts to load optional FFmpeg, GStreamer, Intel MFX, and parallel-backend plugins. The log also showed the Media Foundation backend using D3D11 video acceleration on Intel UHD Graphics. Since the user reported successful camera and GUI operation, these optional-plugin load messages were recorded as diagnostics only. No plugin deployment change was made.
+
+**Not covered by this checkpoint:** OpenCV fallback operation, camera disconnect/reconnect, exhaustive close/Flush callback interleavings, independent COM-lifetime review, full CTest suite, and any maximum blocking/stop-to-return guarantee. Do not infer bounded lifecycle eligibility from these results.

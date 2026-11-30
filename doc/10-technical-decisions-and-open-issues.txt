@@ -914,3 +914,21 @@ The Windows Media Foundation Webcam path now creates its Source Reader with \`MF
 **Deterministic tests added:** camera-independent tests cover one outstanding read, callback quiescence before resubmission, frame mailbox consumption, error stop, callback timestamp preservation, flush acknowledgement versus active callback completion, stop-time frame rejection, and per-open state isolation. These tests are defined but have **not** been built or executed.
 
 **Disposition:** the Windows Media Foundation Webcam read path is now an asynchronous prototype. Media Foundation Webcam, OpenCV fallback, Direct, and Recorded remain **NOT ELIGIBLE** for bounded source lifecycle. ENG-R22 remains IN PROGRESS pending focused Windows Debug/Release validation, physical-camera lifecycle checks, and independent review of callback/COM teardown behavior.
+
+### 26.20 ENG-R22 asynchronous Webcam Source Reader — focused Windows validation outcome, 2026-11-30
+
+The Project Owner reported successful validation on exact develop commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`:
+
+- Debug build of `WebcamCaptureTests` and `InputSourceApp`: PASS.
+- Debug `WebcamCaptureUnitTests`: 1/1 PASS, 0 failures.
+- Release build of `WebcamCaptureTests` and `InputSourceApp`: PASS.
+- Release `WebcamCaptureUnitTests`: 1/1 PASS, 0 failures.
+- The deployed Debug application launched from `InputSource/build-package/Debug` and the user confirmed successful physical-camera preview and the requested GUI checks.
+- `ADAPTOR INACTIVE` and `ADAPTOR FORWARDING` were steady and represented forwarding state, not camera connectivity. Empty asynchronous polls did not falsely mark the stream offline.
+- Pause retained the open camera while stopping preview; Play resumed preview; Stop released the camera and permitted camera selection. Static-scene frame delivery and increasing frame numbers were reported correct.
+
+The launch log contained failed-load diagnostics for optional OpenCV FFmpeg, GStreamer, Intel MFX, and parallel plugins, while Media Foundation reported D3D11 video acceleration on Intel UHD Graphics. Because the application and camera operated correctly in the user's test, no plugin deployment change is indicated by this evidence alone.
+
+**Updated disposition:** the Media Foundation asynchronous-read prototype has now passed its focused camera-independent Debug/Release test and the Project Owner's reported physical-camera/GUI checks. This closes the prototype's initial focused-validation and manual-camera-check gates for the scenarios listed above. It does **not** close ENG-R22 or qualify any capture backend for bounded lifecycle. The OpenCV fallback remains synchronous and unvalidated in this checkpoint; device open, Flush-to-OnFlush acknowledgement, reader/source shutdown, and COM/MF teardown still have no verified maximum blocking interval. No hard real-time, bounded stop-to-return, or exhaustive callback-interleaving guarantee is claimed.
+
+**Remaining independent-review/validation boundary:** callback/COM teardown behavior has not received independent reviewer sign-off. Disconnect/reconnect, forced Flush failure, close during all pending callback states, and a complete Debug/Release CTest suite were not reported in this checkpoint. The user-reported focused test and GUI evidence is not a substitute for those checks. See document 01 Section 23 and document 07 Section 15.

@@ -298,3 +298,17 @@ The Windows Media Foundation Webcam implementation now creates the Source Reader
 Each open reader owns a distinct callback-state object. Stop marks that state inactive, flushes the Source Reader, waits for \`OnFlush\` and active callback quiescence, then releases reader/media-source/MF/COM resources on the opening thread. The callback-arrival monotonic timestamp is propagated through \`WebcamCapture\` to \`RawFrame::capturedAt\`. The OpenCV fallback remains synchronous.
 
 This change only makes the Media Foundation sample-read request asynchronous. MainWindow's current source open/close path remains unchanged; device activation, reader creation, media-type negotiation, Flush acknowledgement, reader/source teardown, and COM/MF shutdown do not have verified maximum durations. The asynchronous prototype is not a bounded-lifecycle guarantee. See document 10 Section 26.19 and ENG-R22 in the central backlog.
+
+## 15. Webcam asynchronous-read runtime behavior and GUI status — 2026-11-30
+
+On develop commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`, the MainWindow status presentation was clarified for the asynchronous Media Foundation polling model:
+
+- `ADAPTOR INACTIVE` means Adaptor forwarding is inactive.
+- `ADAPTOR FORWARDING` means source frames are being forwarded to the Adaptor.
+- These labels describe Adaptor forwarding, not physical camera connectivity. A poll that has no completed asynchronous sample is not by itself evidence that the camera is offline.
+- The status is steady rather than blinking. The last known forwarding state is preserved while an asynchronous read poll has no completed frame.
+- Pause stops preview polling while retaining the open camera; Play resumes preview. Stop closes/releases the camera and enables camera selection. Camera switching therefore requires Stop; this behavior is intentional.
+
+The Project Owner reported Debug and Release builds of `WebcamCaptureTests` and `InputSourceApp) passing, `WebcamCaptureUnitTests` passing 1/1 in each configuration, and successful manual GUI/camera checks for the status, static-scene frame delivery, Pause/Play/Stop, and camera-selection behavior. See document 01 Section 23 and document 07 Section 15 for the dated evidence and limitations.
+
+This does not qualify the Media Foundation or OpenCV source for bounded lifecycle. Device activation/open, Flush acknowledgement, reader/source teardown, and COM/MF shutdown still lack verified maximum durations; the OpenCV fallback remains synchronous and unqualified.
