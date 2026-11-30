@@ -1068,7 +1068,6 @@ private:
                 return;
             }
             frameSequence_ = 0;
-            directPreviewStartedAt_ = std::chrono::steady_clock::now();
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
             previewLabel_->setText("Starting webcam preview...");
@@ -1150,6 +1149,7 @@ private:
                 return;
             }
             frameSequence_ = 0;
+            directPreviewStartedAt_ = std::chrono::steady_clock::now();
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
             previewLabel_->setText("Starting Direct preview...");
