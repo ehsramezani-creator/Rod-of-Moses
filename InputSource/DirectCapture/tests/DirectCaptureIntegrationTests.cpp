@@ -74,6 +74,17 @@ bool waitForFrame(
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (std::chrono::steady_clock::now() < deadline)
     {
+        // Pump the Win32 message queue for the STA capture thread.
+        MSG message{};
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+        {
+            if (message.message == WM_QUIT)
+                return false;
+
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+
         framecore::RawFrame frame;
         if (source.read(frame) && !frame.image.empty())
         {
