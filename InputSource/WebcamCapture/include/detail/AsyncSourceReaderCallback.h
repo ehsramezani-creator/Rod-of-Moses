@@ -5,6 +5,8 @@
 #include "AsyncFrameState.h"
 
 #include <Windows.h>
+#include <mfapi.h>
+#include <mfidl.h>
 #include <mfreadwrite.h>
 
 #include <memory>
