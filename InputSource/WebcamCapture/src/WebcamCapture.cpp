@@ -115,14 +115,8 @@ namespace
         {
         }
 
-        ~MediaFoundationSourceReaderOperations() override
-        {
-            if (reader_)
-            {
-                reader_->Release();
-                reader_ = nullptr;
-            }
-        }
+        // Non-owning adapter: WindowsCapture retains the COM reader and
+        // releases it only after this session has drained its callbacks.
 
         std::int32_t readSample() noexcept override
         {
@@ -316,7 +310,6 @@ struct WebcamCapture::WindowsCapture
             // alive until Flush/read completion and callback quiescence.
             session->close();
             session.reset();
-            reader = nullptr;
         }
         else if (reader && state)
         {
