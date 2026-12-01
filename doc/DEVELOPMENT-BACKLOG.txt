@@ -243,3 +243,5 @@ End of central development backlog.
 - **Workflow syntax follow-up (2026-12-01):** Run `46731047324` failed before job creation (empty jobs list). Readback found and removed duplicate `shell: pwsh` and report-file enumeration lines in the collector. No tests or application stages ran; hosted validation remains pending.
 
 - **Latest CI attempt (2026-12-01):** Run `46731154847` again passed the report fixture but failed at the E2E harness's `$LASTEXITCODE` lookup; report collection now correctly skipped because LDM validation did not start. The E2E harness was changed to `Start-Process` and its `ExitCode` property to isolate process exit handling. No application Configure/Build/CTest ran.
+
+- **Latest CI attempt (2026-12-01):** Run `46731380866` passed the report fixture but the E2E script failed PowerShell parsing in the newly introduced Start-Process argument-escaping expression. The child-process helper was rewritten with a complete, simpler quoted-argument implementation. No Configure/Build/CTest ran.

@@ -42,10 +42,20 @@ function Invoke-RunnerProcess {
     # Start-Process exposes the exact child ExitCode without depending on the
     # host's automatic $LASTEXITCODE variable or native-stderr preferences.
     $childArguments = @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ScriptPath) + $Arguments
-    $quotedArguments = foreach ($argument in $childArguments) {
-        $escaped = [string]$argument
-        $escaped = $escaped -replace '(\\*)"', '$1$1\"'
-        $escaped = $escaped -replace '(\\+)
+    $quotedArguments = ($childArguments | ForEach-Object { '"' + ([string]$_).Replace('"', '\"') + '"' }) -join ' '
+    $token = [guid]::NewGuid().ToString('N')
+    $stdoutPath = Join-Path $fixtureRoot ($token + '.stdout.log')
+    $stderrPath = Join-Path $fixtureRoot ($token + '.stderr.log')
+    $process = Start-Process -FilePath $script:WindowsPowerShellPath `
+        -ArgumentList $quotedArguments -Wait -PassThru -NoNewWindow `
+        -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    $output = @()
+    if (Test-Path -LiteralPath $stdoutPath -PathType Leaf) { $output += @(Get-Content -LiteralPath $stdoutPath) }
+    if (Test-Path -LiteralPath $stderrPath -PathType Leaf) { $output += @(Get-Content -LiteralPath $stderrPath) }
+    $code = [int]$process.ExitCode
+    if ($code -ne 0 -and $output.Count -gt 0) { Write-Host ($output -join [Environment]::NewLine) }
+    return [pscustomobject]@{ ExitCode = $code; Output = $output }
+}
 
 function Get-LatestJsonReport {
     param([string]$Directory)

@@ -954,3 +954,8 @@ The next workflow attempt (`46731047324`, commit `046d23a4c6c8e47422e9fcb30f3e54
 The next hosted run (`46731154847`, commit `d7bf7aa37dca5023a641e0dd7e599d1fd6030a51`) again passed the Schema v2 report fixture but stopped at the runner E2E fixture with the same strict-mode `$LASTEXITCODE` lookup error. The report collector correctly recognized that LDM validation had been skipped and completed without a secondary failure. The evidence localizes the remaining defect to child-process result handling in the E2E harness; no CMake configure, application build, or CTest stage ran.
 
 **Implemented correction on develop:** `Invoke-RunnerProcess` now uses `Start-Process -Wait -PassThru` and reads the child process's `ExitCode` property. Standard output and standard error are captured to unique temporary fixture logs and included in diagnostic output for nonzero child exits. This removes reliance on the host's automatic `$LASTEXITCODE` variable while preserving exact native exit-code assertions. The next run will determine whether the E2E scenarios and source-snapshot assertion pass.
+
+
+## 27.16 E2E argument quoting correction — 2026-12-01
+
+The hosted run `46731380866` passed the report fixture but the E2E script failed to parse: the first Start-Process argument-escaping edit had been truncated in the PowerShell source, producing a ParserError before the scenarios ran. The helper has been rewritten as a complete function with simple Windows argument quoting for the fixture's paths/flags, redirected output files, and `Start-Process.ExitCode` capture. No application validation ran in that attempt; the next workflow run must confirm parsing and behavior.

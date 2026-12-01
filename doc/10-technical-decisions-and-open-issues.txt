@@ -1178,3 +1178,8 @@ Workflow attempt `46731047324` failed before job creation; the Actions API retur
 ## 26.31 AUTO-R07 E2E child-process result handling — 2026-12-01
 
 Workflow run `46731154847` passed the report Schema v2 fixture but failed in the E2E harness at strict-mode `$LASTEXITCODE` access. The report collector correctly treated the skipped LDM validation step as a skip. The E2E helper has now been changed to use `Start-Process -Wait -PassThru`, redirect both output streams to unique fixture logs, and read the child process `ExitCode` property. No application Configure, Build, or CTest stage ran in that attempt; the next workflow execution must validate this change.
+
+
+## 26.32 AUTO-R07 E2E process-argument quoting correction — 2026-12-01
+
+Run `46731380866` passed the report fixture but the E2E script had a ParserError in the newly introduced Start-Process argument-escaping expression. The child-process helper was rewritten with simple quoted argument construction, redirected output logs, and process ExitCode capture. No E2E scenarios or application build/test stages executed in that run.
