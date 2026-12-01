@@ -371,3 +371,14 @@ The Project Owner reports successful local validation on develop commit 8835ec4c
 - The Main Application no longer displays Template Matching controls; input-source and Adaptor operations were reported to continue working.
 
 This confirms the Phase 1 structural separation and the stated GUI behavior on the Project Owner's local environment. The new window remains a placeholder: AlgorithmManager is not yet instantiated by the application, TemplateMatching is not yet registered as an IAlgorithmModule, and normalized frames are still consumed locally at the Adaptor boundary. Phase 2 remains deferred. These results do not qualify Direct, Recorded, or Webcam for bounded lifecycle, and do not establish hosted CI or clean-machine package acceptance. See document 01 Section 29, document 06 Section 18, document 10 Section 26.26, and the central ALG-2B backlog entry.
+
+
+## 21. Current capture and normalization scheduling boundary — 2026-12-01
+
+**Source baseline:** develop source commit `8835ec4ca6e9257893e39d3b448adffc156e71bd`; current develop HEAD at review time `102e89c9ae8b66df8c819268fb9dd7986f2a3b1f`.
+
+The live MainWindow path remains timer-driven on the GUI thread. `frameTimer_` invokes `updatePreview()`, which calls the source-specific Direct, Recorded, or Webcam read path. The corresponding frame conversion through FrameCore and presentation/active Adaptor submission remains synchronous in that event callback. Source open/close operations are also invoked from the MainWindow control path.
+
+The Media Foundation Webcam backend makes its Source Reader sample request asynchronous and publishes completed samples through a one-frame mailbox; MainWindow still polls that mailbox from the GUI timer. The OpenCV Webcam fallback and Recorded `VideoCapture` operations remain synchronous. Direct Windows Graphics Capture still polls `TryGetNextFrame()`; its `FrameArrived` callback is diagnostic and does not provide the frame to a worker mailbox. `InputSource/src/LifecycleTaskRunner.h` exists, but `InputSource/src/main.cpp` does not use it. No bounded-source admission gate or capture worker is wired into the active path.
+
+This is a current-source static description, not a responsiveness measurement or a bounded-lifecycle claim. Direct, Recorded, and Webcam remain unqualified for bounded lifecycle; do not move the live path to a worker until each required backend operation has a defensible cancellation/termination contract. See document 10 Section 26.27 and ENG-R22 in the central backlog.

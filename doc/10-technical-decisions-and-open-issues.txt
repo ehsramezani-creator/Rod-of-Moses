@@ -1099,3 +1099,46 @@ The owner also manually checked the active application GUI and reports:
 **Unchanged ENG-R22 boundary:** These build/test/GUI results do not prove cancellation acknowledgement or a maximum blocking interval for source open/read/seek/close. Direct, Recorded, and Webcam remain NOT ELIGIBLE for bounded source lifecycle on the existing backend evidence. Selected-HWND Windows Graphics Capture remains the accepted DirectCapture semantics; process isolation remains deferred under R-26.
 
 The detailed validation chronology is in document 01 Section 29; current architecture is in document 02 Section 20; AlgorithmManagement status is in document 06 Section 18; the central backlog records ALG-2B acceptance and Phase 2 deferral.
+
+
+## 26.27 ENG-R22 current-source re-audit — 2026-12-01
+
+**Source baseline:** the latest source-bearing commit on the current develop line is `8835ec4ca6e9257893e39d3b448adffc156e71bd`; current develop HEAD at review time is `102e89c9ae8b66df8c819268fb9dd7986f2a3b1f`. The source-bearing commits after the previously recorded callback-test seam include algorithm-tree separation and an Adaptor output-counter reset; they do not establish new backend cancellation or bounded-teardown guarantees.
+
+**Current source verified (static):**
+- MainWindow's `QTimer::timeout` invokes `updatePreview()`. Direct, Recorded, and Webcam reads, FrameCore conversion, preview handling, and active Adaptor submission remain in the GUI-thread callback. Source open/close is still invoked from MainWindow controls. `LifecycleTaskRunner.h` exists but is not used by `InputSource/src/main.cpp`; no bounded-source admission gate or capture worker is connected to this live path.
+- **Direct / Windows Graphics Capture:** the selected-HWND path is preserved. `FrameArrived` remains diagnostic-only; frame acquisition is polling through `TryGetNextFrame()`. Open/read/close have no qualified cancellation acknowledgement or maximum stop-to-return duration.
+- **Recorded / OpenCV:** `VideoCapture::open/read/set/release` remain synchronous. No repository-configured decoder interrupt callback or bounded open/read/seek/close contract is present.
+- **Webcam / Media Foundation:** asynchronous `ReadSample()`, one outstanding request, a one-frame mailbox, fatal source-event propagation, and the COM callback test seam are present. `WindowsCapture::close()` still waits for Flush acknowledgement and callback/read quiescence without a timeout; the Flush-failure path also waits without a verified bound. The OpenCV fallback remains synchronous.
+- The fail-closed `SourceLifecycleContract` remains a declaration/admission foundation, not a guarantee by itself. None of the three backends supplies qualified cancellation mode, maximum stop-to-return duration, evidence ID, and environment scope for every required operation.
+
+**Disposition:** Direct, Recorded, and Webcam remain **NOT ELIGIBLE** for bounded source lifecycle. A worker thread, asynchronous sample callback, or observed timing maximum does not establish a bounded operation contract. Do not wire an unqualified backend into a live worker or add an unbounded fallback. Process isolation remains deferred under R-26. No application source or tests were changed; no Build, CTest, GUI, hardware, profiling, or CI execution was performed.
+
+**Next sequence:** (1) Project Owner runs the already-added Windows COM callback tests in Debug/Release; (2) complete reader-owned callback interleaving, Flush-failure, pending-callback close, disconnect/reconnect, and owner-thread teardown coverage; (3) resolve WGC frame-pool/mailbox and full resource-owner lifecycle while preserving selected-HWND semantics; (4) investigate an interruptible Recorded decoder boundary; (5) qualify every required operation before connecting a bounded single-owner worker with bounded live Latest-frame and Recorded FIFO delivery, generation rejection, serialized FrameManager/Adaptor work, and GUI-thread presentation. The worker integration remains blocked until backend contracts are established.
+
+## 26.28 ENG-R28 coordinate-transform provenance — design proposal for Project Owner review — 2026-12-01
+
+**Status: PROPOSED — NOT ACCEPTED. No public contract or application code is changed by this proposal.**
+
+### Current source boundary
+
+- `adaptor::NormalizedFrame` carries image format, timestamps, source identity/descriptor, and sequence, but no transform metadata for the resize/crop/padding performed by `FrameNormalizer`.
+- `TemplateMatchingOutputV1` describes its rectangle as normalized-frame coordinates, but does not carry a machine-readable coordinate-space identifier or transform-chain version.
+- `AlgorithmManagement::CoordinateMapping` maps `PreparedFrame` back to `BaseFrame` using ROI, scale, content size, and padding. It is not used by the active Adaptor/AlgorithmInput path and does not extend to source-window or desktop geometry.
+- The current source descriptor does not provide a versioned client-area/window/desktop geometry snapshot. Recorded and Webcam frames have no inherent desktop mapping; Direct can only expose a window mapping when geometry for the exact captured HWND/frame is available.
+- The current point-mapping path does not explicitly reject non-finite coordinates or non-finite scale values. Invalid numeric behavior therefore needs to become part of the public contract and focused tests before external modules depend on it.
+
+### Recommended versioned model
+
+1. **Named spaces:** distinguish algorithm-output coordinates, normalized-frame pixels, standardized/source-frame pixels, and optional source-client, window, and desktop pixels. Screen/desktop coordinates must never be treated as game-world coordinates.
+2. **Per-frame immutable chain:** attach a versioned transform snapshot to the normalized frame or its immutable sidecar. Bind it to the exact source generation, source-session identity, frame sequence, and any source-geometry revision; do not look up mutable global window geometry later.
+3. **Explicit stages and order:** algorithm output → normalized frame → StandardFrame/source pixels → optional client/window/desktop coordinates. `FrameNormalizer` owns the StandardFrame-to-NormalizedFrame spatial transform (Stretch, Crop, Preserve/padding); the capture source owns optional source-client/window/desktop geometry. The existing PreparedFrame-to-BaseFrame mapping remains a separate preparation path until an approved bridge is designed.
+4. **Transform representation:** use a versioned 2D affine transform (or an equivalently explicit scale/translation type for the initial supported subset), with named from/to spaces, input/output dimensions, valid-content rectangle, invertibility, and operation provenance. Compose stages in the declared order; omit unavailable stages rather than inventing screen geometry.
+5. **Coordinate convention:** define top-left origin and positive X-right/Y-down orientation. Before implementation, explicitly approve pixel-center versus pixel-edge semantics; rectangle bounds should use one documented half-open convention, with explicit conversion for OpenCV pixel-index points.
+6. **Mapping results:** reject NaN/Inf, singular transforms, invalid dimensions, overflow, and malformed rectangles. Return an explicit status for fully valid, partially clipped, outside-content, padded-region, and unavailable mappings. Map all rectangle corners before forming a destination bounding rectangle; do not silently clamp or claim precision that the source geometry cannot support.
+7. **Stale-source protection:** reject mappings whose generation, source-session identity, sequence, or geometry revision does not match the result's originating frame. Window move/resize, DPI changes, and monitor-layout changes must invalidate or version the relevant geometry snapshot.
+8. **Focused tests:** identity and inverse round-trip; Stretch/Crop/Preserve and asymmetric padding; ROI composition; rectangle corner mapping; boundary and partially clipped cases; NaN/Inf and singular/overflow rejection; missing optional desktop geometry; stale generation/session/sequence; and geometry revision changes after move/resize/DPI/monitor updates.
+
+### Approval boundary
+
+The Project Owner must approve the public types, coordinate convention, transform representation, source-geometry ownership, and behavior for unavailable/clipped mappings before any implementation or public-contract change. Until that approval, keep `NormalizedFrame`, `AlgorithmInput`, `TemplateMatchingOutputV1`, `CoordinateMapping`, and source descriptors unchanged. This proposal is a design deliverable only; no screen/window/desktop coordinates may be inferred from frame dimensions or display labels.

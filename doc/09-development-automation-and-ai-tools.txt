@@ -901,3 +901,24 @@ This current-state note supersedes older OPEN/PAUSED summaries in Sections 4, 12
 - **AUTO-MAINT — OPEN / READ-ONLY:** periodic review only; no dependency merges or repository/security-setting changes.
 
 The 2026-11-28 branch direction makes `develop` the sole write branch and `hardstone`/`master` read-only. This does not authorize branch promotion/synchronization or hosted/cloud execution. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task/status register; do not maintain a duplicate checklist here.
+
+
+## 27.11 AUTO-MAINT read-only refresh — 2026-12-01
+
+A fresh read-only review was performed against GitHub metadata, the current Dependabot/vcpkg configuration, the pinned vcpkg registry, and official Qt/OpenCV release/security information.
+
+**Repository and automation state**
+- Repository visibility: **private**; default branch: `master`.
+- Open Pull Requests: **0**. Published Releases: **0**.
+- Current branches: `develop`, `hardstone`, and `master`; `auto` is absent. The branch API reports `protected=false` for the listed branches; this field alone does not establish repository ruleset or required-check state.
+- `.github/dependabot.yml` remains configured for weekly Monday GitHub Actions and vcpkg updates, both targeting `develop`, with a five-open-PR limit per ecosystem.
+- The project pins vcpkg baseline `a4f7741c53c97354fc43222fea17955c657dd549` (2026-11-04). At that baseline, `qtbase` is 6.11.3#0 and `opencv` is 4.14.0. The current upstream vcpkg master baseline checked on 2026-12-01 resolves QtBase 6.12.0 and OpenCV 4.14.0; the current registry does not yet list QtBase 6.12.1. The upstream 6.11.3#1 port revision changes a DNS-lookup CMake variable spelling and is not the CVE-2026-116337 patch.
+
+**Dependency/security review**
+- Qt 6.12.1 was released on 2026-11-24 with more than 500 bug fixes, security improvements, and quality updates. Qt's advisory for **CVE-2026-116337** describes uncontrolled resource consumption in Qt Network HTTP response handling and provides a patch for the 6.11 branch plus a Qt 6.12.1 fix. The project's pinned QtBase 6.11.3 line therefore needs an explicit patch/version review before the next dependency-baseline decision.
+- The pinned vcpkg `qtbase` manifest enables `windeployqt`; that feature depends on the QtBase `network` feature. A source search found no direct `QNetworkAccessManager`, `QNetworkReply`, or `Qt6::Network` references. This means the vulnerable HTTP path was not identified in current application source, but it does not establish that the dependency component is unreachable or that the project is free of exposure. Record this as a potential dependency risk, not a confirmed exploitable path.
+- OpenCV 4.14.0 remains the latest listed 4.x release. OpenCV 5.1.0 was released on 2026-11-20, but it is a new major line and is not a routine maintenance update for this project.
+- Official references: Qt CVE-2026-116337 advisory (https://www.qt.io/blog/security-issue-cve-2026-116337); Qt 6.12.1 release (https://www.qt.io/blog/qt-6.12.1-released); Qt 6.11 patch files (https://download.qt.io/official_releases/qt/6.11/CVE-2026-116337-qtbase-6.11-0001.diff and https://download.qt.io/official_releases/qt/6.11/CVE-2026-116337-qtbase-6.11-0002.diff); OpenCV release list (https://opencv.org/releases/).
+- Dependabot, secret-scanning, and code-scanning alert endpoints did not return alert data through the available read-only interface. Their live state remains **UNKNOWN**; no absence-of-alerts claim is made.
+
+**Disposition and boundaries:** AUTO-MAINT remains an open recurring read-only task. No dependency baseline/port change, patch application, merge, repository/security-setting change, Windows compatibility test, workflow run, CI/cloud action, or additional spend was performed. Review the Qt patch/upgrade path and confirm actual Qt Network reachability as a separately authorized follow-up; never auto-merge dependency updates.
