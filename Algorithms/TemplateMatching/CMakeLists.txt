@@ -1,4 +1,5 @@
 add_library(TemplateMatching STATIC
+    include/TemplateMatching/TemplateMatchingOutputV2.h
     src/TemplateMatchingConnector.cpp
 )
 

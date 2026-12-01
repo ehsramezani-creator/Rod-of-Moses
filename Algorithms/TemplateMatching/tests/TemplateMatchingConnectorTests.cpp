@@ -1,5 +1,5 @@
 #include "TemplateMatching/TemplateMatchingConnector.h"
-#include "TemplateMatching/TemplateMatchingOutputV1.h"
+#include "TemplateMatching/TemplateMatchingOutputV2.h"
 
 #include <opencv2/core.hpp>
 
@@ -35,8 +35,21 @@ algorithm_connector::AlgorithmInput makeInput(const cv::Mat& image)
     auto frame = std::make_shared<adaptor::NormalizedFrame>();
     frame->image = image.clone();
     frame->sourceName = "synthetic-test";
+    frame->sequence = 73;
     frame->pixelFormat = adaptor::PixelFormat::BGR8;
     frame->colorSpace = adaptor::ColorSpace::BGR;
+
+    adaptor::CoordinateTransformV1 transform;
+    transform.inputWidth = image.cols;
+    transform.inputHeight = image.rows;
+    transform.outputWidth = image.cols;
+    transform.outputHeight = image.rows;
+    transform.validInputRegion = {
+        0.0, 0.0, static_cast<double>(image.cols), static_cast<double>(image.rows)};
+    transform.sourceName = frame->sourceName;
+    transform.frameSequence = frame->sequence;
+    frame->coordinateTransform = transform;
+
     return {frame, {}, std::chrono::steady_clock::now(), 1};
 }
 }
@@ -57,12 +70,21 @@ int main()
     const auto matched = connector.process(makeInput(source));
     check(matched.result.succeeded, "exact template execution succeeds");
     const auto output = std::dynamic_pointer_cast<
-        const templatematching::TemplateMatchingOutputV1>(matched.output);
-    check(static_cast<bool>(output), "typed output is present");
+        const templatematching::TemplateMatchingOutputV2>(matched.output);
+    check(static_cast<bool>(output), "typed V2 output is present");
+    check(output->schemaVersion() == 2, "output reports schema version 2");
     check(output->state == templatematching::TemplateMatchState::Matched,
           "exact template is matched");
     check(output->rectangle == cv::Rect(9, 7, templ.cols, templ.rows),
           "match rectangle uses normalized-frame coordinates");
+    check(output->coordinateSpace ==
+              adaptor::CoordinateSpace::NormalizedFramePixels,
+          "output declares its coordinate space explicitly");
+    check(output->frameSequence == 73 && output->sourceGeneration == 1 &&
+          output->coordinateTransform.has_value() &&
+          output->coordinateTransform->frameSequence == 73 &&
+          output->coordinateTransform->sourceGeneration == 1,
+          "output preserves the originating frame sequence and transform provenance");
     check(output->score <= config.acceptanceThreshold, "raw score meets threshold");
     connector.shutdown();
 
@@ -71,7 +93,7 @@ int main()
     check(noMatch.initialize(), "no-match configuration initializes");
     const auto missed = noMatch.process(makeInput(blank));
     const auto missedOutput = std::dynamic_pointer_cast<
-        const templatematching::TemplateMatchingOutputV1>(missed.output);
+        const templatematching::TemplateMatchingOutputV2>(missed.output);
     check(missed.result.succeeded, "NoMatch is a successful execution");
     check(missedOutput && missedOutput->state ==
           templatematching::TemplateMatchState::NoMatch, "threshold rejects blank frame");

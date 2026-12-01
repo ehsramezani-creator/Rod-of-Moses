@@ -447,7 +447,7 @@ The detailed dependency order, implementation tasks, acceptance criteria, cross-
 
 - **R-19 — OPEN:** decide the AlgorithmManagement runtime boundary; integrate or explicitly defer FramePreparationService while preserving one authoritative dispatch path. The active Template Matching path still uses AlgorithmDispatcher directly.
 - **R-22 — OPEN:** define bounded capture/normalization scheduling away from the GUI thread after ownership, lifecycle, cancellation, and shutdown contracts are stable.
-- **R-28 — OPEN:** define versioned coordinate-transform provenance and round-trip/error-boundary behavior from algorithm output to source/window/desktop coordinates.
+- **R-28 — OPEN at this 2026-11-23 checkpoint:** define versioned coordinate-transform provenance and round-trip/error-boundary behavior from algorithm output to source/window/desktop coordinates. The later approved phase-1 implementation and remaining limitations are recorded in Section 26.28.
 
 ### Branch-topology item
 
@@ -1116,29 +1116,28 @@ The detailed validation chronology is in document 01 Section 29; current archite
 
 **Next sequence:** (1) Project Owner runs the already-added Windows COM callback tests in Debug/Release; (2) complete reader-owned callback interleaving, Flush-failure, pending-callback close, disconnect/reconnect, and owner-thread teardown coverage; (3) resolve WGC frame-pool/mailbox and full resource-owner lifecycle while preserving selected-HWND semantics; (4) investigate an interruptible Recorded decoder boundary; (5) qualify every required operation before connecting a bounded single-owner worker with bounded live Latest-frame and Recorded FIFO delivery, generation rejection, serialized FrameManager/Adaptor work, and GUI-thread presentation. The worker integration remains blocked until backend contracts are established.
 
-## 26.28 ENG-R28 coordinate-transform provenance — design proposal for Project Owner review — 2026-12-01
+## 26.28 ENG-R28 coordinate-transform provenance — approved convention and Adaptor phase 1 — 2026-12-01
 
-**Status: PROPOSED — NOT ACCEPTED. No public contract or application code is changed by this proposal.**
+**Status: COORDINATE CONVENTION APPROVED; PHASE 1 SOURCE IMPLEMENTED; END-TO-END PROVENANCE REMAINS OPEN.** The Project Owner approved the following convention on 2026-12-01: top-left origin, positive X right, positive Y down, pixel-edge coordinates, half-open rectangles `[left,right) × [top,bottom)`, and versioned 2D affine transforms.
 
-### Current source boundary
+### Implemented source boundary
 
-- `adaptor::NormalizedFrame` carries image format, timestamps, source identity/descriptor, and sequence, but no transform metadata for the resize/crop/padding performed by `FrameNormalizer`.
-- `TemplateMatchingOutputV1` describes its rectangle as normalized-frame coordinates, but does not carry a machine-readable coordinate-space identifier or transform-chain version.
-- `AlgorithmManagement::CoordinateMapping` maps `PreparedFrame` back to `BaseFrame` using ROI, scale, content size, and padding. It is not used by the active Adaptor/AlgorithmInput path and does not extend to source-window or desktop geometry.
-- The current source descriptor does not provide a versioned client-area/window/desktop geometry snapshot. Recorded and Webcam frames have no inherent desktop mapping; Direct can only expose a window mapping when geometry for the exact captured HWND/frame is available.
-- The current point-mapping path does not explicitly reject non-finite coordinates or non-finite scale values. Invalid numeric behavior therefore needs to become part of the public contract and focused tests before external modules depend on it.
+- Added `adaptor::CoordinateTransformV1` in `Adaptor/include/Adaptor/FrameCoordinateTransform.h`. It names source/destination spaces, stores input/output dimensions, a six-coefficient affine matrix, valid-input bounds, operation provenance, and source name/ID/frame sequence. TemplateMatchingOutputV2 binds the dispatcher source-generation from AlgorithmInput into its output transform snapshot.
+- Added explicit coordinate-space names for algorithm-output, normalized-frame, standardized-frame, source-client, window, and desktop pixels. Only the normalized-frame → standardized-frame stage is currently emitted by Adaptor.
+- `FrameNormalizer` now records the exact Identity, Stretch, Crop, or Preserve transform using the same rounded resized dimensions and crop/padding offsets used by pixel normalization. Preserve records the non-padding content rectangle; Crop records the source offset introduced by the centered crop.
+- `NormalizedFrame` carries the optional transform and preserves it when copied. Mapping supports axis-aligned affine inverse for the current normalization stage, point mapping, all-four-corner rectangle mapping, half-open bounds, and explicit statuses for valid, partially clipped, outside-content, padded-region, invalid-input, and invalid-transform results. Inverse mapping is withheld for rotation/shear until valid-region polygon metadata is available.
+- `TemplateMatchingOutputV2` explicitly declares its rectangle coordinate space as NormalizedFramePixels and carries the originating frame sequence and optional transform snapshot. Its rectangle remains in normalized-frame coordinates; consumers must apply the attached transform to reach StandardFrame pixels. The previous V1 schema remains unchanged.
+- Focused cases were added to `FrameNormalizerTests` and `TemplateMatchingConnectorTests` for policy transforms, padding, crop offsets, inverse round-trip, rectangle mapping, half-open edges, copy provenance, and invalid numeric/singular transforms. These tests have **not** been executed.
 
-### Recommended versioned model
+### Current limitations and next phase
 
-1. **Named spaces:** distinguish algorithm-output coordinates, normalized-frame pixels, standardized/source-frame pixels, and optional source-client, window, and desktop pixels. Screen/desktop coordinates must never be treated as game-world coordinates.
-2. **Per-frame immutable chain:** attach a versioned transform snapshot to the normalized frame or its immutable sidecar. Bind it to the exact source generation, source-session identity, frame sequence, and any source-geometry revision; do not look up mutable global window geometry later.
-3. **Explicit stages and order:** algorithm output → normalized frame → StandardFrame/source pixels → optional client/window/desktop coordinates. `FrameNormalizer` owns the StandardFrame-to-NormalizedFrame spatial transform (Stretch, Crop, Preserve/padding); the capture source owns optional source-client/window/desktop geometry. The existing PreparedFrame-to-BaseFrame mapping remains a separate preparation path until an approved bridge is designed.
-4. **Transform representation:** use a versioned 2D affine transform (or an equivalently explicit scale/translation type for the initial supported subset), with named from/to spaces, input/output dimensions, valid-content rectangle, invertibility, and operation provenance. Compose stages in the declared order; omit unavailable stages rather than inventing screen geometry.
-5. **Coordinate convention:** define top-left origin and positive X-right/Y-down orientation. Before implementation, explicitly approve pixel-center versus pixel-edge semantics; rectangle bounds should use one documented half-open convention, with explicit conversion for OpenCV pixel-index points.
-6. **Mapping results:** reject NaN/Inf, singular transforms, invalid dimensions, overflow, and malformed rectangles. Return an explicit status for fully valid, partially clipped, outside-content, padded-region, and unavailable mappings. Map all rectangle corners before forming a destination bounding rectangle; do not silently clamp or claim precision that the source geometry cannot support.
-7. **Stale-source protection:** reject mappings whose generation, source-session identity, sequence, or geometry revision does not match the result's originating frame. Window move/resize, DPI changes, and monitor-layout changes must invalidate or version the relevant geometry snapshot.
-8. **Focused tests:** identity and inverse round-trip; Stretch/Crop/Preserve and asymmetric padding; ROI composition; rectangle corner mapping; boundary and partially clipped cases; NaN/Inf and singular/overflow rejection; missing optional desktop geometry; stale generation/session/sequence; and geometry revision changes after move/resize/DPI/monitor updates.
+- `StandardFrame` and `SourceDescriptor` currently do not supply a source-session ID or per-frame source-geometry revision to Adaptor. The dispatcher source-generation is available in `AlgorithmInput` and is copied into the TemplateMatchingOutputV2 output snapshot; the earlier NormalizedFrame transform remains pre-dispatch and does not carry it. The optional source-session ID and geometry-revision fields remain unset; no geometry-revision check is claimed.
+- No source-client, window, or desktop transform is emitted. Recorded and Webcam sources do not inherently have desktop geometry; Direct may add it only from an exact, frame-correlated capture-window geometry snapshot.
+- The generic AlgorithmOutputPixels space is named but no generic algorithm-output transform contract is implemented. Template Matching's rectangle is explicitly in normalized-frame space.
+- Transform composition across multiple stages, the separate PreparedFrame/ROI mapping bridge, source-window/client/desktop ownership, geometry invalidation on move/resize/DPI/monitor changes, and stale-result rejection remain open. Screen/desktop coordinates must never be treated as game-world coordinates.
+- The existing `AlgorithmManagement::CoordinateMapping` remains a separate PreparedFrame → BaseFrame mapping and has not been silently replaced or wired into the active Adaptor path.
 
-### Approval boundary
+### Approval and evidence boundary
 
-The Project Owner must approve the public types, coordinate convention, transform representation, source-geometry ownership, and behavior for unavailable/clipped mappings before any implementation or public-contract change. Until that approval, keep `NormalizedFrame`, `AlgorithmInput`, `TemplateMatchingOutputV1`, `CoordinateMapping`, and source descriptors unchanged. This proposal is a design deliverable only; no screen/window/desktop coordinates may be inferred from frame dimensions or display labels.
+The coordinate convention and affine representation are approved. The implementation is a partial, source-level delivery only; no build, test, GUI, hardware, or runtime validation was performed. Any additional public contract for source-session identity or source-client/window/desktop geometry must be based on exact source evidence and remain within an explicitly approved follow-up. Until such data is available, unavailable stages must remain absent rather than inferred from frame dimensions or display labels.
+

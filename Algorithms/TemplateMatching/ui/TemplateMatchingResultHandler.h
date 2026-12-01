@@ -1,7 +1,7 @@
 #pragma once
 
 #include "AlgorithmConnector/AlgorithmDispatcher.h"
-#include "TemplateMatching/TemplateMatchingOutputV1.h"
+#include "TemplateMatching/TemplateMatchingOutputV2.h"
 
 #include <QLabel>
 #include <QMetaObject>
@@ -52,7 +52,7 @@ public:
                         }
 
                         const auto match =
-                            std::dynamic_pointer_cast<const templatematching::TemplateMatchingOutputV1>(
+                            std::dynamic_pointer_cast<const templatematching::TemplateMatchingOutputV2>(
                                 output);
                         if (!match)
                         {

@@ -59,6 +59,15 @@ Adaptor is the profile-driven preparation layer. Its documented components are:
 
 The Adaptor's contract is generic. Model-specific preprocessing, model APIs, OCR, detection, or tracking logic do not belong here.
 
+### Adaptor coordinate provenance
+
+The approved coordinate convention is top-left origin, +X right, +Y down, pixel-edge coordinates, and half-open rectangles `[left,right) × [top,bottom)`. OpenCV integer pixel-index points refer to pixel centers and require an explicit +0.5 conversion when used with this convention.
+
+`FrameNormalizer` emits a version-1 affine transform from NormalizedFramePixels to StandardFramePixels for Identity, Stretch, Crop, and Preserve. It records input/output dimensions, operation provenance, and the valid non-padding content rectangle. Point/rectangle mapping reports invalid, outside, padded, and partially clipped cases rather than silently clamping. The transform is copied with NormalizedFrame.
+
+This is only the first spatial stage. The dispatcher source-generation is attached to the TemplateMatchingOutputV2 result snapshot from AlgorithmInput; the pre-dispatch NormalizedFrame transform has no source-generation/session binding. StandardFrame/SourceDescriptor still do not provide a source-session ID or exact source-client/window/desktop geometry revisions; no such mapping is inferred. TemplateMatchingOutputV2 identifies its rectangle as NormalizedFramePixels and carries the source frame sequence plus the optional Adaptor transform. See document 10 Section 26.28 and ENG-R28 in the central backlog.
+
+
 ### AlgorithmConnector
 
 The documented connector layer includes:

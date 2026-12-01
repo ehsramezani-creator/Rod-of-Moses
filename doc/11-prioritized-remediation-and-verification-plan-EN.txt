@@ -237,6 +237,8 @@ P0 means correctness/evidence blockers before relying on the affected behavior. 
 
 **Observed in hardstone:** `NormalizedFrame` carries pixels, source descriptor, sequence, and timestamps, but no transform metadata for resize/crop/padding. Template Matching output is expressed in normalized-frame coordinates. `AlgorithmManagement::CoordinateMapping` maps prepared pixels to BaseFrame, but is disconnected from the active path and does not map to window/client/desktop coordinates. Its current point mapping also needs finite-input validation.
 
+**Current develop update (2026-12-01):** ENG-R28 phase 1 now adds a versioned NormalizedFramePixels → StandardFramePixels affine transform to Adaptor and upgrades the Template Matching connector output to schema V2 with an explicit coordinate-space identifier, frame sequence, dispatcher source-generation, and optional transform snapshot. The existing PreparedFrame/CoordinateMapping path remains separate. Source-session identity, exact client/window/desktop geometry revisions, transform-chain composition, stale-geometry rejection, and validation remain open; see document 10 Section 26.28.
+
 **Implementation tasks:**
 1. Define coordinate spaces, units, origin convention, pixel-edge/center convention, and rectangle semantics.
 2. Attach immutable, versioned transform metadata to each frame as it passes through crop, resize, padding, normalization, and preparation.

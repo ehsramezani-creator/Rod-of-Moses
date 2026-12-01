@@ -1,5 +1,5 @@
 #include "TemplateMatching/TemplateMatchingConnector.h"
-#include "TemplateMatching/TemplateMatchingOutputV1.h"
+#include "TemplateMatching/TemplateMatchingOutputV2.h"
 
 #include <algorithm>
 #include <cmath>
@@ -116,9 +116,14 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
         const cv::Rect rectangle = matched
             ? cv::Rect(location, templateImage_.size()) : cv::Rect{};
 
-        execution.output = std::make_shared<const TemplateMatchingOutputV1>(
+        auto frameTransform = input.frame->coordinateTransform;
+        if (frameTransform)
+            frameTransform->sourceGeneration = input.generation;
+
+        execution.output = std::make_shared<const TemplateMatchingOutputV2>(
             matched ? TemplateMatchState::Matched : TemplateMatchState::NoMatch,
-            score, config_.method, rectangle);
+            score, config_.method, rectangle, input.frame->sequence,
+            input.generation, std::move(frameTransform));
         result.succeeded = true;
         result.message = matched ? "Template matched" : "No template match met the threshold";
     }

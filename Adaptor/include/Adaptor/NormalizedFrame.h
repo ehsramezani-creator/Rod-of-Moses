@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Adaptor/FrameCoordinateTransform.h"
 #include "Adaptor/ProcessingProfile.h"
 #include "FrameSource.h"
 
@@ -28,6 +29,10 @@ struct NormalizedFrame final
     std::string sourceName;
     framecore::SourceDescriptor sourceDescriptor;
     std::uint64_t sequence = 0;
+    // Versioned normalized-pixel -> standardized-source-pixel transform.
+    // Source-client/window/desktop stages are absent until the capture source
+    // can provide exact per-frame geometry.
+    std::optional<CoordinateTransformV1> coordinateTransform;
 
     NormalizedFrame() = default;
 
@@ -40,7 +45,8 @@ struct NormalizedFrame final
           normalizedAt(other.normalizedAt),
           sourceName(other.sourceName),
           sourceDescriptor(other.sourceDescriptor),
-          sequence(other.sequence)
+          sequence(other.sequence),
+          coordinateTransform(other.coordinateTransform)
     {
     }
 
@@ -58,6 +64,7 @@ struct NormalizedFrame final
             sourceName = other.sourceName;
             sourceDescriptor = other.sourceDescriptor;
             sequence = other.sequence;
+            coordinateTransform = other.coordinateTransform;
         }
         return *this;
     }
@@ -69,6 +76,20 @@ struct NormalizedFrame final
     {
         if (image.empty() || sourceName.empty())
             return false;
+
+        if (coordinateTransform)
+        {
+            const auto& transform = *coordinateTransform;
+            if (!transform.isValid() ||
+                transform.fromSpace != CoordinateSpace::NormalizedFramePixels ||
+                transform.toSpace != CoordinateSpace::StandardFramePixels ||
+                transform.inputWidth != image.cols ||
+                transform.inputHeight != image.rows ||
+                transform.sourceName != sourceName ||
+                transform.sourceId != sourceDescriptor.sourceId ||
+                transform.frameSequence != sequence)
+                return false;
+        }
 
         const bool validFormatColorPair =
             (pixelFormat == PixelFormat::BGR8 && colorSpace == ColorSpace::BGR) ||
