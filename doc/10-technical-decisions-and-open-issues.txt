@@ -1168,3 +1168,8 @@ The existing `WebcamCaptureUnitTests` target now includes deterministic injected
 The Project Owner confirmed that the repository is public and directed continuation of the Windows automation work. GitHub standard hosted `windows-latest` runners are free for public repositories; this does not extend to larger runners. The authorized validation boundary is one bounded workflow cycle on `develop`, including corrective reruns for defects found within the same cycle. No paid fallback, quota/account/security-setting changes, additional cloud spend, GUI/hardware validation, clean-machine package acceptance, or unrelated future CI execution is authorized.
 
 The first corrected source-snapshot run `46730723290` passed the report Schema v2 fixture, then exposed strict-mode handling of an uninitialized `$LASTEXITCODE` in the E2E fixture. The workflow's report collector also failed secondarily because the LDM report directory was absent after the validation step was skipped. The E2E child-process invocation and collector skip handling were corrected in the subsequent develop commit. This is an implementation checkpoint only; full Windows application validation remains pending.
+
+
+## 26.30 AUTO-R07 workflow-definition correction — 2026-12-01
+
+Workflow attempt `46731047324` failed before job creation; the Actions API returned no jobs. Static inspection found duplicate `shell: pwsh` and `$files` enumeration lines in the report collector, introduced during the previous correction. These duplicates were removed. This attempt provides no fixture or application validation evidence; the public Windows CI cycle remains incomplete.

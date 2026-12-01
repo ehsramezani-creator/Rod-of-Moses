@@ -239,3 +239,5 @@ A task is not considered transferred until both the central entry and source bac
 ---
 
 End of central development backlog.
+
+- **Workflow syntax follow-up (2026-12-01):** Run `46731047324` failed before job creation (empty jobs list). Readback found and removed duplicate `shell: pwsh` and report-file enumeration lines in the collector. No tests or application stages ran; hosted validation remains pending.

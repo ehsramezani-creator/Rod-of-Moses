@@ -860,3 +860,8 @@ The develop correction copies `InputSource`, `Adaptor`, and `Algorithms` into th
 The first post-source-snapshot correction workflow run `46730723290` passed all Schema v2 report fixture assertions. The automation runner E2E fixture then failed before its scenario assertions because strict mode attempted to read `$LASTEXITCODE` before initialization while invoking its Windows PowerShell child process. Since this fixture step failed, vcpkg synchronization and application Configure/Build/CTest were skipped. The report collector then produced a secondary missing-directory failure because the LDM validation step had not started.
 
 The develop correction explicitly resolves `powershell.exe`, initializes the native exit-code variable before child invocation, and captures the resulting code. The workflow collector now treats a missing report directory as an expected skip only when the LDM validation step itself was skipped; it remains strict when a validation attempt should have produced a report. No Build, CTest, artifact, or package success is inferred from this correction; the next workflow run must establish those results.
+
+
+## 35. Windows workflow definition correction — 2026-12-01
+
+Workflow run `46731047324` for commit `046d23a4c6c8e47422e9fcb30f3e5479ea8ce599` failed before job creation; GitHub returned an empty jobs list. Readback of the exact workflow file found duplicate `shell: pwsh` and duplicate report-file enumeration lines in the report collector. Both duplicates were removed. No automation fixture or application build/test stage ran during this attempt. The next hosted run must verify the corrected workflow syntax and execution path.

@@ -942,3 +942,8 @@ The first post-correction Windows workflow run (`46730723290`, commit `e177b7d80
 **Implemented correction on develop:** The E2E fixture now resolves the Windows PowerShell executable explicitly and initializes the global native exit-code variable before invoking each child process, preserving exact child exit-code capture under strict mode. The report collector now distinguishes a legitimately skipped LDM validation step from a missing report after an attempted validation, avoiding a misleading secondary failure while retaining strict checks when validation actually ran.
 
 The current bounded public Windows CI validation cycle includes corrective reruns for defects discovered by its own fixture/collection stages. No test success is claimed for this correction until the next workflow run completes. The workflow's subsequent application stages and artifact checks remain pending.
+
+
+## 27.14 Workflow YAML validation correction — 2026-12-01
+
+The next workflow attempt (`46731047324`, commit `046d23a4c6c8e47422e9fcb30f3e5479ea8ce599`) failed before creating a job; the Actions API returned an empty job list. Static readback identified duplicate `shell: pwsh` and duplicate `$files` enumeration lines in the report-collection step, introduced while adding the skipped-validation guard. Both duplicate lines have been removed. No fixture, vcpkg, CMake, Build, or CTest stage ran in this attempt. The workflow must be re-evaluated by the next hosted run; no success is claimed.

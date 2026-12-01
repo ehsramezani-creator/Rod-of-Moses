@@ -102,7 +102,6 @@ jobs:
           RUNNER_EXIT_CODE: ${{ steps.validate.outputs.runner_exit_code }}
           VALIDATION_OUTCOME: ${{ steps.validate.outcome }}
         shell: pwsh
-        shell: pwsh
         run: |
           $key = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $dir = Join-Path $env:RUNNER_TEMP "RodOfMoses\reports\$key"
@@ -113,7 +112,6 @@ jobs:
             }
             throw "Runner report directory was not created: $dir"
           }
-          $files = @(Get-ChildItem -LiteralPath $dir -Filter '*-summary.json' -File)
           $files = @(Get-ChildItem -LiteralPath $dir -Filter '*-summary.json' -File)
 
           if ($files.Count -ne 1) {
