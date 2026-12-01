@@ -865,3 +865,8 @@ The develop correction explicitly resolves `powershell.exe`, initializes the nat
 ## 35. Windows workflow definition correction — 2026-12-01
 
 Workflow run `46731047324` for commit `046d23a4c6c8e47422e9fcb30f3e5479ea8ce599` failed before job creation; GitHub returned an empty jobs list. Readback of the exact workflow file found duplicate `shell: pwsh` and duplicate report-file enumeration lines in the report collector. Both duplicates were removed. No automation fixture or application build/test stage ran during this attempt. The next hosted run must verify the corrected workflow syntax and execution path.
+
+
+## 36. Windows E2E child-process exit handling — 2026-12-01
+
+Workflow run `46731154847` again passed the report Schema v2 fixture but failed before the runner E2E scenarios because strict-mode access to `$LASTEXITCODE` remained unreliable in the nested PowerShell process harness. The report collector correctly recognized that application validation was skipped and did not add a secondary failure. The E2E harness was revised to use `Start-Process -Wait -PassThru`, capture stdout/stderr in unique temporary logs, and read the child process `ExitCode` property directly. No application Configure/Build/CTest evidence was produced in that run.

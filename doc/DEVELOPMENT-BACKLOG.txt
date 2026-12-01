@@ -97,7 +97,7 @@ The Project Owner's 2026-11-28 direction supersedes the temporary `auto`-only au
 
 ### AUTO-R07 — Hosted Windows CI, reports/artifacts, and package evidence
 
-- **Status:** OPEN — SOURCE-SNAPSHOT DEFECT CORRECTED; AUTOMATION FIXTURE HOST ISSUE CORRECTED; PUBLIC WINDOWS CI VALIDATION CYCLE IN PROGRESS
+- **Status:** OPEN — SOURCE-SNAPSHOT DEFECT CORRECTED; E2E CHILD-PROCESS EXIT HANDLING REWORKED; PUBLIC WINDOWS CI VALIDATION CYCLE IN PROGRESS
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-07); doc/09-development-automation-and-ai-tools.txt, Sections 20.2 and 26 (current automation source audit and report/CI evidence boundaries).
 - **Task:** Obtain current Windows/cloud Configure, Debug/Release Build and CTest evidence; verify Schema v2 report/log/artifact upload and retrieval; verify standalone Release package on a clean machine.
 - **Historical read-only evidence (2026-11-24):** Runs 42486233737, 44133290850, and 45266373872 each ended in approximately 2–3 seconds with an empty job `steps` array and `runner_id=0`; no retrievable logs or artifacts were available. This showed failure before recorded step execution and did not establish the root cause.
@@ -241,3 +241,5 @@ A task is not considered transferred until both the central entry and source bac
 End of central development backlog.
 
 - **Workflow syntax follow-up (2026-12-01):** Run `46731047324` failed before job creation (empty jobs list). Readback found and removed duplicate `shell: pwsh` and report-file enumeration lines in the collector. No tests or application stages ran; hosted validation remains pending.
+
+- **Latest CI attempt (2026-12-01):** Run `46731154847` again passed the report fixture but failed at the E2E harness's `$LASTEXITCODE` lookup; report collection now correctly skipped because LDM validation did not start. The E2E harness was changed to `Start-Process` and its `ExitCode` property to isolate process exit handling. No application Configure/Build/CTest ran.
