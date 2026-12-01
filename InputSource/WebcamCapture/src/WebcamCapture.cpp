@@ -292,6 +292,7 @@ struct WebcamCapture::WindowsCapture
     IMFSourceReader* reader = nullptr; // Owned here; released after session close.
     std::shared_ptr<webcam_detail::AsyncFrameState> state;
     std::unique_ptr<webcam_detail::AsyncSourceReaderSession> session;
+    mutable std::mutex sessionMutex;
     bool ownsCom = false;
     bool mediaFoundationStarted = false;
     int width = 0;
@@ -304,6 +305,7 @@ struct WebcamCapture::WindowsCapture
 
     void close()
     {
+        std::lock_guard sessionLock(sessionMutex);
         if (session)
         {
             // The session keeps the Source Reader adapter and callback state
@@ -439,8 +441,11 @@ struct WebcamCapture::WindowsCapture
         {
             auto operations =
                 std::make_unique<MediaFoundationSourceReaderOperations>(reader);
-            session = std::make_unique<webcam_detail::AsyncSourceReaderSession>(
-                state, std::move(operations));
+            auto newSession =
+                std::make_unique<webcam_detail::AsyncSourceReaderSession>(
+                    state, std::move(operations));
+            std::lock_guard sessionLock(sessionMutex);
+            session = std::move(newSession);
         }
 
         IMFMediaType* mediaType = nullptr;
@@ -486,7 +491,13 @@ struct WebcamCapture::WindowsCapture
 
         // The injectable session owns read scheduling and preserves the
         // Source Reader adapter until callback quiescence during close.
-        if (SUCCEEDED(hr) && (!session || !session->start()))
+        bool started = false;
+        if (SUCCEEDED(hr))
+        {
+            std::lock_guard sessionLock(sessionMutex);
+            started = session && session->start();
+        }
+        if (SUCCEEDED(hr) && !started)
             hr = E_FAIL;
 
         if (FAILED(hr))
@@ -505,11 +516,13 @@ struct WebcamCapture::WindowsCapture
         frame.release();
         capturedAt = {};
 
+        std::lock_guard sessionLock(sessionMutex);
         return session && session->read(frame, capturedAt);
     }
 
     bool isOpened() const
     {
+        std::lock_guard sessionLock(sessionMutex);
         return session && session->isOpened();
     }
 };
