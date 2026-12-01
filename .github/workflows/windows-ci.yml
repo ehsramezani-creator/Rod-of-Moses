@@ -48,6 +48,15 @@ jobs:
           cmake --version
           & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
 
+      - name: Run automation fixture tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\tests\automation-report.tests.ps1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\tests\automation-runner.e2e.tests.ps1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Synchronize vcpkg with manifest baseline
         shell: pwsh
         run: |

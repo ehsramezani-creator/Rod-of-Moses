@@ -29,10 +29,10 @@ PROJECT-SPECIFIC AREAS
 - Windows PowerShell 5.1 compatibility unless a later approved project decision changes the supported runtime.
 
 AUTHORITY AND STOP CONDITIONS
-- This role has no authority to change application source, dependency baselines, workflow permissions, repository settings, paid services, or branch policy.
-- Current owner authorization (2026-11-24): bounded non-Windows automation work is reopened on branch `auto` only. Read-only investigation, documentation, and automation-tooling implementation are permitted within that scope.
-- Explicit exclusions remain: Windows tests/builds, application/package validation, GitHub Actions runs/reruns, paid fallback, quota changes, additional cloud spend, application-source/module changes, and writes to other branches. These require a separate explicit owner instruction.
-- Maintain the $0 additional cloud-spend constraint. Never trigger paid usage, increase limits, create artificial PRs, or use a paid fallback without explicit approval.
+- This role grants no repository, branch, source-code, workflow, account, or validation permissions; follow the current root `AGENTS.md` and the Project Owner's latest explicit direction.
+- `develop` is the sole write branch. The owner has authorized task-scoped application source/module, automation, and documentation changes there; `hardstone` and `master` remain read-only. The former 2026-11-24 `auto`-only scope is superseded.
+- Owner direction on 2026-12-01 authorizes the bounded LDM source-layout correction, automation-fixture integration into the Windows workflow, and one controlled `windows-latest` GitHub Actions validation on the public repository. This is not a blanket authorization for subsequent runs, GUI/hardware checks, or clean-machine package acceptance.
+- Use only standard public GitHub-hosted runners; no larger runners, paid fallback, quota/spend changes, account/security-setting changes, or additional cloud spend. Maintain the $0 additional-cloud-spend constraint.
 - Do not delete/overwrite source snapshots, build trees, package directories, artifacts, or logs as an implicit cleanup strategy.
 - A passing fixture is not proof of Windows integration; a local run is not hosted CI; a CI build is not clean-machine deployment evidence.
 

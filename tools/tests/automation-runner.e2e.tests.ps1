@@ -129,11 +129,13 @@ exit /b %ROM_MOCK_EXIT%
     $env:ROM_MOCK_JUNIT_MODE = 'valid'
 
     # Minimal disposable Git repository for rod-dev; no project source is used.
-    New-Item -ItemType Directory -Path (Join-Path $repoRoot 'InputSource'), (Join-Path $repoRoot 'Adaptor'), (Join-Path $repoRoot 'AlgorithmConnector') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $repoRoot 'InputSource'), (Join-Path $repoRoot 'Adaptor'), (Join-Path $repoRoot 'Algorithms\AlgorithmConnector') -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $repoRoot 'InputSource\CMakeLists.txt') -Value '# isolated mock project' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $repoRoot 'Adaptor\CMakeLists.txt') -Value '# mock Adaptor project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Adaptor\fixture.txt') -Value 'mock' -Encoding ASCII
-    Set-Content -LiteralPath (Join-Path $repoRoot 'AlgorithmConnector\fixture.txt') -Value 'mock' -Encoding ASCII
-    & git -C $repoRoot init | Out-Null
+    Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\CMakeLists.txt') -Value '# mock Algorithms project' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -Value '# mock AlgorithmConnector project' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\fixture.txt') -Value 'mock' -Encoding ASCII
     if ($LASTEXITCODE -ne 0) { throw 'Could not initialize disposable fixture repository.' }
     & git -C $repoRoot config user.name 'RodOfMoses Fixture'
     & git -C $repoRoot config user.email 'fixture@example.invalid'
@@ -199,6 +201,8 @@ exit /b %ROM_MOCK_EXIT%
     $validateReport = Get-LatestJsonReport -Directory $devReports
     Assert-RunnerTest ($validateReport.SchemaVersion -eq 2 -and $validateReport.Stages.Count -eq 5 -and $validateReport.Run.Backend -eq 'Native') 'rod-dev validate emits five Native v2 stages'
     Assert-RunnerTest ($validateReport.Tests.Total -eq 6 -and $validateReport.Tests.Passed -eq 4 -and $null -eq $validateReport.Tests.Errors -and $validateReport.Tests.Disabled -eq 2 -and $validateReport.Tests.JUnitPaths.Count -eq 2) 'rod-dev aggregates Debug and Release CTest reports with unknown errors and disabled counts'
+    $snapshot = [string]$validateReport.SourceSnapshotDirectory
+    Assert-RunnerTest ((Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\CMakeLists.txt') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\AlgorithmConnector\fixture.txt') -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $snapshot 'AlgorithmConnector') -PathType Container)) 'rod-dev snapshot preserves the current Algorithms/AlgorithmConnector source layout'
 
     # The stable source path must remain compatible with the persistent default
     # CMake tree across separate Configure invocations.

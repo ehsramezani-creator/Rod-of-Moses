@@ -251,12 +251,26 @@ function New-SourceSnapshot {
     # The workspace lock guarantees that no other rod-dev process can read or
     # update this stable snapshot while the current invocation is running.
     New-Item -ItemType Directory -Path $script:SourceSnapshotRoot -Force -ErrorAction Stop | Out-Null
-    foreach ($directory in @('InputSource', 'Adaptor', 'AlgorithmConnector')) {
+    foreach ($directory in @('InputSource', 'Adaptor', 'Algorithms')) {
         $sourceDirectory = Join-Path $script:RepoRoot $directory
         if (-not (Test-Path -LiteralPath $sourceDirectory -PathType Container)) {
             throw "Required source directory was not found: $sourceDirectory"
         }
         Copy-SourceTree -Source $sourceDirectory -Destination (Join-Path $script:SourceSnapshotRoot $directory)
+    }
+
+    # InputSource adds the complete Algorithms tree, which owns AlgorithmConnector
+    # and the other algorithm modules. Keep the snapshot layout identical to Git.
+    foreach ($relativePath in @(
+        'InputSource/CMakeLists.txt',
+        'Adaptor/CMakeLists.txt',
+        'Algorithms/CMakeLists.txt',
+        'Algorithms/AlgorithmConnector/CMakeLists.txt'
+    )) {
+        $requiredPath = Join-Path $script:SourceSnapshotRoot $relativePath
+        if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
+            throw "Source snapshot is missing required project file: $requiredPath"
+        }
     }
     $snapshotCMake = Join-Path $script:SourceSnapshotRoot 'InputSource/CMakeLists.txt'
     if (-not (Test-Path -LiteralPath $snapshotCMake -PathType Leaf)) {

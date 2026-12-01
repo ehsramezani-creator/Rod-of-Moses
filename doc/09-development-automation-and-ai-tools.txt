@@ -1,6 +1,6 @@
 # Development Automation and AI Tools
 
-**Status:** Local automation implementation and validation active scope completed for AUTO-R15/AUTO-R16 (2026-11-29); hosted/cloud automation remains paused and separately approval-gated  
+**Status:** AUTO-R15/AUTO-R16 local automation scope completed; public Windows CI resumed for one owner-authorized validation checkpoint (2026-12-01); clean-machine package acceptance remains open  
 **Created:** 2026-11-18
 
 ## 1. Purpose and boundary
@@ -922,3 +922,14 @@ A fresh read-only review was performed against GitHub metadata, the current Depe
 - Dependabot, secret-scanning, and code-scanning alert endpoints did not return alert data through the available read-only interface. Their live state remains **UNKNOWN**; no absence-of-alerts claim is made.
 
 **Disposition and boundaries:** AUTO-MAINT remains an open recurring read-only task. No dependency baseline/port change, patch application, merge, repository/security-setting change, Windows compatibility test, workflow run, CI/cloud action, or additional spend was performed. Review the Qt patch/upgrade path and confirm actual Qt Network reachability as a separately authorized follow-up; never auto-merge dependency updates.
+
+
+## 27.12 Public Windows CI reactivation and source-snapshot layout correction — 2026-12-01
+
+The Project Owner confirmed that the repository is public and directed continuation of the automation work. GitHub's live repository metadata confirms `visibility=public`, with `develop` as the only authorized write branch. GitHub documents standard hosted runners as free and unlimited for public repositories; the standard `windows-latest` x64 runner provides 4 CPUs and 16 GB RAM. Larger runners are not covered by this free-use statement and are excluded from this authorization. See https://docs.github.com/en/actions/reference/runners/github-hosted-runners and https://docs.github.com/en/billing/concepts/product-billing/github-actions.
+
+**Latest pre-fix CI evidence:** Workflow run `46728341300` on `develop` reached the Windows runner and failed during CMake configure, before any application build or CTest stage. The exact error was `Required source directory was not found: ...\\AlgorithmConnector`. Current source layout places this target under `Algorithms/AlgorithmConnector`; `InputSource/CMakeLists.txt` adds the complete `../Algorithms` tree. The failure was a stale path assumption in `tools/rod-dev.ps1`, not evidence of a quota/billing failure.
+
+**Implemented correction on develop:** `New-SourceSnapshot` now copies `InputSource`, `Adaptor`, and the complete `Algorithms` directory, then checks the required CMake entry points including `Algorithms/AlgorithmConnector/CMakeLists.txt`. The E2E fixture now mirrors the repository's current tree and asserts that the snapshot preserves `Algorithms/AlgorithmConnector` rather than expecting a root-level `AlgorithmConnector` directory. The Windows workflow now executes both automation fixture scripts before vcpkg synchronization and the full Debug/Release validation sequence.
+
+**Validation boundary:** The source and workflow changes are committed as one develop checkpoint. The resulting single workflow run is the authorized hosted validation for this correction; its actual outcome must be recorded separately from these implementation facts. No local PowerShell, Build, CTest, GUI, hardware, clean-machine package acceptance, larger runner, paid fallback, account/quota change, or additional cloud spend is authorized by this checkpoint. AUTO-R07 remains OPEN until hosted reports/artifacts are retrieved and clean-machine Release acceptance is separately completed.
