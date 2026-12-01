@@ -15,6 +15,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -311,6 +312,26 @@ namespace
               "Successful Flush releases the adapter after acknowledgement and callback quiescence");
     }
 
+    void testSourceReaderReadSubmissionFailure()
+    {
+        using webcam_detail::AsyncFrameState;
+        using webcam_detail::AsyncSourceReaderSession;
+
+        auto state = std::make_shared<AsyncFrameState>();
+        auto destroyed = std::make_shared<std::atomic<bool>>(false);
+        auto operations = std::make_unique<FakeSourceReaderOperations>(
+            state, destroyed, -1, 0, true);
+        AsyncSourceReaderSession session(state, std::move(operations));
+
+        check(!session.start(),
+              "Immediate Source Reader request failure is returned to the caller");
+        check(state->hasError() && !session.isOpened(),
+              "Immediate request failure faults the session and prevents further reads");
+        session.close();
+        check(destroyed->load(std::memory_order_acquire),
+              "Faulted session still performs callback-safe teardown");
+    }
+
     void testSourceReaderSessionReconnectIsolation()
     {
         using webcam_detail::AsyncFrameState;
@@ -415,6 +436,67 @@ namespace
             nullEventCallback->Release();
         }
 
+        // Exercise the real COM callback's sample and Flush paths as well
+        // as the event path above. These calls test callback semantics, not
+        // Media Foundation's internal reader scheduling implementation.
+        auto sampleState = std::make_shared<webcam_detail::AsyncFrameState>();
+        IMFSourceReaderCallback* sampleCallback =
+            webcam_detail::createAsyncSourceReaderCallback(sampleState);
+        check(sampleCallback != nullptr,
+              "Callback factory creates a sample-callback test instance");
+        if (sampleCallback)
+        {
+            check(sampleState->beginRead(),
+                  "Sample callback fixture admits one pending request");
+            check(sampleCallback->OnReadSample(
+                      S_OK, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                      0, 0, nullptr) == S_OK,
+                  "Actual COM OnReadSample callback completes successfully");
+            check(sampleState->beginRead(),
+                  "OnReadSample completion clears the outstanding request");
+            sampleState->failRead(E_FAIL);
+
+            sampleState->beginRead();
+            sampleState->beginFlush();
+            check(sampleCallback->OnFlush(
+                      MF_SOURCE_READER_ALL_STREAMS) == S_OK,
+                  "Actual COM OnFlush callback acknowledges the flush");
+            check(sampleState->canReleaseAfterFlush(),
+                  "OnFlush plus callback quiescence permits session release");
+            sampleCallback->Release();
+        }
+
+        auto interleavedState =
+            std::make_shared<webcam_detail::AsyncFrameState>();
+        IMFSourceReaderCallback* interleavedCallback =
+            webcam_detail::createAsyncSourceReaderCallback(interleavedState);
+        check(interleavedCallback != nullptr,
+              "Callback factory creates an interleaving test instance");
+        if (interleavedCallback)
+        {
+            interleavedState->beginRead();
+            IMFMediaEvent* fatalEvent = nullptr;
+            const HRESULT eventCreate = MFCreateMediaEvent(
+                MEError, GUID_NULL, E_FAIL, nullptr, &fatalEvent);
+            check(SUCCEEDED(eventCreate) && fatalEvent != nullptr,
+                  "Fatal event fixture is created for callback interleaving");
+            if (SUCCEEDED(eventCreate) && fatalEvent)
+            {
+                interleavedCallback->OnEvent(
+                    MF_SOURCE_READER_FIRST_VIDEO_STREAM, fatalEvent);
+                interleavedCallback->OnReadSample(
+                    S_OK, MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, 0, nullptr);
+                cv::Mat ignored;
+                AsyncFrameState::Clock::time_point ignoredAt{};
+                check(interleavedState->hasError() &&
+                      !interleavedState->beginRead() &&
+                      !interleavedState->takeFrame(ignored, ignoredAt),
+                      "Fatal OnEvent remains authoritative over a later successful OnReadSample");
+                fatalEvent->Release();
+            }
+            interleavedCallback->Release();
+        }
+
         MFShutdown();
         if (ownsCom) CoUninitialize();
     }
@@ -431,6 +513,7 @@ int main()
     testSourceReaderFlushFailureKeepsCallbackOwnerAlive();
     testSourceReaderFlushWaitsForAcknowledgementAndCallbacks();
     testSourceReaderSessionReconnectIsolation();
+    testSourceReaderReadSubmissionFailure();
 #ifdef _WIN32
     testMediaFoundationSourceReaderCallbackEvents();
 #endif
