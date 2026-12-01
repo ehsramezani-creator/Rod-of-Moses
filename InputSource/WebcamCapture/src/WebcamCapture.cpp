@@ -2,6 +2,7 @@
 #include "WindowsCameraDeviceProvider.h"
 #include "detail/AsyncFrameState.h"
 #include "detail/AsyncSourceReaderCallback.h"
+#include "detail/AsyncSourceReaderSession.h"
 
 #include <opencv2/imgproc.hpp>
 #include <opencv2/videoio/registry.hpp>
@@ -103,6 +104,48 @@ namespace
             frame.release();
         return hr;
     }
+
+    class MediaFoundationSourceReaderOperations final
+        : public webcam_detail::IAsyncSourceReaderOperations
+    {
+    public:
+        explicit MediaFoundationSourceReaderOperations(
+            IMFSourceReader* reader) noexcept
+            : reader_(reader)
+        {
+        }
+
+        ~MediaFoundationSourceReaderOperations() override
+        {
+            if (reader_)
+            {
+                reader_->Release();
+                reader_ = nullptr;
+            }
+        }
+
+        std::int32_t readSample() noexcept override
+        {
+            if (!reader_)
+                return static_cast<std::int32_t>(E_POINTER);
+
+            return static_cast<std::int32_t>(reader_->ReadSample(
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                0, nullptr, nullptr, nullptr, nullptr));
+        }
+
+        std::int32_t flush() noexcept override
+        {
+            if (!reader_)
+                return static_cast<std::int32_t>(E_POINTER);
+
+            return static_cast<std::int32_t>(
+                reader_->Flush(MF_SOURCE_READER_ALL_STREAMS));
+        }
+
+    private:
+        IMFSourceReader* reader_ = nullptr;
+    };
 
     class AsyncSourceReaderCallback final : public IMFSourceReaderCallback
     {
@@ -252,9 +295,9 @@ IMFSourceReaderCallback* createAsyncSourceReaderCallback(
 struct WebcamCapture::WindowsCapture
 {
     IMFMediaSource* mediaSource = nullptr;
-    IMFSourceReader* reader = nullptr;
+    IMFSourceReader* reader = nullptr; // Non-owning alias while session owns it.
     std::shared_ptr<webcam_detail::AsyncFrameState> state;
-    mutable std::mutex readerMutex;
+    std::unique_ptr<webcam_detail::AsyncSourceReaderSession> session;
     bool ownsCom = false;
     bool mediaFoundationStarted = false;
     int width = 0;
@@ -267,16 +310,21 @@ struct WebcamCapture::WindowsCapture
 
     void close()
     {
-        if (reader && state)
+        if (session)
         {
-            HRESULT flushResult = E_FAIL;
-            {
-                std::lock_guard lock(readerMutex);
-                state->beginFlush();
-                flushResult = reader->Flush(MF_SOURCE_READER_ALL_STREAMS);
-            }
-
-            // Do not release callback-owned COM state on an arbitrary timeout.
+            // The session keeps the Source Reader adapter and callback state
+            // alive until Flush/read completion and callback quiescence.
+            session->close();
+            session.reset();
+            reader = nullptr;
+        }
+        else if (reader && state)
+        {
+            // Open can fail before the injectable session is constructed.
+            // Preserve the same conservative callback-lifetime fallback.
+            state->beginFlush();
+            const HRESULT flushResult =
+                reader->Flush(MF_SOURCE_READER_ALL_STREAMS);
             if (SUCCEEDED(flushResult))
                 state->waitForFlush();
             else
@@ -288,13 +336,10 @@ struct WebcamCapture::WindowsCapture
             state->waitForReadAndCallbacks();
         }
 
+        if (reader)
         {
-            std::lock_guard lock(readerMutex);
-            if (reader)
-            {
-                reader->Release();
-                reader = nullptr;
-            }
+            reader->Release();
+            reader = nullptr;
         }
         state.reset();
 
@@ -397,6 +442,14 @@ struct WebcamCapture::WindowsCapture
         if (callback)
             callback->Release();
 
+        if (SUCCEEDED(hr) && reader && state)
+        {
+            auto operations =
+                std::make_unique<MediaFoundationSourceReaderOperations>(reader);
+            session = std::make_unique<webcam_detail::AsyncSourceReaderSession>(
+                state, std::move(operations));
+        }
+
         IMFMediaType* mediaType = nullptr;
         if (SUCCEEDED(hr))
             hr = MFCreateMediaType(&mediaType);
@@ -438,20 +491,10 @@ struct WebcamCapture::WindowsCapture
         height = static_cast<int>(frameHeight);
         state->setFrameSize(width, height);
 
-        // Async Source Reader calls require all output parameters to be null.
-        {
-            std::lock_guard lock(readerMutex);
-            if (!state->beginRead())
-                hr = E_FAIL;
-            else
-            {
-                hr = reader->ReadSample(
-                    MF_SOURCE_READER_FIRST_VIDEO_STREAM,
-                    0, nullptr, nullptr, nullptr, nullptr);
-                if (FAILED(hr))
-                    state->failRead(static_cast<std::int32_t>(hr));
-            }
-        }
+        // The injectable session owns read scheduling and preserves the
+        // Source Reader adapter until callback quiescence during close.
+        if (SUCCEEDED(hr) && (!session || !session->start()))
+            hr = E_FAIL;
 
         if (FAILED(hr))
         {
@@ -469,28 +512,12 @@ struct WebcamCapture::WindowsCapture
         frame.release();
         capturedAt = {};
 
-        std::lock_guard lock(readerMutex);
-        if (!reader || !state)
-            return false;
-
-        const bool received = state->takeFrame(frame, capturedAt);
-        if (state->beginRead())
-        {
-            const HRESULT hr = reader->ReadSample(
-                MF_SOURCE_READER_FIRST_VIDEO_STREAM,
-                0, nullptr, nullptr, nullptr, nullptr);
-            if (FAILED(hr))
-                state->failRead(static_cast<std::int32_t>(hr));
-        }
-
-        return received;
+        return session && session->read(frame, capturedAt);
     }
 
     bool isOpened() const
     {
-        std::lock_guard lock(readerMutex);
-        return reader != nullptr && state &&
-            !state->isStopping() && !state->hasError();
+        return session && session->isOpened();
     }
 };
 #else
