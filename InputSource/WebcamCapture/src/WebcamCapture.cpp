@@ -289,7 +289,7 @@ IMFSourceReaderCallback* createAsyncSourceReaderCallback(
 struct WebcamCapture::WindowsCapture
 {
     IMFMediaSource* mediaSource = nullptr;
-    IMFSourceReader* reader = nullptr; // Non-owning alias while session owns it.
+    IMFSourceReader* reader = nullptr; // Owned here; released after session close.
     std::shared_ptr<webcam_detail::AsyncFrameState> state;
     std::unique_ptr<webcam_detail::AsyncSourceReaderSession> session;
     bool ownsCom = false;
