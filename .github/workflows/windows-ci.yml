@@ -100,10 +100,20 @@ jobs:
         if: always()
         env:
           RUNNER_EXIT_CODE: ${{ steps.validate.outputs.runner_exit_code }}
+          VALIDATION_OUTCOME: ${{ steps.validate.outcome }}
+        shell: pwsh
         shell: pwsh
         run: |
           $key = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $dir = Join-Path $env:RUNNER_TEMP "RodOfMoses\reports\$key"
+          if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+            if ($env:VALIDATION_OUTCOME -eq 'skipped') {
+              Write-Host 'LDM report collection skipped because application validation did not start.'
+              exit 0
+            }
+            throw "Runner report directory was not created: $dir"
+          }
+          $files = @(Get-ChildItem -LiteralPath $dir -Filter '*-summary.json' -File)
           $files = @(Get-ChildItem -LiteralPath $dir -Filter '*-summary.json' -File)
 
           if ($files.Count -ne 1) {

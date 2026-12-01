@@ -3,6 +3,7 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$script:WindowsPowerShellPath = (Get-Command powershell.exe -CommandType Application -ErrorAction Stop).Source
 
 $toolsRoot = Split-Path -Parent $PSScriptRoot
 $rodBuild = Join-Path $toolsRoot 'rod-build.ps1'
@@ -43,8 +44,11 @@ function Invoke-RunnerProcess {
         # Expected nonzero child exits are part of negative-path tests; capture them
         # without allowing PowerShell 5.1's native-stderr handling to abort the fixture.
         $ErrorActionPreference = 'Continue'
-        $output = @(& powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $ScriptPath @Arguments 2>&1)
-        $code = $LASTEXITCODE
+        # Initialize the automatic variable for strict-mode hosts before invoking
+        # the child process; the native exit code is then captured exactly.
+        $global:LASTEXITCODE = 0
+        $output = @(& $script:WindowsPowerShellPath -NoLogo -NoProfile -ExecutionPolicy Bypass -File $ScriptPath @Arguments 2>&1)
+        $code = [int]$global:LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousPreference
     }

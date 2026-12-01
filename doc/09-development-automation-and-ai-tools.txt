@@ -1,6 +1,6 @@
 # Development Automation and AI Tools
 
-**Status:** AUTO-R15/AUTO-R16 local automation scope completed; public Windows CI resumed for one owner-authorized validation checkpoint (2026-12-01); clean-machine package acceptance remains open  
+**Status:** AUTO-R15/AUTO-R16 local automation scope completed; public Windows CI resumed for one owner-authorized validation cycle (2026-12-01); clean-machine package acceptance remains open  
 **Created:** 2026-11-18
 
 ## 1. Purpose and boundary
@@ -933,3 +933,12 @@ The Project Owner confirmed that the repository is public and directed continuat
 **Implemented correction on develop:** `New-SourceSnapshot` now copies `InputSource`, `Adaptor`, and the complete `Algorithms` directory, then checks the required CMake entry points including `Algorithms/AlgorithmConnector/CMakeLists.txt`. The E2E fixture now mirrors the repository's current tree and asserts that the snapshot preserves `Algorithms/AlgorithmConnector` rather than expecting a root-level `AlgorithmConnector` directory. The Windows workflow now executes both automation fixture scripts before vcpkg synchronization and the full Debug/Release validation sequence.
 
 **Validation boundary:** The source and workflow changes are committed as one develop checkpoint. The resulting single workflow run is the authorized hosted validation for this correction; its actual outcome must be recorded separately from these implementation facts. No local PowerShell, Build, CTest, GUI, hardware, clean-machine package acceptance, larger runner, paid fallback, account/quota change, or additional cloud spend is authorized by this checkpoint. AUTO-R07 remains OPEN until hosted reports/artifacts are retrieved and clean-machine Release acceptance is separately completed.
+
+
+## 27.13 Automation fixture host compatibility and report-collection recovery — 2026-12-01
+
+The first post-correction Windows workflow run (`46730723290`, commit `e177b7d801e94638eab753ab0ce79a5bde18d195`) executed the Schema v2 report fixture successfully. The runner E2E fixture then stopped immediately because strict mode attempted to read `$LASTEXITCODE` before it had been initialized in the PowerShell 7 host. Since the fixture step failed, the vcpkg synchronization and application Configure/Build/CTest stages were skipped. The always-run report collector also attempted to enumerate a report directory that did not exist because the LDM validation step was skipped; this was a secondary workflow error, not an independent application failure.
+
+**Implemented correction on develop:** The E2E fixture now resolves the Windows PowerShell executable explicitly and initializes the global native exit-code variable before invoking each child process, preserving exact child exit-code capture under strict mode. The report collector now distinguishes a legitimately skipped LDM validation step from a missing report after an attempted validation, avoiding a misleading secondary failure while retaining strict checks when validation actually ran.
+
+The current bounded public Windows CI validation cycle includes corrective reruns for defects discovered by its own fixture/collection stages. No test success is claimed for this correction until the next workflow run completes. The workflow's subsequent application stages and artifact checks remain pending.
