@@ -295,3 +295,4 @@ finally {
     if (Test-Path -LiteralPath $fixtureRoot -PathType Container) {
         Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
     }
+}

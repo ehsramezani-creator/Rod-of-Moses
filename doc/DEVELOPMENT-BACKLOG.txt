@@ -247,3 +247,5 @@ End of central development backlog.
 - **Latest CI attempt (2026-12-01):** Run `46731380866` passed the report fixture but the E2E script failed PowerShell parsing in the newly introduced Start-Process argument-escaping expression. The child-process helper was rewritten with a complete, simpler quoted-argument implementation. No Configure/Build/CTest ran.
 
 - **Latest CI attempt (2026-12-01):** Run `46731493887` passed the report fixture but PowerShell reported an unexpected final `}` in the E2E script. Readback traced it to a stale argument-escaping fragment appended after the original `finally` block. That trailing fragment has been removed; next run will verify the script parses.
+
+- **Latest CI attempt (2026-12-01):** Run `46731652784` passed the report fixture but PowerShell found the E2E top-level `try` missing its closing brace before `finally`. The trailing-fragment removal had removed the final `finally` terminator; the missing brace has now been restored and static brace balance is clean.

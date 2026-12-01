@@ -1188,3 +1188,8 @@ Run `46731380866` passed the report fixture but the E2E script had a ParserError
 ## 26.33 AUTO-R07 E2E fixture trailing-fragment cleanup — 2026-12-01
 
 Run `46731493887` passed the report fixture but the E2E script failed parsing at an unexpected final brace. Readback found a stale fragment from the earlier argument-escaping edit appended after the script's original `finally` block. The trailing fragment was removed without changing the existing cleanup block or the corrected child-process helper. No E2E scenario or application build/test ran in that attempt.
+
+
+## 26.34 AUTO-R07 E2E try/finally closure correction — 2026-12-01
+
+Run `46731652784` passed the report fixture but the E2E script failed parsing because the top-level `try` block was not closed before `finally`; the preceding trailing-fragment cleanup had removed the final brace that closed `finally`. The missing final brace has been restored. A static brace-balance scan shows no unmatched curly braces; the hosted workflow must still confirm PowerShell parsing and runtime behavior.
