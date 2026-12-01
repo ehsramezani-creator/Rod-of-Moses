@@ -890,3 +890,8 @@ Workflow run `46731652784` passed the report Schema v2 fixture but failed to par
 ## 40. E2E disposable Git initialization correction — 2026-12-01
 
 Workflow run `46731793390` passed the Schema v2 report fixture and parsed the E2E script, but the disposable repository setup failed because an earlier edit had removed the `git init` invocation while leaving the following `$LASTEXITCODE` check. The E2E setup now explicitly invokes `git.exe init` and `git commit` through `Start-Process` and checks the returned `ExitCode` properties. This restores the fixture initialization path; the next workflow run must verify E2E and application stages.
+
+
+## 41. E2E executable path selection — 2026-12-01
+
+Workflow run `46732004233` passed the Schema v2 report fixture but the E2E child-process helper failed because executable discovery returned multiple matching `powershell.exe` applications and `Start-Process -FilePath` received an array. The harness now selects one executable path explicitly for Windows PowerShell and Git. No E2E scenario or application build/test ran in that attempt.

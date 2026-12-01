@@ -3,7 +3,7 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$script:WindowsPowerShellPath = (Get-Command powershell.exe -CommandType Application -ErrorAction Stop).Source
+$script:WindowsPowerShellPath = [string](Get-Command powershell.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source)
 
 $toolsRoot = Split-Path -Parent $PSScriptRoot
 $rodBuild = Join-Path $toolsRoot 'rod-build.ps1'
@@ -142,7 +142,7 @@ exit /b %ROM_MOCK_EXIT%
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\CMakeLists.txt') -Value '# mock Algorithms project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -Value '# mock AlgorithmConnector project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\fixture.txt') -Value 'mock' -Encoding ASCII
-    $gitExecutable = (Get-Command git.exe -CommandType Application -ErrorAction Stop).Source
+    $gitExecutable = [string](Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source)
     $gitInit = Start-Process -FilePath $gitExecutable -ArgumentList 'init' -WorkingDirectory $repoRoot -Wait -PassThru -NoNewWindow
     if ($gitInit.ExitCode -ne 0) { throw "Could not initialize disposable fixture repository (exit $($gitInit.ExitCode))." }
     & $gitExecutable -C $repoRoot config user.name 'RodOfMoses Fixture'

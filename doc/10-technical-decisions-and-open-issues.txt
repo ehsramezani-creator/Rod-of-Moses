@@ -1198,3 +1198,8 @@ Run `46731652784` passed the report fixture but the E2E script failed parsing be
 ## 26.35 AUTO-R07 disposable Git fixture initialization correction — 2026-12-01
 
 Run `46731793390` passed the report fixture and parsed the E2E script, but failed because a prior edit had removed the disposable fixture's `git init` command while leaving its `$LASTEXITCODE` check. The setup now explicitly invokes `git.exe init` and `git commit` through `Start-Process -Wait -PassThru`, checking their returned `ExitCode` values. This restores the missing fixture initialization and removes direct `$LASTEXITCODE` reads from the E2E script. The next hosted run must confirm the complete E2E flow.
+
+
+## 26.36 AUTO-R07 Windows executable resolution correction — 2026-12-01
+
+Run `46732004233` passed the report fixture but E2E child startup failed because `Get-Command powershell.exe` yielded multiple application results, so `Start-Process -FilePath` received an array. The E2E harness now selects the first matching executable path explicitly for both `powershell.exe` and `git.exe`. No E2E or application validation stage ran in that attempt.

@@ -974,3 +974,8 @@ The hosted run `46731652784` passed the report fixture but PowerShell parsing st
 ## 27.19 Disposable Git fixture exit-code handling — 2026-12-01
 
 The hosted run `46731793390` parsed the E2E script after the missing final brace was restored, but the fixture still failed on an uninitialized `$LASTEXITCODE` read. Source inspection showed that the disposable fixture's `git init` invocation had been lost during an earlier edit, leaving its subsequent exit-code check without a preceding native process. The Git fixture setup now explicitly invokes `git.exe init` with `Start-Process`, checks its `ExitCode`, and similarly captures the commit process exit. This restores repository initialization and removes direct `$LASTEXITCODE` reads from the E2E fixture. The next hosted run must verify fixture setup and subsequent assertions.
+
+
+## 27.20 Windows executable resolution cardinality — 2026-12-01
+
+The hosted run `46732004233` passed the report fixture but the E2E harness failed before scenarios because `Get-Command powershell.exe` returned multiple matching applications on the runner; passing the resulting `System.Object[]` to `Start-Process -FilePath` caused a type-conversion error. The harness now explicitly selects the first matching executable path for both Windows PowerShell and Git. The next hosted run will validate this resolution and proceed through the fixture.

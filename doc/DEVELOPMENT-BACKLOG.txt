@@ -251,3 +251,5 @@ End of central development backlog.
 - **Latest CI attempt (2026-12-01):** Run `46731652784` passed the report fixture but PowerShell found the E2E top-level `try` missing its closing brace before `finally`. The trailing-fragment removal had removed the final `finally` terminator; the missing brace has now been restored and static brace balance is clean.
 
 - **Latest CI attempt (2026-12-01):** Run `46731793390` passed the report fixture but failed on an uninitialized `$LASTEXITCODE` check because an earlier edit had removed the fixture's `git init` invocation. The E2E setup now explicitly runs `git.exe init` and `git commit` through `Start-Process`, checking their returned `ExitCode`; no direct `$LASTEXITCODE` reads remain.
+
+- **Latest CI attempt (2026-12-01):** Run `46732004233` passed the report fixture but the E2E harness failed because executable discovery returned multiple matches and supplied an array to `Start-Process -FilePath`. Windows PowerShell and Git executable resolution now selects a single path explicitly.
