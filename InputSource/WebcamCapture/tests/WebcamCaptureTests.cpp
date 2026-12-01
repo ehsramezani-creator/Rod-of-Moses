@@ -410,15 +410,23 @@ namespace
         void deliverReadCallback()
         {
             if (callback_)
+            {
+                callback_->AddRef();
                 callback_->OnReadSample(
                     S_OK, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
                     0, 0, nullptr);
+                callback_->Release();
+            }
         }
 
         void deliverFlushCallback()
         {
             if (callback_)
+            {
+                callback_->AddRef();
                 callback_->OnFlush(MF_SOURCE_READER_ALL_STREAMS);
+                callback_->Release();
+            }
         }
 
     private:
