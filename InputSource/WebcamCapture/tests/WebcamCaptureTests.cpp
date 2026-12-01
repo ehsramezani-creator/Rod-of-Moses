@@ -357,6 +357,81 @@ namespace
     }
 
 #ifdef _WIN32
+    class CallbackOwningFakeSourceReaderOperations final
+        : public webcam_detail::IAsyncSourceReaderOperations
+    {
+    public:
+        CallbackOwningFakeSourceReaderOperations(
+            IMFSourceReaderCallback* callback,
+            std::shared_ptr<std::atomic<bool>> destroyed,
+            std::int32_t flushStatus)
+            : callback_(callback),
+              destroyed_(std::move(destroyed)),
+              flushStatus_(flushStatus)
+        {
+            if (callback_)
+                callback_->AddRef();
+        }
+
+        ~CallbackOwningFakeSourceReaderOperations() override
+        {
+            if (callback_)
+            {
+                callback_->Release();
+                callback_ = nullptr;
+            }
+            destroyed_->store(true, std::memory_order_release);
+        }
+
+        std::int32_t readSample() noexcept override
+        {
+            return callback_ ? static_cast<std::int32_t>(S_OK)
+                             : static_cast<std::int32_t>(E_POINTER);
+        }
+
+        std::int32_t flush() noexcept override
+        {
+            {
+                std::lock_guard lock(mutex_);
+                flushCalled_ = true;
+            }
+            condition_.notify_all();
+            return flushStatus_;
+        }
+
+        bool waitForFlushCall()
+        {
+            std::unique_lock lock(mutex_);
+            return condition_.wait_for(
+                lock, std::chrono::seconds(2),
+                [this] { return flushCalled_; });
+        }
+
+        void deliverReadCallback()
+        {
+            if (callback_)
+                callback_->OnReadSample(
+                    S_OK, MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+                    0, 0, nullptr);
+        }
+
+        void deliverFlushCallback()
+        {
+            if (callback_)
+                callback_->OnFlush(MF_SOURCE_READER_ALL_STREAMS);
+        }
+
+    private:
+        IMFSourceReaderCallback* callback_ = nullptr;
+        std::shared_ptr<std::atomic<bool>> destroyed_;
+        const std::int32_t flushStatus_;
+        std::mutex mutex_;
+        std::condition_variable condition_;
+        bool flushCalled_ = false;
+    };
+#endif
+
+#ifdef _WIN32
     void testMediaFoundationSourceReaderCallbackEvents()
     {
         const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -495,6 +570,78 @@ namespace
                 fatalEvent->Release();
             }
             interleavedCallback->Release();
+        }
+
+        // The injected reader adapter retains the real COM callback
+        // reference until the session has observed callback quiescence.
+        {
+            auto ownerState =
+                std::make_shared<webcam_detail::AsyncFrameState>();
+            auto ownerDestroyed =
+                std::make_shared<std::atomic<bool>>(false);
+            IMFSourceReaderCallback* ownedCallback =
+                webcam_detail::createAsyncSourceReaderCallback(ownerState);
+            check(ownedCallback != nullptr,
+                  "COM callback is created for injected reader ownership test");
+            if (ownedCallback)
+            {
+                auto ownerOperations =
+                    std::make_unique<CallbackOwningFakeSourceReaderOperations>(
+                        ownedCallback, ownerDestroyed, E_FAIL);
+                auto* const ownerObserver = ownerOperations.get();
+                ownedCallback->Release(); // The fake reader now owns its reference.
+
+                webcam_detail::AsyncSourceReaderSession ownerSession(
+                    ownerState, std::move(ownerOperations));
+                check(ownerSession.start(),
+                      "Injected reader accepts the initial asynchronous request");
+                std::thread ownerCloser(
+                    [&ownerSession] { ownerSession.close(); });
+                const bool ownerFlushCalled = ownerObserver->waitForFlushCall();
+                check(ownerFlushCalled,
+                      "Injected reader receives Flush during session close");
+                check(!ownerDestroyed->load(std::memory_order_acquire),
+                      "Injected reader retains the COM callback while read is pending");
+                ownerObserver->deliverReadCallback();
+                ownerCloser.join();
+                check(ownerDestroyed->load(std::memory_order_acquire),
+                      "Failed Flush releases the reader and callback only after OnReadSample");
+            }
+        }
+
+        {
+            auto ownerState =
+                std::make_shared<webcam_detail::AsyncFrameState>();
+            auto ownerDestroyed =
+                std::make_shared<std::atomic<bool>>(false);
+            IMFSourceReaderCallback* ownedCallback =
+                webcam_detail::createAsyncSourceReaderCallback(ownerState);
+            check(ownedCallback != nullptr,
+                  "COM callback is created for successful Flush ownership test");
+            if (ownedCallback)
+            {
+                auto ownerOperations =
+                    std::make_unique<CallbackOwningFakeSourceReaderOperations>(
+                        ownedCallback, ownerDestroyed, S_OK);
+                auto* const ownerObserver = ownerOperations.get();
+                ownedCallback->Release();
+
+                webcam_detail::AsyncSourceReaderSession ownerSession(
+                    ownerState, std::move(ownerOperations));
+                check(ownerSession.start(),
+                      "Successful-Flush fixture accepts its initial request");
+                std::thread ownerCloser(
+                    [&ownerSession] { ownerSession.close(); });
+                const bool ownerFlushCalled = ownerObserver->waitForFlushCall();
+                check(ownerFlushCalled,
+                      "Successful-Flush fixture reaches the injected Flush");
+                check(!ownerDestroyed->load(std::memory_order_acquire),
+                      "Successful Flush still retains callback ownership before OnFlush");
+                ownerObserver->deliverFlushCallback();
+                ownerCloser.join();
+                check(ownerDestroyed->load(std::memory_order_acquire),
+                      "Successful Flush releases the callback owner after OnFlush");
+            }
         }
 
         MFShutdown();
