@@ -217,7 +217,7 @@ namespace
         auto state = std::make_shared<AsyncFrameState>();
         auto destroyed = std::make_shared<std::atomic<bool>>(false);
         auto operations = std::make_unique<FakeSourceReaderOperations>(
-            state, destroyed);
+            state, destroyed, 0, 0, true);
         auto* const observer = operations.get();
         AsyncSourceReaderSession session(state, std::move(operations));
 
