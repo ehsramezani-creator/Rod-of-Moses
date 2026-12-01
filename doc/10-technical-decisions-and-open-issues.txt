@@ -1145,7 +1145,7 @@ The coordinate convention and affine representation are approved. The implementa
 
 The Project Owner authorized continuation of the bounded Webcam lifecycle investigation on `develop`. The implementation introduces `webcam_detail::IAsyncSourceReaderOperations` and `AsyncSourceReaderSession` under `InputSource/WebcamCapture/include/detail/`. Production wraps the existing `IMFSourceReader` read/Flush calls behind this interface. `WindowsCapture` retains ownership of the COM reader; the session adapter is destroyed only after the selected callback-quiescence wait completes.
 
-The session now owns the common read scheduling and teardown coordination used by the production Media Foundation path:
+The session now owns the common read scheduling and teardown coordination used by the production Media Foundation path. `WindowsCapture` serializes access to its session pointer across read/is-open/close, while the session serializes Source Reader operations:
 - At most one asynchronous read request is outstanding; immediate request failure is latched in the existing per-open `AsyncFrameState`.
 - Consuming a completed mailbox frame schedules at most one next read.
 - Successful Flush waits for `OnFlush`, pending-read completion, and active callback quiescence.
