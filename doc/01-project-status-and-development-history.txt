@@ -875,3 +875,8 @@ Workflow run `46731154847` again passed the report Schema v2 fixture but failed 
 ## 37. E2E PowerShell argument quoting correction — 2026-12-01
 
 Workflow run `46731380866` passed the report Schema v2 fixture but failed to parse the E2E script because the newly introduced Start-Process argument-escaping expression had been truncated in the committed source. The E2E child-process helper was rewritten as a complete function using simple quoted argument construction, redirected output logs, and `Start-Process.ExitCode`. No E2E scenarios or application Configure/Build/CTest ran in that attempt.
+
+
+## 38. E2E fixture trailing-fragment cleanup — 2026-12-01
+
+Workflow run `46731493887` passed the Schema v2 report fixture but the E2E script failed PowerShell parsing at an unexpected final brace. Source readback found a stale argument-escaping fragment after the original `finally` cleanup block. The develop correction removes the trailing fragment while retaining the complete Start-Process helper and original cleanup. No E2E scenario or application validation ran in that attempt.

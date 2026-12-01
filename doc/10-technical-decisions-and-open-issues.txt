@@ -1183,3 +1183,8 @@ Workflow run `46731154847` passed the report Schema v2 fixture but failed in the
 ## 26.32 AUTO-R07 E2E process-argument quoting correction — 2026-12-01
 
 Run `46731380866` passed the report fixture but the E2E script had a ParserError in the newly introduced Start-Process argument-escaping expression. The child-process helper was rewritten with simple quoted argument construction, redirected output logs, and process ExitCode capture. No E2E scenarios or application build/test stages executed in that run.
+
+
+## 26.33 AUTO-R07 E2E fixture trailing-fragment cleanup — 2026-12-01
+
+Run `46731493887` passed the report fixture but the E2E script failed parsing at an unexpected final brace. Readback found a stale fragment from the earlier argument-escaping edit appended after the script's original `finally` block. The trailing fragment was removed without changing the existing cleanup block or the corrected child-process helper. No E2E scenario or application build/test ran in that attempt.

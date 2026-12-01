@@ -959,3 +959,8 @@ The next hosted run (`46731154847`, commit `d7bf7aa37dca5023a641e0dd7e599d1fd603
 ## 27.16 E2E argument quoting correction — 2026-12-01
 
 The hosted run `46731380866` passed the report fixture but the E2E script failed to parse: the first Start-Process argument-escaping edit had been truncated in the PowerShell source, producing a ParserError before the scenarios ran. The helper has been rewritten as a complete function with simple Windows argument quoting for the fixture's paths/flags, redirected output files, and `Start-Process.ExitCode` capture. No application validation ran in that attempt; the next workflow run must confirm parsing and behavior.
+
+
+## 27.17 E2E fixture trailing-fragment cleanup — 2026-12-01
+
+The hosted run `46731493887` passed the report fixture but the E2E script still failed to parse at its final brace. Readback found a stale fragment from the earlier argument-escaping edit appended after the script's original `finally` block. The current commit removes only that trailing fragment; the complete `Invoke-RunnerProcess` and final cleanup blocks are retained. The next hosted run must verify the whole fixture parses and executes.
