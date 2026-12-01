@@ -1193,3 +1193,8 @@ Run `46731493887` passed the report fixture but the E2E script failed parsing at
 ## 26.34 AUTO-R07 E2E try/finally closure correction — 2026-12-01
 
 Run `46731652784` passed the report fixture but the E2E script failed parsing because the top-level `try` block was not closed before `finally`; the preceding trailing-fragment cleanup had removed the final brace that closed `finally`. The missing final brace has been restored. A static brace-balance scan shows no unmatched curly braces; the hosted workflow must still confirm PowerShell parsing and runtime behavior.
+
+
+## 26.35 AUTO-R07 disposable Git fixture initialization correction — 2026-12-01
+
+Run `46731793390` passed the report fixture and parsed the E2E script, but failed because a prior edit had removed the disposable fixture's `git init` command while leaving its `$LASTEXITCODE` check. The setup now explicitly invokes `git.exe init` and `git commit` through `Start-Process -Wait -PassThru`, checking their returned `ExitCode` values. This restores the missing fixture initialization and removes direct `$LASTEXITCODE` reads from the E2E script. The next hosted run must confirm the complete E2E flow.

@@ -142,12 +142,14 @@ exit /b %ROM_MOCK_EXIT%
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\CMakeLists.txt') -Value '# mock Algorithms project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -Value '# mock AlgorithmConnector project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\fixture.txt') -Value 'mock' -Encoding ASCII
-    if ($LASTEXITCODE -ne 0) { throw 'Could not initialize disposable fixture repository.' }
-    & git -C $repoRoot config user.name 'RodOfMoses Fixture'
-    & git -C $repoRoot config user.email 'fixture@example.invalid'
-    & git -C $repoRoot add .
-    & git -C $repoRoot commit -m 'Create isolated runner fixture' | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Could not commit disposable fixture repository.' }
+    $gitExecutable = (Get-Command git.exe -CommandType Application -ErrorAction Stop).Source
+    $gitInit = Start-Process -FilePath $gitExecutable -ArgumentList 'init' -WorkingDirectory $repoRoot -Wait -PassThru -NoNewWindow
+    if ($gitInit.ExitCode -ne 0) { throw "Could not initialize disposable fixture repository (exit $($gitInit.ExitCode))." }
+    & $gitExecutable -C $repoRoot config user.name 'RodOfMoses Fixture'
+    & $gitExecutable -C $repoRoot config user.email 'fixture@example.invalid'
+    & $gitExecutable -C $repoRoot add .
+    $gitCommit = Start-Process -FilePath $gitExecutable -ArgumentList 'commit -m "Create isolated runner fixture"' -WorkingDirectory $repoRoot -Wait -PassThru -NoNewWindow
+    if ($gitCommit.ExitCode -ne 0) { throw "Could not commit disposable fixture repository (exit $($gitCommit.ExitCode))." }
 
     # rod-build: successful configure, preserved native failure code, valid and invalid JUnit.
     $buildPath = Join-Path $buildRoot 'rod-build'

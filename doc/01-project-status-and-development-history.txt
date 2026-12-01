@@ -885,3 +885,8 @@ Workflow run `46731493887` passed the Schema v2 report fixture but the E2E scrip
 ## 39. E2E try/finally closure correction — 2026-12-01
 
 Workflow run `46731652784` passed the report Schema v2 fixture but failed to parse the E2E script because its top-level `try` block lacked a closing brace before `finally`. The prior trailing-fragment cleanup had removed the final brace closing `finally`; that brace is now restored. Static brace-balance inspection reports no unmatched braces, but only the next Windows workflow run can establish successful parsing and fixture execution.
+
+
+## 40. E2E disposable Git initialization correction — 2026-12-01
+
+Workflow run `46731793390` passed the Schema v2 report fixture and parsed the E2E script, but the disposable repository setup failed because an earlier edit had removed the `git init` invocation while leaving the following `$LASTEXITCODE` check. The E2E setup now explicitly invokes `git.exe init` and `git commit` through `Start-Process` and checks the returned `ExitCode` properties. This restores the fixture initialization path; the next workflow run must verify E2E and application stages.

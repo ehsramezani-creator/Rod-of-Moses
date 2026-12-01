@@ -969,3 +969,8 @@ The hosted run `46731493887` passed the report fixture but the E2E script still 
 ## 27.18 E2E try/finally closure correction — 2026-12-01
 
 The hosted run `46731652784` passed the report fixture but PowerShell parsing still rejected the E2E script: the top-level `try` had no closing brace before `finally`. The trailing-fragment cleanup had also removed the final brace that closed the `finally` block. The current correction restores the missing closing brace at end of file; a static brace-balance check now leaves no unmatched opening or closing braces. This is source-level inspection only; the next workflow run must verify the parser and fixture execution.
+
+
+## 27.19 Disposable Git fixture exit-code handling — 2026-12-01
+
+The hosted run `46731793390` parsed the E2E script after the missing final brace was restored, but the fixture still failed on an uninitialized `$LASTEXITCODE` read. Source inspection showed that the disposable fixture's `git init` invocation had been lost during an earlier edit, leaving its subsequent exit-code check without a preceding native process. The Git fixture setup now explicitly invokes `git.exe init` with `Start-Process`, checks its `ExitCode`, and similarly captures the commit process exit. This restores repository initialization and removes direct `$LASTEXITCODE` reads from the E2E fixture. The next hosted run must verify fixture setup and subsequent assertions.
