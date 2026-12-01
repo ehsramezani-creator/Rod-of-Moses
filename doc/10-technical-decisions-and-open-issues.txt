@@ -1141,3 +1141,19 @@ The detailed validation chronology is in document 01 Section 29; current archite
 
 The coordinate convention and affine representation are approved. The implementation is a partial, source-level delivery only; no build, test, GUI, hardware, or runtime validation was performed. Any additional public contract for source-session identity or source-client/window/desktop geometry must be based on exact source evidence and remain within an explicitly approved follow-up. Until such data is available, unavailable stages must remain absent rather than inferred from frame dimensions or display labels.
 
+## 32. ENG-R22 injectable Webcam Source Reader session seam — 2026-12-01
+
+The Project Owner authorized continuation of the bounded Webcam lifecycle investigation on `develop`. The implementation introduces `webcam_detail::IAsyncSourceReaderOperations` and `AsyncSourceReaderSession` under `InputSource/WebcamCapture/include/detail/`. Production wraps the existing `IMFSourceReader` read/Flush calls behind this interface. `WindowsCapture` retains ownership of the COM reader; the session adapter is destroyed only after the selected callback-quiescence wait completes.
+
+The session now owns the common read scheduling and teardown coordination used by the production Media Foundation path:
+- At most one asynchronous read request is outstanding; immediate request failure is latched in the existing per-open `AsyncFrameState`.
+- Consuming a completed mailbox frame schedules at most one next read.
+- Successful Flush waits for `OnFlush`, pending-read completion, and active callback quiescence.
+- Failed Flush waits for pending-read and active-callback quiescence. It does not release the reader or callback owner early.
+- Concurrent close callers wait for the in-progress close operation to finish.
+
+The existing `WebcamCaptureUnitTests` target now includes deterministic injected-operation tests for request scheduling, mailbox delivery/timestamps, immediate request failure, successful Flush acknowledgement, failed Flush with a pending read, adapter lifetime, and replacement-session isolation. Windows-only tests call the actual COM callback's `OnReadSample`, `OnFlush`, and `OnEvent` methods and inject a fake reader adapter that holds an AddRef'd callback reference until session teardown. These tests are **defined, not executed**.
+
+**Evidence boundary:** The fake adapter validates the session coordinator and COM callback ownership contract at the injected interface; it does not instantiate a real `IMFSourceReader` or prove Media Foundation's internal scheduling, callback ordering, or device behavior. A successful Flush that never produces `OnFlush`, or a failed Flush whose pending read never completes, can still block indefinitely. This is intentionally safer than releasing callback-owned COM state while a callback may still be executing, but it is not bounded shutdown. Device activation, media-type negotiation, Source Reader creation, source shutdown, MF/COM teardown, and the OpenCV fallback remain unqualified. The active GUI-thread polling path is unchanged.
+
+**Disposition:** This is a focused implementation/test-seam checkpoint within R-22, not backend qualification or completion. Webcam remains NOT ELIGIBLE for bounded source lifecycle. Direct and Recorded remain unqualified. No build, CTest, GUI, hardware, profiling, or CI validation was performed. Continue with owner-run Windows Debug/Release tests on the exact develop HEAD, then assess any failures before extending the seam to real-reader factory/scheduling behavior. The central backlog remains authoritative for ENG-R22 status.
