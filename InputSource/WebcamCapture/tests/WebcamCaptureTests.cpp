@@ -2,6 +2,7 @@
 #include "WebcamFrameSource.h"
 #include "detail/AsyncFrameState.h"
 #include "detail/AsyncSourceReaderCallback.h"
+#include "detail/AsyncSourceReaderSession.h"
 
 #include <opencv2/core.hpp>
 #include <opencv2/core/mat.hpp>
@@ -10,6 +11,10 @@
 #include <chrono>
 #include <string>
 #include <memory>
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -133,6 +138,203 @@ namespace
               "A fatal media event discards a frame already waiting in the mailbox");
     }
 
+
+    class FakeSourceReaderOperations final
+        : public webcam_detail::IAsyncSourceReaderOperations
+    {
+    public:
+        FakeSourceReaderOperations(
+            std::shared_ptr<webcam_detail::AsyncFrameState> state,
+            std::shared_ptr<std::atomic<bool>> destroyed,
+            std::int32_t readStatus = 0,
+            std::int32_t flushStatus = 0,
+            bool acknowledgeFlush = false)
+            : state_(std::move(state)),
+              destroyed_(std::move(destroyed)),
+              readStatus_(readStatus),
+              flushStatus_(flushStatus),
+              acknowledgeFlush_(acknowledgeFlush)
+        {
+        }
+
+        ~FakeSourceReaderOperations() override
+        {
+            destroyed_->store(true, std::memory_order_release);
+        }
+
+        std::int32_t readSample() noexcept override
+        {
+            ++readCalls;
+            return readStatus_;
+        }
+
+        std::int32_t flush() noexcept override
+        {
+            ++flushCalls;
+            {
+                std::lock_guard lock(mutex_);
+                flushCalled_ = true;
+            }
+            condition_.notify_all();
+
+            if (acknowledgeFlush_)
+            {
+                state_->beginCallback();
+                state_->completeFlush();
+                state_->endCallback();
+            }
+            return flushStatus_;
+        }
+
+        bool waitForFlushCall()
+        {
+            std::unique_lock lock(mutex_);
+            return condition_.wait_for(
+                lock, std::chrono::seconds(2),
+                [this] { return flushCalled_; });
+        }
+
+        std::atomic<int> readCalls{0};
+        std::atomic<int> flushCalls{0};
+
+    private:
+        std::shared_ptr<webcam_detail::AsyncFrameState> state_;
+        std::shared_ptr<std::atomic<bool>> destroyed_;
+        const std::int32_t readStatus_;
+        const std::int32_t flushStatus_;
+        const bool acknowledgeFlush_;
+        std::mutex mutex_;
+        std::condition_variable condition_;
+        bool flushCalled_ = false;
+    };
+
+    void testInjectableSourceReaderSession()
+    {
+        using webcam_detail::AsyncFrameState;
+        using webcam_detail::AsyncSourceReaderSession;
+
+        auto state = std::make_shared<AsyncFrameState>();
+        auto destroyed = std::make_shared<std::atomic<bool>>(false);
+        auto operations = std::make_unique<FakeSourceReaderOperations>(
+            state, destroyed);
+        auto* const observer = operations.get();
+        AsyncSourceReaderSession session(state, std::move(operations));
+
+        check(session.start(), "Source Reader session schedules its initial request");
+        check(observer->readCalls.load() == 1,
+              "Source Reader session issues exactly one initial read");
+        check(session.isOpened(), "Source Reader session reports its healthy state");
+
+        cv::Mat delivered;
+        AsyncFrameState::Clock::time_point deliveredAt{};
+        check(!session.read(delivered, deliveredAt) &&
+              observer->readCalls.load() == 1,
+              "A pending request prevents duplicate Source Reader scheduling");
+
+        const auto capturedAt = AsyncFrameState::Clock::now();
+        state->beginCallback();
+        state->completeRead(
+            cv::Mat(2, 3, CV_8UC3), 0, false, capturedAt);
+        state->endCallback();
+
+        check(session.read(delivered, deliveredAt),
+              "Completed Source Reader callback publishes one frame");
+        check(delivered.rows == 2 && delivered.cols == 3 &&
+              deliveredAt == capturedAt,
+              "Session preserves callback frame and arrival timestamp");
+        check(observer->readCalls.load() == 2,
+              "Consuming a frame schedules at most one next read");
+        session.close();
+        check(destroyed->load(std::memory_order_acquire),
+              "Session releases its reader adapter after callback quiescence");
+        check(!session.isOpened(), "Closed Source Reader session rejects further use");
+    }
+
+    void testSourceReaderFlushFailureKeepsCallbackOwnerAlive()
+    {
+        using webcam_detail::AsyncFrameState;
+        using webcam_detail::AsyncSourceReaderSession;
+
+        auto state = std::make_shared<AsyncFrameState>();
+        auto destroyed = std::make_shared<std::atomic<bool>>(false);
+        auto operations = std::make_unique<FakeSourceReaderOperations>(
+            state, destroyed, 0, -1, false);
+        auto* const observer = operations.get();
+        AsyncSourceReaderSession session(state, std::move(operations));
+        check(session.start(), "Flush-failure fixture has one pending read");
+
+        std::thread closer([&session] { session.close(); });
+        const bool flushCalled = observer->waitForFlushCall();
+        check(flushCalled, "Close reaches the injected failing Flush operation");
+        check(!destroyed->load(std::memory_order_acquire),
+              "Failed Flush does not release the reader adapter while a read is pending");
+
+        state->beginCallback();
+        state->completeRead(
+            cv::Mat{}, 0, false, AsyncFrameState::Clock::now());
+        state->endCallback();
+        closer.join();
+
+        check(destroyed->load(std::memory_order_acquire),
+              "Failed Flush releases the adapter only after read/callback quiescence");
+        check(!session.isOpened(),
+              "Session remains closed after the failed-Flush teardown path");
+    }
+
+    void testSourceReaderFlushWaitsForAcknowledgementAndCallbacks()
+    {
+        using webcam_detail::AsyncFrameState;
+        using webcam_detail::AsyncSourceReaderSession;
+
+        auto state = std::make_shared<AsyncFrameState>();
+        auto destroyed = std::make_shared<std::atomic<bool>>(false);
+        auto operations = std::make_unique<FakeSourceReaderOperations>(
+            state, destroyed, 0, 0, false);
+        auto* const observer = operations.get();
+        AsyncSourceReaderSession session(state, std::move(operations));
+        check(session.start(), "Flush-acknowledgement fixture has one pending read");
+
+        std::thread closer([&session] { session.close(); });
+        const bool flushCalled = observer->waitForFlushCall();
+        check(flushCalled, "Close reaches the injected successful Flush operation");
+        check(!destroyed->load(std::memory_order_acquire),
+              "Successful Flush does not release the adapter before OnFlush acknowledgement");
+
+        state->beginCallback();
+        state->completeFlush();
+        check(!destroyed->load(std::memory_order_acquire),
+              "Flush acknowledgement alone does not release an active callback owner");
+        state->endCallback();
+        closer.join();
+
+        check(destroyed->load(std::memory_order_acquire),
+              "Successful Flush releases the adapter after acknowledgement and callback quiescence");
+    }
+
+    void testSourceReaderSessionReconnectIsolation()
+    {
+        using webcam_detail::AsyncFrameState;
+        using webcam_detail::AsyncSourceReaderSession;
+
+        auto firstState = std::make_shared<AsyncFrameState>();
+        auto firstDestroyed = std::make_shared<std::atomic<bool>>(false);
+        auto firstOperations = std::make_unique<FakeSourceReaderOperations>(
+            firstState, firstDestroyed, 0, 0, true);
+        AsyncSourceReaderSession first(firstState, std::move(firstOperations));
+        check(first.start(), "First session starts before reconnect");
+        first.close();
+
+        auto secondState = std::make_shared<AsyncFrameState>();
+        auto secondDestroyed = std::make_shared<std::atomic<bool>>(false);
+        auto secondOperations = std::make_unique<FakeSourceReaderOperations>(
+            secondState, secondDestroyed, 0, 0, true);
+        AsyncSourceReaderSession second(secondState, std::move(secondOperations));
+        check(second.start(), "Replacement session starts independently");
+        check(!first.isOpened() && second.isOpened(),
+              "Reconnect does not reuse the previous session state");
+        second.close();
+    }
+
 #ifdef _WIN32
     void testMediaFoundationSourceReaderCallbackEvents()
     {
@@ -225,6 +427,10 @@ int main()
     std::cout << "=== WebcamCapture Unit Tests ===\n\n";
     testAsyncFrameState();
     testAsyncMediaEventFailure();
+    testInjectableSourceReaderSession();
+    testSourceReaderFlushFailureKeepsCallbackOwnerAlive();
+    testSourceReaderFlushWaitsForAcknowledgementAndCallbacks();
+    testSourceReaderSessionReconnectIsolation();
 #ifdef _WIN32
     testMediaFoundationSourceReaderCallbackEvents();
 #endif
