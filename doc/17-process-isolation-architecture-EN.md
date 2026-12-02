@@ -457,14 +457,15 @@ A generated-Recorded integration-test definition now exercises callback thread a
 
 ## 18.16 Pipeline scheduling tests and source-session provenance — 2026-12-03
 
-Four Windows CapturePipeline integration targets are now registered:
+Five Windows CapturePipeline integration targets are now registered:
 - The base integration target verifies generated Recorded Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
 - The lifecycle target verifies A→B switching, source retirement/Stop ordering, latest-target Seek coalescing behind an in-flight Read, invalid-source error and retirement, recovery to a valid source, stale-epoch event rejection, and sourceGeneration/sourceSessionId consistency across the source transition.
 - The scheduling target verifies Pause/Resume, a paused interval with no additional frame presentation, repeated queued Read requests without duplicate frame delivery, ordered completion, EOF, and confirmed shutdown.
 - CapturePipelineFailureInjectionTests uses a fake CaptureWorkerSession to return SourceLost and an unconfirmed-shutdown outcome; it verifies that the pipeline retains the session, locks source replacement, and does not invoke the session factory a second time. This is a pipeline-level fault-injection test, not a real child-process crash/reap test.
+- CapturePipelineNoFrameYetIntegrationTests injects a live session that repeatedly returns NoFrameYet and verifies that pipeline-thread timer polling continues without publishing EndOfStream or SourceLost.
 
 The common SourceDescriptor contract now carries optional worker sourceGeneration and pipeline sourceSessionId, while stable sourceId remains a separate provider identity. CapturePipeline stamps the session ID from its source epoch and worker generation. FrameNormalizer copies the identity into CoordinateTransformV1, NormalizedFrame validation rejects provenance mismatch, and AdaptorProcessor resets its temporal stream when a new worker session opens even if sourceId is unchanged. No source geometry revision is fabricated.
 
-Remaining test gaps are actual child-process crash/pipe-loss injection and live NoFrameYet fault injection. CapturePipeline now has an internal SessionFactory test seam; it simulates the SourceLost and unconfirmed-shutdown outcomes at the session boundary but does not inject a real OS child-process crash. The production default still creates the real CaptureWorkerSession.
+Remaining test gap is actual child-process crash/pipe-loss injection; live NoFrameYet polling is covered with a fake session, while real Webcam lifecycle validation remains owner-run. CapturePipeline now has an internal SessionFactory test seam; it simulates the SourceLost and unconfirmed-shutdown outcomes at the session boundary but does not inject a real OS child-process crash. The production default still creates the real CaptureWorkerSession.
 
 Validation boundary: all additions are source and test definitions only. No CMake Configure, Debug/Release Build, CTest, GUI, physical Webcam, Direct HWND, package, hosted CI, or cloud validation was performed by the assistant. The owner must run consolidated Windows validation before acceptance.

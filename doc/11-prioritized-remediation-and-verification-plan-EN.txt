@@ -432,9 +432,9 @@ The feature branch's recorded full-suite checkpoints passed 29/29 in Debug and R
 
 ## 16. Develop implementation status update — 2026-12-03
 
-The Windows off-GUI source scheduling implementation for R-22 is now committed: MainWindow queues source operations to CapturePipeline; Recorded/Webcam/Direct use the generic worker session; FrameManager and Adaptor processing execute on the pipeline thread. Four pipeline integration test targets are defined, including Pause/Resume, repeated Read, source switching, latest-target Seek coalescing, invalid-source recovery, and fake-session unconfirmed-shutdown lockout.
+The Windows off-GUI source scheduling implementation for R-22 is now committed: MainWindow queues source operations to CapturePipeline; Recorded/Webcam/Direct use the generic worker session; FrameManager and Adaptor processing execute on the pipeline thread. Five pipeline integration test targets are defined, including Pause/Resume, repeated Read, source switching, latest-target Seek coalescing, invalid-source recovery, fake-session unconfirmed-shutdown lockout, and repeated live NoFrameYet polling.
 
-R-22 is not closed: the fake-session test does not establish real child-process crash/reap behavior, backend cancellation or maximum-blocking guarantees, or physical-device lifecycle acceptance. Those remain owner validation and further failure-injection work.
+R-22 is not closed: the fake-session tests do not establish real child-process crash/reap behavior, backend cancellation or maximum-blocking guarantees, or physical-device lifecycle acceptance. Those remain owner validation and further failure-injection work.
 
 For R-28, worker sourceGeneration and pipeline sourceSessionId are now propagated into coordinate-transform provenance, mismatches are rejected, and Adaptor temporal state resets on a new session. This is not a complete source-to-desktop transform chain. Geometry revisions, window/client/desktop mappings, composition, and geometry-aware stale-result rejection remain open. No screen/game-world coordinates may be inferred from normalized pixels.
 
