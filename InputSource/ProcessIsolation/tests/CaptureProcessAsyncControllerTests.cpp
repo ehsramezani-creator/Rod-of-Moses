@@ -175,6 +175,8 @@ int main(int argc, char** argv)
                   "Open metadata dimensions match the Recorded fixture");
             check(openResult.sourceMetadata->frameCount == 4 && openResult.sourceMetadata->sourceGeneration == 1,
                   "Open metadata preserves frame count and source generation");
+            check(controller.sourceMetadata().has_value() && controller.sourceMetadata()->durationNanoseconds == openResult.sourceMetadata->durationNanoseconds,
+                  "controller retains the active source metadata");
             check(controller.seek(0, 0, openResult.sourceMetadata->durationNanoseconds,
                 [&](Controller::Result seekResult)
                 {
