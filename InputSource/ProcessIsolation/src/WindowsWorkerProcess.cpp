@@ -2,6 +2,7 @@
 
 #ifdef _WIN32
 
+#include <filesystem>
 #include <system_error>
 #include <utility>
 
@@ -82,9 +83,10 @@ bool WindowsWorkerProcess::launch(
     std::string& error) noexcept
 {
     error.clear();
-    if (state_ != WorkerProcessState::NotStarted || executablePath.empty())
+    if (state_ != WorkerProcessState::NotStarted || executablePath.empty() ||
+        !std::filesystem::path(executablePath).is_absolute())
     {
-        error = "Worker process can only be launched once with a non-empty executable path.";
+        error = "Worker process requires one launch with an absolute executable path.";
         return false;
     }
 
@@ -144,14 +146,13 @@ bool WindowsWorkerProcess::launch(
 
         process_ = processInfo.hProcess;
         processId_ = processInfo.dwProcessId;
-        CloseHandle(processInfo.hThread);
-
         if (!AssignProcessToJobObject(job_, process_))
         {
             const DWORD failure = GetLastError();
             static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
             static_cast<void>(WaitForSingleObject(process_, INFINITE));
             error = windowsError("AssignProcessToJobObject", failure);
+            CloseHandle(processInfo.hThread);
             closeAfterConfirmedExit();
             state_ = WorkerProcessState::Failed;
             return false;
@@ -165,11 +166,13 @@ bool WindowsWorkerProcess::launch(
             static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
             static_cast<void>(WaitForSingleObject(process_, INFINITE));
             error = windowsError("ResumeThread", failure);
+            CloseHandle(processInfo.hThread);
             closeAfterConfirmedExit();
             state_ = WorkerProcessState::Failed;
             return false;
         }
 
+        CloseHandle(processInfo.hThread);
         state_ = WorkerProcessState::Running;
         return true;
     }
