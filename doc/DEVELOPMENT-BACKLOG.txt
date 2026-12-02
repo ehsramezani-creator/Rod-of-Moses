@@ -339,7 +339,7 @@ End of central development backlog.
 - [x] **GH-05 / ENG-R26-PI — Architecture/backlog/history reconciliation.**
   - Dependencies: GH-01 through GH-04 source/test definitions; GH-04 fault-injection cases remain explicitly open.
   - Implemented: current Windows MainWindow/Pipeline ownership, all three worker sources, scheduling semantics, source-session provenance, test definitions, remaining failure-injection gaps, and validation boundaries are synchronized across the central backlog, application architecture, process-isolation architecture, technical decisions, project history, and non-canonical synthesis.
-  - Changed paths: doc/DEVELOPMENT-BACKLOG.txt, doc/01-project-status-and-development-history.txt, doc/02-current-application-architecture.txt, doc/10-technical-decisions-and-open-issues.txt, doc/12-development-history-archive.txt, doc/14-documentation-review-consolidated.txt, doc/17-process-isolation-architecture-EN.md, doc/README-EN.txt.
+  - Changed paths: doc/DEVELOPMENT-BACKLOG.txt, doc/01-project-status-and-development-history.txt, doc/02-current-application-architecture.txt, doc/10-technical-decisions-and-open-issues.txt, doc/12-development-history-archive.txt, doc/14-documentation-review-consolidated.txt, doc/17-process-isolation-architecture-EN.md, doc/README-EN.txt, doc/06-algorithm-management-architecture.txt, doc/07-build-test-and-deployment-guide.txt, doc/11-prioritized-remediation-and-verification-plan-EN.txt.
   - Static review: historical checkpoints remain intact; newer implementation facts explicitly supersede earlier pending descriptions. No owner validation is inferred.
 
 - [x] **GH-06 / ENG-R22 — Windows off-GUI capture/normalization scheduling integration.**
@@ -347,7 +347,7 @@ End of central development backlog.
   - Implemented: Windows MainWindow source Open/Read/Seek/Stop/Shutdown and Adaptor operations are queued to the dedicated CapturePipeline thread; Recorded/Webcam/Direct capture is worker-backed; FrameManager and AdaptorProcessor execute on the pipeline owner thread; the GUI retains metadata discovery and presentation only. The scheduling integration test covers Pause/Resume and repeated Read requests.
   - Static-review boundary: camera enumeration and Direct window enumeration remain UI-side metadata discovery; no capture Read or frame normalization occurs there on the Windows application path.
   - Remaining ENG-R22 limitations: backend Open/Read/Close/Flush cancellation and maximum-blocking guarantees are not qualified for all sources; real-device lifecycle and responsiveness evidence remains owner-run. No hard-real-time or bounded-lifecycle claim is made.
-  - Changed paths: InputSource/src/main.cpp, InputSource/src/CapturePipeline.h, InputSource/src/CapturePipeline.cpp, InputSource/CMakeLists.txt, and the three CapturePipeline integration tests.
+  - Changed paths: InputSource/src/main.cpp, InputSource/src/CapturePipeline.h, InputSource/src/CapturePipeline.cpp, InputSource/CMakeLists.txt, and the five CapturePipeline integration tests.
   - Owner validation: Windows Configure/Debug/Release Build and CTest, GUI, Webcam and Direct hardware tests remain pending.
 
 - [x] **GH-07 / ENG-R28 — Approved source-session provenance integration.**
