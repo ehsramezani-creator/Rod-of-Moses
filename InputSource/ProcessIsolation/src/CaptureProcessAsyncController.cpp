@@ -136,6 +136,8 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         case CaptureProcessSupervisorState::Failed:
             state_ = State::Failed;
             sourceOpen_ = false;
+            if (sourceMetadata_ && sourceMetadata_->sourceGeneration > lastSourceGeneration_)
+                lastSourceGeneration_ = sourceMetadata_->sourceGeneration;
             sourceMetadata_.reset();
             activeSourceGeneration_ = 0;
             lastSequence_ = 0;
@@ -146,6 +148,8 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         case CaptureProcessSupervisorState::Stopped:
             state_ = State::Stopped;
             sourceOpen_ = false;
+            if (sourceMetadata_ && sourceMetadata_->sourceGeneration > lastSourceGeneration_)
+                lastSourceGeneration_ = sourceMetadata_->sourceGeneration;
             sourceMetadata_.reset();
             activeSourceGeneration_ = 0;
             lastSequence_ = 0;
@@ -163,7 +167,8 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         case Operation::Open:
             sourceOpen_ = true;
             sourceMetadata_ = result.sourceMetadata;
-            activeSourceGeneration_ = 0;
+            activeSourceGeneration_ = result.sourceMetadata
+                ? result.sourceMetadata->sourceGeneration : 0;
             lastSequence_ = 0;
             break;
         case Operation::Read:
@@ -177,6 +182,8 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         case Operation::Close:
         case Operation::Shutdown:
             sourceOpen_ = false;
+            if (sourceMetadata_ && sourceMetadata_->sourceGeneration > lastSourceGeneration_)
+                lastSourceGeneration_ = sourceMetadata_->sourceGeneration;
             sourceMetadata_.reset();
             activeSourceGeneration_ = 0;
             lastSequence_ = 0;
