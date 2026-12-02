@@ -121,6 +121,14 @@ int main(int argc, char** argv)
     std::string failure;
 
     inputsource::CapturePipeline* pipeline = nullptr;
+    auto fail = [&](const std::string& message)
+    {
+        failed = true;
+        failure = message;
+        phase = Phase::ShuttingDown;
+        if (pipeline)
+            expectedEpoch = pipeline->shutdown();
+    };
     pipeline = new inputsource::CapturePipeline(
         &application,
         [&](inputsource::CapturePipeline::Event event)
@@ -141,10 +149,7 @@ int main(int argc, char** argv)
                 if (event.openInfo.width != 64 || event.openInfo.height != 48 ||
                     event.openInfo.frameCount != 3 || event.openInfo.sourceGeneration == 0)
                 {
-                    failed = true;
-                    failure = "source Open metadata differs from the generated fixture";
-                    phase = Phase::ShuttingDown;
-                    expectedEpoch = pipeline->shutdown();
+                    fail("source Open metadata differs from the generated fixture");
                     return;
                 }
 
@@ -165,10 +170,7 @@ int main(int argc, char** argv)
                 }
                 else
                 {
-                    failed = true;
-                    failure = "unexpected Open event in lifecycle test phase";
-                    phase = Phase::ShuttingDown;
-                    expectedEpoch = pipeline->shutdown();
+                    fail("unexpected Open event in lifecycle test phase");
                     return;
                 }
                 pipeline->requestFrame();
@@ -179,20 +181,19 @@ int main(int argc, char** argv)
                 if (!event.frame || !event.frame->isValid() ||
                     event.frame->image.cols != 64 || event.frame->image.rows != 48)
                 {
-                    failed = true;
-                    failure = "lifecycle pipeline delivered an invalid StandardFrame";
-                    phase = Phase::ShuttingDown;
-                    expectedEpoch = pipeline->shutdown();
+                    fail("lifecycle pipeline delivered an invalid StandardFrame");
                     return;
                 }
 
                 const cv::Vec3b pixel = event.frame->image.at<cv::Vec3b>(24, 32);
                 if (phase == Phase::ReadingA)
                 {
-                    check(event.sourceLabel == QStringLiteral("A"),
-                        "first source label is preserved");
-                    check(pixel[2] > pixel[0] + 80,
-                        "first source frame retains its red-dominant content");
+                    if (event.sourceLabel != QStringLiteral("A") ||
+                        pixel[2] <= pixel[0] + 80)
+                    {
+                        fail("first source label or red-dominant frame content is incorrect");
+                        return;
+                    }
                     ++framesA;
                     pipeline->acknowledgeFrame(event.epoch, event.frame->sequence);
                     phase = Phase::OpeningB;
@@ -201,10 +202,12 @@ int main(int argc, char** argv)
                 }
                 else if (phase == Phase::ReadingB)
                 {
-                    check(event.sourceLabel == QStringLiteral("B"),
-                        "second source label is preserved");
-                    check(pixel[0] > pixel[2] + 80,
-                        "second source frame retains its blue-dominant content");
+                    if (event.sourceLabel != QStringLiteral("B") ||
+                        pixel[0] <= pixel[2] + 80)
+                    {
+                        fail("second source label or blue-dominant frame content is incorrect");
+                        return;
+                    }
                     ++framesB;
                     pipeline->acknowledgeFrame(event.epoch, event.frame->sequence);
                     phase = Phase::StoppingB;
@@ -220,10 +223,7 @@ int main(int argc, char** argv)
                 }
                 else
                 {
-                    failed = true;
-                    failure = "unexpected Frame event in lifecycle test phase";
-                    phase = Phase::ShuttingDown;
-                    expectedEpoch = pipeline->shutdown();
+                    fail("unexpected Frame event in lifecycle test phase");
                 }
                 break;
             }
@@ -244,10 +244,7 @@ int main(int argc, char** argv)
                 }
                 else
                 {
-                    failed = true;
-                    failure = "unexpected Stopped event in lifecycle test phase";
-                    phase = Phase::ShuttingDown;
-                    expectedEpoch = pipeline->shutdown();
+                    fail("unexpected Stopped event in lifecycle test phase");
                 }
                 break;
 
@@ -258,34 +255,27 @@ int main(int argc, char** argv)
                 }
                 else
                 {
-                    failed = true;
-                    failure = event.message.toStdString();
-                    phase = Phase::ShuttingDown;
-                    expectedEpoch = pipeline->shutdown();
+                    fail(event.message.toStdString());
                 }
                 break;
 
             case inputsource::CapturePipeline::EventType::EndOfStream:
                 if (phase != Phase::ReadingRecovery)
                 {
-                    failed = true;
-                    failure = "unexpected EOF outside the recovery source";
+                    fail("unexpected EOF outside the recovery source");
                 }
                 else
                 {
                     eof = true;
-                    check(recoveryFrames == 3,
-                        "recovered source delivers every ordered frame before EOF");
+                    if (recoveryFrames != 3)
+                        fail("recovered source did not deliver every ordered frame before EOF");
                 }
                 phase = Phase::ShuttingDown;
                 expectedEpoch = pipeline->shutdown();
                 break;
 
             case inputsource::CapturePipeline::EventType::SourceLost:
-                failed = true;
-                failure = event.message.toStdString();
-                phase = Phase::ShuttingDown;
-                expectedEpoch = pipeline->shutdown();
+                fail(event.message.toStdString());
                 break;
 
             case inputsource::CapturePipeline::EventType::ShutdownFailed:
@@ -310,10 +300,7 @@ int main(int argc, char** argv)
         pipeline, &QObject::deleteLater);
     QObject::connect(&watchdog, &QTimer::timeout, &loop, [&]
     {
-        failed = true;
-        failure = "capture pipeline lifecycle integration test timed out";
-        phase = Phase::ShuttingDown;
-        expectedEpoch = pipeline->shutdown();
+        fail("capture pipeline lifecycle integration test timed out");
     });
 
     pipelineThread.start();
