@@ -432,3 +432,24 @@ The current pipeline implementation provides:
 `CaptureWorkerSession::shutdown` now permits a completion callback to attach to a shutdown already initiated internally, and reports a supervisor rejection rather than silently leaving the pipeline waiting. A generated-Recorded integration-test definition covers presentation-thread callback affinity, Open metadata, four ordered standardized frames, distinct EOF, and confirmed shutdown. CMake builds the pipeline as a separate module and places the worker executable beside that integration-test executable.
 
 **Current boundary:** this is a committed pipeline foundation, not yet the production MainWindow migration. MainWindow still needs to create/move the pipeline to its dedicated QThread, route all three source types through tagged worker configurations, remove its direct source/session/FrameManager/AdaptorProcessor ownership, and consume queued events. No Configure, Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was run for this checkpoint. The new integration test is a test definition only, not a passing test result. Tracking: `doc/DEVELOPMENT-BACKLOG.txt`, GH-01 through GH-04.
+
+
+
+### 18.15 MainWindow pipeline integration — 2026-12-02
+
+This section supersedes the earlier Section 18.14 statement that MainWindow had not yet been migrated. The source implementation for GH-02 and GH-03 is now committed on `develop`.
+
+On Windows, MainWindow now creates `CapturePipeline`, moves it to a dedicated `QThread`, and communicates through queued pipeline commands and queued value events. The GUI side retains widget state, user interaction, current presentation-frame ownership, QImage/QPixmap conversion, and preview rendering. It no longer owns or directly invokes WebcamFrameSource, DirectFrameSource, RecordedFrameSource, CaptureWorkerSession, FrameManager, AdaptorForwardingGate, or AdaptorProcessor in the Windows path.
+
+All three source types use the same tagged worker configuration:
+- RecordedFile: UTF-8 file path and worker-managed range/seek/EOF.
+- WebcamDevice: symbolic-link-first identity; index/backend are only a transient fallback.
+- DirectWindow: HWND, PID, process creation FILETIME, and window-class snapshot; the worker adapter revalidates the snapshot before capture.
+
+The pipeline owns source/session operations, FrameManager normalization, Adaptor forwarding and processing, playback scheduling, and retirement. The GUI acknowledges each presented frame before another Read is issued, bounding frame delivery to one outstanding presentation frame and avoiding an unbounded GUI frame queue. Seek requests are coalesced behind active Read/Seek work; superseded pre-seek Read results are discarded. Source switches retire/reap the previous worker before the next worker is opened. No in-process fallback, automatic restart, shared-memory transport, or hard-real-time claim is introduced.
+
+Shutdown is asynchronous. MainWindow does not synchronously wait on the GUI thread. If the worker supervisor cannot confirm process termination, the pipeline retains session/controller state, rejects new source activation, and reports the lockout. Adaptor deactivation remains available so the user can leave the forwarding state inactive, but the application does not pretend the worker was reaped.
+
+A generated-Recorded integration-test definition now exercises callback thread affinity, Open metadata, four ordered standardized frames with presentation acknowledgements, EOF, and confirmed worker shutdown. Additional deterministic switching, concurrency, seek-coalescing, and failure-recovery tests remain tracked under GH-04.
+
+**Validation boundary:** source and CMake structure were statically inspected only. No Configure, Debug/Release Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was run for this checkpoint. The integration test is defined but not executed. Webcam device discovery and Direct window enumeration remain UI-side metadata queries; actual source capture, frame normalization, and Adaptor processing are on the pipeline/worker path. Tracking: `doc/DEVELOPMENT-BACKLOG.txt`, GH-01 through GH-05.
