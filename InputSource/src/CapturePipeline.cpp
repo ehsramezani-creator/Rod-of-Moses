@@ -376,6 +376,7 @@ void CapturePipeline::requestFrameOnThread()
         event.sourceLabel = latestSourceLabel_;
         event.message = QStringLiteral("Capture worker rejected Read; no fallback was attempted.");
         publish(std::move(event));
+        retireCurrentSession();
     }
 }
 
