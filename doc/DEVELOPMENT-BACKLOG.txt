@@ -59,7 +59,7 @@
 
 ### ENG-R28 — Versioned coordinate-transform provenance
 
-- **Status:** OPEN — PHASE 1 IMPLEMENTED IN SOURCE; SOURCE-GEOMETRY/SESSION INTEGRATION AND VALIDATION REMAIN
+- **Status:** OPEN — SOURCE-GENERATION/SESSION-ID PROPAGATION IMPLEMENTED IN SOURCE; GEOMETRY/COMPOSITION AND VALIDATION REMAIN
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 19.12, 20 (R-28), and 26.28; doc/02-current-application-architecture.txt, Adaptor coordinate boundary; doc/06-algorithm-management-architecture.txt, CoordinateMapping.
 - **Task:** Define a versioned transform chain from algorithm-output coordinates through normalized/source pixels to client/window/desktop coordinates, including crop/resize/padding, source-window/layout identity, and provenance.
 - **Approved convention (2026-12-01):** top-left origin; +X right; +Y down; pixel-edge coordinates; half-open rectangles `[left,right) × [top,bottom)`; versioned 2D affine transforms.
@@ -68,6 +68,9 @@
 - **Acceptance:** propagate source-generation consistently through algorithm result schemas and complete source-session identity and geometry provenance; define and implement optional source-client/window/desktop stages only from exact capture-source snapshots; integrate result-to-frame transforms across the accepted algorithm output contract; define stale-result rejection and composition/error bounds; execute the focused identity/inverse, policy, padding, clipping, non-finite, singular, overflow, and stale-identity tests on the approved Windows baseline.
 - **Return to:** R-28 in document 10 Sections 20 and 26.28 and owning coordinate contracts in documents 02 and 06.
 - **Permission boundary:** the coordinate convention and affine representation are approved. Do not invent unavailable source geometry or expand into unrelated AlgorithmManagement integration; any additional source/window geometry contract decision remains subject to explicit Project Owner approval.
+
+
+**Implementation update — 2026-12-03:** SourceDescriptor now carries optional worker sourceGeneration and pipeline sourceSessionId. CapturePipeline stamps both into Open/frame events; FrameNormalizer records them in CoordinateTransformV1; NormalizedFrame validation rejects descriptor/transform mismatches; and AdaptorProcessor resets its temporal stream when a new worker session opens even if the same physical sourceId is reopened. The sourceSessionId is a pipeline-local identity derived from epoch and worker generation; it is not a physical-device identity. Geometry revisions and client/window/desktop transforms remain unavailable and are not fabricated.
 
 ### ENG-R19 — AlgorithmManagement runtime boundary and authoritative dispatch path
 
@@ -80,7 +83,7 @@
 
 ### ENG-R22 — Bounded off-GUI capture/normalization scheduling
 
-- **Status:** IN PROGRESS — WEBCAM DEBUG/RELEASE BUILDS AND WINDOWS CALLBACK UNIT TESTS PASS (OWNER-REPORTED); ADAPTORPROCESSOR DIAGNOSTIC-FREE FOCUSED PASS REPORTED; ORIGINAL INTERMITTENT SEGFAULT ROOT CAUSE NOT ESTABLISHED; GUI-THREAD READ/NORMALIZATION REMAINS; ALL THREE BACKENDS NOT ELIGIBLE FOR BOUNDED LIFECYCLE
+- **Status:** IN PROGRESS — WINDOWS CAPTURE/FRAMECORE/ADAPTOR PROCESSING MOVED TO CAPTUREPIPELINE THREAD; BACKEND BOUNDED-LIFECYCLE QUALIFICATION AND REAL-DEVICE ACCEPTANCE REMAIN
 - **Current source/test review (2026-12-01, implementation on develop):** The live MainWindow path still reads and normalizes frames in the GUI timer callback; `LifecycleTaskRunner.h` is not wired into `main.cpp`. The Webcam Media Foundation path now routes read/Flush coordination through `IAsyncSourceReaderOperations` and `AsyncSourceReaderSession`; production wraps the existing `IMFSourceReader`, and `WindowsCapture` retains COM reader ownership until callback-quiescence waits complete. Deterministic fake-operation tests cover one-outstanding-read scheduling, mailbox delivery/timestamps, immediate request failure, successful Flush acknowledgement, failed Flush with a pending read, adapter lifetime, and replacement-session isolation. Windows-only tests invoke actual COM `OnReadSample`, `OnFlush`, and `OnEvent` callbacks and retain a callback reference in an injected fake reader adapter. At the time of this initial review, the Windows-only tests had not yet been built or executed; their later owner-run Debug/Release pass is recorded below. The seam does not instantiate a real `IMFSourceReader` or prove its internal callback scheduling. Failed Flush still falls back to an unbounded wait when a pending callback does not arrive; no early COM release or timeout claim is introduced. Recorded OpenCV calls and Direct WGC calls remain unbounded. No backend was qualified.
 - **Owner-run local validation (2026-12-02, develop commit `29d741849441ee1d299cb4a2678201e131f95f54`):** CMake Configure PASS (15.83 s); Debug Build FAIL (63.89 s) while compiling the Windows-only `WebcamCaptureTests.cpp` callback-interleaving test. MSVC reported `AsyncFrameState` unknown at line 573, followed by `time_point`/`ignoredAt` parse errors. The `WebcamCapture` library and `InputSourceApp.exe` built; the test target did not. No CTest, Release Build/CTest, or package acceptance ran. The root cause is one unqualified `AsyncFrameState::Clock` reference inside a function that otherwise uses `webcam_detail::AsyncFrameState`; the focused source correction fully qualifies that reference. Revalidation is pending.
 - **Owner-run local validation update (2026-12-02, develop commit `e0d76ac6d559e2bd30c68e53fe915199673c8a75`):** CMake Configure PASS and Debug Build PASS. Debug CTest reported 28/29 passed and one failure, `AdaptorProcessorUnitTests` (SEGFAULT). The owner repeated this target alone with CTest `--repeat until-fail:5`; it crashed on the first execution (exit code 8), proving the failure is reproducible without the rest of the test suite. Root cause is not yet established. The test executable now emits flushed RUN/OK markers around each top-level test function so the next focused execution identifies the function active at the crash. No production behavior or assertions are changed by this diagnostic instrumentation. Release stages have not run.
@@ -319,31 +322,40 @@ End of central development backlog.
   - Owner validation: real Webcam and Direct hardware/window checks pending.
 
 - [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery tests.**
-  - Dependency: GH-01 through GH-03 (source implementation committed).
-  - Implemented test definition so far: generated Recorded fixture; presentation-thread callback affinity; Open metadata; four ordered frames with explicit acknowledgements; EOF; confirmed shutdown; worker executable staged beside the test executable.
-  - Remaining test definitions: A→B source switching and shutdown ordering; queued command serialization and one-in-flight Read; stale event/worker-generation rejection; Seek coalescing under an in-flight Read; pause/resume; invalid source recovery; worker crash/pipe loss; unconfirmed-reap lockout; no fallback/restart.
-  - Changed path: `InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp`; CMake registration in `InputSource/CMakeLists.txt`.
-  - Commits: `07257155ecc17af4e0fc5ca6bb5f27824e303d27`, `0c5b17713641ae7bb898babe2f1621954138778a`, `bda18c658b3b2e5f3572daa359e562493c1050a6`, `1694b9705406548ac8b507b302ef49e614c0dc78`, `98c9523f46db2ffa1cb05ac7854be33235c0edae`, `99b542ffdeaa6323bcfd9ea59ceaa9cae959211c`, `fd0f736fca15cd87242b3fffd60f681a192fbef5`, `7daa81e3049798c20aeaaeb45386651c185158b6`.
-  - Owner validation: Debug/Release CTest pending; the test has not been run.
+  - Dependencies: GH-01 through GH-03.
+  - Implemented test definitions:
+    - CapturePipelineIntegrationTests: generated Recorded fixture, Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
+    - CapturePipelineLifecycleIntegrationTests: A→B source switch, retirement/Stop ordering, Recorded Seek target/range, invalid-source error and retirement, recovery to a valid source, stale-epoch event rejection, and worker-generation/session-ID consistency across source transitions.
+    - CapturePipelineSchedulingIntegrationTests: playback Pause/Resume, a bounded paused interval with no additional presentation, repeated queued Read requests, unique ordered frame delivery, EOF, and confirmed shutdown.
+  - CMake registers all three Windows integration targets and stages InputSourceWorker.exe beside each test executable.
+  - Changed paths: InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineLifecycleIntegrationTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineSchedulingIntegrationTests.cpp, InputSource/CMakeLists.txt.
+  - Relevant commits: 5ab353b5e199df02259f5c7a4723e7ca287e6d89, aebc6b4af40a38db6b17d2c3609e4163216149e7, b644230c1e0daef080517acee12d38c9dbbfbdbf, 6e33c9e14ad14947ad4cd4767589ba2007111c53, 5ebbf243551e2f7963a6b45f72c6decf5096ac12, 26c0ad7a62ceecd4cc9d2b28962b136b53931323, 404f4f7af125d74cc97e0e86ef5172eb52225572.
+  - Static review: source-switch and invalid-source recovery paths use deterministic generated fixtures; repeated Read requests are asserted not to duplicate frames. No test has been executed by the assistant.
+  - Remaining test definitions: true Seek coalescing while a Read/Seek is in flight; injected worker crash/pipe loss; unconfirmed-reap lockout; deterministic live NoFrameYet polling/failure behavior. The current pipeline has no injectable worker-process failure seam; adding one requires a narrowly scoped testability design and must not weaken production ownership.
+  - Owner validation: Configure, Debug/Release Build and CTest pending.
 
-- [~] **GH-05 / ENG-R26-PI — Architecture/backlog/history reconciliation.**
-  - Dependency: GH-01 through GH-04; interim checkpoint updates are maintained while GH-04 is being completed.
-  - Interim architecture and dated history checkpoints already record the pipeline foundation and MainWindow migration boundary. Final reconciliation remains pending until GH-04 test definitions and static review are complete.
-  - Changed paths: `doc/17-process-isolation-architecture-EN.md`, `doc/01-project-status-and-development-history.txt`, this backlog.
-  - Interim commits: `2fbe0fea8298e65a8f48bb3e4b6f947a450605a8`, `8e2726aaee8fbf7b825d0324a9586cb96d0e4e51`, `3d81ccc15529ab82af85d74ab4cda068950e4872`.
-  - Final owner validation status remains pending.
+- [x] **GH-05 / ENG-R26-PI — Architecture/backlog/history reconciliation.**
+  - Dependencies: GH-01 through GH-04 source/test definitions; GH-04 fault-injection cases remain explicitly open.
+  - Implemented: current Windows MainWindow/Pipeline ownership, all three worker sources, scheduling semantics, source-session provenance, test definitions, remaining failure-injection gaps, and validation boundaries are synchronized across the central backlog, application architecture, process-isolation architecture, technical decisions, project history, and non-canonical synthesis.
+  - Changed paths: doc/DEVELOPMENT-BACKLOG.txt, doc/01-project-status-and-development-history.txt, doc/02-current-application-architecture.txt, doc/10-technical-decisions-and-open-issues.txt, doc/12-development-history-archive.txt, doc/14-documentation-review-consolidated.txt, doc/17-process-isolation-architecture-EN.md, doc/README-EN.txt.
+  - Static review: historical checkpoints remain intact; newer implementation facts explicitly supersede earlier pending descriptions. No owner validation is inferred.
 
-- [ ] **GH-06 / ENG-R22 — Remaining off-GUI scheduling integration.**
-  - Dependency: GH-01 through GH-04.
-  - Scope: reconcile ENG-R22 with the serial worker pipeline; remove any remaining GUI-thread capture/normalization path on Windows and add deterministic scheduling/backpressure tests only where supported by accepted contracts. Do not claim bounded backend cancellation or qualified lifecycle guarantees without owner-run Windows evidence.
-  - Commit(s): pending.
-  - Owner validation: Windows backend lifecycle and real-device acceptance pending.
+- [x] **GH-06 / ENG-R22 — Windows off-GUI capture/normalization scheduling integration.**
+  - Dependencies: GH-01 through GH-04.
+  - Implemented: Windows MainWindow source Open/Read/Seek/Stop/Shutdown and Adaptor operations are queued to the dedicated CapturePipeline thread; Recorded/Webcam/Direct capture is worker-backed; FrameManager and AdaptorProcessor execute on the pipeline owner thread; the GUI retains metadata discovery and presentation only. The scheduling integration test covers Pause/Resume and repeated Read requests.
+  - Static-review boundary: camera enumeration and Direct window enumeration remain UI-side metadata discovery; no capture Read or frame normalization occurs there on the Windows application path.
+  - Remaining ENG-R22 limitations: backend Open/Read/Close/Flush cancellation and maximum-blocking guarantees are not qualified for all sources; real-device lifecycle and responsiveness evidence remains owner-run. No hard-real-time or bounded-lifecycle claim is made.
+  - Changed paths: InputSource/src/main.cpp, InputSource/src/CapturePipeline.h, InputSource/src/CapturePipeline.cpp, InputSource/CMakeLists.txt, and the three CapturePipeline integration tests.
+  - Owner validation: Windows Configure/Debug/Release Build and CTest, GUI, Webcam and Direct hardware tests remain pending.
 
-- [ ] **GH-07 / ENG-R28 — Coordinate provenance integration.**
-  - Dependency: GH-01 through GH-06.
-  - Scope: propagate existing source-generation/session identity through accepted frame/output contracts and stale-result checks. Do not invent client/window/desktop geometry revisions or add transform stages without an approved source-geometry contract.
-  - Commit(s): pending.
-  - Gate: geometry/DPI/window-transform extensions remain blocked where the current accepted contracts do not define the required snapshot.
+- [x] **GH-07 / ENG-R28 — Approved source-session provenance integration.**
+  - Dependencies: GH-01 through GH-06.
+  - Implemented: SourceDescriptor carries optional worker sourceGeneration and pipeline sourceSessionId separately from stable source identity. CapturePipeline stamps the identity as capture-pipeline:<epoch>:<worker-generation> on Open and each frame. FrameNormalizer copies it into CoordinateTransformV1; NormalizedFrame::isValid rejects descriptor/transform provenance mismatches; AdaptorProcessor starts a fresh temporal stream when worker generation or session ID changes even if the same physical source ID is reopened. Pipeline epoch filtering and worker-generation checks remain active.
+  - Tests added for descriptor/transform propagation, generation/session mismatch rejection, and reopening the same device identity as a new session.
+  - Changed paths: InputSource/FrameCore/include/FrameSource.h, Adaptor/include/Adaptor/NormalizedFrame.h, Adaptor/src/FrameNormalizer.cpp, Adaptor/src/AdaptorProcessor.cpp, InputSource/src/CapturePipeline.cpp, Adaptor/tests/FrameNormalizerTests.cpp, Adaptor/tests/AdaptorProcessorTests.cpp, and the CapturePipeline lifecycle integration test.
+  - Commits: 6e33c9e14ad14947ad4cd4767589ba2007111c53, 7481ee966b3e77b9d0a265fbd0fe864b96c1ffc7, 404f4f7af125d74cc97e0e86ef5172eb52225572.
+  - Remaining ENG-R28 work: source-geometry revisions and client/window/desktop transform stages, transform-chain composition, generic algorithm-output transform contracts, and stale-result rejection against changing geometry remain blocked where no accepted per-frame geometry snapshot exists. Do not invent geometry or map normalized pixels directly to desktop/game-world coordinates.
+  - Owner validation: coordinate and stale-identity tests are defined but not executed; Windows move/resize/DPI/monitor validation remains pending.
 
 ### Explicit gates outside the current autonomous implementation batch
 
@@ -358,4 +370,6 @@ End of central development backlog.
 
 ### Final consolidated owner-validation gate
 
-Only after all eligible GitHub implementation rows above are committed and the static review is complete, prepare one concise owner-run sequence for: CMake Configure; Debug Build; Debug CTest; Release Build; Release CTest; standalone Release GUI launch; Recorded Open/Play/Pause/Seek/EOF/Replay; Webcam live preview/Pause/Play/Stop; Direct live capture/Pause/Play/Stop; Webcam↔Direct and Recorded source switching; worker shutdown/failure behavior; and any remaining ENG-R18/ENG-R27 acceptance cases. Record exact commit, test counts, failures, and GUI observations. Do not label this gate passed until the Project Owner supplies the results.
+Only after all eligible GitHub implementation rows above are committed and the static review is complete, prepare one concise owner-run sequence for: CMake Configure; Debug Build; Debug CTest; Release Build; Release CTest; standalone Release GUI launch; Recorded Open/Play/Pause/Seek/EOF/Replay; Webcam live preview/Pause/Play/Stop; Direct live capture/Pause/Play/Stop; Webcam↔Direct and Recorded source switching; worker shutdown/failure behavior; and any remaining ENG-R18/ENG-R27 acceptance cases. Record exact commit, test counts, failures, and GUI observations. Do not label this gate passed until the Project Owner supplies the results.**Implementation update — 2026-12-03:** The Windows application source now routes all three capture types through the dedicated worker-backed CapturePipeline. MainWindow performs presentation and source metadata discovery; capture reads, frame standardization, Adaptor submission/normalization, and playback scheduling run on the pipeline thread. This supersedes the earlier statement that the Windows GUI timer still performs capture and normalization. ENG-R22 remains open for backend cancellation/maximum-blocking qualification and owner-run real-device/GUI validation; process isolation alone does not establish a bounded lifecycle.
+
+

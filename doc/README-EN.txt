@@ -200,3 +200,8 @@ For a session researching or comparing external projects:
 7. Keep the comparison table as navigation and cross-project synthesis; detailed evidence belongs in the project-specific reports.
 
 **Current inventory caveat:** the current develop tree contains the English template, English comparison, two English project reports, and the CSV registry listed above. The Persian counterparts referenced by the registry, including a Persian template/comparison, are not currently present in this branch. Do not describe them as available until created and verified.
+
+
+## Phase 2C implementation reconciliation — 2026-12-03
+
+The current implementation and remaining validation/fault-injection boundaries are recorded in the central backlog GH-04 through GH-07 and synchronized in documents 01, 02, 10, 12, 14, and 17. GH-01 through GH-03 are implemented; GH-04 remains in progress; GH-05 documentation reconciliation is complete; GH-06 Windows off-GUI scheduling source work is committed while ENG-R22 backend lifecycle qualification remains open; and GH-07 source-session provenance is implemented while source geometry and transform composition remain open. Do not infer Windows Build/CTest/GUI/hardware validation from source or test definitions.

@@ -1467,3 +1467,16 @@ This decision authorizes task-scoped Phase 2C implementation on develop. It does
 **Implemented in source on develop:** protocol 1.2/schema 3; tagged RecordedFile/WebcamDevice/DirectWindow config encoding/decoding and validation; worker factory support for all three backends; Direct HWND/PID/process-creation-time/window-class checks and worker-local WinRT MTA initialization; BGR24 worker-side normalization; NoFrameYet/EndOfStream/SourceLost response semantics; async controller/supervisor response handling; source-neutral CaptureWorkerSession with SourceDescriptor and RecordedWorkerSession compatibility alias; protocol/factory/EOF test-definition updates; and required CMake source/link ordering.
 
 **Not implemented yet:** MainWindow Webcam/Direct migration and dedicated pipeline-thread ownership of the session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor. Existing MainWindow Webcam/Direct remain in-process. No Build, CTest, GUI, hardware, package, CI, or cloud validation was performed for this source checkpoint. Treat all changes as unvalidated source until the Project Owner runs the approved local checks.
+
+
+## 26.59 ENG-R26-PI pipeline scheduling and source-session provenance implementation — 2026-12-03
+
+**Current source facts on develop:** MainWindow's Windows path now creates CapturePipeline on a dedicated QThread and uses queued commands/events. RecordedFile, WebcamDevice, and DirectWindow use the generic CaptureWorkerSession path. Capture reads, FrameManager standardization, AdaptorForwardingGate/AdaptorProcessor work, and playback scheduling run on the pipeline owner thread; the GUI retains metadata discovery, QImage/QPixmap conversion, and presentation. The pipeline limits Read to one in-flight operation and frame delivery to one outstanding presentation acknowledgement.
+
+**Added test definitions:** generated-Recorded integration coverage now includes base ordered delivery/EOF/shutdown; A→B source switching; Stop/retirement ordering; Seek target/range; invalid-source retirement and recovery; stale-epoch rejection; source-session provenance; Pause/Resume; repeated queued Read requests without duplicate frame delivery; and callback affinity. The tests have not been executed.
+
+**Source-session identity:** SourceDescriptor now carries optional worker sourceGeneration and pipeline sourceSessionId separately from stable sourceId. The session ID is derived from the pipeline source epoch and worker generation. FrameNormalizer copies both into CoordinateTransformV1; NormalizedFrame validation rejects descriptor/transform mismatches; AdaptorProcessor resets its temporal stream when generation/session changes, including reopening the same physical device. This is a pipeline-local session identity, not a physical-device identifier.
+
+**Remaining:** deterministic in-flight Seek coalescing, worker crash/pipe-loss injection, unconfirmed-reap lockout integration, and live NoFrameYet fault injection are not yet covered. Backend-specific cancellation and maximum-blocking guarantees remain unqualified. No source-client/window/desktop geometry revision or transform is available; do not infer it from HWND identity or frame dimensions. No hard-real-time claim is made.
+
+No CMake Configure, Debug/Release Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was performed by the assistant.

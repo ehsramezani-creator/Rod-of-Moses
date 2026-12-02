@@ -1147,3 +1147,12 @@ RecordedFile, WebcamDevice, and DirectWindow all use the generic CaptureWorkerSe
 The first pipeline integration-test definition covers callback thread affinity, Open metadata, four ordered frames, acknowledgements, EOF, and confirmed shutdown. GH-04 remains in progress because switching/concurrency/failure-recovery cases are still to be added. Architecture/backlog/history have interim checkpoints; final reconciliation remains pending GH-04.
 
 This is a source-only GitHub implementation checkpoint. No CMake Configure, Debug/Release Build, CTest, GUI, webcam, Direct window, package, hosted CI, or cloud validation was executed. No runtime pass is claimed. See doc/17 Section 18.15 and doc/DEVELOPMENT-BACKLOG.txt GH-01–GH-05.
+
+
+## 63. 2026-12-03 — Pipeline scheduling coverage and source-session provenance
+
+Extended the Windows CapturePipeline integration suite with a lifecycle test for Recorded A→B source switching, Seek target/range, invalid-source retirement and recovery, stale-epoch rejection, and worker sourceGeneration/sourceSessionId consistency. Added a scheduling integration test for Pause/Resume, a paused interval, repeated queued Read requests, unique ordered frame delivery, EOF, and confirmed shutdown.
+
+The shared SourceDescriptor now distinguishes stable sourceId from optional worker sourceGeneration and pipeline sourceSessionId. CapturePipeline stamps the latter from its source epoch and worker generation. FrameNormalizer records both values in CoordinateTransformV1; NormalizedFrame rejects mismatched descriptor/transform provenance; AdaptorProcessor starts a fresh temporal stream when a source session changes even if the same physical device is reopened. Generated unit tests cover propagation, mismatch rejection, and same-device session replacement.
+
+This is source/test-definition and static-review evidence only. No Configure, Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was run by the assistant. True in-flight Seek coalescing, worker crash/pipe-loss injection, unconfirmed-reap lockout integration, live NoFrameYet fault injection, backend cancellation bounds, and owner-run Windows acceptance remain open.
