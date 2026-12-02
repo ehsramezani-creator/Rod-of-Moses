@@ -656,3 +656,26 @@ The Windows Recorded worker integration test now captures the Open metadata opti
 ## Phase 2C owner acceptance and implementation checkpoint — 2026-12-02
 
 The Project Owner accepted Phase 2C. On develop, source changes now implement protocol 1.2/schema 3, the tagged RecordedFile/WebcamDevice/DirectWindow configuration union, worker factory support for all three backends, Direct HWND/PID/process-creation-time/window-class validation and worker-local WinRT MTA, worker-side BGR24 normalization, distinct NoFrameYet/EndOfStream/SourceLost outcomes, and the generic CaptureWorkerSession API with a RecordedWorkerSession compatibility alias. MainWindow still routes only Recorded through the worker; Webcam and Direct remain in-process. The dedicated pipeline thread and FrameManager/AdaptorProcessor migration remain pending. No Build, CTest, GUI, hardware, package, CI, or cloud validation was run by the assistant. The six permanent rules above this dated material remain unchanged.
+
+
+## DirectCapture Release Hang Diagnostics — 2026-12-02
+
+**Observed owner-run validation**
+- Debug CTest passed 36/36 on commit `1f5e386a8a00ac2bec1859569234bece81ea99c8`.
+- Release CTest passed 35/36; only `DirectCaptureWindowsIntegrationTests` failed after 738.67 seconds.
+- The owner observed the test process idle in Wait states with no CPU delta, then stopped only `DirectCaptureIntegrationTests.exe`.
+- All other Release tests passed.
+
+**Diagnostic changes committed to develop**
+- `71bf87ab4877db99de398bcd71d902d3da952e11` — `test: trace DirectCapture integration stages`
+  - Adds flushed stage markers around WinRT apartment setup, WGC support detection, test-window creation, DirectFrameSource open/read/close, frame-wait polling, window destruction, and apartment teardown.
+  - Records the last stage in exception diagnostics; per-read ENTER/EXIT markers make a blocked read identifiable.
+- `264c5be99a38e0ac538beb29771856a753133e47` — `test: cap DirectCapture integration runtime`
+  - Sets CTest `TIMEOUT 60` for `DirectCaptureWindowsIntegrationTests`.
+  - A timeout is intended to terminate the hung test process and allow the remaining suite to proceed.
+
+**Validation status**
+- Source/CMake changes are committed but have not been built or run locally.
+- Owner must reconfigure the project so the CTest timeout property is regenerated, then run the targeted Release test first.
+- The first diagnostic output should identify the last entered operation if the test hangs again.
+- No application runtime or test success is claimed from these source changes.
