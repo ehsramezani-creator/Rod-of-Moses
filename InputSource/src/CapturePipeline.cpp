@@ -213,7 +213,11 @@ void CapturePipeline::beginPendingOpen()
                     ? "Capture worker Open returned no source metadata."
                     : outcome.error);
                 publish(std::move(event));
-                retireCurrentSession();
+                QMetaObject::invokeMethod(this, [this, requestEpoch]
+                {
+                    if (requestEpoch == epoch_)
+                        retireCurrentSession();
+                }, Qt::QueuedConnection);
                 return;
             }
 
