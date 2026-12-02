@@ -51,6 +51,20 @@ if(WIN32)
     "$<TARGET_FILE_DIR:CapturePipelineIntegrationTests>/InputSourceWorker.exe"
    VERBATIM)
   add_test(NAME CapturePipelineIntegrationTests COMMAND CapturePipelineIntegrationTests)
+  set_tests_properties(CapturePipelineIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 90)
+
+  add_executable(CapturePipelineLifecycleIntegrationTests
+   ProcessIsolation/tests/CapturePipelineLifecycleIntegrationTests.cpp)
+  target_link_libraries(CapturePipelineLifecycleIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
+  target_compile_features(CapturePipelineLifecycleIntegrationTests PRIVATE cxx_std_20)
+  add_dependencies(CapturePipelineLifecycleIntegrationTests InputSourceWorker)
+  add_custom_command(TARGET CapturePipelineLifecycleIntegrationTests POST_BUILD
+   COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+    "$<TARGET_FILE:InputSourceWorker>"
+    "$<TARGET_FILE_DIR:CapturePipelineLifecycleIntegrationTests>/InputSourceWorker.exe"
+   VERBATIM)
+  add_test(NAME CapturePipelineLifecycleIntegrationTests COMMAND CapturePipelineLifecycleIntegrationTests)
+  set_tests_properties(CapturePipelineLifecycleIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 120)
  endif()
 endif()
 if(BUILD_TESTING)
