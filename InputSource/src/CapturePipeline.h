@@ -28,6 +28,7 @@ public:
     enum class EventType
     {
         Opened,
+        SeekCompleted,
         Frame,
         EndOfStream,
         SourceLost,
@@ -45,6 +46,9 @@ public:
         QString sourceLabel;
         QString message;
         CaptureWorkerSession::OpenInfo openInfo;
+        std::uint64_t seekTargetNanoseconds = 0;
+        std::uint64_t seekRangeStartNanoseconds = 0;
+        std::uint64_t seekRangeEndNanoseconds = 0;
         std::optional<framecore::StandardFrame> frame;
         framecore::SourceDescriptor sourceDescriptor;
         std::optional<adaptor::InputFrameInfo> adaptorInputInfo;
@@ -77,6 +81,14 @@ public:
     void shutdown();
 
 private:
+    struct PendingSeek final
+    {
+        std::uint64_t targetNanoseconds = 0;
+        std::uint64_t rangeStartNanoseconds = 0;
+        std::uint64_t rangeEndNanoseconds = 0;
+        bool readAfter = true;
+    };
+
     struct PendingOpen final
     {
         captureipc::SourceConfiguration configuration;
@@ -90,6 +102,7 @@ private:
     void beginPendingOpen();
     void retireCurrentSession();
     void requestFrameOnThread();
+    void dispatchPendingSeek();
     void processFrame(CaptureWorkerSession::Frame frame);
     void submitLatestFrameToAdaptor();
     void stopOnThread(bool shuttingDown);
@@ -106,6 +119,7 @@ private:
     framecore::SourceDescriptor latestSourceDescriptor_;
     QString latestSourceLabel_;
     std::optional<PendingOpen> pendingOpen_;
+    std::optional<PendingSeek> pendingSeek_;
     std::uint64_t epoch_ = 0;
     std::uint64_t sourceGeneration_ = 0;
     double nominalFps_ = 0.0;
