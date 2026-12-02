@@ -25,7 +25,9 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  captureipc::SourceConfiguration config;config.type=captureipc::WorkerSourceType::RecordedFile;config.filePathUtf8=video.string();std::vector<std::byte>openPayload;
  check(captureipc::encodeSourceConfiguration(config,openPayload)==captureipc::ProtocolError::None,"Recorded Open payload encoded");
  captureipc::WireMessage response;check(supervisor.request(captureipc::MessageType::Open,std::move(openPayload),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker opens generated video");
- check(response.type==captureipc::MessageType::OpenResult&&response.payload.empty(),"OpenResult has defined empty payload");
+ check(response.type==captureipc::MessageType::OpenResult,"OpenResult response type is defined");
+ captureipc::SourceMetadata metadata;check(captureipc::decodeSourceMetadata(response.payload,metadata)==captureipc::ProtocolError::None,"OpenResult metadata decodes");
+ check(metadata.width==64&&metadata.height==48&&metadata.frameCount==4&&metadata.sourceGeneration==1,"OpenResult reports fixture metadata");
  std::int64_t previous=-1;
  for(std::uint64_t seq=1;seq<=4;++seq){
   check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Read response received");
@@ -40,6 +42,17 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  }
  check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"EOF response received");
  check(response.type==captureipc::MessageType::NoFrame&&response.payload.empty(),"end of stream is NoFrame");
+ captureipc::SeekRequest seek{100000000ULL,100000000ULL,300000000ULL};std::vector<std::byte>seekPayload;
+ check(captureipc::encodeSeekRequest(seek,seekPayload)==captureipc::ProtocolError::None,"range-bounded Seek payload encodes");
+ check(supervisor.request(captureipc::MessageType::Seek,std::move(seekPayload),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker applies range-bounded seek");
+ check(response.type==captureipc::MessageType::SeekResult&&response.payload.empty(),"SeekResult is an empty acknowledgement");
+ check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"first ranged frame received");
+ check(response.type==captureipc::MessageType::Frame,"range start returns a frame");
+ captureipc::FrameDescriptor ranged;check(captureipc::decodeFrameDescriptor(std::span<const std::byte>(response.payload.data(),captureipc::FrameDescriptorWireSize),ranged)==captureipc::ProtocolError::None,"ranged frame descriptor decodes");
+ check(ranged.sequence==5&&ranged.displayFrameNumber==1&&ranged.mediaTimestampNanoseconds>=100000000ULL,"seek preserves monotonic IPC sequence and actual source frame number");
+ check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"second ranged read returns end-of-range");
+ check(response.type==captureipc::MessageType::NoFrame,"exclusive range end is enforced by worker");
+
  check(supervisor.request(captureipc::MessageType::Close,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Recorded source closes");
  check(response.type==captureipc::MessageType::Status&&response.payload.empty(),"Close returns Status");
  check(supervisor.shutdown(std::chrono::seconds(5),std::chrono::seconds(5),error),"worker shutdown and confirmed reap");
