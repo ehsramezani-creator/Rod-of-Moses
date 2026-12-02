@@ -108,6 +108,7 @@ private:
     std::optional<PendingOpen> pendingOpen_;
     std::uint64_t epoch_ = 0;
     std::uint64_t sourceGeneration_ = 0;
+    double nominalFps_ = 0.0;
     std::uint64_t processingSequence_ = 0;
     std::uint64_t adaptorFramesPrepared_ = 0;
     bool initialized_ = false;
