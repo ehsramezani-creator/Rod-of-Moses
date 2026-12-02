@@ -552,7 +552,7 @@ public:
             {
                 const bool accepted = recordedWorker_->shutdown(
                     [&shutdownLoop, &shutdownConfirmed]
-                    (inputsource::RecordedWorkerSession::Outcome outcome)
+                    (inputsource::CaptureWorkerSession::Outcome outcome)
                     {
                         shutdownConfirmed = outcome.succeeded;
                         shutdownLoop.quit();
@@ -654,7 +654,7 @@ private:
     std::vector<WebcamCapture::CameraInfo> cameras_;
     std::unique_ptr<framecore::WebcamFrameSource> webcamSource_;
 #ifdef _WIN32
-    std::unique_ptr<inputsource::RecordedWorkerSession> recordedWorker_;
+    std::unique_ptr<inputsource::CaptureWorkerSession> recordedWorker_;
     QString recordedFilePath_;
     double recordedDurationSeconds_ = 0.0;
     double recordedFps_ = 30.0;
@@ -777,7 +777,7 @@ private:
 
         recordedWorkerShutdownPending_ = true;
         auto* session = recordedWorker_.get();
-        if (!session->shutdown([this, session](inputsource::RecordedWorkerSession::Outcome outcome)
+        if (!session->shutdown([this, session](inputsource::CaptureWorkerSession::Outcome outcome)
         {
             QTimer::singleShot(0, this, [this, session, outcome = std::move(outcome)]() mutable
             {
@@ -828,7 +828,7 @@ private:
 
         if (!recordedWorker_->seek(targetNs, startNs, endNs,
             [this, epoch, request = std::move(request)](
-                inputsource::RecordedWorkerSession::Outcome outcome) mutable
+                inputsource::CaptureWorkerSession::Outcome outcome) mutable
             {
                 if (epoch != recordedEpoch_)
                     return;
@@ -889,7 +889,7 @@ private:
         const auto epoch = recordedEpoch_;
         recordedReadPending_ = true;
         if (!recordedWorker_->read(
-            [this, epoch](inputsource::RecordedWorkerSession::Outcome outcome)
+            [this, epoch](inputsource::CaptureWorkerSession::Outcome outcome)
             {
                 if (epoch != recordedEpoch_)
                     return;
@@ -1015,11 +1015,11 @@ private:
         recordedReadPending_ = false;
         pendingRecordedSeek_.reset();
         restoreRangeAfterPreview_ = false;
-        recordedWorker_ = std::make_unique<inputsource::RecordedWorkerSession>();
+        recordedWorker_ = std::make_unique<inputsource::CaptureWorkerSession>();
         statusLabel_->setText("Starting isolated Recorded capture worker...");
         setRecordedControlsEnabled(false);
         const bool accepted = recordedWorker_->startAndOpen(filePath,
-            [this, epoch, filePath](inputsource::RecordedWorkerSession::Outcome outcome)
+            [this, epoch, filePath](inputsource::CaptureWorkerSession::Outcome outcome)
             {
                 if (epoch != recordedEpoch_ || !recordedOption_->isChecked())
                 {
