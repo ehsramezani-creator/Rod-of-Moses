@@ -56,7 +56,8 @@ int main(int argc, char** argv)
     bool callbackAffinity = true;
     int framesReceived = 0;
     std::string failure;
-    auto* pipeline = new inputsource::CapturePipeline(
+    inputsource::CapturePipeline* pipeline = nullptr;
+    pipeline = new inputsource::CapturePipeline(
         &application,
         [&](inputsource::CapturePipeline::Event event)
         {
@@ -96,11 +97,9 @@ int main(int argc, char** argv)
             case inputsource::CapturePipeline::EventType::Error:
             case inputsource::CapturePipeline::EventType::SourceLost:
             case inputsource::CapturePipeline::EventType::ShutdownFailed:
-                failed = true;
-                failure = event.message.toStdString();
-                if (event.type != inputsource::CapturePipeline::EventType::ShutdownFailed)
-                    pipeline->shutdown();
-                break;
+                std::cerr << "FAILED: worker shutdown was not confirmed: "
+                          << event.message.toStdString() << '\\n';
+                std::exit(EXIT_FAILURE);
             case inputsource::CapturePipeline::EventType::ShutdownComplete:
                 shutdownComplete = true;
                 pipelineThread.quit();
