@@ -201,7 +201,7 @@ This is a reporting-format requirement only. It does not authorize build, test, 
 
 ## 14. ENG-R22 DirectCapture timing/teardown validation result — 2026-11-30
 
-The Project Owner reported the focused validation on develop commit `3a82d198138d692fc22e139d1b6cb8e856997a88` from detached worktree `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f`.
+The Project Owner reported the focused validation on develop commit `3a82d198138d692fc22e139d1b6cb8e856997a88` from detached worktree `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f`.
 
 | Stage | Debug | Release |
 |---|---:|---:|
@@ -210,7 +210,7 @@ The Project Owner reported the focused validation on develop commit `3a82d198138
 | `DirectCaptureWindowsIntegrationTests` with `--repeat until-fail:5` | 5/5 PASS | 5/5 PASS |
 | Total repeated test executions | 10/10 PASS | 10/10 PASS |
 
-Overall: 20/20 test executions passed; no skip or failure was reported. Build directory: `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f\\build`.
+Overall: 20/20 test executions passed; no skip or failure was reported. Build directory: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f\build`.
 
 Largest observed timing samples across the verbose Debug/Release output: `open()` 163.920 ms; `read()` 3.478 ms; `TryGetNextFrame()` 0.198 ms; `Map()` 0.893 ms; `Unmap()` 0.019 ms; `CopyResource()` 0.347 ms; `Recreate()` 1.613 ms; FrameArrived unregistration 0.064 ms; session `Close()` 12.138 ms; frame-pool `Close()` 0.032 ms; overall `close()` 28.696 ms.
 
@@ -222,7 +222,7 @@ Optional executable version-resource metadata and standalone Debug-package launc
 
 ## 13. ENG-R22 DirectCapture resource-unit validation — 2026-11-30
 
-The Project Owner reported the following local Windows results on `develop` commit `4e8ac9f25506c5e793358d316118de3ba4ecdd46`, built in the detached worktree `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f`:
+The Project Owner reported the following local Windows results on `develop` commit `4e8ac9f25506c5e793358d316118de3ba4ecdd46`, built in the detached worktree `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f`:
 
 | Stage | Configuration | Result |
 |---|---|---|
@@ -231,7 +231,7 @@ The Project Owner reported the following local Windows results on `develop` comm
 | Build `DirectCaptureResourceTests` | Release | PASS |
 | CTest `DirectCaptureResourceUnitTests` | Release | 1/1 PASS |
 
-Build directory: `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses-r22-validation-4e8ac9f\\build`.
+Build directory: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f\build`.
 
 The focused tests use an injected fake D3D context. They verify the non-waiting Map flags, ready/pending/failed Map classification, callback suppression while pending, and correct Unmap behavior. They are not a real driver timing test and do not qualify DirectFrameSource for bounded lifecycle.
 
@@ -334,9 +334,9 @@ The owner reported a Debug CTest result of 28/29 passed with `AdaptorProcessorUn
 A diagnostic-only change adds flushed RUN/OK messages around each top-level test function. After pulling the corresponding develop commit, run from the repository root in Windows PowerShell:
 
 ```powershell
-$build = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM\\build'
+$build = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM\build'
 $cmake = (Get-Command cmake.exe).Source
-$ctest = 'C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\ctest.exe'
+$ctest = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe'
 
 & $cmake --build $build --config Debug --target AdaptorProcessorTests --parallel 4
 if ($LASTEXITCODE -ne 0) { throw "Focused build failed: $LASTEXITCODE" }
