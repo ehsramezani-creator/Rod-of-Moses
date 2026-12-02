@@ -679,3 +679,8 @@ The Project Owner accepted Phase 2C. On develop, source changes now implement pr
 - Owner must reconfigure the project so the CTest timeout property is regenerated, then run the targeted Release test first.
 - The first diagnostic output should identify the last entered operation if the test hangs again.
 - No application runtime or test success is claimed from these source changes.
+
+
+**Diagnostic include follow-up**
+- `83f70cc38e1874ac8cc89d47a9b225e37fc8d593` — `test: include diagnostic types explicitly`
+- Adds explicit standard-library includes for fixed-width integer and string types used by the new stage tracing.
