@@ -715,6 +715,7 @@ private:
     bool pipelineSourceActive_ = false;
     bool pipelineSourceOpen_ = false;
     bool pipelineShutdownComplete_ = false;
+    bool pipelineLocked_ = false;
     bool closeAfterPipelineShutdown_ = false;
     bool sourcePlaying_ = false;
     bool startPlaybackAfterSeek_ = false;
@@ -759,8 +760,8 @@ private:
 #endif
     }
 
-    bool canStopSource() const { return !adaptorIsActive(); }
-    bool canChangeSource() const { return !adaptorIsActive(); }
+    bool canStopSource() const { return !adaptorIsActive() && !pipelineLocked_; }
+    bool canChangeSource() const { return !adaptorIsActive() && !pipelineLocked_; }
 
     bool sourcePlaybackActive() const
     {
@@ -1126,9 +1127,16 @@ private:
             break;
 
         case inputsource::CapturePipeline::EventType::ShutdownFailed:
+            pipelineLocked_ = true;
+            adaptorForwardingActive_ = event.adaptorForwarding;
+            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
             statusLabel_->setText(QString("Capture worker shutdown failed; source access remains locked: %1")
                 .arg(event.message));
             pipelineShutdownComplete_ = false;
+            setSourceSelectionEnabled(false);
+            updateAdaptorButtonState();
+            updatePlaybackButtonState();
+            updateStopButtonState();
             break;
 
         case inputsource::CapturePipeline::EventType::AdaptorUpdated:
@@ -1249,7 +1257,7 @@ private:
             break;
         default: break;
         }
-        playPauseButton_->setEnabled(available);
+        playPauseButton_->setEnabled(available && !pipelineLocked_);
         playPauseButton_->setText(sourcePlaybackActive() ? "Pause" : "Play");
     }
 
@@ -1283,6 +1291,12 @@ private:
     void toggleAdaptorForwarding()
     {
 #ifdef _WIN32
+        if (pipelineLocked_ && !adaptorIsActive())
+        {
+            QMessageBox::warning(this, "Capture Worker Locked",
+                "The previous worker could not be confirmed terminated. New capture and Adaptor activation are disabled.");
+            return;
+        }
         if (adaptorIsActive())
         {
             if (capturePipeline_)
