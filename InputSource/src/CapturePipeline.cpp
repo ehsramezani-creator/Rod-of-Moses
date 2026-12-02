@@ -515,9 +515,13 @@ void CapturePipeline::setAdaptorActive(bool active)
             return;
         if (active)
         {
-            if (!latestFrame_ || !forwardingGate_->activate())
-                return;
-            submitLatestFrameToAdaptor();
+            if (latestFrame_)
+            {
+                if (!forwardingGate_->isActive())
+                    forwardingGate_->activate();
+                if (forwardingGate_->isActive())
+                    submitLatestFrameToAdaptor();
+            }
         }
         else
         {
