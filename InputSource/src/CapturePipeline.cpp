@@ -713,6 +713,9 @@ void CapturePipeline::stopOnThread(bool shuttingDown, std::uint64_t requestEpoch
 
 void CapturePipeline::retireCurrentSession()
 {
+    playbackActive_ = false;
+    if (timer_)
+        timer_->stop();
     if (!session_ || retirementPending_ || lockedAfterUnconfirmedShutdown_)
         return;
 
