@@ -27,6 +27,32 @@ endif()
 add_subdirectory(ProcessIsolation)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor" "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Algorithms" "${CMAKE_CURRENT_BINARY_DIR}/Algorithms")
+if(WIN32)
+ add_library(CapturePipeline STATIC src/RecordedWorkerSession.cpp src/CapturePipeline.cpp)
+ target_include_directories(CapturePipeline PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/src"
+  "${CMAKE_CURRENT_SOURCE_DIR}/FrameCore/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ProcessIsolation/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor/include"
+  ${OpenCV_INCLUDE_DIRS})
+ target_link_libraries(CapturePipeline PUBLIC
+  Qt6::Core FrameCore Adaptor CaptureWorkerAsyncController ${OpenCV_LIBS})
+ target_compile_features(CapturePipeline PUBLIC cxx_std_20)
+ target_compile_definitions(CapturePipeline PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+ if(BUILD_TESTING)
+  add_executable(CapturePipelineIntegrationTests
+   ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp)
+  target_link_libraries(CapturePipelineIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
+  target_compile_features(CapturePipelineIntegrationTests PRIVATE cxx_std_20)
+  add_dependencies(CapturePipelineIntegrationTests InputSourceWorker)
+  add_custom_command(TARGET CapturePipelineIntegrationTests POST_BUILD
+   COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+    "$<TARGET_FILE:InputSourceWorker>"
+    "$<TARGET_FILE_DIR:CapturePipelineIntegrationTests>/InputSourceWorker.exe"
+   VERBATIM)
+  add_test(NAME CapturePipelineIntegrationTests COMMAND CapturePipelineIntegrationTests)
+ endif()
+endif()
 if(BUILD_TESTING)
  add_executable(R26NonCooperativeLifecycleIntegrationTests tests/R26NonCooperativeLifecycleIntegrationTests.cpp)
  target_include_directories(R26NonCooperativeLifecycleIntegrationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/../Algorithms/AlgorithmConnector/tests/support" ${OpenCV_INCLUDE_DIRS})
@@ -39,11 +65,10 @@ target_compile_definitions(InputSourceApp PRIVATE INPUTSOURCE_APP_VERSION="${PRO
 target_include_directories(InputSourceApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/FrameCore/include" "${CMAKE_CURRENT_SOURCE_DIR}/WebcamCapture/include" "${CMAKE_CURRENT_SOURCE_DIR}/RecordedCapture/include" "${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor/include" ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(InputSourceApp PRIVATE Qt6::Widgets FrameCore WebcamCapture RecordedCapture Adaptor AlgorithmManagementUi ${OpenCV_LIBS})
 if(WIN32)
- target_sources(InputSourceApp PRIVATE src/RecordedWorkerSession.cpp src/CapturePipeline.cpp)
- target_include_directories(InputSourceApp PRIVATE
+  target_include_directories(InputSourceApp PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/DirectCapture/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/ProcessIsolation/include")
- target_link_libraries(InputSourceApp PRIVATE DirectCapture CaptureWorkerAsyncController)
+ target_link_libraries(InputSourceApp PRIVATE DirectCapture CapturePipeline)
  target_compile_definitions(InputSourceApp PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
  option(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT "Deploy standalone InputSourceApp package" ON)
  if(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT)
