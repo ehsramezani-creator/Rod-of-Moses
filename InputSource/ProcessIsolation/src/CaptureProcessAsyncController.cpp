@@ -68,7 +68,7 @@ class CaptureProcessAsyncController::RunnerHolder final
 {
 public:
     RunnerHolder() = default;
-    LifecycleTaskRunner runner;
+    inputsource::LifecycleTaskRunner runner;
 };
 
 CaptureProcessAsyncController::CaptureProcessAsyncController(QObject* parent)
