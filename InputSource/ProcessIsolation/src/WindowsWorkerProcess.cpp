@@ -157,12 +157,19 @@ bool WindowsWorkerProcess::launch(
         {
             const DWORD failure = GetLastError();
             static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
-            static_cast<void>(WaitForSingleObject(process_, INFINITE));
+            const DWORD waitResult = WaitForSingleObject(process_, INFINITE);
             error = windowsError("AssignProcessToJobObject", failure);
-            CloseHandle(primaryThread_);
-            primaryThread_ = nullptr;
-            closeAfterConfirmedExit();
-            state_ = WorkerProcessState::Failed;
+            if (waitResult == WAIT_OBJECT_0)
+            {
+                closeAfterConfirmedExit();
+                state_ = WorkerProcessState::Failed;
+            }
+            else
+            {
+                state_ = WorkerProcessState::Unreaped;
+                if (error.empty())
+                    error = windowsError("WaitForSingleObject", GetLastError());
+            }
             return false;
         }
 
@@ -172,12 +179,19 @@ bool WindowsWorkerProcess::launch(
         {
             const DWORD failure = GetLastError();
             static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
-            static_cast<void>(WaitForSingleObject(process_, INFINITE));
+            const DWORD waitResult = WaitForSingleObject(process_, INFINITE);
             error = windowsError("ResumeThread", failure);
-            CloseHandle(primaryThread_);
-            primaryThread_ = nullptr;
-            closeAfterConfirmedExit();
-            state_ = WorkerProcessState::Failed;
+            if (waitResult == WAIT_OBJECT_0)
+            {
+                closeAfterConfirmedExit();
+                state_ = WorkerProcessState::Failed;
+            }
+            else
+            {
+                state_ = WorkerProcessState::Unreaped;
+                if (error.empty())
+                    error = windowsError("WaitForSingleObject", GetLastError());
+            }
             return false;
         }
 
@@ -191,14 +205,14 @@ bool WindowsWorkerProcess::launch(
         error = "Unexpected exception while launching worker process.";
         if (process_)
         {
-            static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
-            static_cast<void>(WaitForSingleObject(process_, INFINITE));
-            if (primaryThread_)
-            {
-                CloseHandle(primaryThread_);
-                primaryThread_ = nullptr;
-            }
-            closeAfterConfirmedExit();
+            if (job_)
+                static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
+            else
+                static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
+            if (WaitForSingleObject(process_, INFINITE) == WAIT_OBJECT_0)
+                closeAfterConfirmedExit();
+            else
+                state_ = WorkerProcessState::Unreaped;
         }
         else if (job_)
         {
