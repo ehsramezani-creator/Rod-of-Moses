@@ -83,7 +83,7 @@ int main(int argc, char** argv)
                 const auto metadata = session.openInfo();
                 check(metadata.has_value(), "source metadata remains available until shutdown");
                 check(session.seek(0, 0, metadata->durationNanoseconds,
-                    [&](inputsource::RecordedWorkerSession::Outcome seekOutcome)
+                    [&, metadata](inputsource::RecordedWorkerSession::Outcome seekOutcome)
                     {
                         callbackAffinity = callbackAffinity &&
                             QThread::currentThread() == QCoreApplication::instance()->thread();
@@ -92,7 +92,7 @@ int main(int argc, char** argv)
                             fail(seekOutcome.error);
                             return;
                         }
-                        check(session.read([&](inputsource::RecordedWorkerSession::Outcome replay)
+                        check(session.read([&, metadata](inputsource::RecordedWorkerSession::Outcome replay)
                         {
                             callbackAffinity = callbackAffinity &&
                                 QThread::currentThread() == QCoreApplication::instance()->thread();

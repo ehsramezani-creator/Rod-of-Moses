@@ -646,3 +646,8 @@ A new `RecordedWorkerSessionIntegrationTests` target covers Open, owned frame re
 - Root cause isolated in `RecordedFrameSource::seekMilliseconds`: some OpenCV backends report success for `CAP_PROP_POS_MSEC=0` after EOF without resetting the decoder. A successful property-set return therefore did not guarantee that the next read could decode a frame.
 - Fix in progress: detect the exhausted decoder position using frame-count/next-frame and duration/position metadata, reopen the file before seeking, and add a unit regression that reapplies the full media range after EOF and verifies frame-zero replay.
 - Preserve the six permanent rules above verbatim. This checkpoint does not represent owner validation; rerun configure/build/CTest after pulling the fix.
+
+
+## Recorded Worker Session Test Lifetime Fix — 2026-12-02
+
+The Windows Recorded worker integration test now captures the Open metadata optional by value in the asynchronous Seek and replay-Read callbacks. This prevents a dangling reference after the EOF callback returns and keeps the source-generation assertion deterministic. No production source behavior is changed by this test-only correction.
