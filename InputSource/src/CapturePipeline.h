@@ -3,12 +3,14 @@
 #ifdef _WIN32
 
 #include "Adaptor/AdaptorProcessor.h"
+#include "AdaptorForwardingGate.h"
 #include "Adaptor/InputFrameInfo.h"
 #include "Adaptor/TemporalController.h"
 #include "FrameManager.h"
 #include "RecordedWorkerSession.h"
 
 #include <QObject>
+#include <QTimer>
 #include <QPointer>
 #include <QString>
 
@@ -96,10 +98,10 @@ private:
     QPointer<QObject> presentationContext_;
     EventHandler eventHandler_;
     std::unique_ptr<CaptureWorkerSession> session_;
-    std::unique_ptr<class QTimer> timer_;
+    std::unique_ptr<QTimer> timer_;
     framecore::FrameManager frameManager_;
     adaptor::AdaptorProcessor adaptorProcessor_;
-    inputsource::AdaptorForwardingGate* forwardingGate_ = nullptr;
+    std::unique_ptr<AdaptorForwardingGate> forwardingGate_;
     std::optional<framecore::StandardFrame> latestFrame_;
     framecore::SourceDescriptor latestSourceDescriptor_;
     QString latestSourceLabel_;
@@ -112,7 +114,6 @@ private:
     bool readPending_ = false;
     bool playbackActive_ = false;
     bool retirementPending_ = false;
-    bool stopRequested_ = false;
     bool shutdownRequested_ = false;
     bool lockedAfterUnconfirmedShutdown_ = false;
 };
