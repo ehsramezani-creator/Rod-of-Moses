@@ -66,11 +66,35 @@ ProtocolError decodeFrameDescriptor(std::span<const std::byte>in,FrameDescriptor
 }
 ProtocolError encodeSourceConfiguration(const SourceConfiguration&c,std::vector<std::byte>&out){
  out.clear();if(c.type!=WorkerSourceType::RecordedFile||!validUtf8Path(c.filePathUtf8))return ProtocolError::InvalidSourceConfiguration;
- out.reserve(4+c.filePathUtf8.size());appendLE(out,std::uint16_t{1});appendLE(out,static_cast<std::uint16_t>(c.type));for(unsigned char ch:c.filePathUtf8)out.push_back(static_cast<std::byte>(ch));return ProtocolError::None;
+ if(c.rangeEndNanoseconds!=0&&c.rangeEndNanoseconds<=c.rangeStartNanoseconds)return ProtocolError::InvalidSourceConfiguration;
+ out.reserve(20+c.filePathUtf8.size());appendLE(out,std::uint16_t{2});appendLE(out,static_cast<std::uint16_t>(c.type));appendLE(out,c.rangeStartNanoseconds);appendLE(out,c.rangeEndNanoseconds);for(unsigned char ch:c.filePathUtf8)out.push_back(static_cast<std::byte>(ch));return ProtocolError::None;
 }
 ProtocolError decodeSourceConfiguration(std::span<const std::byte>in,SourceConfiguration&c){
- c={};if(in.size()<5||in.size()>4+MaximumSourcePathBytes)return ProtocolError::InvalidSourceConfiguration;std::size_t o=0;std::uint16_t version=0,type=0;
- if(!readLE(in,o,version)||!readLE(in,o,type)||version!=1||type!=static_cast<std::uint16_t>(WorkerSourceType::RecordedFile))return ProtocolError::InvalidSourceConfiguration;
+ c={};if(in.size()<21||in.size()>20+MaximumSourcePathBytes)return ProtocolError::InvalidSourceConfiguration;std::size_t o=0;std::uint16_t version=0,type=0;
+ if(!readLE(in,o,version)||!readLE(in,o,type)||version!=2||type!=static_cast<std::uint16_t>(WorkerSourceType::RecordedFile)||!readLE(in,o,c.rangeStartNanoseconds)||!readLE(in,o,c.rangeEndNanoseconds))return ProtocolError::InvalidSourceConfiguration;
+ if(c.rangeEndNanoseconds!=0&&c.rangeEndNanoseconds<=c.rangeStartNanoseconds)return ProtocolError::InvalidSourceConfiguration;
  c.type=static_cast<WorkerSourceType>(type);c.filePathUtf8.assign(reinterpret_cast<const char*>(in.data()+o),in.size()-o);if(!validUtf8Path(c.filePathUtf8)){c={};return ProtocolError::InvalidSourceConfiguration;}return ProtocolError::None;
+}
+ProtocolError encodeSourceMetadata(const SourceMetadata&m,std::vector<std::byte>&out){
+ out.clear();if(!m.width||!m.height||!m.frameCount||!m.fpsMicro||!m.durationNanoseconds||!m.sourceGeneration)return ProtocolError::InvalidFrameMetadata;
+ appendLE(out,m.width);appendLE(out,m.height);appendLE(out,m.frameCount);appendLE(out,m.fpsMicro);appendLE(out,m.durationNanoseconds);appendLE(out,m.sourceGeneration);
+ return out.size()==SourceMetadataWireSize?ProtocolError::None:ProtocolError::InvalidFrameMetadata;
+}
+ProtocolError decodeSourceMetadata(std::span<const std::byte>in,SourceMetadata&m){
+ m={};if(in.size()!=SourceMetadataWireSize)return ProtocolError::SizeMismatch;std::size_t o=0;
+ if(!readLE(in,o,m.width)||!readLE(in,o,m.height)||!readLE(in,o,m.frameCount)||!readLE(in,o,m.fpsMicro)||!readLE(in,o,m.durationNanoseconds)||!readLE(in,o,m.sourceGeneration))return ProtocolError::Truncated;
+ if(!m.width||!m.height||!m.frameCount||!m.fpsMicro||!m.durationNanoseconds||!m.sourceGeneration)return ProtocolError::InvalidFrameMetadata;
+ return ProtocolError::None;
+}
+ProtocolError encodeSeekRequest(const SeekRequest&s,std::vector<std::byte>&out){
+ out.clear();if(!s.rangeEndNanoseconds||s.rangeEndNanoseconds<=s.rangeStartNanoseconds||s.targetNanoseconds<s.rangeStartNanoseconds||s.targetNanoseconds>=s.rangeEndNanoseconds)return ProtocolError::InvalidSourceConfiguration;
+ appendLE(out,s.targetNanoseconds);appendLE(out,s.rangeStartNanoseconds);appendLE(out,s.rangeEndNanoseconds);
+ return out.size()==SeekRequestWireSize?ProtocolError::None:ProtocolError::InvalidSourceConfiguration;
+}
+ProtocolError decodeSeekRequest(std::span<const std::byte>in,SeekRequest&s){
+ s={};if(in.size()!=SeekRequestWireSize)return ProtocolError::SizeMismatch;std::size_t o=0;
+ if(!readLE(in,o,s.targetNanoseconds)||!readLE(in,o,s.rangeStartNanoseconds)||!readLE(in,o,s.rangeEndNanoseconds))return ProtocolError::Truncated;
+ if(!s.rangeEndNanoseconds||s.rangeEndNanoseconds<=s.rangeStartNanoseconds||s.targetNanoseconds<s.rangeStartNanoseconds||s.targetNanoseconds>=s.rangeEndNanoseconds)return ProtocolError::InvalidSourceConfiguration;
+ return ProtocolError::None;
 }
 } // namespace captureipc
