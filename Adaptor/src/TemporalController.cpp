@@ -1,5 +1,6 @@
 #include "Adaptor/TemporalController.h"
 
+#include <iostream>
 #include <stdexcept>
 #include <utility>
 
@@ -121,13 +122,26 @@ bool TemporalController::submit(NormalizedFrame frame)
 
 bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
 {
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: entered" << std::endl;
     std::lock_guard<std::mutex> lock(mutex_);
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: mutex acquired" << std::endl;
 
-    if (!pending_ || pending_->capturedAt > now)
+    if (!pending_)
+    {
+        std::cerr << "[ TEMPORAL TRACE ] tryGetNext: no pending frame" << std::endl;
         return false;
+    }
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: pending frame exists" << std::endl;
+
+    if (pending_->capturedAt > now)
+    {
+        std::cerr << "[ TEMPORAL TRACE ] tryGetNext: pending frame is newer than requested time" << std::endl;
+        return false;
+    }
 
     const auto interval = frameInterval();
     const auto intervalClock = std::chrono::duration_cast<Clock::duration>(interval);
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: frame interval computed" << std::endl;
 
     switch (profile_.frameSelectionPolicy())
     {
@@ -141,6 +155,7 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
             && lastDeliveredAt_
             && now - *lastDeliveredAt_ < intervalClock)
         {
+            std::cerr << "[ TEMPORAL TRACE ] tryGetNext: Latest cadence gate rejected delivery" << std::endl;
             return false;
         }
         break;
@@ -149,13 +164,21 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
         if (intervalClock > Clock::duration::zero())
         {
             if (!nextFixedIntervalAt_ || now < *nextFixedIntervalAt_)
+            {
+                std::cerr << "[ TEMPORAL TRACE ] tryGetNext: FixedInterval schedule gate rejected delivery" << std::endl;
                 return false;
+            }
         }
         break;
     }
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: policy gate complete" << std::endl;
 
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: output move assignment begin" << std::endl;
     output = std::move(*pending_);
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: output move assignment complete" << std::endl;
+
     pending_.reset();
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: pending frame reset" << std::endl;
     ++stats_.delivered;
     stats_.hasPendingFrame = false;
     if (lastOutputMeasurementAt_ && now > *lastOutputMeasurementAt_)
@@ -165,6 +188,7 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
     }
     lastOutputMeasurementAt_ = now;
     lastDeliveredAt_ = now;
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: delivery statistics updated" << std::endl;
 
     if (profile_.frameSelectionPolicy() == FrameSelectionPolicy::FixedInterval
         && intervalClock > Clock::duration::zero()
@@ -177,6 +201,7 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
         *nextFixedIntervalAt_ += intervalClock * skippedIntervals;
     }
 
+    std::cerr << "[ TEMPORAL TRACE ] tryGetNext: returning true" << std::endl;
     return true;
 }
 

@@ -205,8 +205,14 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
 
 bool AdaptorProcessor::tryGetNext(NormalizedFrame& output, TimePoint now)
 {
+    std::cerr << "[ ADAPTOR TRACE ] tryGetNext: entered" << std::endl;
     std::lock_guard<std::mutex> lock(mutex_);
-    return temporalController_->tryGetNext(output, now);
+    std::cerr << "[ ADAPTOR TRACE ] tryGetNext: processor mutex acquired" << std::endl;
+    std::cerr << "[ ADAPTOR TRACE ] TemporalController::tryGetNext: begin" << std::endl;
+    const bool available = temporalController_->tryGetNext(output, now);
+    std::cerr << "[ ADAPTOR TRACE ] TemporalController::tryGetNext: complete (available="
+              << (available ? "true" : "false") << ")" << std::endl;
+    return available;
 }
 
 void AdaptorProcessor::disconnectSource()
