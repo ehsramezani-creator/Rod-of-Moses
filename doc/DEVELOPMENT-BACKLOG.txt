@@ -325,13 +325,13 @@ End of central development backlog.
   - Dependencies: GH-01 through GH-03.
   - Implemented test definitions:
     - CapturePipelineIntegrationTests: generated Recorded fixture, Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
-    - CapturePipelineLifecycleIntegrationTests: A→B source switch, retirement/Stop ordering, Recorded Seek target/range, invalid-source error and retirement, recovery to a valid source, stale-epoch event rejection, and worker-generation/session-ID consistency across source transitions.
+    - CapturePipelineLifecycleIntegrationTests: A→B source switch, retirement/Stop ordering, Recorded Seek target/range and latest-target coalescing behind an in-flight Read, invalid-source error and retirement, recovery to a valid source, stale-epoch event rejection, and worker-generation/session-ID consistency across source transitions.
     - CapturePipelineSchedulingIntegrationTests: playback Pause/Resume, a bounded paused interval with no additional presentation, repeated queued Read requests, unique ordered frame delivery, EOF, and confirmed shutdown.
   - CMake registers all three Windows integration targets and stages InputSourceWorker.exe beside each test executable.
   - Changed paths: InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineLifecycleIntegrationTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineSchedulingIntegrationTests.cpp, InputSource/CMakeLists.txt.
-  - Relevant commits: 5ab353b5e199df02259f5c7a4723e7ca287e6d89, aebc6b4af40a38db6b17d2c3609e4163216149e7, b644230c1e0daef080517acee12d38c9dbbfbdbf, 6e33c9e14ad14947ad4cd4767589ba2007111c53, 5ebbf243551e2f7963a6b45f72c6decf5096ac12, 26c0ad7a62ceecd4cc9d2b28962b136b53931323, 404f4f7af125d74cc97e0e86ef5172eb52225572.
+  - Relevant commits: 5ab353b5e199df02259f5c7a4723e7ca287e6d89, aebc6b4af40a38db6b17d2c3609e4163216149e7, b644230c1e0daef080517acee12d38c9dbbfbdbf, 6e33c9e14ad14947ad4cd4767589ba2007111c53, 5ebbf243551e2f7963a6b45f72c6decf5096ac12, 26c0ad7a62ceecd4cc9d2b28962b136b53931323, 404f4f7af125d74cc97e0e86ef5172eb52225572, fbcfa459acb88f083ab2164d01ba020ccd58aad1.
   - Static review: source-switch and invalid-source recovery paths use deterministic generated fixtures; repeated Read requests are asserted not to duplicate frames. No test has been executed by the assistant.
-  - Remaining test definitions: true Seek coalescing while a Read/Seek is in flight; injected worker crash/pipe loss; unconfirmed-reap lockout; deterministic live NoFrameYet polling/failure behavior. The current pipeline has no injectable worker-process failure seam; adding one requires a narrowly scoped testability design and must not weaken production ownership.
+  - Remaining test definitions: injected worker crash/pipe loss; unconfirmed-reap lockout; deterministic live NoFrameYet polling/failure behavior. The current pipeline has no injectable worker-process failure seam; adding one requires a narrowly scoped testability design and must not weaken production ownership.
   - Owner validation: Configure, Debug/Release Build and CTest pending.
 
 - [x] **GH-05 / ENG-R26-PI — Architecture/backlog/history reconciliation.**

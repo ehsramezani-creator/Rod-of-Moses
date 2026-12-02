@@ -459,11 +459,11 @@ A generated-Recorded integration-test definition now exercises callback thread a
 
 Three Windows CapturePipeline integration targets are now registered:
 - The base integration target verifies generated Recorded Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
-- The lifecycle target verifies A→B switching, source retirement/Stop ordering, Seek target/range, invalid-source error and retirement, recovery to a valid source, stale-epoch event rejection, and sourceGeneration/sourceSessionId consistency across the source transition.
+- The lifecycle target verifies A→B switching, source retirement/Stop ordering, latest-target Seek coalescing behind an in-flight Read, invalid-source error and retirement, recovery to a valid source, stale-epoch event rejection, and sourceGeneration/sourceSessionId consistency across the source transition.
 - The scheduling target verifies Pause/Resume, a paused interval with no additional frame presentation, repeated queued Read requests without duplicate frame delivery, ordered completion, EOF, and confirmed shutdown.
 
 The common SourceDescriptor contract now carries optional worker sourceGeneration and pipeline sourceSessionId, while stable sourceId remains a separate provider identity. CapturePipeline stamps the session ID from its source epoch and worker generation. FrameNormalizer copies the identity into CoordinateTransformV1, NormalizedFrame validation rejects provenance mismatch, and AdaptorProcessor resets its temporal stream when a new worker session opens even if sourceId is unchanged. No source geometry revision is fabricated.
 
-Remaining test gaps are true in-flight Seek coalescing, worker crash/pipe-loss injection, unconfirmed-reap integration, and live NoFrameYet fault injection. The current production pipeline has no dedicated injectable worker-failure seam. Adding one must preserve real supervisor/reap ownership rules.
+Remaining test gaps are worker crash/pipe-loss injection, unconfirmed-reap integration, and live NoFrameYet fault injection. The current production pipeline has no dedicated injectable worker-failure seam. Adding one must preserve real supervisor/reap ownership rules.
 
 Validation boundary: all additions are source and test definitions only. No CMake Configure, Debug/Release Build, CTest, GUI, physical Webcam, Direct HWND, package, hosted CI, or cloud validation was performed by the assistant. The owner must run consolidated Windows validation before acceptance.
