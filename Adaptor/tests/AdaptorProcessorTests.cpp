@@ -341,20 +341,30 @@ void testInvalidFrameDoesNotCorruptPendingOutput()
     expect(output.sequence == 1, "previous valid output remains intact");
 }
 
+template <typename TestFunction>
+void runTest(const char* name, TestFunction test)
+{
+    std::cerr << "[ RUN      ] " << name << std::endl;
+    test();
+    std::cerr << "[       OK ] " << name << std::endl;
+}
+
 } // namespace
 
 int main()
 {
-    testEndToEndDefaultPipeline();
-    testSourceDescriptorPassesThroughProcessor();
-    testProfileControlsSpatialAndPixelNormalization();
-    testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile();
-    testProfileChangeReplacesPendingFrameAndStream();
-    testDisconnectClearsInputAndPendingOutput();
-    testTemporaryForwardingPausePreservesAdaptorInput();
-    testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber();
-    testDirectWindowIdentityStartsFreshStream();
-    testInvalidFrameDoesNotCorruptPendingOutput();
+    runTest("EndToEndDefaultPipeline", testEndToEndDefaultPipeline);
+    runTest("SourceDescriptorPassesThroughProcessor", testSourceDescriptorPassesThroughProcessor);
+    runTest("ProfileControlsSpatialAndPixelNormalization", testProfileControlsSpatialAndPixelNormalization);
+    runTest("IncompatibleProfileIsRejectedWithoutReplacingActiveProfile",
+            testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile);
+    runTest("ProfileChangeReplacesPendingFrameAndStream", testProfileChangeReplacesPendingFrameAndStream);
+    runTest("DisconnectClearsInputAndPendingOutput", testDisconnectClearsInputAndPendingOutput);
+    runTest("TemporaryForwardingPausePreservesAdaptorInput", testTemporaryForwardingPausePreservesAdaptorInput);
+    runTest("AdaptorFrameNumberCanBeIndependentFromSourceFrameNumber",
+            testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber);
+    runTest("DirectWindowIdentityStartsFreshStream", testDirectWindowIdentityStartsFreshStream);
+    runTest("InvalidFrameDoesNotCorruptPendingOutput", testInvalidFrameDoesNotCorruptPendingOutput);
 
     std::cout << "All AdaptorProcessor tests passed.\n";
     return EXIT_SUCCESS;

@@ -909,3 +909,11 @@ The Project Owner ran the full local validation command on `develop` commit `29d
 CMake Configure passed in 15.83 seconds. Debug Build failed after 63.89 seconds while compiling `WebcamCaptureTests.cpp`. The `WebcamCapture` library and `InputSourceApp.exe` were built, but the Windows-only callback-interleaving test failed at line 573 because `AsyncFrameState::Clock::time_point` was referenced without its `webcam_detail::` namespace. The following `time_point` and `ignoredAt` diagnostics were cascading errors. No CTest or Release stage ran.
 
 The focused test-source correction now qualifies the type as `webcam_detail::AsyncFrameState::Clock::time_point`. It is not yet compile-verified. The next step is to rerun local validation on the correction commit, preserving the existing LDM workspace and cache. No hosted Actions run is authorized or implied.
+
+## 44. Reproducible standalone AdaptorProcessor CTest segmentation fault — 2026-12-02
+
+On develop commit `e0d76ac6d559e2bd30c68e53fe915199673c8a75`, the Project Owner reported that the corrected local validation reached CMake Configure PASS and Debug Build PASS. Debug CTest executed 29 tests: 28 passed and `AdaptorProcessorUnitTests` failed with SEGFAULT.
+
+The owner then ran only `AdaptorProcessorUnitTests` using CTest `--repeat until-fail:5`. It crashed on its first execution with exit code 8. This confirms a reproducible failure in the isolated test process; it does not yet identify the failing test function or root cause.
+
+A diagnostic-only source change adds flushed `[ RUN ]` and `[ OK ]` markers around each top-level test function in `AdaptorProcessorTests.cpp`. It does not alter production code or weaken/remove assertions. The next step is a focused Debug rebuild of `AdaptorProcessorTests` and one isolated CTest execution, then use the last emitted marker to narrow the failure. Release Build/CTest have not yet been run; no hosted CI, GUI, hardware, or package validation is implied.

@@ -1223,3 +1223,13 @@ The Project Owner ran the local full-validation entry point on `develop` commit 
 **Focused correction on develop:** qualify that declaration as `webcam_detail::AsyncFrameState::Clock::time_point ignoredAt{}`. This changes test-source name lookup only; it does not change production behavior or the test's intended assertions.
 
 **Evidence boundary:** the correction is source-reviewed but not yet compiled. No Debug CTest, Release Build/CTest, GUI, physical-camera, package, or hosted CI stage ran in this attempt. Re-run local validation on the correction commit and preserve the existing LDM workspace. This compile fix does not qualify Webcam for bounded lifecycle; the callback scheduling/real-reader, Flush, and teardown limitations in Section 32 remain.
+
+## 26.39 ENG-R22 reproducible AdaptorProcessor test-process crash — 2026-12-02
+
+On develop commit `e0d76ac6d559e2bd30c68e53fe915199673c8a75`, owner-run local validation reached CMake Configure PASS and Debug Build PASS. Debug CTest reported 28/29 passed; `AdaptorProcessorUnitTests` terminated with SEGFAULT. A standalone CTest invocation using `--repeat until-fail:5` crashed on its first attempt (exit code 8), so the failure is reproducible independently of other CTest targets.
+
+**Current evidence:** the failing process is the `AdaptorProcessorTests` executable. The test source contains ten top-level test functions, but the existing executable emitted no per-function progress before the final success line. The crash location and root cause are therefore unknown; no production defect has yet been established.
+
+**Diagnostic action:** add flushed RUN/OK markers around each top-level test function. This is test-only instrumentation and preserves every assertion. Rebuild only `AdaptorProcessorTests` in Debug and run only `AdaptorProcessorUnitTests`; the last RUN marker without a matching OK marker identifies the function in which the process terminated. Then inspect that function and its called implementation before making any behavioral correction.
+
+**Validation boundary:** no Release Build/CTest, GUI, hardware, package, or additional hosted CI run has occurred for this failure. Keep the existing LDM build/cache. Do not weaken assertions or make speculative production changes. The ENG-R22 source-backend bounded-lifecycle limitations remain unchanged.
