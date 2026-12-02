@@ -48,7 +48,7 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 ## Supporting plans and roadmaps
 
 - [Central development backlog](DEVELOPMENT-BACKLOG.txt) — sole active register for unfinished development work, source-document backlinks, approval gates, and completion/return lifecycle.
-- [Prioritized remediation and verification plan](11-prioritized-remediation-and-verification-plan-EN.txt) — supporting plan for findings R-18 through R-30; planning artifact, not independent implementation authorization.
+- [Prioritized remediation and verification plan](11-prioritized-remediation-and-verification-plan-EN.txt) — supporting plan for findings R-18 through R-30; planning artifact, not independent implementation authorization.\n- [Process Isolation Architecture](17-process-isolation-architecture-EN.md) — owner-approved phased design for supervised capture-source worker processes; implementation and validation status are tracked in the central backlog.
 - [AI-assisted development agent roadmap](13-ai-agent-roadmap-EN.txt) — planning-only operating model for possible future AI-assisted development.
 
 - [Consolidated documentation review](14-documentation-review-consolidated.txt) — supplemental synthesis, subordinate to canonical documents.

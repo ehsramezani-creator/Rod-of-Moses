@@ -1295,3 +1295,23 @@ On develop commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`, the Project Owner 
 The Windows-only callback tests therefore compiled and executed in both configurations. They invoke the actual COM callback implementation's `OnReadSample`, `OnFlush`, and `OnEvent` methods and exercise fake-reader adapter ownership, pending-read/Flush coordination, and callback quiescence. This verifies the callback implementation and injected coordinator seam against deterministic tests.
 
 **Limitations:** the fake adapter does not instantiate a real `IMFSourceReader`; the result does not verify Media Foundation's real driver scheduling/order, physical disconnect/reconnect, device activation/negotiation, real-device Flush failure, source shutdown, or MF/COM teardown. The successful CTest duration is not a bound on any close operation. The active MainWindow still performs source polling and frame preparation on the GUI thread. Webcam remains NOT ELIGIBLE for bounded source lifecycle; Direct and Recorded remain independently unqualified. No GUI, physical-camera, full-suite, package, profiling, or hosted CI validation was reported. The Project Owner reported local Git status `develop...origin/develop`, with the existing untracked `validation-20261129-003325/` directory preserved.
+
+## 26.47 Owner approval to reopen process isolation for capture backends — 2026-12-02
+
+The Project Owner explicitly approved reopening process isolation on 2026-12-02 in response to the remaining capture-source lifecycle blockers under ENG-R22.
+
+**Scope clarification**
+
+- The approved target is process isolation for the three capture backends: Direct / Windows Graphics Capture, Recorded / OpenCV VideoCapture, and Webcam / Media Foundation or the existing OpenCV fallback.
+- The first implementation boundary is one supervised worker process per active source session. The main application owns UI and supervision; the child owns the source object and all backend-specific COM, WinRT, D3D11, Media Foundation, and OpenCV resources.
+- The existing cooperative-only in-process policy for algorithm connectors remains unchanged. Process-isolated algorithm plugins, dynamic module loading, and algorithm-host migration are not included in this approval.
+- A timeout around an uninterruptible source call is not cancellation. The supervisor must escalate at the OS process boundary, confirm process exit before releasing transport/resource state, and remain in an explicit unreaped state if exit cannot be confirmed. No unsafe C++ thread termination/detachment is permitted.
+- No silent fallback to in-process capture, automatic restart, or hard-real-time/numeric shutdown guarantee is approved.
+
+**Architecture baseline**
+
+The first implementation will use a versioned local named-pipe control channel and a single outstanding, bounded request/response frame transfer. Shared-memory transport is deferred until profiling demonstrates a need. A Windows Job Object with kill-on-close containment will own the child process. The launch must be same-user/non-elevated, use a per-session nonce and restricted local pipe ACL, reject remote clients, and avoid inheriting unrelated handles. Frame limits and resource quotas must be set from ENG-R21 evidence rather than invented constants.
+
+The complete topology, protocol, lifecycle/escalation, security, deployment, source-specific behavior, phased implementation, and test matrix are recorded in [doc/17-process-isolation-architecture-EN.md](17-process-isolation-architecture-EN.md).
+
+**Disposition:** Process isolation is now an owner-approved active engineering direction, tracked as ENG-R26-PI in the central backlog. Phase 0 design documentation is complete. No worker executable, supervisor, IPC, Job Object, or MainWindow integration has yet been implemented. Existing in-process capture remains the current runtime path and all three backends remain unqualified for bounded source lifecycle. This decision does not itself authorize Build, CTest, GUI, hardware, package, profiling, hosted CI, or cloud execution.

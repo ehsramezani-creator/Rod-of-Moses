@@ -971,3 +971,12 @@ On develop commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`, the Project Owner 
 These Windows executions include the Windows-only tests invoking the actual COM callback methods `OnReadSample`, `OnFlush`, and `OnEvent`, along with the injected fake-reader/session lifetime and Flush-coordination tests. This is stronger evidence than source-only test definition: the callback and injected-session seam now compile and pass in both configurations on the owner's Windows environment.
 
 The fake adapter still does not instantiate a real `IMFSourceReader`. No physical device disconnect/reconnect, real-driver callback ordering, Flush failure on an actual device, source shutdown, MF/COM teardown bound, GUI-thread responsiveness, or capture-worker behavior was exercised. The result does not establish a finite close duration or bounded source lifecycle. Direct, Recorded, and Webcam therefore remain NOT ELIGIBLE for bounded source lifecycle. The owner reported local status `develop...origin/develop`; the pre-existing untracked `validation-20261129-003325/` directory was preserved. No full CTest suite, GUI, hardware, package, profiling, or hosted CI validation was reported.
+
+
+## 51. Project Owner approves process isolation for capture backends — 2026-12-02
+
+The Project Owner explicitly approved reopening process isolation to address the unbounded capture-source operations identified by ENG-R22. The approved scope is Direct, Recorded, and Webcam source sessions; the existing cooperative-only in-process algorithm connector policy is unchanged.
+
+The initial architecture baseline specifies one supervised worker process per source session, a versioned local named-pipe control/frame protocol, Job Object containment, request/session/generation validation, bounded frame payloads, process termination escalation, and confirmed-reap resource ownership. The design intentionally does not claim hard real-time termination or choose unmeasured resource limits. A deterministic fake worker and protocol/supervisor tests are the first implementation phase, followed by source-specific worker migrations and asynchronous GUI integration.
+
+This is an approved engineering direction and completed design/documentation checkpoint, not a runtime implementation or validation result. The current MainWindow still owns capture sources in-process. No Build, CTest, GUI, hardware, package, profiling, hosted CI, or cloud execution was performed. See document 10 Section 26.47, document 02 Section 23, document 17, and ENG-R26-PI in the central backlog.
