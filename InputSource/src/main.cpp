@@ -205,7 +205,7 @@ bool makeDirectWindowConfiguration(
 
     wchar_t className[1024]{};
     const int classLength = GetClassNameW(window, className,
-        static_cast<int>(std::size(className)));
+        static_cast<int>(sizeof(className) / sizeof(className[0])));
     if (classLength <= 0)
     {
         error = QStringLiteral("Could not snapshot the selected window class.");
