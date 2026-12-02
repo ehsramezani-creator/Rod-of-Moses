@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QString>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -67,7 +68,7 @@ public:
 
     // Call once after moving this object to its dedicated QThread.
     void initialize();
-    void open(captureipc::SourceConfiguration configuration, QString sourceLabel);
+    std::uint64_t open(captureipc::SourceConfiguration configuration, QString sourceLabel);
     void requestFrame();
     void startPlayback(int intervalMilliseconds);
     void pausePlayback();
@@ -77,8 +78,8 @@ public:
               bool readAfter);
     void setAdaptorActive(bool active);
     void resetAdaptor();
-    void stop();
-    void shutdown();
+    std::uint64_t stop();
+    std::uint64_t shutdown();
 
 private:
     struct PendingSeek final
@@ -98,14 +99,15 @@ private:
 
     void post(std::function<void()> operation);
     void publish(Event event);
-    void openOnThread(captureipc::SourceConfiguration configuration, QString sourceLabel);
+    void openOnThread(captureipc::SourceConfiguration configuration, QString sourceLabel,
+                      std::uint64_t requestEpoch);
     void beginPendingOpen();
     void retireCurrentSession();
     void requestFrameOnThread();
     void dispatchPendingSeek();
     void processFrame(CaptureWorkerSession::Frame frame);
     void submitLatestFrameToAdaptor();
-    void stopOnThread(bool shuttingDown);
+    void stopOnThread(bool shuttingDown, std::uint64_t requestEpoch);
     void completeRetirement(CaptureWorkerSession::Outcome outcome);
 
     QPointer<QObject> presentationContext_;
@@ -120,6 +122,7 @@ private:
     QString latestSourceLabel_;
     std::optional<PendingOpen> pendingOpen_;
     std::optional<PendingSeek> pendingSeek_;
+    std::atomic<std::uint64_t> requestedEpoch_{0};
     std::uint64_t epoch_ = 0;
     std::uint64_t sourceGeneration_ = 0;
     double nominalFps_ = 0.0;
