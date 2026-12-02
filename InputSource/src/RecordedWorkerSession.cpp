@@ -31,7 +31,11 @@ RecordedWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCon
 {
     RecordedWorkerSession::Outcome outcome;
     outcome.succeeded = result.status == captureipc::CaptureProcessAsyncController::Status::Succeeded;
-    outcome.endOfStream = result.status == captureipc::CaptureProcessAsyncController::Status::NoFrame;
+    outcome.endOfStream = result.status == captureipc::CaptureProcessAsyncController::Status::EndOfStream;
+    if (result.status == captureipc::CaptureProcessAsyncController::Status::NoFrameYet)
+        outcome.error = "Recorded worker returned a live-source NoFrameYet status.";
+    if (result.status == captureipc::CaptureProcessAsyncController::Status::SourceLost)
+        outcome.error = "Recorded worker reported SourceLost.";
     outcome.error = std::move(result.error);
 
     if (result.sourceMetadata)

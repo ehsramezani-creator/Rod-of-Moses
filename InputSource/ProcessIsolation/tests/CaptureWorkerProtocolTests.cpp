@@ -72,17 +72,34 @@ void rejectBadDescriptorEncoding(){
  check(captureipc::validateFrameDescriptor(d,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
  "unknown pixel format rejected");
 }
-void sourceMetadataAndSeekRoundTrip(){
- captureipc::SourceConfiguration c;c.filePathUtf8="fixture.avi";c.rangeStartNanoseconds=1000000;c.rangeEndNanoseconds=9000000;
- std::vector<std::byte> wire;check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::None,"range-aware source config encodes");
- captureipc::SourceConfiguration decoded;check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None,"range-aware source config decodes");
- check(decoded.filePathUtf8==c.filePathUtf8&&decoded.rangeStartNanoseconds==c.rangeStartNanoseconds&&decoded.rangeEndNanoseconds==c.rangeEndNanoseconds,"source path and range round-trip");
- captureipc::SourceMetadata m{640,480,120,30000000,4000000000ULL,7},m2;check(captureipc::encodeSourceMetadata(m,wire)==captureipc::ProtocolError::None,"source metadata encodes");
- check(captureipc::decodeSourceMetadata(wire,m2)==captureipc::ProtocolError::None&&m2.sourceGeneration==7&&m2.frameCount==120,"source metadata round-trips");
+void sourceConfigurationSchemaThreeRoundTrips(){
+ captureipc::SourceConfiguration decoded;std::vector<std::byte>wire;
+ captureipc::SourceConfiguration recorded;recorded.type=captureipc::WorkerSourceType::RecordedFile;recorded.filePathUtf8="fixture.avi";recorded.rangeStartNanoseconds=1000000;recorded.rangeEndNanoseconds=9000000;
+ check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::None,"Recorded schema-v3 config encodes");
+ check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None,"Recorded schema-v3 config decodes");
+ check(decoded.type==recorded.type&&decoded.filePathUtf8==recorded.filePathUtf8&&decoded.rangeStartNanoseconds==recorded.rangeStartNanoseconds&&decoded.rangeEndNanoseconds==recorded.rangeEndNanoseconds,"Recorded path/range round-trip");
+ captureipc::SourceConfiguration webcam;webcam.type=captureipc::WorkerSourceType::WebcamDevice;webcam.webcamSymbolicLinkUtf8="mf-device-symbolic-link";webcam.cameraBackend=1400;
+ check(captureipc::encodeSourceConfiguration(webcam,wire)==captureipc::ProtocolError::None,"stable Webcam symbolic-link config encodes");
+ check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None&&decoded.webcamSymbolicLinkUtf8==webcam.webcamSymbolicLinkUtf8,"Webcam symbolic link round-trips");
+ webcam.webcamSymbolicLinkUtf8.clear();webcam.cameraIndex=3;
+ check(captureipc::encodeSourceConfiguration(webcam,wire)==captureipc::ProtocolError::None,"explicit unstable Webcam index config encodes");
+ captureipc::SourceConfiguration direct;direct.type=captureipc::WorkerSourceType::DirectWindow;direct.windowHandle=0x1234;direct.targetProcessId=42;direct.processCreationTime=987654;direct.windowClassUtf8="TestWindowClass";
+ check(captureipc::encodeSourceConfiguration(direct,wire)==captureipc::ProtocolError::None,"Direct identity config encodes");
+ check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None&&decoded.windowHandle==direct.windowHandle&&decoded.targetProcessId==42&&decoded.processCreationTime==987654&&decoded.windowClassUtf8==direct.windowClassUtf8,"Direct identity round-trips");
+ direct.targetProcessId=0;check(captureipc::encodeSourceConfiguration(direct,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"Direct identity without PID rejected");
+ recorded.filePathUtf8=std::string("bad\\0path",8);check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"embedded NUL rejected");
+ recorded.filePathUtf8="fixture.avi";recorded.rangeEndNanoseconds=recorded.rangeStartNanoseconds;check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"invalid Recorded range rejected");
+ recorded.rangeEndNanoseconds=0;recorded.filePathUtf8.assign(captureipc::MaximumSourcePathBytes+1,'x');check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"oversized Recorded path rejected");
+ captureipc::SourceMetadata live{0,0,0,0,0,7},live2;check(captureipc::encodeSourceMetadata(live,wire)==captureipc::ProtocolError::None,"live metadata permits unknown dimensions and timing");
+ check(captureipc::decodeSourceMetadata(wire,live2)==captureipc::ProtocolError::None&&live2.sourceGeneration==7&&live2.frameCount==0,"live metadata round-trips unknown values");
+ captureipc::SourceMetadata malformed{640,0,0,0,0,7};check(captureipc::encodeSourceMetadata(malformed,wire)==captureipc::ProtocolError::InvalidFrameMetadata,"half-known dimensions rejected");
+ captureipc::SourceMetadata m{640,480,120,30000000,4000000000ULL,8},m2;check(captureipc::encodeSourceMetadata(m,wire)==captureipc::ProtocolError::None,"Recorded metadata encodes");
+ check(captureipc::decodeSourceMetadata(wire,m2)==captureipc::ProtocolError::None&&m2.sourceGeneration==8&&m2.frameCount==120,"Recorded metadata round-trips");
  captureipc::SeekRequest seek{5000000,1000000,9000000},seek2;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::None,"seek request encodes");
  check(captureipc::decodeSeekRequest(wire,seek2)==captureipc::ProtocolError::None&&seek2.targetNanoseconds==seek.targetNanoseconds,"seek request round-trips");
  seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
 }
-int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceMetadataAndSeekRoundTrip();
+}
+int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}

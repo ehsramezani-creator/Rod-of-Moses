@@ -21,7 +21,7 @@ class CaptureProcessAsyncController final : public QObject
 {
 public:
     enum class Operation { Start, Open, Read, Seek, Close, Shutdown };
-    enum class Status { Succeeded, NoFrame, Failed };
+    enum class Status { Succeeded, NoFrameYet, EndOfStream, SourceLost, Failed };
     enum class State { NotStarted, Starting, Running, Failed, Unreaped, Stopped };
 
     struct Options final

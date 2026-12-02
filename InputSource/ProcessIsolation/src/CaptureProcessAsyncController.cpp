@@ -160,6 +160,14 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
     if (result.protocolViolation)
         state_ = State::Failed;
 
+    if (result.status == Status::SourceLost)
+    {
+        sourceOpen_ = false;
+        sourceMetadata_.reset();
+        activeSourceGeneration_ = 0;
+        lastSequence_ = 0;
+    }
+
     if (result.status == Status::Succeeded)
     {
         switch (result.operation)
@@ -334,17 +342,18 @@ bool CaptureProcessAsyncController::read(Completion completion)
             {
                 setWorkerFailure(result, response);
             }
-            else if (response.type == MessageType::NoFrame)
+            else if (response.type == MessageType::NoFrameYet || response.type == MessageType::EndOfStream || response.type == MessageType::SourceLost)
             {
                 if (!response.payload.empty())
                 {
                     result.status = Status::Failed;
                     result.protocolViolation = true;
-                    result.error = "NoFrame response must have an empty payload.";
+                    result.error = "Live/EOF/SourceLost response must have an empty payload.";
                 }
                 else
                 {
-                    result.status = Status::NoFrame;
+                    result.status = response.type == MessageType::NoFrameYet ? Status::NoFrameYet :
+                        response.type == MessageType::EndOfStream ? Status::EndOfStream : Status::SourceLost;
                 }
             }
             else if (response.type != MessageType::Frame ||

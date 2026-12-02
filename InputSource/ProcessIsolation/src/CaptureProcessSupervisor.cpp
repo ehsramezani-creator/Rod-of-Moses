@@ -35,7 +35,7 @@ bool isExpectedResponse(MessageType request, const WireMessage& response) noexce
     switch (request)
     {
     case MessageType::Open: return response.type == MessageType::OpenResult;
-    case MessageType::Read: return response.type == MessageType::Frame || response.type == MessageType::NoFrame;
+    case MessageType::Read: return response.type == MessageType::Frame || response.type == MessageType::NoFrameYet || response.type == MessageType::EndOfStream || response.type == MessageType::SourceLost;
     case MessageType::Seek: return response.type == MessageType::SeekResult;
     case MessageType::Pause: case MessageType::Resume: case MessageType::Close:
     case MessageType::Status: return response.type == MessageType::Status;

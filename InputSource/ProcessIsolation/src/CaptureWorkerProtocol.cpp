@@ -108,7 +108,7 @@ ProtocolError encodeSourceMetadata(const SourceMetadata&m,std::vector<std::byte>
 ProtocolError decodeSourceMetadata(std::span<const std::byte>in,SourceMetadata&m){
  m={};if(in.size()!=SourceMetadataWireSize)return ProtocolError::SizeMismatch;std::size_t o=0;
  if(!readLE(in,o,m.width)||!readLE(in,o,m.height)||!readLE(in,o,m.frameCount)||!readLE(in,o,m.fpsMicro)||!readLE(in,o,m.durationNanoseconds)||!readLE(in,o,m.sourceGeneration))return ProtocolError::Truncated;
- if(!m.width||!m.height||!m.frameCount||!m.fpsMicro||!m.durationNanoseconds||!m.sourceGeneration)return ProtocolError::InvalidFrameMetadata;
+ if((m.width==0)!=(m.height==0)||!m.sourceGeneration)return ProtocolError::InvalidFrameMetadata;
  return ProtocolError::None;
 }
 ProtocolError encodeSeekRequest(const SeekRequest&s,std::vector<std::byte>&out){
