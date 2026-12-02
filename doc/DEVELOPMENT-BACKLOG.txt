@@ -291,38 +291,47 @@ End of central development backlog.
 
 ### Dependency-ordered implementation
 
-- [x] **GH-01 / ENG-R26-PI-3 — Unified serial pipeline foundation (Git implementation committed; production wiring is GH-02).**
+- [x] **GH-01 / ENG-R26-PI-3 — Unified serial pipeline foundation.**
   - Dependencies: Phase 2C design gate and generic protocol/session implementation (complete).
-  - Implemented: source-neutral `CapturePipeline` QObject module; intended dedicated-thread ownership of generic CaptureWorkerSession, FrameManager, AdaptorForwardingGate, and AdaptorProcessor; serialized queued commands; one in-flight Read; typed NoFrameYet/EndOfStream/SourceLost handling; worker-generation rejection; coalesced Seek behind an in-flight Read; queued immutable frame/status events to a presentation QObject; confirmed-shutdown retention and explicit failure reporting.
-  - Test definition: generated Recorded fixture integration test covers pipeline callback affinity, Open metadata, four ordered StandardFrames, distinct EOF, and confirmed worker shutdown.
+  - Implemented: source-neutral `CapturePipeline` QObject moved to a dedicated QThread by MainWindow; it owns the generic CaptureWorkerSession, FrameManager, AdaptorForwardingGate, and AdaptorProcessor. Commands are serialized; one Read is in flight; worker generations are checked; Seek is coalesced behind active Read/Seek operations; frame delivery uses a single outstanding presentation acknowledgement to bound GUI-side work; NoFrameYet, EndOfStream, SourceLost, and failures remain distinct.
+  - Shutdown: worker/controller state is retained if process termination cannot be confirmed; new source actions are locked and no fallback or automatic restart occurs.
+  - Test definition: generated Recorded fixture integration test covers presentation-thread callback affinity, Open metadata, four ordered StandardFrames, distinct EOF, frame acknowledgement, and confirmed worker shutdown.
   - Changed paths: `InputSource/src/CapturePipeline.h`, `InputSource/src/CapturePipeline.cpp`, `InputSource/src/RecordedWorkerSession.cpp`, `InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp`, `InputSource/CMakeLists.txt`.
-  - Commit(s), oldest to newest: `6f7d70c10e4c666671a901d23dbce23f865982fa`, `b2d08ab4a46185209dccfa1e50f5cd4dec3cd69e`, `1ff5dcc9814cf57b644cf31839aae307f8cd84a2`, `cb7d63ae379d9eb821dc367949b9b5ad482c0888`, `604c42dd8c679628aabd13447349cf000273058d`, `692e9e0bed2209253453ca5b3b3c90a0b0947797`, `ec76c55c21a56130ba757e20574410b0a254c22d`, `a76a92f4001ad06145f0773d703ee67e4a836b0f`, `39133fcc66009ecd54d9fb46f700563bc563701e`, `07257155ecc17af4e0fc5ca6bb5f27824e303d27`, `0c5b17713641ae7bb898babe2f1621954138778a`, `bda18c658b3b2e5f3572daa359e562493c1050a6`, `1694b9705406548ac8b507b302ef49e614c0dc78`, `92b2e41db046edf449806e3c4ad3363de94f850f`, `3d99e8a27a457bb7de9b1dce39c9b9f192d03031`, `6ca827757571e7ac89ef49e6b73abc3fca6684af`.
-  - Static review: source and CMake structure inspected; no compilation or runtime result is claimed. MainWindow has not yet instantiated this pipeline; that is GH-02.
+  - Source and test commits are recorded in the Git history; latest pipeline hardening checkpoint: `7ed91e43529f7467cfcf4fa8a85b78382e0b7245`.
+  - Static review: MainWindow and pipeline source paths inspected; no compilation or runtime result is claimed.
   - Owner validation: Configure, Debug/Release Build and CTest pending.
 
-- [ ] **GH-02 / ENG-R26-PI-3 — MainWindow queued-client migration.**
+- [x] **GH-02 / ENG-R26-PI-3 — MainWindow queued-client migration (Git implementation committed).**
   - Dependency: GH-01.
-  - Scope: remove direct source/session/FrameManager/AdaptorProcessor ownership and calls from MainWindow; GUI thread retains widgets, QImage/QPixmap conversion, preview rendering, and user interaction only. Use queued Open/Read/Seek/Pause/Resume/Stop/Close/Shutdown and Adaptor commands.
-  - Preserve Recorded range/seek/EOF/replay behavior and existing UI; no synchronous GUI waits.
-  - Commit(s): pending.
-  - Owner validation: GUI interaction and responsiveness pending.
+  - Implemented on Windows: MainWindow creates and moves CapturePipeline to its dedicated QThread; all source lifecycle, Read/Seek, playback, Adaptor, Stop, and Shutdown commands are queued. MainWindow retains widget state, current presentation frame, QImage/QPixmap conversion, and preview rendering; it no longer owns or calls WebcamFrameSource, DirectFrameSource, RecordedFrameSource, CaptureWorkerSession, FrameManager, AdaptorForwardingGate, or AdaptorProcessor in the Windows path.
+  - Recorded range, timeline preview/restore, seek, EOF, replay, pause, and stop controls are routed through pipeline events. Close is asynchronous and waits for confirmed worker retirement; no GUI-thread wait is introduced.
+  - Changed path: `InputSource/src/main.cpp`.
+  - Commits, oldest to newest: `28b861e43115fd756b54b44beabac66c400c9ab7`, `e737b5f6d329efe7e169a6d3b454c8d0761be40a`, `38f9410284de72aa2840da9e76527438cde79d11`, `7b878bac3266554220ca6c787bef6c591dd520c9`, `992e589788dd1bbdca3760f6f9cd079021a6956a`, `da8eee8134e9e9ff1ae9edadcdd88a353e87a374`, `f1c7c699b9c19f2af1b3cbeded28b9b89641fd9b`, `3d1b7e719fc12389a7366049fd8b4b66267bd941`, `45aeb5e8d5c3c0980c827ea27e16396e526570a7`, `0b655f39382fb5fa4a2d43aa071c46545b404dbd`, `ea7f3b0fd2afbc0036b298a45d0921778acca34b`, `b4b73df56e5b3024455ca0362319a70e61503f03`, `9c737540ee33aebf69bed8cbaf45ebd9b736287c`.
+  - Static review: Windows-preprocessed MainWindow path has no legacy in-process source/session/FrameManager/AdaptorProcessor references; this is source inspection only, not a build result.
+  - Owner validation: GUI interaction, responsiveness, and close/shutdown acceptance pending.
 
-- [ ] **GH-03 / ENG-R26-PI-3 — Generic worker migration for all sources.**
+- [x] **GH-03 / ENG-R26-PI-3 — Generic worker migration for all sources (Git implementation committed).**
   - Dependency: GH-01 and GH-02.
-  - Scope: RecordedFile, WebcamDevice, and DirectWindow all use CaptureWorkerSession tagged configuration. Preserve Webcam symbolic-link-first identity and Direct HWND/PID/process-creation-time/window-class snapshot and revalidation. No in-process fallback.
-  - Commit(s): pending.
+  - Implemented: RecordedFile, WebcamDevice, and DirectWindow all open through the same tagged SourceConfiguration and generic CaptureWorkerSession pipeline. Webcam uses symbolic-link-first identity with index/backend retained only as a transient fallback. Direct snapshots HWND, PID, process creation FILETIME, and window class before Open; the worker-side adapter revalidates the snapshot. No in-process fallback or automatic restart is present.
+  - Changed path: `InputSource/src/main.cpp`; shared pipeline/worker paths are listed under GH-01.
+  - Commits: `5f58cc48a96a6a2de5dc7ba535c4dd2afb46d905` (Webcam), `5ff09e703113a0dd0e1abd77f06f9561e08a2a4a` (Direct), `2c01d96a9bb4654f70b6daa736756c293fe21916` (Recorded), `ea7f3b0fd2afbc0036b298a45d0921778acca34b` (WinRT initialization remains worker-side).
+  - Static review: configuration paths and legacy-reference removal inspected; no runtime claim.
   - Owner validation: real Webcam and Direct hardware/window checks pending.
 
-- [ ] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery tests.**
-  - Dependency: GH-01 through GH-03.
-  - Scope: deterministic tests for one in-flight Read, queued command serialization, stale epoch/generation rejection, A→B switching, pause/resume, close/shutdown, unconfirmed reap lockout, worker crash/pipe loss, and no fallback/restart.
-  - Commit(s): pending.
-  - Owner validation: Debug/Release CTest pending.
+- [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery tests.**
+  - Dependency: GH-01 through GH-03 (source implementation committed).
+  - Implemented test definition so far: generated Recorded fixture; presentation-thread callback affinity; Open metadata; four ordered frames with explicit acknowledgements; EOF; confirmed shutdown; worker executable staged beside the test executable.
+  - Remaining test definitions: A→B source switching and shutdown ordering; queued command serialization and one-in-flight Read; stale event/worker-generation rejection; Seek coalescing under an in-flight Read; pause/resume; invalid source recovery; worker crash/pipe loss; unconfirmed-reap lockout; no fallback/restart.
+  - Changed path: `InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp`; CMake registration in `InputSource/CMakeLists.txt`.
+  - Commits: `07257155ecc17af4e0fc5ca6bb5f27824e303d27`, `0c5b17713641ae7bb898babe2f1621954138778a`, `bda18c658b3b2e5f3572daa359e562493c1050a6`, `1694b9705406548ac8b507b302ef49e614c0dc78`, `98c9523f46db2ffa1cb05ac7854be33235c0edae`, `99b542ffdeaa6323bcfd9ea59ceaa9cae959211c`, `fd0f736fca15cd87242b3fffd60f681a192fbef5`, `7daa81e3049798c20aeaaeb45386651c185158b6`.
+  - Owner validation: Debug/Release CTest pending; the test has not been run.
 
-- [ ] **GH-05 / ENG-R26-PI — Architecture/backlog/history reconciliation.**
-  - Dependency: GH-01 through GH-04.
-  - Scope: update architecture, backlog, and dated project history with exact source implementation boundary, commits, static review, and explicit unverified acceptance items.
-  - Commit(s): pending.
+- [~] **GH-05 / ENG-R26-PI — Architecture/backlog/history reconciliation.**
+  - Dependency: GH-01 through GH-04; interim checkpoint updates are maintained while GH-04 is being completed.
+  - Interim architecture and dated history checkpoints already record the pipeline foundation and MainWindow migration boundary. Final reconciliation remains pending until GH-04 test definitions and static review are complete.
+  - Changed paths: `doc/17-process-isolation-architecture-EN.md`, `doc/01-project-status-and-development-history.txt`, this backlog.
+  - Interim commits: `2fbe0fea8298e65a8f48bb3e4b6f947a450605a8`, `8e2726aaee8fbf7b825d0324a9586cb96d0e4e51`, `3d81ccc15529ab82af85d74ab4cda068950e4872`.
+  - Final owner validation status remains pending.
 
 - [ ] **GH-06 / ENG-R22 — Remaining off-GUI scheduling integration.**
   - Dependency: GH-01 through GH-04.
