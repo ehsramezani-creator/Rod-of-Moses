@@ -1,9 +1,11 @@
 #include "WindowsNamedPipe.h"
 #include "CaptureWorkerSourceFactory.h"
+#include "RecordedFrameSource.h"
 #ifdef _WIN32
 #include <Windows.h>
 #include <opencv2/core.hpp>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cwchar>
@@ -26,13 +28,13 @@ bool sendResponse(captureipc::WindowsNamedPipe&pipe,const captureipc::WireMessag
 bool sendError(captureipc::WindowsNamedPipe&pipe,const captureipc::WireMessage&req,captureipc::WorkerErrorCode code,const char*message,std::string&err){
  std::vector<std::byte>p;append32(p,static_cast<std::uint32_t>(code));for(unsigned char c:std::string(message))p.push_back(static_cast<std::byte>(c));return sendResponse(pipe,req,captureipc::MessageType::Error,std::move(p),ControlMax,err);
 }
-bool sendFrame(captureipc::WindowsNamedPipe&pipe,const captureipc::WireMessage&req,const framecore::RawFrame&f,std::uint64_t sequence,std::uint64_t generation,std::string&err){
+bool sendFrame(captureipc::WindowsNamedPipe&pipe,const captureipc::WireMessage&req,const framecore::RawFrame&f,std::uint64_t sequence,std::uint64_t generation,std::uint64_t displayFrameNumber,std::string&err){
  if(f.image.empty()||f.image.type()!=CV_8UC3||f.image.cols<=0||f.image.rows<=0||f.image.cols>static_cast<int>(MaxWidth)||f.image.rows>static_cast<int>(MaxHeight))
   return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Recorded backend returned an unsupported frame shape or pixel type.",err);
  const auto w=static_cast<std::uint32_t>(f.image.cols),h=static_cast<std::uint32_t>(f.image.rows);const std::uint64_t stride=static_cast<std::uint64_t>(w)*3,bytes=stride*h;
  if(stride>std::numeric_limits<std::uint32_t>::max()||!bytes||bytes>MaxFrameBytes)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Recorded frame exceeds configured IPC bounds.",err);
  LARGE_INTEGER ticks{},freq{};if(!QueryPerformanceCounter(&ticks)||!QueryPerformanceFrequency(&freq)||ticks.QuadPart<0||freq.QuadPart<=0)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Worker monotonic clock query failed.",err);
- captureipc::FrameDescriptor d;d.width=w;d.height=h;d.rowStride=static_cast<std::uint32_t>(stride);d.pixelFormat=captureipc::PixelFormat::Bgr24;d.payloadBytes=bytes;d.sourceGeneration=generation;d.sequence=sequence;d.displayFrameNumber=sequence-1;d.capturedQpcTicks=ticks.QuadPart;d.qpcFrequency=freq.QuadPart;
+ captureipc::FrameDescriptor d;d.width=w;d.height=h;d.rowStride=static_cast<std::uint32_t>(stride);d.pixelFormat=captureipc::PixelFormat::Bgr24;d.payloadBytes=bytes;d.sourceGeneration=generation;d.sequence=sequence;d.displayFrameNumber=displayFrameNumber;d.capturedQpcTicks=ticks.QuadPart;d.qpcFrequency=freq.QuadPart;
  if(f.mediaTimestamp&&f.mediaTimestamp->isValid()){if(f.mediaTimestamp->value.count()<0)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Negative Recorded media timestamp rejected.",err);d.mediaTimestampNanoseconds=f.mediaTimestamp->value.count();d.mediaTimestampDomain=captureipc::MediaTimestampDomain::MediaTimeline;}
  if(captureipc::validateFrameDescriptor(d,MaxWidth,MaxHeight,MaxFrameBytes)!=captureipc::ProtocolError::None)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Frame descriptor failed protocol validation.",err);
  std::vector<std::byte>p;if(captureipc::encodeFrameDescriptor(d,p)!=captureipc::ProtocolError::None)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Frame descriptor encoding failed.",err);
@@ -57,13 +59,35 @@ int runWorker(const std::wstring&name){
    try{if(source)source->close();source.reset();source=captureipc::createWorkerFrameSource(config,error);}catch(...){source.reset();}
    bool opened=false;try{opened=source&&source->open();}catch(...){opened=false;}
    if(!opened){source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::SourceOpenFailed,"Recorded video could not be opened.",error))return 20;continue;}
-   ++sourceGeneration;sequence=0;if(!sendResponse(pipe,req,captureipc::MessageType::OpenResult,{},ControlMax,error))return 21;continue;
+   ++sourceGeneration;sequence=0;
+   auto* recorded=dynamic_cast<recorded::RecordedFrameSource*>(source.get());
+   if(!recorded){source->close();source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::BackendNotAvailable,"Worker source does not expose Recorded metadata.",error))return 21;continue;}
+   const double durationMs=recorded->durationSeconds()*1000.0;
+   if(!std::isfinite(durationMs)||durationMs<=0.0||durationMs>static_cast<double>(std::numeric_limits<std::uint64_t>::max())/1.0e6){source->close();source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::SourceOpenFailed,"Recorded duration is invalid or unsupported.",error))return 21;continue;}
+   const auto durationNs=static_cast<std::uint64_t>(durationMs*1.0e6);
+   const double startMs=static_cast<double>(config.rangeStartNanoseconds)/1.0e6;
+   const double endMs=config.rangeEndNanoseconds?static_cast<double>(config.rangeEndNanoseconds)/1.0e6:durationMs;
+   if(endMs>durationMs||startMs>=endMs||!recorded->setRangeMilliseconds(startMs,endMs)||!recorded->seekMilliseconds(startMs)){source->close();source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidSourceConfiguration,"Recorded range is outside the media duration.",error))return 21;continue;}
+   const double fps=recorded->fps();
+   captureipc::SourceMetadata metadata;metadata.width=static_cast<std::uint32_t>(recorded->width());metadata.height=static_cast<std::uint32_t>(recorded->height());metadata.frameCount=recorded->frameCount();metadata.fpsMicro=std::isfinite(fps)&&fps>0.0?static_cast<std::uint64_t>(fps*1.0e6):0;metadata.durationNanoseconds=durationNs;metadata.sourceGeneration=sourceGeneration;
+   std::vector<std::byte> metadataPayload;if(captureipc::encodeSourceMetadata(metadata,metadataPayload)!=captureipc::ProtocolError::None){source->close();source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::SourceOpenFailed,"Recorded metadata failed validation.",error))return 21;continue;}
+   if(!sendResponse(pipe,req,captureipc::MessageType::OpenResult,std::move(metadataPayload),ControlMax,error))return 21;continue;
   }
   if(req.type==captureipc::MessageType::Read){
    if(!req.payload.empty()||!source||!source->isOpened()){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Read requires an opened source and empty payload.",error))return 22;continue;}
    framecore::RawFrame frame;bool ok=false;try{ok=source->read(frame);}catch(...){if(!sendError(pipe,req,captureipc::WorkerErrorCode::SourceReadFailed,"Recorded source threw during read.",error))return 23;continue;}
    if(!ok||frame.image.empty()){if(!sendResponse(pipe,req,captureipc::MessageType::NoFrame,{},ControlMax,error))return 24;continue;}
-   if(!sendFrame(pipe,req,frame,++sequence,sourceGeneration,error)){std::cerr<<"worker frame transfer failed: "<<error<<'\n';return 25;}continue;
+   const auto displayNumber=static_cast<recorded::RecordedFrameSource*>(source.get())->currentFrameNumber();
+   if(!sendFrame(pipe,req,frame,++sequence,sourceGeneration,displayNumber,error)){std::cerr<<"worker frame transfer failed: "<<error<<'\n';return 25;}continue;
+  }
+  if(req.type==captureipc::MessageType::Seek){
+   captureipc::SeekRequest seek;if(captureipc::decodeSeekRequest(req.payload,seek)!=captureipc::ProtocolError::None||!source||!source->isOpened()){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Seek requires a valid range and an opened Recorded source.",error))return 27;continue;}
+   auto* recorded=dynamic_cast<recorded::RecordedFrameSource*>(source.get());
+   const double targetMs=static_cast<double>(seek.targetNanoseconds)/1.0e6;
+   const double startMs=static_cast<double>(seek.rangeStartNanoseconds)/1.0e6;
+   const double endMs=static_cast<double>(seek.rangeEndNanoseconds)/1.0e6;
+   if(!recorded||!recorded->setRangeMilliseconds(startMs,endMs)||!recorded->seekMilliseconds(targetMs)){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Recorded seek or range update was rejected.",error))return 27;continue;}
+   if(!sendResponse(pipe,req,captureipc::MessageType::SeekResult,{},ControlMax,error))return 27;continue;
   }
   if(req.type==captureipc::MessageType::Close){
    if(!req.payload.empty()){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Close payload must be empty.",error))return 26;continue;}
