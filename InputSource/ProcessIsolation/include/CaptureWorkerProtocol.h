@@ -19,6 +19,12 @@ enum class MessageType : std::uint16_t {
     NoFrame=7, Seek=8, SeekResult=9, Pause=10, Resume=11,
     Close=12, Shutdown=13, Status=14, Error=15
 };
+// Error messages encode this value as a 32-bit little-endian prefix followed by UTF-8 text.
+enum class WorkerErrorCode : std::uint32_t {
+    BackendNotAvailable = 1,
+    InvalidCommand = 2,
+    SessionMismatch = 3
+};
 enum class ProtocolError {
     None, Truncated, BadMagic, UnsupportedVersion, InvalidMessageType,
     InvalidFlags, InvalidRequestId, PayloadTooLarge, SizeMismatch,

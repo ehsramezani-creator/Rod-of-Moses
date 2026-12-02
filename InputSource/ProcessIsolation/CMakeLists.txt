@@ -33,6 +33,11 @@ if(WIN32)
     target_compile_features(CaptureWorkerProcess PUBLIC cxx_std_20)
     target_compile_definitions(CaptureWorkerProcess PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+    add_executable(InputSourceWorker src/InputSourceWorker.cpp)
+    target_link_libraries(InputSourceWorker PRIVATE CaptureWorkerProcess)
+    target_compile_features(InputSourceWorker PRIVATE cxx_std_20)
+    target_compile_definitions(InputSourceWorker PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
     if(BUILD_TESTING)
         add_executable(CaptureWorkerTestChild tests/CaptureWorkerTestChild.cpp)
         target_link_libraries(CaptureWorkerTestChild PRIVATE CaptureWorkerProcess)
@@ -44,5 +49,12 @@ if(WIN32)
         add_dependencies(CaptureWorkerProcessTests CaptureWorkerTestChild)
         add_test(NAME CaptureWorkerProcessUnitTests
             COMMAND CaptureWorkerProcessTests "$<TARGET_FILE:CaptureWorkerTestChild>")
+
+        add_executable(CaptureWorkerHostTests tests/CaptureWorkerHostTests.cpp)
+        target_link_libraries(CaptureWorkerHostTests PRIVATE CaptureWorkerProcess)
+        target_compile_features(CaptureWorkerHostTests PRIVATE cxx_std_20)
+        add_dependencies(CaptureWorkerHostTests InputSourceWorker)
+        add_test(NAME CaptureWorkerHostUnitTests
+            COMMAND CaptureWorkerHostTests "$<TARGET_FILE:InputSourceWorker>")
     endif()
 endif()
