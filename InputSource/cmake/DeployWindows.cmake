@@ -1,4 +1,4 @@
-foreach(required_var APP_DIR PACKAGE_DIR CONFIG QT_PLUGIN_DIR QT_DLL_DIR)
+foreach(required_var APP_DIR WORKER_SOURCE PACKAGE_DIR CONFIG QT_PLUGIN_DIR QT_DLL_DIR)
     if(NOT DEFINED ${required_var} OR "${${required_var}}" STREQUAL "")
         message(FATAL_ERROR "Missing required variable: ${required_var}")
     endif()
@@ -12,6 +12,15 @@ set(APP_SOURCE "${APP_DIR}/InputSourceApp.exe")
 
 if(NOT EXISTS "${APP_SOURCE}")
     message(FATAL_ERROR "Application not found: ${APP_SOURCE}")
+endif()
+
+if(NOT EXISTS "${WORKER_SOURCE}")
+    message(FATAL_ERROR "Required capture worker not found: ${WORKER_SOURCE}")
+endif()
+
+get_filename_component(WORKER_NAME "${WORKER_SOURCE}" NAME)
+if(NOT WORKER_NAME STREQUAL "InputSourceWorker.exe")
+    message(FATAL_ERROR "Unexpected capture worker executable name: ${WORKER_NAME}")
 endif()
 
 # Select the Qt platform plugin for the active configuration.
@@ -39,11 +48,16 @@ endif()
 file(MAKE_DIRECTORY "${PACKAGE_DIR}")
 file(MAKE_DIRECTORY "${PACKAGE_DIR}/platforms")
 
-# Copy the application executable.
+# Copy the application and its required process-isolated capture worker.
 
 file(COPY_FILE
     "${APP_SOURCE}"
     "${PACKAGE_DIR}/InputSourceApp.exe"
+)
+
+file(COPY_FILE
+    "${WORKER_SOURCE}"
+    "${PACKAGE_DIR}/InputSourceWorker.exe"
 )
 
 # Copy the Qt platform plugin.
@@ -59,12 +73,15 @@ if(POLICY CMP0207)
     cmake_policy(SET CMP0207 NEW)
 endif()
 
-# Scan dependencies of the executable and Qt platform plugin.
+# Scan dependencies of both executables and the Qt platform plugin. The worker
+# may acquire additional backend DLLs as source adapters are introduced.
+
+get_filename_component(WORKER_DIR "${WORKER_SOURCE}" DIRECTORY)
 
 file(GET_RUNTIME_DEPENDENCIES
-    EXECUTABLES "${APP_SOURCE}"
+    EXECUTABLES "${APP_SOURCE}" "${WORKER_SOURCE}"
     MODULES "${QT_PLUGIN_SOURCE}"
-    DIRECTORIES "${QT_DLL_DIR}"
+    DIRECTORIES "${QT_DLL_DIR}" "${APP_DIR}" "${WORKER_DIR}"
 
     PRE_EXCLUDE_REGEXES
         "^api-ms-.*"

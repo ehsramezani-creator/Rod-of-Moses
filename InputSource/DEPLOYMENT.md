@@ -93,7 +93,7 @@ The hosted Windows CI runs both configurations and fails if a build or test fail
 
 ## 7. Package Structure
 
-Each generated package is expected to contain InputSourceApp.exe, required non-system runtime DLLs, the Qt platform plugin, and qt.conf.
+Each generated package contains InputSourceApp.exe, the colocated InputSourceWorker.exe process companion, required non-system runtime DLLs discovered from both executables, the Qt platform plugin, and qt.conf. The worker is staged now so later source-factory integration can launch it from the application package; the current MainWindow does not yet launch the worker and still uses the in-process capture path.
 
 | Configuration | Plugin |
 |---|---|
@@ -128,7 +128,7 @@ The executable must run independently of the original build directory.
 
 Implementation file: cmake/DeployWindows.cmake
 
-The deployment script validates arguments, locates the executable, selects the configuration-specific Qt plugin, creates a clean package, copies runtime dependencies, excludes Windows system/API-set DLLs, generates qt.conf, and reports unresolved dependencies.
+The deployment script validates the application and worker executable paths, selects the configuration-specific Qt plugin, creates a clean package, stages both executables, scans runtime dependencies of both executables and the Qt platform plugin, excludes Windows system/API-set DLLs, generates qt.conf, and reports unresolved dependencies. CMake makes InputSourceApp depend on InputSourceWorker when deployment is enabled.
 
 ## 10. Validation Record
 

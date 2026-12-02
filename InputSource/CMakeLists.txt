@@ -113,6 +113,10 @@ if(WIN32)
     )
 
     if(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT)
+        # The worker is a required runtime companion of the application package.
+        # Build it before the post-build deployment step copies its executable.
+        add_dependencies(InputSourceApp InputSourceWorker)
+
         set(INPUTSOURCE_DEPLOY_DIR
             "${CMAKE_CURRENT_SOURCE_DIR}/build-package/$<CONFIG>"
         )
@@ -120,13 +124,14 @@ if(WIN32)
         add_custom_command(TARGET InputSourceApp POST_BUILD
             COMMAND "${CMAKE_COMMAND}"
                 "-DAPP_DIR=$<TARGET_FILE_DIR:InputSourceApp>"
+                "-DWORKER_SOURCE=$<TARGET_FILE:InputSourceWorker>"
                 "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}"
                 "-DCONFIG=$<CONFIG>"
                 "-DQT_PLUGIN_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/,>Qt6/plugins"
                 "-DQT_DLL_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/bin,bin>"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
             VERBATIM
-            COMMENT "Deploying standalone InputSourceApp"
+            COMMENT "Deploying standalone InputSourceApp and InputSourceWorker"
         )
     endif()
 endif()
