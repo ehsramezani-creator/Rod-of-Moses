@@ -4,6 +4,9 @@
 #include <utility>
 #ifdef _WIN32
 #include "DirectFrameSource.h"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <Windows.h>
 #include <limits>
 #endif
