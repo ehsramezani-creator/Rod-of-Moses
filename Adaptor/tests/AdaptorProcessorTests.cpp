@@ -41,35 +41,15 @@ framecore::StandardFrame makeFrame(
 
 void testEndToEndDefaultPipeline()
 {
-    const auto markStage = [](const char* stage)
-    {
-        std::cerr << "[ STEP     ] " << stage << std::endl;
-    };
-
-    markStage("AdaptorProcessor construction: begin");
     adaptor::AdaptorProcessor processor;
-    markStage("AdaptorProcessor construction: complete");
 
     const auto start = Clock::time_point{} + 10s;
-    markStage("StandardFrame construction: begin");
     const auto input = makeFrame(1, start);
-    markStage("StandardFrame construction: complete");
-
-    markStage("submitFrame: begin");
     const auto accepted = processor.submitFrame(input, QStringLiteral("Direct"));
-    markStage("submitFrame: complete");
     expect(accepted.succeeded(), "valid standardized frame passes the full pipeline");
-
-    markStage("NormalizedFrame construction: begin");
     adaptor::NormalizedFrame output;
-    markStage("NormalizedFrame construction: complete");
-
-    markStage("tryGetNext: begin");
     const bool available = processor.tryGetNext(output, start);
-    markStage("tryGetNext: complete");
     expect(available, "normalized frame is available to downstream");
-
-    markStage("output contract assertions: begin");
     expect(output.isValid(), "pipeline output satisfies NormalizedFrame contract");
     expect(output.sequence == 1 && output.sourceName == "test-source",
            "pipeline preserves source identity and sequence");
@@ -79,7 +59,6 @@ void testEndToEndDefaultPipeline()
            "algorithm-facing normalized frame preserves media time and its clock domain");
     expect(output.image.size() == cv::Size(4, 2),
            "default profile preserves source dimensions");
-    markStage("test body complete; local object destruction follows");
 }
 
 void testSourceDescriptorPassesThroughProcessor()
@@ -362,30 +341,20 @@ void testInvalidFrameDoesNotCorruptPendingOutput()
     expect(output.sequence == 1, "previous valid output remains intact");
 }
 
-template <typename TestFunction>
-void runTest(const char* name, TestFunction test)
-{
-    std::cerr << "[ RUN      ] " << name << std::endl;
-    test();
-    std::cerr << "[       OK ] " << name << std::endl;
-}
-
 } // namespace
 
 int main()
 {
-    runTest("EndToEndDefaultPipeline", testEndToEndDefaultPipeline);
-    runTest("SourceDescriptorPassesThroughProcessor", testSourceDescriptorPassesThroughProcessor);
-    runTest("ProfileControlsSpatialAndPixelNormalization", testProfileControlsSpatialAndPixelNormalization);
-    runTest("IncompatibleProfileIsRejectedWithoutReplacingActiveProfile",
-            testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile);
-    runTest("ProfileChangeReplacesPendingFrameAndStream", testProfileChangeReplacesPendingFrameAndStream);
-    runTest("DisconnectClearsInputAndPendingOutput", testDisconnectClearsInputAndPendingOutput);
-    runTest("TemporaryForwardingPausePreservesAdaptorInput", testTemporaryForwardingPausePreservesAdaptorInput);
-    runTest("AdaptorFrameNumberCanBeIndependentFromSourceFrameNumber",
-            testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber);
-    runTest("DirectWindowIdentityStartsFreshStream", testDirectWindowIdentityStartsFreshStream);
-    runTest("InvalidFrameDoesNotCorruptPendingOutput", testInvalidFrameDoesNotCorruptPendingOutput);
+    testEndToEndDefaultPipeline();
+    testSourceDescriptorPassesThroughProcessor();
+    testProfileControlsSpatialAndPixelNormalization();
+    testIncompatibleProfileIsRejectedWithoutReplacingActiveProfile();
+    testProfileChangeReplacesPendingFrameAndStream();
+    testDisconnectClearsInputAndPendingOutput();
+    testTemporaryForwardingPausePreservesAdaptorInput();
+    testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber();
+    testDirectWindowIdentityStartsFreshStream();
+    testInvalidFrameDoesNotCorruptPendingOutput();
 
     std::cout << "All AdaptorProcessor tests passed.\n";
     return EXIT_SUCCESS;
