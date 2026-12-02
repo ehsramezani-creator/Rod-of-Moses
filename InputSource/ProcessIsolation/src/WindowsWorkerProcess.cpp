@@ -43,11 +43,6 @@ WindowsWorkerProcess::~WindowsWorkerProcess()
         CloseHandle(job_);
         job_ = nullptr;
     }
-    if (primaryThread_)
-    {
-        CloseHandle(primaryThread_);
-        primaryThread_ = nullptr;
-    }
     if (process_)
     {
         CloseHandle(process_);
@@ -221,16 +216,21 @@ bool WindowsWorkerProcess::launch(
             if (job_)
                 static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
             if (WaitForSingleObject(process_, INFINITE) == WAIT_OBJECT_0)
+            {
                 closeAfterConfirmedExit();
+                state_ = WorkerProcessState::Failed;
+            }
             else
+            {
                 state_ = WorkerProcessState::Unreaped;
+            }
         }
         else if (job_)
         {
             CloseHandle(job_);
             job_ = nullptr;
+            state_ = WorkerProcessState::Failed;
         }
-        state_ = WorkerProcessState::Failed;
         return false;
     }
 }
@@ -238,9 +238,11 @@ bool WindowsWorkerProcess::launch(
 bool WindowsWorkerProcess::waitForExit(
     std::chrono::milliseconds timeout,
     DWORD* exitCode,
-    std::string& error) noexcept
+    std::string& error)
 {
     error.clear();
+    if (state_ == WorkerProcessState::Reaped)
+        return true;
     if (!process_ || (state_ != WorkerProcessState::Running &&
                       state_ != WorkerProcessState::Unreaped))
     {
@@ -278,9 +280,11 @@ bool WindowsWorkerProcess::waitForExit(
 bool WindowsWorkerProcess::terminateAndWait(
     std::chrono::milliseconds timeout,
     DWORD terminationExitCode,
-    std::string& error) noexcept
+    std::string& error)
 {
     error.clear();
+    if (state_ == WorkerProcessState::Reaped)
+        return true;
     if (!process_ || !job_ ||
         (state_ != WorkerProcessState::Running && state_ != WorkerProcessState::Unreaped))
     {
