@@ -1568,32 +1568,47 @@ private:
 
     void startRecorded(const QString& filePath)
     {
-        if (!adaptorForwardingGate_.canChangeSource())
+        if (!canChangeSource())
             return;
+#ifdef _WIN32
+        if (!capturePipeline_)
+            return;
+        const QByteArray utf8Path = filePath.toUtf8();
+        captureipc::SourceConfiguration configuration;
+        configuration.type = captureipc::WorkerSourceType::RecordedFile;
+        configuration.filePathUtf8.assign(
+            utf8Path.constData(), static_cast<std::size_t>(utf8Path.size()));
+
+        activeSourceType_ = captureipc::WorkerSourceType::RecordedFile;
+        pipelineSourceActive_ = true;
+        pipelineSourceOpen_ = false;
+        sourcePlaying_ = false;
+        recordedFilePath_ = filePath;
+        recordedDurationSeconds_ = 0.0;
+        recordedFps_ = 30.0;
+        recordedPositionMilliseconds_ = 0.0;
+        recordedRangeStartMilliseconds_ = 0.0;
+        recordedRangeEndMilliseconds_ = 0.0;
+        restoreRangeAfterPreview_ = false;
+        pendingSeekCompletion_ = {};
+        latestSourceFrame_.reset();
+        latestSourceConnected_ = false;
+        latestRecordedVideoFrameNumber_ = 0;
+        activeRangeSpinBox_ = nullptr;
+        previewLabel_->setText("Opening video in the isolated capture worker...");
+        statusLabel_->setText("Starting Recorded worker; no in-process fallback is available.");
+        setRecordedControlsEnabled(false);
+        cameraCombo_->setEnabled(false);
+        refreshCamerasButton_->setEnabled(false);
+        directWindowCombo_->setEnabled(false);
+        refreshWindowsButton_->setEnabled(false);
+        pipelineRequestEpoch_ = capturePipeline_->open(
+            std::move(configuration), QStringLiteral("Recorded"));
+        updateStopButtonState();
+        updatePlaybackButtonState();
+#else
         stopCamera();
         stopDirect();
-#ifdef _WIN32
-        auto beginOpen = [this, filePath]()
-        {
-            startRecordedWorker(filePath);
-        };
-        if (recordedWorker_)
-        {
-            stopRecorded();
-            if (recordedWorkerShutdownPending_)
-            {
-                recordedShutdownContinuation_ = std::move(beginOpen);
-                return;
-            }
-            if (recordedWorker_)
-            {
-                statusLabel_->setText(
-                    "The previous Recorded worker has not been confirmed stopped; new source was not opened.");
-                return;
-            }
-        }
-        beginOpen();
-#else
         stopRecorded();
         try
         {
