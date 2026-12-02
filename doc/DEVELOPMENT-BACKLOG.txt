@@ -291,12 +291,13 @@ End of central development backlog.
 
 ### Dependency-ordered implementation
 
-- [~] **GH-01 / ENG-R26-PI-3 — Unified serial pipeline foundation.**
+- [x] **GH-01 / ENG-R26-PI-3 — Unified serial pipeline foundation (Git implementation committed; production wiring is GH-02).**
   - Dependencies: Phase 2C design gate and generic protocol/session implementation (complete).
-  - Scope: introduce a source-neutral pipeline owner on one dedicated Qt thread; pipeline owns CaptureWorkerSession, FrameManager, AdaptorForwardingGate, and AdaptorProcessor; serialize session, frame, and Adaptor operations; publish immutable value snapshots via queued signals.
-  - Expected paths: new InputSource pipeline headers/sources and CMake registration; focused pipeline unit/integration tests.
-  - Commit(s): none yet.
-  - Static review: pending.
+  - Implemented: source-neutral `CapturePipeline` QObject module; intended dedicated-thread ownership of generic CaptureWorkerSession, FrameManager, AdaptorForwardingGate, and AdaptorProcessor; serialized queued commands; one in-flight Read; typed NoFrameYet/EndOfStream/SourceLost handling; worker-generation rejection; coalesced Seek behind an in-flight Read; queued immutable frame/status events to a presentation QObject; confirmed-shutdown retention and explicit failure reporting.
+  - Test definition: generated Recorded fixture integration test covers pipeline callback affinity, Open metadata, four ordered StandardFrames, distinct EOF, and confirmed worker shutdown.
+  - Changed paths: `InputSource/src/CapturePipeline.h`, `InputSource/src/CapturePipeline.cpp`, `InputSource/src/RecordedWorkerSession.cpp`, `InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp`, `InputSource/CMakeLists.txt`.
+  - Commit(s), oldest to newest: `6f7d70c10e4c666671a901d23dbce23f865982fa`, `b2d08ab4a46185209dccfa1e50f5cd4dec3cd69e`, `1ff5dcc9814cf57b644cf31839aae307f8cd84a2`, `cb7d63ae379d9eb821dc367949b9b5ad482c0888`, `604c42dd8c679628aabd13447349cf000273058d`, `692e9e0bed2209253453ca5b3b3c90a0b0947797`, `ec76c55c21a56130ba757e20574410b0a254c22d`, `a76a92f4001ad06145f0773d703ee67e4a836b0f`, `39133fcc66009ecd54d9fb46f700563bc563701e`, `07257155ecc17af4e0fc5ca6bb5f27824e303d27`, `0c5b17713641ae7bb898babe2f1621954138778a`, `bda18c658b3b2e5f3572daa359e562493c1050a6`, `1694b9705406548ac8b507b302ef49e614c0dc78`, `92b2e41db046edf449806e3c4ad3363de94f850f`, `3d99e8a27a457bb7de9b1dce39c9b9f192d03031`, `6ca827757571e7ac89ef49e6b73abc3fca6684af`.
+  - Static review: source and CMake structure inspected; no compilation or runtime result is claimed. MainWindow has not yet instantiated this pipeline; that is GH-02.
   - Owner validation: Configure, Debug/Release Build and CTest pending.
 
 - [ ] **GH-02 / ENG-R26-PI-3 — MainWindow queued-client migration.**
