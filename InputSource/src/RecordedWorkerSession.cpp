@@ -95,13 +95,13 @@ CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCont
             descriptor.rowStride != descriptor.width * 3U ||
             descriptor.payloadBytes != static_cast<std::uint64_t>(descriptor.rowStride) *
                 descriptor.height)
-            return failed("Recorded worker returned an unsupported BGR24 frame layout.");
+            return failed("Capture worker returned an unsupported BGR24 frame layout.");
 
         const auto pixels = result.frame->pixelBytes();
         if (pixels.size() != descriptor.payloadBytes ||
             descriptor.payloadBytes > static_cast<std::uint64_t>(
                 std::numeric_limits<std::size_t>::max()))
-            return failed("Recorded worker frame payload length is inconsistent.");
+            return failed("Capture worker frame payload length is inconsistent.");
 
         CaptureWorkerSession::Frame frame;
         frame.descriptor = descriptor;
@@ -120,7 +120,7 @@ CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCont
         }
         catch (const std::exception& error)
         {
-            return failed(std::string("Could not allocate/reconstruct Recorded frame: ") + error.what());
+            return failed(std::string("Could not allocate/reconstruct capture frame: ") + error.what());
         }
         const auto receivedAt = std::chrono::steady_clock::now();
         frame.rawFrame.capturedAt = receivedAt;
@@ -269,7 +269,7 @@ bool CaptureWorkerSession::seek(
         [this, completion = std::move(completion)](
             captureipc::CaptureProcessAsyncController::Result result) mutable
         {
-            Outcome outcome = fromController(std::move(result));
+            Outcome outcome = fromController(std::move(result), configuration_.value_or(captureipc::SourceConfiguration{}));
             finish(std::move(completion), std::move(outcome));
             if (shutdownRequested_)
                 continueShutdown();

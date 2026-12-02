@@ -87,7 +87,7 @@ void sourceConfigurationSchemaThreeRoundTrips(){
  check(captureipc::encodeSourceConfiguration(direct,wire)==captureipc::ProtocolError::None,"Direct identity config encodes");
  check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None&&decoded.windowHandle==direct.windowHandle&&decoded.targetProcessId==42&&decoded.processCreationTime==987654&&decoded.windowClassUtf8==direct.windowClassUtf8,"Direct identity round-trips");
  direct.targetProcessId=0;check(captureipc::encodeSourceConfiguration(direct,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"Direct identity without PID rejected");
- recorded.filePathUtf8=std::string("bad\\0path",8);check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"embedded NUL rejected");
+ recorded.filePathUtf8=std::string("bad") + char(0) + "path";check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"embedded NUL rejected");
  recorded.filePathUtf8="fixture.avi";recorded.rangeEndNanoseconds=recorded.rangeStartNanoseconds;check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"invalid Recorded range rejected");
  recorded.rangeEndNanoseconds=0;recorded.filePathUtf8.assign(captureipc::MaximumSourcePathBytes+1,'x');check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"oversized Recorded path rejected");
  captureipc::SourceMetadata live{0,0,0,0,0,7},live2;check(captureipc::encodeSourceMetadata(live,wire)==captureipc::ProtocolError::None,"live metadata permits unknown dimensions and timing");

@@ -106,7 +106,7 @@ int main(int argc, char** argv)
                 finish(result);
                 return;
             }
-            if (result.status == Controller::Status::NoFrame)
+            if (result.status == Controller::Status::EndOfStream)
             {
                 noFrameReceived = true;
                 check(controller.close([&](Controller::Result closeResult)
@@ -200,7 +200,7 @@ int main(int argc, char** argv)
     watchdog.stop();
 
     check(!failed, failure.c_str());
-    check(noFrameReceived, "Recorded EOF is surfaced as NoFrame");
+    check(noFrameReceived, "Recorded EOF is surfaced as EndOfStream");
     check(framesReceived == 4, "all Recorded frames are delivered without dropping");
     check(callbacksOnOwnerThread, "all operation completions run on the QObject owner thread");
     check(heartbeatCount >= 2, "Qt event loop remains responsive during worker IPC");

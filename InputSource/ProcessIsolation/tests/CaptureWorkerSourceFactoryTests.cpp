@@ -22,7 +22,7 @@ int main(){
  auto window=captureipc::createWorkerFrameSource(direct,error);check(window!=nullptr,"factory creates Direct backend");check(window->name()=="Direct","factory returns DirectFrameSource");
 #endif
  c.filePathUtf8.clear();c.type=captureipc::WorkerSourceType::RecordedFile;check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"empty Recorded path rejected");
- c.filePathUtf8=std::string("bad\\0path",8);check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"embedded NUL rejected");
+ c.filePathUtf8=std::string("bad") + char(0) + "path";check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"embedded NUL rejected");
  c.filePathUtf8="fixture/sample.avi";c.type=static_cast<captureipc::WorkerSourceType>(99);check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"unknown source type rejected");
  std::cout<<"All CaptureWorkerSourceFactory tests passed.\n";return EXIT_SUCCESS;
 }

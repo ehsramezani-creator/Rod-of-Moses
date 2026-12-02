@@ -41,7 +41,7 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
   previous=d.mediaTimestampNanoseconds;
  }
  check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"EOF response received");
- check(response.type==captureipc::MessageType::NoFrame&&response.payload.empty(),"end of stream is NoFrame");
+ check(response.type==captureipc::MessageType::EndOfStream&&response.payload.empty(),"end of stream is EndOfStream");
  captureipc::SeekRequest seek{100000000ULL,100000000ULL,300000000ULL};std::vector<std::byte>seekPayload;
  check(captureipc::encodeSeekRequest(seek,seekPayload)==captureipc::ProtocolError::None,"range-bounded Seek payload encodes");
  check(supervisor.request(captureipc::MessageType::Seek,std::move(seekPayload),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker applies range-bounded seek");
