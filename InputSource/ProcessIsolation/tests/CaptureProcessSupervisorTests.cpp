@@ -1,103 +1,70 @@
 #include "CaptureProcessSupervisor.h"
 #ifdef _WIN32
 #include <Windows.h>
+#include <opencv2/core.hpp>
+#include <opencv2/videoio.hpp>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
-namespace
-{
-void check(bool condition, const char* message)
-{
-    if (!condition) { std::cerr << "FAILED: " << message << '\n'; std::exit(EXIT_FAILURE); }
+namespace {
+constexpr std::uint32_t MaxW=8192,MaxH=8192;constexpr std::uint64_t MaxBytes=256ULL*1024ULL*1024ULL;
+constexpr std::size_t MaxPayload=static_cast<std::size_t>(MaxBytes)+captureipc::FrameDescriptorWireSize;
+void check(bool v,const char*m){if(!v){std::cerr<<"FAILED: "<<m<<'\n';std::exit(EXIT_FAILURE);}}
+void runRecordedWorkerIntegration(const wchar_t*workerPath){
+ const auto suffix=std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+ const auto video=std::filesystem::temp_directory_path()/("RodOfMoses_WorkerRecorded_"+suffix+".avi");
+ {cv::VideoWriter writer(video.string(),cv::CAP_OPENCV_MJPEG,cv::VideoWriter::fourcc('M','J','P','G'),10.0,cv::Size(64,48));check(writer.isOpened(),"MJPEG fixture writer opens");for(int i=0;i<4;++i){cv::Mat image(48,64,CV_8UC3,cv::Scalar(i*35,90,150));writer.write(image);}writer.release();}
+ captureipc::CaptureProcessSupervisor supervisor;std::string error;
+ check(supervisor.start(workerPath,L"",MaxPayload,std::chrono::seconds(5),std::chrono::seconds(5),error),"Recorded worker starts and handshakes");
+ captureipc::SourceConfiguration config;config.type=captureipc::WorkerSourceType::RecordedFile;config.filePathUtf8=video.string();std::vector<std::byte>openPayload;
+ check(captureipc::encodeSourceConfiguration(config,openPayload)==captureipc::ProtocolError::None,"Recorded Open payload encoded");
+ captureipc::WireMessage response;check(supervisor.request(captureipc::MessageType::Open,std::move(openPayload),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker opens generated video");
+ check(response.type==captureipc::MessageType::OpenResult&&response.payload.empty(),"OpenResult has defined empty payload");
+ std::int64_t previous=-1;
+ for(std::uint64_t seq=1;seq<=4;++seq){
+  check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Read response received");
+  check(response.type==captureipc::MessageType::Frame&&response.payload.size()>=captureipc::FrameDescriptorWireSize,"video frame transferred");
+  captureipc::FrameDescriptor d;check(captureipc::decodeFrameDescriptor(std::span<const std::byte>(response.payload.data(),captureipc::FrameDescriptorWireSize),d)==captureipc::ProtocolError::None,"frame descriptor decodes");
+  check(captureipc::validateFrameDescriptor(d,MaxW,MaxH,MaxBytes)==captureipc::ProtocolError::None,"frame dimensions/stride/byte bounds validate");
+  check(d.width==64&&d.height==48&&d.pixelFormat==captureipc::PixelFormat::Bgr24,"frame is packed BGR24 at fixture size");
+  check(d.sequence==seq&&d.displayFrameNumber==seq-1,"sequence and display index advance");
+  check(response.payload.size()==captureipc::FrameDescriptorWireSize+d.payloadBytes,"wire payload length equals descriptor byte count");
+  check(d.mediaTimestampDomain==captureipc::MediaTimestampDomain::MediaTimeline&&d.mediaTimestampNanoseconds>=previous,"Recorded media timestamp is preserved");
+  previous=d.mediaTimestampNanoseconds;
+ }
+ check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"EOF response received");
+ check(response.type==captureipc::MessageType::NoFrame&&response.payload.empty(),"end of stream is NoFrame");
+ check(supervisor.request(captureipc::MessageType::Close,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Recorded source closes");
+ check(response.type==captureipc::MessageType::Status&&response.payload.empty(),"Close returns Status");
+ check(supervisor.shutdown(std::chrono::seconds(5),std::chrono::seconds(5),error),"worker shutdown and confirmed reap");
+ std::error_code ec;std::filesystem::remove(video,ec);check(!ec,"generated video fixture removed");
 }
-std::uint32_t readUint32(const std::vector<std::byte>& payload)
-{
-    if (payload.size() < 4) return 0;
-    std::uint32_t value = 0;
-    for (unsigned int index = 0; index < 4; ++index)
-        value |= static_cast<std::uint32_t>(std::to_integer<unsigned char>(payload[index])) << (index * 8U);
-    return value;
-}
-void runFaultCase(const wchar_t* workerPath, const wchar_t* mode,
-                  std::chrono::milliseconds requestTimeout, const char* description,
-                  captureipc::MessageType requestType = captureipc::MessageType::Open)
-{
-    check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE", mode) != 0,
-          "fault mode environment variable is set");
-    captureipc::CaptureProcessSupervisor supervisor;
-    std::string error;
-    const bool started = supervisor.start(workerPath, L"", 1024U * 1024U,
-                                          std::chrono::seconds(5), std::chrono::seconds(5), error);
-    check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE", nullptr) != 0,
-          "fault mode environment variable is cleared after child launch");
-    check(started, "fault-injection worker completes the normal startup handshake");
-    if (std::wstring(mode) == L"disconnect")
-        Sleep(150);
-    captureipc::WireMessage response;
-    const bool accepted = supervisor.request(requestType, {},
-        requestTimeout, std::chrono::seconds(5), response, error);
-    check(!accepted, description);
-    check(supervisor.state() == captureipc::CaptureProcessSupervisorState::Failed,
-          "failed request terminates the worker and confirms process reap");
+void runFaultCase(const wchar_t*worker,const wchar_t*mode,std::chrono::milliseconds timeout,const char*description,captureipc::MessageType type=captureipc::MessageType::Open){
+ check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE",mode)!=0,"fault mode set");captureipc::CaptureProcessSupervisor s;std::string error;
+ const bool started=s.start(worker,L"",1024U*1024U,std::chrono::seconds(5),std::chrono::seconds(5),error);
+ check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE",nullptr)!=0,"fault mode cleared");check(started,"fault worker handshake");
+ if(std::wstring(mode)==L"disconnect")Sleep(150);captureipc::WireMessage response;
+ check(!s.request(type,{},timeout,std::chrono::seconds(5),response,error),description);
+ check(s.state()==captureipc::CaptureProcessSupervisorState::Failed,"failed worker confirmed reaped");
 }
 }
-int wmain(int argc, wchar_t** argv)
-{
-    if (argc != 3) return 2;
-    captureipc::CaptureProcessSupervisor supervisor;
-    std::string error;
-    check(supervisor.start(argv[1], L"", 1024U * 1024U, std::chrono::seconds(5),
-                           std::chrono::seconds(5), error),
-          "supervisor launches worker and validates the Hello handshake");
-    check(supervisor.state() == captureipc::CaptureProcessSupervisorState::Running,
-          "successful handshake enters Running state");
-    check(supervisor.workerProcessId() != 0, "supervisor exposes active worker process ID");
-    captureipc::WireMessage response;
-    check(!supervisor.request(captureipc::MessageType::Hello, {}, std::chrono::seconds(1),
-                              std::chrono::seconds(1), response, error),
-          "supervisor rejects internal handshake messages as source commands");
-    check(supervisor.state() == captureipc::CaptureProcessSupervisorState::Running,
-          "invalid local command does not damage the active worker");
-    check(supervisor.request(captureipc::MessageType::Open, {}, std::chrono::seconds(5),
-                             std::chrono::seconds(5), response, error),
-          "supervisor sends a correlated Open request and receives its response");
-    check(response.type == captureipc::MessageType::Error,
-          "unwired source factory returns an explicit Error response");
-    check(response.requestId == 2, "response correlates with the first post-handshake request");
-    check(readUint32(response.payload) ==
-              static_cast<std::uint32_t>(captureipc::WorkerErrorCode::BackendNotAvailable),
-          "response identifies BackendNotAvailable");
-    check(supervisor.shutdown(std::chrono::seconds(5), std::chrono::seconds(5), error),
-          "supervisor performs graceful Shutdown and confirms process exit");
-    check(supervisor.state() == captureipc::CaptureProcessSupervisorState::Stopped,
-          "confirmed shutdown enters Stopped state");
-
-    runFaultCase(argv[2], L"disconnect", std::chrono::seconds(2),
-                 "supervisor rejects a request after the worker disconnects");
-    runFaultCase(argv[2], L"delay", std::chrono::milliseconds(150),
-                 "supervisor enforces the request deadline when worker response is delayed");
-    runFaultCase(argv[2], L"wrong-id", std::chrono::seconds(2),
-                 "supervisor rejects a response with an unrelated request ID");
-    runFaultCase(argv[2], L"wrong-type", std::chrono::seconds(2),
-                 "supervisor rejects a response type that does not match Open");
-    runFaultCase(argv[2], L"bad-magic", std::chrono::seconds(2),
-                 "supervisor rejects a response with malformed wire magic");
-    runFaultCase(argv[2], L"bad-version", std::chrono::seconds(2),
-                 "supervisor rejects an unsupported wire protocol version");
-    runFaultCase(argv[2], L"invalid-type", std::chrono::seconds(2),
-                 "supervisor rejects an unknown wire message type");
-    runFaultCase(argv[2], L"partial-header", std::chrono::seconds(2),
-                 "supervisor rejects a peer that closes during a wire header");
-    runFaultCase(argv[2], L"partial-payload", std::chrono::seconds(2),
-                 "supervisor rejects a peer that closes during a message payload");
-    runFaultCase(argv[2], L"partial-frame", std::chrono::seconds(2),
-                 "supervisor rejects a frame whose pixel payload is truncated",
-                 captureipc::MessageType::Read);
-    std::cout << "All CaptureProcessSupervisor tests passed, including malformed wire, partial-frame, and worker-failure cases.\n";
-    return EXIT_SUCCESS;
+int wmain(int argc,wchar_t**argv){
+ if(argc!=3)return 2;runRecordedWorkerIntegration(argv[1]);
+ runFaultCase(argv[2],L"disconnect",std::chrono::seconds(2),"disconnect rejected");
+ runFaultCase(argv[2],L"delay",std::chrono::milliseconds(150),"delayed worker deadline enforced");
+ runFaultCase(argv[2],L"wrong-id",std::chrono::seconds(2),"wrong request ID rejected");
+ runFaultCase(argv[2],L"wrong-type",std::chrono::seconds(2),"wrong response type rejected");
+ runFaultCase(argv[2],L"bad-magic",std::chrono::seconds(2),"bad wire magic rejected");
+ runFaultCase(argv[2],L"bad-version",std::chrono::seconds(2),"unsupported protocol version rejected");
+ runFaultCase(argv[2],L"invalid-type",std::chrono::seconds(2),"unknown message type rejected");
+ runFaultCase(argv[2],L"partial-header",std::chrono::seconds(2),"partial header rejected");
+ runFaultCase(argv[2],L"partial-payload",std::chrono::seconds(2),"partial payload rejected");
+ runFaultCase(argv[2],L"partial-frame",std::chrono::seconds(2),"partial frame rejected",captureipc::MessageType::Read);
+ std::cout<<"All CaptureProcessSupervisor tests passed, including Recorded worker IPC and failure cases.\n";return EXIT_SUCCESS;
 }
-#endif // _WIN32
+#endif

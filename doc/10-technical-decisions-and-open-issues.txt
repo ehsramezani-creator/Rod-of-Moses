@@ -1364,3 +1364,12 @@ The Project Owner reported that commit `fa743a5ea55df53d688693ae12cb569651fdaed4
 The next Phase 1 source change extends Windows deployment: `InputSourceApp` depends on `InputSourceWorker` when deployment is enabled; `DeployWindows.cmake` validates and copies the worker executable beside the app; and runtime-dependency scanning includes both executables and the Qt platform plugin. The deployment guide records the package contents and clarifies that the app does not yet launch the worker.
 
 **Evidence boundary:** deployment source and documentation are committed without a new Build, CTest, package-generation, or launch result. Owner-run Debug/Release validation of the app/worker deployment target is required. The application still uses in-process capture sources; source factory, asynchronous controller, source-specific worker adapters, and live MainWindow migration remain incomplete. No GUI, hardware, clean-machine package, profiling, hosted CI, or cloud validation is claimed.
+
+
+## 26.52 ENG-R26-PI Recorded worker source factory and frame IPC contract — 2026-12-02
+
+The first worker backend is now source-implemented for Recorded files only. Open uses a versioned configuration (schema v1, RecordedFile type, bounded UTF-8 path); Read returns Frame or NoFrame; Close releases the source and returns Status. Frame payloads consist of the existing 80-byte descriptor plus packed BGR24 pixels. Worker-side limits are 8192 pixels per dimension and 256 MiB of pixel data. QPC ticks/frequency identify the worker's monotonic capture/decode observation, while the optional media timestamp remains separately tagged as MediaTimeline. Source configuration and frame arithmetic are validated before use or transfer.
+
+The Source Factory is platform-independent and currently admits only RecordedFrameSource. Tests include source-configuration validation/factory creation and a Windows supervisor integration test that creates a generated MJPEG video and verifies real Open/Frame/NoFrame/Close IPC. The synchronous supervisor must remain on a dedicated non-GUI thread. The application still uses in-process source instances; no MainWindow integration is claimed.
+
+**Validation status:** source and tests are committed but unvalidated. The successful Debug/Release deployment and 4/4 ProcessIsolation test evidence belongs to parent commit `d658d90`, not this Recorded adapter checkpoint. Owner-run Configure, Debug/Release build and focused CTest are required. No GUI, hardware, clean-machine package, profiling, hosted CI, or cloud execution is claimed.
