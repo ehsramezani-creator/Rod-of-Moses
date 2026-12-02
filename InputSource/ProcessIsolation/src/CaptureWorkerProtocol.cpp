@@ -26,7 +26,7 @@ bool validUtf8Path(const std::string& v) noexcept {
  }return true;
 }
 }
-bool isKnownMessageType(MessageType t) noexcept{auto v=static_cast<std::uint16_t>(t);return v>=1&&v<=15;}
+bool isKnownMessageType(MessageType t) noexcept{auto v=static_cast<std::uint16_t>(t);return v>=1&&v<=17;}
 bool isZeroNonce(const SessionNonce& n) noexcept{for(auto b:n)if(b!=0)return false;return true;}
 ProtocolError encodeMessage(const WireMessage&m,std::size_t max,std::vector<std::byte>&out){
  out.clear();if(!isKnownMessageType(m.type))return ProtocolError::InvalidMessageType;if(m.flags!=0)return ProtocolError::InvalidFlags;
@@ -65,18 +65,43 @@ ProtocolError decodeFrameDescriptor(std::span<const std::byte>in,FrameDescriptor
  d.pixelFormat=static_cast<PixelFormat>(pixel);d.mediaTimestampDomain=static_cast<MediaTimestampDomain>(std::to_integer<std::uint8_t>(in[o++]));for(int i=0;i<7;++i)if(in[o++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;return ProtocolError::None;
 }
 ProtocolError encodeSourceConfiguration(const SourceConfiguration&c,std::vector<std::byte>&out){
- out.clear();if(c.type!=WorkerSourceType::RecordedFile||!validUtf8Path(c.filePathUtf8))return ProtocolError::InvalidSourceConfiguration;
- if(c.rangeEndNanoseconds!=0&&c.rangeEndNanoseconds<=c.rangeStartNanoseconds)return ProtocolError::InvalidSourceConfiguration;
- out.reserve(20+c.filePathUtf8.size());appendLE(out,std::uint16_t{2});appendLE(out,static_cast<std::uint16_t>(c.type));appendLE(out,c.rangeStartNanoseconds);appendLE(out,c.rangeEndNanoseconds);for(unsigned char ch:c.filePathUtf8)out.push_back(static_cast<std::byte>(ch));return ProtocolError::None;
+ out.clear();
+ const auto validText=[](const std::string&v,std::size_t max,bool allowEmpty){return (allowEmpty&&v.empty())||(!v.empty()&&v.size()<=max&&validUtf8Path(v));};
+ bool valid=false;
+ switch(c.type){
+ case WorkerSourceType::RecordedFile:
+  valid=validText(c.filePathUtf8,MaximumSourcePathBytes,false)&&c.webcamSymbolicLinkUtf8.empty()&&c.cameraIndex==-1&&c.cameraBackend==0&&c.windowHandle==0&&c.targetProcessId==0&&c.processCreationTime==0&&c.windowClassUtf8.empty()&&(c.rangeEndNanoseconds==0||c.rangeEndNanoseconds>c.rangeStartNanoseconds);break;
+ case WorkerSourceType::WebcamDevice:
+  valid=c.filePathUtf8.empty()&&c.rangeStartNanoseconds==0&&c.rangeEndNanoseconds==0&&validText(c.webcamSymbolicLinkUtf8,MaximumDeviceIdBytes,true)&&(!c.webcamSymbolicLinkUtf8.empty()||c.cameraIndex>=0)&&c.windowHandle==0&&c.targetProcessId==0&&c.processCreationTime==0&&c.windowClassUtf8.empty();break;
+ case WorkerSourceType::DirectWindow:
+  valid=c.filePathUtf8.empty()&&c.rangeStartNanoseconds==0&&c.rangeEndNanoseconds==0&&c.webcamSymbolicLinkUtf8.empty()&&c.cameraIndex==-1&&c.cameraBackend==0&&c.windowHandle!=0&&c.targetProcessId!=0&&c.processCreationTime!=0&&validText(c.windowClassUtf8,MaximumWindowClassBytes,false);break;
+ default:break;
+ }
+ if(!valid)return ProtocolError::InvalidSourceConfiguration;
+ out.reserve(SourceConfigurationHeaderWireSize+c.filePathUtf8.size()+c.webcamSymbolicLinkUtf8.size()+c.windowClassUtf8.size());
+ appendLE(out,std::uint16_t{3});appendLE(out,static_cast<std::uint16_t>(c.type));appendLE(out,c.rangeStartNanoseconds);appendLE(out,c.rangeEndNanoseconds);
+ appendLE(out,c.cameraIndex);appendLE(out,c.cameraBackend);appendLE(out,c.windowHandle);appendLE(out,c.targetProcessId);appendLE(out,c.processCreationTime);
+ appendLE(out,static_cast<std::uint32_t>(c.filePathUtf8.size()));appendLE(out,static_cast<std::uint32_t>(c.webcamSymbolicLinkUtf8.size()));appendLE(out,static_cast<std::uint32_t>(c.windowClassUtf8.size()));
+ for(unsigned char ch:c.filePathUtf8)out.push_back(static_cast<std::byte>(ch));
+ for(unsigned char ch:c.webcamSymbolicLinkUtf8)out.push_back(static_cast<std::byte>(ch));
+ for(unsigned char ch:c.windowClassUtf8)out.push_back(static_cast<std::byte>(ch));
+ return ProtocolError::None;
 }
 ProtocolError decodeSourceConfiguration(std::span<const std::byte>in,SourceConfiguration&c){
- c={};if(in.size()<21||in.size()>20+MaximumSourcePathBytes)return ProtocolError::InvalidSourceConfiguration;std::size_t o=0;std::uint16_t version=0,type=0;
- if(!readLE(in,o,version)||!readLE(in,o,type)||version!=2||type!=static_cast<std::uint16_t>(WorkerSourceType::RecordedFile)||!readLE(in,o,c.rangeStartNanoseconds)||!readLE(in,o,c.rangeEndNanoseconds))return ProtocolError::InvalidSourceConfiguration;
- if(c.rangeEndNanoseconds!=0&&c.rangeEndNanoseconds<=c.rangeStartNanoseconds)return ProtocolError::InvalidSourceConfiguration;
- c.type=static_cast<WorkerSourceType>(type);c.filePathUtf8.assign(reinterpret_cast<const char*>(in.data()+o),in.size()-o);if(!validUtf8Path(c.filePathUtf8)){c={};return ProtocolError::InvalidSourceConfiguration;}return ProtocolError::None;
+ c={};if(in.size()<SourceConfigurationHeaderWireSize||in.size()>SourceConfigurationHeaderWireSize+MaximumSourcePathBytes+MaximumDeviceIdBytes+MaximumWindowClassBytes)return ProtocolError::InvalidSourceConfiguration;
+ std::size_t o=0;std::uint16_t version=0,type=0;std::uint32_t fileBytes=0,deviceBytes=0,classBytes=0;
+ if(!readLE(in,o,version)||!readLE(in,o,type)||!readLE(in,o,c.rangeStartNanoseconds)||!readLE(in,o,c.rangeEndNanoseconds)||!readLE(in,o,c.cameraIndex)||!readLE(in,o,c.cameraBackend)||!readLE(in,o,c.windowHandle)||!readLE(in,o,c.targetProcessId)||!readLE(in,o,c.processCreationTime)||!readLE(in,o,fileBytes)||!readLE(in,o,deviceBytes)||!readLE(in,o,classBytes)||version!=3)return ProtocolError::InvalidSourceConfiguration;
+ const std::uint64_t total=static_cast<std::uint64_t>(fileBytes)+deviceBytes+classBytes;
+ if(total!=in.size()-o||fileBytes>MaximumSourcePathBytes||deviceBytes>MaximumDeviceIdBytes||classBytes>MaximumWindowClassBytes)return ProtocolError::InvalidSourceConfiguration;
+ c.type=static_cast<WorkerSourceType>(type);
+ c.filePathUtf8.assign(reinterpret_cast<const char*>(in.data()+o),fileBytes);o+=fileBytes;
+ c.webcamSymbolicLinkUtf8.assign(reinterpret_cast<const char*>(in.data()+o),deviceBytes);o+=deviceBytes;
+ c.windowClassUtf8.assign(reinterpret_cast<const char*>(in.data()+o),classBytes);
+ std::vector<std::byte>validated;if(encodeSourceConfiguration(c,validated)!=ProtocolError::None){c={};return ProtocolError::InvalidSourceConfiguration;}
+ return ProtocolError::None;
 }
 ProtocolError encodeSourceMetadata(const SourceMetadata&m,std::vector<std::byte>&out){
- out.clear();if(!m.width||!m.height||!m.frameCount||!m.fpsMicro||!m.durationNanoseconds||!m.sourceGeneration)return ProtocolError::InvalidFrameMetadata;
+ out.clear();if((m.width==0)!=(m.height==0)||!m.sourceGeneration)return ProtocolError::InvalidFrameMetadata;
  appendLE(out,m.width);appendLE(out,m.height);appendLE(out,m.frameCount);appendLE(out,m.fpsMicro);appendLE(out,m.durationNanoseconds);appendLE(out,m.sourceGeneration);
  return out.size()==SourceMetadataWireSize?ProtocolError::None:ProtocolError::InvalidFrameMetadata;
 }

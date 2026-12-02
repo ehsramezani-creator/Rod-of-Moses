@@ -5,4 +5,7 @@
 #include <string>
 namespace captureipc {
 std::unique_ptr<framecore::IFrameSource> createWorkerFrameSource(const SourceConfiguration&,std::string&);
+#ifdef _WIN32
+bool validateDirectWindowIdentity(const SourceConfiguration&) noexcept;
+#endif
 }
