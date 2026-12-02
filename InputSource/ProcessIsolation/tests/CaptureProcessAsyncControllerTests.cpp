@@ -118,6 +118,7 @@ int main(int argc, char** argv)
                         finish(closeResult);
                         return;
                     }
+                    check(!controller.sourceMetadata().has_value(), "Close clears retained source metadata");
                     check(controller.shutdown([&](Controller::Result shutdownResult)
                     {
                         callbacksOnOwnerThread = callbacksOnOwnerThread &&
@@ -206,6 +207,7 @@ int main(int argc, char** argv)
     check(controller.state() == Controller::State::Stopped,
           "successful Shutdown leaves the controller stopped");
     check(!controller.sourceOpen(), "Shutdown clears source-open state");
+    check(!controller.sourceMetadata().has_value(), "Shutdown clears retained source metadata");
 
     std::error_code removeError;
     std::filesystem::remove(video, removeError);
