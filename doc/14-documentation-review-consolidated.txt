@@ -444,7 +444,7 @@ These are future design/evaluation topics. No algorithm integration or Algorithm
 | `doc/03-computer-vision-algorithm-catalog.txt` | CV taxonomy and per-algorithm input/output specification |
 | `doc/04-game-agent-target-architecture.txt` | Game Agent capabilities, target components, semantic state and research context |
 | `doc/05-screen-region-model.txt` | Fixed/dynamic spatial classification and validation procedure |
-| `doc/06-algorithm-management-architecture.txt` | Proposed independent algorithm management and parallel execution |
+| `doc/06-algorithm-management-architecture.txt` | AlgorithmManagement foundation, accepted manager boundary, and runtime-integration gaps |
 | `doc/07-build-test-and-deployment-guide.txt` | Toolchain snapshot, safe preflight, build/test/deployment procedures |
 | `doc/08-development-and-git-workflow.txt` | Branch responsibilities, session workflow, safety and promotion gates |
 | `doc/09-development-automation-and-ai-tools.txt` | Automation architecture, AI policy, technical findings and execution boundaries |
@@ -453,6 +453,8 @@ These are future design/evaluation topics. No algorithm integration or Algorithm
 | `doc/README-EN.txt` | Documentation index and reading rules |
 | `doc/12-development-history-archive.txt` | Detailed dated project history |
 | `doc/15-historical-repository-tree-map.txt` | Historical repository tree snapshot, not a current complete inventory |
+| `doc/17-process-isolation-architecture-EN.md` | Owner-approved phased design and current source/validation boundary for capture-worker process isolation |
+| `doc/DEVELOPMENT-BACKLOG.txt` | Sole active development-task register and return-to-source workflow |
 | `doc/13-ai-agent-roadmap-EN.txt` | Planning-only AI-assisted development roadmap |
 
 ## 13. Maintenance rules for this synthesis
@@ -533,3 +535,14 @@ Existing manager and TemplateMatching implementations were relocated without int
 The Project Owner has now reported successful local validation of the structural separation on develop commit 8835ec4ca6e9257893e39d3b448adffc156e71bd: Debug and Release builds passed, and CTest reported 29/29 passed with 0 failures in each configuration. Manual GUI checks also passed for the Adaptor-gated AlgorithmManager button, separate placeholder-window launch, disabled state after Adaptor deactivation, removal of Template Matching controls from the Main Application, and continued input-source/Adaptor operation.
 
 This supersedes the pending-validation wording in the earlier Phase 1 review entries. It does not change the deferred Phase 2 scope or the independent ENG-R22 source-lifecycle limitations. Canonical evidence is recorded in document 01 Section 29, document 02 Section 20, document 06 Section 18, and document 10 Section 26.26.
+
+
+## 21. ENG-R26-PI capture-worker process-isolation reconciliation — 2026-12-02
+
+The Project Owner approved process isolation for Direct, Recorded, and Webcam capture backends under ENG-R22. The approved first boundary is one supervised worker process per active source session, with the parent owning supervision and the worker owning backend-specific source objects and resources. The cooperative-only in-process algorithm connector policy is unchanged; process-isolated algorithm plugins remain out of scope.
+
+Phase 0 architecture documentation is complete. Phase 1 source now includes a versioned protocol/frame codec, Windows Job Object process containment, bounded per-user local named-pipe transport, the production worker handshake bootstrap, and a synchronous single-owner `CaptureProcessSupervisor` that must run on a dedicated non-GUI thread. The worker does not yet create a real capture source; Open returns `BackendNotAvailable`. The current MainWindow remains on the existing in-process source path.
+
+Owner-reported focused Debug/Release validation on commit `bc1080a7f682070436621855f10260dfbf93340c` passed the four focused ProcessIsolation CTest targets in each configuration. Subsequent source-only tests now cover malformed wire magic/version/type, partial headers and payloads, a truncated Frame pixel payload, and deliberately unconfirmed observation of overlapped-I/O cancellation completion. These latest additions have not yet been built or executed. The cancellation test uses a test-only wait hook and does not reproduce an actual kernel/driver cancellation failure.
+
+The source factory, Recorded/Webcam/Direct worker adapters, asynchronous Qt/controller integration, deployment wiring, and live MainWindow migration remain incomplete. No bounded-lifecycle or hard-real-time guarantee is established. The central ENG-R26-PI backlog entry owns remaining tasks and validation gates; document 17 owns the detailed architecture and failure matrix; document 10 Sections 26.47–26.50 own the decision and dated implementation checkpoints.
