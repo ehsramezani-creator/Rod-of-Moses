@@ -87,6 +87,7 @@ public:
     bool isBusy() const noexcept;
     State state() const noexcept;
     bool sourceOpen() const noexcept;
+    std::optional<SourceMetadata> sourceMetadata() const noexcept;
 
 private:
     using Task = std::function<void(Result&)>;
