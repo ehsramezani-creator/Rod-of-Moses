@@ -222,7 +222,20 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
     if (duration > 0.0)
         milliseconds = std::min(milliseconds, duration * 1000.0);
 
-    return capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds);
+    if (capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds))
+        return true;
+
+    // Some OpenCV backends (notably certain Windows capture backends) reject
+    // millisecond seeks after EOF while still supporting frame-index seeks.
+    // Round upward so the first decoded frame is not earlier than the target.
+    const double frameRate = fps();
+    if (!std::isfinite(frameRate) || frameRate <= 0.0)
+        return false;
+
+    const double framePosition = std::ceil(
+        milliseconds * frameRate / 1000.0 - 1.0e-9);
+    return std::isfinite(framePosition) && framePosition >= 0.0 &&
+        capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
 }
 
 bool RecordedFrameSource::setRangeMilliseconds(
