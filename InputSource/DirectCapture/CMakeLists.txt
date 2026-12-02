@@ -98,5 +98,6 @@ if(BUILD_TESTING)
         PROPERTIES
             SKIP_RETURN_CODE 77
             LABELS "windows;integration"
+            TIMEOUT 60
     )
 endif()
