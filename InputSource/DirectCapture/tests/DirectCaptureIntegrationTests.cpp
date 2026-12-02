@@ -7,8 +7,10 @@
 #include <winrt/Windows.Graphics.Capture.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <thread>
 #include <utility>
 
