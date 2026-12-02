@@ -114,8 +114,8 @@ These items are carried forward from the current develop engineering checklist. 
 
 ### ENG-R26-PI — Supervised process isolation for capture backends
 
-- **Status:** IN PROGRESS — PHASE 1/2A OWNER-VALIDATED; WINDOWS RECORDED PHASE 2B OWNER-VALIDATED ON a1a10a6; PHASE 2C UNIFIED PIPELINE DESIGN PROPOSED — OWNER ACCEPTANCE PENDING
-- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 20, 26.8, 26.47, 26.53–26.56; doc/02-current-application-architecture.txt, Sections 23–26; doc/17-process-isolation-architecture-EN.md.
+- **Status:** IN PROGRESS — PHASE 1/2A OWNER-VALIDATED; WINDOWS RECORDED PHASE 2B OWNER-VALIDATED ON a1a10a6; PHASE 2C DESIGN ACCEPTED; PROTOCOL 1.2/SCHEMA 3, THREE WORKER ADAPTERS, AND GENERIC SESSION IMPLEMENTED IN SOURCE; MAINWINDOW/PIPELINE THREAD PENDING
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 20, 26.8, 26.47, 26.53–26.58; doc/02-current-application-architecture.txt, Sections 23–26; doc/17-process-isolation-architecture-EN.md.
 - **Task:** Implement a supervised child-process boundary for Direct, Recorded, and Webcam capture sessions so a blocked source operation can be escalated at the OS process boundary without forcibly terminating/detaching a C++ thread or releasing resources still owned by a live worker.
 - **Owner approval:** On 2026-12-02, the Project Owner explicitly approved reopening process isolation after the prior cooperative-only deferral. Scope is capture backends under ENG-R22. The cooperative-only in-process algorithm connector policy remains unchanged; process-isolated algorithm plugins are out of scope.
 - **Phase 0 completed:** The architecture baseline specifies one worker process per source session, named-pipe control and bounded request/response frame transport, protocol/session/request validation, Job Object containment, finite supervisor waits, confirmed-reap ownership, security, source-specific bootstrap identity, deployment, and phased acceptance.
@@ -277,3 +277,6 @@ A task is not considered transferred until both the central entry and source bac
 ---
 
 End of central development backlog.
+
+
+**Phase 2C owner acceptance and implementation checkpoint (2026-12-02):** The Project Owner accepted the four design decisions in doc/17 Section 18.11. Protocol 1.2/schema 3, tagged Recorded/Webcam/Direct configuration, three worker source factory paths, Direct identity validation/MTA setup, BGR24 normalization, typed NoFrameYet/EndOfStream/SourceLost results, and the generic CaptureWorkerSession API with Recorded compatibility alias are implemented in source. MainWindow still uses only the Recorded worker path; Webcam/Direct remain in-process. The dedicated pipeline thread and FrameManager/AdaptorProcessor migration remain pending. No Build/CTest/GUI/hardware/package/CI validation was performed by the assistant. See doc/17 Section 18.12 and doc/10 Section 26.58.

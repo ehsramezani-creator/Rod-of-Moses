@@ -651,3 +651,8 @@ A new `RecordedWorkerSessionIntegrationTests` target covers Open, owned frame re
 ## Recorded Worker Session Test Lifetime Fix — 2026-12-02
 
 The Windows Recorded worker integration test now captures the Open metadata optional by value in the asynchronous Seek and replay-Read callbacks. This prevents a dangling reference after the EOF callback returns and keeps the source-generation assertion deterministic. No production source behavior is changed by this test-only correction.
+
+
+## Phase 2C owner acceptance and implementation checkpoint — 2026-12-02
+
+The Project Owner accepted Phase 2C. On develop, source changes now implement protocol 1.2/schema 3, the tagged RecordedFile/WebcamDevice/DirectWindow configuration union, worker factory support for all three backends, Direct HWND/PID/process-creation-time/window-class validation and worker-local WinRT MTA, worker-side BGR24 normalization, distinct NoFrameYet/EndOfStream/SourceLost outcomes, and the generic CaptureWorkerSession API with a RecordedWorkerSession compatibility alias. MainWindow still routes only Recorded through the worker; Webcam and Direct remain in-process. The dedicated pipeline thread and FrameManager/AdaptorProcessor migration remain pending. No Build, CTest, GUI, hardware, package, CI, or cloud validation was run by the assistant. The six permanent rules above this dated material remain unchanged.

@@ -253,15 +253,15 @@ The new `RecordedWorkerSessionIntegrationTests` target validates the session wra
 **Validation status:** Source/CMake/test changes are committed on develop, but the Project Owner has not yet run Configure, Debug/Release Build, CTest, GUI smoke testing, or package validation against this revision. The prior 35/35 test evidence belongs to commit 8072df69 only. The new session test adds one CTest test after successful CMake reconfiguration; the resulting total must be taken from the owner's actual CTest output.
 
 
-## 18. Phase 2C — Unified Asynchronous Capture Pipeline (architecture proposal)
+## 18. Phase 2C — Unified Asynchronous Capture Pipeline
 
-**Status: PROPOSED — NOT YET ACCEPTED.** This section records the design requested by the Project Owner on 2026-12-02. It does not authorize or claim implementation of new protocol fields, public contracts, Webcam/Direct worker adapters, or a pipeline-thread migration. The existing process-isolation approval covers the three capture backends; the material shared-contract and ownership decisions below still require explicit acceptance.
+**Status: OWNER-ACCEPTED DESIGN — IMPLEMENTATION IN PROGRESS (2026-12-02).** The Project Owner accepted the four architecture decisions in Section 18.11. Protocol/source-factory/worker-adapter and generic-session changes are implemented in source on develop; MainWindow live-source migration and dedicated pipeline-thread ownership remain pending. No runtime validation is claimed for these new changes.
 
 ### 18.1 Current source baseline
 
 - Windows Recorded uses `RecordedWorkerSession` over `CaptureProcessAsyncController`. It performs asynchronous Open/Read/Seek/Shutdown, reconstructs owned BGR24 pixels, and routes frames through FrameManager and the existing GUI-thread preview/Adaptor path. The Project Owner reported Configure, Debug/Release Build, 36/36 Debug and Release CTest, GUI interactivity, and successful manual Recorded Open/Play/Pause/Seek/EOF/Replay on commit `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`.
 - Windows Webcam and Direct still use `WebcamFrameSource` and `DirectFrameSource` in MainWindow. Their reads and FrameManager/Adaptor work remain on the GUI timer path. The Webcam Media Foundation callback/session seam has focused Debug/Release test evidence, but real-device callback/Flush/teardown bounds are not established. Direct WGC open/read/close also has no qualified backend cancellation bound.
-- `CaptureWorkerSourceFactory` and `InputSourceWorker` currently admit RecordedFile only. `SourceConfiguration` is schema v2; protocol is 1.1. `RecordedWorkerSession` is a source-specific application wrapper. `FrameManager` and `AdaptorProcessor` are still owned by MainWindow and are invoked on the GUI thread.
+- `CaptureWorkerSourceFactory` and `InputSourceWorker` now admit RecordedFile, WebcamDevice, and DirectWindow. Protocol is 1.2; source configuration schema is 3. The worker normalizes supported backend frames to BGR24 and distinguishes NoFrameYet, EndOfStream, and SourceLost. `CaptureWorkerSession` is now the source-neutral QObject session API; `RecordedWorkerSession` remains a compatibility type alias for the existing MainWindow call sites. MainWindow still selects only the Recorded worker path; Webcam and Direct selectors remain in-process. FrameManager and AdaptorProcessor are still owned and invoked by MainWindow on the GUI thread.
 
 ### 18.2 Design goals and invariants
 
@@ -315,7 +315,7 @@ The pipeline worker is the sole application-side owner of the session and frame-
 
 ### 18.4 Common source and session contracts
 
-**Proposed protocol extension:** protocol 1.2 and source-configuration schema 3, subject to owner acceptance and implementation review.
+**Accepted protocol contract; first implementation is present in source:** protocol 1.2 and source-configuration schema 3.
 
 - Replace the Recorded-only configuration payload with a strictly tagged, versioned source union:
   - `RecordedFile`: UTF-8 path and existing half-open range start/end semantics.
@@ -372,22 +372,34 @@ Adaptor configure/reset/activate/deactivate commands must be serialized through 
 7. Lifecycle/fault injection: worker crash during frame transfer; timeout and termination; unconfirmed reap retains state; repeated source switches and start/stop; no overlapping workers; no use-after-free or resource release before confirmed exit.
 8. Windows acceptance: Debug/Release build and focused/full CTest, GUI Recorded regression, Webcam physical-device tests, Direct HWND tests, and package deployment. Performance/resource measurements remain under ENG-R21 and are not inferred from functional tests.
 
-### 18.10 Proposed implementation sequence and owner gates
+### 18.10 Accepted implementation sequence and remaining gates
 
-- **2C-0 — Design acceptance:** Project Owner accepts/revises this section's protocol, ownership, scheduling, and identity contracts. No source changes before this gate.
-- **2C-1 — Common protocol and worker adapters:** add schema-v3 tagged source configuration and typed live/EOF outcomes; add Webcam and Direct worker source adapters; extend worker initialization/factory and deterministic tests. Keep MainWindow on the validated Recorded session path during this step.
-- **2C-2 — Generic session:** implement CaptureWorkerSession and migrate RecordedWorkerSession behavior to it; add generic session integration tests. Keep source behavior unchanged.
-- **2C-3 — Unified pipeline owner:** move the session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor into one dedicated Qt pipeline thread; convert MainWindow to queued commands and immutable result presentation. Migrate all three source selectors to the same API.
-- **2C-4 — Acceptance and closeout:** run owner-authorized Debug/Release and failure-injection validation, then GUI Recorded/Webcam/Direct source-switch and shutdown scenarios. Close only with exact evidence and ENG-R21 resource/performance status kept separate.
+- **2C-0 — Design acceptance: COMPLETE.** The Project Owner accepted all four architecture decisions on 2026-12-02.
+- **2C-1 — Common protocol and worker adapters: IMPLEMENTED IN SOURCE.** Protocol 1.2/schema 3, tagged RecordedFile/WebcamDevice/DirectWindow configuration, source factory, worker initialization, BGR24 normalization, Direct identity checks, and typed live/EOF/source-loss results are present. Deterministic protocol/factory tests were updated but not executed.
+- **2C-2 — Generic session: IMPLEMENTED IN SOURCE.** CaptureWorkerSession now accepts a tagged source configuration, preserves typed read outcomes, reconstructs owned BGR24 RawFrame data, and attaches SourceDescriptor. RecordedWorkerSession is a compatibility alias. The current MainWindow call site still uses the Recorded compatibility overload.
+- **2C-3 — Unified pipeline owner: NOT YET IMPLEMENTED.** Move session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor to one dedicated Qt pipeline thread; convert MainWindow to queued commands and immutable result presentation; migrate all three selectors.
+- **2C-4 — Acceptance and closeout: PENDING.** Requires owner-authorized local Debug/Release, failure-injection, and GUI Recorded/Webcam/Direct source-switch/shutdown validation. Keep ENG-R21 resource/performance evidence separate.
 
 The user requested compatible work be combined and Git automation used. Once the design gate is accepted, combine 2C-1 and compatible 2C-2 changes into coherent commits where doing so does not obscure regression isolation; retain focused validation gates and do not combine source implementation with unapproved GUI/product changes.
 
-### 18.11 Owner decisions required before implementation
+### 18.11 Owner acceptance record
 
-Please accept or revise the following four material decisions:
+The Project Owner accepted the following four material decisions on 2026-12-02:
 1. Protocol 1.2 / source-configuration schema 3 with a tagged DirectWindow/WebcamDevice/RecordedFile union and explicit live `NoFrameYet` versus Recorded `EndOfStream` outcomes.
 2. One generic CaptureWorkerSession API replacing source-specific lifecycle wrappers.
 3. One dedicated serial Qt pipeline thread owning the session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor, with MainWindow restricted to GUI/presentation.
 4. The proposed Direct HWND identity snapshot and Webcam symbolic-link-first identity rule, with OpenCV index marked unstable when it is the only available identifier.
 
-Until these decisions are accepted, this section remains a proposal and no protocol, public API, source adapter, CMake, or MainWindow implementation change is authorized by this design record.
+The design gate is closed. Protocol, public API, source adapter, CMake, generic-session, and MainWindow implementation changes are authorized within Phase 2C on develop. Owner acceptance is not evidence that implementation has been built or tested.
+
+
+### 18.12 Phase 2C-1 / 2C-2 implementation checkpoint — 2026-12-02
+
+**Source changes committed on develop:**
+
+- `3c762d32885c7d031a9fee1a8ad79252dddf4e4b` — protocol 1.2/schema 3, tagged source configuration, three worker factory backends, Direct HWND identity verification and worker-local WinRT MTA, source-specific worker initialization, typed read results, and BGR24 normalization.
+- `1ae93e654bf70cbffbd504b1eeb22ee9ad006169` — async controller/supervisor response handling, source metadata support for unknown live values, protocol/factory tests, and CMake dependency ordering.
+- `d5b730ac44f936c97ee1b83faf2c3981fc6655cd` — source-neutral CaptureWorkerSession API and RecordedWorkerSession compatibility alias; frames carry SourceDescriptor.
+- `2c491b54babaa70c29f876750020a9a78a81b775` and `a9d5e4015a4011a60dd74e3431ce922d5a70bd2c` — typed EOF/status test updates and worker imgproc link requirement.
+
+**Important boundary:** these commits establish source code and test definitions, not verified execution. MainWindow still routes only Recorded through the worker; Webcam and Direct remain in-process. FrameManager, AdaptorForwardingGate, and AdaptorProcessor have not yet moved to a dedicated pipeline thread. No Configure, Build, CTest, GUI, hardware, package, CI, or cloud validation was run by the assistant for these commits. The Project Owner must run local Configure/Build/focused tests before further runtime acceptance claims.
