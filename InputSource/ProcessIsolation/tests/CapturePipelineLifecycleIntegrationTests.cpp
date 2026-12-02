@@ -111,6 +111,7 @@ int main(int argc, char** argv)
     bool openedA = false;
     bool openedB = false;
     bool seekCompleted = false;
+    int seekCompletedCount = 0;
     bool invalidError = false;
     bool invalidStopped = false;
     bool recovered = false;
@@ -194,9 +195,19 @@ int main(int argc, char** argv)
                     return;
                 }
                 if (phase == Phase::SeekingB)
-                    pipeline->seek(100000000, 0, 300000000, true);
-                else
+                {
+                    // Hold a Read in flight, then enqueue several Seek targets.
+                    // The pipeline must discard the in-flight frame and execute
+                    // only the latest pending Seek before resuming delivery.
                     pipeline->requestFrame();
+                    pipeline->seek(50000000, 0, 300000000, false);
+                    pipeline->seek(150000000, 0, 300000000, false);
+                    pipeline->seek(250000000, 0, 300000000, true);
+                }
+                else
+                {
+                    pipeline->requestFrame();
+                }
                 break;
 
             case inputsource::CapturePipeline::EventType::Frame:
@@ -319,8 +330,9 @@ int main(int argc, char** argv)
                 break;
 
             case inputsource::CapturePipeline::EventType::SeekCompleted:
+                ++seekCompletedCount;
                 if (phase != Phase::SeekingB ||
-                    event.seekTargetNanoseconds != 100000000 ||
+                    event.seekTargetNanoseconds != 250000000 ||
                     event.seekRangeStartNanoseconds != 0 ||
                     event.seekRangeEndNanoseconds != 300000000)
                 {
@@ -359,8 +371,8 @@ int main(int argc, char** argv)
         "pipeline thread exits after confirmed lifecycle shutdown");
 
     check(!failed, failure.c_str());
-    check(openedA && openedB && recovered && seekCompleted,
-        "pipeline opens A, switches to B, seeks, and recovers after an invalid source");
+    check(openedA && openedB && recovered && seekCompleted && seekCompletedCount == 1,
+        "pipeline opens A, switches to B, coalesces in-flight seeks, and recovers after an invalid source");
     check(framesA == 1 && framesB == 1 && recoveryFrames == 3,
         "source switching and recovery preserve expected frame counts");
     check(invalidError && invalidStopped,
