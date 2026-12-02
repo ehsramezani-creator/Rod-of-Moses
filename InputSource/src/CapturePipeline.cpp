@@ -410,6 +410,8 @@ void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
                 event.message = QStringLiteral("Adaptor sequence exhausted; forwarding paused.");
             }
         }
+        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
+        event.adaptorFramesPrepared = adaptorFramesPrepared_;
         publish(std::move(event));
     }
     catch (const std::exception& error)
