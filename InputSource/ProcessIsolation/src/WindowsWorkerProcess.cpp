@@ -20,6 +20,12 @@ std::string windowsError(const char* operation, DWORD code)
 
 WindowsWorkerProcess::~WindowsWorkerProcess()
 {
+    if (primaryThread_)
+    {
+        CloseHandle(primaryThread_);
+        primaryThread_ = nullptr;
+    }
+
     // Normal lifecycle must explicitly terminate and confirm exit before
     // destroying this object. During final application teardown, closing the
     // Job Object is the fail-safe that requests termination of any remaining
