@@ -136,6 +136,7 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         case CaptureProcessSupervisorState::Failed:
             state_ = State::Failed;
             sourceOpen_ = false;
+            sourceMetadata_.reset();
             activeSourceGeneration_ = 0;
             lastSequence_ = 0;
             break;
@@ -160,6 +161,7 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         {
         case Operation::Open:
             sourceOpen_ = true;
+            sourceMetadata_ = result.sourceMetadata;
             activeSourceGeneration_ = 0;
             lastSequence_ = 0;
             break;
@@ -260,15 +262,33 @@ bool CaptureProcessAsyncController::open(
             {
                 setWorkerFailure(result, response);
             }
-            else if (response.type != MessageType::OpenResult || !response.payload.empty())
+            else if (response.type != MessageType::OpenResult)
             {
                 result.status = Status::Failed;
                 result.protocolViolation = true;
-                result.error = "OpenResult has an unexpected payload or response type.";
+                result.error = "OpenResult has an unexpected response type.";
             }
             else
             {
-                result.status = Status::Succeeded;
+                captureipc::SourceMetadata wireMetadata;
+                if (decodeSourceMetadata(response.payload, wireMetadata) != ProtocolError::None)
+                {
+                    result.status = Status::Failed;
+                    result.protocolViolation = true;
+                    result.error = "OpenResult source metadata is malformed.";
+                }
+                else
+                {
+                    SourceMetadata metadata;
+                    metadata.width = wireMetadata.width;
+                    metadata.height = wireMetadata.height;
+                    metadata.frameCount = wireMetadata.frameCount;
+                    metadata.fpsMicro = wireMetadata.fpsMicro;
+                    metadata.durationNanoseconds = wireMetadata.durationNanoseconds;
+                    metadata.sourceGeneration = wireMetadata.sourceGeneration;
+                    result.sourceMetadata = metadata;
+                    result.status = Status::Succeeded;
+                }
             }
             result.workerState = supervisor->state();
             result.hasWorkerState = true;
@@ -353,6 +373,42 @@ bool CaptureProcessAsyncController::read(Completion completion)
                     result.status = Status::Succeeded;
                 }
             }
+            result.workerState = supervisor->state();
+            result.hasWorkerState = true;
+        }, std::move(completion));
+}
+
+bool CaptureProcessAsyncController::seek(
+    std::uint64_t targetNanoseconds, std::uint64_t rangeStartNanoseconds,
+    std::uint64_t rangeEndNanoseconds, Completion completion)
+{
+    if (!onOwnerThread() || state_ != State::Running || !sourceOpen_ ||
+        runner_->runner.isRunning() || !supervisor_)
+        return false;
+    std::vector<std::byte> payload;
+    const SeekRequest request{targetNanoseconds, rangeStartNanoseconds, rangeEndNanoseconds};
+    if (encodeSeekRequest(request, payload) != ProtocolError::None)
+        return false;
+    const auto supervisor = supervisor_;
+    const auto timeout = options_.requestTimeout;
+    const auto terminationTimeout = options_.terminationTimeout;
+    return enqueue(Operation::Seek,
+        [supervisor, timeout, terminationTimeout, payload = std::move(payload)](Result& result) mutable
+        {
+            WireMessage response;
+            if (!supervisor->request(MessageType::Seek, std::move(payload), timeout,
+                                     terminationTimeout, response, result.error))
+                result.status = Status::Failed;
+            else if (response.type == MessageType::Error)
+                setWorkerFailure(result, response);
+            else if (response.type != MessageType::SeekResult || !response.payload.empty())
+            {
+                result.status = Status::Failed;
+                result.protocolViolation = true;
+                result.error = "SeekResult must be an empty response.";
+            }
+            else
+                result.status = Status::Succeeded;
             result.workerState = supervisor->state();
             result.hasWorkerState = true;
         }, std::move(completion));
