@@ -319,7 +319,12 @@ bool DirectFrameSource::read(RawFrame& frame)
 
 bool DirectFrameSource::isOpened() const
 {
-    return opened_;
+    if (!opened_ || !window_ || !IsWindow(window_))
+        return false;
+
+    const int lastStage = diagnostics_->lastReadStage.load(std::memory_order_relaxed);
+    // Read stages 7/8 are terminal WinRT/D3D exceptions, not an empty poll.
+    return lastStage != 7 && lastStage != 8;
 }
 
 void DirectFrameSource::close() noexcept
