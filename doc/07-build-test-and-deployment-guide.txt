@@ -366,17 +366,18 @@ The owner reported local Git status `develop...origin/develop`; the pre-existing
 
 ## 20. Phase 2C CapturePipeline integration test inventory — 2026-12-03
 
-The current develop CMake configuration registers four Windows CapturePipeline integration targets:
+The current develop CMake configuration registers five Windows CapturePipeline integration targets:
 
 - CapturePipelineIntegrationTests — generated Recorded Open metadata, ordered frame delivery, presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
 - CapturePipelineLifecycleIntegrationTests — A→B source switching, Stop/retirement ordering, latest-target Seek coalescing behind an in-flight Read, invalid-source retirement/recovery, stale-epoch filtering, and source-session provenance.
 - CapturePipelineSchedulingIntegrationTests — Pause/Resume, paused-interval behavior, repeated Read requests without duplicate frames, ordered delivery, EOF, and confirmed shutdown.
 - CapturePipelineFailureInjectionTests — injected session-level SourceLost and unconfirmed-shutdown behavior; verifies session retention and source-replacement lockout. It does not terminate a real OS child process.
+- CapturePipelineNoFrameYetIntegrationTests — repeated live NoFrameYet outcomes; verifies timer-driven polling continues on the pipeline thread without emitting EOF or SourceLost.
 
 Run the focused integration targets after a fresh CMake configure, then run the complete Debug and Release CTest suites:
 
 ```powershell
-ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure -R '^(CapturePipelineIntegrationTests|CapturePipelineLifecycleIntegrationTests|CapturePipelineSchedulingIntegrationTests|CapturePipelineFailureInjectionTests)$'
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure -R '^(CapturePipelineIntegrationTests|CapturePipelineLifecycleIntegrationTests|CapturePipelineSchedulingIntegrationTests|CapturePipelineFailureInjectionTests|CapturePipelineNoFrameYetIntegrationTests)$'
 ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure -R '^(CapturePipelineIntegrationTests|CapturePipelineLifecycleIntegrationTests|CapturePipelineSchedulingIntegrationTests|CapturePipelineFailureInjectionTests)$'
 ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure
 ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure

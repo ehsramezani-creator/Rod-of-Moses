@@ -320,3 +320,8 @@ ENG-R22 remains open for backend-specific cancellation/maximum-blocking qualific
 Source-generation and pipeline-session identity are now propagated in SourceDescriptor and CoordinateTransformV1. AdaptorProcessor resets its temporal stream when the worker session changes even if the same physical source ID is reopened. This does not complete ENG-R28: source geometry revisions, client/window/desktop transform stages, composition, and stale-result rejection against changing geometry remain open.
 
 ENG-R19 and ALG-2B Phase 2 remain separately gated as recorded above; the current source/Adaptor migration does not silently instantiate AlgorithmManager or register Template Matching as a managed module. No Build, CTest, GUI, hardware, package, CI, or cloud validation is claimed for this checkpoint.
+
+
+### 19.1 Live NoFrameYet scheduling test definition — 2026-12-03
+
+CapturePipelineNoFrameYetIntegrationTests injects a live Webcam session that repeatedly returns NoFrameYet and verifies that the dedicated pipeline timer continues polling on the pipeline thread, does not emit EndOfStream or SourceLost, and stops cleanly when requested. This is a deterministic session-boundary test; it does not replace physical Webcam validation or establish backend timing/cancellation bounds.
