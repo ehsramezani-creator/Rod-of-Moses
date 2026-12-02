@@ -68,7 +68,7 @@ void testDropRejectsFramesAboveTargetRate()
             << ", droppedRateLimit=" << stats.droppedRateLimit
             << ", accepted=" << stats.accepted
             << ", targetFps=" << stats.targetFps
-            << '\\n';
+            << '\n';
     }
     expect(firstFrameAccepted, "first frame is accepted");
     expect(controller.submit(makeFrame(2, start + 100ms)),
