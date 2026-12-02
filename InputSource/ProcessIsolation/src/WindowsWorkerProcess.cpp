@@ -205,10 +205,9 @@ bool WindowsWorkerProcess::launch(
         error = "Unexpected exception while launching worker process.";
         if (process_)
         {
+            static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
             if (job_)
                 static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
-            else
-                static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
             if (WaitForSingleObject(process_, INFINITE) == WAIT_OBJECT_0)
                 closeAfterConfirmedExit();
             else
