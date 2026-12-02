@@ -1678,9 +1678,9 @@ private:
 
     void toggleSourcePlayback()
     {
-        if (frameTimer_->isActive())
+        if (sourcePlaybackActive())
         {
-            frameTimer_->stop();
+            pauseSourcePlayback();
             playPauseButton_->setText("Play");
             updateAdaptorForwardingStatusFromPlayback();
             statusLabel_->setText("Input source paused.");
@@ -1688,9 +1688,12 @@ private:
             updateStopButtonState();
             return;
         }
+
         switch (sourceGroup_->checkedId())
         {
-        case 1: startDirect(); return;
+        case 1:
+            startDirect();
+            return;
         case 2:
             if (!recordedIsOpen())
             {
@@ -1703,18 +1706,10 @@ private:
             if (recordedPositionMilliseconds_ < recordedRangeStartMilliseconds_ ||
                 recordedPositionMilliseconds_ >= recordedRangeEndMilliseconds_)
             {
+                startPlaybackAfterSeek_ = true;
                 requestRecordedSeek(recordedRangeStartMilliseconds_,
                     recordedRangeStartMilliseconds_, recordedRangeEndMilliseconds_,
-                    false, true, [this]()
-                    {
-                        frameTimer_->setInterval(std::clamp(
-                            static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
-                        frameTimer_->start();
-                        playPauseButton_->setText("Pause");
-                        updateStopButtonState();
-                        updateAdaptorForwardingStatusFromPlayback();
-                        updatePlaybackButtonState();
-                    });
+                    false, true);
                 return;
             }
 #else
@@ -1725,16 +1720,17 @@ private:
                 showNextRecordedFrame();
             }
 #endif
-            frameTimer_->setInterval(
-                std::clamp(static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
-            frameTimer_->start();
+            startSourcePlayback(std::clamp(
+                static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
             playPauseButton_->setText("Pause");
             updateStopButtonState();
             updateAdaptorForwardingStatusFromPlayback();
             statusLabel_->setText("Recorded preview playing.");
             updatePlaybackButtonState();
             return;
-        case 3: startCamera(); return;
+        case 3:
+            startCamera();
+            return;
         default:
             QMessageBox::information(this, "Input Source",
                 "Select Direct, Recorded, or Webcam before pressing Play.");
@@ -1753,7 +1749,7 @@ private:
             QMessageBox::warning(this, "Invalid Range", "End time must be greater than start time.");
             return;
         }
-        frameTimer_->stop();
+        pauseSourcePlayback();
         playPauseButton_->setText("Play");
         updateAdaptorForwardingStatusFromPlayback();
         activeRangeSpinBox_ = nullptr;
