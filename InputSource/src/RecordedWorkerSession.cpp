@@ -1,4 +1,4 @@
-#include "RecordedWorkerSession.h"
+#include "CaptureWorkerSession.h"
 
 #ifdef _WIN32
 
@@ -20,27 +20,64 @@ namespace inputsource
 {
 namespace
 {
-RecordedWorkerSession::Outcome failed(std::string message)
+CaptureWorkerSession::Outcome failed(std::string message)
 {
-    RecordedWorkerSession::Outcome outcome;
+    CaptureWorkerSession::Outcome outcome;
     outcome.error = std::move(message);
     return outcome;
 }
 
-RecordedWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncController::Result result)
+framecore::SourceDescriptor makeSourceDescriptor(const captureipc::SourceConfiguration& configuration)
 {
-    RecordedWorkerSession::Outcome outcome;
-    outcome.succeeded = result.status == captureipc::CaptureProcessAsyncController::Status::Succeeded;
+    framecore::SourceDescriptor descriptor;
+    switch (configuration.type)
+    {
+    case captureipc::WorkerSourceType::RecordedFile:
+        descriptor.sourceId = configuration.filePathUtf8;
+        descriptor.displayName = configuration.filePathUtf8;
+        descriptor.sourceKind = framecore::SourceKind::RecordedFile;
+        descriptor.connectionKind = framecore::ConnectionKind::File;
+        descriptor.backendId = "InputSourceWorker/OpenCV.VideoCapture";
+        descriptor.identityStable = true;
+        break;
+    case captureipc::WorkerSourceType::WebcamDevice:
+        descriptor.sourceId = configuration.webcamSymbolicLinkUtf8;
+        descriptor.displayName = "Webcam";
+        descriptor.sourceKind = framecore::SourceKind::Camera;
+        descriptor.connectionKind = framecore::ConnectionKind::LocalDevice;
+        descriptor.backendId = configuration.webcamSymbolicLinkUtf8.empty()
+            ? "InputSourceWorker/OpenCV.TransientIndex"
+            : "InputSourceWorker/MediaFoundation.SymbolicLink";
+        descriptor.identityStable = !configuration.webcamSymbolicLinkUtf8.empty();
+        break;
+    case captureipc::WorkerSourceType::DirectWindow:
+        descriptor.sourceId = "hwnd:" + std::to_string(configuration.windowHandle) +
+            ":pid:" + std::to_string(configuration.targetProcessId) +
+            ":created:" + std::to_string(configuration.processCreationTime);
+        descriptor.displayName = configuration.windowClassUtf8;
+        descriptor.sourceKind = framecore::SourceKind::ScreenCapture;
+        descriptor.connectionKind = framecore::ConnectionKind::LocalDevice;
+        descriptor.backendId = "InputSourceWorker/Windows.Graphics.Capture";
+        descriptor.identityStable = true;
+        break;
+    }
+    return descriptor;
+}
+
+CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncController::Result result,
+                                              const captureipc::SourceConfiguration& configuration)
+{
+    CaptureWorkerSession::Outcome outcome;
+    outcome.succeeded = result.status == captureipc::CaptureProcessAsyncController::Status::Succeeded ||
+        result.status == captureipc::CaptureProcessAsyncController::Status::NoFrameYet;
+    outcome.noFrameYet = result.status == captureipc::CaptureProcessAsyncController::Status::NoFrameYet;
     outcome.endOfStream = result.status == captureipc::CaptureProcessAsyncController::Status::EndOfStream;
-    if (result.status == captureipc::CaptureProcessAsyncController::Status::NoFrameYet)
-        outcome.error = "Recorded worker returned a live-source NoFrameYet status.";
-    if (result.status == captureipc::CaptureProcessAsyncController::Status::SourceLost)
-        outcome.error = "Recorded worker reported SourceLost.";
+    outcome.sourceLost = result.status == captureipc::CaptureProcessAsyncController::Status::SourceLost;
     outcome.error = std::move(result.error);
 
     if (result.sourceMetadata)
     {
-        RecordedWorkerSession::OpenInfo info;
+        CaptureWorkerSession::OpenInfo info;
         info.width = result.sourceMetadata->width;
         info.height = result.sourceMetadata->height;
         info.frameCount = result.sourceMetadata->frameCount;
@@ -66,8 +103,9 @@ RecordedWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCon
                 std::numeric_limits<std::size_t>::max()))
             return failed("Recorded worker frame payload length is inconsistent.");
 
-        RecordedWorkerSession::Frame frame;
+        CaptureWorkerSession::Frame frame;
         frame.descriptor = descriptor;
+        frame.sourceDescriptor = makeSourceDescriptor(configuration);
         try
         {
             frame.rawFrame.image.create(static_cast<int>(descriptor.height),
@@ -115,93 +153,87 @@ RecordedWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCon
 }
 } // namespace
 
-RecordedWorkerSession::RecordedWorkerSession(QObject* parent)
+CaptureWorkerSession::CaptureWorkerSession(QObject* parent)
     : QObject(parent)
 {
 }
 
-RecordedWorkerSession::~RecordedWorkerSession() = default;
+CaptureWorkerSession::~CaptureWorkerSession() = default;
 
-bool RecordedWorkerSession::startAndOpen(const QString& filePath, Completion completion)
+bool CaptureWorkerSession::startAndOpen(const QString& filePath, Completion completion)
 {
-    if (controller_ || filePath.trimmed().isEmpty() || shutdownRequested_)
+    if (filePath.trimmed().isEmpty())
         return false;
+    const QByteArray utf8Path = filePath.toUtf8();
+    captureipc::SourceConfiguration configuration;
+    configuration.type = captureipc::WorkerSourceType::RecordedFile;
+    configuration.filePathUtf8.assign(utf8Path.constData(), static_cast<std::size_t>(utf8Path.size()));
+    return startAndOpen(std::move(configuration), std::move(completion));
+}
+
+bool CaptureWorkerSession::startAndOpen(captureipc::SourceConfiguration configuration, Completion completion)
+{
+    if (controller_ || shutdownRequested_)
+        return false;
+    std::vector<std::byte> validated;
+    if (captureipc::encodeSourceConfiguration(configuration, validated) != captureipc::ProtocolError::None)
+    {
+        finish(std::move(completion), failed("Capture worker source configuration is invalid."));
+        return true;
+    }
 
     const QString applicationDirectory = QCoreApplication::applicationDirPath();
-    const QString workerPath = QDir(applicationDirectory).filePath(
-        QStringLiteral("InputSourceWorker.exe"));
+    const QString workerPath = QDir(applicationDirectory).filePath(QStringLiteral("InputSourceWorker.exe"));
     if (!QFileInfo::exists(workerPath))
     {
-        finish(std::move(completion),
-               failed("InputSourceWorker.exe is missing from the application directory."));
+        finish(std::move(completion), failed("InputSourceWorker.exe is missing from the application directory."));
         return true;
     }
 
     controller_ = std::make_unique<captureipc::CaptureProcessAsyncController>();
-    const QString workingDirectory = applicationDirectory;
-    const QByteArray utf8Path = filePath.toUtf8();
-    captureipc::SourceConfiguration configuration;
-    configuration.type = captureipc::WorkerSourceType::RecordedFile;
-    configuration.filePathUtf8.assign(utf8Path.constData(),
-                                      static_cast<std::size_t>(utf8Path.size()));
+    configuration_ = configuration;
     auto completionState = std::make_shared<Completion>(std::move(completion));
-
     const bool accepted = controller_->start(
-        workerPath.toStdWString(), workingDirectory.toStdWString(),
+        workerPath.toStdWString(), applicationDirectory.toStdWString(),
         [this, configuration = std::move(configuration), completionState]
         (captureipc::CaptureProcessAsyncController::Result result) mutable
         {
-            if (shutdownRequested_)
-            {
-                continueShutdown();
-                return;
-            }
+            if (shutdownRequested_) { continueShutdown(); return; }
             if (result.status != captureipc::CaptureProcessAsyncController::Status::Succeeded)
             {
-                Outcome outcome = fromController(std::move(result));
-                if (outcome.error.empty())
-                    outcome.error = "Could not start the Recorded capture worker.";
+                Outcome outcome = fromController(std::move(result), configuration);
+                if (outcome.error.empty()) outcome.error = "Could not start the capture worker.";
                 finish(std::move(*completionState), std::move(outcome));
                 shutdown();
                 return;
             }
-
-            const bool openAccepted = controller_->open(std::move(configuration),
-                [this, completionState](
-                    captureipc::CaptureProcessAsyncController::Result openResult) mutable
+            const bool openAccepted = controller_->open(configuration,
+                [this, configuration, completionState]
+                (captureipc::CaptureProcessAsyncController::Result openResult) mutable
                 {
-                    Outcome outcome = fromController(std::move(openResult));
+                    Outcome outcome = fromController(std::move(openResult), configuration);
                     if (outcome.succeeded && outcome.openInfo)
                         openInfo_ = outcome.openInfo;
                     else
                     {
                         outcome.succeeded = false;
-                        if (outcome.error.empty())
-                            outcome.error = "Recorded worker did not return valid source metadata.";
+                        if (outcome.error.empty()) outcome.error = "Capture worker did not return valid source metadata.";
                     }
                     finish(std::move(*completionState), std::move(outcome));
-                    if (shutdownRequested_)
-                        continueShutdown();
-                    else if (!openInfo_)
-                        shutdown();
+                    if (shutdownRequested_) continueShutdown();
+                    else if (!openInfo_) shutdown();
                 });
             if (!openAccepted)
             {
-                finish(std::move(*completionState),
-                       failed("Recorded worker rejected the Open operation."));
+                finish(std::move(*completionState), failed("Capture worker rejected the Open operation."));
                 shutdown();
             }
         });
-
-    if (!accepted)
-    {
-        controller_.reset();
-        return false;
-    }
+    if (!accepted) { controller_.reset(); configuration_.reset(); return false; }
     return true;
 }
 
-bool RecordedWorkerSession::read(Completion completion)
+bool CaptureWorkerSession::read(Completion completion)
 {
     if (!controller_ || shutdownRequested_ || !controller_->sourceOpen() ||
         controller_->isBusy())
@@ -211,11 +243,11 @@ bool RecordedWorkerSession::read(Completion completion)
         [this, completion = std::move(completion)](
             captureipc::CaptureProcessAsyncController::Result result) mutable
         {
-            Outcome outcome = fromController(std::move(result));
-            if (outcome.succeeded && !outcome.frame)
+            Outcome outcome = fromController(std::move(result), configuration_.value_or(captureipc::SourceConfiguration{}));
+            if (outcome.succeeded && !outcome.noFrameYet && !outcome.frame)
             {
                 outcome.succeeded = false;
-                outcome.error = "Recorded worker returned success without a frame.";
+                outcome.error = "Capture worker returned success without a frame or NoFrameYet status.";
             }
             finish(std::move(completion), std::move(outcome));
             if (shutdownRequested_)
@@ -223,14 +255,14 @@ bool RecordedWorkerSession::read(Completion completion)
         });
 }
 
-bool RecordedWorkerSession::seek(
+bool CaptureWorkerSession::seek(
     std::uint64_t targetNanoseconds,
     std::uint64_t rangeStartNanoseconds,
     std::uint64_t rangeEndNanoseconds,
     Completion completion)
 {
-    if (!controller_ || shutdownRequested_ || !controller_->sourceOpen() ||
-        controller_->isBusy())
+    if (!controller_ || shutdownRequested_ || !controller_->sourceOpen() || controller_->isBusy() ||
+        !configuration_ || configuration_->type != captureipc::WorkerSourceType::RecordedFile)
         return false;
 
     return controller_->seek(targetNanoseconds, rangeStartNanoseconds, rangeEndNanoseconds,
@@ -244,7 +276,7 @@ bool RecordedWorkerSession::seek(
         });
 }
 
-bool RecordedWorkerSession::shutdown(Completion completion)
+bool CaptureWorkerSession::shutdown(Completion completion)
 {
     if (!controller_)
     {
@@ -261,7 +293,7 @@ bool RecordedWorkerSession::shutdown(Completion completion)
     return true;
 }
 
-void RecordedWorkerSession::continueShutdown()
+void CaptureWorkerSession::continueShutdown()
 {
     if (!controller_ || controller_->isBusy())
         return;
@@ -313,9 +345,10 @@ void RecordedWorkerSession::continueShutdown()
         finishShutdown();
 }
 
-void RecordedWorkerSession::finishShutdown()
+void CaptureWorkerSession::finishShutdown()
 {
     openInfo_.reset();
+    configuration_.reset();
     QTimer::singleShot(0, this, [this]()
     {
         controller_.reset();
@@ -326,25 +359,42 @@ void RecordedWorkerSession::finishShutdown()
     });
 }
 
-void RecordedWorkerSession::finish(Completion completion, Outcome outcome)
+void CaptureWorkerSession::finish(Completion completion, Outcome outcome)
 {
     if (completion)
         completion(std::move(outcome));
 }
 
-bool RecordedWorkerSession::isBusy() const noexcept
+bool CaptureWorkerSession::isBusy() const noexcept
 {
     return controller_ && controller_->isBusy();
 }
 
-bool RecordedWorkerSession::isOpen() const noexcept
+bool CaptureWorkerSession::isOpen() const noexcept
 {
     return controller_ && controller_->sourceOpen();
 }
 
-std::optional<RecordedWorkerSession::OpenInfo> RecordedWorkerSession::openInfo() const noexcept
+std::optional<CaptureWorkerSession::OpenInfo> CaptureWorkerSession::openInfo() const noexcept
 {
     return openInfo_;
+}
+
+std::optional<captureipc::SourceConfiguration> CaptureWorkerSession::sourceConfiguration() const
+{
+    return configuration_;
+}
+
+bool CaptureWorkerSession::close(Completion completion)
+{
+    if (!controller_ || shutdownRequested_ || !controller_->sourceOpen() || controller_->isBusy())
+        return false;
+    return controller_->close([this, completion = std::move(completion)](captureipc::CaptureProcessAsyncController::Result result) mutable
+    {
+        Outcome outcome = fromController(std::move(result), configuration_.value_or(captureipc::SourceConfiguration{}));
+        if (outcome.succeeded) openInfo_.reset();
+        finish(std::move(completion), std::move(outcome));
+    });
 }
 } // namespace inputsource
 

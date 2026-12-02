@@ -16,7 +16,7 @@
 namespace inputsource
 {
 
-class RecordedWorkerSession final : public QObject
+class CaptureWorkerSession final : public QObject
 {
 public:
     struct OpenInfo final
@@ -33,12 +33,15 @@ public:
     {
         captureipc::FrameDescriptor descriptor;
         framecore::RawFrame rawFrame;
+        framecore::SourceDescriptor sourceDescriptor;
     };
 
     struct Outcome final
     {
         bool succeeded = false;
+        bool noFrameYet = false;
         bool endOfStream = false;
+        bool sourceLost = false;
         std::string error;
         std::optional<OpenInfo> openInfo;
         std::optional<Frame> frame;
@@ -46,13 +49,15 @@ public:
 
     using Completion = std::function<void(Outcome)>;
 
-    explicit RecordedWorkerSession(QObject* parent = nullptr);
-    ~RecordedWorkerSession() override;
+    explicit CaptureWorkerSession(QObject* parent = nullptr);
+    ~CaptureWorkerSession() override;
 
-    RecordedWorkerSession(const RecordedWorkerSession&) = delete;
-    RecordedWorkerSession& operator=(const RecordedWorkerSession&) = delete;
+    CaptureWorkerSession(const CaptureWorkerSession&) = delete;
+    CaptureWorkerSession& operator=(const CaptureWorkerSession&) = delete;
 
     bool startAndOpen(const QString& filePath, Completion completion);
+    bool startAndOpen(captureipc::SourceConfiguration configuration, Completion completion);
+    bool close(Completion completion);
     bool read(Completion completion);
     bool seek(std::uint64_t targetNanoseconds,
               std::uint64_t rangeStartNanoseconds,
@@ -63,6 +68,7 @@ public:
     bool isBusy() const noexcept;
     bool isOpen() const noexcept;
     std::optional<OpenInfo> openInfo() const noexcept;
+    std::optional<captureipc::SourceConfiguration> sourceConfiguration() const;
 
 private:
     void finish(Completion completion, Outcome outcome);
@@ -71,10 +77,13 @@ private:
 
     std::unique_ptr<captureipc::CaptureProcessAsyncController> controller_;
     std::optional<OpenInfo> openInfo_;
+    std::optional<captureipc::SourceConfiguration> configuration_;
     Completion shutdownCompletion_;
     bool shutdownRequested_ = false;
     bool closeAttempted_ = false;
 };
+
+using RecordedWorkerSession = CaptureWorkerSession;
 
 } // namespace inputsource
 
