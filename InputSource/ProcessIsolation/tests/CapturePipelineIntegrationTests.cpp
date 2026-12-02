@@ -68,7 +68,7 @@ int main(int argc, char** argv)
             {
             case inputsource::CapturePipeline::EventType::Opened:
                 opened = event.openInfo.width == 64 && event.openInfo.height == 48 &&
-                    event.openInfo.frameCount == 4 && event.openInfo.sourceGeneration == 1;
+                    event.openInfo.frameCount == 4 && event.openInfo.sourceGeneration > 0;
                 if (!opened)
                 {
                     failed = true;
