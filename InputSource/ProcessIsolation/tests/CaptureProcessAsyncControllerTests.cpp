@@ -141,7 +141,7 @@ int main(int argc, char** argv)
                   "worker source generation is preserved");
             check(frame.descriptor.sequence == static_cast<std::uint64_t>(framesReceived + 1),
                   "source sequence remains monotonic");
-            check(frame.pixels.size() == frame.descriptor.payloadBytes,
+            check(frame.pixelBytes().size() == frame.descriptor.payloadBytes,
                   "frame payload is reconstructed with its validated byte count");
             ++framesReceived;
             requestRead();

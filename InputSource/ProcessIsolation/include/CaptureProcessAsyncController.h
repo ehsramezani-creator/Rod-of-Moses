@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -39,7 +40,14 @@ public:
     struct Frame final
     {
         FrameDescriptor descriptor;
-        std::vector<std::byte> pixels;
+        std::vector<std::byte> wirePayload;
+
+        std::span<const std::byte> pixelBytes() const noexcept
+        {
+            if (wirePayload.size() < FrameDescriptorWireSize)
+                return {};
+            return std::span<const std::byte>(wirePayload).subspan(FrameDescriptorWireSize);
+        }
     };
 
     struct Result final

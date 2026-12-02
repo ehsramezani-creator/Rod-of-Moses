@@ -348,9 +348,7 @@ bool CaptureProcessAsyncController::read(Completion completion)
                 }
                 else
                 {
-                    frame.pixels.assign(
-                        response.payload.begin() + static_cast<std::ptrdiff_t>(FrameDescriptorWireSize),
-                        response.payload.end());
+                    frame.wirePayload = std::move(response.payload);
                     result.frame = std::move(frame);
                     result.status = Status::Succeeded;
                 }
