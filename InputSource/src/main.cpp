@@ -926,6 +926,13 @@ private:
             if (event.sourceLabel == QStringLiteral("Recorded"))
             {
                 const auto& info = event.openInfo;
+                if (info.durationNanoseconds == 0 || info.width <= 0 || info.height <= 0)
+                {
+                    statusLabel_->setText(
+                        "Recorded worker opened the file but returned invalid duration or dimensions.");
+                    pipelineRequestEpoch_ = capturePipeline_->stop();
+                    break;
+                }
                 recordedDurationSeconds_ =
                     static_cast<double>(info.durationNanoseconds) / 1.0e9;
                 recordedFps_ = (std::isfinite(info.fps) && info.fps >= 1.0 && info.fps <= 240.0)
@@ -952,7 +959,7 @@ private:
             {
                 setRecordedControlsEnabled(false);
                 startSourcePlayback(30);
-                statusLabel_->setText(event.sourceLabel + " capture worker opened.");
+                statusLabel_->setText(event.sourceLabel + QStringLiteral(" capture worker opened."));
             }
 
             cameraCombo_->setEnabled(false);
@@ -1042,7 +1049,7 @@ private:
             }
             adaptorFramesPrepared_ = event.adaptorFramesPrepared;
             if (!event.message.isEmpty())
-                adaptorStatusLabel_->setText("Adaptor: " + event.message);
+                adaptorStatusLabel_->setText(QStringLiteral("Adaptor: ") + event.message);
             updateAdaptorButtonState();
             updateAdaptorForwardingStatusFromPlayback();
             updatePlaybackButtonState();
@@ -1089,6 +1096,13 @@ private:
             latestRecordedVideoFrameNumber_ = 0;
             updateAdaptorButtonState();
             setRecordedControlsEnabled(false);
+            timelineSlider_->setValue(0);
+            startTimeSpinBox_->setRange(0.0, 0.0);
+            endTimeSpinBox_->setRange(0.0, 0.0);
+            startTimeSpinBox_->setValue(0.0);
+            endTimeSpinBox_->setValue(0.0);
+            applyRangeButton_->setEnabled(false);
+            videoInfoLabel_->setText("No video loaded.");
             setSourceSelectionEnabled(true);
             updatePlaybackButtonState();
             updateStopButtonState();
