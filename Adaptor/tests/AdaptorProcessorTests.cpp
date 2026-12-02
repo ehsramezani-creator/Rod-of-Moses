@@ -330,6 +330,44 @@ void testDirectWindowIdentityStartsFreshStream()
         "the replacement window's first frame is not rejected as out of order");
 }
 
+void testReopenedSameSourceStartsFreshSessionStream()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 85s;
+
+    framecore::SourceDescriptor firstSession;
+    firstSession.sourceId = "camera://stable-device";
+    firstSession.sourceKind = framecore::SourceKind::Camera;
+    firstSession.sourceGeneration = 3;
+    firstSession.sourceSessionId = "capture-pipeline:10:3";
+
+    expect(processor.submitFrame(
+        makeFrame(1, start), firstSession, QStringLiteral("Webcam")).succeeded(),
+        "first worker session frame is accepted");
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start) && output.sequence == 1,
+        "first worker session starts at processing sequence one");
+
+    auto replacementSession = firstSession;
+    replacementSession.sourceGeneration = 4;
+    replacementSession.sourceSessionId = "capture-pipeline:11:4";
+    expect(processor.submitFrame(
+        makeFrame(1, start + 1s), replacementSession,
+        QStringLiteral("Webcam")).succeeded(),
+        "reopening the same physical device with a new session is accepted");
+    expect(processor.tryGetNext(output, start + 1s),
+        "first frame from replacement session is delivered");
+    expect(output.sequence == 1 &&
+           output.sourceDescriptor.sourceGeneration == 4 &&
+           output.sourceDescriptor.sourceSessionId == "capture-pipeline:11:4",
+        "replacement session provenance is preserved with a fresh temporal sequence");
+    expect(output.coordinateTransform->sourceGeneration == 4 &&
+           output.coordinateTransform->sourceSessionId == "capture-pipeline:11:4",
+        "coordinate transform is bound to the replacement worker session");
+    expect(processor.temporalStats().droppedOutOfOrder == 0,
+        "new session generation is not rejected as an out-of-order frame");
+}
+
 void testInvalidFrameDoesNotCorruptPendingOutput()
 {
     adaptor::AdaptorProcessor processor;
@@ -360,6 +398,7 @@ int main()
     testTemporaryForwardingPausePreservesAdaptorInput();
     testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber();
     testDirectWindowIdentityStartsFreshStream();
+    testReopenedSameSourceStartsFreshSessionStream();
     testInvalidFrameDoesNotCorruptPendingOutput();
 
     std::cout << "All AdaptorProcessor tests passed.\n";

@@ -132,9 +132,12 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         ? QStringLiteral("Unavailable")
         : QString::fromUtf8(sourceDescriptor.sourceId.data(),
             static_cast<qsizetype>(sourceDescriptor.sourceId.size()));
+    const auto& previousDescriptor = inputAdapter_.latestSourceDescriptor();
     if (inputAdapter_.hasFrame() &&
         (inputAdapter_.latestInfo().sourceName != sourceLabel ||
-         inputAdapter_.latestInfo().sourceId != descriptorSourceId))
+         inputAdapter_.latestInfo().sourceId != descriptorSourceId ||
+         previousDescriptor.sourceGeneration != sourceDescriptor.sourceGeneration ||
+         previousDescriptor.sourceSessionId != sourceDescriptor.sourceSessionId))
     {
         inputAdapter_.clear();
         temporalController_->reset();
