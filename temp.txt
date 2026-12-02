@@ -684,3 +684,15 @@ The Project Owner accepted Phase 2C. On develop, source changes now implement pr
 **Diagnostic include follow-up**
 - `83f70cc38e1874ac8cc89d47a9b225e37fc8d593` — `test: include diagnostic types explicitly`
 - Adds explicit standard-library includes for fixed-width integer and string types used by the new stage tracing.
+
+
+## Debug Build — Windows max Macro Compatibility — 2026-12-02
+
+**Observed failure**
+- User-run Debug build failed in `InputSource/ProcessIsolation/src/CaptureWorkerSourceFactory.cpp`.
+- Windows headers define the function-like `max` macro, which collided with `std::numeric_limits<...>::max()` at two call sites.
+- The Release CTest suite had passed 36/36; Debug tests were not run because the build failed.
+
+**Correction committed**
+- Defined `NOMINMAX` before including `Windows.h` in `CaptureWorkerSourceFactory.cpp`, matching the repository's existing Windows include convention.
+- No local build or tests were run by ChatGPT. User validation is required.
