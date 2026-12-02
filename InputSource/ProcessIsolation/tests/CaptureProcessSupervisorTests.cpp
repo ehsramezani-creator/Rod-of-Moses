@@ -45,6 +45,18 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  captureipc::SeekRequest seek{100000000ULL,100000000ULL,300000000ULL};std::vector<std::byte>seekPayload;
  check(captureipc::encodeSeekRequest(seek,seekPayload)==captureipc::ProtocolError::None,"range-bounded Seek payload encodes");
  check(supervisor.request(captureipc::MessageType::Seek,std::move(seekPayload),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker applies range-bounded seek");
+ if(response.type!=captureipc::MessageType::SeekResult||!response.payload.empty()){
+  std::cerr<<"Seek diagnostic: response type="<<static_cast<unsigned>(response.type)
+           <<" payload bytes="<<response.payload.size();
+  if(response.type==captureipc::MessageType::Error&&response.payload.size()>=4){
+   const auto*p=response.payload.data();const auto code=std::to_integer<unsigned>(p[0])|
+    (std::to_integer<unsigned>(p[1])<<8U)|(std::to_integer<unsigned>(p[2])<<16U)|
+    (std::to_integer<unsigned>(p[3])<<24U);
+   std::cerr<<" worker error code="<<code<<" message=";
+   for(std::size_t i=4;i<response.payload.size();++i)std::cerr<<static_cast<char>(std::to_integer<unsigned char>(response.payload[i]));
+  }
+  std::cerr<<'\\n';
+ }
  check(response.type==captureipc::MessageType::SeekResult&&response.payload.empty(),"SeekResult is an empty acknowledgement");
  check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"first ranged frame received");
  check(response.type==captureipc::MessageType::Frame,"range start returns a frame");
