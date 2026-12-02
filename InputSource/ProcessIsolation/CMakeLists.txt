@@ -21,15 +21,13 @@ if(WIN32)
     add_library(CaptureWorkerProcess STATIC
         src/WindowsWorkerProcess.cpp
         src/WindowsNamedPipe.cpp
+        src/CaptureProcessSupervisor.cpp
     )
     target_include_directories(CaptureWorkerProcess PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
     )
-    target_link_libraries(CaptureWorkerProcess
-        PUBLIC CaptureWorkerProtocol
-        PRIVATE advapi32 ole32
-    )
+    target_link_libraries(CaptureWorkerProcess PUBLIC CaptureWorkerProtocol PRIVATE advapi32 ole32)
     target_compile_features(CaptureWorkerProcess PUBLIC cxx_std_20)
     target_compile_definitions(CaptureWorkerProcess PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -47,14 +45,18 @@ if(WIN32)
         target_link_libraries(CaptureWorkerProcessTests PRIVATE CaptureWorkerProcess)
         target_compile_features(CaptureWorkerProcessTests PRIVATE cxx_std_20)
         add_dependencies(CaptureWorkerProcessTests CaptureWorkerTestChild)
-        add_test(NAME CaptureWorkerProcessUnitTests
-            COMMAND CaptureWorkerProcessTests "$<TARGET_FILE:CaptureWorkerTestChild>")
+        add_test(NAME CaptureWorkerProcessUnitTests COMMAND CaptureWorkerProcessTests "$<TARGET_FILE:CaptureWorkerTestChild>")
 
         add_executable(CaptureWorkerHostTests tests/CaptureWorkerHostTests.cpp)
         target_link_libraries(CaptureWorkerHostTests PRIVATE CaptureWorkerProcess)
         target_compile_features(CaptureWorkerHostTests PRIVATE cxx_std_20)
         add_dependencies(CaptureWorkerHostTests InputSourceWorker)
-        add_test(NAME CaptureWorkerHostUnitTests
-            COMMAND CaptureWorkerHostTests "$<TARGET_FILE:InputSourceWorker>")
+        add_test(NAME CaptureWorkerHostUnitTests COMMAND CaptureWorkerHostTests "$<TARGET_FILE:InputSourceWorker>")
+
+        add_executable(CaptureProcessSupervisorTests tests/CaptureProcessSupervisorTests.cpp)
+        target_link_libraries(CaptureProcessSupervisorTests PRIVATE CaptureWorkerProcess)
+        target_compile_features(CaptureProcessSupervisorTests PRIVATE cxx_std_20)
+        add_dependencies(CaptureProcessSupervisorTests InputSourceWorker)
+        add_test(NAME CaptureProcessSupervisorUnitTests COMMAND CaptureProcessSupervisorTests "$<TARGET_FILE:InputSourceWorker>")
     endif()
 endif()
