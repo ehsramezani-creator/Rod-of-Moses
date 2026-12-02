@@ -554,10 +554,12 @@ void CapturePipeline::setAdaptorActive(bool active)
 {
     post([this, active]
     {
-        if (!forwardingGate_ || lockedAfterUnconfirmedShutdown_)
+        if (!forwardingGate_)
             return;
         if (active)
         {
+            if (lockedAfterUnconfirmedShutdown_)
+                return;
             if (latestFrame_)
             {
                 if (!forwardingGate_->isActive())
@@ -720,6 +722,8 @@ void CapturePipeline::retireCurrentSession()
         event.epoch = epoch_;
         event.sourceLabel = latestSourceLabel_;
         event.message = QStringLiteral("Capture worker rejected shutdown; the session remains retained and source access is locked.");
+        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
+        event.adaptorFramesPrepared = adaptorFramesPrepared_;
         publish(std::move(event));
     }
 }
@@ -737,6 +741,8 @@ void CapturePipeline::completeRetirement(CaptureWorkerSession::Outcome outcome)
         event.message = QString::fromStdString(outcome.error.empty()
             ? "Capture worker termination was not confirmed; session state is retained."
             : outcome.error);
+        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
+        event.adaptorFramesPrepared = adaptorFramesPrepared_;
         publish(std::move(event));
         pendingOpen_.reset();
         return;
