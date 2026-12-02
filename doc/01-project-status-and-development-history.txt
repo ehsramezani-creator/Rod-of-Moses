@@ -1135,3 +1135,15 @@ See `doc/DEVELOPMENT-BACKLOG.txt` ENG-R26-PI and `doc/17-process-isolation-archi
 Added the source-neutral `CapturePipeline` module and registered it as a Windows static library. It is designed to own the generic worker session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor on one dedicated Qt thread. Commands are queued; the pipeline allows one in-flight Read, validates worker generation, distinguishes live NoFrameYet from Recorded EOF and SourceLost, coalesces seeks behind in-flight operations, and publishes value events to the presentation QObject. Worker state is retained if shutdown/reap cannot be confirmed.
 
 Added a generated-Recorded integration-test definition for pipeline callback affinity, Open metadata, ordered frame delivery, EOF, and confirmed shutdown. Updated CaptureWorkerSession shutdown callback attachment/rejection handling. The test and source changes are committed on develop; MainWindow has not yet been migrated to instantiate or consume the pipeline. This checkpoint has not been configured, built, tested, or run; no GUI, hardware, package, hosted CI, or cloud validation is claimed. See doc/17 Section 18.14 and doc/DEVELOPMENT-BACKLOG.txt GH-01.
+
+
+
+## 62. 2026-12-02 — MainWindow and all source types routed through CapturePipeline
+
+Completed the Windows source-code migration for GH-02 and GH-03. MainWindow now creates CapturePipeline on a dedicated QThread and uses queued commands/events; it retains presentation and UI state but no longer owns or invokes the in-process capture sources, FrameManager, AdaptorForwardingGate, or AdaptorProcessor on the Windows path.
+
+RecordedFile, WebcamDevice, and DirectWindow all use the generic CaptureWorkerSession tagged configuration. Webcam symbolic-link-first identity is preserved. Direct capture now receives a snapshot of HWND, PID, process creation FILETIME, and window class for worker-side revalidation. Playback, Recorded range/seek/EOF/replay, Adaptor activation, stop, source switching, and close/shutdown are routed through the pipeline. Frame presentation acknowledgements bound the number of outstanding GUI frame events. Unconfirmed worker termination retains process/session state and locks new source actions; no in-process fallback or automatic restart is introduced.
+
+The first pipeline integration-test definition covers callback thread affinity, Open metadata, four ordered frames, acknowledgements, EOF, and confirmed shutdown. GH-04 remains in progress because switching/concurrency/failure-recovery cases are still to be added. Architecture/backlog/history have interim checkpoints; final reconciliation remains pending GH-04.
+
+This is a source-only GitHub implementation checkpoint. No CMake Configure, Debug/Release Build, CTest, GUI, webcam, Direct window, package, hosted CI, or cloud validation was executed. No runtime pass is claimed. See doc/17 Section 18.15 and doc/DEVELOPMENT-BACKLOG.txt GH-01–GH-05.
