@@ -199,3 +199,4 @@ int main(int argc, char** argv)
               << ", heartbeat=" << heartbeatCount << '\n';
     return EXIT_SUCCESS;
 }
+#endif // _WIN32
