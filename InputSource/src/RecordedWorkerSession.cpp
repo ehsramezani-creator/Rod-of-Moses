@@ -284,7 +284,14 @@ bool CaptureWorkerSession::shutdown(Completion completion)
         return true;
     }
     if (shutdownRequested_)
-        return false;
+    {
+        if (!completion)
+            return true;
+        if (shutdownCompletion_)
+            return false;
+        shutdownCompletion_ = std::move(completion);
+        return true;
+    }
 
     shutdownRequested_ = true;
     closeAttempted_ = false;
