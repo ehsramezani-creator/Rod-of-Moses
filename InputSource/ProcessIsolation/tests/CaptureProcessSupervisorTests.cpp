@@ -11,6 +11,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <utility>
 namespace {
 constexpr std::uint32_t MaxW=8192,MaxH=8192;constexpr std::uint64_t MaxBytes=256ULL*1024ULL*1024ULL;
 constexpr std::size_t MaxPayload=static_cast<std::size_t>(MaxBytes)+captureipc::FrameDescriptorWireSize;
@@ -32,7 +33,7 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
   captureipc::FrameDescriptor d;check(captureipc::decodeFrameDescriptor(std::span<const std::byte>(response.payload.data(),captureipc::FrameDescriptorWireSize),d)==captureipc::ProtocolError::None,"frame descriptor decodes");
   check(captureipc::validateFrameDescriptor(d,MaxW,MaxH,MaxBytes)==captureipc::ProtocolError::None,"frame dimensions/stride/byte bounds validate");
   check(d.width==64&&d.height==48&&d.pixelFormat==captureipc::PixelFormat::Bgr24,"frame is packed BGR24 at fixture size");
-  check(d.sequence==seq&&d.displayFrameNumber==seq-1,"sequence and display index advance");
+  check(d.sourceGeneration==1&&d.sequence==seq&&d.displayFrameNumber==seq-1,"sequence and display index advance");
   check(response.payload.size()==captureipc::FrameDescriptorWireSize+d.payloadBytes,"wire payload length equals descriptor byte count");
   check(d.mediaTimestampDomain==captureipc::MediaTimestampDomain::MediaTimeline&&d.mediaTimestampNanoseconds>=previous,"Recorded media timestamp is preserved");
   previous=d.mediaTimestampNanoseconds;
