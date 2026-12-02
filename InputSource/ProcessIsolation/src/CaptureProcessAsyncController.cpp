@@ -177,6 +177,7 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         case Operation::Close:
         case Operation::Shutdown:
             sourceOpen_ = false;
+            sourceMetadata_.reset();
             activeSourceGeneration_ = 0;
             lastSequence_ = 0;
             break;
@@ -484,6 +485,12 @@ CaptureProcessAsyncController::State CaptureProcessAsyncController::state() cons
 bool CaptureProcessAsyncController::sourceOpen() const noexcept
 {
     return sourceOpen_;
+}
+
+std::optional<CaptureProcessAsyncController::SourceMetadata>
+CaptureProcessAsyncController::sourceMetadata() const noexcept
+{
+    return sourceMetadata_;
 }
 } // namespace captureipc
 
