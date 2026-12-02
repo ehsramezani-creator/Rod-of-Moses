@@ -905,7 +905,10 @@ private:
 
     void handlePipelineEvent(inputsource::CapturePipeline::Event event)
     {
-        if (event.epoch != pipelineRequestEpoch_)
+        const bool pipelineInitializationEvent = event.epoch == 0 &&
+            (event.type == inputsource::CapturePipeline::EventType::AdaptorUpdated ||
+             event.type == inputsource::CapturePipeline::EventType::Error);
+        if (!pipelineInitializationEvent && event.epoch != pipelineRequestEpoch_)
             return;
 
         switch (event.type)
@@ -1028,10 +1031,12 @@ private:
                     }
                 }
             }
+            adaptorForwardingActive_ = event.adaptorForwarding;
             if (event.adaptorInputInfo)
+            {
                 adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
-            if (event.adaptorInputInfo)
                 adaptorWindow_->setTemporalStats(event.adaptorStats);
+            }
             adaptorFramesPrepared_ = event.adaptorFramesPrepared;
             if (!event.message.isEmpty())
                 adaptorStatusLabel_->setText("Adaptor: " + event.message);
@@ -1104,9 +1109,10 @@ private:
                 adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
             adaptorForwardingActive_ = event.adaptorForwarding;
             if (event.adaptorInputInfo)
+            {
                 adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
-            if (event.adaptorInputInfo)
                 adaptorWindow_->setTemporalStats(event.adaptorStats);
+            }
             adaptorFramesPrepared_ = event.adaptorFramesPrepared;
             updateAdaptorForwardingStatusFromPlayback();
             updateAdaptorButtonState();
