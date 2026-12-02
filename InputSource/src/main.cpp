@@ -1051,6 +1051,7 @@ private:
                 adaptorWindow_->setTemporalStats(event.adaptorStats);
             }
             adaptorFramesPrepared_ = event.adaptorFramesPrepared;
+            setSourceSelectionEnabled(!adaptorForwardingActive_);
             if (!event.message.isEmpty())
                 adaptorStatusLabel_->setText(QStringLiteral("Adaptor: ") + event.message);
             updateAdaptorButtonState();
