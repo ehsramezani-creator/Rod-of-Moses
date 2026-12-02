@@ -85,6 +85,13 @@ if(WIN32)
   target_compile_features(CapturePipelineFailureInjectionTests PRIVATE cxx_std_20)
   add_test(NAME CapturePipelineFailureInjectionTests COMMAND CapturePipelineFailureInjectionTests)
   set_tests_properties(CapturePipelineFailureInjectionTests PROPERTIES LABELS "windows;integration" TIMEOUT 30)
+
+  add_executable(CapturePipelineNoFrameYetIntegrationTests
+   ProcessIsolation/tests/CapturePipelineNoFrameYetIntegrationTests.cpp)
+  target_link_libraries(CapturePipelineNoFrameYetIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
+  target_compile_features(CapturePipelineNoFrameYetIntegrationTests PRIVATE cxx_std_20)
+  add_test(NAME CapturePipelineNoFrameYetIntegrationTests COMMAND CapturePipelineNoFrameYetIntegrationTests)
+  set_tests_properties(CapturePipelineNoFrameYetIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 30)
  endif()
 endif()
 if(BUILD_TESTING)
