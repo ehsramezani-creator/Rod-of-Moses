@@ -908,7 +908,7 @@ The 2026-11-28 branch direction makes `develop` the sole write branch and `hards
 A fresh read-only review was performed against GitHub metadata, the current Dependabot/vcpkg configuration, the pinned vcpkg registry, and official Qt/OpenCV release/security information.
 
 **Repository and automation state**
-- Repository visibility: **private**; default branch: `master`.
+- Repository visibility at this initial metadata check: **private**; this observation is superseded by the subsequent live confirmation in Section 27.12, which established that the repository is public. Default branch: `master`.
 - Open Pull Requests: **0**. Published Releases: **0**.
 - Current branches: `develop`, `hardstone`, and `master`; `auto` is absent. The branch API reports `protected=false` for the listed branches; this field alone does not establish repository ruleset or required-check state.
 - `.github/dependabot.yml` remains configured for weekly Monday GitHub Actions and vcpkg updates, both targeting `develop`, with a five-open-PR limit per ecosystem.
