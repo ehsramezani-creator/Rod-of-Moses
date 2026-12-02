@@ -696,3 +696,12 @@ The Project Owner accepted Phase 2C. On develop, source changes now implement pr
 **Correction committed**
 - Defined `NOMINMAX` before including `Windows.h` in `CaptureWorkerSourceFactory.cpp`, matching the repository's existing Windows include convention.
 - No local build or tests were run by ChatGPT. User validation is required.
+
+
+## 2026-12-02 — Debug build follow-up: NOMINMAX include order
+
+- User reran the Debug build after commit `37be79c84f077f6d08776be732dfe56faab6fc2b`; compilation still failed in `CaptureWorkerSourceFactory.cpp` at `numeric_limits<...>::max()` with MSVC C4003/C2589.
+- Root cause in the source layout: `NOMINMAX` had been defined after three project headers, allowing an earlier transitive Windows header to define the `max` macro.
+- Corrective change committed on `develop`: move the guarded `NOMINMAX` definition to the very beginning of `CaptureWorkerSourceFactory.cpp`, before every include.
+- Release CTest remains previously verified at 36/36 PASS; the Debug build must be rerun by the user after pulling this follow-up.
+- No local build or tests were run by the assistant.
