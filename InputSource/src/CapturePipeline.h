@@ -1,0 +1,122 @@
+#pragma once
+
+#ifdef _WIN32
+
+#include "Adaptor/AdaptorProcessor.h"
+#include "Adaptor/InputFrameInfo.h"
+#include "Adaptor/TemporalController.h"
+#include "FrameManager.h"
+#include "RecordedWorkerSession.h"
+
+#include <QObject>
+#include <QPointer>
+#include <QString>
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+
+namespace inputsource
+{
+
+class CapturePipeline final : public QObject
+{
+public:
+    enum class EventType
+    {
+        Opened,
+        Frame,
+        EndOfStream,
+        SourceLost,
+        Error,
+        Stopped,
+        ShutdownComplete,
+        ShutdownFailed,
+        AdaptorUpdated
+    };
+
+    struct Event final
+    {
+        EventType type = EventType::Error;
+        std::uint64_t epoch = 0;
+        QString sourceLabel;
+        QString message;
+        CaptureWorkerSession::OpenInfo openInfo;
+        std::optional<framecore::StandardFrame> frame;
+        framecore::SourceDescriptor sourceDescriptor;
+        std::optional<adaptor::InputFrameInfo> adaptorInputInfo;
+        adaptor::TemporalController::Stats adaptorStats;
+        std::uint64_t adaptorFramesPrepared = 0;
+        bool adaptorForwarding = false;
+    };
+
+    using EventHandler = std::function<void(Event)>;
+
+    CapturePipeline(QObject* presentationContext, EventHandler handler);
+    ~CapturePipeline() override;
+
+    CapturePipeline(const CapturePipeline&) = delete;
+    CapturePipeline& operator=(const CapturePipeline&) = delete;
+
+    // Call once after moving this object to its dedicated QThread.
+    void initialize();
+    void open(captureipc::SourceConfiguration configuration, QString sourceLabel);
+    void requestFrame();
+    void startPlayback(int intervalMilliseconds);
+    void pausePlayback();
+    void seek(std::uint64_t targetNanoseconds,
+              std::uint64_t rangeStartNanoseconds,
+              std::uint64_t rangeEndNanoseconds,
+              bool readAfter);
+    void setAdaptorActive(bool active);
+    void resetAdaptor();
+    void stop();
+    void shutdown();
+
+private:
+    struct PendingOpen final
+    {
+        captureipc::SourceConfiguration configuration;
+        QString sourceLabel;
+        std::uint64_t epoch = 0;
+    };
+
+    void post(std::function<void()> operation);
+    void publish(Event event);
+    void openOnThread(captureipc::SourceConfiguration configuration, QString sourceLabel);
+    void beginPendingOpen();
+    void retireCurrentSession();
+    void requestFrameOnThread();
+    void processFrame(CaptureWorkerSession::Frame frame);
+    void submitLatestFrameToAdaptor();
+    void stopOnThread(bool shuttingDown);
+    void completeRetirement(CaptureWorkerSession::Outcome outcome);
+
+    QPointer<QObject> presentationContext_;
+    EventHandler eventHandler_;
+    std::unique_ptr<CaptureWorkerSession> session_;
+    std::unique_ptr<class QTimer> timer_;
+    framecore::FrameManager frameManager_;
+    adaptor::AdaptorProcessor adaptorProcessor_;
+    inputsource::AdaptorForwardingGate* forwardingGate_ = nullptr;
+    std::optional<framecore::StandardFrame> latestFrame_;
+    framecore::SourceDescriptor latestSourceDescriptor_;
+    QString latestSourceLabel_;
+    std::optional<PendingOpen> pendingOpen_;
+    std::uint64_t epoch_ = 0;
+    std::uint64_t sourceGeneration_ = 0;
+    std::uint64_t processingSequence_ = 0;
+    std::uint64_t adaptorFramesPrepared_ = 0;
+    bool initialized_ = false;
+    bool readPending_ = false;
+    bool playbackActive_ = false;
+    bool retirementPending_ = false;
+    bool stopRequested_ = false;
+    bool shutdownRequested_ = false;
+    bool lockedAfterUnconfirmedShutdown_ = false;
+};
+
+} // namespace inputsource
+
+#endif // _WIN32
