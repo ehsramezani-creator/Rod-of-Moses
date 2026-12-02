@@ -22,7 +22,7 @@ std::unique_ptr<framecore::IFrameSource> createWorkerFrameSource(const SourceCon
  }
  case WorkerSourceType::DirectWindow:
 #ifdef _WIN32
-  if(c.windowHandle>static_cast<std::uint64_t>(std::numeric_limits<std::uintptr_t>::max())){error="Direct HWND value exceeds worker pointer width.";return {};}
+  if(c.windowHandle>static_cast<std::uint64_t>((std::numeric_limits<std::uintptr_t>::max)())){error="Direct HWND value exceeds worker pointer width.";return {};}
   return std::make_unique<framecore::DirectFrameSource>(reinterpret_cast<HWND>(static_cast<std::uintptr_t>(c.windowHandle)));
 #else
   error="Direct window capture is available only on Windows.";return {};
@@ -32,7 +32,7 @@ std::unique_ptr<framecore::IFrameSource> createWorkerFrameSource(const SourceCon
 }
 #ifdef _WIN32
 bool validateDirectWindowIdentity(const SourceConfiguration&c) noexcept{
- if(c.type!=WorkerSourceType::DirectWindow||c.windowHandle>static_cast<std::uint64_t>(std::numeric_limits<std::uintptr_t>::max()))return false;
+ if(c.type!=WorkerSourceType::DirectWindow||c.windowHandle>static_cast<std::uint64_t>((std::numeric_limits<std::uintptr_t>::max)()))return false;
  const HWND window=reinterpret_cast<HWND>(static_cast<std::uintptr_t>(c.windowHandle));if(!window||!IsWindow(window))return false;
  DWORD processId=0;GetWindowThreadProcessId(window,&processId);if(!processId||processId!=c.targetProcessId)return false;
  HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,processId);if(!process)return false;
