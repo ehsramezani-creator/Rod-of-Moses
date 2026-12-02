@@ -917,3 +917,8 @@ On develop commit `e0d76ac6d559e2bd30c68e53fe915199673c8a75`, the Project Owner 
 The owner then ran only `AdaptorProcessorUnitTests` using CTest `--repeat until-fail:5`. It crashed on its first execution with exit code 8. This confirms a reproducible failure in the isolated test process; it does not yet identify the failing test function or root cause.
 
 A diagnostic-only source change adds flushed `[ RUN ]` and `[ OK ]` markers around each top-level test function in `AdaptorProcessorTests.cpp`. It does not alter production code or weaken/remove assertions. The next step is a focused Debug rebuild of `AdaptorProcessorTests` and one isolated CTest execution, then use the last emitted marker to narrow the failure. Release Build/CTest have not yet been run; no hosted CI, GUI, hardware, or package validation is implied.
+
+
+## 2026-12-02 — AdaptorProcessor first-test crash localized
+
+The Project Owner refreshed the existing LDM source snapshot using `rod-dev.ps1 configure`; CMake Configure passed and the snapshot then contained the new diagnostic markers. The focused Debug `AdaptorProcessorTests` target built successfully. Focused verbose CTest still failed 1/1 with SEGFAULT, now identifying `EndToEndDefaultPipeline` as the active test (its RUN marker appeared without an OK marker). This narrows the failure to that test or its local-object teardown, but does not yet identify a faulty operation or establish a production defect. The next step is finer-grained test-only stage instrumentation; no Release/full-suite/GUI/hardware/package validation or further hosted CI was performed. See `doc/10-technical-decisions-and-open-issues.txt`, Section 26.40, and the ENG-R22 entry in `doc/DEVELOPMENT-BACKLOG.txt`.
