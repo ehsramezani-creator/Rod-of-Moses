@@ -294,16 +294,24 @@ bool WindowsWorkerProcess::terminateAndWait(
 
     if (WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
     {
-        if (!TerminateJobObject(job_, terminationExitCode))
+        const BOOL jobTerminationRequested =
+            TerminateJobObject(job_, terminationExitCode);
+        const DWORD jobFailure = jobTerminationRequested ? ERROR_SUCCESS : GetLastError();
+
+        // TerminateProcess also covers a process whose Job Object assignment
+        // failed during startup; an already-exiting process may report ACCESS_DENIED.
+        const BOOL processTerminationRequested =
+            TerminateProcess(process_, terminationExitCode);
+        const DWORD processFailure =
+            processTerminationRequested ? ERROR_SUCCESS : GetLastError();
+
+        if (!jobTerminationRequested && !processTerminationRequested &&
+            processFailure != ERROR_ACCESS_DENIED)
         {
-            const DWORD jobFailure = GetLastError();
-            if (!TerminateProcess(process_, terminationExitCode) &&
-                GetLastError() != ERROR_ACCESS_DENIED)
-            {
-                error = windowsError("TerminateJobObject/TerminateProcess", jobFailure);
-                state_ = WorkerProcessState::Unreaped;
-                return false;
-            }
+            const DWORD failure = jobFailure != ERROR_SUCCESS ? jobFailure : processFailure;
+            error = windowsError("TerminateJobObject/TerminateProcess", failure);
+            state_ = WorkerProcessState::Unreaped;
+            return false;
         }
     }
 
