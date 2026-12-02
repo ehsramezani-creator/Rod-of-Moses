@@ -23,7 +23,7 @@ void appendUint32(std::vector<std::byte>& payload, std::uint32_t value)
 
 bool sendError(captureipc::WindowsNamedPipe& pipe,
                const captureipc::WireMessage& request,
-               WorkerErrorCode code,
+               captureipc::WorkerErrorCode code,
                const char* message,
                std::string& error)
 {
