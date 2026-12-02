@@ -714,6 +714,7 @@ void CapturePipeline::retireCurrentSession()
     {
         retirementPending_ = false;
         lockedAfterUnconfirmedShutdown_ = true;
+        pendingOpen_.reset();
         Event event;
         event.type = EventType::ShutdownFailed;
         event.epoch = epoch_;
