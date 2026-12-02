@@ -251,8 +251,11 @@ bool CaptureProcessAsyncController::open(
     const auto supervisor = supervisor_;
     const auto timeout = options_.requestTimeout;
     const auto terminationTimeout = options_.terminationTimeout;
+    const auto options = options_;
+    const auto lastGeneration = lastSourceGeneration_;
     return enqueue(Operation::Open,
-        [supervisor, timeout, terminationTimeout, payload = std::move(payload)](Result& result) mutable
+        [supervisor, timeout, terminationTimeout, options, lastGeneration,
+         payload = std::move(payload)](Result& result) mutable
         {
             WireMessage response;
             if (!supervisor->request(MessageType::Open, std::move(payload), timeout,
@@ -273,11 +276,14 @@ bool CaptureProcessAsyncController::open(
             else
             {
                 captureipc::SourceMetadata wireMetadata;
-                if (decodeSourceMetadata(response.payload, wireMetadata) != ProtocolError::None)
+                if (decodeSourceMetadata(response.payload, wireMetadata) != ProtocolError::None ||
+                    wireMetadata.width > options.maximumWidth ||
+                    wireMetadata.height > options.maximumHeight ||
+                    wireMetadata.sourceGeneration <= lastGeneration)
                 {
                     result.status = Status::Failed;
                     result.protocolViolation = true;
-                    result.error = "OpenResult source metadata is malformed.";
+                    result.error = "OpenResult source metadata is malformed, out of bounds, or stale.";
                 }
                 else
                 {
