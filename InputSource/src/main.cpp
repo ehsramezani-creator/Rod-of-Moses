@@ -1872,17 +1872,10 @@ private:
     void updatePreview()
     {
 #ifdef _WIN32
-        if (recordedWorker_)
-        {
-            if (recordedIsOpen()) showNextRecordedFrame();
-            return;
-        }
+        // Capture and frame normalization are owned by CapturePipeline's thread.
+        return;
 #else
         if (recordedSource_) { showNextRecordedFrame(); return; }
-#endif
-#ifdef _WIN32
-        if (directSource_) { updateDirectPreview(); return; }
-#endif
         if (!webcamSource_ || !webcamSource_->isOpened())
         {
             updateAdaptorForwardingStatus(false);
@@ -1913,13 +1906,16 @@ private:
             QMessageBox::critical(this, "Video Error",
                 QString("Could not process the video frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
         }
+#endif
     }
 
     void showNextRecordedFrame()
     {
 #ifdef _WIN32
-        requestRecordedRead();
+        if (capturePipeline_)
+            capturePipeline_->requestFrame();
 #else
+
         if (!recordedSource_ || !recordedSource_->isOpened())
         {
             stopRecorded();
@@ -1973,65 +1969,6 @@ private:
         }
 #endif
     }
-
-#ifdef _WIN32
-    void updateDirectPreview()
-    {
-        if (!directSource_ || !directSource_->isOpened())
-        {
-            updateAdaptorForwardingStatus(false);
-            stopDirect();
-            statusLabel_->setText("Direct capture is not available.");
-            return;
-        }
-        const int selected = directWindowCombo_->currentIndex();
-        if (selected < 0 || selected >= static_cast<int>(windows_.size()) ||
-            !IsWindow(windows_[static_cast<std::size_t>(selected)].handle))
-        {
-            stopDirect();
-            statusLabel_->setText("Direct capture stopped: selected window closed.");
-            return;
-        }
-        try
-        {
-            framecore::RawFrame rawFrame;
-            if (!directSource_->read(rawFrame))
-            {
-                // A poll without a new frame is not evidence that the source disconnected.
-                if (std::chrono::steady_clock::now() - directPreviewStartedAt_ >
-                    std::chrono::seconds(3))
-                {
-                    statusLabel_->setText(QString("Direct diagnostic: %1")
-                        .arg(QString::fromStdString(directSource_->diagnosticSummary())));
-                }
-                return;
-            }
-            ++frameSequence_;
-            auto standardFrame = frameManager_.process(rawFrame, directSource_->name(), frameSequence_);
-            if (!standardFrame.isValid())
-            {
-                statusLabel_->setText("Invalid Direct frame received.");
-                return;
-            }
-            showFrame(standardFrame, directSource_->descriptor(), "Direct", directSource_->isOpened());
-            latestSourceFrame_ = std::move(standardFrame);
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
-        }
-        catch (const std::exception& error)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                QString("Could not process Direct frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
-        }
-        catch (...)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                "An unexpected error occurred while processing a Direct frame.");
-        }
-    }
-#endif
 
     void initializeAdaptor()
     {
