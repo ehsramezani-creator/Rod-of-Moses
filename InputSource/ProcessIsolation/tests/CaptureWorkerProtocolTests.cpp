@@ -18,7 +18,7 @@ void messageRoundTrip(){
        "message fields round-trip");
 }
 void rejectMalformedMessages(){
- captureipc::WireMessage in;in.type=captureipc::MessageType::Hello;in.requestId=1;in.sessionNonce=nonce();
+ captureipc::WireMessage in;in.type=captureipc::MessageType::Hello;in.requestId=1;in.sessionNonce=nonce();in.payload={std::byte{0xAA}};
  std::vector<std::byte> wire;check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::None,"baseline encodes");
  auto bad=wire;bad[0]=std::byte{0};captureipc::WireMessage out;
  check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::BadMagic,"bad magic rejected");
@@ -52,8 +52,8 @@ void frameRoundTripAndBounds(){
  "short stride rejected");
  bad=in;bad.rowStride=std::numeric_limits<std::uint32_t>::max();bad.height=std::numeric_limits<std::uint32_t>::max();
  bad.payloadBytes=std::numeric_limits<std::uint64_t>::max();
- check(captureipc::validateFrameDescriptor(bad,UINT32_MAX,UINT32_MAX,UINT64_MAX)==captureipc::ProtocolError::InvalidFrameMetadata,
- "stride multiplication overflow rejected");
+ check(captureipc::validateFrameDescriptor(bad,std::numeric_limits<std::uint32_t>::max(),std::numeric_limits<std::uint32_t>::max(),std::numeric_limits<std::uint64_t>::max())==captureipc::ProtocolError::InvalidFrameMetadata,
+ "extreme dimensions with inconsistent payload are rejected");
 }
 void rejectBadDescriptorEncoding(){
  auto d=frame();std::vector<std::byte> wire;
