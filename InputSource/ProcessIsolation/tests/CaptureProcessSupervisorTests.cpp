@@ -67,7 +67,7 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  captureipc::FrameDescriptor rangedSecond;check(captureipc::decodeFrameDescriptor(std::span<const std::byte>(response.payload.data(),captureipc::FrameDescriptorWireSize),rangedSecond)==captureipc::ProtocolError::None,"second ranged descriptor decodes");
  check(rangedSecond.sequence==6&&rangedSecond.displayFrameNumber==2,"post-seek sequence stays monotonic and frame index advances");
  check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"exclusive range end response received");
- check(response.type==captureipc::MessageType::NoFrame,"exclusive range end is enforced by worker");
+ check(response.type==captureipc::MessageType::EndOfStream,"exclusive range end is enforced by worker");
 
  check(supervisor.request(captureipc::MessageType::Close,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Recorded source closes");
  check(response.type==captureipc::MessageType::Status&&response.payload.empty(),"Close returns Status");
