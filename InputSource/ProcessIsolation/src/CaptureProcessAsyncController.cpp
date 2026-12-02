@@ -146,6 +146,7 @@ void CaptureProcessAsyncController::applyResult(const Result& result) noexcept
         case CaptureProcessSupervisorState::Stopped:
             state_ = State::Stopped;
             sourceOpen_ = false;
+            sourceMetadata_.reset();
             activeSourceGeneration_ = 0;
             lastSequence_ = 0;
             break;
