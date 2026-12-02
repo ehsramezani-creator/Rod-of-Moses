@@ -1,0 +1,295 @@
+#include "WindowsWorkerProcess.h"
+
+#ifdef _WIN32
+
+#include <system_error>
+#include <utility>
+
+namespace captureipc
+{
+namespace
+{
+std::string windowsError(const char* operation, DWORD code)
+{
+    return std::string(operation) + " failed: " +
+        std::system_category().message(static_cast<int>(code));
+}
+}
+
+WindowsWorkerProcess::~WindowsWorkerProcess()
+{
+    // Normal lifecycle must explicitly terminate and confirm exit before
+    // destroying this object. During final application teardown, closing the
+    // Job Object is the fail-safe that requests termination of any remaining
+    // child; no shared-memory transport is owned by this process wrapper.
+    if (job_)
+    {
+        if (process_ && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
+            static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
+        CloseHandle(job_);
+        job_ = nullptr;
+    }
+    if (process_)
+    {
+        CloseHandle(process_);
+        process_ = nullptr;
+    }
+}
+
+std::wstring WindowsWorkerProcess::quoteArgument(const std::wstring& argument)
+{
+    std::wstring result;
+    result.push_back(L'"');
+    std::size_t backslashes = 0;
+    for (const wchar_t character : argument)
+    {
+        if (character == L'\\')
+        {
+            ++backslashes;
+            continue;
+        }
+        if (character == L'"')
+        {
+            result.append(backslashes * 2U + 1U, L'\\');
+            result.push_back(L'"');
+            backslashes = 0;
+            continue;
+        }
+        result.append(backslashes, L'\\');
+        backslashes = 0;
+        result.push_back(character);
+    }
+    result.append(backslashes * 2U, L'\\');
+    result.push_back(L'"');
+    return result;
+}
+
+DWORD WindowsWorkerProcess::timeoutToMilliseconds(
+    std::chrono::milliseconds timeout) noexcept
+{
+    if (timeout.count() < 0)
+        return 0;
+    constexpr auto maxFinite = static_cast<std::int64_t>(INFINITE) - 1;
+    if (timeout.count() > maxFinite)
+        return INFINITE - 1;
+    return static_cast<DWORD>(timeout.count());
+}
+
+bool WindowsWorkerProcess::launch(
+    const std::wstring& executablePath,
+    const std::vector<std::wstring>& arguments,
+    const std::wstring& workingDirectory,
+    std::string& error) noexcept
+{
+    error.clear();
+    if (state_ != WorkerProcessState::NotStarted || executablePath.empty())
+    {
+        error = "Worker process can only be launched once with a non-empty executable path.";
+        return false;
+    }
+
+    try
+    {
+        job_ = CreateJobObjectW(nullptr, nullptr);
+        if (!job_)
+        {
+            error = windowsError("CreateJobObjectW", GetLastError());
+            state_ = WorkerProcessState::Failed;
+            return false;
+        }
+
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (!SetInformationJobObject(
+                job_, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
+        {
+            error = windowsError("SetInformationJobObject", GetLastError());
+            CloseHandle(job_);
+            job_ = nullptr;
+            state_ = WorkerProcessState::Failed;
+            return false;
+        }
+
+        std::wstring commandLine = quoteArgument(executablePath);
+        for (const auto& argument : arguments)
+        {
+            commandLine.push_back(L' ');
+            commandLine += quoteArgument(argument);
+        }
+        std::vector<wchar_t> mutableCommand(commandLine.begin(), commandLine.end());
+        mutableCommand.push_back(L'\0');
+
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION processInfo{};
+        const DWORD creationFlags = CREATE_SUSPENDED | CREATE_NO_WINDOW;
+        if (!CreateProcessW(
+                executablePath.c_str(),
+                mutableCommand.data(),
+                nullptr,
+                nullptr,
+                FALSE,
+                creationFlags,
+                nullptr,
+                workingDirectory.empty() ? nullptr : workingDirectory.c_str(),
+                &startup,
+                &processInfo))
+        {
+            error = windowsError("CreateProcessW", GetLastError());
+            CloseHandle(job_);
+            job_ = nullptr;
+            state_ = WorkerProcessState::Failed;
+            return false;
+        }
+
+        process_ = processInfo.hProcess;
+        processId_ = processInfo.dwProcessId;
+        CloseHandle(processInfo.hThread);
+
+        if (!AssignProcessToJobObject(job_, process_))
+        {
+            const DWORD failure = GetLastError();
+            static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
+            static_cast<void>(WaitForSingleObject(process_, INFINITE));
+            error = windowsError("AssignProcessToJobObject", failure);
+            closeAfterConfirmedExit();
+            state_ = WorkerProcessState::Failed;
+            return false;
+        }
+
+        // The child remains suspended until Job Object containment is active.
+        const DWORD resumeResult = ResumeThread(processInfo.hThread);
+        if (resumeResult == static_cast<DWORD>(-1))
+        {
+            const DWORD failure = GetLastError();
+            static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
+            static_cast<void>(WaitForSingleObject(process_, INFINITE));
+            error = windowsError("ResumeThread", failure);
+            closeAfterConfirmedExit();
+            state_ = WorkerProcessState::Failed;
+            return false;
+        }
+
+        state_ = WorkerProcessState::Running;
+        return true;
+    }
+    catch (...)
+    {
+        error = "Unexpected exception while launching worker process.";
+        if (process_)
+        {
+            static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
+            static_cast<void>(WaitForSingleObject(process_, INFINITE));
+            closeAfterConfirmedExit();
+        }
+        else if (job_)
+        {
+            CloseHandle(job_);
+            job_ = nullptr;
+        }
+        state_ = WorkerProcessState::Failed;
+        return false;
+    }
+}
+
+bool WindowsWorkerProcess::waitForExit(
+    std::chrono::milliseconds timeout,
+    DWORD* exitCode,
+    std::string& error) noexcept
+{
+    error.clear();
+    if (!process_ || (state_ != WorkerProcessState::Running &&
+                      state_ != WorkerProcessState::Unreaped))
+    {
+        error = "Worker process is not in a waitable state.";
+        return state_ == WorkerProcessState::Reaped;
+    }
+
+    const DWORD waitResult = WaitForSingleObject(process_, timeoutToMilliseconds(timeout));
+    if (waitResult == WAIT_TIMEOUT)
+    {
+        error = "Worker process did not exit before the supervisor deadline.";
+        return false;
+    }
+    if (waitResult != WAIT_OBJECT_0)
+    {
+        error = windowsError("WaitForSingleObject", GetLastError());
+        state_ = WorkerProcessState::Unreaped;
+        return false;
+    }
+
+    DWORD observedExitCode = 0;
+    if (!GetExitCodeProcess(process_, &observedExitCode))
+    {
+        error = windowsError("GetExitCodeProcess", GetLastError());
+        state_ = WorkerProcessState::Unreaped;
+        return false;
+    }
+    if (exitCode)
+        *exitCode = observedExitCode;
+    closeAfterConfirmedExit();
+    state_ = WorkerProcessState::Reaped;
+    return true;
+}
+
+bool WindowsWorkerProcess::terminateAndWait(
+    std::chrono::milliseconds timeout,
+    DWORD terminationExitCode,
+    std::string& error) noexcept
+{
+    error.clear();
+    if (!process_ || !job_ ||
+        (state_ != WorkerProcessState::Running && state_ != WorkerProcessState::Unreaped))
+    {
+        error = "Worker process is not active.";
+        return state_ == WorkerProcessState::Reaped;
+    }
+
+    if (WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
+    {
+        if (!TerminateJobObject(job_, terminationExitCode))
+        {
+            const DWORD jobFailure = GetLastError();
+            if (!TerminateProcess(process_, terminationExitCode) &&
+                GetLastError() != ERROR_ACCESS_DENIED)
+            {
+                error = windowsError("TerminateJobObject/TerminateProcess", jobFailure);
+                state_ = WorkerProcessState::Unreaped;
+                return false;
+            }
+        }
+    }
+
+    if (!waitForExit(timeout, nullptr, error))
+    {
+        state_ = WorkerProcessState::Unreaped;
+        return false;
+    }
+    return true;
+}
+
+bool WindowsWorkerProcess::isRunning() const noexcept
+{
+    if (!process_ || (state_ != WorkerProcessState::Running &&
+                      state_ != WorkerProcessState::Unreaped))
+        return false;
+    return WaitForSingleObject(process_, 0) == WAIT_TIMEOUT;
+}
+
+void WindowsWorkerProcess::closeAfterConfirmedExit() noexcept
+{
+    if (process_)
+    {
+        CloseHandle(process_);
+        process_ = nullptr;
+    }
+    if (job_)
+    {
+        CloseHandle(job_);
+        job_ = nullptr;
+    }
+}
+
+} // namespace captureipc
+
+#endif // _WIN32

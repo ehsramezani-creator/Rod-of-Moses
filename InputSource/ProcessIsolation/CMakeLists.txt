@@ -16,3 +16,27 @@ if(BUILD_TESTING)
     target_compile_features(CaptureWorkerProtocolTests PRIVATE cxx_std_20)
     add_test(NAME CaptureWorkerProtocolUnitTests COMMAND CaptureWorkerProtocolTests)
 endif()
+
+if(WIN32)
+    add_library(CaptureWorkerProcess STATIC
+        src/WindowsWorkerProcess.cpp
+    )
+    target_include_directories(CaptureWorkerProcess PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    )
+    target_compile_features(CaptureWorkerProcess PUBLIC cxx_std_20)
+    target_compile_definitions(CaptureWorkerProcess PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+    if(BUILD_TESTING)
+        add_executable(CaptureWorkerTestChild tests/CaptureWorkerTestChild.cpp)
+        target_compile_features(CaptureWorkerTestChild PRIVATE cxx_std_20)
+
+        add_executable(CaptureWorkerProcessTests tests/CaptureWorkerProcessTests.cpp)
+        target_link_libraries(CaptureWorkerProcessTests PRIVATE CaptureWorkerProcess)
+        target_compile_features(CaptureWorkerProcessTests PRIVATE cxx_std_20)
+        add_dependencies(CaptureWorkerProcessTests CaptureWorkerTestChild)
+        add_test(NAME CaptureWorkerProcessUnitTests
+            COMMAND CaptureWorkerProcessTests "$<TARGET_FILE:CaptureWorkerTestChild>")
+    endif()
+endif()
