@@ -67,5 +67,20 @@ if(WIN32)
   target_compile_features(CaptureProcessAsyncControllerTests PRIVATE cxx_std_20)
   add_dependencies(CaptureProcessAsyncControllerTests InputSourceWorker)
   add_test(NAME CaptureProcessAsyncControllerIntegrationTests COMMAND CaptureProcessAsyncControllerTests "$<TARGET_FILE:InputSourceWorker>")
+
+  add_executable(RecordedWorkerSessionTests
+   ../src/RecordedWorkerSession.cpp
+   ../tests/RecordedWorkerSessionTests.cpp)
+  target_include_directories(RecordedWorkerSessionTests PRIVATE
+   "${CMAKE_CURRENT_SOURCE_DIR}/../src"
+   "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore/include"
+   "${CMAKE_CURRENT_SOURCE_DIR}/include"
+   ${OpenCV_INCLUDE_DIRS})
+  target_link_libraries(RecordedWorkerSessionTests PRIVATE
+   CaptureWorkerAsyncController Qt6::Core ${OpenCV_LIBS})
+  target_compile_features(RecordedWorkerSessionTests PRIVATE cxx_std_20)
+  add_dependencies(RecordedWorkerSessionTests InputSourceWorker)
+  add_test(NAME RecordedWorkerSessionIntegrationTests
+   COMMAND RecordedWorkerSessionTests "$<TARGET_FILE:InputSourceWorker>")
  endif()
 endif()

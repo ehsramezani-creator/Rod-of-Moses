@@ -39,8 +39,11 @@ target_compile_definitions(InputSourceApp PRIVATE INPUTSOURCE_APP_VERSION="${PRO
 target_include_directories(InputSourceApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/FrameCore/include" "${CMAKE_CURRENT_SOURCE_DIR}/WebcamCapture/include" "${CMAKE_CURRENT_SOURCE_DIR}/RecordedCapture/include" "${CMAKE_CURRENT_SOURCE_DIR}/../Adaptor/include" ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(InputSourceApp PRIVATE Qt6::Widgets FrameCore WebcamCapture RecordedCapture Adaptor AlgorithmManagementUi ${OpenCV_LIBS})
 if(WIN32)
- target_include_directories(InputSourceApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/DirectCapture/include")
- target_link_libraries(InputSourceApp PRIVATE DirectCapture)
+ target_sources(InputSourceApp PRIVATE src/RecordedWorkerSession.cpp)
+ target_include_directories(InputSourceApp PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/DirectCapture/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ProcessIsolation/include")
+ target_link_libraries(InputSourceApp PRIVATE DirectCapture CaptureWorkerAsyncController)
  target_compile_definitions(InputSourceApp PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
  option(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT "Deploy standalone InputSourceApp package" ON)
  if(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT)
