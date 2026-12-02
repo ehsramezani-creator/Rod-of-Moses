@@ -89,6 +89,7 @@ int main(int argc, char** argv)
         OpeningA,
         ReadingA,
         OpeningB,
+        SeekingB,
         ReadingB,
         StoppingB,
         OpeningInvalid,
@@ -109,6 +110,7 @@ int main(int argc, char** argv)
     bool callbackAffinity = true;
     bool openedA = false;
     bool openedB = false;
+    bool seekCompleted = false;
     bool invalidError = false;
     bool invalidStopped = false;
     bool recovered = false;
@@ -179,7 +181,7 @@ int main(int argc, char** argv)
                         fail("source switch reused the prior pipeline session identity");
                         return;
                     }
-                    phase = Phase::ReadingB;
+                    phase = Phase::SeekingB;
                 }
                 else if (phase == Phase::Recovering)
                 {
@@ -191,7 +193,10 @@ int main(int argc, char** argv)
                     fail("unexpected Open event in lifecycle test phase");
                     return;
                 }
-                pipeline->requestFrame();
+                if (phase == Phase::SeekingB)
+                    pipeline->seek(100000000, 0, 300000000, true);
+                else
+                    pipeline->requestFrame();
                 break;
 
             case inputsource::CapturePipeline::EventType::Frame:
@@ -311,6 +316,20 @@ int main(int argc, char** argv)
                 break;
 
             case inputsource::CapturePipeline::EventType::SeekCompleted:
+                if (phase != Phase::SeekingB ||
+                    event.seekTargetNanoseconds != 100000000 ||
+                    event.seekRangeStartNanoseconds != 0 ||
+                    event.seekRangeEndNanoseconds != 300000000)
+                {
+                    fail("Recorded Seek completion does not preserve the requested target and range");
+                }
+                else
+                {
+                    seekCompleted = true;
+                    phase = Phase::ReadingB;
+                }
+                break;
+
             case inputsource::CapturePipeline::EventType::AdaptorUpdated:
                 break;
             }
@@ -337,8 +356,8 @@ int main(int argc, char** argv)
         "pipeline thread exits after confirmed lifecycle shutdown");
 
     check(!failed, failure.c_str());
-    check(openedA && openedB && recovered,
-        "pipeline opens source A, switches to B, and recovers after an invalid source");
+    check(openedA && openedB && recovered && seekCompleted,
+        "pipeline opens A, switches to B, seeks, and recovers after an invalid source");
     check(framesA == 1 && framesB == 1 && recoveryFrames == 3,
         "source switching and recovery preserve expected frame counts");
     check(invalidError && invalidStopped,
