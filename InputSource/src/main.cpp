@@ -1059,6 +1059,14 @@ private:
             pipelineSourceOpen_ = false;
             pipelineSourceActive_ = false;
             sourcePlaying_ = false;
+            recordedFilePath_.clear();
+            recordedDurationSeconds_ = 0.0;
+            recordedFps_ = 30.0;
+            recordedPositionMilliseconds_ = 0.0;
+            recordedRangeStartMilliseconds_ = 0.0;
+            recordedRangeEndMilliseconds_ = 0.0;
+            pendingSeekCompletion_ = {};
+            pendingRangeUpdate_ = false;
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
             latestSourceDescriptor_ = {};
@@ -2243,19 +2251,6 @@ private:
 
 int main(int argc, char* argv[])
 {
-#ifdef _WIN32
-    try
-    {
-        winrt::init_apartment(winrt::apartment_type::single_threaded);
-    }
-    catch (const winrt::hresult_error& error)
-    {
-        QApplication app(argc, argv);
-        QMessageBox::critical(nullptr, "Windows Runtime Error",
-            QString::fromWCharArray(error.message().c_str()));
-        return 1;
-    }
-#endif
     QApplication app(argc, argv);
     MainWindow window;
     window.show();
