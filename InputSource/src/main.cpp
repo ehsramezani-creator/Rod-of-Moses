@@ -1972,6 +1972,9 @@ private:
 
     void initializeAdaptor()
     {
+#ifdef _WIN32
+        adaptorStatusLabel_->setText("Adaptor: initializing on the capture pipeline thread");
+#else
         adaptor::ProcessingProfile profile;
         adaptor::AlgorithmInputSpec inputSpec;
         const auto configured = adaptorProcessor_.configure(profile, inputSpec);
@@ -1982,9 +1985,10 @@ private:
         }
 
         adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
+#endif
     }
 
-
+#ifndef _WIN32
     bool submitFrameToAdaptor(
         const framecore::StandardFrame& frame,
         const framecore::SourceDescriptor& sourceDescriptor,
@@ -2008,6 +2012,7 @@ private:
         adaptorStatusLabel_->setText("Adaptor: rejected input frame");
         return false;
     }
+#endif
 
     void renderPreviewFrame(const framecore::StandardFrame& frame)
     {
@@ -2030,6 +2035,7 @@ private:
         latestSourceDescriptor_ = sourceDescriptor;
         latestSourceLabel_ = sourceLabel;
         latestSourceConnected_ = sourceConnected;
+#ifndef _WIN32
         if (adaptorForwardingGate_.isActive())
         {
             std::uint64_t streamSequence = 0;
@@ -2050,6 +2056,7 @@ private:
                 adaptorStatusLabel_->setText("Adaptor: sequence exhausted; forwarding paused");
             }
         }
+#endif
         renderPreviewFrame(standardFrame);
         if (sourceLabel != "Recorded")
         {
@@ -2063,6 +2070,17 @@ private:
 
     void completeAdaptorStreamReset(bool wasForwarding, bool resumeForwarding = true)
     {
+#ifdef _WIN32
+        if (capturePipeline_)
+            capturePipeline_->resetAdaptor();
+        adaptorWindow_->clearInputFrameInfo();
+        adaptorFramesPrepared_ = 0;
+        updateAdaptorButtonState();
+        updateAdaptorForwardingStatusFromPlayback();
+        adaptorStatusLabel_->setText(wasForwarding && resumeForwarding
+            ? "Adaptor: stream reset; forwarding resumed from sequence 1"
+            : "Adaptor: input reset; forwarding remains inactive");
+#else
         setSourceSelectionEnabled(!adaptorForwardingGate_.isActive());
         adaptorProcessor_.disconnectSource();
         adaptorWindow_->clearInputFrameInfo();
@@ -2076,11 +2094,12 @@ private:
         adaptorStatusLabel_->setText(wasForwarding && resumeForwarding
             ? "Adaptor: stream reset; forwarding resumed from sequence 1"
             : "Adaptor: input reset; forwarding remains inactive");
+#endif
     }
 
     void resetAdaptorStream()
     {
-        const bool wasForwarding = adaptorForwardingGate_.isActive();
+        const bool wasForwarding = adaptorIsActive();
         completeAdaptorStreamReset(wasForwarding);
     }
 
