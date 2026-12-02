@@ -267,8 +267,7 @@ bool WindowsNamedPipe::waitPending(std::chrono::milliseconds timeout,
     // Keep OVERLAPPED, event, and its backing buffer alive unless cancellation
     // completion is actually observed. A failed confirmation poisons this
     // endpoint until the peer has exited and closeAfterPeerExit is called.
-    const DWORD cancellationWait =
-        WaitForSingleObject(pendingEvent_, timeoutToMilliseconds(timeout));
+    const DWORD cancellationWait = WaitForSingleObject(pendingEvent_, 0);
     if (cancellationWait == WAIT_OBJECT_0)
     {
         const BOOL completed = GetOverlappedResult(pipe_, &overlapped_, &transferred, FALSE);
@@ -337,7 +336,8 @@ bool WindowsNamedPipe::accept(std::chrono::milliseconds timeout, std::string& er
 bool WindowsNamedPipe::readExact(std::byte* destination, std::size_t size,
                                  std::chrono::milliseconds timeout, std::string& error)
 {
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    const auto boundedTimeout = std::chrono::milliseconds(timeoutToMilliseconds(timeout));
+    const auto deadline = std::chrono::steady_clock::now() + boundedTimeout;
     std::size_t offset = 0;
     while (offset < size)
     {
@@ -384,7 +384,8 @@ bool WindowsNamedPipe::readExact(std::byte* destination, std::size_t size,
 bool WindowsNamedPipe::writeExact(const std::byte* source, std::size_t size,
                                   std::chrono::milliseconds timeout, std::string& error)
 {
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    const auto boundedTimeout = std::chrono::milliseconds(timeoutToMilliseconds(timeout));
+    const auto deadline = std::chrono::steady_clock::now() + boundedTimeout;
     std::size_t offset = 0;
     while (offset < size)
     {
@@ -464,8 +465,17 @@ bool WindowsNamedPipe::receive(WireMessage& message, std::size_t maximumPayloadB
         return false;
     }
 
+    const auto boundedTimeout = std::chrono::milliseconds(timeoutToMilliseconds(timeout));
+    const auto deadline = std::chrono::steady_clock::now() + boundedTimeout;
+    const auto remainingTimeout = [&deadline]() {
+        return std::max(
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                deadline - std::chrono::steady_clock::now()),
+            std::chrono::milliseconds::zero());
+    };
+
     ioBuffer_.assign(WireHeaderSize, std::byte{0});
-    if (!readExact(ioBuffer_.data(), WireHeaderSize, timeout, error))
+    if (!readExact(ioBuffer_.data(), WireHeaderSize, remainingTimeout(), error))
     {
         if (!pending_)
             ioBuffer_.clear();
@@ -486,7 +496,7 @@ bool WindowsNamedPipe::receive(WireMessage& message, std::size_t maximumPayloadB
     ioBuffer_.resize(total);
     if (payloadBytes != 0 &&
         !readExact(ioBuffer_.data() + WireHeaderSize, static_cast<std::size_t>(payloadBytes),
-                   timeout, error))
+                   remainingTimeout(), error))
     {
         if (!pending_)
             ioBuffer_.clear();
