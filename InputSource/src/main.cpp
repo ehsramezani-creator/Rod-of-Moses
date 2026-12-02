@@ -1030,7 +1030,8 @@ private:
     bool directSourceActive() const
     {
 #ifdef _WIN32
-        return static_cast<bool>(directSource_);
+        return pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::DirectWindow;
 #else
         return false;
 #endif
@@ -1038,21 +1039,24 @@ private:
 
     bool anySourceActive() const
     {
-        return static_cast<bool>(webcamSource_) ||
-            (recordedSessionExists() && (!recordedIsOpen() || (frameTimer_ && frameTimer_->isActive()))) ||
+#ifdef _WIN32
+        return pipelineSourceActive_;
+#else
+        return webcamSourceActive() ||
+            (recordedSessionExists() && (!recordedIsOpen() || sourcePlaybackActive())) ||
             directSourceActive();
+#endif
     }
 
     void updateStopButtonState()
     {
         if (stopButton_)
-            stopButton_->setEnabled(
-                adaptorForwardingGate_.canStopSource() && anySourceActive());
+            stopButton_->setEnabled(canStopSource() && anySourceActive());
     }
 
     void setSourceSelectionEnabled(bool enabled)
     {
-        enabled = enabled && adaptorForwardingGate_.canChangeSource();
+        enabled = enabled && canChangeSource();
         directOption_->setEnabled(enabled);
         recordedOption_->setEnabled(enabled);
         webcamOption_->setEnabled(enabled);
@@ -1082,13 +1086,13 @@ private:
 
     void updateAdaptorForwardingStatusFromPlayback()
     {
-        updateAdaptorForwardingStatus(adaptorForwardingGate_.isActive() && frameTimer_ && frameTimer_->isActive());
+        updateAdaptorForwardingStatus(adaptorIsActive() && sourcePlaybackActive());
     }
 
     void updateAdaptorButtonState()
     {
         if (!confirmButton_) return;
-        const bool forwarding = adaptorForwardingGate_.isActive();
+        const bool forwarding = adaptorIsActive();
         confirmButton_->setText(forwarding ? "Deactivate Adaptor" : "Active Adaptor");
         confirmButton_->setToolTip(forwarding
             ? "Temporarily stop sending new frames to Adaptor; previously received data and results are retained."
@@ -1110,25 +1114,29 @@ private:
         {
         case 1:
 #ifdef _WIN32
-            available = directSource_ && directSource_->isOpened();
+            available = directSourceActive();
             if (!available) available = directWindowCombo_->currentIndex() >= 0 &&
                 directWindowCombo_->currentIndex() < static_cast<int>(windows_.size());
 #endif
             break;
         case 2: available = recordedIsOpen(); break;
         case 3:
-            available = webcamSource_ && webcamSource_->isOpened();
+            available = webcamSourceActive();
             if (!available) available = cameraCombo_->currentIndex() >= 0 &&
                 cameraCombo_->currentIndex() < static_cast<int>(cameras_.size());
             break;
         default: break;
         }
         playPauseButton_->setEnabled(available);
-        playPauseButton_->setText(frameTimer_ && frameTimer_->isActive() ? "Pause" : "Play");
+        playPauseButton_->setText(sourcePlaybackActive() ? "Pause" : "Play");
     }
 
     void submitLatestFrameToAdaptor()
     {
+#ifdef _WIN32
+        if (capturePipeline_ && latestSourceFrame_ && latestSourceConnected_)
+            capturePipeline_->setAdaptorActive(true);
+#else
         if (!latestSourceFrame_ || !latestSourceConnected_ ||
             !adaptorForwardingGate_.isActive())
             return;
@@ -1147,10 +1155,38 @@ private:
         if (!submitFrameToAdaptor(
                 streamFrame, latestSourceDescriptor_, latestSourceLabel_, latestSourceConnected_))
             adaptorForwardingGate_.rollbackSequence(streamSequence);
+#endif
     }
 
     void toggleAdaptorForwarding()
     {
+#ifdef _WIN32
+        if (adaptorIsActive())
+        {
+            if (capturePipeline_)
+                capturePipeline_->setAdaptorActive(false);
+            adaptorForwardingActive_ = false;
+            setSourceSelectionEnabled(true);
+            updateAdaptorButtonState();
+            updateAdaptorForwardingStatusFromPlayback();
+            statusLabel_->setText("Adaptor forwarding paused. Source selection is unlocked; previous Adaptor data and results are retained.");
+            return;
+        }
+        if (!latestSourceFrame_ || !latestSourceConnected_)
+        {
+            QMessageBox::information(this, "Adaptor Input",
+                "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
+            return;
+        }
+        if (!capturePipeline_)
+            return;
+        capturePipeline_->setAdaptorActive(true);
+        adaptorForwardingActive_ = true;
+        setSourceSelectionEnabled(false);
+        updateAdaptorButtonState();
+        updateAdaptorForwardingStatusFromPlayback();
+        statusLabel_->setText("Adaptor forwarding active. Press Deactivate Adaptor to pause delivery.");
+#else
         if (adaptorForwardingGate_.isActive())
         {
             adaptorForwardingGate_.deactivate();
@@ -1173,13 +1209,12 @@ private:
         updateAdaptorForwardingStatusFromPlayback();
         statusLabel_->setText(
             "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
+#endif
     }
-
-
 
     void openAlgorithmManagerWindow()
     {
-        if (!adaptorForwardingGate_.isActive())
+        if (!adaptorIsActive())
             return;
 
         if (!algorithmManagementWindow_)
@@ -1203,7 +1238,7 @@ private:
     {
         const bool hasVideo = enabled && recordedIsOpen() && recordedDurationSeconds() > 0.0;
         if (browseVideoButton_)
-            browseVideoButton_->setEnabled(adaptorForwardingGate_.canChangeSource()
+            browseVideoButton_->setEnabled(canChangeSource()
                 && !anySourceActive() && recordedOption_ && recordedOption_->isChecked());
         timelineSlider_->setEnabled(hasVideo);
         startTimeSpinBox_->setEnabled(hasVideo);
@@ -1214,8 +1249,6 @@ private:
 
     void discoverCameras()
     {
-        if (webcamSource_)
-            stopCamera();
         cameraCombo_->clear();
         cameras_.clear();
         statusLabel_->setText("Searching for cameras...");
