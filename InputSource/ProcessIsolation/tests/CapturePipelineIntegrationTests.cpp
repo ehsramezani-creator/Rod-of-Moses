@@ -102,7 +102,7 @@ int main(int argc, char** argv)
                 break;
             case inputsource::CapturePipeline::EventType::ShutdownFailed:
                 std::cerr << "FAILED: worker shutdown was not confirmed: "
-                          << event.message.toStdString() << '\\n';
+                          << event.message.toStdString() << std::endl;
                 std::exit(EXIT_FAILURE);
             case inputsource::CapturePipeline::EventType::ShutdownComplete:
                 shutdownComplete = true;
