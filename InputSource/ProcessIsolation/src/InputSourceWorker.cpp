@@ -14,6 +14,8 @@ namespace
 {
 constexpr std::size_t MaximumControlPayloadBytes = 1024U * 1024U;
 constexpr auto IoDeadline = std::chrono::seconds(10);
+constexpr std::uint32_t BackendNotAvailableErrorCode = 1;
+constexpr std::uint32_t SessionMismatchErrorCode = 3;
 
 void appendUint32(std::vector<std::byte>& payload, std::uint32_t value)
 {
@@ -23,7 +25,7 @@ void appendUint32(std::vector<std::byte>& payload, std::uint32_t value)
 
 bool sendError(captureipc::WindowsNamedPipe& pipe,
                const captureipc::WireMessage& request,
-               captureipc::WorkerErrorCode code,
+               std::uint32_t code,
                const char* message,
                std::string& error)
 {
@@ -31,7 +33,7 @@ bool sendError(captureipc::WindowsNamedPipe& pipe,
     response.type = captureipc::MessageType::Error;
     response.requestId = request.requestId;
     response.sessionNonce = request.sessionNonce;
-    appendUint32(response.payload, static_cast<std::uint32_t>(code));
+    appendUint32(response.payload, code);
     for (const unsigned char character : std::string(message))
         response.payload.push_back(static_cast<std::byte>(character));
 
@@ -83,7 +85,7 @@ int runWorker(const std::wstring& pipeName)
 
         if (request.sessionNonce != hello.sessionNonce)
         {
-            if (!sendError(pipe, request, WorkerErrorCode::SessionMismatch,
+            if (!sendError(pipe, request, SessionMismatchErrorCode,
                            "Request belongs to a different worker session.", error))
             {
                 std::cerr << "InputSourceWorker: session error response failed: " << error << '\n';
@@ -109,7 +111,7 @@ int runWorker(const std::wstring& pipeName)
             return 18;
         }
 
-        if (!sendError(pipe, request, WorkerErrorCode::BackendNotAvailable,
+        if (!sendError(pipe, request, BackendNotAvailableErrorCode,
                        "Capture backend factory is not connected in this worker build.", error))
         {
             std::cerr << "InputSourceWorker: command error response failed: " << error << '\n';
