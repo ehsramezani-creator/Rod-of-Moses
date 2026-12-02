@@ -1744,10 +1744,12 @@ private:
         case 2:
             if (!recordedIsOpen())
             {
+#ifdef _WIN32
                 if (pipelineSourceActive_ &&
                     activeSourceType_ == captureipc::WorkerSourceType::RecordedFile)
                     statusLabel_->setText("Recorded worker is still opening.");
                 else
+#endif
                     QMessageBox::information(this, "Recorded Video",
                         "Use Browse... to load a video before pressing Play.");
                 return;
