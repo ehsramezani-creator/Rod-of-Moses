@@ -48,7 +48,7 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 ## Supporting plans and roadmaps
 
 - [Central development backlog](DEVELOPMENT-BACKLOG.txt) — sole active register for unfinished development work, source-document backlinks, approval gates, and completion/return lifecycle.
-- [Prioritized remediation and verification plan](11-prioritized-remediation-and-verification-plan-EN.txt) — supporting plan for findings R-18 through R-30; planning artifact, not independent implementation authorization.\n- [Process Isolation Architecture](17-process-isolation-architecture-EN.md) — owner-approved phased design for supervised capture-source worker processes; implementation and validation status are tracked in the central backlog.
+- [Prioritized remediation and verification plan](11-prioritized-remediation-and-verification-plan-EN.txt) — supporting plan for findings R-18 through R-30; planning artifact, not independent implementation authorization.\n- [Visual Algorithm Development Environment (VADE)](16-visual-algorithm-development-environment-EN.md) — proposed visual algorithm graph/editor architecture; planning reference only.\n- [Process Isolation Architecture](17-process-isolation-architecture-EN.md) — owner-approved phased design for supervised capture-source worker processes; implementation and validation status are tracked in the central backlog.
 - [AI-assisted development agent roadmap](13-ai-agent-roadmap-EN.txt) — planning-only operating model for possible future AI-assisted development.
 
 - [Consolidated documentation review](14-documentation-review-consolidated.txt) — supplemental synthesis, subordinate to canonical documents.
@@ -85,7 +85,7 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 - `doc/12-development-history-archive.txt` (detailed chronology)
 - `doc/13-ai-agent-roadmap-EN.txt` (planning-only AI-agent roadmap)
 - `doc/14-documentation-review-consolidated.txt` (supplemental synthesis)
-- `doc/15-historical-repository-tree-map.txt` (historical directory map)\n- `doc/17-process-isolation-architecture-EN.md` (owner-approved capture worker process architecture)
+- `doc/15-historical-repository-tree-map.txt` (historical directory map)\n- `doc/16-visual-algorithm-development-environment-EN.md` (proposed visual algorithm development environment)\n- `doc/17-process-isolation-architecture-EN.md` (owner-approved capture worker process architecture)
 
 ### Supplemental cross-document synthesis
 - `doc/14-documentation-review-consolidated.txt` — non-canonical synthesis of the topic documents. It is subordinate to the owning documents and must be reconciled after changes to canonical sources.

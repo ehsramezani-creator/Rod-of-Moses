@@ -1383,3 +1383,23 @@ The subsequent develop source checkpoint adds CaptureProcessAsyncController as a
 The existing rod-dev.ps1 validation runner discovers CTest tests dynamically, so the new integration target will be included after the next CMake reconfigure. The manual Windows workflow's Release package collector now also requires InputSourceWorker.exe. Neither the new adapter/test nor the workflow change has been built or executed. The workflow remains workflow_dispatch-only; the previous bounded hosted validation authorization is consumed and no Actions/cloud run was triggered.
 
 MainWindow remains unchanged and continues to use in-process capture sources. The adapter is not yet linked into InputSourceApp and does not own FrameCore/Adaptor processing, polling, buffering, or GUI presentation. Seek/Pause/Resume, Webcam/Direct workers, full ENG-R22 integration, GUI/hardware acceptance, clean-machine package acceptance, and performance measurement remain open.
+
+
+## 26.54 ENG-R26-PI protocol v1.1, Recorded Seek, and asynchronous adapter owner validation — 2026-12-02
+
+The Project Owner reported local Windows validation on develop commit `8072df69cdbf1a080f8b5a4c35cec95337e56a52`:
+
+| Stage | Result |
+|---|---|
+| CMake Configure | PASS |
+| Debug Build | PASS |
+| Full Debug CTest | 35/35 passed |
+| Release Build | PASS |
+| Full Release CTest | 35/35 passed |
+| Standalone Release process launch via `rod-dev.ps1 run` | PASS |
+
+This validates the protocol v1.1 / source-configuration schema v2 extension, Open metadata, range-aware Seek, the post-EOF Recorded decoder-reopen correction, and the Qt asynchronous supervisor adapter as included in the 35-test suite at this commit. The prior focused failure in `CaptureProcessSupervisorUnitTests` was resolved by reopening the Recorded decoder and retrying a frame-index seek after both millisecond and frame-index seeks were rejected at EOF.
+
+The Release run command started `InputSourceApp.exe` from the staged Release deployment directory (PID 1980). It proves process launch and package discovery through the local runner; the Project Owner has not yet confirmed the GUI window remained visible and interactive. No clean-machine package, hosted CI, real-time performance, or hardware acceptance is claimed.
+
+**Remaining integration gap:** MainWindow still uses the in-process RecordedFrameSource. CaptureProcessAsyncController is not yet linked into the active InputSourceApp runtime and no worker frame has been passed through FrameManager, showFrame, or AdaptorProcessor. Phase 2B is the next owner-approved implementation stage, limited to Recorded files. Preserve one outstanding operation, one in-flight Read, owned BGR24 reconstruction, source-generation invalidation, GUI-thread-only presentation, range/seek/playback/EOF behavior, asynchronous cleanup, and an explicit development-only in-process fallback. Worker failure must not trigger silent fallback. Webcam and Direct migration remain out of scope.

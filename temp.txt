@@ -622,3 +622,10 @@ The Project Owner has directed that all active work continue on `develop`. This 
 - Debug CTest, Release Build/CTest, and Release package upload did not run. The Schema v2 report/log artifact was retrieved and inspected.
 - The full Windows workflow is now manual-dispatch-only. The bounded hosted authorization is consumed; no additional Actions run, cloud execution, or spend is authorized by this handoff.
 - Next gate: Project Owner runs the local full-validation command documented in `doc/07-build-test-and-deployment-guide.txt`, Section 16, on the corrected `develop` commit. Preserve the existing persistent workspace/cache. AUTO-R07 remains OPEN; clean-machine Release package acceptance is still separate.
+
+
+## ENG-R26-PI Phase 1 / Phase 2A validation handoff — 2026-12-02
+
+The Project Owner reported develop commit `8072df69cdbf1a080f8b5a4c35cec95337e56a52` with Configure PASS, Debug Build PASS, Debug CTest 35/35 PASS, Release Build PASS, and Release CTest 35/35 PASS. The standalone Release InputSourceApp process was started successfully by `rod-dev.ps1 run`; visible-window/interactivity confirmation remains pending.
+
+Protocol v1.1/schema v2, Recorded metadata and Seek, the post-EOF decoder-reopen fix, and CaptureProcessAsyncController are now owner-validated at that commit. The active MainWindow still uses in-process Recorded capture. Next is owner-approved Phase 2B: Recorded-only MainWindow integration, one in-flight Read, owned FrameManager conversion, existing GUI-thread preview/Adaptor delivery, preserved range/playback/EOF behavior, asynchronous cleanup, and explicit development fallback only. No silent fallback after worker failure. Webcam/Direct migration remains out of scope. Canonical task status: `doc/DEVELOPMENT-BACKLOG.txt` ENG-R26-PI; detailed architecture: `doc/17-process-isolation-architecture-EN.md`.

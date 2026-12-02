@@ -1056,3 +1056,19 @@ The Project Owner reported the following local Windows validation for develop co
 The next source checkpoint adds a Windows-only CaptureProcessAsyncController library over CaptureProcessSupervisor. It uses LifecycleTaskRunner to execute Start/Open/Read/Close/Shutdown away from the caller thread, permits one outstanding operation, and returns completion callbacks on the controller's QObject owner thread. Read validates frame descriptor bounds, exact payload length, source generation, and source sequence before exposing an owned wire-payload buffer with a read-only pixel span. A generated-MJPEG integration test exercises the real worker through the asynchronous API, including EOF, overlap rejection, callback affinity, and Qt event-loop responsiveness. CMake registers this test so the existing rod-dev.ps1 validate CTest/JUnit pipeline discovers it automatically. The Windows workflow's Release package collector now also requires InputSourceWorker.exe, not only the GUI executable and Qt plugin files. See document 09 Section 27.22 and document 10 Section 26.53 for the automation and decision-record updates.
 
 **Evidence boundary:** the asynchronous adapter, integration test, CMake registration, documentation, and workflow package assertion are source changes only. They have not been built, run, or exercised by GitHub Actions. The existing workflow_dispatch workflow was not triggered; the prior bounded hosted validation authorization remains consumed. MainWindow remains unchanged and continues to use in-process sources. Full ENG-R22 integration, Seek/Pause/Resume, Webcam/Direct worker implementations, GUI/hardware checks, and clean-machine package acceptance remain open.
+
+
+## ENG-R26-PI owner validation checkpoint — 2026-12-02
+
+The Project Owner reported local Windows validation of develop commit `8072df69cdbf1a080f8b5a4c35cec95337e56a52` after the Recorded worker's post-EOF seek correction:
+
+- CMake Configure: PASS.
+- Debug Build: PASS.
+- Full Debug CTest: 35/35 passed, 0 failed.
+- Release Build: PASS.
+- Full Release CTest: 35/35 passed, 0 failed.
+- `rod-dev.ps1 run -Configuration Release`: PASS; the standalone `InputSourceApp.exe` process was started from the Release deployment directory (PID 1980).
+
+The test results validate the current protocol v1.1/schema v2 metadata and Seek implementation, the asynchronous supervisor adapter, and the complete 35-test suite at that exact commit, within the tests' stated coverage. The Release run command confirms process launch and package discovery; the Project Owner has not yet confirmed that the main window remained visible and interactive. This is owner-reported local evidence, not hosted CI, clean-machine package acceptance, or performance qualification.
+
+The current MainWindow still uses the in-process RecordedFrameSource path. The next owner-approved source task is Phase 2B: integrate CaptureProcessAsyncController for Recorded files only, preserve the current user-visible playback/range/seek/EOF contract, use one in-flight Read with bounded backpressure, reconstruct owned BGR24 frames through FrameManager, and deliver them through the existing GUI-thread showFrame/Adaptor path. Keep the legacy in-process path only as an explicit development fallback; never silently fall back after a worker failure. Do not start Webcam or Direct worker migration in this phase.
