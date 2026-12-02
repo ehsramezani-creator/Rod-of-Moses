@@ -118,6 +118,9 @@ int main(int argc, char** argv)
     int framesB = 0;
     int recoveryFrames = 0;
     int staleEvents = 0;
+    std::uint64_t currentGeneration = 0;
+    std::string currentSessionId;
+    std::string sessionIdA;
     std::string failure;
 
     inputsource::CapturePipeline* pipeline = nullptr;
@@ -153,14 +156,29 @@ int main(int argc, char** argv)
                     return;
                 }
 
+                if (!event.sourceDescriptor.sourceGeneration ||
+                    *event.sourceDescriptor.sourceGeneration != event.openInfo.sourceGeneration ||
+                    event.sourceDescriptor.sourceSessionId.empty())
+                {
+                    fail("Open event omits worker generation or pipeline session identity");
+                    return;
+                }
+                currentGeneration = event.openInfo.sourceGeneration;
+                currentSessionId = event.sourceDescriptor.sourceSessionId;
                 if (phase == Phase::OpeningA)
                 {
                     openedA = true;
+                    sessionIdA = currentSessionId;
                     phase = Phase::ReadingA;
                 }
                 else if (phase == Phase::OpeningB)
                 {
                     openedB = true;
+                    if (currentSessionId == sessionIdA)
+                    {
+                        fail("source switch reused the prior pipeline session identity");
+                        return;
+                    }
                     phase = Phase::ReadingB;
                 }
                 else if (phase == Phase::Recovering)
@@ -179,9 +197,12 @@ int main(int argc, char** argv)
             case inputsource::CapturePipeline::EventType::Frame:
             {
                 if (!event.frame || !event.frame->isValid() ||
-                    event.frame->image.cols != 64 || event.frame->image.rows != 48)
+                    event.frame->image.cols != 64 || event.frame->image.rows != 48 ||
+                    !event.sourceDescriptor.sourceGeneration ||
+                    *event.sourceDescriptor.sourceGeneration != currentGeneration ||
+                    event.sourceDescriptor.sourceSessionId != currentSessionId)
                 {
-                    fail("lifecycle pipeline delivered an invalid StandardFrame");
+                    fail("lifecycle pipeline delivered an invalid frame or stale source-session provenance");
                     return;
                 }
 

@@ -89,7 +89,10 @@ int main(int argc, char** argv)
 
             case inputsource::CapturePipeline::EventType::Frame:
                 if (!event.frame || !event.frame->isValid() ||
-                    event.frame->sequence != static_cast<std::uint64_t>(framesReceived + 1))
+                    event.frame->sequence != static_cast<std::uint64_t>(framesReceived + 1) ||
+                    !event.sourceDescriptor.sourceGeneration ||
+                    *event.sourceDescriptor.sourceGeneration != event.openInfo.sourceGeneration ||
+                    event.sourceDescriptor.sourceSessionId.empty())
                 {
                     failed = true;
                     failure = "frame sequence is invalid or duplicated";
