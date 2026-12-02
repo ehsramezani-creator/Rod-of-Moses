@@ -155,6 +155,8 @@ void CapturePipeline::openOnThread(
         timer_->stop();
     readPending_ = false;
     pendingSeek_.reset();
+    awaitingPresentationAck_ = false;
+    awaitingPresentationSequence_ = 0;
     pendingOpen_ = PendingOpen{
         std::move(configuration), std::move(sourceLabel), epoch_};
     if (!session_)
@@ -235,6 +237,18 @@ void CapturePipeline::requestFrame()
     post([this] { requestFrameOnThread(); });
 }
 
+void CapturePipeline::acknowledgeFrame(std::uint64_t epoch, std::uint64_t sequence)
+{
+    post([this, epoch, sequence]
+    {
+        if (epoch != epoch_ || !awaitingPresentationAck_ ||
+            sequence != awaitingPresentationSequence_)
+            return;
+        awaitingPresentationAck_ = false;
+        awaitingPresentationSequence_ = 0;
+    });
+}
+
 void CapturePipeline::requestFrameOnThread()
 {
     if (pendingSeek_)
@@ -243,7 +257,7 @@ void CapturePipeline::requestFrameOnThread()
         return;
     }
     if (!session_ || !session_->isOpen() || session_->isBusy() ||
-        readPending_ || retirementPending_ || lockedAfterUnconfirmedShutdown_)
+        readPending_ || awaitingPresentationAck_ || retirementPending_ || lockedAfterUnconfirmedShutdown_)
         return;
 
     const auto requestEpoch = epoch_;
@@ -352,6 +366,8 @@ void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
         latestSourceDescriptor_.nominalFps = nominalFps_;
         latestSourceDescriptor_.displayName = latestSourceLabel_.toStdString();
         latestFrame_ = standardFrame;
+        awaitingPresentationAck_ = true;
+        awaitingPresentationSequence_ = standardFrame.sequence;
 
         Event event;
         event.type = EventType::Frame;
@@ -445,6 +461,8 @@ void CapturePipeline::seek(
         if (!session_ || !session_->isOpen() ||
             retirementPending_ || lockedAfterUnconfirmedShutdown_)
             return;
+        awaitingPresentationAck_ = false;
+        awaitingPresentationSequence_ = 0;
         pendingSeek_ = PendingSeek{
             targetNanoseconds, rangeStartNanoseconds, rangeEndNanoseconds, readAfter};
         dispatchPendingSeek();
@@ -631,6 +649,8 @@ void CapturePipeline::stopOnThread(bool shuttingDown, std::uint64_t requestEpoch
     epoch_ = requestEpoch;
     pendingOpen_.reset();
     pendingSeek_.reset();
+    awaitingPresentationAck_ = false;
+    awaitingPresentationSequence_ = 0;
     playbackActive_ = false;
     readPending_ = false;
     shutdownRequested_ = shutdownRequested_ || shuttingDown;
@@ -694,6 +714,8 @@ void CapturePipeline::completeRetirement(CaptureWorkerSession::Outcome outcome)
     session_.reset();
     sourceGeneration_ = 0;
     nominalFps_ = 0.0;
+    awaitingPresentationAck_ = false;
+    awaitingPresentationSequence_ = 0;
     latestFrame_.reset();
     latestSourceDescriptor_ = {};
     latestSourceLabel_.clear();
