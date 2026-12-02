@@ -349,6 +349,14 @@ void CaptureWorkerSession::continueShutdown()
         return;
     }
 
+    if (state == captureipc::CaptureProcessAsyncController::State::Unreaped)
+    {
+        Outcome outcome = failed(
+            "Worker supervisor reports an unreaped process; worker and controller state are retained.");
+        finish(std::move(shutdownCompletion_), std::move(outcome));
+        return;
+    }
+
     if (state == captureipc::CaptureProcessAsyncController::State::Stopped ||
         state == captureipc::CaptureProcessAsyncController::State::NotStarted)
         finishShutdown();
