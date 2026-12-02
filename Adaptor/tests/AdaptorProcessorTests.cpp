@@ -41,15 +41,35 @@ framecore::StandardFrame makeFrame(
 
 void testEndToEndDefaultPipeline()
 {
-    adaptor::AdaptorProcessor processor;
-    const auto start = Clock::time_point{} + 10s;
+    const auto markStage = [](const char* stage)
+    {
+        std::cerr << "[ STEP     ] " << stage << std::endl;
+    };
 
-    const auto accepted = processor.submitFrame(
-        makeFrame(1, start), QStringLiteral("Direct"));
+    markStage("AdaptorProcessor construction: begin");
+    adaptor::AdaptorProcessor processor;
+    markStage("AdaptorProcessor construction: complete");
+
+    const auto start = Clock::time_point{} + 10s;
+    markStage("StandardFrame construction: begin");
+    const auto input = makeFrame(1, start);
+    markStage("StandardFrame construction: complete");
+
+    markStage("submitFrame: begin");
+    const auto accepted = processor.submitFrame(input, QStringLiteral("Direct"));
+    markStage("submitFrame: complete");
     expect(accepted.succeeded(), "valid standardized frame passes the full pipeline");
 
+    markStage("NormalizedFrame construction: begin");
     adaptor::NormalizedFrame output;
-    expect(processor.tryGetNext(output, start), "normalized frame is available to downstream");
+    markStage("NormalizedFrame construction: complete");
+
+    markStage("tryGetNext: begin");
+    const bool available = processor.tryGetNext(output, start);
+    markStage("tryGetNext: complete");
+    expect(available, "normalized frame is available to downstream");
+
+    markStage("output contract assertions: begin");
     expect(output.isValid(), "pipeline output satisfies NormalizedFrame contract");
     expect(output.sequence == 1 && output.sourceName == "test-source",
            "pipeline preserves source identity and sequence");
@@ -59,6 +79,7 @@ void testEndToEndDefaultPipeline()
            "algorithm-facing normalized frame preserves media time and its clock domain");
     expect(output.image.size() == cv::Size(4, 2),
            "default profile preserves source dimensions");
+    markStage("test body complete; local object destruction follows");
 }
 
 void testSourceDescriptorPassesThroughProcessor()
