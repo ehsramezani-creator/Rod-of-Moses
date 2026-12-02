@@ -1331,3 +1331,12 @@ The API is deliberately synchronous and single-owner. It must be invoked seriall
 A new `CaptureProcessSupervisorTests` target covers successful worker startup/handshake, rejection of internal Hello messages as source commands without damaging the session, correlated Open/BackendNotAvailable response, and graceful Shutdown with confirmed process reap.
 
 **Validation status:** the Project Owner's 3/3 Debug and 3/3 Release result on parent commit `1de5fa2` validates the worker bootstrap and prior process/pipe tests only. Commit `f337138a086935f3c69043a647b5366d2617e88d` adds unvalidated supervisor source and test. Owner-run Debug/Release Build and focused CTest are required before this checkpoint is accepted. No hosted CI, GUI, hardware, package, profiling, or cloud execution was performed.
+
+
+## 26.49 ENG-R26-PI supervisor failure-injection tests — 2026-12-02
+
+After the Project Owner reported that commit `53011b9144a77ede5ae8ac7bb287caf83ad323f7` passed Debug and Release builds and all four focused ProcessIsolation CTest targets in each configuration, the supervisor test harness was extended.
+
+Added `CaptureWorkerFaultChild`, a dedicated test process that completes the production pipe handshake and then simulates peer disconnect, delayed response, mismatched response request ID, and invalid response type. `CaptureProcessSupervisorTests` now runs those cases in addition to the successful worker handshake/Open error/graceful-shutdown path. Each injected failure must be rejected by the supervisor and must pass through its terminate-and-confirm-reap path before the test accepts the Failed state.
+
+**Validation status:** this test-only extension is committed as source and has not yet been built or executed. The prior 4/4 Debug and 4/4 Release result on commit `53011b9` does not validate the fault child or expanded test. Owner-run Debug/Release Build and CTest are required. Malformed wire bytes, partial frame delivery, and deliberately unconfirmed cancellation completion remain deeper failure-injection work. No hosted CI, GUI, hardware, package, profiling, or cloud execution was performed.

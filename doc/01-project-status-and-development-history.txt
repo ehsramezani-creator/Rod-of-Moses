@@ -1009,3 +1009,12 @@ Added `CaptureProcessSupervisor` to the ProcessIsolation module. It creates a un
 The supervisor API is synchronous and single-owner; callers must execute it serially on a dedicated non-GUI thread. The Qt/application asynchronous controller, live MainWindow integration, source factory, deployment wiring, and source-specific migrations remain unimplemented.
 
 **Evidence boundary:** commit `f337138a086935f3c69043a647b5366d2617e88d` contains this new supervisor and test, but no Build or CTest has yet been run against it. The prior 3/3 Debug and 3/3 Release result belongs to parent commit `1de5fa2` and does not validate this new code. No GUI, hardware, package, profiling, hosted CI, or cloud validation is claimed. See ENG-R26-PI, document 17 Section 13, document 02 Section 23, and document 10 Section 26.48.
+
+
+## 55. Capture supervisor failure-injection coverage added — 2026-12-02
+
+Following the Project Owner's successful Debug and Release validation of commit `53011b9144a77ede5ae8ac7bb287caf83ad323f7` (both configurations: Build PASS and 4/4 focused CTest targets PASS), added a dedicated `CaptureWorkerFaultChild` test executable and expanded `CaptureProcessSupervisorTests`.
+
+The fault child completes the normal pipe handshake, then supports deterministic test modes for: immediate peer disconnect; delayed response beyond the request deadline; response with a mismatched request ID; and response with a type that is invalid for the outstanding Open command. The supervisor test asserts that each failure is rejected and that the supervisor reaches its post-failure Failed state only after its termination/reap path reports success. The existing successful handshake, correlated BackendNotAvailable response, and graceful shutdown test remains.
+
+This is source-level test coverage only. The new fault child and expanded tests have not yet been built or run by the Project Owner. Deeper malformed-wire/partial-frame injection and an inability-to-confirm-cancellation test remain outstanding. No local execution, hosted CI, GUI, hardware, package, or cloud validation was performed by the assistant. See ENG-R26-PI, document 17 Section 13, and document 10 Section 26.49.

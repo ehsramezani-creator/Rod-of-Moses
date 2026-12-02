@@ -53,10 +53,15 @@ if(WIN32)
         add_dependencies(CaptureWorkerHostTests InputSourceWorker)
         add_test(NAME CaptureWorkerHostUnitTests COMMAND CaptureWorkerHostTests "$<TARGET_FILE:InputSourceWorker>")
 
+        add_executable(CaptureWorkerFaultChild tests/CaptureWorkerFaultChild.cpp)
+        target_link_libraries(CaptureWorkerFaultChild PRIVATE CaptureWorkerProcess)
+        target_compile_features(CaptureWorkerFaultChild PRIVATE cxx_std_20)
+
         add_executable(CaptureProcessSupervisorTests tests/CaptureProcessSupervisorTests.cpp)
         target_link_libraries(CaptureProcessSupervisorTests PRIVATE CaptureWorkerProcess)
         target_compile_features(CaptureProcessSupervisorTests PRIVATE cxx_std_20)
-        add_dependencies(CaptureProcessSupervisorTests InputSourceWorker)
-        add_test(NAME CaptureProcessSupervisorUnitTests COMMAND CaptureProcessSupervisorTests "$<TARGET_FILE:InputSourceWorker>")
+        add_dependencies(CaptureProcessSupervisorTests InputSourceWorker CaptureWorkerFaultChild)
+        add_test(NAME CaptureProcessSupervisorUnitTests COMMAND CaptureProcessSupervisorTests
+            "$<TARGET_FILE:InputSourceWorker>" "$<TARGET_FILE:CaptureWorkerFaultChild>")
     endif()
 endif()

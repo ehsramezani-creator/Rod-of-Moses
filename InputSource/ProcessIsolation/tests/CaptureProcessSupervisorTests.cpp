@@ -1,5 +1,6 @@
 #include "CaptureProcessSupervisor.h"
 #ifdef _WIN32
+#include <Windows.h>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -21,10 +22,31 @@ std::uint32_t readUint32(const std::vector<std::byte>& payload)
         value |= static_cast<std::uint32_t>(std::to_integer<unsigned char>(payload[index])) << (index * 8U);
     return value;
 }
+void runFaultCase(const wchar_t* workerPath, const wchar_t* mode,
+                  std::chrono::milliseconds requestTimeout, const char* description)
+{
+    check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE", mode) != 0,
+          "fault mode environment variable is set");
+    captureipc::CaptureProcessSupervisor supervisor;
+    std::string error;
+    const bool started = supervisor.start(workerPath, L"", 1024U * 1024U,
+                                          std::chrono::seconds(5), std::chrono::seconds(5), error);
+    check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE", nullptr) != 0,
+          "fault mode environment variable is cleared after child launch");
+    check(started, "fault-injection worker completes the normal startup handshake");
+    if (std::wstring(mode) == L"disconnect")
+        Sleep(150);
+    captureipc::WireMessage response;
+    const bool accepted = supervisor.request(captureipc::MessageType::Open, {},
+        requestTimeout, std::chrono::seconds(5), response, error);
+    check(!accepted, description);
+    check(supervisor.state() == captureipc::CaptureProcessSupervisorState::Failed,
+          "failed request terminates the worker and confirms process reap");
+}
 }
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc != 2) return 2;
+    if (argc != 3) return 2;
     captureipc::CaptureProcessSupervisor supervisor;
     std::string error;
     check(supervisor.start(argv[1], L"", 1024U * 1024U, std::chrono::seconds(5),
@@ -52,7 +74,16 @@ int wmain(int argc, wchar_t** argv)
           "supervisor performs graceful Shutdown and confirms process exit");
     check(supervisor.state() == captureipc::CaptureProcessSupervisorState::Stopped,
           "confirmed shutdown enters Stopped state");
-    std::cout << "All CaptureProcessSupervisor tests passed.\n";
+
+    runFaultCase(argv[2], L"disconnect", std::chrono::seconds(2),
+                 "supervisor rejects a request after the worker disconnects");
+    runFaultCase(argv[2], L"delay", std::chrono::milliseconds(150),
+                 "supervisor enforces the request deadline when worker response is delayed");
+    runFaultCase(argv[2], L"wrong-id", std::chrono::seconds(2),
+                 "supervisor rejects a response with an unrelated request ID");
+    runFaultCase(argv[2], L"wrong-type", std::chrono::seconds(2),
+                 "supervisor rejects a response type that does not match Open");
+    std::cout << "All CaptureProcessSupervisor tests passed, including disconnect, timeout, and response-corruption cases.\n";
     return EXIT_SUCCESS;
 }
 #endif // _WIN32
