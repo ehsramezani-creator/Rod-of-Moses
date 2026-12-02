@@ -170,7 +170,21 @@ int main(int argc, char** argv)
                 return;
             }
             check(controller.sourceOpen(), "successful Open updates source state");
-            requestRead();
+            check(openResult.sourceMetadata.has_value(), "Open returns validated source metadata");
+            check(openResult.sourceMetadata->width == 64 && openResult.sourceMetadata->height == 48,
+                  "Open metadata dimensions match the Recorded fixture");
+            check(openResult.sourceMetadata->frameCount == 4 && openResult.sourceMetadata->sourceGeneration == 1,
+                  "Open metadata preserves frame count and source generation");
+            check(controller.seek(0, 0, openResult.sourceMetadata->durationNanoseconds,
+                [&](Controller::Result seekResult)
+                {
+                    callbacksOnOwnerThread = callbacksOnOwnerThread &&
+                        QThread::currentThread() == QCoreApplication::instance()->thread();
+                    if (seekResult.status == Controller::Status::Failed)
+                        finish(seekResult);
+                    else
+                        requestRead();
+                }), "Seek is accepted after Open completion");
         }), "Open is accepted after Start completes");
     }), "Start is accepted");
 
