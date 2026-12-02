@@ -115,7 +115,7 @@ These items are carried forward from the current develop engineering checklist. 
 ### ENG-R26-PI — Supervised process isolation for capture backends
 
 - **Status:** IN PROGRESS — PHASE 1/2A OWNER-VALIDATED; WINDOWS RECORDED PHASE 2B OWNER-VALIDATED ON a1a10a6; PHASE 2C UNIFIED PIPELINE DESIGN PROPOSED — OWNER ACCEPTANCE PENDING
-- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 20, 26.8, 26.47, 26.53–26.55; doc/02-current-application-architecture.txt, Sections 23–25; doc/17-process-isolation-architecture-EN.md.
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 20, 26.8, 26.47, 26.53–26.56; doc/02-current-application-architecture.txt, Sections 23–26; doc/17-process-isolation-architecture-EN.md.
 - **Task:** Implement a supervised child-process boundary for Direct, Recorded, and Webcam capture sessions so a blocked source operation can be escalated at the OS process boundary without forcibly terminating/detaching a C++ thread or releasing resources still owned by a live worker.
 - **Owner approval:** On 2026-12-02, the Project Owner explicitly approved reopening process isolation after the prior cooperative-only deferral. Scope is capture backends under ENG-R22. The cooperative-only in-process algorithm connector policy remains unchanged; process-isolated algorithm plugins are out of scope.
 - **Phase 0 completed:** The architecture baseline specifies one worker process per source session, named-pipe control and bounded request/response frame transport, protocol/session/request validation, Job Object containment, finite supervisor waits, confirmed-reap ownership, security, source-specific bootstrap identity, deployment, and phased acceptance.
