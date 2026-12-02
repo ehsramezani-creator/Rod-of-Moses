@@ -44,7 +44,7 @@ int main(int argc, char** argv)
             writer.write(cv::Mat(48, 64, CV_8UC3, cv::Scalar(i * 35, 90, 150)));
     }
 
-    inputsource::RecordedWorkerSession session;
+    inputsource::CaptureWorkerSession session;
     QEventLoop loop;
     QTimer watchdog;
     watchdog.setSingleShot(true);
@@ -73,7 +73,7 @@ int main(int argc, char** argv)
     std::function<void()> readNext;
     readNext = [&]
     {
-        const bool accepted = session.read([&](inputsource::RecordedWorkerSession::Outcome outcome)
+        const bool accepted = session.read([&](inputsource::CaptureWorkerSession::Outcome outcome)
         {
             callbackAffinity = callbackAffinity &&
                 QThread::currentThread() == QCoreApplication::instance()->thread();
@@ -83,7 +83,7 @@ int main(int argc, char** argv)
                 const auto metadata = session.openInfo();
                 check(metadata.has_value(), "source metadata remains available until shutdown");
                 check(session.seek(0, 0, metadata->durationNanoseconds,
-                    [&, metadata](inputsource::RecordedWorkerSession::Outcome seekOutcome)
+                    [&, metadata](inputsource::CaptureWorkerSession::Outcome seekOutcome)
                     {
                         callbackAffinity = callbackAffinity &&
                             QThread::currentThread() == QCoreApplication::instance()->thread();
@@ -92,7 +92,7 @@ int main(int argc, char** argv)
                             fail(seekOutcome.error);
                             return;
                         }
-                        check(session.read([&, metadata](inputsource::RecordedWorkerSession::Outcome replay)
+                        check(session.read([&, metadata](inputsource::CaptureWorkerSession::Outcome replay)
                         {
                             callbackAffinity = callbackAffinity &&
                                 QThread::currentThread() == QCoreApplication::instance()->thread();
@@ -109,7 +109,7 @@ int main(int argc, char** argv)
                                   "frame generation matches Open metadata");
                             check(replay.frame->descriptor.displayFrameNumber == 0,
                                   "zero-based source frame index is preserved separately from IPC sequence");
-                            check(session.shutdown([&](inputsource::RecordedWorkerSession::Outcome shutdown)
+                            check(session.shutdown([&](inputsource::CaptureWorkerSession::Outcome shutdown)
                             {
                                 callbackAffinity = callbackAffinity &&
                                     QThread::currentThread() == QCoreApplication::instance()->thread();
@@ -138,7 +138,7 @@ int main(int argc, char** argv)
     };
 
     const bool opened = session.startAndOpen(QString::fromStdString(video.string()),
-        [&](inputsource::RecordedWorkerSession::Outcome outcome)
+        [&](inputsource::CaptureWorkerSession::Outcome outcome)
         {
             callbackAffinity = callbackAffinity &&
                 QThread::currentThread() == QCoreApplication::instance()->thread();
