@@ -72,6 +72,17 @@ void rejectBadDescriptorEncoding(){
  check(captureipc::validateFrameDescriptor(d,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
  "unknown pixel format rejected");
 }
+void sourceMetadataAndSeekRoundTrip(){
+ captureipc::SourceConfiguration c;c.filePathUtf8="fixture.avi";c.rangeStartNanoseconds=1000000;c.rangeEndNanoseconds=9000000;
+ std::vector<std::byte> wire;check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::None,"range-aware source config encodes");
+ captureipc::SourceConfiguration decoded;check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None,"range-aware source config decodes");
+ check(decoded.filePathUtf8==c.filePathUtf8&&decoded.rangeStartNanoseconds==c.rangeStartNanoseconds&&decoded.rangeEndNanoseconds==c.rangeEndNanoseconds,"source path and range round-trip");
+ captureipc::SourceMetadata m{640,480,120,30000000,4000000000ULL,7},m2;check(captureipc::encodeSourceMetadata(m,wire)==captureipc::ProtocolError::None,"source metadata encodes");
+ check(captureipc::decodeSourceMetadata(wire,m2)==captureipc::ProtocolError::None&&m2.sourceGeneration==7&&m2.frameCount==120,"source metadata round-trips");
+ captureipc::SeekRequest seek{5000000,1000000,9000000},seek2;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::None,"seek request encodes");
+ check(captureipc::decodeSeekRequest(wire,seek2)==captureipc::ProtocolError::None&&seek2.targetNanoseconds==seek.targetNanoseconds,"seek request round-trips");
+ seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
-int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();
+}
+int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceMetadataAndSeekRoundTrip();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}
