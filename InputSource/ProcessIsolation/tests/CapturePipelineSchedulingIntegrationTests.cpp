@@ -62,6 +62,8 @@ int main(int argc, char** argv)
     bool shutdownComplete = false;
     bool callbackAffinity = true;
     int framesReceived = 0;
+    std::uint64_t sourceGeneration = 0;
+    std::string sourceSessionId;
     std::string failure;
     inputsource::CapturePipeline* pipeline = nullptr;
 
@@ -76,7 +78,11 @@ int main(int argc, char** argv)
             {
             case inputsource::CapturePipeline::EventType::Opened:
                 opened = event.openInfo.frameCount == 3 &&
-                    event.openInfo.sourceGeneration > 0;
+                    event.openInfo.sourceGeneration > 0 &&
+                    event.sourceDescriptor.sourceGeneration == event.openInfo.sourceGeneration &&
+                    !event.sourceDescriptor.sourceSessionId.empty();
+                sourceGeneration = event.openInfo.sourceGeneration;
+                sourceSessionId = event.sourceDescriptor.sourceSessionId;
                 if (!opened)
                 {
                     failed = true;
@@ -91,8 +97,8 @@ int main(int argc, char** argv)
                 if (!event.frame || !event.frame->isValid() ||
                     event.frame->sequence != static_cast<std::uint64_t>(framesReceived + 1) ||
                     !event.sourceDescriptor.sourceGeneration ||
-                    *event.sourceDescriptor.sourceGeneration != event.openInfo.sourceGeneration ||
-                    event.sourceDescriptor.sourceSessionId.empty())
+                    *event.sourceDescriptor.sourceGeneration != sourceGeneration ||
+                    event.sourceDescriptor.sourceSessionId != sourceSessionId)
                 {
                     failed = true;
                     failure = "frame sequence is invalid or duplicated";
