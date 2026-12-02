@@ -994,11 +994,14 @@ private:
             break;
 
         case inputsource::CapturePipeline::EventType::Frame:
+        {
+            std::uint64_t presentationSequence = 0;
             if (event.frame)
             {
                 auto frame = std::move(*event.frame);
                 showFrame(frame, event.sourceDescriptor, event.sourceLabel, true);
                 latestSourceFrame_ = std::move(frame);
+                presentationSequence = latestSourceFrame_->sequence;
                 latestRecordedVideoFrameNumber_ =
                     latestSourceFrame_->displayFrameNumber;
                 if (event.sourceLabel == QStringLiteral("Recorded"))
@@ -1043,7 +1046,10 @@ private:
             updateAdaptorButtonState();
             updateAdaptorForwardingStatusFromPlayback();
             updatePlaybackButtonState();
+            if (capturePipeline_ && presentationSequence != 0)
+                capturePipeline_->acknowledgeFrame(event.epoch, presentationSequence);
             break;
+        }
 
         case inputsource::CapturePipeline::EventType::EndOfStream:
             recordedPositionMilliseconds_ = recordedRangeEndMilliseconds_;
