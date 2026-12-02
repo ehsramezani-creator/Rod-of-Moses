@@ -75,6 +75,8 @@ void testSourceDescriptorPassesThroughProcessor()
     descriptor.nominalFps = 60.0;
     descriptor.available = true;
     descriptor.identityStable = false;
+    descriptor.sourceGeneration = 7;
+    descriptor.sourceSessionId = "capture-pipeline:2:7";
 
     adaptor::ProcessingProfile fpsProfile;
     expect(fpsProfile.setTargetFps(30.0), "delivery cap configured");
@@ -110,6 +112,8 @@ void testSourceDescriptorPassesThroughProcessor()
            output.sourceDescriptor.connectionKind == descriptor.connectionKind &&
            output.sourceDescriptor.backendId == descriptor.backendId &&
            output.sourceDescriptor.nominalFps == descriptor.nominalFps &&
+           output.sourceDescriptor.sourceGeneration == descriptor.sourceGeneration &&
+           output.sourceDescriptor.sourceSessionId == descriptor.sourceSessionId &&
            output.sourceDescriptor.available == descriptor.available &&
            output.sourceDescriptor.identityStable == descriptor.identityStable,
            "all descriptor fields reach the algorithm-facing normalized frame");
@@ -121,7 +125,9 @@ void testSourceDescriptorPassesThroughProcessor()
     expect(processor.tryGetNext(output, start), "reconfigured normalized output is delivered");
     expect(output.sourceDescriptor.sourceId == descriptor.sourceId &&
            output.sourceDescriptor.backendId == descriptor.backendId &&
-           output.sourceDescriptor.identityStable == descriptor.identityStable,
+           output.sourceDescriptor.identityStable == descriptor.identityStable &&
+           output.sourceDescriptor.sourceGeneration == descriptor.sourceGeneration &&
+           output.sourceDescriptor.sourceSessionId == descriptor.sourceSessionId,
            "source descriptor survives profile re-normalization");
     expect(output.mediaTimestamp.has_value() &&
            output.mediaTimestamp->value == std::chrono::milliseconds(1234),

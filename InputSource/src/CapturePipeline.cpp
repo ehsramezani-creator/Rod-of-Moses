@@ -233,6 +233,10 @@ void CapturePipeline::beginPendingOpen()
             latestFrame_.reset();
             latestSourceDescriptor_ = descriptorFor(configuration, sourceLabel);
             latestSourceDescriptor_.nominalFps = nominalFps_;
+            latestSourceDescriptor_.sourceGeneration = sourceGeneration_;
+            latestSourceDescriptor_.sourceSessionId =
+                "capture-pipeline:" + std::to_string(requestEpoch) + ":" +
+                std::to_string(sourceGeneration_);
             latestSourceLabel_ = sourceLabel;
 
             Event event;
@@ -397,6 +401,10 @@ void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
 
         latestSourceDescriptor_ = frame.sourceDescriptor;
         latestSourceDescriptor_.nominalFps = nominalFps_;
+        latestSourceDescriptor_.sourceGeneration = sourceGeneration_;
+        latestSourceDescriptor_.sourceSessionId =
+            "capture-pipeline:" + std::to_string(epoch_) + ":" +
+            std::to_string(sourceGeneration_);
         latestSourceDescriptor_.displayName = latestSourceLabel_.toStdString();
         latestFrame_ = standardFrame;
         awaitingPresentationAck_ = true;

@@ -87,6 +87,8 @@ CoordinateTransformV1 makeCoordinateTransform(
     transform.sourceName = source.sourceName;
     transform.sourceId = descriptor.sourceId;
     transform.frameSequence = source.sequence;
+    transform.sourceGeneration = descriptor.sourceGeneration;
+    transform.sourceSessionId = descriptor.sourceSessionId;
 
     if (source.image.cols == targetWidth && source.image.rows == targetHeight)
     {

@@ -46,6 +46,10 @@ struct SourceDescriptor
     double nominalFps = 0.0;
     bool available = true;
     bool identityStable = false;
+    // Worker source generation and parent pipeline session identity. These are
+    // distinct from the stable physical/source identifier above.
+    std::optional<std::uint64_t> sourceGeneration;
+    std::string sourceSessionId;
 };
 
 // Clock domain for an optional source/media timestamp. Presence is the validity

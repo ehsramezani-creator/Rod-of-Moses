@@ -71,6 +71,8 @@ void testSourceDescriptorIsPreserved()
     descriptor.backendId = "MediaFoundation";
     descriptor.available = true;
     descriptor.identityStable = true;
+    descriptor.sourceGeneration = 17;
+    descriptor.sourceSessionId = "capture-pipeline:4:17";
 
     const auto result = adaptor::FrameNormalizer::normalize(
         makeSource(), adaptor::ProcessingProfile{}, descriptor);
@@ -85,8 +87,10 @@ void testSourceDescriptorIsPreserved()
            "all source descriptor fields survive normalization");
     expect(result.frame.coordinateTransform->sourceId == descriptor.sourceId &&
            result.frame.coordinateTransform->sourceName == result.frame.sourceName &&
-           result.frame.coordinateTransform->frameSequence == result.frame.sequence,
-           "coordinate transform records available per-frame source provenance");
+           result.frame.coordinateTransform->frameSequence == result.frame.sequence &&
+           result.frame.coordinateTransform->sourceGeneration == descriptor.sourceGeneration &&
+           result.frame.coordinateTransform->sourceSessionId == descriptor.sourceSessionId,
+           "coordinate transform records source identity, session, generation, and frame provenance");
 
     adaptor::NormalizedFrame copy = result.frame;
     expect(copy.sourceDescriptor.sourceId == descriptor.sourceId &&
@@ -260,14 +264,28 @@ void testRectangleMapsAllCornersAndRejectsInvalidInput()
 
 void testNormalizedFrameRejectsMismatchedCoordinateProvenance()
 {
+    framecore::SourceDescriptor descriptor;
+    descriptor.sourceId = "source://camera";
+    descriptor.sourceGeneration = 17;
+    descriptor.sourceSessionId = "capture-pipeline:4:17";
     const auto result = adaptor::FrameNormalizer::normalize(
-        makeSource(), adaptor::ProcessingProfile{});
+        makeSource(), adaptor::ProcessingProfile{}, descriptor);
     expect(result.succeeded(), "normalization succeeds before provenance mismatch test");
 
     auto frame = result.frame;
     frame.coordinateTransform->frameSequence += 1;
     expect(!frame.isValid(),
            "NormalizedFrame rejects a transform from a different frame sequence");
+
+    frame = result.frame;
+    frame.sourceDescriptor.sourceGeneration = 18;
+    expect(!frame.isValid(),
+           "NormalizedFrame rejects source-generation provenance mismatch");
+
+    frame = result.frame;
+    frame.sourceDescriptor.sourceSessionId = "capture-pipeline:5:17";
+    expect(!frame.isValid(),
+           "NormalizedFrame rejects source-session identity mismatch");
 }
 
 void testInvalidSourceIsRejected()

@@ -87,7 +87,9 @@ struct NormalizedFrame final
                 transform.inputHeight != image.rows ||
                 transform.sourceName != sourceName ||
                 transform.sourceId != sourceDescriptor.sourceId ||
-                transform.frameSequence != sequence)
+                transform.frameSequence != sequence ||
+                transform.sourceGeneration != sourceDescriptor.sourceGeneration ||
+                transform.sourceSessionId != sourceDescriptor.sourceSessionId)
                 return false;
         }
 
