@@ -1,0 +1,659 @@
+#include "CapturePipeline.h"
+
+#ifdef _WIN32
+
+#include "AdaptorForwardingGate.h"
+
+#include <QMetaObject>
+#include <QTimer>
+
+#include <algorithm>
+#include <exception>
+#include <utility>
+
+namespace inputsource
+{
+namespace
+{
+framecore::SourceDescriptor descriptorFor(
+    const captureipc::SourceConfiguration& configuration,
+    const QString& sourceLabel)
+{
+    framecore::SourceDescriptor descriptor;
+    descriptor.displayName = sourceLabel.toStdString();
+    switch (configuration.type)
+    {
+    case captureipc::WorkerSourceType::RecordedFile:
+        descriptor.sourceId = configuration.filePathUtf8;
+        descriptor.sourceKind = framecore::SourceKind::RecordedFile;
+        descriptor.connectionKind = framecore::ConnectionKind::File;
+        descriptor.backendId = "InputSourceWorker/OpenCV.VideoCapture";
+        descriptor.identityStable = true;
+        break;
+    case captureipc::WorkerSourceType::WebcamDevice:
+        descriptor.sourceId = configuration.webcamSymbolicLinkUtf8;
+        descriptor.sourceKind = framecore::SourceKind::Camera;
+        descriptor.connectionKind = framecore::ConnectionKind::LocalDevice;
+        descriptor.backendId = configuration.webcamSymbolicLinkUtf8.empty()
+            ? "InputSourceWorker/OpenCV.TransientIndex"
+            : "InputSourceWorker/MediaFoundation.SymbolicLink";
+        descriptor.identityStable = !configuration.webcamSymbolicLinkUtf8.empty();
+        break;
+    case captureipc::WorkerSourceType::DirectWindow:
+        descriptor.sourceId = "hwnd:" + std::to_string(configuration.windowHandle) +
+            ":pid:" + std::to_string(configuration.targetProcessId) +
+            ":created:" + std::to_string(configuration.processCreationTime);
+        descriptor.sourceKind = framecore::SourceKind::ScreenCapture;
+        descriptor.connectionKind = framecore::ConnectionKind::LocalDevice;
+        descriptor.backendId = "InputSourceWorker/Windows.Graphics.Capture";
+        descriptor.identityStable = true;
+        break;
+    }
+    return descriptor;
+}
+} // namespace
+
+CapturePipeline::CapturePipeline(QObject* presentationContext, EventHandler handler)
+    : QObject(nullptr),
+      presentationContext_(presentationContext),
+      eventHandler_(std::move(handler))
+{
+}
+
+CapturePipeline::~CapturePipeline() = default;
+
+void CapturePipeline::post(std::function<void()> operation)
+{
+    if (!operation)
+        return;
+    QMetaObject::invokeMethod(this,
+        [this, operation = std::move(operation)]() mutable { operation(); },
+        Qt::QueuedConnection);
+}
+
+void CapturePipeline::publish(Event event)
+{
+    if (presentationContext_.isNull() || !eventHandler_)
+        return;
+
+    const QPointer<QObject> context = presentationContext_;
+    const EventHandler handler = eventHandler_;
+    QMetaObject::invokeMethod(context.data(),
+        [context, handler, event = std::move(event)]() mutable
+        {
+            if (!context.isNull() && handler)
+                handler(std::move(event));
+        },
+        Qt::QueuedConnection);
+}
+
+void CapturePipeline::initialize()
+{
+    post([this]
+    {
+        if (initialized_)
+            return;
+        timer_ = std::make_unique<QTimer>(this);
+        timer_->setTimerType(Qt::PreciseTimer);
+        QObject::connect(timer_.get(), &QTimer::timeout, this,
+            [this] { requestFrameOnThread(); });
+        forwardingGate_ = std::make_unique<AdaptorForwardingGate>();
+        adaptor::ProcessingProfile profile;
+        adaptor::AlgorithmInputSpec inputSpec;
+        const auto configured = adaptorProcessor_.configure(profile, inputSpec);
+        initialized_ = configured.succeeded();
+        if (!initialized_)
+        {
+            Event event;
+            event.type = EventType::Error;
+            event.epoch = epoch_;
+            event.message = configured.errors.empty()
+                ? QStringLiteral("Adaptor pipeline initialization failed.")
+                : QString::fromStdString(configured.errors.front());
+            publish(std::move(event));
+        }
+    });
+}
+
+void CapturePipeline::open(
+    captureipc::SourceConfiguration configuration,
+    QString sourceLabel)
+{
+    post([this, configuration = std::move(configuration),
+          sourceLabel = std::move(sourceLabel)]() mutable
+    {
+        openOnThread(std::move(configuration), std::move(sourceLabel));
+    });
+}
+
+void CapturePipeline::openOnThread(
+    captureipc::SourceConfiguration configuration,
+    QString sourceLabel)
+{
+    if (!initialized_ || lockedAfterUnconfirmedShutdown_ || shutdownRequested_)
+    {
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = epoch_;
+        event.sourceLabel = std::move(sourceLabel);
+        event.message = QStringLiteral("Capture pipeline is not available for a new source.");
+        publish(std::move(event));
+        return;
+    }
+
+    ++epoch_;
+    playbackActive_ = false;
+    if (timer_)
+        timer_->stop();
+    readPending_ = false;
+    stopRequested_ = false;
+    pendingOpen_ = PendingOpen{
+        std::move(configuration), std::move(sourceLabel), epoch_};
+    if (!session_)
+    {
+        beginPendingOpen();
+        return;
+    }
+    retireCurrentSession();
+}
+
+void CapturePipeline::beginPendingOpen()
+{
+    if (!pendingOpen_ || session_ || retirementPending_ ||
+        lockedAfterUnconfirmedShutdown_ || shutdownRequested_)
+        return;
+
+    PendingOpen request = std::move(*pendingOpen_);
+    pendingOpen_.reset();
+    if (request.epoch != epoch_)
+        return;
+
+    session_ = std::make_unique<CaptureWorkerSession>();
+    const auto requestEpoch = request.epoch;
+    const auto configuration = request.configuration;
+    const QString sourceLabel = request.sourceLabel;
+    const bool accepted = session_->startAndOpen(
+        std::move(request.configuration),
+        [this, requestEpoch, configuration, sourceLabel]
+        (CaptureWorkerSession::Outcome outcome) mutable
+        {
+            if (requestEpoch != epoch_)
+                return;
+            if (!outcome.succeeded || !outcome.openInfo)
+            {
+                Event event;
+                event.type = EventType::Error;
+                event.epoch = requestEpoch;
+                event.sourceLabel = sourceLabel;
+                event.message = QString::fromStdString(outcome.error.empty()
+                    ? "Capture worker Open returned no source metadata."
+                    : outcome.error);
+                publish(std::move(event));
+                stopRequested_ = true;
+                retireCurrentSession();
+                return;
+            }
+
+            sourceGeneration_ = outcome.openInfo->sourceGeneration;
+            processingSequence_ = 0;
+            latestFrame_.reset();
+            latestSourceDescriptor_ = descriptorFor(configuration, sourceLabel);
+            latestSourceLabel_ = sourceLabel;
+
+            Event event;
+            event.type = EventType::Opened;
+            event.epoch = requestEpoch;
+            event.sourceLabel = sourceLabel;
+            event.openInfo = *outcome.openInfo;
+            event.sourceDescriptor = latestSourceDescriptor_;
+            publish(std::move(event));
+        });
+
+    if (!accepted)
+    {
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = requestEpoch;
+        event.sourceLabel = sourceLabel;
+        event.message = QStringLiteral("Capture worker rejected Start/Open; no fallback was attempted.");
+        publish(std::move(event));
+        session_.reset();
+    }
+}
+
+void CapturePipeline::requestFrame()
+{
+    post([this] { requestFrameOnThread(); });
+}
+
+void CapturePipeline::requestFrameOnThread()
+{
+    if (!session_ || !session_->isOpen() || session_->isBusy() ||
+        readPending_ || retirementPending_ || lockedAfterUnconfirmedShutdown_)
+        return;
+
+    const auto requestEpoch = epoch_;
+    readPending_ = true;
+    if (!session_->read(
+        [this, requestEpoch](CaptureWorkerSession::Outcome outcome)
+        {
+            if (requestEpoch != epoch_)
+                return;
+            readPending_ = false;
+
+            if (outcome.endOfStream)
+            {
+                playbackActive_ = false;
+                if (timer_)
+                    timer_->stop();
+                Event event;
+                event.type = EventType::EndOfStream;
+                event.epoch = requestEpoch;
+                event.sourceLabel = latestSourceLabel_;
+                publish(std::move(event));
+                return;
+            }
+
+            if (outcome.sourceLost)
+            {
+                playbackActive_ = false;
+                if (timer_)
+                    timer_->stop();
+                Event event;
+                event.type = EventType::SourceLost;
+                event.epoch = requestEpoch;
+                event.sourceLabel = latestSourceLabel_;
+                event.message = QString::fromStdString(outcome.error);
+                publish(std::move(event));
+                stopRequested_ = true;
+                retireCurrentSession();
+                return;
+            }
+
+            if (outcome.noFrameYet)
+                return;
+
+            if (!outcome.succeeded || !outcome.frame)
+            {
+                playbackActive_ = false;
+                if (timer_)
+                    timer_->stop();
+                Event event;
+                event.type = EventType::Error;
+                event.epoch = requestEpoch;
+                event.sourceLabel = latestSourceLabel_;
+                event.message = QString::fromStdString(outcome.error.empty()
+                    ? "Capture worker Read failed without a frame."
+                    : outcome.error);
+                publish(std::move(event));
+                stopRequested_ = true;
+                retireCurrentSession();
+                return;
+            }
+
+            if (outcome.frame->descriptor.sourceGeneration != sourceGeneration_)
+            {
+                Event event;
+                event.type = EventType::Error;
+                event.epoch = requestEpoch;
+                event.sourceLabel = latestSourceLabel_;
+                event.message = QStringLiteral("Rejected a frame from a stale worker generation.");
+                publish(std::move(event));
+                stopRequested_ = true;
+                retireCurrentSession();
+                return;
+            }
+
+            processFrame(std::move(*outcome.frame));
+        }))
+    {
+        readPending_ = false;
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = requestEpoch;
+        event.sourceLabel = latestSourceLabel_;
+        event.message = QStringLiteral("Capture worker rejected Read; no fallback was attempted.");
+        publish(std::move(event));
+    }
+}
+
+void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
+{
+    try
+    {
+        ++processingSequence_;
+        auto standardFrame = frameManager_.process(
+            frame.rawFrame, latestSourceLabel_.toStdString(), processingSequence_);
+        if (!standardFrame.isValid())
+            throw std::runtime_error("FrameManager returned an invalid StandardFrame.");
+
+        if (frame.descriptor.displayFrameNumber > 0)
+            standardFrame.displayFrameNumber = frame.descriptor.displayFrameNumber + 1;
+        else
+            standardFrame.displayFrameNumber = frame.descriptor.sequence;
+
+        latestSourceDescriptor_ = frame.sourceDescriptor;
+        latestSourceDescriptor_.displayName = latestSourceLabel_.toStdString();
+        latestFrame_ = standardFrame;
+
+        Event event;
+        event.type = EventType::Frame;
+        event.epoch = epoch_;
+        event.sourceLabel = latestSourceLabel_;
+        event.frame = std::move(standardFrame);
+        event.sourceDescriptor = latestSourceDescriptor_;
+
+        if (forwardingGate_ && forwardingGate_->isActive())
+        {
+            std::uint64_t streamSequence = 0;
+            if (forwardingGate_->nextSequence(streamSequence))
+            {
+                framecore::StandardFrame adaptorFrame = *latestFrame_;
+                forwardingGate_->stampFrame(adaptorFrame, streamSequence);
+                const auto submitted = adaptorProcessor_.submitFrame(
+                    adaptorFrame, latestSourceDescriptor_, latestSourceLabel_, true);
+                if (submitted.succeeded())
+                {
+                    adaptor::NormalizedFrame normalized;
+                    while (adaptorProcessor_.tryGetNext(normalized))
+                        ++adaptorFramesPrepared_;
+                    event.adaptorInputInfo = adaptorProcessor_.inputInfo();
+                    event.adaptorStats = adaptorProcessor_.temporalStats();
+                    event.adaptorFramesPrepared = adaptorFramesPrepared_;
+                    event.adaptorForwarding = true;
+                }
+                else
+                {
+                    forwardingGate_->rollbackSequence(streamSequence);
+                    event.message = submitted.errors.empty()
+                        ? QStringLiteral("Adaptor rejected the source frame.")
+                        : QString::fromStdString(submitted.errors.front());
+                }
+            }
+            else
+            {
+                forwardingGate_->deactivate();
+                event.message = QStringLiteral("Adaptor sequence exhausted; forwarding paused.");
+            }
+        }
+        publish(std::move(event));
+    }
+    catch (const std::exception& error)
+    {
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = epoch_;
+        event.sourceLabel = latestSourceLabel_;
+        event.message = QString::fromLocal8Bit(error.what());
+        publish(std::move(event));
+        stopRequested_ = true;
+        retireCurrentSession();
+    }
+}
+
+void CapturePipeline::startPlayback(int intervalMilliseconds)
+{
+    post([this, intervalMilliseconds]
+    {
+        if (!session_ || !session_->isOpen() || !timer_ ||
+            lockedAfterUnconfirmedShutdown_ || shutdownRequested_)
+            return;
+        playbackActive_ = true;
+        timer_->setInterval(std::clamp(intervalMilliseconds, 1, 1000));
+        if (!timer_->isActive())
+            timer_->start();
+        requestFrameOnThread();
+    });
+}
+
+void CapturePipeline::pausePlayback()
+{
+    post([this]
+    {
+        playbackActive_ = false;
+        if (timer_)
+            timer_->stop();
+    });
+}
+
+void CapturePipeline::seek(
+    std::uint64_t targetNanoseconds,
+    std::uint64_t rangeStartNanoseconds,
+    std::uint64_t rangeEndNanoseconds,
+    bool readAfter)
+{
+    post([this, targetNanoseconds, rangeStartNanoseconds,
+          rangeEndNanoseconds, readAfter]
+    {
+        if (!session_ || !session_->isOpen() || session_->isBusy() ||
+            retirementPending_ || lockedAfterUnconfirmedShutdown_)
+            return;
+        const auto requestEpoch = epoch_;
+        if (!session_->seek(targetNanoseconds, rangeStartNanoseconds, rangeEndNanoseconds,
+            [this, requestEpoch, readAfter](CaptureWorkerSession::Outcome outcome)
+            {
+                if (requestEpoch != epoch_)
+                    return;
+                if (!outcome.succeeded)
+                {
+                    Event event;
+                    event.type = EventType::Error;
+                    event.epoch = requestEpoch;
+                    event.sourceLabel = latestSourceLabel_;
+                    event.message = QString::fromStdString(outcome.error.empty()
+                        ? "Capture worker Seek failed."
+                        : outcome.error);
+                    publish(std::move(event));
+                    return;
+                }
+                if (readAfter)
+                    requestFrameOnThread();
+            }))
+        {
+            Event event;
+            event.type = EventType::Error;
+            event.epoch = requestEpoch;
+            event.sourceLabel = latestSourceLabel_;
+            event.message = QStringLiteral("Capture worker rejected Seek.");
+            publish(std::move(event));
+        }
+    });
+}
+
+void CapturePipeline::setAdaptorActive(bool active)
+{
+    post([this, active]
+    {
+        if (!forwardingGate_ || lockedAfterUnconfirmedShutdown_)
+            return;
+        if (active)
+        {
+            if (!latestFrame_ || !forwardingGate_->activate())
+                return;
+            submitLatestFrameToAdaptor();
+        }
+        else
+        {
+            forwardingGate_->deactivate();
+        }
+
+        Event event;
+        event.type = EventType::AdaptorUpdated;
+        event.epoch = epoch_;
+        event.sourceLabel = latestSourceLabel_;
+        event.adaptorForwarding = forwardingGate_->isActive();
+        event.adaptorFramesPrepared = adaptorFramesPrepared_;
+        if (adaptorProcessor_.hasInputFrame())
+        {
+            event.adaptorInputInfo = adaptorProcessor_.inputInfo();
+            event.adaptorStats = adaptorProcessor_.temporalStats();
+        }
+        publish(std::move(event));
+    });
+}
+
+void CapturePipeline::submitLatestFrameToAdaptor()
+{
+    if (!latestFrame_ || !forwardingGate_ || !forwardingGate_->isActive())
+        return;
+    std::uint64_t streamSequence = 0;
+    if (!forwardingGate_->nextSequence(streamSequence))
+        return;
+
+    framecore::StandardFrame frame = *latestFrame_;
+    forwardingGate_->stampFrame(frame, streamSequence);
+    const auto result = adaptorProcessor_.submitFrame(
+        frame, latestSourceDescriptor_, latestSourceLabel_, true);
+    if (!result.succeeded())
+    {
+        forwardingGate_->rollbackSequence(streamSequence);
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = epoch_;
+        event.sourceLabel = latestSourceLabel_;
+        event.message = result.errors.empty()
+            ? QStringLiteral("Adaptor rejected the latest source frame.")
+            : QString::fromStdString(result.errors.front());
+        publish(std::move(event));
+        return;
+    }
+
+    adaptor::NormalizedFrame normalized;
+    while (adaptorProcessor_.tryGetNext(normalized))
+        ++adaptorFramesPrepared_;
+
+    Event event;
+    event.type = EventType::AdaptorUpdated;
+    event.epoch = epoch_;
+    event.sourceLabel = latestSourceLabel_;
+    event.adaptorForwarding = true;
+    event.adaptorFramesPrepared = adaptorFramesPrepared_;
+    event.adaptorInputInfo = adaptorProcessor_.inputInfo();
+    event.adaptorStats = adaptorProcessor_.temporalStats();
+    publish(std::move(event));
+}
+
+void CapturePipeline::resetAdaptor()
+{
+    post([this]
+    {
+        if (!forwardingGate_)
+            return;
+        const bool wasActive = forwardingGate_->isActive();
+        adaptorProcessor_.disconnectSource();
+        adaptorFramesPrepared_ = 0;
+        forwardingGate_->resetSequence();
+        if (wasActive && latestFrame_)
+            submitLatestFrameToAdaptor();
+
+        Event event;
+        event.type = EventType::AdaptorUpdated;
+        event.epoch = epoch_;
+        event.sourceLabel = latestSourceLabel_;
+        event.adaptorForwarding = forwardingGate_->isActive();
+        event.adaptorFramesPrepared = adaptorFramesPrepared_;
+        if (adaptorProcessor_.hasInputFrame())
+        {
+            event.adaptorInputInfo = adaptorProcessor_.inputInfo();
+            event.adaptorStats = adaptorProcessor_.temporalStats();
+        }
+        publish(std::move(event));
+    });
+}
+
+void CapturePipeline::stop()
+{
+    post([this] { stopOnThread(false); });
+}
+
+void CapturePipeline::shutdown()
+{
+    post([this] { stopOnThread(true); });
+}
+
+void CapturePipeline::stopOnThread(bool shuttingDown)
+{
+    ++epoch_;
+    pendingOpen_.reset();
+    playbackActive_ = false;
+    readPending_ = false;
+    stopRequested_ = true;
+    shutdownRequested_ = shutdownRequested_ || shuttingDown;
+    if (timer_)
+        timer_->stop();
+
+    if (retirementPending_)
+        return;
+    if (!session_)
+    {
+        Event event;
+        event.type = shutdownRequested_ ? EventType::ShutdownComplete : EventType::Stopped;
+        event.epoch = epoch_;
+        publish(std::move(event));
+        return;
+    }
+    retireCurrentSession();
+}
+
+void CapturePipeline::retireCurrentSession()
+{
+    if (!session_ || retirementPending_ || lockedAfterUnconfirmedShutdown_)
+        return;
+
+    retirementPending_ = true;
+    if (!session_->shutdown(
+        [this](CaptureWorkerSession::Outcome outcome)
+        {
+            completeRetirement(std::move(outcome));
+        }))
+    {
+        retirementPending_ = false;
+        lockedAfterUnconfirmedShutdown_ = true;
+        Event event;
+        event.type = EventType::ShutdownFailed;
+        event.epoch = epoch_;
+        event.sourceLabel = latestSourceLabel_;
+        event.message = QStringLiteral("Capture worker rejected shutdown; the session remains retained and source access is locked.");
+        publish(std::move(event));
+    }
+}
+
+void CapturePipeline::completeRetirement(CaptureWorkerSession::Outcome outcome)
+{
+    retirementPending_ = false;
+    if (!outcome.succeeded)
+    {
+        lockedAfterUnconfirmedShutdown_ = true;
+        Event event;
+        event.type = EventType::ShutdownFailed;
+        event.epoch = epoch_;
+        event.sourceLabel = latestSourceLabel_;
+        event.message = QString::fromStdString(outcome.error.empty()
+            ? "Capture worker termination was not confirmed; session state is retained."
+            : outcome.error);
+        publish(std::move(event));
+        pendingOpen_.reset();
+        return;
+    }
+
+    session_.reset();
+    sourceGeneration_ = 0;
+    latestFrame_.reset();
+    latestSourceDescriptor_ = {};
+    latestSourceLabel_.clear();
+
+    if (pendingOpen_ && !shutdownRequested_)
+    {
+        beginPendingOpen();
+        return;
+    }
+
+    Event event;
+    event.type = shutdownRequested_ ? EventType::ShutdownComplete : EventType::Stopped;
+    event.epoch = epoch_;
+    publish(std::move(event));
+}
+
+} // namespace inputsource
+
+#endif // _WIN32
