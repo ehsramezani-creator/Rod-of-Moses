@@ -78,6 +78,13 @@ if(WIN32)
    VERBATIM)
   add_test(NAME CapturePipelineSchedulingIntegrationTests COMMAND CapturePipelineSchedulingIntegrationTests)
   set_tests_properties(CapturePipelineSchedulingIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 90)
+
+  add_executable(CapturePipelineFailureInjectionTests
+   ProcessIsolation/tests/CapturePipelineFailureInjectionTests.cpp)
+  target_link_libraries(CapturePipelineFailureInjectionTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
+  target_compile_features(CapturePipelineFailureInjectionTests PRIVATE cxx_std_20)
+  add_test(NAME CapturePipelineFailureInjectionTests COMMAND CapturePipelineFailureInjectionTests)
+  set_tests_properties(CapturePipelineFailureInjectionTests PROPERTIES LABELS "windows;integration" TIMEOUT 30)
  endif()
 endif()
 if(BUILD_TESTING)

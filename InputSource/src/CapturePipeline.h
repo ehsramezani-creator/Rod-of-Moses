@@ -59,8 +59,10 @@ public:
     };
 
     using EventHandler = std::function<void(Event)>;
+    using SessionFactory = std::function<std::unique_ptr<CaptureWorkerSession>()>;
 
-    CapturePipeline(QObject* presentationContext, EventHandler handler);
+    CapturePipeline(QObject* presentationContext, EventHandler handler,
+                    SessionFactory sessionFactory = {});
     ~CapturePipeline() override;
 
     CapturePipeline(const CapturePipeline&) = delete;
@@ -113,6 +115,7 @@ private:
 
     QPointer<QObject> presentationContext_;
     EventHandler eventHandler_;
+    SessionFactory sessionFactory_;
     std::unique_ptr<CaptureWorkerSession> session_;
     std::unique_ptr<QTimer> timer_;
     framecore::FrameManager frameManager_;

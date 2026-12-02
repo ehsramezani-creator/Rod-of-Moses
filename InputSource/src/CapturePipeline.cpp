@@ -55,11 +55,15 @@ framecore::SourceDescriptor descriptorFor(
 }
 } // namespace
 
-CapturePipeline::CapturePipeline(QObject* presentationContext, EventHandler handler)
+CapturePipeline::CapturePipeline(QObject* presentationContext, EventHandler handler,
+    SessionFactory sessionFactory)
     : QObject(nullptr),
       presentationContext_(presentationContext),
-      eventHandler_(std::move(handler))
+      eventHandler_(std::move(handler)),
+      sessionFactory_(std::move(sessionFactory))
 {
+    if (!sessionFactory_)
+        sessionFactory_ = [] { return std::make_unique<CaptureWorkerSession>(); };
 }
 
 CapturePipeline::~CapturePipeline() = default;
@@ -199,7 +203,22 @@ void CapturePipeline::beginPendingOpen()
     if (request.epoch != epoch_)
         return;
 
-    session_ = std::make_unique<CaptureWorkerSession>();
+    session_ = sessionFactory_ ? sessionFactory_() : nullptr;
+    if (!session_)
+    {
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = request.epoch;
+        event.sourceLabel = request.sourceLabel;
+        event.message = QStringLiteral("Capture pipeline session factory returned no session.");
+        publish(std::move(event));
+        Event stopped;
+        stopped.type = EventType::Stopped;
+        stopped.epoch = request.epoch;
+        stopped.sourceLabel = request.sourceLabel;
+        publish(std::move(stopped));
+        return;
+    }
     const auto requestEpoch = request.epoch;
     const auto configuration = request.configuration;
     const QString sourceLabel = request.sourceLabel;

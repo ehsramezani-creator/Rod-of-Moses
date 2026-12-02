@@ -16,7 +16,7 @@
 namespace inputsource
 {
 
-class CaptureWorkerSession final : public QObject
+class CaptureWorkerSession : public QObject
 {
 public:
     struct OpenInfo final
@@ -55,18 +55,18 @@ public:
     CaptureWorkerSession(const CaptureWorkerSession&) = delete;
     CaptureWorkerSession& operator=(const CaptureWorkerSession&) = delete;
 
-    bool startAndOpen(const QString& filePath, Completion completion);
-    bool startAndOpen(captureipc::SourceConfiguration configuration, Completion completion);
-    bool close(Completion completion);
-    bool read(Completion completion);
-    bool seek(std::uint64_t targetNanoseconds,
+    virtual bool startAndOpen(const QString& filePath, Completion completion);
+    virtual bool startAndOpen(captureipc::SourceConfiguration configuration, Completion completion);
+    virtual bool close(Completion completion);
+    virtual bool read(Completion completion);
+    virtual bool seek(std::uint64_t targetNanoseconds,
               std::uint64_t rangeStartNanoseconds,
               std::uint64_t rangeEndNanoseconds,
               Completion completion);
-    bool shutdown(Completion completion = {});
+    virtual bool shutdown(Completion completion = {});
 
-    bool isBusy() const noexcept;
-    bool isOpen() const noexcept;
+    virtual bool isBusy() const noexcept;
+    virtual bool isOpen() const noexcept;
     std::optional<OpenInfo> openInfo() const noexcept;
     std::optional<captureipc::SourceConfiguration> sourceConfiguration() const;
 
