@@ -86,6 +86,8 @@ Read only the documents relevant to the assigned task. [`doc/README-EN.txt`](doc
 | `doc/13-ai-agent-roadmap-EN.txt` | Planning-only Developer/Reviewer roadmap |
 | `doc/14-documentation-review-consolidated.txt` | Non-canonical synthesis, subordinate to owning documents |
 | `doc/15-historical-repository-tree-map.txt` | Historical tree map; not a current repository inventory |
+| `doc/16-visual-algorithm-development-environment-EN.md` | Proposed visual algorithm development environment; planning reference only |
+| `doc/17-process-isolation-architecture-EN.md` | Owner-approved capture worker process-isolation architecture and phased acceptance |
 | `doc/project-analysis/` | External project research, comparisons, templates, and registry |
 
 ## 6. Engineering invariants
