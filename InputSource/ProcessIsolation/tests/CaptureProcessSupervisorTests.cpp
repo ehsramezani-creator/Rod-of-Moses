@@ -50,7 +50,11 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  check(response.type==captureipc::MessageType::Frame,"range start returns a frame");
  captureipc::FrameDescriptor ranged;check(captureipc::decodeFrameDescriptor(std::span<const std::byte>(response.payload.data(),captureipc::FrameDescriptorWireSize),ranged)==captureipc::ProtocolError::None,"ranged frame descriptor decodes");
  check(ranged.sequence==5&&ranged.displayFrameNumber==1&&ranged.mediaTimestampNanoseconds>=100000000ULL,"seek preserves monotonic IPC sequence and actual source frame number");
- check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"second ranged read returns end-of-range");
+ check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"second ranged frame read completes");
+ check(response.type==captureipc::MessageType::Frame,"frame inside the exclusive range is delivered");
+ captureipc::FrameDescriptor rangedSecond;check(captureipc::decodeFrameDescriptor(std::span<const std::byte>(response.payload.data(),captureipc::FrameDescriptorWireSize),rangedSecond)==captureipc::ProtocolError::None,"second ranged descriptor decodes");
+ check(rangedSecond.sequence==6&&rangedSecond.displayFrameNumber==2,"post-seek sequence stays monotonic and frame index advances");
+ check(supervisor.request(captureipc::MessageType::Read,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"exclusive range end response received");
  check(response.type==captureipc::MessageType::NoFrame,"exclusive range end is enforced by worker");
 
  check(supervisor.request(captureipc::MessageType::Close,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Recorded source closes");
