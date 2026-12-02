@@ -70,6 +70,7 @@ public:
     void initialize();
     std::uint64_t open(captureipc::SourceConfiguration configuration, QString sourceLabel);
     void requestFrame();
+    void acknowledgeFrame(std::uint64_t epoch, std::uint64_t sequence);
     void startPlayback(int intervalMilliseconds);
     void pausePlayback();
     void seek(std::uint64_t targetNanoseconds,
@@ -130,6 +131,8 @@ private:
     std::uint64_t adaptorFramesPrepared_ = 0;
     bool initialized_ = false;
     bool readPending_ = false;
+    bool awaitingPresentationAck_ = false;
+    std::uint64_t awaitingPresentationSequence_ = 0;
     bool playbackActive_ = false;
     bool retirementPending_ = false;
     bool shutdownRequested_ = false;
