@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <stdexcept>
 #include <utility>
 
 namespace inputsource
@@ -146,7 +147,6 @@ void CapturePipeline::openOnThread(
     if (timer_)
         timer_->stop();
     readPending_ = false;
-    stopRequested_ = false;
     pendingOpen_ = PendingOpen{
         std::move(configuration), std::move(sourceLabel), epoch_};
     if (!session_)
@@ -189,15 +189,16 @@ void CapturePipeline::beginPendingOpen()
                     ? "Capture worker Open returned no source metadata."
                     : outcome.error);
                 publish(std::move(event));
-                stopRequested_ = true;
                 retireCurrentSession();
                 return;
             }
 
             sourceGeneration_ = outcome.openInfo->sourceGeneration;
+            nominalFps_ = outcome.openInfo->fps;
             processingSequence_ = 0;
             latestFrame_.reset();
             latestSourceDescriptor_ = descriptorFor(configuration, sourceLabel);
+            latestSourceDescriptor_.nominalFps = nominalFps_;
             latestSourceLabel_ = sourceLabel;
 
             Event event;
@@ -265,8 +266,7 @@ void CapturePipeline::requestFrameOnThread()
                 event.sourceLabel = latestSourceLabel_;
                 event.message = QString::fromStdString(outcome.error);
                 publish(std::move(event));
-                stopRequested_ = true;
-                retireCurrentSession();
+                        retireCurrentSession();
                 return;
             }
 
@@ -286,8 +286,7 @@ void CapturePipeline::requestFrameOnThread()
                     ? "Capture worker Read failed without a frame."
                     : outcome.error);
                 publish(std::move(event));
-                stopRequested_ = true;
-                retireCurrentSession();
+                            retireCurrentSession();
                 return;
             }
 
@@ -333,6 +332,7 @@ void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
             standardFrame.displayFrameNumber = frame.descriptor.sequence;
 
         latestSourceDescriptor_ = frame.sourceDescriptor;
+        latestSourceDescriptor_.nominalFps = nominalFps_;
         latestSourceDescriptor_.displayName = latestSourceLabel_.toStdString();
         latestFrame_ = standardFrame;
 
@@ -638,6 +638,7 @@ void CapturePipeline::completeRetirement(CaptureWorkerSession::Outcome outcome)
 
     session_.reset();
     sourceGeneration_ = 0;
+    nominalFps_ = 0.0;
     latestFrame_.reset();
     latestSourceDescriptor_ = {};
     latestSourceLabel_.clear();
