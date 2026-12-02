@@ -713,3 +713,10 @@ The Project Owner accepted Phase 2C. On develop, source changes now implement pr
 - The robust source-level fix is to parenthesize the member name: `(std::numeric_limits<T>::max)()`. This prevents function-like macro invocation even if a Windows header or precompiled header defines `max` before this translation unit.
 - Both `uintptr_t` and `uint64_t` call sites were updated on `develop`.
 - No local build or tests were run by the assistant. User must pull and rerun Debug build.
+
+
+## 2026-12-02 — Debug build follow-up: stale worker-session header include
+- User reran the Debug build after a successful CMake configure and the earlier Windows `max` macro issue was resolved: `CaptureWorkerSourceFactory.cpp` compiled successfully.
+- The build then failed because `InputSource/src/RecordedWorkerSession.cpp` included the nonexistent `CaptureWorkerSession.h`. The repository's actual public header is `InputSource/src/RecordedWorkerSession.h`, which declares `CaptureWorkerSession` and its `RecordedWorkerSession` compatibility alias; `main.cpp` and `RecordedWorkerSessionTests.cpp` already include that existing header.
+- Corrected the stale include in `InputSource/src/RecordedWorkerSession.cpp` to `RecordedWorkerSession.h` in commit `d686cf7e65143735d7635a754cf193a653377685` on `develop`.
+- No local build or tests were run by the assistant. User validation is required.
