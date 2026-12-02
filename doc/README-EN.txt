@@ -85,7 +85,7 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 - `doc/12-development-history-archive.txt` (detailed chronology)
 - `doc/13-ai-agent-roadmap-EN.txt` (planning-only AI-agent roadmap)
 - `doc/14-documentation-review-consolidated.txt` (supplemental synthesis)
-- `doc/15-historical-repository-tree-map.txt` (historical directory map)
+- `doc/15-historical-repository-tree-map.txt` (historical directory map)\n- `doc/17-process-isolation-architecture-EN.md` (owner-approved capture worker process architecture)
 
 ### Supplemental cross-document synthesis
 - `doc/14-documentation-review-consolidated.txt` — non-canonical synthesis of the topic documents. It is subordinate to the owning documents and must be reconciled after changes to canonical sources.

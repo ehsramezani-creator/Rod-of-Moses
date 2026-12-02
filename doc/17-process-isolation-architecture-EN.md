@@ -191,6 +191,6 @@ ENG-R21 must supply maximum frame dimensions/bytes and resource budgets. Exact o
 
 ## 13. Current implementation status
 
-As of this design checkpoint, MainWindow still constructs and owns DirectFrameSource, RecordedFrameSource, and WebcamFrameSource in-process. No worker executable, process supervisor, IPC channel, Job Object, or process-isolated source is implemented. No build, test, GUI, hardware, package, profiling, or CI validation has been run for this design.
+As of the Phase 1 source checkpoint, MainWindow still constructs and owns DirectFrameSource, RecordedFrameSource, and WebcamFrameSource in-process. The ProcessIsolation module now contains the versioned message/frame codec, protocol tests, Windows Job Object process launcher/termination wrapper, and a process-test helper. The named-pipe transport/ACL/handshake, production worker executable, source factory, and live source supervisor are not implemented. These source changes have not been built or tested. No GUI, hardware, package, profiling, or CI validation has been run.
 
 **The first executable deliverable is Phase 1.** The current in-process source path remains unchanged and is not described as bounded.
