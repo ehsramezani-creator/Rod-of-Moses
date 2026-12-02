@@ -23,7 +23,8 @@ std::uint32_t readUint32(const std::vector<std::byte>& payload)
     return value;
 }
 void runFaultCase(const wchar_t* workerPath, const wchar_t* mode,
-                  std::chrono::milliseconds requestTimeout, const char* description)
+                  std::chrono::milliseconds requestTimeout, const char* description,
+                  captureipc::MessageType requestType = captureipc::MessageType::Open)
 {
     check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE", mode) != 0,
           "fault mode environment variable is set");
@@ -37,7 +38,7 @@ void runFaultCase(const wchar_t* workerPath, const wchar_t* mode,
     if (std::wstring(mode) == L"disconnect")
         Sleep(150);
     captureipc::WireMessage response;
-    const bool accepted = supervisor.request(captureipc::MessageType::Open, {},
+    const bool accepted = supervisor.request(requestType, {},
         requestTimeout, std::chrono::seconds(5), response, error);
     check(!accepted, description);
     check(supervisor.state() == captureipc::CaptureProcessSupervisorState::Failed,
@@ -83,7 +84,20 @@ int wmain(int argc, wchar_t** argv)
                  "supervisor rejects a response with an unrelated request ID");
     runFaultCase(argv[2], L"wrong-type", std::chrono::seconds(2),
                  "supervisor rejects a response type that does not match Open");
-    std::cout << "All CaptureProcessSupervisor tests passed, including disconnect, timeout, and response-corruption cases.\n";
+    runFaultCase(argv[2], L"bad-magic", std::chrono::seconds(2),
+                 "supervisor rejects a response with malformed wire magic");
+    runFaultCase(argv[2], L"bad-version", std::chrono::seconds(2),
+                 "supervisor rejects an unsupported wire protocol version");
+    runFaultCase(argv[2], L"invalid-type", std::chrono::seconds(2),
+                 "supervisor rejects an unknown wire message type");
+    runFaultCase(argv[2], L"partial-header", std::chrono::seconds(2),
+                 "supervisor rejects a peer that closes during a wire header");
+    runFaultCase(argv[2], L"partial-payload", std::chrono::seconds(2),
+                 "supervisor rejects a peer that closes during a message payload");
+    runFaultCase(argv[2], L"partial-frame", std::chrono::seconds(2),
+                 "supervisor rejects a frame whose pixel payload is truncated",
+                 captureipc::MessageType::Read);
+    std::cout << "All CaptureProcessSupervisor tests passed, including malformed wire, partial-frame, and worker-failure cases.\n";
     return EXIT_SUCCESS;
 }
 #endif // _WIN32

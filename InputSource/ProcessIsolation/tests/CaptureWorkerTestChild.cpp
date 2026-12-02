@@ -24,6 +24,29 @@ int wmain(int argc, wchar_t** argv)
             Sleep(1000);
     }
 
+    if (argc == 3 && std::wcscmp(argv[1], L"--pipe-stall-client") == 0)
+    {
+        captureipc::WindowsNamedPipe pipe;
+        std::string error;
+        if (!pipe.connectClient(argv[2], error))
+            return 20;
+
+        captureipc::WireMessage hello;
+        if (!pipe.receive(hello, 256U * 1024U, std::chrono::seconds(5), error) ||
+            hello.type != captureipc::MessageType::Hello)
+            return 21;
+
+        captureipc::WireMessage acknowledgement;
+        acknowledgement.type = captureipc::MessageType::HelloAck;
+        acknowledgement.requestId = hello.requestId;
+        acknowledgement.sessionNonce = hello.sessionNonce;
+        if (!pipe.send(acknowledgement, 256U * 1024U, std::chrono::seconds(5), error))
+            return 22;
+
+        Sleep(INFINITE);
+        return 0;
+    }
+
     if (argc == 4 && std::wcscmp(argv[1], L"--pipe-client") == 0)
     {
         captureipc::WindowsNamedPipe pipe;

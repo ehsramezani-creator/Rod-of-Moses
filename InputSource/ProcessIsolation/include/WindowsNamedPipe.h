@@ -20,10 +20,22 @@
 
 namespace captureipc
 {
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+struct WindowsNamedPipeTestHooks final
+{
+    DWORD (WINAPI* waitForSingleObject)(HANDLE handle, DWORD timeout, void* context) = nullptr;
+    void* context = nullptr;
+};
+#endif
+
 class WindowsNamedPipe final
 {
 public:
     WindowsNamedPipe() = default;
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    explicit WindowsNamedPipe(const WindowsNamedPipeTestHooks* testHooks) noexcept
+        : testHooks_(testHooks) {}
+#endif
     ~WindowsNamedPipe();
 
     WindowsNamedPipe(const WindowsNamedPipe&) = delete;
@@ -60,6 +72,7 @@ private:
     bool beginPending(std::string& error);
     void resetPending() noexcept;
     static DWORD timeoutToMilliseconds(std::chrono::milliseconds timeout) noexcept;
+    DWORD waitForSingleObject(HANDLE handle, DWORD timeout) noexcept;
 
     HANDLE pipe_ = INVALID_HANDLE_VALUE;
     HANDLE pendingEvent_ = nullptr;
@@ -69,6 +82,9 @@ private:
     bool server_ = false;
     bool faulted_ = false;
     std::vector<std::byte> ioBuffer_;
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    const WindowsNamedPipeTestHooks* testHooks_ = nullptr;
+#endif
 };
 } // namespace captureipc
 

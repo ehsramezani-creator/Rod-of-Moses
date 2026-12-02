@@ -20,10 +20,17 @@ void messageRoundTrip(){
 void rejectMalformedMessages(){
  captureipc::WireMessage in;in.type=captureipc::MessageType::Hello;in.requestId=1;in.sessionNonce=nonce();in.payload={std::byte{0xAA}};
  std::vector<std::byte> wire;check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::None,"baseline encodes");
- auto bad=wire;bad[0]=std::byte{0};captureipc::WireMessage out;
- check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::BadMagic,"bad magic rejected");
+ auto bad=wire;captureipc::WireMessage out;
+ bad.resize(12);check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::Truncated,"partial header rejected");
+ bad=wire;bad[0]=std::byte{0};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::BadMagic,"bad magic rejected");
+ bad=wire;bad[4]=std::byte{2};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::UnsupportedVersion,"unsupported major version rejected");
+ bad=wire;bad[8]=std::byte{0xFF};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::InvalidMessageType,"unknown message type rejected");
  bad=wire;bad.pop_back();check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::SizeMismatch,"truncated payload rejected");
  bad=wire;bad[36]=std::byte{9};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::PayloadTooLarge,"oversized payload rejected");
+ bad=wire;bad[12]=std::byte{0};for(std::size_t i=13;i<20;++i)bad[i]=std::byte{0};
+ check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::InvalidRequestId,"zero wire request ID rejected");
+ bad=wire;for(std::size_t i=20;i<36;++i)bad[i]=std::byte{0};
+ check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::InvalidRequestId,"zero wire nonce rejected");
  in.flags=1;check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::InvalidFlags,"unknown flags rejected");
  in.flags=0;in.requestId=0;check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::InvalidRequestId,"zero request id rejected");
  in.requestId=1;in.sessionNonce={};check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::InvalidRequestId,"zero nonce rejected");

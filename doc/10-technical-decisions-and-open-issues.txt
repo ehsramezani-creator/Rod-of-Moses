@@ -1340,3 +1340,18 @@ After the Project Owner reported that commit `53011b9144a77ede5ae8ac7bb287caf83a
 Added `CaptureWorkerFaultChild`, a dedicated test process that completes the production pipe handshake and then simulates peer disconnect, delayed response, mismatched response request ID, and invalid response type. `CaptureProcessSupervisorTests` now runs those cases in addition to the successful worker handshake/Open error/graceful-shutdown path. Each injected failure must be rejected by the supervisor and must pass through its terminate-and-confirm-reap path before the test accepts the Failed state.
 
 **Validation status:** this test-only extension is committed as source and has not yet been built or executed. The prior 4/4 Debug and 4/4 Release result on commit `53011b9` does not validate the fault child or expanded test. Owner-run Debug/Release Build and CTest are required. Malformed wire bytes, partial frame delivery, and deliberately unconfirmed cancellation completion remain deeper failure-injection work. No hosted CI, GUI, hardware, package, profiling, or cloud execution was performed.
+
+
+
+## 26.50 ENG-R26-PI malformed-wire, partial-frame, and unconfirmed-cancellation injection — 2026-12-02
+
+Following the Project Owner's reported Debug and Release validation of commit `bc1080a7f682070436621855f10260dfbf93340c` (4/4 focused ProcessIsolation CTest targets passed in each configuration), the Phase 1 transport failure matrix was extended on `develop`.
+
+**Source changes**
+- The dedicated fault child can now send malformed wire magic, an unsupported protocol major version, and an unknown message type.
+- It can close after sending only part of the fixed message header, part of a declared message payload, or a complete FrameDescriptor followed by only part of the declared pixel payload.
+- `CaptureProcessSupervisorTests` asserts that each malformed/partial response is rejected and that the worker reaches the Failed state only after its process termination/reap path succeeds.
+- Protocol codec tests explicitly cover partial headers, unsupported versions, unknown message types, zero request IDs/nonces, and invalid frame timing metadata.
+- `CaptureWorkerProcessTests` adds a deterministic cancellation-observation test. A test-only wait hook reports timeout for both the initial overlapped-I/O wait and the immediate post-`CancelIoEx` completion observation while a silent child remains alive. The test verifies that the named pipe retains its OVERLAPPED/event/buffer state while completion is unconfirmed, then terminates and reaps the peer and verifies that `closeAfterPeerExit()` releases the retained state. The hook is compiled only when `BUILD_TESTING` is enabled.
+
+**Evidence and limitations:** This is source/test-definition evidence only. No Build or CTest has been run against the new extension. The previous owner-reported 4/4 Debug and 4/4 Release results on `bc1080a` do not validate it. Owner-run focused Debug/Release validation is required. The injected cancellation observation verifies the retention branch and post-peer-exit cleanup path; it is not a reproduction of a real Windows kernel/driver cancellation failure. No GUI, hardware, package, profiling, hosted CI, or cloud validation is claimed. MainWindow still uses in-process Direct/Recorded/Webcam sources; source factory, asynchronous controller, deployment wiring, and source migration remain unimplemented.

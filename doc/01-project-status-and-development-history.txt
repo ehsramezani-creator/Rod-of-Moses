@@ -1018,3 +1018,15 @@ Following the Project Owner's successful Debug and Release validation of commit 
 The fault child completes the normal pipe handshake, then supports deterministic test modes for: immediate peer disconnect; delayed response beyond the request deadline; response with a mismatched request ID; and response with a type that is invalid for the outstanding Open command. The supervisor test asserts that each failure is rejected and that the supervisor reaches its post-failure Failed state only after its termination/reap path reports success. The existing successful handshake, correlated BackendNotAvailable response, and graceful shutdown test remains.
 
 This is source-level test coverage only. The new fault child and expanded tests have not yet been built or run by the Project Owner. Deeper malformed-wire/partial-frame injection and an inability-to-confirm-cancellation test remain outstanding. No local execution, hosted CI, GUI, hardware, package, or cloud validation was performed by the assistant. See ENG-R26-PI, document 17 Section 13, and document 10 Section 26.49.
+
+
+
+## 56. ENG-R26-PI malformed-wire, partial-frame, and cancellation-completion tests added — 2026-12-02
+
+Following the Project Owner's reported Debug and Release validation of commit `bc1080a7f682070436621855f10260dfbf93340c` (both configurations built successfully and each reported 4/4 focused ProcessIsolation CTest targets passing), Phase 1 failure-injection coverage was extended on `develop`.
+
+The supervisor fault child now emits malformed wire magic, an unsupported protocol version, an unknown message type, a truncated message header, a truncated message payload, and a Frame response whose descriptor is complete but whose pixel payload is cut short. The supervisor must reject each case and complete its terminate-and-confirm-reap path. Protocol codec tests now explicitly cover partial headers, unsupported versions, unknown message types, zero request IDs/nonces, and invalid frame timing metadata.
+
+The named-pipe process test now injects an unconfirmed cancellation observation: a test-only wait hook deliberately reports timeout both before and immediately after `CancelIoEx`, while a silent child keeps the peer process alive. The test verifies that the pipe retains its OVERLAPPED/event/buffer state until the child is terminated and peer exit is confirmed, then verifies that the retained state is released by `closeAfterPeerExit()`. The hook is compiled only when `BUILD_TESTING` is enabled; production builds without tests do not expose the injection seam.
+
+**Evidence boundary:** these are source-level test additions and a test-only I/O observation seam. They have not yet been built or executed. The prior 4/4 Debug and 4/4 Release results on `bc1080a` do not validate this extension. Owner-run focused Debug/Release Build and CTest are required. No hosted CI, GUI, hardware, package, profiling, or cloud validation was performed by the assistant. MainWindow still uses in-process capture sources; no source factory, deployment wiring, or live worker migration is established. See ENG-R26-PI, document 17 Section 13, and document 10 Section 26.50.

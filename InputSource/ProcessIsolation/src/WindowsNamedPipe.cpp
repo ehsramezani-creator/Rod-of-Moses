@@ -89,6 +89,15 @@ WindowsNamedPipe::~WindowsNamedPipe()
     closeAfterPeerExit();
 }
 
+DWORD WindowsNamedPipe::waitForSingleObject(HANDLE handle, DWORD timeout) noexcept
+{
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    if (testHooks_ && testHooks_->waitForSingleObject)
+        return testHooks_->waitForSingleObject(handle, timeout, testHooks_->context);
+#endif
+    return ::WaitForSingleObject(handle, timeout);
+}
+
 bool WindowsNamedPipe::makeUniquePipeName(std::wstring& name, std::string& error)
 {
     error.clear();
@@ -235,7 +244,7 @@ bool WindowsNamedPipe::waitPending(std::chrono::milliseconds timeout,
                                    DWORD& transferred, std::string& error)
 {
     transferred = 0;
-    const DWORD wait = WaitForSingleObject(pendingEvent_, timeoutToMilliseconds(timeout));
+    const DWORD wait = waitForSingleObject(pendingEvent_, timeoutToMilliseconds(timeout));
     if (wait == WAIT_OBJECT_0)
     {
         const BOOL completed = GetOverlappedResult(pipe_, &overlapped_, &transferred, FALSE);
@@ -267,7 +276,7 @@ bool WindowsNamedPipe::waitPending(std::chrono::milliseconds timeout,
     // Keep OVERLAPPED, event, and its backing buffer alive unless cancellation
     // completion is actually observed. A failed confirmation poisons this
     // endpoint until the peer has exited and closeAfterPeerExit is called.
-    const DWORD cancellationWait = WaitForSingleObject(pendingEvent_, 0);
+    const DWORD cancellationWait = waitForSingleObject(pendingEvent_, 0);
     if (cancellationWait == WAIT_OBJECT_0)
     {
         const BOOL completed = GetOverlappedResult(pipe_, &overlapped_, &transferred, FALSE);
@@ -528,7 +537,7 @@ void WindowsNamedPipe::closeAfterPeerExit() noexcept
     {
         // Closing the pipe handle cancels its outstanding operations. Keep
         // the OVERLAPPED and ioBuffer_ alive until the completion event fires.
-        static_cast<void>(WaitForSingleObject(pendingEvent_, INFINITE));
+        static_cast<void>(waitForSingleObject(pendingEvent_, INFINITE));
         CloseHandle(pendingEvent_);
         pendingEvent_ = nullptr;
     }

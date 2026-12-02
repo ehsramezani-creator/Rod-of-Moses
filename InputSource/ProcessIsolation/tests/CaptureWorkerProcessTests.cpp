@@ -86,6 +86,75 @@ void runPipeScenario(const std::wstring& helperPath, std::size_t responsePayload
     }
     pipe.closeAfterPeerExit();
 }
+
+struct ForcedWaitState final
+{
+    unsigned int zeroTimeoutsToForce = 2;
+};
+
+DWORD WINAPI forceInitialTimeouts(HANDLE handle, DWORD timeout, void* context)
+{
+    auto* state = static_cast<ForcedWaitState*>(context);
+    if (timeout == 0 && state && state->zeroTimeoutsToForce > 0)
+    {
+        --state->zeroTimeoutsToForce;
+        return WAIT_TIMEOUT;
+    }
+    return ::WaitForSingleObject(handle, timeout);
+}
+
+void runUnconfirmedCancellationScenario(const std::wstring& helperPath)
+{
+    std::string error;
+    std::wstring pipeName;
+    check(captureipc::WindowsNamedPipe::makeUniquePipeName(pipeName, error),
+          "cancellation test creates a unique pipe name");
+
+    ForcedWaitState waitState;
+    const captureipc::WindowsNamedPipeTestHooks hooks{&forceInitialTimeouts, &waitState};
+    captureipc::WindowsNamedPipe pipe(&hooks);
+    check(pipe.createServer(pipeName, error), "cancellation test creates its pipe server");
+
+    captureipc::WindowsWorkerProcess child;
+    check(child.launch(helperPath, {L"--pipe-stall-client", pipeName}, L"", error),
+          "silent pipe peer launches under process containment");
+    check(pipe.accept(std::chrono::seconds(5), error),
+          "silent pipe peer connects");
+
+    captureipc::WireMessage hello;
+    hello.type = captureipc::MessageType::Hello;
+    hello.requestId = 71;
+    check(captureipc::WindowsNamedPipe::makeSessionNonce(hello.sessionNonce, error),
+          "cancellation test nonce is generated");
+    check(pipe.send(hello, 256U * 1024U, std::chrono::seconds(5), error),
+          "cancellation test sends handshake");
+    captureipc::WireMessage acknowledgement;
+    check(pipe.receive(acknowledgement, 256U * 1024U, std::chrono::seconds(5), error),
+          "silent peer acknowledges handshake");
+
+    captureipc::WireMessage request;
+    request.type = captureipc::MessageType::Read;
+    request.requestId = 72;
+    request.sessionNonce = hello.sessionNonce;
+    check(pipe.send(request, 256U * 1024U, std::chrono::seconds(5), error),
+          "cancellation test sends a read request");
+
+    captureipc::WireMessage response;
+    check(!pipe.receive(response, 256U * 1024U, std::chrono::milliseconds(0), error),
+          "read deadline expires while peer remains silent");
+    check(pipe.hasUnconfirmedIo(),
+          "unconfirmed cancellation retains OVERLAPPED, event, and I/O buffer state");
+    check(waitState.zeroTimeoutsToForce == 0,
+          "test forced both the initial timeout and unconfirmed cancellation observation");
+
+    check(child.terminateAndWait(std::chrono::seconds(5), 0xE003, error),
+          "silent peer is terminated and process exit is confirmed");
+    pipe.closeAfterPeerExit();
+    check(!pipe.hasUnconfirmedIo(),
+          "retained I/O state is released only after peer exit and pipe closure");
+    check(!pipe.connected(), "closed pipe is no longer connected");
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -128,8 +197,9 @@ int wmain(int argc, wchar_t** argv)
 
     runPipeScenario(helperPath, 96U * 1024U, 128U * 1024U, true);
     runPipeScenario(helperPath, 4U * 1024U, 64U, false);
+    runUnconfirmedCancellationScenario(helperPath);
 
-    std::cout << "All CaptureWorkerProcess and named-pipe tests passed.\n";
+    std::cout << "All CaptureWorkerProcess and named-pipe tests passed, including unconfirmed cancellation retention.\n";
     return EXIT_SUCCESS;
 }
 
