@@ -879,7 +879,8 @@ private:
                              double rangeEndMilliseconds,
                              bool updateRange = false,
                              bool readAfter = true,
-                             std::function<void()> completion = {})
+                             std::function<void()> completion = {},
+                             bool resumePlaybackAfter = false)
     {
         if (!capturePipeline_ || !recordedIsOpen() ||
             !std::isfinite(rangeStartMilliseconds) ||
@@ -893,6 +894,7 @@ private:
             std::max(rangeStartMilliseconds, rangeEndMilliseconds - 0.001));
         pendingSeekTargetMilliseconds_ = safeTarget;
         pendingRangeUpdate_ = updateRange;
+        startPlaybackAfterSeek_ = resumePlaybackAfter;
         pendingRangeStartMilliseconds_ = rangeStartMilliseconds;
         pendingRangeEndMilliseconds_ = rangeEndMilliseconds;
         pendingSeekCompletion_ = std::move(completion);
@@ -1072,6 +1074,10 @@ private:
         case inputsource::CapturePipeline::EventType::SourceLost:
         case inputsource::CapturePipeline::EventType::Error:
             pauseSourcePlayback();
+            pendingSeekCompletion_ = {};
+            pendingRangeUpdate_ = false;
+            startPlaybackAfterSeek_ = false;
+            restoreRangeAfterPreview_ = false;
             statusLabel_->setText(event.message.isEmpty()
                 ? "Capture worker reported a source failure."
                 : event.message);
@@ -1089,6 +1095,8 @@ private:
             recordedRangeEndMilliseconds_ = 0.0;
             pendingSeekCompletion_ = {};
             pendingRangeUpdate_ = false;
+            startPlaybackAfterSeek_ = false;
+            restoreRangeAfterPreview_ = false;
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
             latestSourceDescriptor_ = {};
@@ -1759,10 +1767,9 @@ private:
             if (recordedPositionMilliseconds_ < recordedRangeStartMilliseconds_ ||
                 recordedPositionMilliseconds_ >= recordedRangeEndMilliseconds_)
             {
-                startPlaybackAfterSeek_ = true;
                 requestRecordedSeek(recordedRangeStartMilliseconds_,
                     recordedRangeStartMilliseconds_, recordedRangeEndMilliseconds_,
-                    false, true);
+                    false, true, {}, true);
                 return;
             }
 #else
