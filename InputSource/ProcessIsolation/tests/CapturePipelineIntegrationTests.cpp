@@ -96,6 +96,10 @@ int main(int argc, char** argv)
                 break;
             case inputsource::CapturePipeline::EventType::Error:
             case inputsource::CapturePipeline::EventType::SourceLost:
+                failed = true;
+                failure = event.message.toStdString();
+                pipeline->shutdown();
+                break;
             case inputsource::CapturePipeline::EventType::ShutdownFailed:
                 std::cerr << "FAILED: worker shutdown was not confirmed: "
                           << event.message.toStdString() << '\\n';
