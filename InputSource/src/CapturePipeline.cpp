@@ -140,13 +140,27 @@ void CapturePipeline::openOnThread(
     std::uint64_t requestEpoch)
 {
     epoch_ = requestEpoch;
-    if (!initialized_ || lockedAfterUnconfirmedShutdown_ || shutdownRequested_)
+    if (!initialized_)
+    {
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = epoch_;
+        event.sourceLabel = sourceLabel;
+        event.message = QStringLiteral("Capture pipeline initialization has not completed.");
+        publish(std::move(event));
+        Event stopped;
+        stopped.type = EventType::Stopped;
+        stopped.epoch = epoch_;
+        publish(std::move(stopped));
+        return;
+    }
+    if (lockedAfterUnconfirmedShutdown_ || shutdownRequested_)
     {
         Event event;
         event.type = EventType::Error;
         event.epoch = epoch_;
         event.sourceLabel = std::move(sourceLabel);
-        event.message = QStringLiteral("Capture pipeline is not available for a new source.");
+        event.message = QStringLiteral("Capture pipeline is locked or shutting down; a new source was not opened.");
         publish(std::move(event));
         return;
     }
@@ -229,6 +243,11 @@ void CapturePipeline::beginPendingOpen()
         event.message = QStringLiteral("Capture worker rejected Start/Open; no fallback was attempted.");
         publish(std::move(event));
         session_.reset();
+        Event stopped;
+        stopped.type = EventType::Stopped;
+        stopped.epoch = requestEpoch;
+        stopped.sourceLabel = sourceLabel;
+        publish(std::move(stopped));
     }
 }
 
