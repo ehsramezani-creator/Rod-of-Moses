@@ -86,7 +86,10 @@ int runWorker(const std::wstring&name){
    const double targetMs=static_cast<double>(seek.targetNanoseconds)/1.0e6;
    const double startMs=static_cast<double>(seek.rangeStartNanoseconds)/1.0e6;
    const double endMs=static_cast<double>(seek.rangeEndNanoseconds)/1.0e6;
-   if(!recorded||!recorded->setRangeMilliseconds(startMs,endMs)||!recorded->seekMilliseconds(targetMs)){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Recorded seek or range update was rejected.",error))return 27;continue;}
+   // setRangeMilliseconds() already seeks to the range start. Avoid issuing a
+   // second identical backend seek when the requested target is that start;
+   // some OpenCV backends reject redundant seeks after EOF.
+   if(!recorded||!recorded->setRangeMilliseconds(startMs,endMs)||(targetMs>startMs&&!recorded->seekMilliseconds(targetMs))){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Recorded seek or range update was rejected.",error))return 27;continue;}
    if(!sendResponse(pipe,req,captureipc::MessageType::SeekResult,{},ControlMax,error))return 27;continue;
   }
   if(req.type==captureipc::MessageType::Close){
