@@ -15,6 +15,14 @@
 namespace
 {
 
+std::string gLastStage = "process entry";
+
+void logStage(const std::string& stage)
+{
+    gLastStage = stage;
+    std::cerr << "[DirectCaptureTest] " << stage << '\n' << std::flush;
+}
+
 constexpr int kSkip = 77;
 constexpr wchar_t kSameTitle[] = L"Rod of Moses DirectCapture Same Title";
 constexpr wchar_t kDifferentTitle[] = L"Rod of Moses DirectCapture Different Title";
@@ -71,7 +79,9 @@ bool waitForFrame(
     cv::Mat& result,
     std::chrono::milliseconds timeout)
 {
+    logStage("waitForFrame ENTER timeout=" + std::to_string(timeout.count()) + "ms");
     const auto deadline = std::chrono::steady_clock::now() + timeout;
+    std::uint64_t readAttempt = 0;
     while (std::chrono::steady_clock::now() < deadline)
     {
         // Pump the Win32 message queue for the STA capture thread.
@@ -86,17 +96,25 @@ bool waitForFrame(
         }
 
         framecore::RawFrame frame;
-        if (source.read(frame) && !frame.image.empty())
+        ++readAttempt;
+        logStage("DirectFrameSource::read ENTER attempt=" + std::to_string(readAttempt));
+        const bool readSucceeded = source.read(frame);
+        logStage("DirectFrameSource::read EXIT attempt=" + std::to_string(readAttempt) +
+                 " success=" + (readSucceeded ? "true" : "false") +
+                 " empty=" + (frame.image.empty() ? "true" : "false"));
+        if (readSucceeded && !frame.image.empty())
         {
             if (requiredDifferentFrom == cv::Size() ||
                 frame.image.size() != requiredDifferentFrom)
             {
                 result = std::move(frame.image);
+                logStage("waitForFrame EXIT frame received");
                 return true;
             }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
+    logStage("waitForFrame EXIT timeout");
     return false;
 }
 
@@ -106,15 +124,25 @@ int main()
 {
     try
     {
+        logStage("WinRT init_apartment ENTER");
         winrt::init_apartment(winrt::apartment_type::single_threaded);
+        logStage("WinRT init_apartment EXIT");
 
-        if (!winrt::Windows::Graphics::Capture::GraphicsCaptureSession::IsSupported())
+        logStage("GraphicsCaptureSession::IsSupported ENTER");
+        const bool captureSupported =
+            winrt::Windows::Graphics::Capture::GraphicsCaptureSession::IsSupported();
+        logStage("GraphicsCaptureSession::IsSupported EXIT supported=" +
+                 std::string(captureSupported ? "true" : "false"));
+        if (!captureSupported)
         {
             std::cout << "SKIP: Windows Graphics Capture is not supported on this host.\n";
             return kSkip;
         }
 
+        logStage("create first test window ENTER");
         HWND firstWindow = createTestWindow(kSameTitle);
+        logStage(std::string("create first test window EXIT success=") +
+                 (firstWindow ? "true" : "false"));
         if (!firstWindow)
         {
             std::cerr << "FAILED: could not create the first controlled capture window.\n";
@@ -132,16 +160,23 @@ int main()
         {
             framecore::DirectFrameSource source(firstWindow);
             framecore::RawFrame unavailableFrame;
+            logStage("initial unavailable read ENTER");
             unavailableFrame.mediaTimestamp = framecore::MediaTimestamp{
                 std::chrono::milliseconds(500),
                 framecore::MediaTimestampClockDomain::MediaTimeline};
-            if (source.read(unavailableFrame) || unavailableFrame.mediaTimestamp.has_value())
+            const bool unavailableRead = source.read(unavailableFrame);
+            logStage("initial unavailable read EXIT");
+            if (unavailableRead || unavailableFrame.mediaTimestamp.has_value())
             {
                 std::cerr << "FAILED: unavailable Direct source retained stale media timestamp metadata.\n";
                 exitCode = EXIT_FAILURE;
             }
 
-            if (!source.open())
+            logStage("first DirectFrameSource::open ENTER");
+            const bool firstOpenSucceeded = source.open();
+            logStage(std::string("first DirectFrameSource::open EXIT success=") +
+                     (firstOpenSucceeded ? "true" : "false"));
+            if (!firstOpenSucceeded)
             {
                 std::cerr << "FAILED: DirectFrameSource could not open the first test window.\n";
                 exitCode = EXIT_FAILURE;
@@ -208,8 +243,14 @@ int main()
                 }
             }
 
+            logStage("first DirectFrameSource::close ENTER");
             source.close();
-            if (source.isOpened())
+            logStage("first DirectFrameSource::close EXIT");
+            logStage("first DirectFrameSource::isOpened ENTER");
+            const bool stillOpenedAfterClose = source.isOpened();
+            logStage(std::string("first DirectFrameSource::isOpened EXIT value=") +
+                     (stillOpenedAfterClose ? "true" : "false"));
+            if (stillOpenedAfterClose)
             {
                 std::cerr << "FAILED: DirectCapture remained open after close().\n";
                 exitCode = EXIT_FAILURE;
@@ -217,7 +258,11 @@ int main()
 
             if (exitCode == EXIT_SUCCESS)
             {
-                if (!source.open())
+                logStage("reopen first DirectFrameSource::open ENTER");
+                const bool reopenSucceeded = source.open();
+                logStage(std::string("reopen first DirectFrameSource::open EXIT success=") +
+                         (reopenSucceeded ? "true" : "false"));
+                if (!reopenSucceeded)
                 {
                     std::cerr << "FAILED: DirectCapture could not reopen the same window.\n";
                     exitCode = EXIT_FAILURE;
@@ -239,7 +284,9 @@ int main()
                         exitCode = EXIT_FAILURE;
                     }
                 }
+                logStage("reopened first DirectFrameSource::close ENTER");
                 source.close();
+                logStage("reopened first DirectFrameSource::close EXIT");
             }
             std::cout << "DirectCapture timing (first/reopen): "
                       << source.diagnosticSummary() << '\n';
@@ -256,7 +303,11 @@ int main()
         else
         {
             framecore::DirectFrameSource sameTitleSource(sameTitleWindow);
-            if (!sameTitleSource.open())
+            logStage("same-title DirectFrameSource::open ENTER");
+            const bool sameTitleOpenSucceeded = sameTitleSource.open();
+            logStage(std::string("same-title DirectFrameSource::open EXIT success=") +
+                     (sameTitleOpenSucceeded ? "true" : "false"));
+            if (!sameTitleOpenSucceeded)
             {
                 std::cerr << "FAILED: DirectCapture could not switch to the second same-title window.\n";
                 exitCode = EXIT_FAILURE;
@@ -283,7 +334,9 @@ int main()
                     exitCode = EXIT_FAILURE;
                 }
             }
+            logStage("same-title DirectFrameSource::close ENTER");
             sameTitleSource.close();
+            logStage("same-title DirectFrameSource::close EXIT");
             std::cout << "DirectCapture timing (same-title): "
                       << sameTitleSource.diagnosticSummary() << '\n';
             DestroyWindow(sameTitleWindow);
@@ -298,7 +351,11 @@ int main()
         else
         {
             framecore::DirectFrameSource differentTitleSource(differentTitleWindow);
-            if (!differentTitleSource.open())
+            logStage("different-title DirectFrameSource::open ENTER");
+            const bool differentTitleOpenSucceeded = differentTitleSource.open();
+            logStage(std::string("different-title DirectFrameSource::open EXIT success=") +
+                     (differentTitleOpenSucceeded ? "true" : "false"));
+            if (!differentTitleOpenSucceeded)
             {
                 std::cerr << "FAILED: DirectCapture could not switch to the distinct-title window.\n";
                 exitCode = EXIT_FAILURE;
@@ -327,7 +384,9 @@ int main()
                     exitCode = EXIT_FAILURE;
                 }
             }
+            logStage("different-title DirectFrameSource::close ENTER");
             differentTitleSource.close();
+            logStage("different-title DirectFrameSource::close EXIT");
             std::cout << "DirectCapture timing (different-title): "
                       << differentTitleSource.diagnosticSummary() << '\n';
             DestroyWindow(differentTitleWindow);
@@ -338,7 +397,11 @@ int main()
         if (exitCode == EXIT_SUCCESS)
         {
             framecore::DirectFrameSource invalidatedSource(firstWindow);
-            if (!invalidatedSource.open())
+            logStage("HWND invalidation DirectFrameSource::open ENTER");
+            const bool invalidationOpenSucceeded = invalidatedSource.open();
+            logStage(std::string("HWND invalidation DirectFrameSource::open EXIT success=") +
+                     (invalidationOpenSucceeded ? "true" : "false"));
+            if (!invalidationOpenSucceeded)
             {
                 std::cerr << "FAILED: could not reopen the first window for HWND invalidation coverage.\n";
                 exitCode = EXIT_FAILURE;
@@ -352,25 +415,39 @@ int main()
                     exitCode = EXIT_FAILURE;
                 }
 
+                logStage("DestroyWindow(firstWindow) ENTER");
                 DestroyWindow(firstWindow);
                 firstWindow = nullptr;
+                logStage("DestroyWindow(firstWindow) EXIT");
 
                 framecore::RawFrame invalidatedFrame;
-                if (invalidatedSource.read(invalidatedFrame) ||
+                logStage("invalidated DirectFrameSource::read ENTER");
+                const bool invalidatedReadSucceeded = invalidatedSource.read(invalidatedFrame);
+                logStage(std::string("invalidated DirectFrameSource::read EXIT success=") +
+                         (invalidatedReadSucceeded ? "true" : "false"));
+                if (invalidatedReadSucceeded ||
                     invalidatedSource.descriptor().available)
                 {
                     std::cerr << "FAILED: DirectCapture remained available after HWND destruction.\n";
                     exitCode = EXIT_FAILURE;
                 }
+                logStage("HWND invalidation DirectFrameSource::close ENTER");
                 invalidatedSource.close();
+                logStage("HWND invalidation DirectFrameSource::close EXIT");
                 std::cout << "DirectCapture timing (HWND invalidation): "
                           << invalidatedSource.diagnosticSummary() << '\n';
             }
         }
 
         if (firstWindow)
+        {
+            logStage("final DestroyWindow(firstWindow) ENTER");
             DestroyWindow(firstWindow);
+            logStage("final DestroyWindow(firstWindow) EXIT");
+        }
+        logStage("WinRT uninit_apartment ENTER");
         winrt::uninit_apartment();
+        logStage("WinRT uninit_apartment EXIT");
 
         if (exitCode == EXIT_SUCCESS)
             std::cout << "DirectCapture lifecycle/restore/rapid-resize/window-switch/identity integration matrix passed.\n";
@@ -378,14 +455,15 @@ int main()
     }
     catch (const winrt::hresult_error& error)
     {
-        std::cerr << "FAILED: WinRT error 0x" << std::hex
+        std::cerr << "FAILED at stage [" << gLastStage << "]: WinRT error 0x" << std::hex
                   << static_cast<unsigned long>(error.code())
                   << ": " << winrt::to_string(error.message()) << '\n';
         return EXIT_FAILURE;
     }
     catch (...)
     {
-        std::cerr << "FAILED: unexpected exception in DirectCapture integration matrix.\n";
+        std::cerr << "FAILED at stage [" << gLastStage
+                  << "]: unexpected exception in DirectCapture integration matrix.\n";
         return EXIT_FAILURE;
     }
 }
