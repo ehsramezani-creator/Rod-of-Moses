@@ -222,7 +222,7 @@ void CapturePipeline::beginPendingOpen()
                 QMetaObject::invokeMethod(this, [this, requestEpoch]
                 {
                     if (requestEpoch == epoch_)
-                        retireCurrentSession();
+                retireCurrentSession();
                 }, Qt::QueuedConnection);
                 return;
             }
@@ -318,6 +318,7 @@ void CapturePipeline::requestFrameOnThread()
 
             if (outcome.sourceLost)
             {
+                pendingSeek_.reset();
                 playbackActive_ = false;
                 if (timer_)
                     timer_->stop();
@@ -336,6 +337,7 @@ void CapturePipeline::requestFrameOnThread()
 
             if (!outcome.succeeded || !outcome.frame)
             {
+                pendingSeek_.reset();
                 playbackActive_ = false;
                 if (timer_)
                     timer_->stop();
@@ -347,12 +349,13 @@ void CapturePipeline::requestFrameOnThread()
                     ? "Capture worker Read failed without a frame."
                     : outcome.error);
                 publish(std::move(event));
-                            retireCurrentSession();
+                retireCurrentSession();
                 return;
             }
 
             if (outcome.frame->descriptor.sourceGeneration != sourceGeneration_)
             {
+                pendingSeek_.reset();
                 Event event;
                 event.type = EventType::Error;
                 event.epoch = requestEpoch;
