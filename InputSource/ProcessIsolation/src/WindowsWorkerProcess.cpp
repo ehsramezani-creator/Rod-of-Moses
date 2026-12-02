@@ -2,6 +2,7 @@
 
 #ifdef _WIN32
 
+#include <cstdint>
 #include <filesystem>
 #include <system_error>
 #include <utility>
@@ -85,7 +86,7 @@ bool WindowsWorkerProcess::launch(
     const std::wstring& executablePath,
     const std::vector<std::wstring>& arguments,
     const std::wstring& workingDirectory,
-    std::string& error) noexcept
+    std::string& error)
 {
     error.clear();
     if (state_ != WorkerProcessState::NotStarted || executablePath.empty() ||

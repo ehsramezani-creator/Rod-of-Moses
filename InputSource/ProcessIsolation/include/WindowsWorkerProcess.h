@@ -50,7 +50,7 @@ public:
     bool terminateAndWait(
         std::chrono::milliseconds timeout,
         DWORD terminationExitCode,
-        std::string& error) noexcept;
+        std::string& error);
 
     bool isRunning() const noexcept;
     WorkerProcessState state() const noexcept { return state_; }
