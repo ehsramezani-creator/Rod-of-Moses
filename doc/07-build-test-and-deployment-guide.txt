@@ -362,3 +362,24 @@ Because the tests are compiled and run on Windows, this includes the Windows-onl
 The owner reported local Git status `develop...origin/develop`; the pre-existing untracked `validation-20261129-003325/` directory remained present and untouched. The build directory was `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build`.
 
 **Evidence boundary:** this validates the callback implementation and injected session coordinator against the test seam. The fake reader does not instantiate a real `IMFSourceReader`; no physical disconnect/reconnect, device-driver callback scheduling, Flush failure on a real device, or COM/MF teardown maximum was measured. No GUI, physical-camera, full-suite, package, profiling, or hosted CI validation was reported. Webcam remains NOT ELIGIBLE for bounded source lifecycle. See document 01 Section 50, document 10 Section 26.46, and ENG-R22 in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+
+## 20. Phase 2C CapturePipeline integration test inventory — 2026-12-03
+
+The current develop CMake configuration registers four Windows CapturePipeline integration targets:
+
+- CapturePipelineIntegrationTests — generated Recorded Open metadata, ordered frame delivery, presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
+- CapturePipelineLifecycleIntegrationTests — A→B source switching, Stop/retirement ordering, latest-target Seek coalescing behind an in-flight Read, invalid-source retirement/recovery, stale-epoch filtering, and source-session provenance.
+- CapturePipelineSchedulingIntegrationTests — Pause/Resume, paused-interval behavior, repeated Read requests without duplicate frames, ordered delivery, EOF, and confirmed shutdown.
+- CapturePipelineFailureInjectionTests — injected session-level SourceLost and unconfirmed-shutdown behavior; verifies session retention and source-replacement lockout. It does not terminate a real OS child process.
+
+Run the focused integration targets after a fresh CMake configure, then run the complete Debug and Release CTest suites:
+
+```powershell
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure -R '^(CapturePipelineIntegrationTests|CapturePipelineLifecycleIntegrationTests|CapturePipelineSchedulingIntegrationTests|CapturePipelineFailureInjectionTests)$'
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure -R '^(CapturePipelineIntegrationTests|CapturePipelineLifecycleIntegrationTests|CapturePipelineSchedulingIntegrationTests|CapturePipelineFailureInjectionTests)$'
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure
+```
+
+The exact full-suite target count must be read from the newly configured build tree with CTest -N. The historical 24-target count in Section 5 is not a count for the current develop commit. These commands are a handoff only; no tests were run by the assistant.

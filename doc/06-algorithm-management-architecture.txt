@@ -309,3 +309,14 @@ The Project Owner completed the local acceptance checks for Phase 1 on develop c
 - The former Template Matching controls are absent from the Main Application, and input-source/Adaptor operations were reported functional.
 
 Phase 1 structural separation is therefore validated for the reported local environment. The window remains a placeholder and does not instantiate or own AlgorithmManager. The existing AlgorithmManagement and TemplateMatching implementations remain separated but are not yet integrated into the application runtime. Phase 2 remains deferred until the Project Owner confirms Input Sources & Adaptor development is complete. These results do not change the independent ENG-R22 bounded-source-lifecycle findings. See document 01 Section 29 and document 10 Section 26.26.
+
+
+## 19. ENG-R22 and ENG-R28 source integration checkpoint — 2026-12-03
+
+The Windows Input Sources application now routes Recorded, Webcam, and Direct capture through the generic CaptureWorkerSession owned by CapturePipeline on a dedicated QThread. MainWindow is a queued presentation client; capture reads, FrameManager standardization, AdaptorForwardingGate/AdaptorProcessor work, and playback scheduling run on the pipeline thread. This is the current source implementation boundary and supersedes the earlier statement in Section 12 that capture/normalization remained on the GUI thread.
+
+ENG-R22 remains open for backend-specific cancellation/maximum-blocking qualification, real-device lifecycle and responsiveness evidence, and owner-run Debug/Release/GUI acceptance. Moving work off the GUI thread does not establish a bounded backend lifecycle.
+
+Source-generation and pipeline-session identity are now propagated in SourceDescriptor and CoordinateTransformV1. AdaptorProcessor resets its temporal stream when the worker session changes even if the same physical source ID is reopened. This does not complete ENG-R28: source geometry revisions, client/window/desktop transform stages, composition, and stale-result rejection against changing geometry remain open.
+
+ENG-R19 and ALG-2B Phase 2 remain separately gated as recorded above; the current source/Adaptor migration does not silently instantiate AlgorithmManager or register Template Matching as a managed module. No Build, CTest, GUI, hardware, package, CI, or cloud validation is claimed for this checkpoint.

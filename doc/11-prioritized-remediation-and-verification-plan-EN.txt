@@ -422,9 +422,20 @@ The feature-branch remediation work was integrated into develop by merge commit 
 | R-29 | Per-open Direct session identity implemented | Same-title/different-title/reopen/invalidation scenarios covered by recorded integration evidence. |
 | R-30 | DirectCapture frame-pool resize lifecycle covered by implementation/integration work | Resize/minimize/restore/rapid-resize evidence recorded; grouped suite total was not supplied. |
 | R-19 | Application-facing AlgorithmManager boundary accepted; runtime integration remains incomplete | Wire one application-owned AlgorithmManager as the sole application-facing manager; migrate the Template Matching test harness as a registered module under ALG-2B; keep AlgorithmDispatcher internal. |
-| R-22 | Not implemented as bounded off-GUI capture/normalization scheduling | Requires qualified per-backend open/read/seek/close lifecycle guarantees, stable ownership, bounded queues, and shutdown evidence. The MainWindow Template Matching test harness is not an R-22 blocker; its migration belongs to ALG-2B. |
-| R-28 | Not implemented as a complete versioned transform chain | Define provenance and round-trip/error-boundary tests before screen actions rely on mapped coordinates. |
+| R-22 | Windows off-GUI capture/normalization and serial pipeline scheduling implementation committed on develop (2026-12-03) | Backend-specific cancellation/maximum-blocking, real-device lifecycle, responsiveness, and owner-run GUI/Debug/Release acceptance remain open. The MainWindow Template Matching test harness is not an R-22 blocker; its migration belongs to ALG-2B. |
+| R-28 | Source-generation/session identity now propagates through SourceDescriptor and CoordinateTransformV1; Adaptor resets temporal state on session change (2026-12-03) | Full source geometry revisions, client/window/desktop transform stages, composition, generic algorithm-output transform contracts, and stale-result rejection against changing geometry remain open. |
 
 ### Evidence and authorization boundary
 
 The feature branch's recorded full-suite checkpoints passed 29/29 in Debug and Release; individual focused results are listed above and in documents 01, 07, and 10. These are historical results carried into develop, not new execution during this documentation task. The plan remains an engineering/acceptance record, not standing authorization for additional application-source changes. The current six engineering tasks are tracked in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+
+## 16. Develop implementation status update — 2026-12-03
+
+The Windows off-GUI source scheduling implementation for R-22 is now committed: MainWindow queues source operations to CapturePipeline; Recorded/Webcam/Direct use the generic worker session; FrameManager and Adaptor processing execute on the pipeline thread. Four pipeline integration test targets are defined, including Pause/Resume, repeated Read, source switching, latest-target Seek coalescing, invalid-source recovery, and fake-session unconfirmed-shutdown lockout.
+
+R-22 is not closed: the fake-session test does not establish real child-process crash/reap behavior, backend cancellation or maximum-blocking guarantees, or physical-device lifecycle acceptance. Those remain owner validation and further failure-injection work.
+
+For R-28, worker sourceGeneration and pipeline sourceSessionId are now propagated into coordinate-transform provenance, mismatches are rejected, and Adaptor temporal state resets on a new session. This is not a complete source-to-desktop transform chain. Geometry revisions, window/client/desktop mappings, composition, and geometry-aware stale-result rejection remain open. No screen/game-world coordinates may be inferred from normalized pixels.
+
+This update records current develop source status only. The remediation plan remains a planning and acceptance document; current task-scoped implementation authority comes from the Project Owner's explicit direction and the repository entry-point rules. No build/test/GUI/hardware validation is claimed.
