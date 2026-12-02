@@ -222,12 +222,6 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
     if (duration > 0.0)
         milliseconds = std::min(milliseconds, duration * 1000.0);
 
-    if (capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds))
-        return true;
-
-    // Some OpenCV backends (notably certain Windows capture backends) reject
-    // millisecond seeks after EOF while still supporting frame-index seeks.
-    // Round upward so the first decoded frame is not earlier than the target.
     const double frameRate = fps();
     if (!std::isfinite(frameRate) || frameRate <= 0.0)
         return false;
@@ -237,12 +231,37 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
     if (!std::isfinite(framePosition) || framePosition < 0.0)
         return false;
 
+    // Some OpenCV backends return true from CAP_PROP_POS_MSEC after EOF
+    // without actually resetting their decoder. Detect the exhausted position
+    // and reopen before attempting the seek; a successful set() alone is not
+    // sufficient evidence that the next Read will produce a frame.
+    const double frameCount = capture_.get(cv::CAP_PROP_FRAME_COUNT);
+    const double nextFrame = capture_.get(cv::CAP_PROP_POS_FRAMES);
+    const double currentPosition = positionMilliseconds();
+    const bool reachedEnd =
+        (std::isfinite(frameCount) && frameCount > 0.0 &&
+         std::isfinite(nextFrame) && nextFrame >= frameCount - 0.5) ||
+        (duration > 0.0 && std::isfinite(currentPosition) &&
+         currentPosition >= duration * 1000.0 - 0.5);
+
+    if (reachedEnd)
+    {
+        capture_.release();
+        if (!capture_.open(filePath_))
+            return false;
+        return capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
+    }
+
+    if (capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds))
+        return true;
+
+    // If millisecond seeking is unsupported, use a frame-index seek. Round
+    // upward so the first decoded frame is not earlier than the target.
     if (capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition))
         return true;
 
-    // A backend may reject both seek properties after decoding through EOF.
-    // Reopen the recorded file to reset its decoder state, then retry using
-    // the frame index (which avoids relying on post-EOF timestamp seeking).
+    // A backend may reject both seek properties. Reopen to reset its decoder
+    // state, then retry using the frame index.
     capture_.release();
     if (!capture_.open(filePath_))
         return false;

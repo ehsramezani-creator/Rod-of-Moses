@@ -184,6 +184,22 @@ void testOpenReadCloseAndReopenSameFile()
     check(!frame.mediaTimestamp.has_value(),
           "Range end and failed reads clear stale media timestamps");
 
+    const double fullDurationMilliseconds = source.durationSeconds() * 1000.0;
+    check(source.setRangeMilliseconds(0.0, fullDurationMilliseconds),
+          "Full media range can be selected before EOF replay regression");
+    while (source.read(frame))
+    {
+    }
+    check(source.setRangeMilliseconds(0.0, fullDurationMilliseconds),
+          "Full media range can be reapplied after EOF");
+    check(source.read(frame) && !frame.image.empty(),
+          "A frame can be decoded after reapplying the full range at EOF");
+    check(frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value == firstMediaTimeValue.value,
+          "Seeking to the beginning after EOF restores the media timeline origin");
+    check(source.currentFrameNumber() == 0,
+          "EOF replay restarts at zero-based frame 0");
+
     source.close();
     check(!source.isOpened(), "Source closes after first playback");
 
