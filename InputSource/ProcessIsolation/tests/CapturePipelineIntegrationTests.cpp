@@ -88,6 +88,7 @@ int main(int argc, char** argv)
                     return;
                 }
                 ++framesReceived;
+                pipeline->acknowledgeFrame(event.epoch, event.frame->sequence);
                 pipeline->requestFrame();
                 break;
             case inputsource::CapturePipeline::EventType::EndOfStream:
