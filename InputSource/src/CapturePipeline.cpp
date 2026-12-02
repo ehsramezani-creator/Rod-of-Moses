@@ -479,6 +479,12 @@ void CapturePipeline::dispatchPendingSeek()
                 return;
             }
 
+            if (pendingSeek_)
+            {
+                dispatchPendingSeek();
+                return;
+            }
+
             Event event;
             event.type = EventType::SeekCompleted;
             event.epoch = requestEpoch;
@@ -489,8 +495,6 @@ void CapturePipeline::dispatchPendingSeek()
             publish(std::move(event));
             if (request.readAfter)
                 requestFrameOnThread();
-            if (pendingSeek_)
-                dispatchPendingSeek();
         }))
     {
         Event event;
