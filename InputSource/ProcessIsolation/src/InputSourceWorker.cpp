@@ -67,7 +67,7 @@ int runWorker(const std::wstring&name){
    const auto durationNs=static_cast<std::uint64_t>(durationMs*1.0e6);
    const double startMs=static_cast<double>(config.rangeStartNanoseconds)/1.0e6;
    const double endMs=config.rangeEndNanoseconds?static_cast<double>(config.rangeEndNanoseconds)/1.0e6:durationMs;
-   if(endMs>durationMs||startMs>=endMs||!recorded->setRangeMilliseconds(startMs,endMs)||!recorded->seekMilliseconds(startMs)){source->close();source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidSourceConfiguration,"Recorded range is outside the media duration.",error))return 21;continue;}
+   if(endMs>durationMs||startMs>=endMs||!recorded->setRangeMilliseconds(startMs,endMs)){source->close();source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidSourceConfiguration,"Recorded range is outside the media duration.",error))return 21;continue;}
    const double fps=recorded->fps();
    captureipc::SourceMetadata metadata;metadata.width=static_cast<std::uint32_t>(recorded->width());metadata.height=static_cast<std::uint32_t>(recorded->height());metadata.frameCount=recorded->frameCount();metadata.fpsMicro=std::isfinite(fps)&&fps>0.0?static_cast<std::uint64_t>(fps*1.0e6):0;metadata.durationNanoseconds=durationNs;metadata.sourceGeneration=sourceGeneration;
    std::vector<std::byte> metadataPayload;if(captureipc::encodeSourceMetadata(metadata,metadataPayload)!=captureipc::ProtocolError::None){source->close();source.reset();if(!sendError(pipe,req,captureipc::WorkerErrorCode::SourceOpenFailed,"Recorded metadata failed validation.",error))return 21;continue;}
