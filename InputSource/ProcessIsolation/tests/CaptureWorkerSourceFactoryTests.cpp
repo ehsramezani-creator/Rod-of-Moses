@@ -9,7 +9,7 @@ int main(){
  captureipc::SourceConfiguration decoded;check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None,"configuration decodes");
  check(decoded.type==c.type&&decoded.filePathUtf8==c.filePathUtf8,"source type and UTF-8 path round-trip");
  std::string error;auto source=captureipc::createWorkerFrameSource(decoded,error);check(source!=nullptr,"factory creates Recorded backend");check(source->name()=="Recorded","factory returns RecordedFrameSource");
- auto malformed=wire;malformed[0]=std::byte{2};check(captureipc::decodeSourceConfiguration(malformed,decoded)==captureipc::ProtocolError::InvalidSourceConfiguration,"unsupported schema version rejected");
+ auto malformed=wire;malformed[0]=std::byte{3};check(captureipc::decodeSourceConfiguration(malformed,decoded)==captureipc::ProtocolError::InvalidSourceConfiguration,"unsupported schema version rejected");
  c.filePathUtf8.clear();check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"empty path rejected");
  c.filePathUtf8=std::string("bad\0path",8);check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"embedded NUL rejected");
  c.filePathUtf8="fixture/sample.avi";c.type=static_cast<captureipc::WorkerSourceType>(99);check(captureipc::encodeSourceConfiguration(c,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"unknown source type rejected");
