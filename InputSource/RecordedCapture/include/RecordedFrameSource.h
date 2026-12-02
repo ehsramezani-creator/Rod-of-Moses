@@ -39,6 +39,7 @@ public:
     int width() const;
     int height() const;
     double durationSeconds() const;
+    std::uint64_t frameCount() const;
     double positionMilliseconds() const;
     // Zero-based index of the most recently decoded frame; zero before first read.
     std::uint64_t currentFrameNumber() const;
