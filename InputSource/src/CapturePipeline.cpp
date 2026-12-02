@@ -103,16 +103,21 @@ void CapturePipeline::initialize()
         adaptor::AlgorithmInputSpec inputSpec;
         const auto configured = adaptorProcessor_.configure(profile, inputSpec);
         initialized_ = configured.succeeded();
+        Event event;
+        event.epoch = epoch_;
         if (!initialized_)
         {
-            Event event;
             event.type = EventType::Error;
-            event.epoch = epoch_;
             event.message = configured.errors.empty()
                 ? QStringLiteral("Adaptor pipeline initialization failed.")
                 : QString::fromStdString(configured.errors.front());
-            publish(std::move(event));
         }
+        else
+        {
+            event.type = EventType::AdaptorUpdated;
+            event.message = QStringLiteral("Adaptor pipeline initialized.");
+        }
+        publish(std::move(event));
     });
 }
 
@@ -147,6 +152,7 @@ void CapturePipeline::openOnThread(
     if (timer_)
         timer_->stop();
     readPending_ = false;
+    pendingSeek_.reset();
     pendingOpen_ = PendingOpen{
         std::move(configuration), std::move(sourceLabel), epoch_};
     if (!session_)
@@ -229,6 +235,11 @@ void CapturePipeline::requestFrame()
 
 void CapturePipeline::requestFrameOnThread()
 {
+    if (pendingSeek_)
+    {
+        dispatchPendingSeek();
+        return;
+    }
     if (!session_ || !session_->isOpen() || session_->isBusy() ||
         readPending_ || retirementPending_ || lockedAfterUnconfirmedShutdown_)
         return;
@@ -241,6 +252,11 @@ void CapturePipeline::requestFrameOnThread()
             if (requestEpoch != epoch_)
                 return;
             readPending_ = false;
+            if (pendingSeek_)
+            {
+                dispatchPendingSeek();
+                return;
+            }
 
             if (outcome.endOfStream)
             {
@@ -423,39 +439,65 @@ void CapturePipeline::seek(
     post([this, targetNanoseconds, rangeStartNanoseconds,
           rangeEndNanoseconds, readAfter]
     {
-        if (!session_ || !session_->isOpen() || session_->isBusy() ||
+        if (!session_ || !session_->isOpen() ||
             retirementPending_ || lockedAfterUnconfirmedShutdown_)
             return;
-        const auto requestEpoch = epoch_;
-        if (!session_->seek(targetNanoseconds, rangeStartNanoseconds, rangeEndNanoseconds,
-            [this, requestEpoch, readAfter](CaptureWorkerSession::Outcome outcome)
-            {
-                if (requestEpoch != epoch_)
-                    return;
-                if (!outcome.succeeded)
-                {
-                    Event event;
-                    event.type = EventType::Error;
-                    event.epoch = requestEpoch;
-                    event.sourceLabel = latestSourceLabel_;
-                    event.message = QString::fromStdString(outcome.error.empty()
-                        ? "Capture worker Seek failed."
-                        : outcome.error);
-                    publish(std::move(event));
-                    return;
-                }
-                if (readAfter)
-                    requestFrameOnThread();
-            }))
+        pendingSeek_ = PendingSeek{
+            targetNanoseconds, rangeStartNanoseconds, rangeEndNanoseconds, readAfter};
+        dispatchPendingSeek();
+    });
+}
+
+void CapturePipeline::dispatchPendingSeek()
+{
+    if (!pendingSeek_ || !session_ || !session_->isOpen() ||
+        session_->isBusy() || readPending_ || retirementPending_ ||
+        lockedAfterUnconfirmedShutdown_)
+        return;
+
+    const PendingSeek request = *pendingSeek_;
+    pendingSeek_.reset();
+    const auto requestEpoch = epoch_;
+    if (!session_->seek(request.targetNanoseconds,
+        request.rangeStartNanoseconds, request.rangeEndNanoseconds,
+        [this, requestEpoch, request](CaptureWorkerSession::Outcome outcome)
         {
+            if (requestEpoch != epoch_)
+                return;
+            if (!outcome.succeeded)
+            {
+                Event event;
+                event.type = EventType::Error;
+                event.epoch = requestEpoch;
+                event.sourceLabel = latestSourceLabel_;
+                event.message = QString::fromStdString(outcome.error.empty()
+                    ? "Capture worker Seek failed."
+                    : outcome.error);
+                publish(std::move(event));
+                return;
+            }
+
             Event event;
-            event.type = EventType::Error;
+            event.type = EventType::SeekCompleted;
             event.epoch = requestEpoch;
             event.sourceLabel = latestSourceLabel_;
-            event.message = QStringLiteral("Capture worker rejected Seek.");
+            event.seekTargetNanoseconds = request.targetNanoseconds;
+            event.seekRangeStartNanoseconds = request.rangeStartNanoseconds;
+            event.seekRangeEndNanoseconds = request.rangeEndNanoseconds;
             publish(std::move(event));
-        }
-    });
+            if (request.readAfter)
+                requestFrameOnThread();
+            if (pendingSeek_)
+                dispatchPendingSeek();
+        }))
+    {
+        Event event;
+        event.type = EventType::Error;
+        event.epoch = requestEpoch;
+        event.sourceLabel = latestSourceLabel_;
+        event.message = QStringLiteral("Capture worker rejected Seek.");
+        publish(std::move(event));
+    }
 }
 
 void CapturePipeline::setAdaptorActive(bool active)
@@ -573,6 +615,7 @@ void CapturePipeline::stopOnThread(bool shuttingDown)
 {
     ++epoch_;
     pendingOpen_.reset();
+    pendingSeek_.reset();
     playbackActive_ = false;
     readPending_ = false;
     shutdownRequested_ = shutdownRequested_ || shuttingDown;
