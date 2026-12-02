@@ -357,6 +357,7 @@ void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
         event.type = EventType::Frame;
         event.epoch = epoch_;
         event.sourceLabel = latestSourceLabel_;
+        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
         event.frame = std::move(standardFrame);
         event.sourceDescriptor = latestSourceDescriptor_;
 
