@@ -20,7 +20,7 @@ namespace captureipc
 class CaptureProcessAsyncController final : public QObject
 {
 public:
-    enum class Operation { Start, Open, Read, Close, Shutdown };
+    enum class Operation { Start, Open, Read, Seek, Close, Shutdown };
     enum class Status { Succeeded, NoFrame, Failed };
     enum class State { NotStarted, Starting, Running, Failed, Unreaped, Stopped };
 
@@ -36,6 +36,8 @@ public:
         std::chrono::milliseconds gracefulShutdownTimeout{5000};
         std::chrono::milliseconds terminationTimeout{5000};
     };
+
+    struct SourceMetadata final { std::uint32_t width=0,height=0; std::uint64_t frameCount=0,fpsMicro=0,durationNanoseconds=0,sourceGeneration=0; };
 
     struct Frame final
     {
@@ -56,6 +58,7 @@ public:
         Status status = Status::Failed;
         std::string error;
         std::optional<Frame> frame;
+        std::optional<SourceMetadata> sourceMetadata;
         CaptureProcessSupervisorState workerState = CaptureProcessSupervisorState::NotStarted;
         bool hasWorkerState = false;
         bool protocolViolation = false;
@@ -76,6 +79,8 @@ public:
                Completion completion);
     bool open(SourceConfiguration configuration, Completion completion);
     bool read(Completion completion);
+    bool seek(std::uint64_t targetNanoseconds, std::uint64_t rangeStartNanoseconds,
+              std::uint64_t rangeEndNanoseconds, Completion completion);
     bool close(Completion completion);
     bool shutdown(Completion completion);
 
@@ -94,6 +99,7 @@ private:
     std::shared_ptr<CaptureProcessSupervisor> supervisor_;
     State state_ = State::NotStarted;
     bool sourceOpen_ = false;
+    std::optional<SourceMetadata> sourceMetadata_;
     std::uint64_t activeSourceGeneration_ = 0;
     std::uint64_t lastSourceGeneration_ = 0;
     std::uint64_t lastSequence_ = 0;
