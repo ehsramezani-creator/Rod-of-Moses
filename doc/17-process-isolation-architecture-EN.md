@@ -403,3 +403,12 @@ The design gate is closed. Protocol, public API, source adapter, CMake, generic-
 - `2c491b54babaa70c29f876750020a9a78a81b775` and `a9d5e4015a4011a60dd74e3431ce922d5a70bd2c` — typed EOF/status test updates and worker imgproc link requirement.
 
 **Important boundary:** these commits establish source code and test definitions, not verified execution. MainWindow still routes only Recorded through the worker; Webcam and Direct remain in-process. FrameManager, AdaptorForwardingGate, and AdaptorProcessor have not yet moved to a dedicated pipeline thread. No Configure, Build, CTest, GUI, hardware, package, CI, or cloud validation was run by the assistant for these commits. The Project Owner must run local Configure/Build/focused tests before further runtime acceptance claims.
+
+
+### 18.13 Documentation and backlog reconciliation — 2026-12-02
+
+The Project Owner requested a documentation-only checkpoint before ending the work session. The central register is `doc/DEVELOPMENT-BACKLOG.txt`; ENG-R26-PI is the sole active task for the process-isolated capture migration. The former ENG-R29 Recorded-only entry was closed as a duplicate and its owner-reported Phase 2B acceptance was retained as provenance under the ENG-R26-PI history.
+
+**Current implementation boundary:** Phase 2C design acceptance, protocol 1.2/schema 3, the three worker source-factory adapters, and generic `CaptureWorkerSession` are present in source. The Windows Recorded GUI path remains the owner-validated baseline at commit `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`. The current `develop` MainWindow/pipeline state has not been validated at HEAD `1036c6e61ce8c16311f5d92ce402b1a8a34d8474`; Webcam and Direct are not yet migrated in MainWindow, and `FrameManager`, `AdaptorForwardingGate`, and `AdaptorProcessor` have not been moved to the dedicated pipeline thread.
+
+**Next work is tracked in ENG-R26-PI:** implement the unified serial pipeline owner and queued MainWindow facade, migrate Recorded/Webcam/Direct through generic tagged worker configurations, preserve identity/generation and confirmed-reap rules, add deterministic lifecycle/failure/source-switch tests, then obtain owner-run Debug/Release, CTest, GUI, and physical-device evidence. No source code or tests were changed in this documentation checkpoint; no Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was performed.
