@@ -705,3 +705,11 @@ The Project Owner accepted Phase 2C. On develop, source changes now implement pr
 - Corrective change committed on `develop`: move the guarded `NOMINMAX` definition to the very beginning of `CaptureWorkerSourceFactory.cpp`, before every include.
 - Release CTest remains previously verified at 36/36 PASS; the Debug build must be rerun by the user after pulling this follow-up.
 - No local build or tests were run by the assistant.
+
+
+## 2026-12-02 — Debug build follow-up: macro-proof numeric_limits
+
+- User reran the Debug build after the prior include-order correction; MSVC still expanded the Windows function-like `max` macro at both `std::numeric_limits<...>::max()` call sites.
+- The robust source-level fix is to parenthesize the member name: `(std::numeric_limits<T>::max)()`. This prevents function-like macro invocation even if a Windows header or precompiled header defines `max` before this translation unit.
+- Both `uintptr_t` and `uint64_t` call sites were updated on `develop`.
+- No local build or tests were run by the assistant. User must pull and rerun Debug build.
