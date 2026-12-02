@@ -570,7 +570,7 @@ namespace
                 interleavedCallback->OnReadSample(
                     S_OK, MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, 0, nullptr);
                 cv::Mat ignored;
-                AsyncFrameState::Clock::time_point ignoredAt{};
+                webcam_detail::AsyncFrameState::Clock::time_point ignoredAt{};
                 check(interleavedState->hasError() &&
                       !interleavedState->beginRead() &&
                       !interleavedState->takeFrame(ignored, ignoredAt),

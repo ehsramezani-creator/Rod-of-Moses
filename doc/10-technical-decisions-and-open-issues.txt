@@ -1209,3 +1209,17 @@ Run `46732004233` passed the report fixture but E2E child startup failed because
 The final bounded hosted run `46732123231` passed automation fixtures, vcpkg synchronization, and CMake Configure, but Debug Build failed at the construction of `MediaFoundationSourceReaderOperations` in `WebcamCapture.cpp`. The implementation class is declared inside `webcam_detail`'s anonymous namespace, while the construction site is in `WebcamCapture::WindowsCapture` outside that namespace. The unqualified name therefore failed lookup. The focused correction now uses `webcam_detail::MediaFoundationSourceReaderOperations`.
 
 This correction is not yet compile-verified. Debug CTest, Release Build/CTest, and package upload were skipped in the hosted run. The report/log artifact was retrieved. The bounded hosted authorization is exhausted; the full workflow is manual-dispatch-only, and no new hosted run is authorized. The next verification is owner-run local full validation using document 07, Section 16. AUTO-R07 remains open.
+
+## 26.38 ENG-R22 local Debug build failure in Windows-only Webcam callback test — 2026-12-02
+
+The Project Owner ran the local full-validation entry point on `develop` commit `29d741849441ee1d299cb4a2678201e131f95f54` using the existing persistent LDM workspace (`C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build`) and source snapshot (`C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\source-snapshot`).
+
+- CMake Configure: **PASS**, 15.83 s.
+- Debug Build: **FAIL**, 63.89 s.
+- The `WebcamCapture` library and `InputSourceApp.exe` built successfully. Compilation failed in the Windows-only `WebcamCaptureTests.cpp` callback-interleaving test at line 573.
+- MSVC's first diagnostic was C2653: `AsyncFrameState` is not a class or namespace name. The subsequent `time_point` and `ignoredAt` diagnostics are cascading parse/name-lookup errors at the same declaration.
+- The test file already includes `detail/AsyncFrameState.h` and uses the fully qualified `webcam_detail::AsyncFrameState` elsewhere. Only the `AsyncFrameState::Clock::time_point ignoredAt` declaration in this function omitted the namespace qualifier.
+
+**Focused correction on develop:** qualify that declaration as `webcam_detail::AsyncFrameState::Clock::time_point ignoredAt{}`. This changes test-source name lookup only; it does not change production behavior or the test's intended assertions.
+
+**Evidence boundary:** the correction is source-reviewed but not yet compiled. No Debug CTest, Release Build/CTest, GUI, physical-camera, package, or hosted CI stage ran in this attempt. Re-run local validation on the correction commit and preserve the existing LDM workspace. This compile fix does not qualify Webcam for bounded lifecycle; the callback scheduling/real-reader, Flush, and teardown limitations in Section 32 remain.

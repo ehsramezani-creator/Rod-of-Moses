@@ -308,14 +308,20 @@ The configured CMake build directories were `InputSource/build-validation/Debug`
 
 **Not covered by this checkpoint:** OpenCV fallback operation, camera disconnect/reconnect, exhaustive close/Flush callback interleavings, independent COM-lifetime review, full CTest suite, and any maximum blocking/stop-to-return guarantee. Do not infer bounded lifecycle eligibility from these results.
 
+## 15.2 Owner-run local validation attempt — 2026-12-02
+
+On develop commit `29d741849441ee1d299cb4a2678201e131f95f54`, CMake Configure passed in 15.83 seconds and Debug Build failed in 63.89 seconds while compiling the Windows-only callback-interleaving test in `WebcamCaptureTests.cpp`. The `WebcamCapture` library and `InputSourceApp.exe` built; the test target failed because line 573 used `AsyncFrameState::Clock::time_point` without the `webcam_detail::` qualifier. The following `time_point` and `ignoredAt` errors were cascading diagnostics. No CTest, Release Build/CTest, GUI, hardware, or package stage ran.
+
+A focused test-source correction now fully qualifies the type. This is not yet compile-verified; rerun local validation on the correction commit. Preserve the existing persistent LDM workspace and cache. Direct/Recorded/Webcam bounded-lifecycle qualification remains open.
+
 ## 16. AUTO-R07 hosted failure follow-up — 2026-12-02
 
 Run `46732123231` passed both automation fixture scripts, vcpkg baseline synchronization, and CMake Configure, then failed during Debug compilation at the construction of `MediaFoundationSourceReaderOperations` in `InputSource/WebcamCapture/src/WebcamCapture.cpp`. The class is defined in `webcam_detail`; the call site in `WebcamCapture::WindowsCapture` omitted that namespace qualification. The correction on `develop` qualifies the type as `webcam_detail::MediaFoundationSourceReaderOperations`.
 
-**Required owner-run validation:** From the repository root in PowerShell, run the existing local full-validation entry point after updating to the correction commit:
+**Required owner-run validation:** From the repository root, run the existing local full-validation entry point after updating to the correction commit. Use `powershell` for Windows PowerShell 5.1; `pwsh` is the executable name when PowerShell 7 is installed:
 
 ```powershell
-pwsh -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
 ```
 
 Use the existing persistent LDM workspace; do not delete or recreate its snapshot/build cache. Report the Schema v2 summary and any failing stage. This command is not executed by the assistant. The hosted full workflow is manual-dispatch-only; no further Actions run is implied. A local pass does not complete AUTO-R07's separate hosted-artifact and clean-machine package acceptance.

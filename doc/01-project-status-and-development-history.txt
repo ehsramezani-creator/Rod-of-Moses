@@ -901,3 +901,11 @@ Workflow run `46732004233` passed the Schema v2 report fixture but the E2E child
 The final owner-authorized hosted Windows run `46732123231` (commit `ee462fdbee7b9fa6e937d96a50c3b952e19184e0`) completed with FAILURE. The automation report fixture, runner E2E fixture, and vcpkg baseline synchronization passed; CMake Configure passed. Debug Build then failed because `MediaFoundationSourceReaderOperations`, defined inside `webcam_detail`'s translation-unit-local namespace, was constructed without the `webcam_detail::` qualification from `WebcamCapture::WindowsCapture`. Debug CTest, Release Build/CTest, and standalone Release package upload were skipped. The Schema v2 report/log artifact was retrieved and inspected.
 
 On `develop`, the construction now uses `webcam_detail::MediaFoundationSourceReaderOperations`. This is a source-level correction only; no compile or test has yet verified it. The bounded hosted validation cycle is consumed. The full Windows workflow is now manual-dispatch-only to prevent an automatic long rerun on this commit. Owner-run local validation remains required; AUTO-R07 stays OPEN, and clean-machine package acceptance remains outstanding.
+
+## 43. Local Debug build failure in ENG-R22 Webcam callback test — 2026-12-02
+
+The Project Owner ran the full local validation command on `develop` commit `29d741849441ee1d299cb4a2678201e131f95f54` using Windows PowerShell and the persistent LDM build workspace.
+
+CMake Configure passed in 15.83 seconds. Debug Build failed after 63.89 seconds while compiling `WebcamCaptureTests.cpp`. The `WebcamCapture` library and `InputSourceApp.exe` were built, but the Windows-only callback-interleaving test failed at line 573 because `AsyncFrameState::Clock::time_point` was referenced without its `webcam_detail::` namespace. The following `time_point` and `ignoredAt` diagnostics were cascading errors. No CTest or Release stage ran.
+
+The focused test-source correction now qualifies the type as `webcam_detail::AsyncFrameState::Clock::time_point`. It is not yet compile-verified. The next step is to rerun local validation on the correction commit, preserving the existing LDM workspace and cache. No hosted Actions run is authorized or implied.
