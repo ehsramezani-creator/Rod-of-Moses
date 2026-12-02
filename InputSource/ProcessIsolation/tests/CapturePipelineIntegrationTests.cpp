@@ -36,8 +36,11 @@ int main(int argc, char** argv)
         std::chrono::steady_clock::now().time_since_epoch().count());
     const auto video = std::filesystem::temp_directory_path() /
         ("RodOfMoses_CapturePipeline_" + suffix + ".avi");
+    const auto videoPath8 = video.u8string();
+    const std::string videoUtf8(
+        reinterpret_cast<const char*>(videoPath8.data()), videoPath8.size());
     {
-        cv::VideoWriter writer(video.string(), cv::CAP_OPENCV_MJPEG,
+        cv::VideoWriter writer(videoUtf8, cv::CAP_OPENCV_MJPEG,
             cv::VideoWriter::fourcc('M', 'J', 'P', 'G'), 10.0, cv::Size(64, 48));
         check(writer.isOpened(), "generated pipeline fixture opens for writing");
         for (int i = 0; i < 4; ++i)
@@ -132,7 +135,7 @@ int main(int argc, char** argv)
     pipeline->initialize();
     captureipc::SourceConfiguration configuration;
     configuration.type = captureipc::WorkerSourceType::RecordedFile;
-    configuration.filePathUtf8 = video.string();
+    configuration.filePathUtf8 = videoUtf8;
     pipeline->open(std::move(configuration), QStringLiteral("Recorded"));
     watchdog.start();
     loop.exec();
