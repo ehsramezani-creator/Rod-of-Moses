@@ -341,7 +341,9 @@ void CaptureWorkerSession::continueShutdown()
             // Retain the controller and all process state when termination is unconfirmed.
         }))
         {
-            // Keep the controller alive if the process could not be confirmed stopped.
+            Outcome outcome = failed(
+                "Worker supervisor rejected shutdown in its current state; process state is retained.");
+            finish(std::move(shutdownCompletion_), std::move(outcome));
             return;
         }
         return;
