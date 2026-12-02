@@ -1127,3 +1127,11 @@ The central register now treats ENG-R26-PI as the sole active process-isolation 
 **Remaining:** implement one dedicated serial Qt pipeline owner for `CaptureWorkerSession`, `FrameManager`, `AdaptorForwardingGate`, and `AdaptorProcessor`; convert MainWindow to queued commands and immutable presentation snapshots; migrate Recorded/Webcam/Direct to generic tagged worker configurations; add lifecycle, stale-generation, source-switch, and failure-recovery tests; then obtain owner-run Windows Debug/Release, full CTest, GUI, physical Webcam, Direct HWND, and package evidence. These steps are not complete at this checkpoint. The current MainWindow/Phase 2C work at the then-current develop parent `1036c6e61ce8c16311f5d92ce402b1a8a34d8474` has not been validated by a new owner run. No Build, CTest, GUI, hardware, package, hosted CI, cloud execution, or performance qualification was performed by the assistant.
 
 See `doc/DEVELOPMENT-BACKLOG.txt` ENG-R26-PI and `doc/17-process-isolation-architecture-EN.md` Section 18.13. This record is a documentation/status update only, not a Phase 2C implementation milestone.
+
+
+
+## 61. 2026-12-02 — Serial capture pipeline foundation committed
+
+Added the source-neutral `CapturePipeline` module and registered it as a Windows static library. It is designed to own the generic worker session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor on one dedicated Qt thread. Commands are queued; the pipeline allows one in-flight Read, validates worker generation, distinguishes live NoFrameYet from Recorded EOF and SourceLost, coalesces seeks behind in-flight operations, and publishes value events to the presentation QObject. Worker state is retained if shutdown/reap cannot be confirmed.
+
+Added a generated-Recorded integration-test definition for pipeline callback affinity, Open metadata, ordered frame delivery, EOF, and confirmed shutdown. Updated CaptureWorkerSession shutdown callback attachment/rejection handling. The test and source changes are committed on develop; MainWindow has not yet been migrated to instantiate or consume the pipeline. This checkpoint has not been configured, built, tested, or run; no GUI, hardware, package, hosted CI, or cloud validation is claimed. See doc/17 Section 18.14 and doc/DEVELOPMENT-BACKLOG.txt GH-01.
