@@ -1490,36 +1490,13 @@ private:
 
     void startDirect()
     {
-#ifdef _WIN32
-        if (recordedWorker_)
-        {
-            if (!recordedWorkerShutdownPending_)
-                stopRecorded();
-            recordedShutdownContinuation_ = [this]() { startDirect(); };
-            return;
-        }
-#endif
 #ifndef _WIN32
         QMessageBox::information(this, "Direct Capture",
             "Direct capture uses Windows Graphics Capture and is available on Windows only.");
         return;
 #else
-        if (directSource_ && directSource_->isOpened())
-        {
-            frameTimer_->setInterval(30);
-            if (!frameTimer_->isActive()) frameTimer_->start();
-            playPauseButton_->setText("Pause");
-            updateStopButtonState();
-            updatePlaybackButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
-            statusLabel_->setText("Direct preview running.");
+        if (!canChangeSource() || !capturePipeline_)
             return;
-        }
-        if (!adaptorForwardingGate_.canChangeSource())
-            return;
-        stopRecorded();
-        stopCamera();
-        stopDirect();
         const int selectedIndex = directWindowCombo_->currentIndex();
         if (selectedIndex < 0 || selectedIndex >= static_cast<int>(windows_.size()))
         {
@@ -1527,57 +1504,35 @@ private:
             updatePlaybackButtonState();
             return;
         }
+
+        captureipc::SourceConfiguration configuration;
+        QString identityError;
         const HWND hwnd = windows_[static_cast<std::size_t>(selectedIndex)].handle;
-        if (!IsWindow(hwnd))
+        if (!makeDirectWindowConfiguration(hwnd, configuration, identityError))
         {
             discoverWindows();
-            QMessageBox::warning(this, "Window Unavailable",
-                "The selected window no longer exists. Select it again.");
+            QMessageBox::warning(this, "Window Identity Unavailable", identityError);
             return;
         }
-        try
-        {
-            directSource_ = std::make_unique<framecore::DirectFrameSource>(hwnd);
-            if (!directSource_->open())
-            {
-                directSource_.reset();
-                statusLabel_->setText("Could not start Direct capture.");
-                QMessageBox::critical(this, "Direct Capture Error",
-                    "Could not start Windows Graphics Capture. Check Windows support and the selected window.");
-                updatePlaybackButtonState();
-                return;
-            }
-            frameSequence_ = 0;
-            directPreviewStartedAt_ = std::chrono::steady_clock::now();
-            latestSourceFrame_.reset();
-            latestSourceConnected_ = false;
-            previewLabel_->setText("Starting Direct preview...");
-            statusLabel_->setText("Direct preview starting.");
-            directWindowCombo_->setEnabled(false);
-            refreshWindowsButton_->setEnabled(false);
-            cameraCombo_->setEnabled(false);
-            refreshCamerasButton_->setEnabled(false);
-            confirmButton_->setEnabled(false);
-            updateStopButtonState();
-            setRecordedControlsEnabled(false);
-            frameTimer_->setInterval(30);
-            frameTimer_->start();
-            playPauseButton_->setText("Pause");
-            updatePlaybackButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
-        }
-        catch (const std::exception& error)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                QString("Could not start Direct capture:\n%1").arg(QString::fromLocal8Bit(error.what())));
-        }
-        catch (...)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                "An unexpected error occurred while starting Direct capture.");
-        }
+
+        activeSourceType_ = captureipc::WorkerSourceType::DirectWindow;
+        pipelineSourceActive_ = true;
+        pipelineSourceOpen_ = false;
+        sourcePlaying_ = false;
+        recordedFilePath_.clear();
+        latestSourceFrame_.reset();
+        latestSourceConnected_ = false;
+        previewLabel_->setText("Starting isolated Direct capture worker...");
+        statusLabel_->setText("Starting Direct worker with a verified HWND/process identity snapshot.");
+        directWindowCombo_->setEnabled(false);
+        refreshWindowsButton_->setEnabled(false);
+        cameraCombo_->setEnabled(false);
+        refreshCamerasButton_->setEnabled(false);
+        setRecordedControlsEnabled(false);
+        pipelineRequestEpoch_ = capturePipeline_->open(
+            std::move(configuration), QStringLiteral("Direct"));
+        updateStopButtonState();
+        updatePlaybackButtonState();
 #endif
     }
 
