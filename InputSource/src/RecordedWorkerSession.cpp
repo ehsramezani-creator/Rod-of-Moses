@@ -1,4 +1,4 @@
-#include "CaptureWorkerSession.h"
+#include "RecordedWorkerSession.h"
 
 #ifdef _WIN32
 
