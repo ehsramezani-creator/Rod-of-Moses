@@ -1732,13 +1732,24 @@ private:
         switch (sourceGroup_->checkedId())
         {
         case 1:
-            startDirect();
+            if (directSourceActive())
+            {
+                startSourcePlayback(30);
+                playPauseButton_->setText("Pause");
+                updateAdaptorForwardingStatusFromPlayback();
+            }
+            else
+                startDirect();
             return;
         case 2:
             if (!recordedIsOpen())
             {
-                QMessageBox::information(this, "Recorded Video",
-                    "Use Browse... to load a video before pressing Play.");
+                if (pipelineSourceActive_ &&
+                    activeSourceType_ == captureipc::WorkerSourceType::RecordedFile)
+                    statusLabel_->setText("Recorded worker is still opening.");
+                else
+                    QMessageBox::information(this, "Recorded Video",
+                        "Use Browse... to load a video before pressing Play.");
                 return;
             }
             activeRangeSpinBox_ = nullptr;
@@ -1769,7 +1780,14 @@ private:
             updatePlaybackButtonState();
             return;
         case 3:
-            startCamera();
+            if (webcamSourceActive())
+            {
+                startSourcePlayback(30);
+                playPauseButton_->setText("Pause");
+                updateAdaptorForwardingStatusFromPlayback();
+            }
+            else
+                startCamera();
             return;
         default:
             QMessageBox::information(this, "Input Source",
