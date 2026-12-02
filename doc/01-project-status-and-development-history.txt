@@ -922,3 +922,12 @@ A diagnostic-only source change adds flushed `[ RUN ]` and `[ OK ]` markers arou
 ## 2026-12-02 — AdaptorProcessor first-test crash localized
 
 The Project Owner refreshed the existing LDM source snapshot using `rod-dev.ps1 configure`; CMake Configure passed and the snapshot then contained the new diagnostic markers. The focused Debug `AdaptorProcessorTests` target built successfully. Focused verbose CTest still failed 1/1 with SEGFAULT, now identifying `EndToEndDefaultPipeline` as the active test (its RUN marker appeared without an OK marker). This narrows the failure to that test or its local-object teardown, but does not yet identify a faulty operation or establish a production defect. The next step is finer-grained test-only stage instrumentation; no Release/full-suite/GUI/hardware/package validation or further hosted CI was performed. See `doc/10-technical-decisions-and-open-issues.txt`, Section 26.40, and the ENG-R22 entry in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+
+## 45. AdaptorProcessor submitFrame internal trace — 2026-12-02
+
+On develop commit `c1b110be15dc4f248c13184bcb1e4d112e654153`, the Project Owner reported that the focused Debug build passed, while focused verbose CTest failed 1/1 with SEGFAULT (exit code 8). The emitted stage markers showed successful AdaptorProcessor construction and StandardFrame construction, followed by a crash after `[ STEP ] submitFrame: begin` and before `submitFrame: complete`. This narrows the active failure to the `submitFrame` call or a nested operation; it does not identify a root cause.
+
+The owner's pasted PowerShell transcript also showed that the initial clean-working-tree guard threw, but subsequent separately pasted commands still executed, including `git pull --ff-only`, Configure, Build, and CTest. The local working-tree changes have not been identified; preserve them and inspect `git status --short` before any further pull or source-snapshot refresh.
+
+A temporary diagnostic-only change on develop commit `4df06fd6bb0bb4ec13652905a5753ee743175853` adds flushed trace markers within both AdaptorProcessor::submitFrame overloads around validation, locking, descriptor handling, InputFrameAdapter submission, ProfileValidator, FrameNormalizer, and TemporalController. No production behavior or test assertion was intentionally changed. The owner must first report local Git status, then run only the focused Debug rebuild/CTest after confirming preservation of local changes. No Release/full-suite/GUI/hardware/package validation or hosted CI is authorized by this diagnostic step.
