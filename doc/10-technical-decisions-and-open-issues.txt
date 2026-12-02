@@ -1233,3 +1233,12 @@ On develop commit `e0d76ac6d559e2bd30c68e53fe915199673c8a75`, owner-run local va
 **Diagnostic action:** add flushed RUN/OK markers around each top-level test function. This is test-only instrumentation and preserves every assertion. Rebuild only `AdaptorProcessorTests` in Debug and run only `AdaptorProcessorUnitTests`; the last RUN marker without a matching OK marker identifies the function in which the process terminated. Then inspect that function and its called implementation before making any behavioral correction.
 
 **Validation boundary:** no Release Build/CTest, GUI, hardware, package, or additional hosted CI run has occurred for this failure. Keep the existing LDM build/cache. Do not weaken assertions or make speculative production changes. The ENG-R22 source-backend bounded-lifecycle limitations remain unchanged.
+
+
+## 26.40 ENG-R22 AdaptorProcessor first-test stage localization — 2026-12-02
+
+After refreshing the persistent LDM source snapshot through the existing `rod-dev.ps1 configure` command, the Project Owner confirmed that the flushed per-test diagnostic markers were present in the snapshot. The focused Debug build of `AdaptorProcessorTests` passed. Focused verbose CTest on develop commit `0e8cc5c215fab81cced0eb99a23e9d5367012ad7` still failed 1/1 with SEGFAULT (CTest exit code 8), printing `[ RUN ] EndToEndDefaultPipeline` without its matching `[ OK ]` marker.
+
+This localizes the failure to `testEndToEndDefaultPipeline` or destruction of its local objects. Static inspection shows that this test constructs an AdaptorProcessor, creates a 4×2 BGR StandardFrame, calls `submitFrame`, calls `tryGetNext`, and checks normalized output/provenance. Static inspection does not identify which operation faults. No production behavior change is justified yet.
+
+**Next diagnostic:** add flushed stage markers around processor construction, StandardFrame construction, `submitFrame`, `tryGetNext`, output assertions, and function exit. Rebuild only the focused Debug target and rerun only the failing CTest on the Project Owner's machine. Preserve the existing LDM build/cache and snapshot. Do not run Release/full-suite/GUI/hardware/package validation or hosted CI until the focused failure is understood. The ENG-R22 capture-backend lifecycle limitations remain unchanged.
