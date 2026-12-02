@@ -297,7 +297,7 @@ void CapturePipeline::requestFrameOnThread()
             if (requestEpoch != epoch_)
                 return;
             readPending_ = false;
-            if (pendingSeek_)
+            if (pendingSeek_ && outcome.succeeded && !outcome.sourceLost)
             {
                 dispatchPendingSeek();
                 return;
@@ -518,6 +518,7 @@ void CapturePipeline::dispatchPendingSeek()
                 return;
             if (!outcome.succeeded)
             {
+                pendingSeek_.reset();
                 Event event;
                 event.type = EventType::Error;
                 event.epoch = requestEpoch;
