@@ -346,3 +346,19 @@ On develop commit `e77ff8223d4ca81283c817ab2a99133d417c07ee`, the Project Owner 
 This is one successful focused execution without diagnostic instrumentation. It does not explain the earlier intermittent SEGFAULT or prove it cannot recur. No Release build/CTest, full suite, GUI, hardware, package, or hosted CI validation was performed for this retest.
 
 This result closes only the requested focused diagnostic-free retest step. ENG-R22 remains open for the independent source-backend cancellation/maximum-blocking guarantees and the GUI-thread capture/normalization path. See document 01 Section 49, document 10 Section 26.45, and the ENG-R22 entry in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+
+## 19. Owner-run Webcam callback and session-seam Debug/Release validation — 2026-12-02
+
+On develop commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`, the Project Owner reported that the repository's configure automation completed successfully using the existing persistent LDM workspace. The following focused validation then passed:
+
+| Configuration | Build targets | Focused CTest |
+|---|---|---|
+| Debug | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS (0.07 s; total 0.10 s) |
+| Release | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS (0.08 s; total 0.09 s) |
+
+Because the tests are compiled and run on Windows, this includes the Windows-only COM callback tests for `OnReadSample`, `OnFlush`, and `OnEvent`, as well as deterministic injected-reader/session tests.
+
+The owner reported local Git status `develop...origin/develop`; the pre-existing untracked `validation-20261129-003325/` directory remained present and untouched. The build directory was `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build`.
+
+**Evidence boundary:** this validates the callback implementation and injected session coordinator against the test seam. The fake reader does not instantiate a real `IMFSourceReader`; no physical disconnect/reconnect, device-driver callback scheduling, Flush failure on a real device, or COM/MF teardown maximum was measured. No GUI, physical-camera, full-suite, package, profiling, or hosted CI validation was reported. Webcam remains NOT ELIGIBLE for bounded source lifecycle. See document 01 Section 50, document 10 Section 26.46, and ENG-R22 in `doc/DEVELOPMENT-BACKLOG.txt`.
