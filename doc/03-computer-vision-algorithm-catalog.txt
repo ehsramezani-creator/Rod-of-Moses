@@ -145,7 +145,7 @@ The match rectangle remains in NormalizedFramePixels. On current develop, Normal
 
 **Historical R-27 correction:** the remediation implementation now distinguishes nominal source FPS, measured input FPS, requested delivery cap, and actual delivered FPS. Recorded reports nominal media FPS; Direct/Webcam report unknown rather than inventing a source rate; ProfileValidator validates against source capability. The remaining R-27 work is acceptance of Drop/Latest/FixedInterval behavior below, at, and above source rate, plus visual verification of the four Adaptor FPS labels. A requested cap still does not synthesize frames or guarantee sustained delivery under load. It is sensitive to scale, rotation, UI layout/resolution, visual changes, and occlusion; the current implementation does not establish scale/rotation invariance, multi-template management, confidence calibration, or representative WoW accuracy.
 
-The current MainWindow wires TemplateMatchingConnector directly to AlgorithmDispatcher. It does not register the connector as an IAlgorithmModule or run it through AlgorithmRegistry/AlgorithmManager. See document 06 for the AlgorithmManagement integration boundary.
+At the earlier hardstone c71a3a0 checkpoint, MainWindow wired TemplateMatchingConnector directly to AlgorithmDispatcher as a temporary input-pipeline test harness. That path was removed during ALG-2B Phase 1 structural separation on develop. The current MainWindow does not link or execute TemplateMatching; the connector remains under `Algorithms/TemplateMatching` and is not yet registered through AlgorithmManager. See document 06 and the ENG-R19/ALG-2B entries in the central backlog.
 
 ### 7.2 What remains unselected or unimplemented
 
