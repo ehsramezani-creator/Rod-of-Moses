@@ -121,21 +121,25 @@ void CapturePipeline::initialize()
     });
 }
 
-void CapturePipeline::open(
+std::uint64_t CapturePipeline::open(
     captureipc::SourceConfiguration configuration,
     QString sourceLabel)
 {
+    const auto requestEpoch = requestedEpoch_.fetch_add(1) + 1;
     post([this, configuration = std::move(configuration),
-          sourceLabel = std::move(sourceLabel)]() mutable
+          sourceLabel = std::move(sourceLabel), requestEpoch]() mutable
     {
-        openOnThread(std::move(configuration), std::move(sourceLabel));
+        openOnThread(std::move(configuration), std::move(sourceLabel), requestEpoch);
     });
+    return requestEpoch;
 }
 
 void CapturePipeline::openOnThread(
     captureipc::SourceConfiguration configuration,
-    QString sourceLabel)
+    QString sourceLabel,
+    std::uint64_t requestEpoch)
 {
+    epoch_ = requestEpoch;
     if (!initialized_ || lockedAfterUnconfirmedShutdown_ || shutdownRequested_)
     {
         Event event;
@@ -146,8 +150,6 @@ void CapturePipeline::openOnThread(
         publish(std::move(event));
         return;
     }
-
-    ++epoch_;
     playbackActive_ = false;
     if (timer_)
         timer_->stop();
@@ -601,19 +603,23 @@ void CapturePipeline::resetAdaptor()
     });
 }
 
-void CapturePipeline::stop()
+std::uint64_t CapturePipeline::stop()
 {
-    post([this] { stopOnThread(false); });
+    const auto requestEpoch = requestedEpoch_.fetch_add(1) + 1;
+    post([this, requestEpoch] { stopOnThread(false, requestEpoch); });
+    return requestEpoch;
 }
 
-void CapturePipeline::shutdown()
+std::uint64_t CapturePipeline::shutdown()
 {
-    post([this] { stopOnThread(true); });
+    const auto requestEpoch = requestedEpoch_.fetch_add(1) + 1;
+    post([this, requestEpoch] { stopOnThread(true, requestEpoch); });
+    return requestEpoch;
 }
 
-void CapturePipeline::stopOnThread(bool shuttingDown)
+void CapturePipeline::stopOnThread(bool shuttingDown, std::uint64_t requestEpoch)
 {
-    ++epoch_;
+    epoch_ = requestEpoch;
     pendingOpen_.reset();
     pendingSeek_.reset();
     playbackActive_ = false;
