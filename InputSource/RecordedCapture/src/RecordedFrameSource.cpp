@@ -172,6 +172,13 @@ double RecordedFrameSource::durationSeconds() const
     return frameCount / frameRate;
 }
 
+std::uint64_t RecordedFrameSource::frameCount() const
+{
+    if (!capture_.isOpened()) return 0;
+    const double count = capture_.get(cv::CAP_PROP_FRAME_COUNT);
+    return std::isfinite(count) && count > 0.0 ? static_cast<std::uint64_t>(count) : 0;
+}
+
 double RecordedFrameSource::positionMilliseconds() const
 {
     return capture_.isOpened()
