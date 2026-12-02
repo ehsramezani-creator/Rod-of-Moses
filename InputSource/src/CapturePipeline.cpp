@@ -171,6 +171,12 @@ void CapturePipeline::openOnThread(
     pendingSeek_.reset();
     awaitingPresentationAck_ = false;
     awaitingPresentationSequence_ = 0;
+    latestFrame_.reset();
+    latestSourceDescriptor_ = {};
+    latestSourceLabel_.clear();
+    sourceGeneration_ = 0;
+    nominalFps_ = 0.0;
+    processingSequence_ = 0;
     pendingOpen_ = PendingOpen{
         std::move(configuration), std::move(sourceLabel), epoch_};
     if (!session_)
@@ -678,6 +684,9 @@ void CapturePipeline::stopOnThread(bool shuttingDown, std::uint64_t requestEpoch
     pendingSeek_.reset();
     awaitingPresentationAck_ = false;
     awaitingPresentationSequence_ = 0;
+    latestFrame_.reset();
+    latestSourceDescriptor_ = {};
+    latestSourceLabel_.clear();
     playbackActive_ = false;
     readPending_ = false;
     shutdownRequested_ = shutdownRequested_ || shuttingDown;
