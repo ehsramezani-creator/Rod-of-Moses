@@ -100,6 +100,5 @@ void sourceConfigurationSchemaThreeRoundTrips(){
  seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
 }
-}
 int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}
