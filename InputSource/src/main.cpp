@@ -659,13 +659,16 @@ private:
             return;
         }
 #ifdef _WIN32
-        if (pipelineThread_.isRunning() && !pipelineShutdownComplete_)
+        if (pipelineThread_.isRunning())
         {
             event->ignore();
             closeAfterPipelineShutdown_ = true;
-            pauseSourcePlayback();
-            if (capturePipeline_)
-                pipelineRequestEpoch_ = capturePipeline_->shutdown();
+            if (!pipelineShutdownComplete_)
+            {
+                pauseSourcePlayback();
+                if (capturePipeline_)
+                    pipelineRequestEpoch_ = capturePipeline_->shutdown();
+            }
             return;
         }
 #endif
@@ -1027,7 +1030,8 @@ private:
             }
             if (event.adaptorInputInfo)
                 adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
-            adaptorWindow_->setTemporalStats(event.adaptorStats);
+            if (event.adaptorInputInfo)
+                adaptorWindow_->setTemporalStats(event.adaptorStats);
             adaptorFramesPrepared_ = event.adaptorFramesPrepared;
             if (!event.message.isEmpty())
                 adaptorStatusLabel_->setText("Adaptor: " + event.message);
@@ -1101,9 +1105,10 @@ private:
             adaptorForwardingActive_ = event.adaptorForwarding;
             if (event.adaptorInputInfo)
                 adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
-            adaptorWindow_->setTemporalStats(event.adaptorStats);
+            if (event.adaptorInputInfo)
+                adaptorWindow_->setTemporalStats(event.adaptorStats);
             adaptorFramesPrepared_ = event.adaptorFramesPrepared;
-            updateAdaptorForwardingStatusWidgets();
+            updateAdaptorForwardingStatusFromPlayback();
             updateAdaptorButtonState();
             break;
         }
@@ -1557,12 +1562,14 @@ private:
                 "Select the Recorded option before browsing for a video file.");
             return;
         }
+#ifndef _WIN32
         if (webcamSourceActive() || directSourceActive())
         {
             QMessageBox::warning(this, "Input Source Busy",
                 "Stop the active input source before loading a recorded video.");
             return;
         }
+#endif
         const QString filePath = QFileDialog::getOpenFileName(this, "Open Recorded Video",
             QString(), "Video Files (*.mp4 *.avi *.mkv *.mov *.wmv *.m4v);;All Files (*.*)");
         if (filePath.isEmpty())
