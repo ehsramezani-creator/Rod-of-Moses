@@ -412,3 +412,23 @@ The Project Owner requested a documentation-only checkpoint before ending the wo
 **Current implementation boundary:** Phase 2C design acceptance, protocol 1.2/schema 3, the three worker source-factory adapters, and generic `CaptureWorkerSession` are present in source. The Windows Recorded GUI path remains the owner-validated baseline at commit `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`. The current `develop` MainWindow/pipeline state has not been validated at HEAD `1036c6e61ce8c16311f5d92ce402b1a8a34d8474`; Webcam and Direct are not yet migrated in MainWindow, and `FrameManager`, `AdaptorForwardingGate`, and `AdaptorProcessor` have not been moved to the dedicated pipeline thread.
 
 **Next work is tracked in ENG-R26-PI:** implement the unified serial pipeline owner and queued MainWindow facade, migrate Recorded/Webcam/Direct through generic tagged worker configurations, preserve identity/generation and confirmed-reap rules, add deterministic lifecycle/failure/source-switch tests, then obtain owner-run Debug/Release, CTest, GUI, and physical-device evidence. No source code or tests were changed in this documentation checkpoint; no Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was performed.
+
+
+
+### 18.14 Serial CapturePipeline foundation — 2026-12-02
+
+A source-neutral `CapturePipeline` module has been added under `InputSource/src` and registered as a Windows static library. Its QObject is designed to be moved to one dedicated Qt thread. The module owns the generic `CaptureWorkerSession`, `FrameManager`, `AdaptorForwardingGate`, and `AdaptorProcessor`; source/session and Adaptor operations are serialized on that owner thread. The internal async controller continues to run blocking supervisor operations through its own lifecycle runner.
+
+The current pipeline implementation provides:
+- queued commands for Open, Read, Seek, playback start/pause, Adaptor activate/deactivate/reset, Stop, and Shutdown;
+- at most one in-flight Read and no application-side frame FIFO;
+- distinct NoFrameYet, EndOfStream, SourceLost, and failure handling;
+- worker source-generation validation before frame processing;
+- coalescing of Seek requests while a Read/Seek is in flight, with stale pre-seek Read results discarded;
+- FrameManager conversion and Adaptor processing on the pipeline owner thread;
+- queued value events to a presentation QObject, leaving image/widget rendering to the presentation side;
+- source retirement only after the session reports confirmed worker shutdown; rejected/unconfirmed shutdown retains the session/controller state and reports failure.
+
+`CaptureWorkerSession::shutdown` now permits a completion callback to attach to a shutdown already initiated internally, and reports a supervisor rejection rather than silently leaving the pipeline waiting. A generated-Recorded integration-test definition covers presentation-thread callback affinity, Open metadata, four ordered standardized frames, distinct EOF, and confirmed shutdown. CMake builds the pipeline as a separate module and places the worker executable beside that integration-test executable.
+
+**Current boundary:** this is a committed pipeline foundation, not yet the production MainWindow migration. MainWindow still needs to create/move the pipeline to its dedicated QThread, route all three source types through tagged worker configurations, remove its direct source/session/FrameManager/AdaptorProcessor ownership, and consume queued events. No Configure, Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was run for this checkpoint. The new integration test is a test definition only, not a passing test result. Tracking: `doc/DEVELOPMENT-BACKLOG.txt`, GH-01 through GH-04.
