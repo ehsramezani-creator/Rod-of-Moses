@@ -241,8 +241,11 @@ int main(int argc, char** argv)
                 }
                 else if (phase == Phase::ReadingRecovery)
                 {
-                    check(event.sourceLabel == QStringLiteral("Recovery"),
-                        "recovered source label is preserved");
+                    if (event.sourceLabel != QStringLiteral("Recovery"))
+                    {
+                        fail("recovered source label is not preserved");
+                        return;
+                    }
                     ++recoveryFrames;
                     pipeline->acknowledgeFrame(event.epoch, event.frame->sequence);
                     pipeline->requestFrame();
