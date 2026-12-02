@@ -32,6 +32,7 @@ if(BUILD_TESTING)
 endif()
 
 add_subdirectory(FrameCore)
+add_subdirectory(ProcessIsolation)
 add_subdirectory(WebcamCapture)
 add_subdirectory(RecordedCapture)
 

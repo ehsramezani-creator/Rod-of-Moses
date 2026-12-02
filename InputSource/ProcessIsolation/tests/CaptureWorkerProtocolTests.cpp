@@ -1,0 +1,70 @@
+#include "CaptureWorkerProtocol.h"
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <vector>
+namespace {
+void check(bool ok,const char* why){if(!ok){std::cerr<<"FAILED: "<<why<<'\n';std::exit(EXIT_FAILURE);}}
+captureipc::SessionNonce nonce(){captureipc::SessionNonce n{};n[0]=0xA5;n[7]=0x5A;n[15]=0xC3;return n;}
+void messageRoundTrip(){
+ captureipc::WireMessage in;in.type=captureipc::MessageType::Read;in.requestId=42;in.sessionNonce=nonce();
+ in.payload={std::byte{1},std::byte{2},std::byte{0xFE}};
+ std::vector<std::byte> wire;
+ check(captureipc::encodeMessage(in,16,wire)==captureipc::ProtocolError::None,"message encodes");
+ check(wire.size()==captureipc::WireHeaderSize+in.payload.size(),"header size is fixed");
+ captureipc::WireMessage out;
+ check(captureipc::decodeMessage(wire,16,out)==captureipc::ProtocolError::None,"message decodes");
+ check(out.type==in.type&&out.requestId==in.requestId&&out.sessionNonce==in.sessionNonce&&out.payload==in.payload,
+       "message fields round-trip");
+}
+void rejectMalformedMessages(){
+ captureipc::WireMessage in;in.type=captureipc::MessageType::Hello;in.requestId=1;in.sessionNonce=nonce();
+ std::vector<std::byte> wire;check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::None,"baseline encodes");
+ auto bad=wire;bad[0]=std::byte{0};captureipc::WireMessage out;
+ check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::BadMagic,"bad magic rejected");
+ bad=wire;bad.pop_back();check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::SizeMismatch,"truncated payload rejected");
+ bad=wire;bad[36]=std::byte{9};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::PayloadTooLarge,"oversized payload rejected");
+ in.flags=1;check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::InvalidFlags,"unknown flags rejected");
+ in.flags=0;in.requestId=0;check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::InvalidRequestId,"zero request id rejected");
+ in.requestId=1;in.sessionNonce={};check(captureipc::encodeMessage(in,8,wire)==captureipc::ProtocolError::InvalidRequestId,"zero nonce rejected");
+}
+captureipc::FrameDescriptor frame(){
+ captureipc::FrameDescriptor d;d.width=640;d.height=480;d.rowStride=1920;
+ d.pixelFormat=captureipc::PixelFormat::Bgr24;d.payloadBytes=static_cast<std::uint64_t>(d.rowStride)*d.height;
+ d.sourceGeneration=9;d.sequence=17;d.displayFrameNumber=21;d.capturedQpcTicks=123456;d.qpcFrequency=10000000;
+ return d;
+}
+void frameRoundTripAndBounds(){
+ auto in=frame();check(captureipc::validateFrameDescriptor(in,1920,1080,16U*1024U*1024U)==captureipc::ProtocolError::None,
+ "valid BGR frame passes limits");
+ std::vector<std::byte> wire;check(captureipc::encodeFrameDescriptor(in,wire)==captureipc::ProtocolError::None,"frame encodes");
+ check(wire.size()==captureipc::FrameDescriptorWireSize,"frame descriptor fixed size");
+ captureipc::FrameDescriptor out;check(captureipc::decodeFrameDescriptor(wire,out)==captureipc::ProtocolError::None,"frame decodes");
+ check(out.width==in.width&&out.height==in.height&&out.rowStride==in.rowStride&&out.payloadBytes==in.payloadBytes,
+ "frame dimensions round-trip");
+ check(out.sequence==in.sequence&&out.sourceGeneration==in.sourceGeneration,"sequence/generation round-trip");
+ check(out.capturedQpcTicks==in.capturedQpcTicks&&out.qpcFrequency==in.qpcFrequency,"QPC fields round-trip");
+ check(captureipc::validateFrameDescriptor(in,320,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
+ "width limit enforced");
+ check(captureipc::validateFrameDescriptor(in,1920,1080,1024)==captureipc::ProtocolError::InvalidFrameMetadata,
+ "frame byte limit enforced");
+ auto bad=in;bad.rowStride=1;check(captureipc::validateFrameDescriptor(bad,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
+ "short stride rejected");
+ bad=in;bad.rowStride=std::numeric_limits<std::uint32_t>::max();bad.height=std::numeric_limits<std::uint32_t>::max();
+ bad.payloadBytes=std::numeric_limits<std::uint64_t>::max();
+ check(captureipc::validateFrameDescriptor(bad,UINT32_MAX,UINT32_MAX,UINT64_MAX)==captureipc::ProtocolError::InvalidFrameMetadata,
+ "stride multiplication overflow rejected");
+}
+void rejectBadDescriptorEncoding(){
+ auto d=frame();std::vector<std::byte> wire;
+ check(captureipc::encodeFrameDescriptor(d,wire)==captureipc::ProtocolError::None,"descriptor encodes");
+ wire.back()=std::byte{1};captureipc::FrameDescriptor out;
+ check(captureipc::decodeFrameDescriptor(wire,out)==captureipc::ProtocolError::InvalidFrameMetadata,
+ "reserved bytes must be zero");
+ d.pixelFormat=static_cast<captureipc::PixelFormat>(99);
+ check(captureipc::validateFrameDescriptor(d,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
+ "unknown pixel format rejected");
+}
+}
+int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();
+ std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}
