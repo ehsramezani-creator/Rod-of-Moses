@@ -168,6 +168,82 @@ QPixmap createConnectionIcon(bool online, const QColor& color)
 } // namespace
 
 #ifdef _WIN32
+bool makeDirectWindowConfiguration(
+    HWND window,
+    captureipc::SourceConfiguration& configuration,
+    QString& error)
+{
+    if (!IsWindow(window))
+    {
+        error = QStringLiteral("The selected window no longer exists.");
+        return false;
+    }
+
+    DWORD processId = 0;
+    if (GetWindowThreadProcessId(window, &processId) == 0 || processId == 0)
+    {
+        error = QStringLiteral("Could not identify the selected window process.");
+        return false;
+    }
+
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
+    if (!process)
+    {
+        error = QStringLiteral("Could not open the selected window process for identity verification.");
+        return false;
+    }
+
+    FILETIME creationTime{}, exitTime{}, kernelTime{}, userTime{};
+    const BOOL gotTimes = GetProcessTimes(
+        process, &creationTime, &exitTime, &kernelTime, &userTime);
+    CloseHandle(process);
+    if (!gotTimes)
+    {
+        error = QStringLiteral("Could not snapshot the selected process creation time.");
+        return false;
+    }
+
+    wchar_t className[1024]{};
+    const int classLength = GetClassNameW(window, className,
+        static_cast<int>(std::size(className)));
+    if (classLength <= 0)
+    {
+        error = QStringLiteral("Could not snapshot the selected window class.");
+        return false;
+    }
+
+    const int utf8Length = WideCharToMultiByte(
+        CP_UTF8, WC_ERR_INVALID_CHARS, className, classLength,
+        nullptr, 0, nullptr, nullptr);
+    if (utf8Length <= 0)
+    {
+        error = QStringLiteral("Could not encode the selected window class as UTF-8.");
+        return false;
+    }
+
+    std::string windowClass(static_cast<std::size_t>(utf8Length), '\0');
+    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, className,
+        classLength, windowClass.data(), utf8Length, nullptr, nullptr) != utf8Length)
+    {
+        error = QStringLiteral("Could not complete the selected window class snapshot.");
+        return false;
+    }
+
+    ULARGE_INTEGER creation{};
+    creation.LowPart = creationTime.dwLowDateTime;
+    creation.HighPart = creationTime.dwHighDateTime;
+    configuration = {};
+    configuration.type = captureipc::WorkerSourceType::DirectWindow;
+    configuration.windowHandle = static_cast<std::uint64_t>(
+        reinterpret_cast<std::uintptr_t>(window));
+    configuration.targetProcessId = processId;
+    configuration.processCreationTime = creation.QuadPart;
+    configuration.windowClassUtf8 = std::move(windowClass);
+    return true;
+}
+#endif
+
+#ifdef _WIN32
 struct WindowEntry
 {
     HWND handle = nullptr;
@@ -1317,18 +1393,44 @@ private:
     void startCamera()
     {
 #ifdef _WIN32
-        if (recordedWorker_)
+        if (!canChangeSource() || !capturePipeline_)
+            return;
+        const int selectedIndex = cameraCombo_->currentIndex();
+        if (selectedIndex < 0 || selectedIndex >= static_cast<int>(cameras_.size()))
         {
-            if (!recordedWorkerShutdownPending_)
-                stopRecorded();
-            recordedShutdownContinuation_ = [this]() { startCamera(); };
+            QMessageBox::warning(this, "No Camera", "No camera is available. Refresh the camera list.");
+            updatePlaybackButtonState();
             return;
         }
-#endif
+
+        const auto& camera = cameras_[static_cast<std::size_t>(selectedIndex)];
+        captureipc::SourceConfiguration configuration;
+        configuration.type = captureipc::WorkerSourceType::WebcamDevice;
+        configuration.cameraIndex = camera.index;
+        configuration.cameraBackend = camera.backend;
+        configuration.webcamSymbolicLinkUtf8 = camera.symbolicLink;
+        activeSourceType_ = captureipc::WorkerSourceType::WebcamDevice;
+        pipelineSourceActive_ = true;
+        pipelineSourceOpen_ = false;
+        sourcePlaying_ = false;
+        recordedFilePath_.clear();
+        latestSourceFrame_.reset();
+        latestSourceConnected_ = false;
+        previewLabel_->setText("Starting isolated webcam capture worker...");
+        statusLabel_->setText("Starting Webcam worker; no in-process fallback is available.");
+        cameraCombo_->setEnabled(false);
+        refreshCamerasButton_->setEnabled(false);
+        directWindowCombo_->setEnabled(false);
+        refreshWindowsButton_->setEnabled(false);
+        setRecordedControlsEnabled(false);
+        pipelineRequestEpoch_ = capturePipeline_->open(
+            std::move(configuration), QStringLiteral("WEBCam"));
+        updateStopButtonState();
+        updatePlaybackButtonState();
+#else
         if (webcamSource_ && webcamSource_->isOpened())
         {
-            frameTimer_->setInterval(30);
-            if (!frameTimer_->isActive()) frameTimer_->start();
+            startSourcePlayback(30);
             playPauseButton_->setText("Pause");
             updateStopButtonState();
             updatePlaybackButtonState();
@@ -1336,7 +1438,7 @@ private:
             statusLabel_->setText("WEBCam preview running.");
             return;
         }
-        if (!adaptorForwardingGate_.canChangeSource())
+        if (!canChangeSource())
             return;
         stopDirect();
         stopRecorded();
@@ -1372,8 +1474,7 @@ private:
             confirmButton_->setEnabled(false);
             updateStopButtonState();
             setRecordedControlsEnabled(false);
-            frameTimer_->setInterval(30);
-            frameTimer_->start();
+            startSourcePlayback(30);
             playPauseButton_->setText("Pause");
             updatePlaybackButtonState();
             updateAdaptorForwardingStatusFromPlayback();
@@ -1384,6 +1485,7 @@ private:
             QMessageBox::critical(this, "Camera Error",
                 QString("Could not start webcam:\n%1").arg(QString::fromLocal8Bit(error.what())));
         }
+#endif
     }
 
     void startDirect()
