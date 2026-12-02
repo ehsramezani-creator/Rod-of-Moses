@@ -720,3 +720,25 @@ The Project Owner accepted Phase 2C. On develop, source changes now implement pr
 - The build then failed because `InputSource/src/RecordedWorkerSession.cpp` included the nonexistent `CaptureWorkerSession.h`. The repository's actual public header is `InputSource/src/RecordedWorkerSession.h`, which declares `CaptureWorkerSession` and its `RecordedWorkerSession` compatibility alias; `main.cpp` and `RecordedWorkerSessionTests.cpp` already include that existing header.
 - Corrected the stale include in `InputSource/src/RecordedWorkerSession.cpp` to `RecordedWorkerSession.h` in commit `d686cf7e65143735d7635a754cf193a653377685` on `develop`.
 - No local build or tests were run by the assistant. User validation is required.
+
+
+## 2026-12-02 — Phase 2C Debug link failure: use canonical generic session type
+
+**Observed owner-run result**
+- CMake Configure passed on develop commit `d6d35b4d0a669bdb79bbfb618796543fbbfbd978`.
+- Debug compilation advanced past the earlier stale include and compiled `RecordedWorkerSession.cpp`.
+- Linking then failed in both `InputSourceApp` and `RecordedWorkerSessionTests` with unresolved symbols decorated as `inputsource::RecordedWorkerSession` (constructor, destructor, startAndOpen, read, seek, shutdown, isOpen, isBusy, and openInfo).
+
+**Static source finding**
+- The implementation and declared concrete class are now named `CaptureWorkerSession`.
+- `RecordedWorkerSession` is retained only as a compatibility type alias in `InputSource/src/RecordedWorkerSession.h`.
+- MainWindow and the integration test still spelled their client-side object and nested Outcome types through the legacy alias. The MSVC link diagnostics requested legacy-name decorated symbols while the implementation defines the canonical generic class methods.
+- CMake already includes `RecordedWorkerSession.cpp` in both targets and links `CaptureWorkerAsyncController`; no missing source registration was found.
+
+**Correction committed on develop**
+- `6e46dcc20d2205ec2f48510cd7163dcd98746cec` — use `inputsource::CaptureWorkerSession` in MainWindow.
+- `d22fed3ce22cfdbcff4a4b3702898e432ee39a1c` — use `inputsource::CaptureWorkerSession` and its nested types in the integration test.
+- The legacy alias remains available for source compatibility; active project callers now use the canonical generic API.
+
+**Evidence boundary**
+- This is a source-level diagnosis and correction. No Build or CTest was run by the assistant. Owner-run Configure/Debug Build is required to verify whether the linker mismatch is resolved.
