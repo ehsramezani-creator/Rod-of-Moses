@@ -327,23 +327,22 @@ powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location
 Use the existing persistent LDM workspace; do not delete or recreate its snapshot/build cache. Report the Schema v2 summary and any failing stage. This command is not executed by the assistant. The hosted full workflow is manual-dispatch-only; no further Actions run is implied. A local pass does not complete AUTO-R07's separate hosted-artifact and clean-machine package acceptance.
 
 
-## 17. Focused AdaptorProcessor SEGFAULT diagnosis — 2026-12-02
+## 17. Focused AdaptorProcessor SEGFAULT diagnosis — historical record (2026-12-02)
 
-The owner reported a Debug CTest result of 28/29 passed with `AdaptorProcessorUnitTests` failing by SEGFAULT. Running that CTest target alone with `--repeat until-fail:5` reproduced the crash on the first attempt (CTest exit code 8). The root cause is not yet known.
+The owner reported a Debug CTest result of 28/29 passed with `AdaptorProcessorUnitTests` failing by SEGFAULT. Running that CTest target alone with `--repeat until-fail:5` reproduced the crash on the first attempt (CTest exit code 8). Temporary flushed RUN/OK/STEP and internal trace markers were subsequently used to localize the observed failure path. The diagnostic output was removed without changing the ten test functions or their assertions.
 
-A diagnostic-only change adds flushed RUN/OK messages around each top-level test function. After pulling the corresponding develop commit, run from the repository root in Windows PowerShell:
+The historical instrumented 20-repeat pass did not establish the root cause. The subsequent diagnostic-free focused retest is recorded in Section 18. The earlier intermittent SEGFAULT remains unexplained; do not describe the issue as root-caused or conclusively fixed. Preserve the existing LDM build/cache and do not repeat the focused test without a code change or a new failure.
 
-```powershell
-$build = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM\build'
-$cmake = (Get-Command cmake.exe).Source
-$ctest = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe'
 
-& $cmake --build $build --config Debug --target AdaptorProcessorTests --parallel 4
-if ($LASTEXITCODE -ne 0) { throw "Focused build failed: $LASTEXITCODE" }
+## 18. Owner-run diagnostic-free AdaptorProcessor focused retest — 2026-12-02
 
-& $ctest --test-dir $build -C Debug --output-on-failure -R '^AdaptorProcessorUnitTests$'
-$testExitCode = $LASTEXITCODE
-Write-Host "Focused CTest exit code: $testExitCode"
-```
+On develop commit `e77ff8223d4ca81283c817ab2a99133d417c07ee`, the Project Owner reported:
 
-Preserve the existing LDM build/cache. Report the last `[ RUN ]` marker and whether the matching `[ OK ]` marker appeared. Do not run Release or the full suite until the failing function is identified. These markers localize the crash but do not by themselves establish its root cause.
+- Existing persistent LDM source snapshot refreshed; CMake Configure PASS (7.96 s).
+- Focused Debug build of `AdaptorProcessorTests`: PASS.
+- Uninstrumented `AdaptorProcessorUnitTests` CTest: 1/1 PASS, 0 failures, exit code 0; 0.10 s total.
+- Local Git status was reported as `develop...origin/develop`; the pre-existing untracked `validation-20261129-003325/` directory remained untouched.
+
+This is one successful focused execution without diagnostic instrumentation. It does not explain the earlier intermittent SEGFAULT or prove it cannot recur. No Release build/CTest, full suite, GUI, hardware, package, or hosted CI validation was performed for this retest.
+
+This result closes only the requested focused diagnostic-free retest step. ENG-R22 remains open for the independent source-backend cancellation/maximum-blocking guarantees and the GUI-thread capture/normalization path. See document 01 Section 49, document 10 Section 26.45, and the ENG-R22 entry in `doc/DEVELOPMENT-BACKLOG.txt`.
