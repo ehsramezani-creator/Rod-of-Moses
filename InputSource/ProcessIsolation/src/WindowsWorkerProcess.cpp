@@ -30,10 +30,16 @@ WindowsWorkerProcess::~WindowsWorkerProcess()
     // destroying this object. During final application teardown, closing the
     // Job Object is the fail-safe that requests termination of any remaining
     // child; no shared-memory transport is owned by this process wrapper.
+    if (process_ && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
+    {
+        if (job_)
+            static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
+        // Also cover the startup-failure case where Job Object assignment
+        // itself failed and the suspended process is not a job member.
+        static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
+    }
     if (job_)
     {
-        if (process_ && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
-            static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
         CloseHandle(job_);
         job_ = nullptr;
     }
