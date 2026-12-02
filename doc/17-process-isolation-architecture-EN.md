@@ -1,6 +1,6 @@
 # Process Isolation Architecture for Capture Sources
 
-**Status:** Owner-approved engineering direction; Phase 1/2A owner-validated on commit 8072df69; Windows Recorded Phase 2B source integration and session test are now implemented on develop, with owner Configure/Build/CTest and GUI acceptance pending
+**Status:** Phase 1/2A owner-validated; Windows Recorded Phase 2B owner-validated on commit a1a10a6; Phase 2C unified-pipeline architecture is a proposal pending Project Owner acceptance
 **Repository:** ehsramezani-creator/Rod-of-Moses
 **Branch:** develop
 **Direction approved:** 2026-12-02
@@ -249,3 +249,143 @@ The integration enforces one in-flight Read and no queued frame backlog, coalesc
 The new `RecordedWorkerSessionIntegrationTests` target validates the session wrapper with generated media and the real worker, including owned BGR24 conversion, overlapping-operation rejection, EOF, Seek after EOF, owner-thread callbacks, event-loop responsiveness, and shutdown. It does not replace owner validation of the full InputSourceApp GUI path.
 
 **Validation status:** Source/CMake/test changes are committed on develop, but the Project Owner has not yet run Configure, Debug/Release Build, CTest, GUI smoke testing, or package validation against this revision. The prior 35/35 test evidence belongs to commit 8072df69 only. The new session test adds one CTest test after successful CMake reconfiguration; the resulting total must be taken from the owner's actual CTest output.
+
+
+## 18. Phase 2C — Unified Asynchronous Capture Pipeline (architecture proposal)
+
+**Status: PROPOSED — NOT YET ACCEPTED.** This section records the design requested by the Project Owner on 2026-12-02. It does not authorize or claim implementation of new protocol fields, public contracts, Webcam/Direct worker adapters, or a pipeline-thread migration. The existing process-isolation approval covers the three capture backends; the material shared-contract and ownership decisions below still require explicit acceptance.
+
+### 18.1 Current source baseline
+
+- Windows Recorded uses `RecordedWorkerSession` over `CaptureProcessAsyncController`. It performs asynchronous Open/Read/Seek/Shutdown, reconstructs owned BGR24 pixels, and routes frames through FrameManager and the existing GUI-thread preview/Adaptor path. The Project Owner reported Configure, Debug/Release Build, 36/36 Debug and Release CTest, GUI interactivity, and successful manual Recorded Open/Play/Pause/Seek/EOF/Replay on commit `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`.
+- Windows Webcam and Direct still use `WebcamFrameSource` and `DirectFrameSource` in MainWindow. Their reads and FrameManager/Adaptor work remain on the GUI timer path. The Webcam Media Foundation callback/session seam has focused Debug/Release test evidence, but real-device callback/Flush/teardown bounds are not established. Direct WGC open/read/close also has no qualified backend cancellation bound.
+- `CaptureWorkerSourceFactory` and `InputSourceWorker` currently admit RecordedFile only. `SourceConfiguration` is schema v2; protocol is 1.1. `RecordedWorkerSession` is a source-specific application wrapper. `FrameManager` and `AdaptorProcessor` are still owned by MainWindow and are invoked on the GUI thread.
+
+### 18.2 Design goals and invariants
+
+1. One common lifecycle and result contract for Recorded, Webcam, Direct, and future capture sources.
+2. One supervised worker process per active source session; the worker owns exactly one concrete `IFrameSource` and all backend COM/WinRT/D3D11/Media Foundation/OpenCV resources.
+3. One serialized owner lane in the parent for source commands, frame reconstruction, FrameManager, AdaptorProcessor, source generation, and stream sequencing.
+4. No pipe I/O, process wait, source call, frame conversion, or Adaptor normalization on the GUI thread.
+5. At most one outstanding worker operation and one in-flight Read. Do not introduce an unbounded frame queue or multiple simultaneous source workers.
+6. Preserve the existing `RawFrame → FrameManager → StandardFrame → AdaptorProcessor` path and its timestamps, SourceDescriptor, source sequence, display-frame number, and Adaptor stream sequence semantics.
+7. Deliver only owned, immutable, generation-tagged presentation snapshots to MainWindow. All QWidget, QImage/QPixmap creation, and presentation remain on the GUI thread.
+8. On worker failure, stop delivery and escalate through the existing terminate/confirm-reap policy. If exit is unconfirmed, retain the session/resources and lock source replacement. Never silently fall back or automatically restart.
+9. Keep the existing non-Windows in-process Recorded path unchanged unless a separate cross-platform worker host is approved.
+10. Do not claim a hard-real-time or backend cancellation guarantee from process isolation. A child process is a containment/reclamation boundary; the supervisor still requires confirmed exit before release.
+
+### 18.3 Proposed topology and ownership
+
+```text
+MainWindow (GUI thread)
+  - source selection and controls
+  - preview rendering / dialogs / status widgets
+  - sends queued commands; receives immutable snapshots
+              |
+              v
+CapturePipelineWorker (one dedicated Qt thread; single serial owner)
+  - source epoch and stream sequence
+  - CaptureWorkerSession
+  - FrameManager
+  - AdaptorForwardingGate state
+  - AdaptorProcessor
+  - playback/read scheduling and backpressure
+              |
+              v
+CaptureWorkerSession (source-neutral QObject API)
+  - CaptureProcessAsyncController
+  - configuration/capabilities/metadata/state
+  - validates and reconstructs owned RawFrame + SourceDescriptor
+              |
+              v
+CaptureProcessAsyncController / LifecycleTaskRunner
+              |
+              v
+CaptureProcessSupervisor / Job Object / local named pipe
+              |
+              v
+InputSourceWorker.exe (one process, one IFrameSource)
+  - RecordedFrameSource | WebcamFrameSource | DirectFrameSource
+  - backend-specific initialization and resource teardown
+```
+
+The pipeline worker is the sole application-side owner of the session and frame-processing state. The asynchronous controller's QObject owner thread is the pipeline thread; its internal blocking supervisor work remains on LifecycleTaskRunner. Completion callbacks return to the pipeline thread, where payload validation/reconstruction and FrameManager/Adaptor processing are serialized. MainWindow never calls source/session/FrameManager/AdaptorProcessor methods directly.
+
+### 18.4 Common source and session contracts
+
+**Proposed protocol extension:** protocol 1.2 and source-configuration schema 3, subject to owner acceptance and implementation review.
+
+- Replace the Recorded-only configuration payload with a strictly tagged, versioned source union:
+  - `RecordedFile`: UTF-8 path and existing half-open range start/end semantics.
+  - `WebcamDevice`: provider-issued Media Foundation symbolic link where available, requested backend, optional requested dimensions, and an explicitly marked unstable OpenCV index only when no stable provider identity exists.
+  - `DirectWindow`: HWND value serialized as an integer, plus a bounded target identity snapshot (at minimum process ID and process creation identity, with class/window identity fields as available). The worker rechecks that the HWND still identifies the selected target before opening and rejects destroyed/reused handles. No HWND pointer, COM interface, WinRT object, or C++ object crosses IPC.
+- Open metadata becomes source-neutral: SourceDescriptor plus optional dimensions, nominal FPS, frame count, duration, and capability flags (for example Seek and timeline support). Unknown values remain unknown; do not invent FPS or duration for live sources.
+- Frame transfer retains the existing bounded descriptor and QPC/media-time separation. The receiver validates pixel format, dimensions, stride, overflow-safe byte count, generation, request ID, and session nonce before allocating. The session reconstructs owned BGR24/BGRA32/Gray8 RawFrame storage only for formats explicitly supported by the protocol; FrameManager remains responsible for conversion to StandardFrame BGR8.
+- Add distinct read outcomes: `Frame`, `NoFrameYet` (live source has no new sample at this poll), `EndOfStream` (Recorded range/media exhausted), `SourceLost`, and typed recoverable/fatal/protocol failure. The current Recorded `NoFrame` behavior must map to EndOfStream; it must not be reused to represent an empty Direct/Webcam poll.
+- The generic `CaptureWorkerSession` exposes Start/Open/Read/optional Seek/Close/Shutdown, state, capabilities, metadata, SourceDescriptor, and a single Completion contract. Unsupported operations are rejected synchronously. The current RecordedWorkerSession is migrated behind this common implementation; retain a thin compatibility facade only if it reduces migration risk, then remove duplication after call sites move.
+- Source-specific initialization is performed inside the worker before constructing the source: Direct initializes the required WinRT apartment; Webcam initializes the required COM/Media Foundation environment; Recorded initializes its decoder resources. Teardown occurs in the same worker process before normal exit; process termination remains the escalation path if backend teardown blocks.
+
+### 18.5 Scheduling and backpressure policy
+
+- **Recorded:** ordered sequential delivery; no frame skipping by the capture pipeline. Issue the next Read only after the previous frame has completed FrameManager/Adaptor processing. Preserve media timestamp, zero-based source display-frame number, range, seek, EOF, and replay semantics. Pending timeline seeks may be coalesced to the latest target, as in the validated Phase 2B path.
+- **Webcam and Direct:** live/latest semantics. At most one Read is in flight; no FIFO backlog is accumulated. A `NoFrameYet` result schedules the next poll without treating the source as disconnected or ended. While paused, stop issuing Reads but keep the worker/source open; on resume, the first delivered frame is the newest available frame supported by the backend's mailbox/frame-pool behavior.
+- **Shared rule:** do not schedule another Read until the previous result has been reconstructed and processed on the serial pipeline lane. This bounds application-side in-flight frame storage to one result plus the currently processed frame. Any future queue depth greater than one requires an explicit resource/latency decision under ENG-R21.
+
+### 18.6 FrameCore and Adaptor integration
+
+The pipeline worker preserves the existing processing order:
+
+1. Receive and validate the worker frame and SourceDescriptor.
+2. Reconstruct an owned RawFrame with its monotonic capture/read timestamp and optional media-timeline timestamp kept in separate clock domains.
+3. Call `FrameManager::process` to create the owned BGR8 StandardFrame; maintain the worker source frame number separately from the monotonically increasing application processing sequence.
+4. If Adaptor forwarding is active, assign the existing Adaptor stream sequence and call `AdaptorProcessor::submitFrame` with the StandardFrame, SourceDescriptor, and source label.
+5. Drain `AdaptorProcessor::tryGetNext` according to the existing temporal policy and publish the resulting counters/statistics/input metadata as a value snapshot. Do not move Adaptor logic into the worker process and do not add AlgorithmManager/AlgorithmDispatcher integration in this phase.
+6. Publish an immutable StandardFrame presentation snapshot to the GUI thread. The GUI creates QImage/QPixmap and updates widgets; no worker or pipeline thread touches widgets.
+
+Adaptor configure/reset/activate/deactivate commands must be serialized through the same pipeline owner. MainWindow may mirror the resulting state for controls, but it must not concurrently mutate AdaptorProcessor or its sequence state.
+
+### 18.7 Source identity and failure behavior
+
+- Each worker launch has a process/session nonce; each successful Open increments worker sourceGeneration. The pipeline maintains a separate source epoch incremented on every source change/stop/reopen. A result is publishable only if both epoch and generation match the active session.
+- Recorded identity is the selected file/session plus media range. Webcam uses the provider symbolic link as the preferred identity; an OpenCV index is explicitly transient and must not be represented as stable. Direct uses the selected HWND plus its verified process/window identity snapshot; title alone is not identity.
+- Source switch sequence: stop scheduling; invalidate the pipeline epoch immediately; request Close/Shutdown; wait asynchronously for confirmed worker exit/reap; only then release the old session and create the next. If reap is unconfirmed, preserve all required state and disable new source activation.
+- Fatal backend/source-lost/protocol/timeout results stop new Reads, invalidate pending output, and surface a typed error. No silent in-process fallback, automatic restart, or hidden retry loop is introduced.
+- A process-level kill/reap path does not make the underlying `SourceLifecycleContract` qualified. That contract continues to describe per-operation backend guarantees and remains fail-closed until evidence exists for each operation and environment.
+
+### 18.8 Build graph and module boundaries
+
+- Extend the worker source factory to depend on the three existing capture libraries while keeping the worker free of Qt Widgets, MainWindow, Adaptor, and algorithm modules. The worker links only FrameCore, the selected source implementations, protocol/process infrastructure, and the platform APIs each backend needs.
+- Add a source-neutral session/pipeline library to the InputSource application layer. The pipeline library owns FrameManager and AdaptorProcessor; MainWindow links the facade and GUI presentation only.
+- Preserve independent source-library and unit-test targets. The app must not link a second in-process Windows capture path merely as an implicit fallback. The non-Windows Recorded path remains explicitly platform-specific.
+- Keep shared memory, parallel workers, algorithm process isolation, dynamic plugin loading, and new dependencies out of this phase.
+
+### 18.9 Required test matrix
+
+1. Protocol/config: schema-v3 round trips and rejection for each source type; invalid/oversized UTF-8; invalid range; zero/invalid HWND; invalid/reused window identity; missing Webcam symbolic link; explicit unstable index; unknown capability values; unsupported message/status.
+2. Worker factory: one factory path per source type; source-specific initialization/teardown; invalid configuration; backend unavailable; open failure; source lost; exception and shutdown.
+3. Session contract: Start/Open/Read/optional Seek/Close/Shutdown; unsupported Seek; overlap rejection; callback thread affinity; metadata/descriptor fidelity; BGR24/BGRA32/Gray8 ownership; exact frame-size validation; generation/sequence rejection.
+4. Recorded regressions: existing 36-test behavior baseline, range/seek/EOF/replay, no frame loss, source switch, close while operation pending.
+5. Live-source semantics: NoFrameYet does not mean EOF; repeated no-frame polls; camera removal/preemption; HWND destruction/reuse; Direct resize/minimize/restore; recoverable versus fatal errors.
+6. Pipeline: GUI heartbeat under delayed/hung worker; one in-flight Read; bounded memory/no queue growth; latest-live versus ordered-Recorded semantics; no stale frame after source switch; Adaptor activation/deactivation/configuration/reset; sequence continuity; GUI-thread-only presentation.
+7. Lifecycle/fault injection: worker crash during frame transfer; timeout and termination; unconfirmed reap retains state; repeated source switches and start/stop; no overlapping workers; no use-after-free or resource release before confirmed exit.
+8. Windows acceptance: Debug/Release build and focused/full CTest, GUI Recorded regression, Webcam physical-device tests, Direct HWND tests, and package deployment. Performance/resource measurements remain under ENG-R21 and are not inferred from functional tests.
+
+### 18.10 Proposed implementation sequence and owner gates
+
+- **2C-0 — Design acceptance:** Project Owner accepts/revises this section's protocol, ownership, scheduling, and identity contracts. No source changes before this gate.
+- **2C-1 — Common protocol and worker adapters:** add schema-v3 tagged source configuration and typed live/EOF outcomes; add Webcam and Direct worker source adapters; extend worker initialization/factory and deterministic tests. Keep MainWindow on the validated Recorded session path during this step.
+- **2C-2 — Generic session:** implement CaptureWorkerSession and migrate RecordedWorkerSession behavior to it; add generic session integration tests. Keep source behavior unchanged.
+- **2C-3 — Unified pipeline owner:** move the session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor into one dedicated Qt pipeline thread; convert MainWindow to queued commands and immutable result presentation. Migrate all three source selectors to the same API.
+- **2C-4 — Acceptance and closeout:** run owner-authorized Debug/Release and failure-injection validation, then GUI Recorded/Webcam/Direct source-switch and shutdown scenarios. Close only with exact evidence and ENG-R21 resource/performance status kept separate.
+
+The user requested compatible work be combined and Git automation used. Once the design gate is accepted, combine 2C-1 and compatible 2C-2 changes into coherent commits where doing so does not obscure regression isolation; retain focused validation gates and do not combine source implementation with unapproved GUI/product changes.
+
+### 18.11 Owner decisions required before implementation
+
+Please accept or revise the following four material decisions:
+1. Protocol 1.2 / source-configuration schema 3 with a tagged DirectWindow/WebcamDevice/RecordedFile union and explicit live `NoFrameYet` versus Recorded `EndOfStream` outcomes.
+2. One generic CaptureWorkerSession API replacing source-specific lifecycle wrappers.
+3. One dedicated serial Qt pipeline thread owning the session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor, with MainWindow restricted to GUI/presentation.
+4. The proposed Direct HWND identity snapshot and Webcam symbolic-link-first identity rule, with OpenCV index marked unstable when it is the only available identifier.
+
+Until these decisions are accepted, this section remains a proposal and no protocol, public API, source adapter, CMake, or MainWindow implementation change is authorized by this design record.

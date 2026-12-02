@@ -1414,3 +1414,38 @@ The session reconstructs a bounded, owned packed-BGR24 OpenCV matrix from the va
 Source switching and window close now request asynchronous cleanup and wait for confirmed worker termination before releasing the session. If the worker cannot be confirmed stopped/reaped, the session is retained and source access remains locked. A Worker/protocol/timeout failure does not trigger an in-process fallback. Non-Windows builds keep the legacy in-process Recorded path because the current process-isolation host is Windows-only.
 
 A new CTest integration target covers the session wrapper against the generated media and real worker: Open metadata, owned BGR24 reconstruction, overlap rejection, sequential Reads, EOF, Seek after EOF, source-frame index, owner-thread callback affinity, event-loop heartbeat, and Shutdown. This new source and test set is **not yet owner-build/test validated**. The previously reported 35/35 Debug and Release results apply to commit 8072df69 only; the new CTest target will increase the suite count after successful configure. No GUI, package, hardware, hosted CI, or performance acceptance is claimed.
+
+
+## 26.56 ENG-R26-PI Phase 2B owner validation and Phase 2C unified-pipeline design proposal — 2026-12-02
+
+### Phase 2B — Recorded application integration: OWNER-VALIDATED
+
+On develop commit `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`, the Project Owner reported:
+
+| Validation | Result |
+|---|---|
+| CMake Configure | PASS |
+| Debug Build | PASS |
+| Focused RecordedWorkerSessionIntegrationTests + RecordedFrameSourceUnitTests | 2/2 PASS |
+| Full Debug CTest | 36/36 PASS |
+| Release Build | PASS |
+| Full Release CTest | 36/36 PASS |
+| Standalone Release GUI | Main window opened, remained error-free and interactive |
+| Manual Recorded workflow | Open / Play / Pause / Seek / EOF / Replay after EOF all PASS by owner report |
+
+This is owner-reported local Windows evidence for Recorded. It does not validate physical Webcam or Direct worker paths, camera disconnect/reconnect, Direct HWND destruction/reuse, clean-machine package acceptance, hosted CI, or performance bounds. The previous pending-validation text in Sections 26.55 and older checkpoints is historical and superseded by this exact-commit evidence.
+
+### Phase 2C — Unified Asynchronous Capture Pipeline: PROPOSED, NOT ACCEPTED
+
+The Project Owner requested that the next stage first design one common architecture for all capture sources. The proposal is recorded in `doc/17-process-isolation-architecture-EN.md`, Section 18, and summarized in `doc/02-current-application-architecture.txt`, Section 26.
+
+The proposed design uses a tagged source configuration (RecordedFile/WebcamDevice/DirectWindow), protocol 1.2 / configuration schema 3, one generic CaptureWorkerSession, explicit NoFrameYet versus EndOfStream outcomes, one worker and one in-flight Read, and one dedicated serial Qt pipeline thread owning the worker session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor. MainWindow becomes a GUI-only queued client; immutable frame/status snapshots are presented on the GUI thread. Recorded retains ordered/no-drop semantics; Webcam and Direct use bounded live/latest semantics. Direct HWND identity and Webcam symbolic-link-first device identity are validated in the worker.
+
+**This is an architectural proposal, not an accepted decision or implementation.** The following owner decisions are required before changing protocol/public contracts, source factory, CMake wiring, source adapters, or MainWindow ownership:
+
+1. Accept/revise the tagged source configuration and protocol 1.2/schema 3, including separate live NoFrameYet and Recorded EndOfStream outcomes.
+2. Accept/revise one generic CaptureWorkerSession replacing source-specific lifecycle wrappers.
+3. Accept/revise one dedicated serial Qt pipeline thread owning the session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor.
+4. Accept/revise Direct HWND identity snapshot and Webcam symbolic-link-first identity with OpenCV index explicitly unstable when unavoidable.
+
+Process isolation remains distinct from per-backend cancellation qualification. Do not mark `SourceLifecycleContract` qualified, claim hard real-time behavior, add automatic restart, introduce silent in-process fallback, or change the cooperative-only algorithm connector policy. No Build, CTest, GUI, hardware, package, CI, or cloud execution was performed by the assistant for this documentation/design update.

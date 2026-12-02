@@ -1083,3 +1083,31 @@ The implementation adds `RecordedWorkerSession`, which starts the colocated `Inp
 MainWindow uses one in-flight Read; timer ticks do not enqueue additional Reads while IPC is busy. Timeline seeks are coalesced to the latest pending target. Source epoch and worker source-generation checks suppress stale completions after close/reopen. Recorded range preview, half-open range Seek, playback timer, EOF, and source-switch/close cleanup are wired to the asynchronous session. Source changes wait for worker shutdown; an unconfirmed worker remains retained/locked, and a worker failure never falls back silently to in-process capture. On non-Windows builds the existing in-process Recorded implementation remains because the current worker host is Windows-only.
 
 A new `RecordedWorkerSessionIntegrationTests` target covers generated-media Open, owned BGR24 reconstruction, one-operation-at-a-time rejection, four sequential frames, EOF, Seek after EOF, source-frame numbering, owner-thread callbacks, event-loop responsiveness, and orderly shutdown. The full new source/test/CMake change set has **not** yet been configured, built, or tested by the Project Owner. MainWindow GUI behavior and package deployment therefore remain unvalidated; the earlier 35/35 results apply only to commit 8072df69 and must not be attributed to this new source revision.
+
+
+## Phase 2B owner validation — 2026-12-02
+
+On develop commit `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`, the Project Owner reported the following local Windows results:
+
+- CMake Configure: PASS.
+- Debug Build: PASS.
+- Focused `RecordedWorkerSessionIntegrationTests` and `RecordedFrameSourceUnitTests`: 2/2 PASS.
+- Full Debug CTest: 36/36 PASS, 0 failures.
+- Release Build: PASS.
+- Full Release CTest: 36/36 PASS, 0 failures.
+- Standalone Release InputSourceApp launched; the Project Owner confirmed that the main window opened, remained error-free, and was interactive.
+- The Project Owner manually exercised Recorded file Open, Play, Pause, Seek, EOF, and Replay after EOF and reported that all behaved correctly.
+
+This is owner-reported local Windows validation for the exact commit above. It validates the Recorded worker application path and the reported Recorded GUI scenarios within that environment. It does not validate Webcam or Direct worker migration, physical camera/device removal, Direct HWND lifecycle, clean-machine package acceptance, hosted CI, or performance bounds. No hosted workflow was run for this checkpoint.
+
+## Phase 2C — unified asynchronous capture pipeline design proposal (2026-12-02)
+
+**Status: PROPOSED — Project Owner architecture acceptance required before protocol/public-contract or source implementation changes.**
+
+The proposed design consolidates the currently source-specific Recorded session wrapper and the remaining Direct/Webcam migration into one source-neutral worker-session contract and one serialized application capture pipeline. The proposal is detailed in Section 18 of `doc/17-process-isolation-architecture-EN.md`. The current Recorded implementation remains the accepted behavior baseline; Direct and Webcam remain in-process until the proposal is accepted and their worker adapters are implemented.
+
+The proposal selects: a tagged source-configuration schema for RecordedFile, WebcamDevice, and DirectWindow; one generic `CaptureWorkerSession` over `CaptureProcessAsyncController`; distinct `NoFrameYet` and `EndOfStream` results; one active worker and one in-flight Read; source-specific live/latest versus Recorded/ordered delivery semantics; and a single dedicated Qt pipeline thread owning the worker session, FrameManager, and AdaptorProcessor. MainWindow remains a GUI/presentation client and receives immutable, generation-tagged frame/status snapshots through queued delivery. All widget and QPixmap work remains on the GUI thread.
+
+The proposal does not assert backend-level cancellation guarantees, hard real-time behavior, automatic restart, silent in-process fallback, multiple simultaneous workers, shared-memory transport, or process-isolated algorithms. The existing `SourceLifecycleContract` remains fail-closed and is not marked qualified merely because a backend runs in a child process.
+
+**Owner decisions requested:** accept or revise (1) the common source/session contract and protocol extension, (2) the dedicated serial pipeline-thread ownership of FrameManager and AdaptorProcessor, (3) the distinct live-source NoFrameYet versus Recorded EndOfStream semantics, and (4) the Direct HWND and Webcam device-identity payload rules. Until accepted, these are design proposals, not implemented or approved public contracts.
