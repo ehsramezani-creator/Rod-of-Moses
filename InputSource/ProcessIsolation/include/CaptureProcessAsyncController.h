@@ -1,0 +1,97 @@
+#pragma once
+#ifdef _WIN32
+
+#include "CaptureProcessSupervisor.h"
+
+#include <QObject>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace captureipc
+{
+class CaptureProcessAsyncController final : public QObject
+{
+public:
+    enum class Operation { Start, Open, Read, Close, Shutdown };
+    enum class Status { Succeeded, NoFrame, Failed };
+    enum class State { NotStarted, Starting, Running, Failed, Unreaped, Stopped };
+
+    struct Options final
+    {
+        std::size_t maximumPayloadBytes =
+            static_cast<std::size_t>(256ULL * 1024ULL * 1024ULL) + FrameDescriptorWireSize;
+        std::uint32_t maximumWidth = 8192;
+        std::uint32_t maximumHeight = 8192;
+        std::uint64_t maximumFrameBytes = 256ULL * 1024ULL * 1024ULL;
+        std::chrono::milliseconds startupTimeout{5000};
+        std::chrono::milliseconds requestTimeout{10000};
+        std::chrono::milliseconds gracefulShutdownTimeout{5000};
+        std::chrono::milliseconds terminationTimeout{5000};
+    };
+
+    struct Frame final
+    {
+        FrameDescriptor descriptor;
+        std::vector<std::byte> pixels;
+    };
+
+    struct Result final
+    {
+        Operation operation = Operation::Start;
+        Status status = Status::Failed;
+        std::string error;
+        std::optional<Frame> frame;
+        CaptureProcessSupervisorState workerState = CaptureProcessSupervisorState::NotStarted;
+        bool hasWorkerState = false;
+        bool protocolViolation = false;
+    };
+
+    using Completion = std::function<void(Result)>;
+
+    explicit CaptureProcessAsyncController(QObject* parent = nullptr);
+    CaptureProcessAsyncController(Options options, QObject* parent = nullptr);
+    ~CaptureProcessAsyncController() override;
+
+    CaptureProcessAsyncController(const CaptureProcessAsyncController&) = delete;
+    CaptureProcessAsyncController& operator=(const CaptureProcessAsyncController&) = delete;
+
+    // All public methods and completions belong to the controller's QObject thread.
+    // false means the request was rejected synchronously (busy, wrong thread, or invalid state).
+    bool start(std::wstring workerExecutablePath, std::wstring workingDirectory,
+               Completion completion);
+    bool open(SourceConfiguration configuration, Completion completion);
+    bool read(Completion completion);
+    bool close(Completion completion);
+    bool shutdown(Completion completion);
+
+    bool isBusy() const noexcept;
+    State state() const noexcept;
+    bool sourceOpen() const noexcept;
+
+private:
+    using Task = std::function<void(Result&)>;
+
+    bool enqueue(Operation operation, Task task, Completion completion);
+    bool onOwnerThread() const noexcept;
+    void applyResult(const Result& result) noexcept;
+
+    Options options_;
+    std::shared_ptr<CaptureProcessSupervisor> supervisor_;
+    State state_ = State::NotStarted;
+    bool sourceOpen_ = false;
+    std::uint64_t activeSourceGeneration_ = 0;
+    std::uint64_t lastSourceGeneration_ = 0;
+    std::uint64_t lastSequence_ = 0;
+    class RunnerHolder;
+    std::unique_ptr<RunnerHolder> runner_;
+};
+} // namespace captureipc
+
+#endif // _WIN32
