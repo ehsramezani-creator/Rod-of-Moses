@@ -704,7 +704,12 @@ void CapturePipeline::retireCurrentSession()
     if (!session_->shutdown(
         [this](CaptureWorkerSession::Outcome outcome)
         {
-            completeRetirement(std::move(outcome));
+            QMetaObject::invokeMethod(this,
+                [this, outcome = std::move(outcome)]() mutable
+                {
+                    completeRetirement(std::move(outcome));
+                },
+                Qt::QueuedConnection);
         }))
     {
         retirementPending_ = false;
