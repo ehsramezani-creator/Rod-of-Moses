@@ -636,7 +636,7 @@ protected:
             (watched == startTimeSpinBox_ || watched == endTimeSpinBox_) &&
             recordedIsOpen())
         {
-            frameTimer_->stop();
+            pauseSourcePlayback();
             playPauseButton_->setText("Play");
             updateAdaptorForwardingStatusFromPlayback();
             activeRangeSpinBox_ = qobject_cast<QDoubleSpinBox*>(watched);
@@ -690,7 +690,6 @@ private:
     QLabel* onlineIconLabel_ = nullptr;
     QCheckBox* livePreviewCheckBox_ = nullptr;
     QTimer* statusRefreshTimer_ = nullptr;
-    adaptor::AdaptorProcessor adaptorProcessor_;
     algorithm_management::AlgorithmManagementWindow* algorithmManagementWindow_ = nullptr;
     QPushButton* algorithmManagerButton_ = nullptr;
     QLabel* adaptorStatusLabel_ = nullptr;
@@ -1538,7 +1537,7 @@ private:
 
     void browseRecorded()
     {
-        if (!adaptorForwardingGate_.canChangeSource())
+        if (!canChangeSource())
         {
             QMessageBox::information(this, "Adaptor Active",
                 "Deactivate Adaptor before changing the recorded input source.");
@@ -1550,7 +1549,7 @@ private:
                 "Select the Recorded option before browsing for a video file.");
             return;
         }
-        if (webcamSource_ || directSourceActive())
+        if (webcamSourceActive() || directSourceActive())
         {
             QMessageBox::warning(this, "Input Source Busy",
                 "Stop the active input source before loading a recorded video.");
@@ -1806,7 +1805,7 @@ private:
     {
         if (!recordedIsOpen())
             return;
-        frameTimer_->stop();
+        pauseSourcePlayback();
         playPauseButton_->setText("Play");
         updateAdaptorForwardingStatusFromPlayback();
         const double targetMs = std::clamp(positionToMilliseconds(sliderPosition),
@@ -2105,12 +2104,19 @@ private:
 
     void stopCamera()
     {
+#ifdef _WIN32
+        if (capturePipeline_ && pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::WebcamDevice)
+        {
+            pauseSourcePlayback();
+            pipelineRequestEpoch_ = capturePipeline_->stop();
+        }
+#else
         if (webcamSource_)
         {
             webcamSource_->close();
             webcamSource_.reset();
         }
-        // Stopping a capture source must not clear the last accepted Adaptor frame.
         if (frameTimer_ && !recordedIsOpen() && !directSourceActive()) frameTimer_->stop();
         const bool selected = webcamOption_ && webcamOption_->isChecked();
         if (cameraCombo_) cameraCombo_->setEnabled(selected && !anySourceActive());
@@ -2131,15 +2137,16 @@ private:
         }
         if (playPauseButton_) { playPauseButton_->setText("Play"); updatePlaybackButtonState(); }
         updateAdaptorForwardingStatusFromPlayback();
+#endif
     }
 
     void stopRecordedStream()
     {
-        if (frameTimer_) frameTimer_->stop();
+        pauseSourcePlayback();
         if (playPauseButton_) playPauseButton_->setText("Play");
         updatePlaybackButtonState();
         updateStopButtonState();
-        updateAdaptorForwardingStatus(false);
+        updateAdaptorForwardingStatusFromPlayback();
         statusLabel_->setText(
             "Recorded playback stopped. The loaded video, preview position and Adaptor data are retained.");
     }
@@ -2147,19 +2154,12 @@ private:
     void stopRecorded()
     {
 #ifdef _WIN32
-        ++recordedEpoch_;
-        recordedShutdownContinuation_ = {};
-        recordedReadPending_ = false;
-        pendingRecordedSeek_.reset();
-        if (frameTimer_) frameTimer_->stop();
-        shutdownRecordedWorker();
-        recordedFilePath_.clear();
-        recordedDurationSeconds_ = 0.0;
-        recordedFps_ = 30.0;
-        recordedPositionMilliseconds_ = 0.0;
-        recordedRangeStartMilliseconds_ = 0.0;
-        recordedRangeEndMilliseconds_ = 0.0;
-        recordedSourceGeneration_ = 0;
+        if (capturePipeline_ && pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::RecordedFile)
+        {
+            pauseSourcePlayback();
+            pipelineRequestEpoch_ = capturePipeline_->stop();
+        }
 #else
         if (recordedSource_)
         {
@@ -2167,7 +2167,6 @@ private:
             recordedSource_.reset();
         }
         if (frameTimer_ && !webcamSource_ && !directSourceActive()) frameTimer_->stop();
-#endif
         latestSourceFrame_.reset();
         latestSourceConnected_ = false;
         updateAdaptorButtonState();
@@ -2203,24 +2202,26 @@ private:
         if (statusLabel_ && !webcamSource_ && !directSourceActive()) statusLabel_->setText("Ready");
         updatePlaybackButtonState();
         updateAdaptorForwardingStatusFromPlayback();
+#endif
     }
 
     void stopDirect()
     {
 #ifdef _WIN32
-        if (directSource_)
+        if (capturePipeline_ && pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::DirectWindow)
         {
-            directSource_->close();
-            directSource_.reset();
+            pauseSourcePlayback();
+            pipelineRequestEpoch_ = capturePipeline_->stop();
         }
-#endif
-        // Stopping a capture source must not clear the last accepted Adaptor frame.
-        if (frameTimer_ && !webcamSource_ && !recordedIsOpen()) frameTimer_->stop();
+#else
+        if (frameTimer_ && !webcamSourceActive() && !recordedIsOpen())
+            frameTimer_->stop();
         const bool selected = directOption_ && directOption_->isChecked();
         if (directWindowCombo_) directWindowCombo_->setEnabled(selected && !anySourceActive());
         if (refreshWindowsButton_) refreshWindowsButton_->setEnabled(selected && !anySourceActive());
         updateStopButtonState();
-        if (!webcamSource_ && !recordedIsOpen())
+        if (!webcamSourceActive() && !recordedIsOpen())
         {
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
@@ -2236,6 +2237,7 @@ private:
         }
         if (playPauseButton_) { playPauseButton_->setText("Play"); updatePlaybackButtonState(); }
         updateAdaptorForwardingStatusFromPlayback();
+#endif
     }
 };
 
