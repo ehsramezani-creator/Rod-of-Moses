@@ -298,7 +298,6 @@ void CapturePipeline::requestFrameOnThread()
                 event.sourceLabel = latestSourceLabel_;
                 event.message = QStringLiteral("Rejected a frame from a stale worker generation.");
                 publish(std::move(event));
-                stopRequested_ = true;
                 retireCurrentSession();
                 return;
             }
@@ -386,7 +385,6 @@ void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
         event.sourceLabel = latestSourceLabel_;
         event.message = QString::fromLocal8Bit(error.what());
         publish(std::move(event));
-        stopRequested_ = true;
         retireCurrentSession();
     }
 }
@@ -577,7 +575,6 @@ void CapturePipeline::stopOnThread(bool shuttingDown)
     pendingOpen_.reset();
     playbackActive_ = false;
     readPending_ = false;
-    stopRequested_ = true;
     shutdownRequested_ = shutdownRequested_ || shuttingDown;
     if (timer_)
         timer_->stop();
