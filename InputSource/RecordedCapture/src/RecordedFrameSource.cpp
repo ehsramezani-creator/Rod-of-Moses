@@ -234,8 +234,20 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
 
     const double framePosition = std::ceil(
         milliseconds * frameRate / 1000.0 - 1.0e-9);
-    return std::isfinite(framePosition) && framePosition >= 0.0 &&
-        capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
+    if (!std::isfinite(framePosition) || framePosition < 0.0)
+        return false;
+
+    if (capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition))
+        return true;
+
+    // A backend may reject both seek properties after decoding through EOF.
+    // Reopen the recorded file to reset its decoder state, then retry using
+    // the frame index (which avoids relying on post-EOF timestamp seeking).
+    capture_.release();
+    if (!capture_.open(filePath_))
+        return false;
+
+    return capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
 }
 
 bool RecordedFrameSource::setRangeMilliseconds(
