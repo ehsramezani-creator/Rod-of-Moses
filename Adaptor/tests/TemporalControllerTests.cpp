@@ -55,7 +55,22 @@ void testDropRejectsFramesAboveTargetRate()
     adaptor::TemporalController controller(
         makeProfile(adaptor::FrameSelectionPolicy::Drop, 10.0));
 
-    expect(controller.submit(makeFrame(1, start)), "first frame is accepted");
+    auto firstFrame = makeFrame(1, start);
+    const bool firstFrameValid = firstFrame.isValid();
+    const bool firstFrameAccepted = controller.submit(std::move(firstFrame));
+    if (!firstFrameAccepted)
+    {
+        const auto stats = controller.stats();
+        std::cerr
+            << "TemporalController diagnostic: valid=" << firstFrameValid
+            << ", droppedInvalid=" << stats.droppedInvalid
+            << ", droppedOutOfOrder=" << stats.droppedOutOfOrder
+            << ", droppedRateLimit=" << stats.droppedRateLimit
+            << ", accepted=" << stats.accepted
+            << ", targetFps=" << stats.targetFps
+            << '\\n';
+    }
+    expect(firstFrameAccepted, "first frame is accepted");
     expect(controller.submit(makeFrame(2, start + 100ms)),
            "frame at exact interval boundary is accepted");
     expect(!controller.submit(makeFrame(3, start + 150ms)),
