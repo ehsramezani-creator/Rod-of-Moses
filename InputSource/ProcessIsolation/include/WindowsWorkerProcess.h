@@ -40,12 +40,12 @@ public:
         const std::wstring& executablePath,
         const std::vector<std::wstring>& arguments,
         const std::wstring& workingDirectory,
-        std::string& error) noexcept;
+        std::string& error);
 
     bool waitForExit(
         std::chrono::milliseconds timeout,
         DWORD* exitCode,
-        std::string& error) noexcept;
+        std::string& error);
 
     bool terminateAndWait(
         std::chrono::milliseconds timeout,
@@ -63,6 +63,7 @@ private:
 
     HANDLE job_ = nullptr;
     HANDLE process_ = nullptr;
+    HANDLE primaryThread_ = nullptr;
     DWORD processId_ = 0;
     WorkerProcessState state_ = WorkerProcessState::NotStarted;
 };

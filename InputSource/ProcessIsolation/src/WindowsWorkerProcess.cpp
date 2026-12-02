@@ -30,6 +30,11 @@ WindowsWorkerProcess::~WindowsWorkerProcess()
         CloseHandle(job_);
         job_ = nullptr;
     }
+    if (primaryThread_)
+    {
+        CloseHandle(primaryThread_);
+        primaryThread_ = nullptr;
+    }
     if (process_)
     {
         CloseHandle(process_);
@@ -145,6 +150,7 @@ bool WindowsWorkerProcess::launch(
         }
 
         process_ = processInfo.hProcess;
+        primaryThread_ = processInfo.hThread;
         processId_ = processInfo.dwProcessId;
         if (!AssignProcessToJobObject(job_, process_))
         {
@@ -152,27 +158,30 @@ bool WindowsWorkerProcess::launch(
             static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
             static_cast<void>(WaitForSingleObject(process_, INFINITE));
             error = windowsError("AssignProcessToJobObject", failure);
-            CloseHandle(processInfo.hThread);
+            CloseHandle(primaryThread_);
+            primaryThread_ = nullptr;
             closeAfterConfirmedExit();
             state_ = WorkerProcessState::Failed;
             return false;
         }
 
         // The child remains suspended until Job Object containment is active.
-        const DWORD resumeResult = ResumeThread(processInfo.hThread);
+        const DWORD resumeResult = ResumeThread(primaryThread_);
         if (resumeResult == static_cast<DWORD>(-1))
         {
             const DWORD failure = GetLastError();
             static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
             static_cast<void>(WaitForSingleObject(process_, INFINITE));
             error = windowsError("ResumeThread", failure);
-            CloseHandle(processInfo.hThread);
+            CloseHandle(primaryThread_);
+            primaryThread_ = nullptr;
             closeAfterConfirmedExit();
             state_ = WorkerProcessState::Failed;
             return false;
         }
 
-        CloseHandle(processInfo.hThread);
+        CloseHandle(primaryThread_);
+        primaryThread_ = nullptr;
         state_ = WorkerProcessState::Running;
         return true;
     }
@@ -183,6 +192,11 @@ bool WindowsWorkerProcess::launch(
         {
             static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
             static_cast<void>(WaitForSingleObject(process_, INFINITE));
+            if (primaryThread_)
+            {
+                CloseHandle(primaryThread_);
+                primaryThread_ = nullptr;
+            }
             closeAfterConfirmedExit();
         }
         else if (job_)
@@ -281,6 +295,11 @@ bool WindowsWorkerProcess::isRunning() const noexcept
 
 void WindowsWorkerProcess::closeAfterConfirmedExit() noexcept
 {
+    if (primaryThread_)
+    {
+        CloseHandle(primaryThread_);
+        primaryThread_ = nullptr;
+    }
     if (process_)
     {
         CloseHandle(process_);
