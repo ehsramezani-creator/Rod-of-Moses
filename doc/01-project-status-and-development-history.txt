@@ -947,3 +947,12 @@ On develop commit `98b08abae5778f02d58d50a2db206d46fc8d5093`, the Project Owner 
 This single passing run supersedes the earlier immediate observation that the first test always terminated at `tryGetNext`, but it does not explain the earlier isolated `--repeat until-fail:5` SEGFAULT or establish that the failure is resolved. The test binary now includes temporary diagnostic output, which may affect timing or memory layout; therefore the pass must not be treated as proof against an intermittent or instrumentation-sensitive defect. The next step is to repeat the already-built focused CTest 20 times with `--repeat until-fail:20`, without another configure/build. Keep all temporary markers until this stability check is complete. If all repetitions pass, remove diagnostic trace output and rerun the focused test; if any repetition fails, retain the complete output and investigate the last emitted marker. No Release, full-suite, GUI, hardware, package, or hosted CI validation ran.
 
 The local working tree remained on `develop` with no tracked/staged changes. The pre-existing untracked `validation-20261129-003325/summary.csv` remained present and untouched.
+
+
+## 48. AdaptorProcessor diagnostic repeat passes and instrumentation cleanup — 2026-12-02
+
+On develop commit `98b08abae5778f02d58d50a2db206d46fc8d5093`, the Project Owner ran the already-built Debug `AdaptorProcessorUnitTests` using CTest `--repeat until-fail:20`. All 20 executions passed (0.85 seconds total; exit code 0). This followed one successful focused verbose execution in which all ten test functions completed.
+
+The repeated pass establishes that the instrumented executable completed 20 consecutive runs; it does not identify the cause of the earlier intermittent SEGFAULT or prove the issue resolved, because diagnostic output can affect timing and memory layout. No production behavior defect was established.
+
+The temporary AdaptorProcessor/TemporalController trace messages and temporary test RUN/OK/STEP markers have now been removed. The ten test functions and all assertions remain unchanged. The next verification is an owner-run refresh of the existing LDM source snapshot, focused Debug rebuild of `AdaptorProcessorTests`, and one isolated `AdaptorProcessorUnitTests` execution without diagnostic instrumentation. A pass will establish the focused test on the clean diagnostic-free source, but will not retroactively explain the earlier intermittent crash.
