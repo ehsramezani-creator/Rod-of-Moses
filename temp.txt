@@ -614,3 +614,11 @@ The Project Owner has directed that all active work continue on `develop`. This 
 - This branch/source authorization does not itself authorize Build, CTest, PowerShell fixture execution, GUI/hardware checks, package/deployment validation, GitHub Actions, cloud execution, or paid services. Preserve the $0 additional-cloud-spend constraint.
 - AUTO-R10 remains deferred by owner decision. AUTO-R14 remains deferred until its Windows validation gate is available and explicitly reopened. AUTO-R07 hosted Windows CI/package evidence remains separately gated. AUTO-R15 and AUTO-R16 implementation is present in the integrated develop baseline; their Windows/fixture evidence remains pending.
 - Keep this file's six permanent rules as the current operating rules. Dated audit snapshots below remain historical evidence and are superseded only where this addendum explicitly says so.
+
+## AUTO-R07 hosted validation closeout and local repair handoff — 2026-12-02
+
+- The single bounded hosted validation cycle ended at run `46732123231` with Debug Build failure after both automation fixtures, vcpkg baseline synchronization, and CMake Configure passed.
+- Root cause found in current source: `MediaFoundationSourceReaderOperations` is declared in `webcam_detail`, but its construction site omitted the namespace qualifier. A focused correction has been committed on `develop`; it is not yet compile/test verified.
+- Debug CTest, Release Build/CTest, and Release package upload did not run. The Schema v2 report/log artifact was retrieved and inspected.
+- The full Windows workflow is now manual-dispatch-only. The bounded hosted authorization is consumed; no additional Actions run, cloud execution, or spend is authorized by this handoff.
+- Next gate: Project Owner runs the local full-validation command documented in `doc/07-build-test-and-deployment-guide.txt`, Section 16, on the corrected `develop` commit. Preserve the existing persistent workspace/cache. AUTO-R07 remains OPEN; clean-machine Release package acceptance is still separate.

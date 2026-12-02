@@ -1,14 +1,7 @@
 name: Windows CI
 
+# Full hosted validation is manual; routine validation is performed locally.
 on:
-  push:
-    branches:
-      - develop
-      - hardstone
-  pull_request:
-    branches:
-      - develop
-      - hardstone
   workflow_dispatch:
 
 permissions:

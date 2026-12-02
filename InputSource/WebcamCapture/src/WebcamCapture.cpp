@@ -440,7 +440,7 @@ struct WebcamCapture::WindowsCapture
         if (SUCCEEDED(hr) && reader && state)
         {
             auto operations =
-                std::make_unique<MediaFoundationSourceReaderOperations>(reader);
+                std::make_unique<webcam_detail::MediaFoundationSourceReaderOperations>(reader);
             auto newSession =
                 std::make_unique<webcam_detail::AsyncSourceReaderSession>(
                     state, std::move(operations));

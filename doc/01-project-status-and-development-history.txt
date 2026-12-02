@@ -895,3 +895,9 @@ Workflow run `46731793390` passed the Schema v2 report fixture and parsed the E2
 ## 41. E2E executable path selection — 2026-12-01
 
 Workflow run `46732004233` passed the Schema v2 report fixture but the E2E child-process helper failed because executable discovery returned multiple matching `powershell.exe` applications and `Start-Process -FilePath` received an array. The harness now selects one executable path explicitly for Windows PowerShell and Git. No E2E scenario or application build/test ran in that attempt.
+
+## 42. Windows CI compile failure and focused namespace correction — 2026-12-02
+
+The final owner-authorized hosted Windows run `46732123231` (commit `ee462fdbee7b9fa6e937d96a50c3b952e19184e0`) completed with FAILURE. The automation report fixture, runner E2E fixture, and vcpkg baseline synchronization passed; CMake Configure passed. Debug Build then failed because `MediaFoundationSourceReaderOperations`, defined inside `webcam_detail`'s translation-unit-local namespace, was constructed without the `webcam_detail::` qualification from `WebcamCapture::WindowsCapture`. Debug CTest, Release Build/CTest, and standalone Release package upload were skipped. The Schema v2 report/log artifact was retrieved and inspected.
+
+On `develop`, the construction now uses `webcam_detail::MediaFoundationSourceReaderOperations`. This is a source-level correction only; no compile or test has yet verified it. The bounded hosted validation cycle is consumed. The full Windows workflow is now manual-dispatch-only to prevent an automatic long rerun on this commit. Owner-run local validation remains required; AUTO-R07 stays OPEN, and clean-machine package acceptance remains outstanding.

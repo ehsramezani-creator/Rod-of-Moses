@@ -1203,3 +1203,9 @@ Run `46731793390` passed the report fixture and parsed the E2E script, but faile
 ## 26.36 AUTO-R07 Windows executable resolution correction — 2026-12-01
 
 Run `46732004233` passed the report fixture but E2E child startup failed because `Get-Command powershell.exe` yielded multiple application results, so `Start-Process -FilePath` received an array. The E2E harness now selects the first matching executable path explicitly for both `powershell.exe` and `git.exe`. No E2E or application validation stage ran in that attempt.
+
+## 26.37 Windows CI Debug compile failure and namespace correction — 2026-12-02
+
+The final bounded hosted run `46732123231` passed automation fixtures, vcpkg synchronization, and CMake Configure, but Debug Build failed at the construction of `MediaFoundationSourceReaderOperations` in `WebcamCapture.cpp`. The implementation class is declared inside `webcam_detail`'s anonymous namespace, while the construction site is in `WebcamCapture::WindowsCapture` outside that namespace. The unqualified name therefore failed lookup. The focused correction now uses `webcam_detail::MediaFoundationSourceReaderOperations`.
+
+This correction is not yet compile-verified. Debug CTest, Release Build/CTest, and package upload were skipped in the hosted run. The report/log artifact was retrieved. The bounded hosted authorization is exhausted; the full workflow is manual-dispatch-only, and no new hosted run is authorized. The next verification is owner-run local full validation using document 07, Section 16. AUTO-R07 remains open.
