@@ -795,165 +795,7 @@ private:
 #endif
     }
 
-    bool recordedIsOpen() const
-    {
 #ifdef _WIN32
-        return recordedWorker_ && !recordedWorkerShutdownPending_ && recordedWorker_->isOpen();
-#else
-        return recordedSource_ && recordedSource_->isOpened();
-#endif
-    }
-
-    bool recordedSessionExists() const
-    {
-#ifdef _WIN32
-        return static_cast<bool>(recordedWorker_);
-#else
-        return static_cast<bool>(recordedSource_);
-#endif
-    }
-
-    double recordedDurationSeconds() const
-    {
-#ifdef _WIN32
-        return recordedDurationSeconds_;
-#else
-        return recordedSource_ ? recordedSource_->durationSeconds() : 0.0;
-#endif
-    }
-
-    double recordedFps() const
-    {
-#ifdef _WIN32
-        return recordedFps_;
-#else
-        return recordedSource_ ? recordedSource_->fps() : 30.0;
-#endif
-    }
-
-    double recordedPositionMilliseconds() const
-    {
-#ifdef _WIN32
-        return recordedPositionMilliseconds_;
-#else
-        return recordedSource_ ? recordedSource_->positionMilliseconds() : 0.0;
-#endif
-    }
-
-    double recordedRangeStartMilliseconds() const
-    {
-#ifdef _WIN32
-        return recordedRangeStartMilliseconds_;
-#else
-        return recordedSource_ ? recordedSource_->rangeStartMilliseconds() : 0.0;
-#endif
-    }
-
-    double recordedRangeEndMilliseconds() const
-    {
-#ifdef _WIN32
-        return recordedRangeEndMilliseconds_;
-#else
-        return recordedSource_ ? recordedSource_->rangeEndMilliseconds() : 0.0;
-#endif
-    }
-
-#ifdef _WIN32
-    void shutdownRecordedWorker(std::function<void()> continuation = {})
-    {
-        if (continuation)
-            recordedShutdownContinuation_ = std::move(continuation);
-        if (!recordedWorker_)
-        {
-            auto callback = std::move(recordedShutdownContinuation_);
-            if (callback) QTimer::singleShot(0, this, std::move(callback));
-            return;
-        }
-        if (recordedWorkerShutdownPending_)
-            return;
-
-        recordedWorkerShutdownPending_ = true;
-        auto* session = recordedWorker_.get();
-        if (!session->shutdown([this, session](inputsource::CaptureWorkerSession::Outcome outcome)
-        {
-            QTimer::singleShot(0, this, [this, session, outcome = std::move(outcome)]() mutable
-            {
-                if (!outcome.succeeded)
-                {
-                    statusLabel_->setText(QString("Recorded worker shutdown failed: %1")
-                        .arg(QString::fromStdString(outcome.error)));
-                    // Retain the session/controller if worker exit was not confirmed.
-                    recordedWorkerShutdownPending_ = true;
-                    return;
-                }
-                if (recordedWorker_.get() == session)
-                    recordedWorker_.reset();
-                recordedWorkerShutdownPending_ = false;
-                setRecordedControlsEnabled(false);
-                updatePlaybackButtonState();
-                updateStopButtonState();
-                auto callback = std::move(recordedShutdownContinuation_);
-                if (callback) callback();
-                if (closeAfterWorkerShutdown_)
-                {
-                    closeAfterWorkerShutdown_ = false;
-                    close();
-                }
-            });
-        }))
-        {
-            recordedWorkerShutdownPending_ = true;
-            statusLabel_->setText("Recorded worker rejected asynchronous shutdown; session retained and source access locked.");
-        }
-    }
-
-    void dispatchRecordedSeek()
-    {
-        if (!pendingRecordedSeek_ || !recordedWorker_ ||
-            !recordedWorker_->isOpen() || recordedWorker_->isBusy())
-            return;
-
-        PendingRecordedSeek request = std::move(*pendingRecordedSeek_);
-        pendingRecordedSeek_.reset();
-        const auto epoch = recordedEpoch_;
-        const auto targetNs = static_cast<std::uint64_t>(
-            std::max(0.0, request.targetMilliseconds) * 1.0e6);
-        const auto startNs = static_cast<std::uint64_t>(
-            std::max(0.0, request.rangeStartMilliseconds) * 1.0e6);
-        const auto endNs = static_cast<std::uint64_t>(
-            std::max(0.0, request.rangeEndMilliseconds) * 1.0e6);
-
-        if (!recordedWorker_->seek(targetNs, startNs, endNs,
-            [this, epoch, request = std::move(request)](
-                inputsource::CaptureWorkerSession::Outcome outcome) mutable
-            {
-                if (epoch != recordedEpoch_)
-                    return;
-                if (!outcome.succeeded)
-                {
-                    const QString detail = QString::fromStdString(outcome.error);
-                    stopRecorded();
-                    statusLabel_->setText(QString("Recorded seek failed: %1").arg(detail));
-                    return;
-                }
-                recordedPositionMilliseconds_ = request.targetMilliseconds;
-                if (request.updateRange)
-                {
-                    recordedRangeStartMilliseconds_ = request.rangeStartMilliseconds;
-                    recordedRangeEndMilliseconds_ = request.rangeEndMilliseconds;
-                }
-                setSliderToCurrentPosition();
-                if (request.completion) request.completion();
-                if (pendingRecordedSeek_)
-                    dispatchRecordedSeek();
-                else if (request.readAfter)
-                    requestRecordedRead();
-            }))
-        {
-            statusLabel_->setText("Recorded worker rejected a Seek request; no fallback was attempted.");
-        }
-    }
-
     void requestRecordedSeek(double targetMilliseconds,
                              double rangeStartMilliseconds,
                              double rangeEndMilliseconds,
@@ -961,191 +803,55 @@ private:
                              bool readAfter = true,
                              std::function<void()> completion = {})
     {
-        if (!recordedWorker_ || !recordedWorker_->isOpen())
-            return;
-        if (!std::isfinite(rangeStartMilliseconds) ||
+        if (!capturePipeline_ || !recordedIsOpen() ||
+            !std::isfinite(rangeStartMilliseconds) ||
             !std::isfinite(rangeEndMilliseconds) ||
             rangeStartMilliseconds < 0.0 ||
             rangeEndMilliseconds <= rangeStartMilliseconds)
             return;
+
         const double safeTarget = std::clamp(targetMilliseconds,
             rangeStartMilliseconds,
             std::max(rangeStartMilliseconds, rangeEndMilliseconds - 0.001));
-        pendingRecordedSeek_ = PendingRecordedSeek{
-            safeTarget, rangeStartMilliseconds, rangeEndMilliseconds,
-            updateRange, readAfter, std::move(completion)};
-        dispatchRecordedSeek();
+        pendingSeekTargetMilliseconds_ = safeTarget;
+        pendingRangeUpdate_ = updateRange;
+        pendingRangeStartMilliseconds_ = rangeStartMilliseconds;
+        pendingRangeEndMilliseconds_ = rangeEndMilliseconds;
+        pendingSeekCompletion_ = std::move(completion);
+        capturePipeline_->seek(
+            static_cast<std::uint64_t>(safeTarget * 1.0e6),
+            static_cast<std::uint64_t>(rangeStartMilliseconds * 1.0e6),
+            static_cast<std::uint64_t>(rangeEndMilliseconds * 1.0e6),
+            readAfter);
     }
 
-    void requestRecordedRead()
+    void handlePipelineEvent(inputsource::CapturePipeline::Event event)
     {
-        if (!recordedWorker_ || !recordedWorker_->isOpen() ||
-            recordedWorker_->isBusy() || pendingRecordedSeek_)
+        if (event.epoch != pipelineRequestEpoch_)
             return;
 
-        const auto epoch = recordedEpoch_;
-        recordedReadPending_ = true;
-        if (!recordedWorker_->read(
-            [this, epoch](inputsource::CaptureWorkerSession::Outcome outcome)
-            {
-                if (epoch != recordedEpoch_)
-                    return;
-                recordedReadPending_ = false;
-                if (pendingRecordedSeek_)
-                {
-                    dispatchRecordedSeek();
-                    return;
-                }
-                if (outcome.endOfStream)
-                {
-                    recordedPositionMilliseconds_ = recordedRangeEndMilliseconds_;
-                    frameTimer_->stop();
-                    playPauseButton_->setText("Play");
-                    setSliderToCurrentPosition();
-                    updateAdaptorForwardingStatusFromPlayback();
-                    updatePlaybackButtonState();
-                    updateStopButtonState();
-                    statusLabel_->setText("End of selected video range. Press Play to replay the range.");
-                    return;
-                }
-                if (!outcome.succeeded || !outcome.frame)
-                {
-                    frameTimer_->stop();
-                    playPauseButton_->setText("Play");
-                    updateAdaptorForwardingStatusFromPlayback();
-                    updatePlaybackButtonState();
-                    const QString detail = QString::fromStdString(outcome.error);
-                    // Deliberately do not fall back to in-process capture after a worker failure.
-                    stopRecorded();
-                    statusLabel_->setText(QString("Recorded worker failed: %1").arg(detail));
-                    return;
-                }
-
-                auto& received = *outcome.frame;
-                if (received.descriptor.sourceGeneration != recordedSourceGeneration_)
-                {
-                    stopRecorded();
-                    statusLabel_->setText("Discarded a stale Recorded worker generation; the worker session was stopped.");
-                    return;
-                }
-                framecore::StandardFrame standardFrame;
-                try
-                {
-                    standardFrame = frameManager_.process(
-                        received.rawFrame, "Recorded", received.descriptor.sequence);
-                }
-                catch (const std::exception& error)
-                {
-                    const QString detail = QString::fromLocal8Bit(error.what());
-                    stopRecorded();
-                    statusLabel_->setText(QString("Could not standardize worker frame: %1").arg(detail));
-                    return;
-                }
-                standardFrame.displayFrameNumber = received.descriptor.displayFrameNumber + 1;
-                if (!standardFrame.isValid())
-                {
-                    stopRecorded();
-                    statusLabel_->setText("Invalid Recorded worker frame received; the worker session was stopped.");
-                    return;
-                }
-                if (standardFrame.mediaTimestamp &&
-                    standardFrame.mediaTimestamp->isValid())
-                    recordedPositionMilliseconds_ =
-                        static_cast<double>(standardFrame.mediaTimestamp->value.count()) / 1.0e6;
-                else if (recordedFps_ > 0.0)
-                    recordedPositionMilliseconds_ =
-                        static_cast<double>(received.descriptor.displayFrameNumber) *
-                        1000.0 / recordedFps_;
-
-                frameSequence_ = received.descriptor.sequence;
-                latestRecordedVideoFrameNumber_ = received.descriptor.displayFrameNumber + 1;
-                framecore::SourceDescriptor descriptor;
-                const QByteArray sourceIdUtf8 = recordedFilePath_.toUtf8();
-                const QByteArray displayNameUtf8 = QFileInfo(recordedFilePath_).fileName().toUtf8();
-                descriptor.sourceId.assign(sourceIdUtf8.constData(),
-                    static_cast<std::size_t>(sourceIdUtf8.size()));
-                descriptor.displayName.assign(displayNameUtf8.constData(),
-                    static_cast<std::size_t>(displayNameUtf8.size()));
-                descriptor.backendId = "InputSourceWorker/OpenCV.VideoCapture";
-                descriptor.sourceKind = framecore::SourceKind::RecordedFile;
-                descriptor.connectionKind = framecore::ConnectionKind::File;
-                descriptor.nominalFps = recordedFps_;
-                descriptor.available = true;
-                descriptor.identityStable = true;
-
-                showFrame(standardFrame, descriptor, "Recorded", true);
-                latestSourceFrame_ = std::move(standardFrame);
-                updateAdaptorButtonState();
-                if (!isSeeking_ && !activeRangeSpinBox_)
-                    setSliderToCurrentPosition();
-                statusLabel_->setText(QString("Recorded | Position: %1 s | Range: %2–%3 s | Frame %4")
-                    .arg(recordedPositionMilliseconds_ / 1000.0, 0, 'f', 3)
-                    .arg(recordedRangeStartMilliseconds_ / 1000.0, 0, 'f', 3)
-                    .arg(recordedRangeEndMilliseconds_ / 1000.0, 0, 'f', 3)
-                    .arg(latestRecordedVideoFrameNumber_));
-                updateAdaptorForwardingStatusFromPlayback();
-
-                if (restoreRangeAfterPreview_)
-                {
-                    restoreRangeAfterPreview_ = false;
-                    requestRecordedSeek(recordedRangeStartMilliseconds_,
-                        recordedRangeStartMilliseconds_, recordedRangeEndMilliseconds_,
-                        false, false);
-                }
-            }))
+        switch (event.type)
         {
-            recordedReadPending_ = false;
-        }
-    }
+        case inputsource::CapturePipeline::EventType::Opened:
+            pipelineSourceOpen_ = true;
+            pipelineSourceActive_ = true;
+            latestSourceDescriptor_ = event.sourceDescriptor;
+            latestSourceLabel_ = event.sourceLabel;
+            latestSourceFrame_.reset();
+            latestSourceConnected_ = false;
+            latestRecordedVideoFrameNumber_ = 0;
+            sourcePlaying_ = false;
 
-    void startRecordedWorker(const QString& filePath)
-    {
-        ++recordedEpoch_;
-        const auto epoch = recordedEpoch_;
-        recordedFilePath_ = filePath;
-        recordedDurationSeconds_ = 0.0;
-        recordedFps_ = 30.0;
-        recordedPositionMilliseconds_ = 0.0;
-        recordedRangeStartMilliseconds_ = 0.0;
-        recordedRangeEndMilliseconds_ = 0.0;
-        recordedSourceGeneration_ = 0;
-        recordedReadPending_ = false;
-        pendingRecordedSeek_.reset();
-        restoreRangeAfterPreview_ = false;
-        recordedWorker_ = std::make_unique<inputsource::CaptureWorkerSession>();
-        statusLabel_->setText("Starting isolated Recorded capture worker...");
-        setRecordedControlsEnabled(false);
-        const bool accepted = recordedWorker_->startAndOpen(filePath,
-            [this, epoch, filePath](inputsource::CaptureWorkerSession::Outcome outcome)
+            if (event.sourceLabel == QStringLiteral("Recorded"))
             {
-                if (epoch != recordedEpoch_ || !recordedOption_->isChecked())
-                {
-                    shutdownRecordedWorker();
-                    return;
-                }
-                if (!outcome.succeeded || !outcome.openInfo)
-                {
-                    const QString detail = QString::fromStdString(outcome.error);
-                    statusLabel_->setText(QString("Could not open Recorded worker source: %1").arg(detail));
-                    QMessageBox::critical(this, "Recorded Worker Error",
-                        QString("The isolated worker could not open the selected video.\n%1").arg(detail));
-                    shutdownRecordedWorker();
-                    return;
-                }
-
-                const auto& info = *outcome.openInfo;
+                const auto& info = event.openInfo;
                 recordedDurationSeconds_ =
                     static_cast<double>(info.durationNanoseconds) / 1.0e9;
                 recordedFps_ = (std::isfinite(info.fps) && info.fps >= 1.0 && info.fps <= 240.0)
                     ? info.fps : 30.0;
+                recordedPositionMilliseconds_ = 0.0;
                 recordedRangeStartMilliseconds_ = 0.0;
                 recordedRangeEndMilliseconds_ = recordedDurationSeconds_ * 1000.0;
-                recordedSourceGeneration_ = info.sourceGeneration;
-                latestSourceFrame_.reset();
-                latestSourceConnected_ = false;
-                latestRecordedVideoFrameNumber_ = 0;
-                frameSequence_ = 0;
-                activeRangeSpinBox_ = nullptr;
                 startTimeSpinBox_->setRange(0.0, recordedDurationSeconds_);
                 endTimeSpinBox_->setRange(0.0, recordedDurationSeconds_);
                 startTimeSpinBox_->setValue(0.0);
@@ -1157,25 +863,166 @@ private:
                 timelineSlider_->setValue(0);
                 updateTimelineMarkers();
                 setRecordedControlsEnabled(recordedOption_->isChecked());
-                cameraCombo_->setEnabled(false);
-                refreshCamerasButton_->setEnabled(false);
-                directWindowCombo_->setEnabled(false);
-                refreshWindowsButton_->setEnabled(false);
-                playPauseButton_->setText("Play");
-                showNextRecordedFrame();
-                updateStopButtonState();
-                updateAdaptorForwardingStatus(false);
-                updatePlaybackButtonState();
+                capturePipeline_->requestFrame();
                 statusLabel_->setText(
-                    "Recorded video loaded in isolated worker and paused. Press Play for preview; Active Adaptor starts forwarding.");
-            });
+                    "Recorded video loaded in the isolated worker and paused. Press Play for preview.");
+            }
+            else
+            {
+                setRecordedControlsEnabled(false);
+                startSourcePlayback(30);
+                statusLabel_->setText(event.sourceLabel + " capture worker opened.");
+            }
 
-        if (!accepted)
-        {
-            statusLabel_->setText("Recorded worker rejected startup; no in-process fallback was attempted.");
-            recordedWorker_.reset();
-            setRecordedControlsEnabled(false);
+            cameraCombo_->setEnabled(false);
+            refreshCamerasButton_->setEnabled(false);
+            directWindowCombo_->setEnabled(false);
+            refreshWindowsButton_->setEnabled(false);
+            updateStopButtonState();
             updatePlaybackButtonState();
+            updateAdaptorButtonState();
+            break;
+
+        case inputsource::CapturePipeline::EventType::SeekCompleted:
+            recordedPositionMilliseconds_ =
+                static_cast<double>(event.seekTargetNanoseconds) / 1.0e6;
+            if (pendingRangeUpdate_)
+            {
+                recordedRangeStartMilliseconds_ = pendingRangeStartMilliseconds_;
+                recordedRangeEndMilliseconds_ = pendingRangeEndMilliseconds_;
+                startTimeSpinBox_->setValue(recordedRangeStartMilliseconds_ / 1000.0);
+                endTimeSpinBox_->setValue(recordedRangeEndMilliseconds_ / 1000.0);
+                pendingRangeUpdate_ = false;
+            }
+            setSliderToCurrentPosition();
+            updateTimelineMarkers();
+            if (pendingSeekCompletion_)
+            {
+                auto completion = std::move(pendingSeekCompletion_);
+                completion();
+            }
+            if (startPlaybackAfterSeek_)
+            {
+                startPlaybackAfterSeek_ = false;
+                const int interval = std::clamp(
+                    static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000);
+                startSourcePlayback(interval);
+                playPauseButton_->setText("Pause");
+                updateAdaptorForwardingStatusFromPlayback();
+            }
+            break;
+
+        case inputsource::CapturePipeline::EventType::Frame:
+            if (event.frame)
+            {
+                auto frame = std::move(*event.frame);
+                showFrame(frame, event.sourceDescriptor, event.sourceLabel, true);
+                latestSourceFrame_ = std::move(frame);
+                latestRecordedVideoFrameNumber_ =
+                    latestSourceFrame_->displayFrameNumber;
+                if (event.sourceLabel == QStringLiteral("Recorded"))
+                {
+                    if (latestSourceFrame_->mediaTimestamp &&
+                        latestSourceFrame_->mediaTimestamp->isValid())
+                    {
+                        recordedPositionMilliseconds_ =
+                            static_cast<double>(latestSourceFrame_->mediaTimestamp->value.count()) / 1.0e6;
+                    }
+                    else if (recordedFps_ > 0.0)
+                    {
+                        recordedPositionMilliseconds_ =
+                            static_cast<double>(latestRecordedVideoFrameNumber_ - 1) *
+                            1000.0 / recordedFps_;
+                    }
+                    if (!isSeeking_ && !activeRangeSpinBox_)
+                        setSliderToCurrentPosition();
+                    statusLabel_->setText(QString("Recorded | Position: %1 s | Range: %2–%3 s | Frame %4")
+                        .arg(recordedPositionMilliseconds_ / 1000.0, 0, 'f', 3)
+                        .arg(recordedRangeStartMilliseconds_ / 1000.0, 0, 'f', 3)
+                        .arg(recordedRangeEndMilliseconds_ / 1000.0, 0, 'f', 3)
+                        .arg(latestRecordedVideoFrameNumber_));
+                    if (restoreRangeAfterPreview_)
+                    {
+                        restoreRangeAfterPreview_ = false;
+                        requestRecordedSeek(recordedRangeStartMilliseconds_,
+                            recordedRangeStartMilliseconds_, recordedRangeEndMilliseconds_,
+                            false, false);
+                    }
+                }
+            }
+            if (event.adaptorInputInfo)
+                adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
+            adaptorWindow_->setTemporalStats(event.adaptorStats);
+            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
+            if (!event.message.isEmpty())
+                adaptorStatusLabel_->setText("Adaptor: " + event.message);
+            updateAdaptorButtonState();
+            updateAdaptorForwardingStatusFromPlayback();
+            updatePlaybackButtonState();
+            break;
+
+        case inputsource::CapturePipeline::EventType::EndOfStream:
+            recordedPositionMilliseconds_ = recordedRangeEndMilliseconds_;
+            pauseSourcePlayback();
+            playPauseButton_->setText("Play");
+            setSliderToCurrentPosition();
+            updateAdaptorForwardingStatusFromPlayback();
+            updatePlaybackButtonState();
+            updateStopButtonState();
+            statusLabel_->setText("End of selected video range. Press Play to replay the range.");
+            break;
+
+        case inputsource::CapturePipeline::EventType::SourceLost:
+        case inputsource::CapturePipeline::EventType::Error:
+            pauseSourcePlayback();
+            statusLabel_->setText(event.message.isEmpty()
+                ? "Capture worker reported a source failure."
+                : event.message);
+            break;
+
+        case inputsource::CapturePipeline::EventType::Stopped:
+            pipelineSourceOpen_ = false;
+            pipelineSourceActive_ = false;
+            sourcePlaying_ = false;
+            latestSourceFrame_.reset();
+            latestSourceConnected_ = false;
+            latestSourceDescriptor_ = {};
+            latestSourceLabel_.clear();
+            latestRecordedVideoFrameNumber_ = 0;
+            updateAdaptorButtonState();
+            setRecordedControlsEnabled(false);
+            setSourceSelectionEnabled(true);
+            updatePlaybackButtonState();
+            updateStopButtonState();
+            updateAdaptorForwardingStatusFromPlayback();
+            previewLabel_->setPixmap(QPixmap());
+            previewLabel_->setText("Select an input source. Use Browse to load a recorded video.");
+            statusLabel_->setText("Input source stopped. Adaptor data and results are retained.");
+            break;
+
+        case inputsource::CapturePipeline::EventType::ShutdownComplete:
+            pipelineShutdownComplete_ = true;
+            pipelineThread_.quit();
+            break;
+
+        case inputsource::CapturePipeline::EventType::ShutdownFailed:
+            statusLabel_->setText(QString("Capture worker shutdown failed; source access remains locked: %1")
+                .arg(event.message));
+            pipelineShutdownComplete_ = false;
+            break;
+
+        case inputsource::CapturePipeline::EventType::AdaptorUpdated:
+            if (!event.message.isEmpty() &&
+                event.message == QStringLiteral("Adaptor pipeline initialized."))
+                adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
+            adaptorForwardingActive_ = event.adaptorForwarding;
+            if (event.adaptorInputInfo)
+                adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
+            adaptorWindow_->setTemporalStats(event.adaptorStats);
+            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
+            updateAdaptorForwardingStatusWidgets();
+            updateAdaptorButtonState();
+            break;
         }
     }
 #endif
