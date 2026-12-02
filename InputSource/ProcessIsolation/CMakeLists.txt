@@ -20,16 +20,22 @@ endif()
 if(WIN32)
     add_library(CaptureWorkerProcess STATIC
         src/WindowsWorkerProcess.cpp
+        src/WindowsNamedPipe.cpp
     )
     target_include_directories(CaptureWorkerProcess PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
+    )
+    target_link_libraries(CaptureWorkerProcess
+        PUBLIC CaptureWorkerProtocol
+        PRIVATE advapi32 ole32
     )
     target_compile_features(CaptureWorkerProcess PUBLIC cxx_std_20)
     target_compile_definitions(CaptureWorkerProcess PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
     if(BUILD_TESTING)
         add_executable(CaptureWorkerTestChild tests/CaptureWorkerTestChild.cpp)
+        target_link_libraries(CaptureWorkerTestChild PRIVATE CaptureWorkerProcess)
         target_compile_features(CaptureWorkerTestChild PRIVATE cxx_std_20)
 
         add_executable(CaptureWorkerProcessTests tests/CaptureWorkerProcessTests.cpp)
