@@ -13,6 +13,17 @@ Every tracked file formerly under roles/ is included below in full. Each section
 
 After verifying this consolidated document, the original roles/ files and directory are removed from the develop tree. This file becomes the canonical role catalog. All role guidance remains subordinate to root AGENTS.md, the Project Owner's latest explicit instructions, and the central development backlog.
 
+POST-CONSOLIDATION OPERATIONAL ADDENDUM — 2026-12-03
+----------------------------------------------------
+The source sections below preserve the former role files as an auditable archive. Their original paths and wording are retained as provenance; references inside those archived bodies to `roles/README.txt`, separate `roles/*.txt` files, or retired root handoff files are historical and are superseded for current work as follows:
+
+- This root `ROLES-CATALOG.txt` is the only current role catalog. Select a role by its `ROLE:` section heading and read that section in this file; do not attempt to open the retired `roles/` directory.
+- Root `AGENTS.md` is the mandatory repository entry point and defines current permissions, branch restrictions, workflow, and canonical document map.
+- `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register. The owning documents under `doc/` remain authoritative for technical design, dated evidence, decisions, and architecture.
+- Current source facts and current validation boundaries must be taken from `AGENTS.md`, the central backlog, and the latest dated sections of the owning documents, not from older baseline statements preserved in the archived role bodies.
+- Role descriptions confer expertise and responsibilities only; they do not grant file, branch, tool, validation, CI, cloud, or approval permissions.
+
+
 
 ================================================================================================
 SOURCE FILE: roles/README.txt
