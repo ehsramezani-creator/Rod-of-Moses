@@ -1251,3 +1251,13 @@ The termination/reap API seam remains unimplemented because direct Win32 calls n
 ENG-R22 remains open: worker source Open/Read/Close calls are synchronous; parent request/termination deadlines are containment/escalation, not proof of backend cancellation or maximum stop-to-return. Recorded OpenCV, Webcam Media Foundation Flush/callback-quiescence and OpenCV fallback, and Direct Windows Graphics Capture operations remain unqualified per operation. ENG-R28 remains open: source/session provenance exists, but exact per-frame geometry revisions and source-client/window/desktop transform composition/stale-geometry rejection remain absent.
 
 The linked repository issue search returned no open or closed Issues. This cycle performed GitHub static review and source/documentation updates only; no Build, CTest, GUI, hardware, Page Heap, package, or CI execution is claimed. See document 10 Section 26.66, document 17 Section 18.23, and the central backlog execution ledger.
+
+## 73. 2026-12-03 — Test-only process API failure injection and recovery tests
+
+A test-only API seam was added to `WindowsWorkerProcess` for `TerminateJobObject`, `TerminateProcess`, `WaitForSingleObject`, and `GetExitCodeProcess`. The seam is guarded by `CAPTUREIPC_ENABLE_TEST_HOOKS`; each process-wrapper instance receives its own callbacks/context. Builds without the test definition continue to call the native Win32 APIs directly.
+
+Two real-child test scenarios were added to `CaptureWorkerProcessTests`: (1) force both termination APIs to fail and force process waits to time out, verify `Unreaped`, then restore native calls and require actual child termination/reap; (2) force exit-code observation to fail after the process is signaled, verify handles remain retained, then restore the native query and require the expected exit code and reap.
+
+Source and test changes: commit `e7e82562e3b78eee34736b06045cabc1c361815d`. The central backlog checkpoint was recorded in commit `ba7e90770d45ee19fd9f24962c95afbcacc4f696`. **These tests are defined in source but have not been built or executed.** They do not model a permanently unreapable OS process.
+
+The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/lifetime edge remains unresolved; it requires a separately retained pending-I/O state design and is not covered by this process API seam. No Build, CTest, GUI, hardware, Page Heap, package, or CI execution is claimed. See document 10 Section 26.67, document 17 Section 18.24, and central backlog checkpoint CP-09.
