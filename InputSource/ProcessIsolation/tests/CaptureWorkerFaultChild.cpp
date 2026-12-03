@@ -219,8 +219,24 @@ int wmain(int argc, wchar_t** argv)
     ack.sessionNonce = hello.sessionNonce;
     if (!pipe.send(ack, MaximumPayloadBytes, std::chrono::seconds(5), error)) return 12;
     if (mode == L"disconnect") return 0;
+    if (mode == L"pipe-loss")
+    {
+        // Drop the transport while deliberately keeping the child alive.
+        // The parent must detect the broken pipe and terminate/reap this process.
+        if (!pipe.closeIdleEndpointForTest())
+            return 16;
+        Sleep(5000);
+        return 17;
+    }
     captureipc::WireMessage request;
     if (!pipe.receive(request, MaximumPayloadBytes, std::chrono::seconds(5), error)) return 13;
+    if (mode == L"abrupt-exit-after-request")
+    {
+        // Deterministic OS-level process death after the parent has an
+        // outstanding request; this avoids an unhandled-exception dialog.
+        const BOOL terminated = TerminateProcess(GetCurrentProcess(), 0xC001U);
+        return terminated ? 0 : 18;
+    }
     if (mode == L"delay")
     {
         Sleep(5000);

@@ -57,6 +57,10 @@ public:
 
     bool connected() const noexcept { return connected_ && !faulted_; }
     bool hasUnconfirmedIo() const noexcept { return pending_; }
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    // Close an idle local endpoint to inject transport loss without ending the child.
+    bool closeIdleEndpointForTest() noexcept;
+#endif
 
     // The owner must first confirm worker-process exit before closing a pipe
     // whose pending I/O could still reference worker-owned state.

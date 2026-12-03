@@ -74,19 +74,27 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  check(supervisor.shutdown(std::chrono::seconds(5),std::chrono::seconds(5),error),"worker shutdown and confirmed reap");
  std::error_code ec;std::filesystem::remove(video,ec);check(!ec,"generated video fixture removed");
 }
-void runFaultCase(const wchar_t*worker,const wchar_t*mode,std::chrono::milliseconds timeout,const char*description,captureipc::MessageType type=captureipc::MessageType::Open){
+void runFaultCase(const wchar_t*worker,const wchar_t*mode,std::chrono::milliseconds timeout,const char*description,captureipc::MessageType type=captureipc::MessageType::Open,DWORD expectedExitCode=MAXDWORD){
  check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE",mode)!=0,"fault mode set");captureipc::CaptureProcessSupervisor s;std::string error;
  const bool started=s.start(worker,L"",1024U*1024U,std::chrono::seconds(5),std::chrono::seconds(5),error);
  check(SetEnvironmentVariableW(L"CAPTURE_WORKER_FAULT_MODE",nullptr)!=0,"fault mode cleared");check(started,"fault worker handshake");
- if(std::wstring(mode)==L"disconnect")Sleep(150);captureipc::WireMessage response;
+ const DWORD workerPid=s.workerProcessId();check(workerPid!=0,"fault worker PID is available");
+ HANDLE observedProcess=OpenProcess(SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,workerPid);
+ check(observedProcess!=nullptr,"fault worker process can be observed independently");
+ if(std::wstring(mode)==L"disconnect"||std::wstring(mode)==L"pipe-loss")Sleep(150);captureipc::WireMessage response;
  check(!s.request(type,{},timeout,std::chrono::seconds(5),response,error),description);
  check(s.state()==captureipc::CaptureProcessSupervisorState::Failed,"failed worker confirmed reaped");
+ check(WaitForSingleObject(observedProcess,0)==WAIT_OBJECT_0,"OS process handle is signaled after supervisor reports reaped");
+ if(expectedExitCode!=MAXDWORD){DWORD actualExitCode=MAXDWORD;check(GetExitCodeProcess(observedProcess,&actualExitCode)!=0,"fault worker exit code is readable");check(actualExitCode==expectedExitCode,"fault worker exited through the expected path");}
+ CloseHandle(observedProcess);
 }
 }
 int wmain(int argc,wchar_t**argv){
  if(argc!=3)return 2;runRecordedWorkerIntegration(argv[1]);
- runFaultCase(argv[2],L"disconnect",std::chrono::seconds(2),"disconnect rejected");
- runFaultCase(argv[2],L"delay",std::chrono::milliseconds(150),"delayed worker deadline enforced");
+ runFaultCase(argv[2],L"disconnect",std::chrono::seconds(2),"clean child exit after handshake is rejected",captureipc::MessageType::Open,0U);
+ runFaultCase(argv[2],L"pipe-loss",std::chrono::seconds(2),"transport loss while child remains alive is rejected",captureipc::MessageType::Open,0xE100U);
+ runFaultCase(argv[2],L"abrupt-exit-after-request",std::chrono::seconds(2),"abrupt child-process termination during an outstanding request is detected and reaped",captureipc::MessageType::Open,0xC001U);
+ runFaultCase(argv[2],L"delay",std::chrono::milliseconds(150),"delayed worker deadline enforced",captureipc::MessageType::Open,0xE100U);
  runFaultCase(argv[2],L"wrong-id",std::chrono::seconds(2),"wrong request ID rejected");
  runFaultCase(argv[2],L"wrong-type",std::chrono::seconds(2),"wrong response type rejected");
  runFaultCase(argv[2],L"bad-magic",std::chrono::seconds(2),"bad wire magic rejected");

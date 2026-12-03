@@ -98,6 +98,21 @@ DWORD WindowsNamedPipe::waitForSingleObject(HANDLE handle, DWORD timeout) noexce
     return ::WaitForSingleObject(handle, timeout);
 }
 
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+bool WindowsNamedPipe::closeIdleEndpointForTest() noexcept
+{
+    if (pending_ || pipe_ == INVALID_HANDLE_VALUE)
+        return false;
+    if (!CloseHandle(pipe_))
+        return false;
+    pipe_ = INVALID_HANDLE_VALUE;
+    connected_ = false;
+    server_ = false;
+    faulted_ = true;
+    return true;
+}
+#endif
+
 bool WindowsNamedPipe::makeUniquePipeName(std::wstring& name, std::string& error)
 {
     error.clear();
