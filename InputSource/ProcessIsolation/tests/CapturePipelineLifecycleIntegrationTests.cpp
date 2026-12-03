@@ -302,7 +302,11 @@ int main(int argc, char** argv)
             case inputsource::CapturePipeline::EventType::EndOfStream:
                 if (phase != Phase::ReadingRecovery)
                 {
-                    fail("unexpected EOF outside the recovery source");
+                    fail("unexpected EOF outside the recovery source (phase=" +
+                        std::to_string(static_cast<int>(phase)) +
+                        ", source=" + event.sourceLabel.toStdString() +
+                        ", eventEpoch=" + std::to_string(event.epoch) +
+                        ", expectedEpoch=" + std::to_string(expectedEpoch) + ")");
                 }
                 else
                 {
