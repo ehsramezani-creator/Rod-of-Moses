@@ -195,6 +195,10 @@ int runRawWireFault(const std::wstring& pipeName, const std::wstring& mode)
 
 int wmain(int argc, wchar_t** argv)
 {
+    // Prevent Windows Error Reporting from displaying an interactive crash
+    // dialog for the deliberate child-only unhandled exception test.
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+
     if (argc != 3 || std::wstring(argv[1]) != L"--pipe") return 2;
     wchar_t modeBuffer[64]{};
     const DWORD modeLength = GetEnvironmentVariableW(
@@ -230,6 +234,14 @@ int wmain(int argc, wchar_t** argv)
     }
     captureipc::WireMessage request;
     if (!pipe.receive(request, MaximumPayloadBytes, std::chrono::seconds(5), error)) return 13;
+    if (mode == L"unhandled-access-violation")
+    {
+        // Exercise the real child-process exception boundary. The parent test
+        // must observe the abnormal exit and confirm process reaping; this
+        // exception is intentionally confined to the disposable test child.
+        RaiseException(EXCEPTION_ACCESS_VIOLATION, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+        return 19;
+    }
     if (mode == L"abrupt-exit-after-request")
     {
         // Deterministic OS-level process death after the parent has an
