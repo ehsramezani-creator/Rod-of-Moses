@@ -415,26 +415,26 @@ Review boundary: this was the implementer's static source/documentation review o
 
 | ID | Work item | Initial status |
 |---|---|---|
-| GH-AUTO-01 | Static review of CapturePipeline failure and lifecycle paths | REVIEWED — CP-03 |
-| GH-AUTO-02 | Static review of ProcessSupervisor failure and lifecycle paths | REVIEWED — CP-03 |
-| GH-AUTO-03 | Review shutdown/terminate/reap safety and retained process/pipe/OVERLAPPED lifetimes | REVIEWED — CP-03; one defensive edge remains |
-| GH-AUTO-04 | Assess a child-only unhandled worker Access Violation regression test | IMPLEMENTED IN TEST SOURCE — NOT EXECUTED — CP-01/02 |
-| GH-AUTO-05 | Assess an injectable seam for OS termination/reap failure without unsafe cleanup | ASSESSED — DESIGN LIMITATION RECORDED — CP-03 |
-| GH-AUTO-06 | Static review of ENG-R22 backend Open/Read/Seek/Close/Flush cancellation and maximum-blocking contracts | QUEUED |
-| GH-AUTO-07 | Static review of ENG-R28 geometry, coordinate spaces, transform composition, and stale-result contracts | QUEUED |
-| GH-AUTO-08 | Review Session identity and source-switch retirement ordering in implementation and tests | REVIEWED — CP-03; PID-level retirement assertion remains absent |
-| GH-AUTO-09 | Identify concrete test-coverage gaps and map each to existing/new targets | REVIEWED — CP-03 |
-| GH-AUTO-10 | Check test definitions against current source behavior; do not claim unexecuted tests passed | STATIC REVIEWED — NOT EXECUTED — CP-03 |
-| GH-AUTO-11 | Reconcile canonical technical documents with current source facts | QUEUED |
-| GH-AUTO-12 | Update this central backlog with verified findings and remaining work | QUEUED |
-| GH-AUTO-13 | Update dated development history and technical decision records where warranted | QUEUED |
-| GH-AUTO-14 | Review relevant GitHub Issues and align them with verified backlog/source status | QUEUED |
-| GH-AUTO-15 | Record later owner-reported Windows evidence without changing its evidence classification | QUEUED |
-| GH-AUTO-16 | Implement narrowly scoped source/module fixes only where the review establishes a safe, already-authorized change | QUEUED |
-| GH-AUTO-17 | Add or revise focused unit/integration tests for such changes | QUEUED |
-| GH-AUTO-18 | Change CMake/build configuration only where a concrete source/test issue requires it | QUEUED |
-| GH-AUTO-19 | Update developer instructions/guides and cross-references affected by completed changes | QUEUED |
-| GH-AUTO-20 | Final diff review, commit/readback verification, and checkpoint reconciliation | QUEUED |
+| GH-AUTO-01 | Static review of CapturePipeline failure and lifecycle paths | REVIEWED — CP-03/04 |
+| GH-AUTO-02 | Static review of ProcessSupervisor failure and lifecycle paths | REVIEWED — CP-03/04 |
+| GH-AUTO-03 | Review shutdown/terminate/reap safety and retained process/pipe/OVERLAPPED lifetimes | REVIEWED — CP-03/04; defensive wait-result edge documented, no unsafe patch |
+| GH-AUTO-04 | Assess a child-only unhandled worker Access Violation regression test | IMPLEMENTED IN TEST SOURCE — NOT EXECUTED — CP-01/02/04 |
+| GH-AUTO-05 | Assess an injectable seam for OS termination/reap failure without unsafe cleanup | ASSESSED — NO SAFE NARROW SEAM; DESIGN WORK STILL NEEDED — CP-03/04 |
+| GH-AUTO-06 | Static review of ENG-R22 backend Open/Read/Seek/Close/Flush cancellation and maximum-blocking contracts | REVIEWED — BACKEND QUALIFICATION STILL OPEN — CP-03/04 |
+| GH-AUTO-07 | Static review of ENG-R28 geometry, coordinate spaces, transform composition, and stale-result contracts | REVIEWED — GEOMETRY/COMPOSITION STILL OPEN — CP-03/04 |
+| GH-AUTO-08 | Review Session identity and source-switch retirement ordering in implementation and tests | REVIEWED — SERIALIZED CONFIRMED-REAP ORDER; PID-LEVEL ASSERTION ABSENT — CP-03/04 |
+| GH-AUTO-09 | Identify concrete test-coverage gaps and map each to existing/new targets | REVIEWED — AV TEST ADDED; TERMINATION/REAP AND PID ASSERTION GAPS REMAIN — CP-03/04 |
+| GH-AUTO-10 | Check test definitions against current source behavior; do not claim unexecuted tests passed | STATIC REVIEWED — AV TEST NOT EXECUTED — CP-03/04 |
+| GH-AUTO-11 | Reconcile canonical technical documents with current source facts | UPDATED — DOC 10/17 AND AGENTS SNAPSHOT — CP-04/05/07 |
+| GH-AUTO-12 | Update this central backlog with verified findings and remaining work | UPDATED — THIS CHECKPOINT SERIES |
+| GH-AUTO-13 | Update dated development history and technical decision records where warranted | UPDATED — DOC 01 SECTION 72 AND DOC 10 SECTION 26.66 — CP-05/06 |
+| GH-AUTO-14 | Review relevant GitHub Issues and align them with verified backlog/source status | REVIEWED — ISSUE SEARCH RETURNED NO ISSUES — CP-05 |
+| GH-AUTO-15 | Record later owner-reported Windows evidence without changing its evidence classification | NO NEW OWNER EVIDENCE IN THIS REQUEST; PRIOR SECTION 71 RETAINED |
+| GH-AUTO-16 | Implement narrowly scoped source/module fixes only where the review establishes a safe, already-authorized change | NO PRODUCTION FIX JUSTIFIED; ONLY TEST-HELPER CHANGE — CP-01 |
+| GH-AUTO-17 | Add or revise focused unit/integration tests for such changes | AV TEST SOURCE ADDED — NOT EXECUTED — CP-01/02 |
+| GH-AUTO-18 | Change CMake/build configuration only where a concrete source/test issue requires it | REVIEWED — NO CMAKE CHANGE REQUIRED; EXISTING CHILD TARGET WIRED |
+| GH-AUTO-19 | Update developer instructions/guides and cross-references affected by completed changes | UPDATED — DOC 01/10/17 AND AGENTS — CP-04/05/06/07 |
+| GH-AUTO-20 | Final diff review, commit/readback verification, and checkpoint reconciliation | IN PROGRESS — FINAL READBACK PENDING |
 
 ### Checkpoint ledger
 
@@ -460,6 +460,13 @@ Review boundary: this was the implementer's static source/documentation review o
 |---|---|---|---|---|
 | CP-01 | GH-AUTO-04 child crash mode | `f639c5bd7ae4e3a679e23c985934d756d68db453` | `InputSource/ProcessIsolation/tests/CaptureWorkerFaultChild.cpp` | Read back; verified crash-dialog suppression and unhandled AV mode. Not built or run. |
 | CP-02 | GH-AUTO-04 supervisor assertion | `8f8d35df166253e2b595cc89f5af93caea36410c` | `InputSource/ProcessIsolation/tests/CaptureProcessSupervisorTests.cpp` | Read back; verified new mode expects `EXCEPTION_ACCESS_VIOLATION` and uses existing independent process-handle/exit-code assertions. Not built or run. |
+
+
+| CP-03 | Record static review findings and test-helper checkpoints | `ad93387b5ab0693f5abab14640f3386a5891f54e` | `doc/DEVELOPMENT-BACKLOG.txt` | Read back; captured pipeline/supervisor review and CP-01/02 verification |
+| CP-04 | Process lifecycle and backend/geometry findings | `a6d4139d9a65884d006412dc4ea86d2afb576dd4` | `doc/17-process-isolation-architecture-EN.md` | Read back; added Section 18.23; no runtime validation |
+| CP-05 | Technical decision/open-issue record | `2137f45f0ece402273dcad57223137faa33af7c0` | `doc/10-technical-decisions-and-open-issues.txt` | Read back; added Section 26.66; issue search empty |
+| CP-06 | Dated project history | `2fdb023440dbc4e025dc15829467e10208f31668` | `doc/01-project-status-and-development-history.txt` | Read back; added Section 72; AV test remains not executed |
+| CP-07 | Repository instruction snapshot | `bcf94028ea07672527ba075c24ece183b102a892` | `AGENTS.md` | Read back; clarified AV test is defined but unexecuted and source-switch evidence boundary |
 
 ### Execution notes and stop conditions
 
