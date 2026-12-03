@@ -603,3 +603,16 @@ ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release -R "^(Captu
 **Result:** both all-target Builds passed; focused CTest passed 3/3 in Debug and 3/3 in Release. The full unfiltered CTest suite was not rerun for this checkpoint. The commands were run by the Project Owner; the assistant did not execute them. No package, GUI, hardware, Page Heap, clean-machine, hosted CI, or cloud validation is claimed by this record.
 
 **Disposition:** the validation gate for CP-14 is satisfied and ENG-R26-PI is completed. Do not repeat these Builds or focused tests solely for this documentation update. The separate clean-machine package gate and ENG-R22/ENG-R21/ENG-R28 work remain open.
+
+
+## 31. ENG-R27 below-cap temporal-policy regression — 2026-12-03
+
+The TemporalController test target now includes one deterministic 5 FPS source / 10 FPS requested-cap case for each of Drop, Latest, and FixedInterval. It asserts five delivered source frames, 5 FPS measured input, 5 FPS actual output, and a separately retained 10 FPS requested cap. Existing tests continue to cover Drop at the exact cap boundary and above-cap throttling, Latest pending-frame replacement/cadence, and FixedInterval schedule behavior.
+
+**Owner validation command (after updating develop and refreshing the existing LDM snapshot):**
+
+```powershell
+powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+```
+
+The `validate` action is the consolidated Configure + Debug/Release Build/CTest + Schema v2 report path. It must not be run by the assistant. The owner should preserve the existing LDM workspace/build cache and all unrelated local files. This command does not perform GUI-label inspection, physical-device lifecycle checks, performance profiling, or clean-machine package acceptance.

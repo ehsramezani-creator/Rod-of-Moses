@@ -1652,3 +1652,10 @@ The focused tests exercise the deterministic old-worker-process-handle-signaled-
 **Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
 
 This decision closes the ENG-R26-PI process-isolation implementation and its defined regression-test acceptance. It does not assert backend-specific Open/Read/Seek/Close/Flush cancellation or maximum-blocking (ENG-R22), performance/memory acceptance (ENG-R21), geometry/transform acceptance (ENG-R28), or clean-machine package acceptance. No hard-real-time guarantee, universal kernel-failure recovery, or independent reviewer sign-off is claimed.
+
+
+## 26.72 ENG-R27 below-cap source-rate regression coverage — 2026-12-03
+
+`TemporalControllerTests` now exercises Drop, Latest, and FixedInterval with a 5 FPS source and a 10 FPS requested delivery cap. The test asserts that only actual source frames are delivered, measured input/output cadence remains 5 FPS, and the requested cap remains separately reported. This protects the invariant that a delivery cap cannot manufacture source frames.
+
+**Disposition:** implementation/test definition added; no Build/CTest or GUI execution is claimed. Owner-run Windows validation and the complete above/equal/below source-rate matrix plus four distinct Adaptor FPS labels remain open under ENG-R27.

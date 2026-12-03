@@ -1321,3 +1321,10 @@ The focused tests exercise the deterministic old-worker-process-handle-signaled-
 **Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
 
 The completed scope is the supervised process-isolation implementation and its defined lifecycle/failure regression coverage. This closeout does **not** close the separate ENG-R22 backend-specific cancellation/maximum-blocking qualification, ENG-R21 performance/memory qualification, ENG-R28 geometry/transform acceptance, or clean-machine package acceptance. Hosted CI remains unauthorized. The earlier intermittent Release 39/41 failures remain unexplained; the later 41/41 retest and this focused CP-14 validation do not establish their root cause. The process-lifetime quarantine remains an intentional fail-safe risk if an I/O completion wait can never be confirmed. See backlog ENG-R26-PI and documents 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, 14 Section 24, and 17 Section 18.28.
+
+
+## 78. ENG-R27 below-cap rate-policy regression coverage — 2026-12-03
+
+A deterministic regression case was added to `Adaptor/tests/TemporalControllerTests.cpp` for each of Drop, Latest, and FixedInterval. It feeds five source frames at 5 FPS while the requested delivery cap is 10 FPS and asserts that all five real frames are delivered, measured input FPS and actual output FPS remain 5, and the requested cap remains independently observable. This checks that temporal policies do not synthesize frames when source cadence is below the requested cap.
+
+**Evidence boundary:** source/test definition only. No Build or CTest was run for this commit. Owner-run Debug/Release validation and the remaining above/equal-rate matrix plus four-label GUI inspection remain open. This does not close ENG-R27.
