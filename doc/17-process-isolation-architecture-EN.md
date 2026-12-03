@@ -1,6 +1,6 @@
 # Process Isolation Architecture for Capture Sources
 
-**Status:** Phase 1/2A owner-validated; Windows Recorded Phase 2B owner-validated on commit a1a10a6; Phase 2C unified-pipeline architecture is a proposal pending Project Owner acceptance
+**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C unified-pipeline architecture accepted and source implementation committed; consolidated Windows owner acceptance pending
 **Repository:** ehsramezani-creator/Rod-of-Moses
 **Branch:** develop
 **Direction approved:** 2026-12-02
@@ -469,3 +469,12 @@ The common SourceDescriptor contract now carries optional worker sourceGeneratio
 Supervisor-level real-process fault cases are now committed on develop commit `8a915afb9f293eba2c6ba3a122ada088fe04dbd5` but remain unexecuted. `CaptureWorkerFaultChild` can close its idle named-pipe endpoint while staying alive, and can terminate itself abruptly after receiving an outstanding request. `CaptureProcessSupervisorUnitTests` retains an independent process handle, verifies OS process signaling after the supervisor reports confirmed reaping, and checks expected exit codes for the clean-disconnect, supervisor-termination, and abrupt-exit paths. The test-only endpoint-close seam refuses to close an endpoint while I/O is pending. These deterministic cases do not simulate an unhandled access violation or prove that OS termination cannot fail. The separate `CapturePipelineFailureInjectionTests` still uses a fake session to verify pipeline SourceLost/unconfirmed-shutdown lockout; the production default still creates the real CaptureWorkerSession. Live NoFrameYet polling is also a fake-session test, and real Webcam lifecycle validation remains owner-run.
 
 Validation boundary: all additions are source and test definitions only. No CMake Configure, Debug/Release Build, CTest, GUI, physical Webcam, Direct HWND, package, hosted CI, or cloud validation was performed by the assistant. The owner must run consolidated Windows validation before acceptance.
+
+
+### 18.17 Lifecycle Seek fixture-boundary correction — 2026-12-03
+
+The Project Owner's local Windows Debug run found that the lifecycle integration test's final coalesced Seek target (250 ms) was outside its generated three-frame, 10 FPS fixture. The fixture contains frames at 0, 100, and 200 ms; the production seek logic rounds upward to the next frame, so 250 ms selected a nonexistent fourth frame and the worker correctly reported EOF. Diagnostic output showed the event belonged to source B in ReadingB, with event and expected epoch both 2; this was not a stale event or a production Seek failure.
+
+The test now requests 150 ms as the final coalesced target and checks for a 150 ms SeekCompleted event. Commit: 4286b593b2eccc059c58056ce62bab315c371092. This changes only the test fixture's requested target and assertion; no production code or public contract changed.
+
+Validation: the pre-correction local Debug suite was reported as 40/41, and the focused pre-correction lifecycle test failed with the diagnostic above. The correction has not yet been pulled, rebuilt, or executed on Windows. The five pipeline integration targets and real-process fault-injection tests remain subject to consolidated owner validation; no post-correction pass is claimed.

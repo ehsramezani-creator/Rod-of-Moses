@@ -726,3 +726,8 @@ Real child-process crash/pipe-loss fault injection remains open. Fake-session in
 ## 25. Root instruction-file retirement and consolidation — 2026-12-03
 
 The former root `rmf.txt` and `temp.txt` were retired after their useful content was reviewed and consolidated into `AGENTS.md`. The six durable operating safeguards now live in `AGENTS.md`; current task status remains in `doc/DEVELOPMENT-BACKLOG.txt`. The dated audit, automation handoff, and Phase 2C history formerly appended to `temp.txt` remain represented in the canonical automation, project-status, build/test, technical-decision, process-isolation, and backlog documents. Earlier references in this archive to `rmf.txt` and `temp.txt` are historical evidence only.
+
+
+## 26. Lifecycle Seek fixture diagnosis and correction — 2026-12-03
+
+The owner-run Windows Debug lifecycle test emitted EOF from the active B source while in ReadingB (epoch 2 matched the expected epoch). The three-frame, 10 FPS fixture only has frames at 0/100/200 ms; the test's final 250 ms Seek rounded upward to an out-of-range fourth frame. The final coalesced target and expected completion were corrected to 150 ms in commit 4286b593b2eccc059c58056ce62bab315c371092. This is a test-fixture correction only; no production Seek behavior changed. The pre-correction full Debug suite was 40/41, and the corrected test has not yet been locally rebuilt or run. See documents 01 Section 66, 07 Section 21, 10 Section 26.60, and backlog GH-04.
