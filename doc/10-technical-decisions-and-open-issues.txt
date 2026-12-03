@@ -1553,3 +1553,14 @@ The latest Project Owner-reported Debug CTest and Release CTest results are each
 The next owner-run validation is one consolidated cycle: Configure only if needed; full all-target Debug Build; full all-target Release Build with ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON; then one standalone Release GUI pass covering Recorded Open/Play/Pause/Seek/EOF/Replay, Webcam live preview/lifecycle, Direct valid-HWND capture/lifecycle, source switching, responsiveness, and shutdown. Page Heap, package acceptance, and hosted CI are excluded; no CI/cloud run is authorized.
 
 This is implementer static review only. No independent review, Build, CTest, GUI, hardware, Page Heap, package, or CI execution is claimed. See backlog GH-04 / ENG-R26-PI and documents 01 Section 70, 07 Section 25, and 17 Section 18.21.
+
+
+## 26.65 Owner-reported consolidated Windows Build and GUI acceptance — 2026-12-03
+
+The Project Owner reports successful full all-target Debug and Release Builds on the existing Windows LDM build tree. Both commands returned exit code 0; the Release CMake cache had `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`. The already passing Debug/Release CTest suites were not rerun: the latest owner-reported results remain 41/41 in each configuration, with Release integration 6/6.
+
+The Project Owner also reports successful launch of the standalone Release package from the packaged `build-package\Release` directory, normal window rendering, continued responsiveness, and normal close. Recorded Open/Play/Pause/Seek/EOF/Replay completed correctly; Webcam and Direct workflows were fully tested by the owner and reported correct without error.
+
+**Decision / disposition:** mark the consolidated full-Build and basic standalone GUI/source workflow gate complete for the owner's current Windows environment. Preserve the evidence as owner-reported; it is not an assistant-run test or independent review.
+
+**Remaining boundaries:** no explicit evidence was supplied for Recorded↔Webcam↔Direct switch retirement ordering or the complete ENG-R18 Direct A→B / stop-restart / pause-resume / Reset / repeated Adaptor activation matrix. ENG-R22 backend cooperative cancellation and maximum-blocking remain unqualified. ENG-R26-PI still lacks an unhandled worker access-violation test and deterministic OS termination/reap API-failure coverage. ENG-R28 source-geometry revisions, client/window/desktop transform stages, transform composition, and stale-geometry rejection remain open. Developer-machine package launch does not close clean-machine package acceptance; hosted CI remains separately gated. The earlier Release 39/41 failures remain unexplained even though the latest 41/41 retest passed.
