@@ -424,3 +424,25 @@ The focused test confirms that the 150 ms coalesced Seek target remains inside t
 The Project Owner reported a successful all-target Release Build and Release CTest **39/41**, with `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` failing as `SEGFAULT`. The Adaptor test also crashes when launched directly with exit code `0xC0000005`. Windows Application Error 1000 reports module-relative offset `0x2793` consistently across three launches. Disassembly places the faulting read (`[rax-8]`) in the MSVC heap deallocation path; this does not establish where the allocation was corrupted or which object caused it.
 
 For symbolized Release diagnosis, configure the existing CMake build tree with `-DROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`. This opt-in setting adds `/Zi` to optimized MSVC Release compilation and `/DEBUG:FULL` to linking, producing PDBs without disabling Release optimization. Rebuild the failing targets, then use Page Heap / a Windows debugger to capture the first invalid heap operation. Keep Debug 41/41 and Release 39/41 as separate owner-reported evidence. No assistant-run build, test, or Page Heap validation is claimed.
+
+## 24. Owner-reported Release retest with diagnostic symbols — 2026-12-03
+
+Following the 39/41 Release result in Section 23, the Project Owner configured the existing build tree with `-DROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON` and rebuilt the six targeted Release test targets: `AdaptorProcessorTests`, `CapturePipelineFailureInjectionTests`, `CapturePipelineNoFrameYetIntegrationTests`, `CapturePipelineIntegrationTests`, `CapturePipelineLifecycleIntegrationTests`, and `CapturePipelineSchedulingIntegrationTests`. PDBs were generated for the rebuilt targets. The owner used the VS Code debugger for selected integration tests and confirmed that symbols loaded; the base, lifecycle, and scheduling tests passed, and the NoFrameYet test passed repeatedly.
+
+The owner then ran the integration group:
+
+```powershell
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release -L integration --output-on-failure
+```
+
+Result: **6/6 passed, zero failures, 8.13 seconds**.
+
+The complete unfiltered Release suite was then run:
+
+```powershell
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on-failure
+```
+
+Result: **41/41 passed, zero failures, 19.86 seconds**.
+
+The earlier `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` failures were not reproduced in this later run. This is not a confirmed root-cause diagnosis or a demonstrated production fix: no production behavior was changed for this diagnostic step, and Page Heap was not run. Only the six named test targets were explicitly rebuilt after enabling diagnostic symbols; a full all-target Release rebuild under that option is not claimed. These are Project Owner-reported local Windows results; the assistant did not execute the commands. GUI/device/package/clean-machine validation, hosted CI, and backend cancellation/maximum-blocking qualification remain separate open gates. See document 01 Section 69, document 10 Section 26.63, document 17 Section 18.20, and GH-04.
