@@ -448,3 +448,14 @@ The Project Owner reports PASS for the complete standalone Release GUI lifecycle
 R-18 / ENG-R18 is closed for this manual acceptance scope on the tested owner environment. This is owner-reported GUI evidence, not an automated GUI test or independent reviewer sign-off. The application package corresponds to the previously recorded source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`.
 
 The current implementation serializes old-worker confirmed retirement before replacement, and the A→B integration test covers session identity/provenance. Process snapshots do not prove exact PID ordering; a deterministic process-handle assertion remains a separate test-strengthening item under ENG-R26-PI. This does not block the GUI acceptance closeout. ENG-R22 backend cancellation/maximum-blocking and the other separately listed architecture/performance/package gates remain open.
+
+
+## 18. ENG-R26-PI deterministic PID ordering and named-pipe pending-I/O implementation — 2026-12-03
+
+The source implementation for the two remaining process-isolation test/lifetime items is committed on develop at b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97.
+
+- The CapturePipeline A→B lifecycle test now retains an independent process handle for worker A and asserts it is signaled inside the second SessionFactory invocation, before the replacement session object is returned and before its startAndOpen can create worker B.
+- WindowsNamedPipe keeps the active OVERLAPPED, event, pipe handle, and I/O buffer in a stable heap-owned pending record. closeAfterPeerExit checks the final wait and retains/faults the endpoint when completion is not confirmed. CaptureProcessSupervisor propagates unconfirmed pipe completion as Unreaped.
+- A test-only WAIT_FAILED injection verifies the pending state is retained after peer exit and that a subsequent successful native wait permits cleanup.
+
+These changes are implemented and statically read back; Windows Build/CTest execution remains an owner validation gate. The fail-safe destructor quarantine may retain the pending allocation and handles until the parent application exits if the OS never confirms completion. This implementation does not close ENG-R22 backend cancellation, ENG-R21 performance, ENG-R28 geometry, or clean-machine package acceptance. See the central backlog CP-14 and documents 01 Section 76, 02 Section 30, 07 Section 29, 10 Section 26.70, and 17 Section 18.27.

@@ -125,7 +125,7 @@
 - CaptureWorkerProcessTests injects one WAIT_FAILED from the final infinite event wait after peer termination, verifies the pipe remains faulted with pending storage retained, then restores the native wait and verifies successful completion/cleanup. The lifecycle test adds the deterministic old-PID-before-new-session-factory assertion.
 - Static review only. No Configure, Build, CTest, GUI, hardware, package, Page Heap, CI, or cloud validation was run for CP-14. The intentional process-lifetime quarantine on a permanently unconfirmed wait is a fail-safe tradeoff and can retain one pending-I/O allocation and its handles until process exit.
 - Source paths: InputSource/ProcessIsolation/include/WindowsNamedPipe.h, InputSource/ProcessIsolation/src/WindowsNamedPipe.cpp, InputSource/ProcessIsolation/src/CaptureProcessSupervisor.cpp, InputSource/ProcessIsolation/include/CaptureProcessAsyncController.h, InputSource/ProcessIsolation/src/CaptureProcessAsyncController.cpp, InputSource/src/RecordedWorkerSession.h, InputSource/src/RecordedWorkerSession.cpp, InputSource/src/CapturePipeline.h, InputSource/src/CapturePipeline.cpp, InputSource/ProcessIsolation/tests/CapturePipelineLifecycleIntegrationTests.cpp, and InputSource/ProcessIsolation/tests/CaptureWorkerProcessTests.cpp.
-- Documentation destinations: documents 01 Section 76, 02 Section 30, 07 Section 29, 10 Section 26.70, and 17 Section 18.27.
+- Documentation destinations: documents 01 Section 76, 02 Section 30, 07 Section 29, 10 Section 26.70, 11 Section 18, 12 Section 30, 14 Section 23, and 17 Section 18.27.
 
 ### AUTO-R07 — Hosted Windows CI, reports/artifacts, and package evidence
 
