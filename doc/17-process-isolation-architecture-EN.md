@@ -1,6 +1,6 @@
 # Process Isolation Architecture for Capture Sources
 
-**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C architecture and pipeline source implementation committed; owner-reported Debug/Release CTest 41/41 and full all-target Debug/Release Builds passed on recorded checkpoints; AV and process API failure/recovery tests executed successfully in Release; ENG-R18 standalone Release GUI lifecycle matrix owner-reported PASS and closed; PID-level retirement assertion, named-pipe final-event-wait/lifetime edge, backend cancellation/maximum-blocking, geometry acceptance, and clean-machine package acceptance remain open
+**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C capture-worker/process-isolation implementation committed; ENG-R18 GUI lifecycle and ENG-R26-PI PID-ordering/pending-I/O regression closeouts owner-reported PASS; ENG-R22 backend cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R27 rate-policy acceptance, ENG-R28 geometry/transform, and clean-machine package acceptance remain open
 **Repository:** ehsramezani-creator/Rod-of-Moses
 **Branch:** develop
 **Direction approved:** 2026-12-02
