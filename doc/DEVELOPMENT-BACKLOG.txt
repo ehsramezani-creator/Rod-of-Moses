@@ -302,7 +302,7 @@ End of central development backlog.
   - Changed paths: `InputSource/src/CapturePipeline.h`, `InputSource/src/CapturePipeline.cpp`, `InputSource/src/RecordedWorkerSession.cpp`, `InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp`, `InputSource/CMakeLists.txt`.
   - Source and test commits are recorded in the Git history; latest pipeline hardening checkpoint: `7ed91e43529f7467cfcf4fa8a85b78382e0b7245`.
   - Static review: MainWindow and pipeline source paths inspected; no compilation or runtime result is claimed.
-  - Owner validation: Configure, Debug/Release Build and CTest pending.
+  - Owner validation: Debug CTest 41/41 and Release CTest 41/41 are owner-reported PASS on the current source baseline. A full all-target Debug Build on the exact validated baseline and a full all-target Release Build with diagnostic symbols enabled remain to be included in the next single Build cycle; do not repeat CTest without a source/build change or a specific diagnostic reason.
 
 - [x] **GH-02 / ENG-R26-PI-3 — MainWindow queued-client migration (Git implementation committed).**
   - Dependency: GH-01.
@@ -321,7 +321,7 @@ End of central development backlog.
   - Static review: configuration paths and legacy-reference removal inspected; no runtime claim.
   - Owner validation: real Webcam and Direct hardware/window checks pending.
 
-- [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery tests (corrected Windows Debug CTest 41/41 and latest Release CTest retest 41/41 owner-reported PASS; integration 6/6 after targeted diagnostic-symbol rebuilds; full all-target Release rebuild under the option, GUI/device/package acceptance, and remaining process-fault edge cases pending).**
+- [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery acceptance (Windows Debug and Release CTest 41/41 owner-reported PASS; consolidated all-target Build and GUI/device/package acceptance pending; two process-fault edge cases remain unverified).**
   - Dependencies: GH-01 through GH-03.
   - Implemented test definitions:
     - CapturePipelineIntegrationTests: generated Recorded fixture, Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
@@ -355,7 +355,7 @@ End of central development backlog.
   - Static-review boundary: camera enumeration and Direct window enumeration remain UI-side metadata discovery; no capture Read or frame normalization occurs there on the Windows application path.
   - Remaining ENG-R22 limitations: backend Open/Read/Close/Flush cancellation and maximum-blocking guarantees are not qualified for all sources; real-device lifecycle and responsiveness evidence remains owner-run. No hard-real-time or bounded-lifecycle claim is made.
   - Changed paths: InputSource/src/main.cpp, InputSource/src/CapturePipeline.h, InputSource/src/CapturePipeline.cpp, InputSource/CMakeLists.txt, and the five CapturePipeline integration tests.
-  - Owner validation: Windows Configure/Debug/Release Build and CTest, GUI, Webcam and Direct hardware tests remain pending.
+  - Owner validation: Debug and Release CTest 41/41 are owner-reported PASS. The next acceptance cycle still needs the consolidated all-target Debug/Release Builds and GUI/physical Webcam and Direct HWND workflows; this does not qualify backend cancellation or maximum-blocking guarantees.
 
 - [x] **GH-07 / ENG-R28 — Approved source-session provenance integration.**
   - Dependencies: GH-01 through GH-06.
@@ -379,7 +379,31 @@ End of central development backlog.
 
 ### Final consolidated owner-validation gate
 
-Only after all eligible GitHub implementation rows above are committed and the static review is complete, prepare one concise owner-run sequence for: CMake Configure; Debug Build; Debug CTest; Release Build; Release CTest; standalone Release GUI launch; Recorded Open/Play/Pause/Seek/EOF/Replay; Webcam live preview/Pause/Play/Stop; Direct live capture/Pause/Play/Stop; Webcam↔Direct and Recorded source switching; worker shutdown/failure behavior; and any remaining ENG-R18/ENG-R27 acceptance cases. Record exact commit, test counts, failures, and GUI observations. Do not label this gate passed until the Project Owner supplies the results.**Implementation update — 2026-12-03:** The Windows application source now routes all three capture types through the dedicated worker-backed CapturePipeline. MainWindow performs presentation and source metadata discovery; capture reads, frame standardization, Adaptor submission/normalization, and playback scheduling run on the pipeline thread. This supersedes the earlier statement that the Windows GUI timer still performs capture and normalization. ENG-R22 remains open for backend cancellation/maximum-blocking qualification and owner-run real-device/GUI validation; process isolation alone does not establish a bounded lifecycle.
+The Project Owner selected this order: complete all eligible GitHub-only review/documentation work first, then perform **one consolidated local Windows Build and GUI cycle**. The already passing Debug and Release CTest suites are not to be repeated without a source/build change or a specific diagnostic reason.
 
+1. **GitHub-only phase — completed for this checkpoint:** static review of CapturePipeline/process-supervisor lifecycle and test seams; review of ENG-R22 cancellation/maximum-blocking boundaries; review of ENG-R28 coordinate-transform provenance/geometry boundaries; synchronization of the canonical records below. This is implementer static review, not independent review or runtime QA.
+2. **One Windows Build cycle — Project Owner execution required:**
+   - Confirm/pull the exact develop commit and run CMake Configure only if the existing build tree needs reconfiguration or its cache/options are stale.
+   - Run one full all-target Debug Build.
+   - Run one full all-target Release Build with ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON; this closes the currently unreported full Release rebuild under that option if successful.
+   - Do not rerun Debug or Release CTest 41/41 as part of this cycle unless a source/build change, build failure, or specific diagnostic need invalidates the existing evidence.
+3. **One GUI cycle — Project Owner execution required, using the resulting standalone Release application:**
+   - Launch and verify normal startup, continued responsiveness, and clean close.
+   - Recorded: Open, Play, Pause, Seek, EOF, Replay.
+   - Webcam: live preview, Pause/Play/Stop, and practical device lifecycle behavior.
+   - Direct: capture from a valid HWND, Pause/Play/Stop, and target-window lifecycle behavior.
+   - Switch between Recorded, Webcam, and Direct sources; observe that old sessions retire before replacements become active.
+   - Observe shutdown/close behavior and any errors or source lockout; do not induce unsafe process failures outside a dedicated test.
+4. **Evidence handoff:** record exact develop commit, Configure outcome (if run), Debug and Release Build results, GUI scenarios and observations, and any failures. Do not mark this gate passed until the Project Owner supplies the results.
 
-**GH-04 / ENG-R26-PI validation boundary after the 2026-12-03 Debug and Release retests:** Do not rerun the same passing Debug or Release suites without a source/build change or a specific diagnostic reason. The latest owner-reported unfiltered Release CTest is 41/41, with integration 6/6, after targeted Release rebuilds with diagnostic symbols. The two earlier Release failures were not reproduced, but their root cause remains unknown; Page Heap and a full all-target Release rebuild after enabling diagnostic symbols were not reported. Remaining owner validation is the consolidated GUI and physical Webcam / Direct HWND / source-switch / shutdown scenarios, plus package/clean-machine acceptance. The process-fault matrix still lacks a deterministic unhandled-access-violation case and a simulated OS termination/reap API failure; assess a safe test seam before implementing either, and do not release or close pipe I/O storage while process exit is unconfirmed. ENG-R22 backend cancellation and maximum-blocking qualification remains a separate open task.
+Page Heap, clean-machine package acceptance, and hosted CI are not part of this cycle. Page Heap is optional diagnostic work unless a failure recurs; package acceptance remains a separate owner-run gate; no CI/Actions or cloud run is authorized. ENG-R22 backend cancellation/maximum-blocking qualification and ENG-R28 geometry/coordinate acceptance remain separate open engineering items.
+
+**GH-04 / ENG-R26-PI static review checkpoint — 2026-12-03:** Current source inspection confirms the pipeline's serial owner-thread model, queued presentation callbacks, one in-flight Read, one outstanding presentation acknowledgement, and fail-closed source lockout when shutdown is unconfirmed. The process supervisor keeps process/pipe state when exit or I/O completion cannot be confirmed; its destructor intentionally releases the owning implementation rather than destroying potentially live OVERLAPPED storage. The Windows process wrapper uses Job Object/process termination followed by a bounded wait; wait/exit-code failures transition to Unreaped. These are source-level observations only.
+
+The existing real-process test helper covers clean disconnect, live-child pipe loss, abrupt child exit, request deadline, and malformed IPC. It does not cover an unhandled access violation or failure of the OS termination/reap APIs. The termination calls are direct Win32 calls, with no current injectable seam. A child-only unhandled-exception case appears feasible as an isolated test-helper extension (suppress the Windows crash dialog and verify the child exit status), but it has not been implemented. A deterministic termination/reap API-failure test requires a carefully bounded test seam and an explicit cleanup strategy for a child that may outlive the supervisor; do not add a seam that weakens the production retention invariant or leaves an uncontrolled child. These gaps remain open, not assumed covered.
+
+**ENG-R22 static review:** the asynchronous controller applies startup/request/graceful-shutdown/termination deadlines and serializes worker operations off the GUI thread. Those process-level deadlines do not prove that each backend's Open/Read/Seek/Close/Flush is cooperatively cancellable or has a source-independent maximum blocking time. Real-device and responsiveness evidence remains owner-run.
+
+**ENG-R28 static review:** the current transform contract describes normalized-frame pixels to standardized-source-frame pixels and carries source generation/session provenance. Source geometry revision and source-client/window/desktop transform stages remain optional/absent where no accepted per-frame geometry snapshot exists. Do not infer desktop coordinates from HWND identity, window dimensions, or normalized frame dimensions. Move/resize/DPI/monitor and stale-geometry validation remain open.
+
+Review boundary: this was the implementer's static source/documentation review on develop, not an Independent Engineering Reviewer sign-off. No Build, CTest, GUI, hardware, Page Heap, package, CI, or cloud operation was performed by the assistant.

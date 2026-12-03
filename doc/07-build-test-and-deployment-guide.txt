@@ -446,3 +446,33 @@ ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on
 Result: **41/41 passed, zero failures, 19.86 seconds**.
 
 The earlier `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` failures were not reproduced in this later run. This is not a confirmed root-cause diagnosis or a demonstrated production fix: no production behavior was changed for this diagnostic step, and Page Heap was not run. Only the six named test targets were explicitly rebuilt after enabling diagnostic symbols; a full all-target Release rebuild under that option is not claimed. These are Project Owner-reported local Windows results; the assistant did not execute the commands. GUI/device/package/clean-machine validation, hosted CI, and backend cancellation/maximum-blocking qualification remain separate open gates. See document 01 Section 69, document 10 Section 26.63, document 17 Section 18.20, and GH-04.
+
+
+## 25. Consolidated owner-run Windows Build and GUI cycle — 2026-12-03
+
+The Project Owner selected a single coherent Build and GUI cycle after GitHub-only review is complete. The already passing Debug and Release CTest suites are **not** to be repeated without a source/build change or a specific diagnostic reason.
+
+### Build sequence — one pass
+
+1. Confirm the exact develop commit is present locally.
+2. Run CMake Configure only if the existing build tree requires reconfiguration or its cache/options are stale.
+3. Run a full all-target Debug Build.
+4. Run a full all-target Release Build with ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON. This is still needed because the previous post-option builds were targeted, not all-target.
+5. Do not rerun Debug or Release CTest 41/41 as part of this cycle unless a source/build change, build failure, or specific diagnostic need invalidates the current owner-reported evidence.
+
+### GUI sequence — one pass on the standalone Release application
+
+- Launch: verify startup, normal interaction, responsiveness, and clean close.
+- Recorded: Open, Play, Pause, Seek, EOF, and Replay.
+- Webcam: live preview and Pause/Play/Stop; observe practical device lifecycle behavior.
+- Direct: capture from a valid HWND and Pause/Play/Stop; observe target-window lifecycle behavior.
+- Source switching: exercise Recorded↔Webcam↔Direct transitions and confirm the old session retires before a replacement becomes active.
+- Shutdown: observe application close, worker retirement, responsiveness, and any reported error/lockout state. Do not induce unsafe process failures outside a dedicated isolated test.
+
+Record the exact commit, Configure outcome (if run), both Build outcomes, GUI scenarios, and observations. A failed Build stops the cycle before GUI validation and should be diagnosed before proceeding.
+
+### Excluded from this cycle
+
+Page Heap is optional diagnostic work unless an intermittent failure recurs. Clean-machine package acceptance remains a separate owner-run gate. Hosted CI/Actions and cloud execution are not authorized. ENG-R22 backend cancellation/maximum-blocking qualification and ENG-R28 geometry/coordinate acceptance remain separate open engineering items.
+
+This sequence is a plan, not evidence that the Builds or GUI workflows have passed. The assistant did not run any local validation. See backlog GH-04 / ENG-R26-PI, document 01 Section 70, document 10 Section 26.64, and document 17 Section 18.21.

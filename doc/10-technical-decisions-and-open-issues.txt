@@ -1520,3 +1520,36 @@ After the owner-reported 39/41 Release failure checkpoint in Section 26.62, the 
 The owner reports Release integration CTest **6/6 PASS** (8.13 seconds) and full unfiltered Release CTest **41/41 PASS** (19.86 seconds). The previously failing `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` were not reproduced as failures in this later full-suite run.
 
 **Disposition:** the 39/41 checkpoint remains valid historical evidence, but it is superseded as the latest Release CTest result by the 41/41 run. The earlier failures' root cause remains **unknown**. The diagnostic-symbol option and targeted rebuild do not constitute a production fix; Page Heap was not run, and no first-invalid-access diagnosis was obtained. A full all-target Release rebuild after enabling diagnostic symbols is not reported. Do not close the underlying intermittent-failure concern solely on the passing rerun. Owner-run GUI/physical-device/package acceptance and ENG-R22 backend cancellation/maximum-blocking qualification remain open. Evidence is Project Owner-reported local Windows execution; the assistant did not run the commands. See documents 01 Section 69, 07 Section 24, 12 Section 29, 17 Section 18.20, and GH-04 / ENG-R26-PI.
+
+
+## 26.64 Static review disposition and consolidated owner validation sequence — 2026-12-03
+
+The current develop source was reviewed for CapturePipeline/process-supervisor lifecycle, process-fault test seams, ENG-R22 backend cancellation boundaries, and ENG-R28 coordinate-transform provenance.
+
+### CapturePipeline and process-supervisor review
+
+The pipeline serializes its operations on its owner thread, queues presentation callbacks to the presentation context, permits one in-flight Read, and limits frame delivery to one outstanding presentation acknowledgement. When worker shutdown is rejected or cannot be confirmed, the pipeline retains the session, locks source replacement, and does not fall back to an in-process source.
+
+The process supervisor's failure path retains process and pipe state when termination or I/O completion is unconfirmed. Its destructor intentionally releases the implementation owner if the process is unreaped or pipe I/O remains unconfirmed, avoiding destruction of storage that may still be referenced by pending OVERLAPPED operations. WindowsWorkerProcess uses Job Object/process termination and a bounded wait; failed wait or exit-code confirmation transitions to Unreaped. This is a fail-closed lifetime strategy, not proof that OS termination always succeeds or that an unreaped process can be recovered in place.
+
+### Failure-injection coverage and safe-seam assessment
+
+Existing real-process tests cover clean disconnect, live-child pipe loss, abrupt child exit during an outstanding request, request deadline, and malformed IPC. They do not cover an unhandled access violation or deterministic failure of TerminateJobObject/TerminateProcess/WaitForSingleObject/GetExitCodeProcess.
+
+The Win32 operations are called directly; no injectable process-API seam currently exists. A child-only unhandled-exception mode is a plausible isolated test-helper extension if the Windows crash dialog is suppressed and the parent verifies the child exit status. A termination/reap API-failure test is more sensitive: a test seam must preserve the production rule that process handles, job state, pipe handles, and OVERLAPPED storage are retained until exit/I/O completion is confirmed, and must provide a deterministic cleanup path for any child that remains alive. No test seam or new fault mode is implemented by this review. Keep both cases explicitly uncovered until safely implemented and executed.
+
+### ENG-R22 backend cancellation boundary
+
+The async controller runs worker operations on the lifecycle lane and applies startup, request, graceful-shutdown, and termination deadlines. These are parent/process-level deadlines. They do not prove that each Direct, Webcam, and Recorded backend cooperatively cancels Open/Read/Seek/Close/Flush or has a source-independent maximum blocking duration. Real-device lifecycle and GUI responsiveness evidence remains owner-run; no hard-real-time or numeric backend-cancellation guarantee is accepted.
+
+### ENG-R28 coordinate-transform boundary
+
+The current transform metadata carries source ID, frame sequence, source generation, and source-session identity. The implemented transform is normalized-frame pixels to standardized-source-frame pixels. Source-geometry revision and source-client/window/desktop transform stages remain optional or absent until the capture source supplies an accepted, exact per-frame geometry snapshot. HWND identity, window dimensions, and normalized frame dimensions are not substitutes for that snapshot. Move/resize/DPI/monitor changes, transform composition, and stale-result rejection against changing geometry remain open.
+
+### Validation disposition
+
+The latest Project Owner-reported Debug CTest and Release CTest results are each **41/41 PASS**, with Release integration 6/6 PASS. The prior Release 39/41 failures were not reproduced, but their root cause remains unknown; this review does not claim a production fix. No CTest repeat is scheduled without a source/build change or diagnostic reason.
+
+The next owner-run validation is one consolidated cycle: Configure only if needed; full all-target Debug Build; full all-target Release Build with ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON; then one standalone Release GUI pass covering Recorded Open/Play/Pause/Seek/EOF/Replay, Webcam live preview/lifecycle, Direct valid-HWND capture/lifecycle, source switching, responsiveness, and shutdown. Page Heap, package acceptance, and hosted CI are excluded; no CI/cloud run is authorized.
+
+This is implementer static review only. No independent review, Build, CTest, GUI, hardware, Page Heap, package, or CI execution is claimed. See backlog GH-04 / ENG-R26-PI and documents 01 Section 70, 07 Section 25, and 17 Section 18.21.
