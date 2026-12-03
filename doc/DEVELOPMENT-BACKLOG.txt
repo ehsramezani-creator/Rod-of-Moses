@@ -475,7 +475,7 @@ Review boundary: this was the implementer's static source/documentation review o
 
 | CP-10 | Refresh repository instruction snapshot and dated project history for CP-09 | `3ccb4afaa792e7fee6be30a3b9d27459e89730f0` | `AGENTS.md`; `doc/01-project-status-and-development-history.txt` | Read back; explicitly states process API fault tests are defined but not executed and retains the unresolved named-pipe wait edge |
 
-| CP-11 | Record owner-run Release Build and process-fault test execution | Pending commit below | `doc/01-project-status-and-development-history.txt`; `doc/07-build-test-and-deployment-guide.txt`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/17-process-isolation-architecture-EN.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Owner-reported full Release Build PASS; focused CaptureWorker 4/4 PASS; full Release CTest 41/41 PASS on `6741d78`; AV and process API failure/recovery tests executed in CTest #19/#17; GUI lifecycle remains pending |
+| CP-11 | Record owner-run Release Build and process-fault test execution | `a74baad7306a916cf9d9848971cf524d73e41335` | `doc/01-project-status-and-development-history.txt`; `doc/07-build-test-and-deployment-guide.txt`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/17-process-isolation-architecture-EN.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Owner-reported full Release Build PASS; focused CaptureWorker 4/4 PASS; full Release CTest 41/41 PASS on `6741d78`; AV and process API failure/recovery tests executed in CTest #19/#17; GUI lifecycle remains pending |
 
 ### Execution notes and stop conditions
 
