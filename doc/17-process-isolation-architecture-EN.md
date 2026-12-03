@@ -1,6 +1,6 @@
 # Process Isolation Architecture for Capture Sources
 
-**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C architecture accepted and source implementation committed; owner-reported corrected Windows Debug validation passed (focused Lifecycle and full CTest 41/41); Release/GUI/physical-device acceptance pending
+**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C architecture accepted and source implementation committed; owner-reported corrected Windows Debug CTest passed 41/41 and latest Release CTest retest passed 41/41 (integration 6/6) after targeted diagnostic-symbol rebuilds; full all-target Release rebuild under the option, GUI/physical-device/package acceptance, and remaining process-fault edge cases pending
 **Repository:** ehsramezani-creator/Rod-of-Moses
 **Branch:** develop
 **Direction approved:** 2026-12-02

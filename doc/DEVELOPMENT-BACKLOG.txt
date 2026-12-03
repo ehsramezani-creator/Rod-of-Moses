@@ -321,7 +321,7 @@ End of central development backlog.
   - Static review: configuration paths and legacy-reference removal inspected; no runtime claim.
   - Owner validation: real Webcam and Direct hardware/window checks pending.
 
-- [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery tests (corrected Windows Debug validation owner-reported PASS: focused Lifecycle and full CTest 41/41 on 2026-12-03; Release/GUI/device acceptance and remaining process-fault edge cases pending).**
+- [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery tests (corrected Windows Debug CTest 41/41 and latest Release CTest retest 41/41 owner-reported PASS; integration 6/6 after targeted diagnostic-symbol rebuilds; full all-target Release rebuild under the option, GUI/device/package acceptance, and remaining process-fault edge cases pending).**
   - Dependencies: GH-01 through GH-03.
   - Implemented test definitions:
     - CapturePipelineIntegrationTests: generated Recorded fixture, Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
