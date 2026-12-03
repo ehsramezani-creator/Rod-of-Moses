@@ -106,7 +106,7 @@
 
 ### ENG-R26-PI — Supervised process isolation for capture backends
 
-- **Status:** IN PROGRESS — PHASE 1/2A AND RECORDED PHASE 2B OWNER-VALIDATED; PHASE 2C DESIGN ACCEPTED; ALL THREE WORKER ADAPTERS, GENERIC SESSION, WINDOWS MAINWINDOW/PIPELINE-THREAD MIGRATION, AND FIVE INTEGRATION-TEST TARGETS COMMITTED; REAL CHILD-PROCESS FAILURE INJECTION AND CONSOLIDATED OWNER ACCEPTANCE REMAIN
+- **Status:** IN PROGRESS — PHASE 1/2A AND RECORDED PHASE 2B OWNER-VALIDATED; PHASE 2C DESIGN ACCEPTED; ALL THREE WORKER ADAPTERS, GENERIC SESSION, WINDOWS MAINWINDOW/PIPELINE-THREAD MIGRATION, AND FIVE INTEGRATION-TEST TARGETS COMMITTED; DETERMINISTIC REAL-PROCESS ABRUPT-EXIT/PIPE-LOSS CASES IMPLEMENTED BUT NOT WINDOWS-EXECUTED; CONSOLIDATED OWNER ACCEPTANCE REMAINS
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 20, 26.8, 26.47, 26.53–26.59; doc/02-current-application-architecture.txt, Sections 23–29; doc/17-process-isolation-architecture-EN.md, Sections 18.11–18.16.
 - **Task:** Implement a supervised child-process boundary for Direct, Recorded, and Webcam capture sessions so a blocked source operation can be escalated at the OS process boundary without forcibly terminating/detaching a C++ thread or releasing resources still owned by a live worker.
 - **Owner approval:** On 2026-12-02, the Project Owner explicitly approved reopening process isolation after the prior cooperative-only deferral. Scope is capture backends under ENG-R22. The cooperative-only in-process algorithm connector policy remains unchanged; process-isolated algorithm plugins are out of scope.
