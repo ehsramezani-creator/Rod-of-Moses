@@ -418,3 +418,9 @@ The focused test confirms that the 150 ms coalesced Seek target remains inside t
 **Build-scope qualification:** the owner explicitly reported building the Lifecycle target after Configure. Do not describe this sequence as a full all-target Debug build on commit `9c303b4`. The full CTest result is nevertheless the reported execution result for all 41 registered tests in the build tree.
 
 **Still not validated by this result:** Release Build/CTest, standalone Release GUI and manual Recorded/Webcam/Direct workflows, physical Webcam and Direct HWND behavior, package/clean-machine acceptance, and hosted CI. No assistant-run validation is claimed. See document 01 Section 67, document 10 Section 26.61, document 17 Section 18.18, and GH-04 in the central backlog.
+
+## 23. Windows Release access-violation triage — 2026-12-03
+
+The Project Owner reported a successful all-target Release Build and Release CTest **39/41**, with `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` failing as `SEGFAULT`. The Adaptor test also crashes when launched directly with exit code `0xC0000005`. Windows Application Error 1000 reports module-relative offset `0x2793` consistently across three launches. Disassembly places the faulting read (`[rax-8]`) in the MSVC heap deallocation path; this does not establish where the allocation was corrupted or which object caused it.
+
+For symbolized Release diagnosis, configure the existing CMake build tree with `-DROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`. This opt-in setting adds `/Zi` to optimized MSVC Release compilation and `/DEBUG:FULL` to linking, producing PDBs without disabling Release optimization. Rebuild the failing targets, then use Page Heap / a Windows debugger to capture the first invalid heap operation. Keep Debug 41/41 and Release 39/41 as separate owner-reported evidence. No assistant-run build, test, or Page Heap validation is claimed.

@@ -487,3 +487,7 @@ On develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`, the Project Owner 
 This closes the corrected Lifecycle EOF failure for the reported Debug run. The 150 ms Seek fixture correction changes test input/assertion only; no production Seek behavior changed.
 
 **Acceptance boundary:** the post-configure build explicitly reported was the Lifecycle target, not a full all-target Debug Build. Release Build/CTest, standalone GUI workflows, physical Webcam and Direct HWND validation, package acceptance, and hosted CI remain pending. The current process-fault tests do not establish behavior for an unhandled access violation or a failed OS termination/reap operation. Backend-specific cancellation and maximum-blocking qualification remains separate under ENG-R22. See backlog GH-04 / ENG-R26-PI and documents 01 Section 67, 07 Section 22, and 10 Section 26.61.
+
+### 18.19 Owner-reported Release crash checkpoint — 2026-12-03
+
+The Project Owner reports a successful all-target Windows Release Build and Release CTest 39/41. `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` terminate with `SEGFAULT`. The Adaptor test's direct exit code is `0xC0000005`; Windows Error 1000 records offset `0x2793`, whose disassembly reads heap allocation metadata during MSVC deallocation. This does not yet identify the corrupting operation or establish that both tests share one cause. Release acceptance remains open pending symbolized Page Heap/debugger diagnosis. See GH-04 and documents 01 Section 68, 07 Section 23, and 10 Section 26.62.

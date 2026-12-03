@@ -1506,3 +1506,9 @@ The full unfiltered CTest run includes the five registered CapturePipeline integ
 - ENG-R22 remains separate: process isolation does not qualify backend Open/Read/Seek/Close/Flush cancellation or maximum-blocking guarantees for Direct, Recorded, and Webcam. No hard-real-time or numeric shutdown bound is established.
 
 See documents 01 Section 67, 07 Section 22, 17 Section 18.18, and GH-04 / ENG-R26-PI in the central backlog.
+
+## 26.62 Release CTest access violations — 2026-12-03
+
+The Project Owner reports all-target Windows Release Build PASS and unfiltered Release CTest **39/41**. `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` fail with `SEGFAULT`. The Adaptor executable returns `0xC0000005` when run directly. Windows Error 1000 records repeated fault offset `0x2793` in the Adaptor executable; disassembly shows a metadata read at `[rax-8]` in the MSVC heap deallocation path. This localizes the observed crash instruction but does not prove the initial corruption or a shared root cause across both tests.
+
+Next diagnostic step: opt-in Release PDB generation via `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS`, followed by Page Heap / debugger capture. Do not alter production ownership or lifetime code based only on the current offset. Release acceptance remains open; Debug 41/41 is separate owner-reported evidence.
