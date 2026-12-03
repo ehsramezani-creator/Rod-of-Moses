@@ -1590,3 +1590,20 @@ Two real-child regression scenarios were added to `CaptureWorkerProcessTests`:
 These tests are source-defined only and have not been built or executed. They do not model a permanently unreapable OS process. The separate `WindowsNamedPipe::closeAfterPeerExit` final event-wait/lifetime edge remains unresolved because safe recovery from a failed wait requires independently retained pending-I/O storage; this new process seam does not address it.
 
 No production lifecycle policy change is intended. No Build, CTest, GUI, hardware, Page Heap, package, or CI execution is claimed. See document 17 Section 18.24 and central backlog checkpoint CP-09.
+
+
+## 26.68 Owner-reported Release process-fault validation — 2026-12-03
+
+On local Windows after fast-forwarding `develop` to `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, the Project Owner reports:
+
+- Full all-target Release Build passed with `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --parallel 4`.
+- The focused registered CaptureWorker group passed **4/4**: Protocol, SourceFactory, Process, and Host.
+- The full unfiltered Release CTest suite passed **41/41**, zero failures, in 20.64 seconds.
+- `CaptureWorkerProcessUnitTests` (CTest #17) passed. This target includes both real-child process API fault-injection/recovery scenarios: termination APIs denied with waits timing out, followed by restored native termination/reap; and exit-code query failure after process signal, followed by restored native query/reap.
+- `CaptureProcessSupervisorUnitTests` (CTest #19) passed. This target includes the child-only unhandled `EXCEPTION_ACCESS_VIOLATION` scenario, with the supervisor checking the abnormal exit and independent process-handle signaling. The AV case is included in the full suite; it is not a separately registered CTest target.
+
+**Disposition:** the previously source-defined-but-unexecuted AV and process-wrapper failure/recovery tests are now owner-reported as built and executed successfully on the exact develop commit above. This does not prove all OS failure modes, does not simulate a permanently unreapable process, and does not close the separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/lifetime edge.
+
+The next acceptance step is owner-run standalone Release GUI lifecycle testing under ENG-R18: source switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and shutdown. A process snapshot is not a substitute for an explicit PID-ordering assertion. ENG-R22 backend-specific cancellation/maximum-blocking and ENG-R28 geometry/transform acceptance remain open. No GUI, hardware, Page Heap, clean-machine package, or hosted CI result is claimed in this checkpoint.
+
+Evidence class: Project Owner-reported local Windows Release Build/CTest. The assistant updated documentation only and did not execute Build, CTest, GUI, hardware, package, Page Heap, or CI.

@@ -550,3 +550,19 @@ A narrowly scoped test seam is now implemented in `WindowsWorkerProcess` for `Te
 - The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait result/lifetime edge remains unresolved. It is not safe to treat the process API seam as coverage for that issue: a failed event wait would require pending-I/O storage to remain independently alive beyond the pipe object's lifetime.
 
 The new process API fault-injection tests and the previously added unhandled Access Violation test are **defined in source but not built or executed**. No Build, CTest, GUI, hardware, Page Heap, package, or CI execution was performed. See central backlog GH-AUTO-05/GH-AUTO-17 and checkpoint CP-09.
+
+
+### 18.25 Owner-reported Release process-fault test execution — 2026-12-03
+
+On local Windows at develop commit `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, the Project Owner reports a successful full all-target Release Build and full Release CTest **41/41 PASS** (zero failures, 20.64 seconds). The focused CaptureWorker group passed 4/4.
+
+The run executed the newly added tests through their registered parent targets:
+
+- `CaptureWorkerProcessUnitTests` (CTest #17) passed, including both real-child API fault/recovery cases: termination denial plus wait timeout followed by restored native termination/reap; and exit-code query failure after process signal followed by restored native query/reap.
+- `CaptureProcessSupervisorUnitTests` (CTest #19) passed, including the child-only unhandled `EXCEPTION_ACCESS_VIOLATION` scenario and independent process-handle signal verification.
+
+The AV scenario is not a separate CTest registration; it ran as part of the supervisor target in the full suite. These are Project Owner-reported local Windows results, not assistant-executed validation.
+
+**Disposition:** the AV and process-wrapper API fault/recovery tests are no longer merely source-defined; they have been built and executed successfully in this owner-reported Release run. This does not cover every kernel failure mode or a permanently unreapable process. The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/lifetime edge remains unresolved.
+
+The next owner-run acceptance is the standalone Release GUI lifecycle matrix under ENG-R18: Recorded↔Webcam↔Direct source switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and shutdown. A sampled process list does not prove PID retirement ordering; a direct old-worker-exit-before-new-worker-start assertion remains a separate test-strengthening item. ENG-R22 backend cancellation/maximum-blocking and ENG-R28 geometry/transform acceptance remain open. See backlog ENG-R18 and ENG-R26-PI.

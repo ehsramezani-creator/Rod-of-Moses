@@ -1261,3 +1261,18 @@ Two real-child test scenarios were added to `CaptureWorkerProcessTests`: (1) for
 Source and test changes: commit `e7e82562e3b78eee34736b06045cabc1c361815d`. The central backlog checkpoint was recorded in commit `ba7e90770d45ee19fd9f24962c95afbcacc4f696`. **These tests are defined in source but have not been built or executed.** They do not model a permanently unreapable OS process.
 
 The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/lifetime edge remains unresolved; it requires a separately retained pending-I/O state design and is not covered by this process API seam. No Build, CTest, GUI, hardware, Page Heap, package, or CI execution is claimed. See document 10 Section 26.67, document 17 Section 18.24, and central backlog checkpoint CP-09.
+
+
+## 74. 2026-12-03 — Owner-reported Release process-fault validation on develop 6741d78
+
+After the local `develop` branch was fast-forwarded to `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, the Project Owner completed the full all-target Release Build and the registered Release CTest suite on that exact source snapshot.
+
+- **Full all-target Release Build:** PASS. Command: `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --parallel 4`. The output built `CaptureWorkerProcessTests.exe`, `CaptureWorkerFaultChild.exe`, `CaptureProcessSupervisorTests.exe`, and the application/package targets without a reported build error.
+- **Focused worker tests:** PASS, 4/4 — `CaptureWorkerProtocolUnitTests`, `CaptureWorkerSourceFactoryUnitTests`, `CaptureWorkerProcessUnitTests`, and `CaptureWorkerHostUnitTests`. The command selected these four registered tests; all passed.
+- **Full Release CTest:** PASS, **41/41**, zero failures, 20.64 seconds. This included `CaptureWorkerProcessUnitTests` (CTest #17) and `CaptureProcessSupervisorUnitTests` (CTest #19).
+- **Process termination/reap injection:** the two real-child scenarios in `CaptureWorkerProcessTests` executed as part of `CaptureWorkerProcessUnitTests`; the target passed. They exercise injected termination denial/wait timeout followed by native recovery/reap, and injected exit-code-query failure followed by native recovery/reap.
+- **Unhandled worker Access Violation:** the child-only unhandled `EXCEPTION_ACCESS_VIOLATION` scenario executed as part of `CaptureProcessSupervisorUnitTests`; the full suite passed. It is not a separate CTest target or a separately invoked command in this run.
+
+Evidence class: Project Owner-reported local Windows Release Build and CTest execution on develop commit `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`. The assistant did not run these commands. This does not close the separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/lifetime edge, nor prove every possible unreapable OS state.
+
+**Next owner-run work:** standalone Release GUI lifecycle acceptance remains open: Recorded↔Webcam↔Direct source switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and shutdown. Process snapshots can assist observation but do not replace a deterministic assertion that the old worker PID is signaled before the new worker starts. See document 07 Section 27, document 10 Section 26.68, document 17 Section 18.25, and backlog ENG-R18 / ENG-R26-PI.

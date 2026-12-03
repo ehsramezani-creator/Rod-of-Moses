@@ -497,3 +497,52 @@ The Project Owner completed the one-pass Build/GUI sequence described in Section
 The Build and basic GUI/source workflow cycle is complete for the owner's current Windows environment. These are Project Owner-reported results, not assistant-executed validation. The CTest suites were deliberately not repeated because no source/build change or diagnostic need required it.
 
 This evidence does **not** establish source-switch retirement ordering, the full ENG-R18 lifecycle matrix, backend-specific cancellation/maximum-blocking guarantees, unhandled worker access-violation or OS termination/reap failure coverage, clean-machine package acceptance, or hosted CI. The developer-machine standalone launch is not a clean-machine deployment test. Do not repeat the successful full Builds or CTest suites without a source/build change or specific diagnostic reason.
+
+
+## 27. Owner-reported Release process-fault validation and next GUI lifecycle pass — 2026-12-03
+
+### Release validation on exact develop commit
+
+The Project Owner fast-forwarded the local branch to `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, completed the full all-target Release Build, and ran the Release CTest suite:
+
+| Stage | Result |
+|---|---|
+| Full all-target Release Build | PASS; no build error reported |
+| Focused CaptureWorker unit group | 4/4 PASS |
+| Full Release CTest | **41/41 PASS**, zero failures, 20.64 seconds |
+| `CaptureWorkerProcessUnitTests` (CTest #17) | PASS; includes the process-wrapper termination/wait/exit-code failure-injection and recovery scenarios |
+| `CaptureProcessSupervisorUnitTests` (CTest #19) | PASS; includes the child-only unhandled Access Violation scenario |
+
+The AV case is part of the supervisor test target; it was not run as a separate CTest target. The two process API fault/recovery cases are part of the worker-process test target. These are Project Owner-reported local Windows results, not assistant-executed tests. The Release Build also produced the worker child and test executables. This evidence does not resolve the separate named-pipe final-event-wait/lifetime edge or establish behavior for every permanently unreapable OS state.
+
+### Next step — standalone Release GUI lifecycle acceptance
+
+Do not repeat the successful full Release Build or 41-test CTest suite unless a source/build change or a new diagnostic reason invalidates this evidence. Use the already deployed standalone package:
+
+```powershell
+$package = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM\source-snapshot\InputSource\build-package\Release'
+if (-not (Test-Path (Join-Path $package 'InputSourceApp.exe'))) { throw "Release package executable not found: $package" }
+Start-Process -FilePath (Join-Path $package 'InputSourceApp.exe') -WorkingDirectory $package
+```
+
+With the application open, exercise and record these cases in order:
+
+1. Recorded → Webcam → Direct → Recorded; after each switch, confirm the new source becomes active, frames are current, the UI remains responsive, and no error/lockout appears.
+2. Direct window A → Direct window B.
+3. Stop → Restart.
+4. Pause → Resume.
+5. Reset.
+6. Repeated Adaptor activate → deactivate cycles.
+7. Close the application and confirm normal shutdown.
+
+After each source switch, this read-only command can show the currently visible worker processes:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='InputSourceWorker.exe'" -ErrorAction SilentlyContinue |
+    Select-Object ProcessId, ParentProcessId, CreationDate, CommandLine |
+    Format-Table -AutoSize
+```
+
+A process snapshot is observational only; it cannot prove that a short-lived overlap did not occur between samples. The existing code path serializes retirement before replacement, but a direct old-PID-signaled-before-new-PID-started assertion remains a separate automated test-strengthening item.
+
+Record each scenario as PASS/FAIL/NOT RUN and include any exact error text. Do not repeat the process-fault CTest group as part of this GUI pass. Keep ENG-R22 backend-specific cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R27 rate policy, ENG-R28 geometry, clean-machine package acceptance, and hosted CI as separate workstreams/gates.
