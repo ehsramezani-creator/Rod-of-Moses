@@ -399,3 +399,22 @@ On the local Windows Debug workspace, the Project Owner reported a clean-first f
 This ruled out a stale-epoch event. The generated B fixture contains three frames at 10 FPS (0, 100, and 200 ms). A final coalesced Seek to 250 ms rounds upward to frame index 3, which is beyond the fixture; the resulting EOF was expected for that test input. The test-only correction changes the final Seek target and expected completion target to 150 ms, which selects a valid fixture frame while retaining the latest-target coalescing assertion. It is committed on develop as 4286b593b2eccc059c58056ce62bab315c371092.
 
 Current validation state: Configure and the focused pre-correction target build passed; the focused pre-correction CTest failed as described. The correction commit has not yet been pulled into the local workspace, rebuilt, or tested. Do not treat 40/41 as validation of commit 4286b59; it predates that correction. No post-correction Debug/Release result, GUI, hardware, package, CI, or cloud validation is available.
+
+
+## 22. Owner-run corrected Lifecycle and full Debug CTest result — 2026-12-03
+
+On develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`, the Project Owner reported the following local Windows sequence:
+
+| Step | Result |
+|---|---|
+| `git pull --ff-only origin develop` | PASS; local branch advanced to `9c303b4` |
+| `.\tools\rod-dev.ps1 configure` | PASS |
+| Build target `CapturePipelineLifecycleIntegrationTests` | PASS |
+| Focused `CapturePipelineLifecycleIntegrationTests` CTest | PASS; summary `A=1, B=1, recovery=3` |
+| Full unfiltered Debug CTest | **41/41 PASS; zero failures; 20 seconds** |
+
+The focused test confirms that the 150 ms coalesced Seek target remains inside the generated three-frame fixture and that the A→B lifecycle/recovery scenario completes. The unfiltered full-suite run executes every test registered in that configured build tree, including the five CapturePipeline integration targets and the registered worker-process / process-supervisor tests.
+
+**Build-scope qualification:** the owner explicitly reported building the Lifecycle target after Configure. Do not describe this sequence as a full all-target Debug build on commit `9c303b4`. The full CTest result is nevertheless the reported execution result for all 41 registered tests in the build tree.
+
+**Still not validated by this result:** Release Build/CTest, standalone Release GUI and manual Recorded/Webcam/Direct workflows, physical Webcam and Direct HWND behavior, package/clean-machine acceptance, and hosted CI. No assistant-run validation is claimed. See document 01 Section 67, document 10 Section 26.61, document 17 Section 18.18, and GH-04 in the central backlog.

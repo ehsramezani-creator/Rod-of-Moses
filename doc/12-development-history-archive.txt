@@ -731,3 +731,8 @@ The former root `rmf.txt` and `temp.txt` were retired after their useful content
 ## 26. Lifecycle Seek fixture diagnosis and correction — 2026-12-03
 
 The owner-run Windows Debug lifecycle test emitted EOF from the active B source while in ReadingB (epoch 2 matched the expected epoch). The three-frame, 10 FPS fixture only has frames at 0/100/200 ms; the test's final 250 ms Seek rounded upward to an out-of-range fourth frame. The final coalesced target and expected completion were corrected to 150 ms in commit 4286b593b2eccc059c58056ce62bab315c371092. This is a test-fixture correction only; no production Seek behavior changed. The pre-correction full Debug suite was 40/41, and the corrected test has not yet been locally rebuilt or run. See documents 01 Section 66, 07 Section 21, 10 Section 26.60, and backlog GH-04.
+
+
+## 27. Corrected Windows Debug validation — 2026-12-03
+
+On develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`, the Project Owner reported successful Configure, successful build of the focused Lifecycle target, and a passing focused Lifecycle CTest (`A=1, B=1, recovery=3`). The subsequent unfiltered full Debug CTest run passed 41/41 with zero failures in 20 seconds. This closes the corrected Lifecycle EOF failure in the Debug test suite. The reported build was target-specific, not a full all-target Debug build. Release, GUI, physical-device, package, and remaining process-fault edge-case acceptance remain open. See documents 01 Section 67, 07 Section 22, 10 Section 26.61, 17 Section 18.18, and backlog GH-04.

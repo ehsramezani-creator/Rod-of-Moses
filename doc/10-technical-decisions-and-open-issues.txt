@@ -1489,3 +1489,20 @@ The Project Owner's local Debug run isolated the lifecycle test's unexpected EOF
 Each generated A/B video contains exactly three frames at 10 FPS. Its valid frame timestamps are 0, 100, and 200 ms. RecordedFrameSource::seekMilliseconds rounds the requested time upward to a frame boundary; a 250 ms target therefore selects frame index 3, beyond the three-frame fixture. The worker's subsequent EOF is expected. The lifecycle test now uses 150 ms as its final coalesced Seek target and asserts 150 ms in SeekCompleted. This preserves the intended test of latest-target coalescing while keeping the target inside the generated media. The test-only correction is committed on develop as 4286b593b2eccc059c58056ce62bab315c371092; no production source or Seek semantics changed.
 
 Evidence boundary: the owner reported a 40/41 full Debug CTest result before the correction, a successful configure and focused target build at commit 2a66691bf3ed8d98d46b885b0088c9a97b9042de, and the focused diagnostic failure above. The corrected test has not yet been built or executed. The failure must not be reported as a production Seek defect, and the correction must not be reported as passing until the owner runs it on the exact corrected commit. See document 07 Section 21 and ENG-R26-PI / GH-04 in the central backlog.
+
+
+## 26.61 ENG-R26-PI — Corrected Windows Debug test acceptance checkpoint — 2026-12-03
+
+**Owner-reported result on develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`:** Configure passed; the focused `CapturePipelineLifecycleIntegrationTests` target built; the focused Lifecycle CTest passed with `A=1, B=1, recovery=3`; and the unfiltered full Debug CTest suite passed **41/41 with zero failures in 20 seconds**.
+
+The full unfiltered CTest run includes the five registered CapturePipeline integration tests and the registered `CaptureWorkerProcessUnitTests` / `CaptureProcessSupervisorUnitTests`. The supervisor test contains deterministic clean-disconnect, live-child pipe-loss, abrupt child exit during an outstanding request, deadline, and malformed-response cases. Their registered Debug test execution is therefore covered by the reported 41/41 result. This supersedes the earlier pre-correction 40/41 failure as the current Debug test evidence.
+
+**Evidence boundary:** this is a Project Owner report of local Windows execution; the assistant did not run Configure, Build, or CTest. The only explicitly reported post-configure build was the Lifecycle target, so a full all-target Debug Build on this exact commit is not claimed. No Release result, GUI/device result, package result, or hosted CI result is established.
+
+**Remaining acceptance / engineering gaps:**
+- Run the full Release Build and unfiltered Release CTest after the current source/test state is frozen.
+- Complete the consolidated GUI and owner-device scenarios: Recorded Open/Play/Pause/Seek/EOF/Replay; Webcam live preview and lifecycle controls; Direct capture from a valid HWND; source switching; responsiveness and confirmed worker shutdown/lockout behavior.
+- The current process-fault matrix validates deterministic child disconnect, pipe loss, abrupt exit, timeout, and malformed IPC. It does not simulate an unhandled access violation or a failure of the OS termination/reap operation itself. Add safe deterministic coverage only if a test seam can be introduced without weakening process/pipe lifetime safety; otherwise retain these as explicit unverified failure modes rather than claiming them covered.
+- ENG-R22 remains separate: process isolation does not qualify backend Open/Read/Seek/Close/Flush cancellation or maximum-blocking guarantees for Direct, Recorded, and Webcam. No hard-real-time or numeric shutdown bound is established.
+
+See documents 01 Section 67, 07 Section 22, 17 Section 18.18, and GH-04 / ENG-R26-PI in the central backlog.

@@ -1,6 +1,6 @@
 # Process Isolation Architecture for Capture Sources
 
-**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C unified-pipeline architecture accepted and source implementation committed; consolidated Windows owner acceptance pending
+**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C architecture accepted and source implementation committed; owner-reported corrected Windows Debug validation passed (focused Lifecycle and full CTest 41/41); Release/GUI/physical-device acceptance pending
 **Repository:** ehsramezani-creator/Rod-of-Moses
 **Branch:** develop
 **Direction approved:** 2026-12-02
@@ -478,3 +478,12 @@ The Project Owner's local Windows Debug run found that the lifecycle integration
 The test now requests 150 ms as the final coalesced target and checks for a 150 ms SeekCompleted event. Commit: 4286b593b2eccc059c58056ce62bab315c371092. This changes only the test fixture's requested target and assertion; no production code or public contract changed.
 
 Validation: the pre-correction local Debug suite was reported as 40/41, and the focused pre-correction lifecycle test failed with the diagnostic above. The correction has not yet been pulled, rebuilt, or executed on Windows. The five pipeline integration targets and real-process fault-injection tests remain subject to consolidated owner validation; no post-correction pass is claimed.
+
+
+### 18.18 Owner-reported corrected Windows Debug validation — 2026-12-03
+
+On develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`, the Project Owner reported successful Configure, a successful build of `CapturePipelineLifecycleIntegrationTests`, and a passing focused Lifecycle CTest (`A=1, B=1, recovery=3`). The subsequent unfiltered Debug CTest run passed **41/41, zero failures, in 20 seconds**. This includes all five registered CapturePipeline integration tests and the registered worker-process / process-supervisor tests, including the deterministic live-child pipe-loss and abrupt-exit cases.
+
+This closes the corrected Lifecycle EOF failure for the reported Debug run. The 150 ms Seek fixture correction changes test input/assertion only; no production Seek behavior changed.
+
+**Acceptance boundary:** the post-configure build explicitly reported was the Lifecycle target, not a full all-target Debug Build. Release Build/CTest, standalone GUI workflows, physical Webcam and Direct HWND validation, package acceptance, and hosted CI remain pending. The current process-fault tests do not establish behavior for an unhandled access violation or a failed OS termination/reap operation. Backend-specific cancellation and maximum-blocking qualification remains separate under ENG-R22. See backlog GH-04 / ENG-R26-PI and documents 01 Section 67, 07 Section 22, and 10 Section 26.61.
