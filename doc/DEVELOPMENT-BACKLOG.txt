@@ -415,16 +415,16 @@ Review boundary: this was the implementer's static source/documentation review o
 
 | ID | Work item | Initial status |
 |---|---|---|
-| GH-AUTO-01 | Static review of CapturePipeline failure and lifecycle paths | QUEUED |
-| GH-AUTO-02 | Static review of ProcessSupervisor failure and lifecycle paths | QUEUED |
-| GH-AUTO-03 | Review shutdown/terminate/reap safety and retained process/pipe/OVERLAPPED lifetimes | QUEUED |
-| GH-AUTO-04 | Assess a child-only unhandled worker Access Violation regression test | QUEUED |
-| GH-AUTO-05 | Assess an injectable seam for OS termination/reap failure without unsafe cleanup | QUEUED |
+| GH-AUTO-01 | Static review of CapturePipeline failure and lifecycle paths | REVIEWED — CP-03 |
+| GH-AUTO-02 | Static review of ProcessSupervisor failure and lifecycle paths | REVIEWED — CP-03 |
+| GH-AUTO-03 | Review shutdown/terminate/reap safety and retained process/pipe/OVERLAPPED lifetimes | REVIEWED — CP-03; one defensive edge remains |
+| GH-AUTO-04 | Assess a child-only unhandled worker Access Violation regression test | IMPLEMENTED IN TEST SOURCE — NOT EXECUTED — CP-01/02 |
+| GH-AUTO-05 | Assess an injectable seam for OS termination/reap failure without unsafe cleanup | ASSESSED — DESIGN LIMITATION RECORDED — CP-03 |
 | GH-AUTO-06 | Static review of ENG-R22 backend Open/Read/Seek/Close/Flush cancellation and maximum-blocking contracts | QUEUED |
 | GH-AUTO-07 | Static review of ENG-R28 geometry, coordinate spaces, transform composition, and stale-result contracts | QUEUED |
-| GH-AUTO-08 | Review Session identity and source-switch retirement ordering in implementation and tests | QUEUED |
-| GH-AUTO-09 | Identify concrete test-coverage gaps and map each to existing/new targets | QUEUED |
-| GH-AUTO-10 | Check test definitions against current source behavior; do not claim unexecuted tests passed | QUEUED |
+| GH-AUTO-08 | Review Session identity and source-switch retirement ordering in implementation and tests | REVIEWED — CP-03; PID-level retirement assertion remains absent |
+| GH-AUTO-09 | Identify concrete test-coverage gaps and map each to existing/new targets | REVIEWED — CP-03 |
+| GH-AUTO-10 | Check test definitions against current source behavior; do not claim unexecuted tests passed | STATIC REVIEWED — NOT EXECUTED — CP-03 |
 | GH-AUTO-11 | Reconcile canonical technical documents with current source facts | QUEUED |
 | GH-AUTO-12 | Update this central backlog with verified findings and remaining work | QUEUED |
 | GH-AUTO-13 | Update dated development history and technical decision records where warranted | QUEUED |
@@ -441,6 +441,25 @@ Review boundary: this was the implementer's static source/documentation review o
 | Checkpoint | Work item(s) | Commit | Changed paths | Verification / boundary |
 |---|---|---|---|---|
 | CP-00 | Register this work sequence | `b0aef0e8ef5aa4c79d588f86465e8bdf6db1c29b` | `doc/DEVELOPMENT-BACKLOG.txt` | Plan committed and read back from `develop`; subsequent checkpoint update is this commit |
+
+
+### Review findings and implementation checkpoints — 2026-12-03
+
+**Static review findings (current `develop` source):**
+
+- **CapturePipeline:** source replacement is serialized. `openOnThread` records a pending replacement and calls `retireCurrentSession`; `completeRetirement` resets the old session and only then calls `beginPendingOpen`. An unconfirmed shutdown sets `lockedAfterUnconfirmedShutdown_`, clears the pending replacement, and does not create another session. Epoch checks reject stale callbacks. Existing lifecycle integration test covers A→B, distinct pipeline session IDs, frame provenance, stop, invalid-source recovery, and shutdown; it does not independently observe the old worker PID becoming signaled before B's worker starts.
+- **CaptureProcessSupervisor:** one-request-at-a-time synchronous flow validates response correlation and session nonce; failure paths attempt termination and confirmed process wait. Unconfirmed termination sets `Unreaped`; the supervisor destructor deliberately releases the owning implementation when process exit or I/O completion is unconfirmed.
+- **WindowsWorkerProcess / WindowsNamedPipe:** process handles are closed after confirmed exit on normal reap paths. Named-pipe pending I/O retains its inline `OVERLAPPED`, event, and backing vector while cancellation remains unconfirmed. One defensive edge remains: `WindowsNamedPipe::closeAfterPeerExit` ignores the return value of its infinite event wait before clearing `OVERLAPPED` and buffer state. The normal call contract requires confirmed peer exit and a valid owned event, but a failed wait would need a stronger lifetime-retention design; no speculative patch was made.
+- **Termination/reap injection feasibility:** the current process wrapper calls Win32 APIs directly; unlike the named-pipe wait hook, it has no process-API injection boundary. A safe seam must model termination request, process wait, and exit-code observation while preserving the process handle, Job Object, pipe, event, `OVERLAPPED`, and buffer storage until confirmed completion. A test must also ensure the deliberately retained child is externally reaped before test exit. This is feasible as a separate carefully designed test seam, but is not a safe one-line hook; implementation is deferred pending a design that preserves those invariants.
+- **Access-violation test:** a dedicated test-child mode now raises an unhandled `EXCEPTION_ACCESS_VIOLATION` only after the parent has sent a request. The child disables interactive crash dialogs. The supervisor test expects the exact Windows exception exit code and independently verifies the process handle is signaled. This is test source only; Build/CTest have not been run.
+- **ENG-R22:** parent-side IPC deadlines and process termination do not prove bounded cancellation inside backend Open/Read/Seek/Close/Flush. No hard bound is claimed; backend-specific qualification remains open.
+- **ENG-R28:** worker generation/session provenance exists, but source-geometry revision and client/window/desktop transform stages are absent. Do not infer desktop coordinates from HWND or frame dimensions.
+- **Source-switch tests:** the current lifecycle test validates A→B session identity and output provenance. It does not instrument the OS process handle to assert old-worker exit before new-worker launch; this remains a distinct test-strengthening opportunity.
+
+| Checkpoint | Work item(s) | Commit | Changed paths | Verification / boundary |
+|---|---|---|---|---|
+| CP-01 | GH-AUTO-04 child crash mode | `f639c5bd7ae4e3a679e23c985934d756d68db453` | `InputSource/ProcessIsolation/tests/CaptureWorkerFaultChild.cpp` | Read back; verified crash-dialog suppression and unhandled AV mode. Not built or run. |
+| CP-02 | GH-AUTO-04 supervisor assertion | `8f8d35df166253e2b595cc89f5af93caea36410c` | `InputSource/ProcessIsolation/tests/CaptureProcessSupervisorTests.cpp` | Read back; verified new mode expects `EXCEPTION_ACCESS_VIOLATION` and uses existing independent process-handle/exit-code assertions. Not built or run. |
 
 ### Execution notes and stop conditions
 
