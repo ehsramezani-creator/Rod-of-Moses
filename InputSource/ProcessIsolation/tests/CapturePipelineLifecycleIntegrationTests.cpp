@@ -202,7 +202,7 @@ int main(int argc, char** argv)
                     pipeline->requestFrame();
                     pipeline->seek(50000000, 0, 300000000, false);
                     pipeline->seek(150000000, 0, 300000000, false);
-                    pipeline->seek(250000000, 0, 300000000, true);
+                    pipeline->seek(150000000, 0, 300000000, true);
                 }
                 else
                 {
@@ -336,7 +336,7 @@ int main(int argc, char** argv)
             case inputsource::CapturePipeline::EventType::SeekCompleted:
                 ++seekCompletedCount;
                 if (phase != Phase::SeekingB ||
-                    event.seekTargetNanoseconds != 250000000 ||
+                    event.seekTargetNanoseconds != 150000000 ||
                     event.seekRangeStartNanoseconds != 0 ||
                     event.seekRangeEndNanoseconds != 300000000)
                 {
