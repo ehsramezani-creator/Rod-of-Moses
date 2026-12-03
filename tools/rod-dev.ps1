@@ -248,8 +248,15 @@ function Copy-SourceTree {
 }
 
 function New-SourceSnapshot {
-    # The workspace lock guarantees that no other rod-dev process can read or
-    # update this stable snapshot while the current invocation is running.
+    # Preserve the previous generated snapshot, then create a clean destination.
+    # Copy-SourceTree intentionally skips generated directories; replacing the
+    # snapshot prevents skipped or deleted paths from surviving older runs.
+    if (Test-Path -LiteralPath $script:SourceSnapshotRoot -PathType Container) {
+        $snapshotBackupName = 'source-snapshot-preserved-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N')
+        $snapshotBackupPath = Join-Path $script:WorkspaceRoot $snapshotBackupName
+        Move-Item -LiteralPath $script:SourceSnapshotRoot -Destination $snapshotBackupPath -ErrorAction Stop
+        Write-StepOutput -Lines @("Preserved previous source snapshot: $snapshotBackupPath")
+    }
     New-Item -ItemType Directory -Path $script:SourceSnapshotRoot -Force -ErrorAction Stop | Out-Null
     foreach ($directory in @('InputSource', 'Adaptor', 'Algorithms')) {
         $sourceDirectory = Join-Path $script:RepoRoot $directory
