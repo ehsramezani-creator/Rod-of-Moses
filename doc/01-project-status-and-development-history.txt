@@ -1221,3 +1221,21 @@ The ENG-R22 review confirms that process-level request and shutdown deadlines do
 **Next owner-run cycle (one pass):** if needed, reconfigure the existing build tree; run one full all-target Debug Build; run one full all-target Release Build with ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON; then launch the standalone Release GUI and perform Recorded Open/Play/Pause/Seek/EOF/Replay, Webcam live preview/lifecycle, Direct valid-HWND capture/lifecycle, source switching, responsiveness, and close/shutdown checks. Do not rerun Debug or Release CTest 41/41 unless a source/build change or diagnostic reason requires it. Record the exact commit and results. Page Heap, package/clean-machine acceptance, and hosted CI are outside this cycle; no CI/cloud run is authorized.
 
 This is implementer static review and documentation synchronization only. No Build, CTest, GUI, hardware, Page Heap, package, CI, or cloud operation was performed by the assistant. See backlog GH-04 / ENG-R26-PI and documents 07 Section 25, 10 Section 26.64, and 17 Section 18.21.
+
+
+## 71. 2026-12-03 — Owner-reported full Build and standalone GUI acceptance
+
+Following the consolidated validation plan in Section 70, the Project Owner reports:
+
+- **Full all-target Debug Build:** PASS; command `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Debug --parallel 4`; `$LASTEXITCODE` returned `0`.
+- **Full all-target Release Build:** PASS; command `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --parallel 4`; `$LASTEXITCODE` returned `0`. The existing CMake cache had `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`.
+- **CTest:** no repeat was run in this cycle. The latest owner-reported Debug CTest remains 41/41 PASS; Release CTest remains 41/41 PASS and Release integration CTest 6/6 PASS. The earlier Release 39/41 failures remain unexplained.
+- **Standalone Release package launch:** PASS when launched from `source-snapshot\InputSource\build-package\Release\InputSourceApp.exe`, which uses the packaged Qt configuration/plugin layout. The application window rendered, remained responsive, and closed normally.
+- **Recorded:** the owner confirms the requested Open/Play/Pause/Seek/EOF/Replay workflow completed correctly without error.
+- **Webcam and Direct:** the owner confirms both remaining source workflows were fully exercised and worked correctly without error. This is owner-reported manual GUI evidence; no assistant-run GUI or hardware test is claimed.
+
+**Disposition:** the consolidated all-target Debug/Release Build and basic standalone Release GUI/source workflow gate is complete on the owner's current Windows environment. Do not repeat the two full Builds or the already passing CTest suites without a source/build change or a specific diagnostic reason.
+
+**Still not established by this cycle:** Recorded↔Webcam↔Direct source-switch ordering and confirmed retirement of the old session before replacement; every ENG-R18 lifecycle scenario (Direct A→B, stop/restart, pause/resume, Reset, repeated Adaptor activation/deactivation); backend-specific Open/Read/Seek/Close/Flush cancellation and maximum-blocking guarantees; unhandled worker access-violation and OS termination/reap API-failure coverage; ENG-R28 geometry/transform-chain acceptance; and clean-machine package acceptance. Hosted CI remains separately gated and no new run is authorized.
+
+Evidence class: Project Owner-reported local Build and manual GUI results. The assistant updated documentation only and did not execute Build, CTest, GUI, hardware, Page Heap, package-on-clean-machine, CI, or cloud validation. See backlog GH-04 / ENG-R26-PI and ENG-R18, ENG-R22, ENG-R28.
