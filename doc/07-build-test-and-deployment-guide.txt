@@ -476,3 +476,24 @@ Record the exact commit, Configure outcome (if run), both Build outcomes, GUI sc
 Page Heap is optional diagnostic work unless an intermittent failure recurs. Clean-machine package acceptance remains a separate owner-run gate. Hosted CI/Actions and cloud execution are not authorized. ENG-R22 backend cancellation/maximum-blocking qualification and ENG-R28 geometry/coordinate acceptance remain separate open engineering items.
 
 This sequence is a plan, not evidence that the Builds or GUI workflows have passed. The assistant did not run any local validation. See backlog GH-04 / ENG-R26-PI, document 01 Section 70, document 10 Section 26.64, and document 17 Section 18.21.
+
+
+## 26. Owner-reported full Build and standalone Release GUI results — 2026-12-03
+
+The Project Owner completed the one-pass Build/GUI sequence described in Section 25:
+
+| Stage | Owner-reported result | Evidence / boundary |
+|---|---|---|
+| Existing CMake cache | Diagnostic symbols ON | `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS:BOOL=ON` |
+| Full all-target Debug Build | PASS, exit code 0 | `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Debug --parallel 4` |
+| Full all-target Release Build | PASS, exit code 0 | `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --parallel 4` |
+| Debug CTest | Not repeated | Latest owner-reported result remains 41/41 PASS |
+| Release CTest | Not repeated | Latest owner-reported result remains 41/41 PASS; integration 6/6 PASS |
+| Standalone Release launch | PASS | Launched from `source-snapshot\InputSource\build-package\Release\InputSourceApp.exe`; normal rendering, responsiveness, and close reported |
+| Recorded | PASS | Owner confirms Open, Play, Pause, Seek, EOF, and Replay completed correctly |
+| Webcam | PASS | Owner confirms full source workflow tested without error |
+| Direct | PASS | Owner confirms full source workflow tested without error |
+
+The Build and basic GUI/source workflow cycle is complete for the owner's current Windows environment. These are Project Owner-reported results, not assistant-executed validation. The CTest suites were deliberately not repeated because no source/build change or diagnostic need required it.
+
+This evidence does **not** establish source-switch retirement ordering, the full ENG-R18 lifecycle matrix, backend-specific cancellation/maximum-blocking guarantees, unhandled worker access-violation or OS termination/reap failure coverage, clean-machine package acceptance, or hosted CI. The developer-machine standalone launch is not a clean-machine deployment test. Do not repeat the successful full Builds or CTest suites without a source/build change or specific diagnostic reason.
