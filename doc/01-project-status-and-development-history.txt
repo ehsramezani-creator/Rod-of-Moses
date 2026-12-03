@@ -1276,3 +1276,22 @@ After the local `develop` branch was fast-forwarded to `6741d78dfbe9aae70a1f26b2
 Evidence class: Project Owner-reported local Windows Release Build and CTest execution on develop commit `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`. The assistant did not run these commands. This does not close the separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/lifetime edge, nor prove every possible unreapable OS state.
 
 **Next owner-run work:** standalone Release GUI lifecycle acceptance remains open: Recorded↔Webcam↔Direct source switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and shutdown. Process snapshots can assist observation but do not replace a deterministic assertion that the old worker PID is signaled before the new worker starts. See document 07 Section 27, document 10 Section 26.68, document 17 Section 18.25, and backlog ENG-R18 / ENG-R26-PI.
+
+
+## 75. 2026-12-03 — Owner-reported completion of ENG-R18 GUI lifecycle acceptance
+
+The Project Owner confirms that the remaining standalone Release GUI lifecycle scenarios were exercised successfully without reported errors on the local Windows environment. The tested matrix includes:
+
+- Recorded → Webcam → Direct → Recorded source switching.
+- Direct window A → Direct window B.
+- Stop → Restart.
+- Pause → Resume.
+- Reset.
+- Repeated Adaptor activation → deactivation.
+- Continued UI responsiveness and normal application shutdown.
+
+The owner reports all listed GUI scenarios PASS. This is manual owner-reported GUI evidence, not an automated GUI test and not an assistant-executed validation. The package was the standalone Release package associated with the previously recorded develop source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`; the documentation-only commits after that source snapshot do not alter the package's application binaries.
+
+**Disposition:** ENG-R18 GUI lifecycle acceptance is CLOSED for the listed scenarios and the tested owner environment. The existing CapturePipeline lifecycle integration test and current serialized confirmed-reap path provide separate automated/source evidence for source replacement. The process snapshots used during manual observation are not proof of PID-level old-worker exit before new-worker start; a deterministic process-handle ordering assertion remains a separate test-strengthening item under ENG-R26-PI.
+
+This closeout does not qualify backend-specific Open/Read/Seek/Close/Flush cancellation or maximum-blocking guarantees (ENG-R22), the named-pipe final-event-wait/lifetime edge, performance/memory acceptance, rate-policy acceptance, coordinate geometry/transform acceptance, clean-machine package deployment, or hosted CI. Prior Debug/Release Build and CTest results remain tied to their recorded commits and are not reclassified as rerun during this GUI pass.

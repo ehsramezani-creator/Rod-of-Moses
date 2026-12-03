@@ -30,16 +30,6 @@
 
 
 
-### ENG-R18 — GUI lifecycle acceptance
-
-- **Status:** OPEN — ACCEPTANCE; BASIC RECORDED / WEBCAM / DIRECT SOURCE WORKFLOWS OWNER-REPORTED PASS (2026-12-03)
-- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-18); doc/11-prioritized-remediation-and-verification-plan-EN.txt, acceptance matrix; doc/02-current-application-architecture.txt, current lifecycle boundary.
-- **Task:** Complete the remaining GUI lifecycle matrix: Direct A→B, stop/restart, pause/resume, Reset, repeated Adaptor activation/deactivation, and explicit source-switch retirement ordering. The owner has separately confirmed the normal Recorded, Webcam, and Direct source workflows on the standalone Release GUI.
-- **Acceptance:** Each named scenario is exercised on the applicable Windows GUI baseline; observed outcomes and exact commit/build context are recorded. Keep automated stale-generation regression evidence distinct from manual GUI evidence.
-- **Return to:** R-18 disposition in document 10 Section 20, with dated validation details in document 01 and relevant architecture notes in document 02.
-- **Owner evidence (2026-12-03):** The Project Owner reports the standalone Release GUI launched, remained responsive, and closed normally; Recorded Open/Play/Pause/Seek/EOF/Replay and the full Webcam and Direct source workflows completed without error. This does not claim that every lifecycle-matrix case above was exercised.
-- **Permission boundary:** Further GUI/hardware validation requires an explicit Project Owner request. No application-source changes are authorized by this entry.
-
 ### ENG-R21 — Representative performance and memory acceptance
 
 - **Status:** OPEN — ACCEPTANCE
@@ -108,7 +98,7 @@
 
 ### ENG-R26-PI — Supervised process isolation for capture backends
 
-- **Status:** IN PROGRESS — PHASE 1/2A AND RECORDED PHASE 2B OWNER-VALIDATED; PHASE 2C DESIGN/PIPELINE IMPLEMENTED; RELEASE BUILD AND 41/41 CTEST OWNER-REPORTED PASS ON DEVELOP 6741D78; AV + PROCESS API FAILURE/RECOVERY TESTS EXECUTED; GUI LIFECYCLE AND REMAINING PROCESS-I/O/GEOMETRY ACCEPTANCE OPEN
+- **Status:** IN PROGRESS — PHASE 1/2A AND RECORDED PHASE 2B OWNER-VALIDATED; PHASE 2C PIPELINE IMPLEMENTED; RELEASE BUILD AND 41/41 CTEST OWNER-REPORTED PASS ON DEVELOP 6741D78; AV + PROCESS API FAILURE/RECOVERY TESTS EXECUTED; ENG-R18 GUI LIFECYCLE ACCEPTANCE CLOSED (OWNER-REPORTED PASS); PID-LEVEL RETIREMENT ASSERTION, NAMED-PIPE I/O LIFETIME EDGE, BACKEND CANCELLATION, AND GEOMETRY ACCEPTANCE REMAIN OPEN
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 20, 26.8, 26.47, 26.53–26.59; doc/02-current-application-architecture.txt, Sections 23–29; doc/17-process-isolation-architecture-EN.md, Sections 18.11–18.16.
 - **Task:** Implement a supervised child-process boundary for Direct, Recorded, and Webcam capture sessions so a blocked source operation can be escalated at the OS process boundary without forcibly terminating/detaching a C++ thread or releasing resources still owned by a live worker.
 - **Owner approval:** On 2026-12-02, the Project Owner explicitly approved reopening process isolation after the prior cooperative-only deferral. Scope is capture backends under ENG-R22. The cooperative-only in-process algorithm connector policy remains unchanged; process-isolated algorithm plugins are out of scope.
@@ -246,6 +236,9 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 - **Gate:** Requires explicit request to run the application/package on the user's machine. Clean-machine Release verification is tracked only under AUTO-R07 and must not be duplicated here.
 
 ## 5. Closed / resolved disposition and provenance notes
+
+- **ENG-R18 — CLOSED (2026-12-03):** The Project Owner reports PASS for the complete standalone Release GUI lifecycle matrix: Recorded↔Webcam↔Direct switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and normal shutdown. This is manual owner-reported evidence on the local Windows environment, not assistant-run GUI validation or independent QA sign-off. The package corresponds to application source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`. The serialized confirmed-reap source path and A→B integration test provide separate implementation/test evidence; a deterministic PID-level old-worker-exit-before-new-worker-start assertion remains under ENG-R26-PI. Returned to doc/10 Section 26.69, doc/01 Section 75, doc/07 Section 28, doc/11 Section 17, and doc/17 Section 18.26.
+
 
 - **ENG-R29 — CLOSED / SUPERSEDED BY ENG-R26-PI (2026-12-02):** The Recorded worker integration is now tracked as the validated Phase 2B milestone within ENG-R26-PI. The old ENG-R29 entry duplicated the same worker/session scope and carried obsolete protocol-v2/fallback wording. The Project Owner reported Configure, Debug/Release Build, full Debug/Release CTest 36/36, Release GUI launch, and Recorded Open/Play/Pause/Seek/EOF/Replay acceptance on `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`. This closeout does not imply Webcam/Direct migration or dedicated pipeline-thread completion.
 
@@ -475,7 +468,8 @@ Review boundary: this was the implementer's static source/documentation review o
 
 | CP-10 | Refresh repository instruction snapshot and dated project history for CP-09 | `3ccb4afaa792e7fee6be30a3b9d27459e89730f0` | `AGENTS.md`; `doc/01-project-status-and-development-history.txt` | Read back; explicitly states process API fault tests are defined but not executed and retains the unresolved named-pipe wait edge |
 
-| CP-11 | Record owner-run Release Build and process-fault test execution | `a74baad7306a916cf9d9848971cf524d73e41335` | `doc/01-project-status-and-development-history.txt`; `doc/07-build-test-and-deployment-guide.txt`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/17-process-isolation-architecture-EN.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Owner-reported full Release Build PASS; focused CaptureWorker 4/4 PASS; full Release CTest 41/41 PASS on `6741d78`; AV and process API failure/recovery tests executed in CTest #19/#17; GUI lifecycle remains pending |
+| CP-11 | Record owner-run Release Build and process-fault test execution | `a74baad7306a916cf9d9848971cf524d73e41335` | `doc/01-project-status-and-development-history.txt`; `doc/07-build-test-and-deployment-guide.txt`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/17-process-isolation-architecture-EN.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Owner-reported full Release Build PASS; focused CaptureWorker 4/4 PASS; full Release CTest 41/41 PASS on `6741d78`; AV and process API failure/recovery tests executed in CTest #19/#17; GUI lifecycle was pending at this checkpoint |
+| CP-12 | Close ENG-R18 and return owner-reported GUI lifecycle evidence to canonical documents | Pending commit below | `AGENTS.md`; `doc/01-project-status-and-development-history.txt`; `doc/07-build-test-and-deployment-guide.txt`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/11-prioritized-remediation-and-verification-plan-EN.txt`; `doc/17-process-isolation-architecture-EN.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Owner-reported full GUI lifecycle matrix PASS; ENG-R18 removed from active backlog and closed; PID-level process retirement assertion retained separately under ENG-R26-PI |
 
 ### Execution notes and stop conditions
 

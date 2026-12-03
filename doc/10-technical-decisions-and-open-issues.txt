@@ -441,7 +441,7 @@ The detailed dependency order, implementation tasks, acceptance criteria, cross-
 
 ### Partially completed findings — acceptance remains open
 
-- **R-18 — PARTIAL:** automated stale-session regression for repeated end/begin transitions is implemented and passed focused/full Debug/Release validation. GUI acceptance for Direct A→B, stop/restart, pause/resume, Reset, and repeated Adaptor activation/deactivation remains OPEN.
+- **R-18 — CLOSED for GUI lifecycle acceptance (2026-12-03):** automated stale-session regression and A→B lifecycle integration coverage are present; the Project Owner now reports the standalone Release GUI matrix PASS for Recorded↔Webcam↔Direct switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and normal shutdown. This is manual owner-reported GUI evidence, not assistant-run validation. A deterministic PID-level old-worker-exit-before-new-worker-start assertion is not established by process snapshots and remains a separate ENG-R26-PI test-strengthening item. Backend cancellation, the named-pipe final-event-wait/lifetime edge, and clean-machine package acceptance remain separate open boundaries.
 - **R-21 — PARTIAL:** configured dimension/pixel/byte/stride/cache and worker/queue/in-flight-byte governance, OpenCV allocation accounting, registry ownership/synchronization, and frame-preparation cache metrics are implemented. Representative benchmarks, long-session Working Set/Private Bytes observations, and review of provisional limits remain OPEN.
 - **R-27 — PARTIAL:** nominal source FPS, measured input FPS, requested delivery cap, and actual delivered FPS are separated; Recorded reports nominal media FPS and Direct/Webcam report unknown where appropriate; ProfileValidator uses source capability. Drop/Latest/FixedInterval below/equal/above-rate acceptance and visual verification of four Adaptor FPS labels remain OPEN.
 
@@ -1607,3 +1607,20 @@ On local Windows after fast-forwarding `develop` to `6741d78dfbe9aae70a1f26b23cd
 The next acceptance step is owner-run standalone Release GUI lifecycle testing under ENG-R18: source switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and shutdown. A process snapshot is not a substitute for an explicit PID-ordering assertion. ENG-R22 backend-specific cancellation/maximum-blocking and ENG-R28 geometry/transform acceptance remain open. No GUI, hardware, Page Heap, clean-machine package, or hosted CI result is claimed in this checkpoint.
 
 Evidence class: Project Owner-reported local Windows Release Build/CTest. The assistant updated documentation only and did not execute Build, CTest, GUI, hardware, package, Page Heap, or CI.
+
+
+## 26.69 Owner-reported ENG-R18 GUI lifecycle acceptance closeout — 2026-12-03
+
+The Project Owner reports successful completion of the remaining standalone Release GUI lifecycle matrix on the local Windows environment. All listed scenarios passed without a reported error:
+
+- Recorded → Webcam → Direct → Recorded source switching.
+- Direct window A → Direct window B.
+- Stop → Restart; Pause → Resume; Reset.
+- Repeated Adaptor activation/deactivation.
+- UI responsiveness and normal application shutdown.
+
+**Disposition:** R-18 / ENG-R18 is CLOSED for this manual GUI lifecycle acceptance scope. The evidence is owner-reported and is not an assistant-run GUI test or an independent QA sign-off. The package corresponds to the previously recorded application source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`; subsequent commits in this documentation sequence are documentation-only.
+
+The source replacement implementation serializes old-session shutdown and confirmed process reap before starting the replacement, and the A→B integration test covers session identity/provenance. However, the manual process snapshots do not prove the exact OS PID ordering. A deterministic assertion that the old worker process handle is signaled before the new worker process is created remains separately tracked under ENG-R26-PI. This does not block the manual ENG-R18 GUI closeout.
+
+Unresolved boundaries remain unchanged: `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/pending-I/O lifetime, backend-specific cancellation and maximum blocking for Open/Read/Seek/Close/Flush, ENG-R21 performance/memory, ENG-R27 rate policy, ENG-R28 geometry/transform acceptance, clean-machine package acceptance, and hosted CI.

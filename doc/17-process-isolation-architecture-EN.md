@@ -1,6 +1,6 @@
 # Process Isolation Architecture for Capture Sources
 
-**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C architecture accepted and source implementation committed; owner-reported corrected Windows Debug CTest passed 41/41 and latest Release CTest retest passed 41/41 (integration 6/6) after targeted diagnostic-symbol rebuilds; full all-target Release rebuild under the option, GUI/physical-device/package acceptance, and remaining process-fault edge cases pending
+**Status:** Phase 1/2A and Windows Recorded Phase 2B owner-validated; Phase 2C architecture and pipeline source implementation committed; owner-reported Debug/Release CTest 41/41 and full all-target Debug/Release Builds passed on recorded checkpoints; AV and process API failure/recovery tests executed successfully in Release; ENG-R18 standalone Release GUI lifecycle matrix owner-reported PASS and closed; PID-level retirement assertion, named-pipe final-event-wait/lifetime edge, backend cancellation/maximum-blocking, geometry acceptance, and clean-machine package acceptance remain open
 **Repository:** ehsramezani-creator/Rod-of-Moses
 **Branch:** develop
 **Direction approved:** 2026-12-02
@@ -566,3 +566,21 @@ The AV scenario is not a separate CTest registration; it ran as part of the supe
 **Disposition:** the AV and process-wrapper API fault/recovery tests are no longer merely source-defined; they have been built and executed successfully in this owner-reported Release run. This does not cover every kernel failure mode or a permanently unreapable process. The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/lifetime edge remains unresolved.
 
 The next owner-run acceptance is the standalone Release GUI lifecycle matrix under ENG-R18: Recorded↔Webcam↔Direct source switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and shutdown. A sampled process list does not prove PID retirement ordering; a direct old-worker-exit-before-new-worker-start assertion remains a separate test-strengthening item. ENG-R22 backend cancellation/maximum-blocking and ENG-R28 geometry/transform acceptance remain open. See backlog ENG-R18 and ENG-R26-PI.
+
+
+### 18.26 Owner-reported ENG-R18 GUI lifecycle acceptance closeout — 2026-12-03
+
+The Project Owner reports that the complete standalone Release GUI lifecycle matrix passed on the local Windows environment:
+
+- Recorded → Webcam → Direct → Recorded source switching.
+- Direct window A → Direct window B.
+- Stop → Restart and Pause → Resume.
+- Reset.
+- Repeated Adaptor activation/deactivation.
+- UI responsiveness and normal application shutdown.
+
+This is manual owner-reported GUI evidence; the assistant did not launch the application, run GUI/hardware checks, or perform an independent QA review. The package corresponds to the previously recorded application source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`.
+
+**Disposition:** ENG-R18 is closed for the listed manual GUI acceptance scenarios. The implementation serializes source replacement after confirmed worker retirement, and the A→B lifecycle integration test covers session identity/provenance. A process-list snapshot does not prove PID-level ordering; a deterministic assertion that the old worker process handle is signaled before the replacement worker is created remains a separate test-strengthening item under ENG-R26-PI. It does not block this manual GUI closeout.
+
+The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/pending-I/O lifetime edge remains unresolved. ENG-R22 backend cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R27 rate policy, ENG-R28 geometry/transform, and clean-machine package acceptance remain separate workstreams. No hosted CI or additional cloud validation is authorized by this closeout.

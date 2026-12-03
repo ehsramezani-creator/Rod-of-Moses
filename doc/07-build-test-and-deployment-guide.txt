@@ -546,3 +546,25 @@ Get-CimInstance Win32_Process -Filter "Name='InputSourceWorker.exe'" -ErrorActio
 A process snapshot is observational only; it cannot prove that a short-lived overlap did not occur between samples. The existing code path serializes retirement before replacement, but a direct old-PID-signaled-before-new-PID-started assertion remains a separate automated test-strengthening item.
 
 Record each scenario as PASS/FAIL/NOT RUN and include any exact error text. Do not repeat the process-fault CTest group as part of this GUI pass. Keep ENG-R22 backend-specific cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R27 rate policy, ENG-R28 geometry, clean-machine package acceptance, and hosted CI as separate workstreams/gates.
+
+
+## 28. Owner-reported completion of the ENG-R18 standalone Release GUI lifecycle matrix — 2026-12-03
+
+After the Release process-fault validation recorded in Section 27, the Project Owner reports that the remaining standalone Release GUI lifecycle scenarios were all exercised successfully on the local Windows environment:
+
+| GUI scenario | Owner-reported result |
+|---|---|
+| Recorded → Webcam → Direct → Recorded | PASS |
+| Direct window A → Direct window B | PASS |
+| Stop → Restart | PASS |
+| Pause → Resume | PASS |
+| Reset | PASS |
+| Repeated Adaptor activation → deactivation | PASS |
+| UI responsiveness throughout the scenarios | PASS |
+| Normal application shutdown | PASS |
+
+**Evidence class:** manual GUI validation reported by the Project Owner. The assistant did not launch the application or perform GUI/hardware validation. The package is associated with the previously recorded source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`; later commits in this documentation sequence do not change application binaries.
+
+**Disposition:** ENG-R18 is closed for the listed GUI scenarios on the tested owner environment. Do not repeat the successful Build or CTest suites solely for this documentation update.
+
+**Limitations retained:** process-list snapshots are observational and cannot establish PID-level retirement ordering. The source path serializes confirmed worker retirement before replacement, and the A→B integration test verifies session transition/provenance, but a deterministic old-worker-process-handle-signaled-before-new-worker-start assertion remains a separate test-strengthening item under ENG-R26-PI. Backend cancellation/maximum-blocking, the named-pipe final-event-wait/lifetime edge, clean-machine package acceptance, and hosted CI remain separate and open.

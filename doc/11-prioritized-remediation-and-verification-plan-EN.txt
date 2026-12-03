@@ -411,7 +411,7 @@ The feature-branch remediation work was integrated into develop by merge commit 
 
 | Finding | Implementation disposition | Remaining acceptance / boundary |
 |---|---|---|
-| R-18 | Automated stale-session regression implemented and validated | GUI transition matrix remains open: Direct A→B, stop/restart, pause/resume, Reset, repeated Adaptor activation/deactivation. |
+| R-18 | **CLOSED — GUI lifecycle acceptance (2026-12-03)**; automated stale-session regression and A→B integration coverage retained | Project Owner reports PASS for Recorded↔Webcam↔Direct switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and shutdown. Manual GUI evidence; deterministic PID-level retirement assertion remains separate under ENG-R26-PI. |
 | R-20 | Always-active CHECK assertions implemented; 28 registered C++ test files audited | Focused and full Debug/Release validation recorded as passed (29/29 at recorded checkpoints). |
 | R-21 | Resource limits, allocation accounting, registry ownership/synchronization, and preparation-cache metrics implemented | Representative benchmarks, long-session memory observations, and provisional-limit review remain open. |
 | R-23 | Scoped Map/Unmap ownership and injectable test seam implemented | Focused 2/2 Debug/Release tests passed; actual driver/device Map failure remains unobserved. |
@@ -439,3 +439,12 @@ R-22 is not closed: the fake-session tests do not establish real child-process c
 For R-28, worker sourceGeneration and pipeline sourceSessionId are now propagated into coordinate-transform provenance, mismatches are rejected, and Adaptor temporal state resets on a new session. This is not a complete source-to-desktop transform chain. Geometry revisions, window/client/desktop mappings, composition, and geometry-aware stale-result rejection remain open. No screen/game-world coordinates may be inferred from normalized pixels.
 
 This update records current develop source status only. The remediation plan remains a planning and acceptance document; current task-scoped implementation authority comes from the Project Owner's explicit direction and the repository entry-point rules. No build/test/GUI/hardware validation is claimed.
+
+
+## 17. ENG-R18 GUI lifecycle acceptance closeout — 2026-12-03
+
+The Project Owner reports PASS for the complete standalone Release GUI lifecycle matrix: Recorded↔Webcam↔Direct switching; Direct A→B; Stop/Restart; Pause/Resume; Reset; repeated Adaptor activation/deactivation; responsiveness; and normal shutdown.
+
+R-18 / ENG-R18 is closed for this manual acceptance scope on the tested owner environment. This is owner-reported GUI evidence, not an automated GUI test or independent reviewer sign-off. The application package corresponds to the previously recorded source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`.
+
+The current implementation serializes old-worker confirmed retirement before replacement, and the A→B integration test covers session identity/provenance. Process snapshots do not prove exact PID ordering; a deterministic process-handle assertion remains a separate test-strengthening item under ENG-R26-PI. This does not block the GUI acceptance closeout. ENG-R22 backend cancellation/maximum-blocking and the other separately listed architecture/performance/package gates remain open.
