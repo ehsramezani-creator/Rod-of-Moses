@@ -413,7 +413,7 @@ Review boundary: this was the implementer's static source/documentation review o
 
 ### Ordered work items
 
-| ID | Work item | Initial status |
+| ID | Work item | Status at final checkpoint |
 |---|---|---|
 | GH-AUTO-01 | Static review of CapturePipeline failure and lifecycle paths | REVIEWED — CP-03/04 |
 | GH-AUTO-02 | Static review of ProcessSupervisor failure and lifecycle paths | REVIEWED — CP-03/04 |
@@ -434,7 +434,7 @@ Review boundary: this was the implementer's static source/documentation review o
 | GH-AUTO-17 | Add or revise focused unit/integration tests for such changes | AV TEST SOURCE ADDED — NOT EXECUTED — CP-01/02 |
 | GH-AUTO-18 | Change CMake/build configuration only where a concrete source/test issue requires it | REVIEWED — NO CMAKE CHANGE REQUIRED; EXISTING CHILD TARGET WIRED |
 | GH-AUTO-19 | Update developer instructions/guides and cross-references affected by completed changes | UPDATED — DOC 01/10/17 AND AGENTS — CP-04/05/06/07 |
-| GH-AUTO-20 | Final diff review, commit/readback verification, and checkpoint reconciliation | IN PROGRESS — FINAL READBACK PENDING |
+| GH-AUTO-20 | Final diff review, commit/readback verification, and checkpoint reconciliation | COMPLETE — all changed paths read back; final ledger commit recorded below |
 
 ### Checkpoint ledger
 
@@ -467,6 +467,8 @@ Review boundary: this was the implementer's static source/documentation review o
 | CP-05 | Technical decision/open-issue record | `2137f45f0ece402273dcad57223137faa33af7c0` | `doc/10-technical-decisions-and-open-issues.txt` | Read back; added Section 26.66; issue search empty |
 | CP-06 | Dated project history | `2fdb023440dbc4e025dc15829467e10208f31668` | `doc/01-project-status-and-development-history.txt` | Read back; added Section 72; AV test remains not executed |
 | CP-07 | Repository instruction snapshot | `bcf94028ea07672527ba075c24ece183b102a892` | `AGENTS.md` | Read back; clarified AV test is defined but unexecuted and source-switch evidence boundary |
+
+| CP-08 | Reconcile all task statuses/checkpoints after final static review | `6afa85cd72ef1d3856d55affaadba9ec04058784` | `doc/DEVELOPMENT-BACKLOG.txt` | Verified as `develop` HEAD; seven changed paths read back; compare from baseline shows 10 commits and only the seven intended paths; no Build/CTest/GUI/CI run |
 
 ### Execution notes and stop conditions
 
