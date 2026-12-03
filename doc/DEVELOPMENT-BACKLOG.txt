@@ -32,12 +32,13 @@
 
 ### ENG-R18 — GUI lifecycle acceptance
 
-- **Status:** OPEN — ACCEPTANCE
+- **Status:** OPEN — ACCEPTANCE; BASIC RECORDED / WEBCAM / DIRECT SOURCE WORKFLOWS OWNER-REPORTED PASS (2026-12-03)
 - **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-18); doc/11-prioritized-remediation-and-verification-plan-EN.txt, acceptance matrix; doc/02-current-application-architecture.txt, current lifecycle boundary.
-- **Task:** Complete the remaining GUI acceptance matrix for Direct A→B, stop/restart, pause/resume, Reset, and repeated Adaptor activation/deactivation.
+- **Task:** Complete the remaining GUI lifecycle matrix: Direct A→B, stop/restart, pause/resume, Reset, repeated Adaptor activation/deactivation, and explicit source-switch retirement ordering. The owner has separately confirmed the normal Recorded, Webcam, and Direct source workflows on the standalone Release GUI.
 - **Acceptance:** Each named scenario is exercised on the applicable Windows GUI baseline; observed outcomes and exact commit/build context are recorded. Keep automated stale-generation regression evidence distinct from manual GUI evidence.
 - **Return to:** R-18 disposition in document 10 Section 20, with dated validation details in document 01 and relevant architecture notes in document 02.
-- **Permission boundary:** Do not run GUI/hardware validation until the Project Owner explicitly requests it. No application-source changes are authorized by this entry.
+- **Owner evidence (2026-12-03):** The Project Owner reports the standalone Release GUI launched, remained responsive, and closed normally; Recorded Open/Play/Pause/Seek/EOF/Replay and the full Webcam and Direct source workflows completed without error. This does not claim that every lifecycle-matrix case above was exercised.
+- **Permission boundary:** Further GUI/hardware validation requires an explicit Project Owner request. No application-source changes are authorized by this entry.
 
 ### ENG-R21 — Representative performance and memory acceptance
 
@@ -83,7 +84,7 @@
 
 ### ENG-R22 — Bounded off-GUI capture/normalization scheduling
 
-- **Status:** IN PROGRESS — WINDOWS CAPTURE/FRAMECORE/ADAPTOR PROCESSING MOVED TO CAPTUREPIPELINE THREAD; BACKEND BOUNDED-LIFECYCLE QUALIFICATION AND REAL-DEVICE ACCEPTANCE REMAIN
+- **Status:** IN PROGRESS — WINDOWS CAPTURE/FRAMECORE/ADAPTOR PROCESSING MOVED TO CAPTUREPIPELINE THREAD; BASIC RECORDED/WEBCAM/DIRECT GUI WORKFLOWS OWNER-REPORTED PASS (2026-12-03); BACKEND BOUNDED-LIFECYCLE QUALIFICATION REMAINS
 - **Current source/test review (2026-12-01, implementation on develop):** The live MainWindow path still reads and normalizes frames in the GUI timer callback; `LifecycleTaskRunner.h` is not wired into `main.cpp`. The Webcam Media Foundation path now routes read/Flush coordination through `IAsyncSourceReaderOperations` and `AsyncSourceReaderSession`; production wraps the existing `IMFSourceReader`, and `WindowsCapture` retains COM reader ownership until callback-quiescence waits complete. Deterministic fake-operation tests cover one-outstanding-read scheduling, mailbox delivery/timestamps, immediate request failure, successful Flush acknowledgement, failed Flush with a pending read, adapter lifetime, and replacement-session isolation. Windows-only tests invoke actual COM `OnReadSample`, `OnFlush`, and `OnEvent` callbacks and retain a callback reference in an injected fake reader adapter. At the time of this initial review, the Windows-only tests had not yet been built or executed; their later owner-run Debug/Release pass is recorded below. The seam does not instantiate a real `IMFSourceReader` or prove its internal callback scheduling. Failed Flush still falls back to an unbounded wait when a pending callback does not arrive; no early COM release or timeout claim is introduced. Recorded OpenCV calls and Direct WGC calls remain unbounded. No backend was qualified.
 - **Owner-run local validation (2026-12-02, develop commit `29d741849441ee1d299cb4a2678201e131f95f54`):** CMake Configure PASS (15.83 s); Debug Build FAIL (63.89 s) while compiling the Windows-only `WebcamCaptureTests.cpp` callback-interleaving test. MSVC reported `AsyncFrameState` unknown at line 573, followed by `time_point`/`ignoredAt` parse errors. The `WebcamCapture` library and `InputSourceApp.exe` built; the test target did not. No CTest, Release Build/CTest, or package acceptance ran. The root cause is one unqualified `AsyncFrameState::Clock` reference inside a function that otherwise uses `webcam_detail::AsyncFrameState`; the focused source correction fully qualifies that reference. Revalidation is pending.
 - **Owner-run local validation update (2026-12-02, develop commit `e0d76ac6d559e2bd30c68e53fe915199673c8a75`):** CMake Configure PASS and Debug Build PASS. Debug CTest reported 28/29 passed and one failure, `AdaptorProcessorUnitTests` (SEGFAULT). The owner repeated this target alone with CTest `--repeat until-fail:5`; it crashed on the first execution (exit code 8), proving the failure is reproducible without the rest of the test suite. Root cause is not yet established. The test executable now emits flushed RUN/OK markers around each top-level test function so the next focused execution identifies the function active at the crash. No production behavior or assertions are changed by this diagnostic instrumentation. Release stages have not run.
@@ -102,6 +103,7 @@
 - **Acceptance:** Bounded-source admission rejects every source with an unqualified required operation. Source and Adaptor state have a single owner; queues/mailboxes are bounded; stale generations are rejected; GUI updates occur only on the GUI thread; admitted backends have deterministic cancellation/owner-thread teardown tests and supported-Windows evidence. No hard-real-time or numeric shutdown bound without backend-specific measurements including teardown and a defensible contract.
 - **Return to:** R-22 in doc/10 Sections 26.8–26.27, 26.59, and 32; doc/02 Sections 21–22 and 29; doc/17 Section 18.16; focused validation procedure/results in doc/07; implementation/validation chronology in doc/01 Section 63.
 - **Dependencies:** ENG-R19 architecture decision and R-26 cooperative-cancellation policy accepted. Generic source contract and managed connector gate implemented; DirectCapture timing/teardown instrumentation and focused Debug/Release validation reported PASS on 3a82d19; Media Foundation Webcam focused Debug/Release tests and owner-reported GUI/camera scenarios reported PASS on 5ff6c2e; cross-backend source audit and selected-HWND decision recorded in doc/10 Sections 26.21–26.22. No backend has qualified cancellation/maximum-blocking evidence.
+- **Owner GUI evidence (2026-12-03):** The Project Owner reports that the standalone Release application opened normally, remained responsive, and closed normally; Recorded Open/Play/Pause/Seek/EOF/Replay passed, and the Webcam and Direct source workflows were fully tested and reported correct. This is manual owner evidence for ordinary source workflows, not backend cancellation/maximum-blocking qualification and not explicit proof of source-switch retirement ordering.
 - **Permission boundary:** This entry tracks the bounded source-scheduling work. Build, CTest, GUI, hardware, profiling, hosted CI, cloud execution, and paid usage remain subject to their separate authorization gates.
 
 ### ENG-R26-PI — Supervised process isolation for capture backends
@@ -321,7 +323,7 @@ End of central development backlog.
   - Static review: configuration paths and legacy-reference removal inspected; no runtime claim.
   - Owner validation: real Webcam and Direct hardware/window checks pending.
 
-- [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery acceptance (Windows Debug and Release CTest 41/41 owner-reported PASS; consolidated all-target Build and GUI/device/package acceptance pending; two process-fault edge cases remain unverified).**
+- [~] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery acceptance (Debug/Release CTest 41/41 owner-reported PASS; full all-target Debug/Release Builds and basic standalone Release GUI workflows owner-reported PASS on 2026-12-03; source-switch ordering and two process-fault edge cases remain unverified).**
   - Dependencies: GH-01 through GH-03.
   - Implemented test definitions:
     - CapturePipelineIntegrationTests: generated Recorded fixture, Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
@@ -377,26 +379,17 @@ End of central development backlog.
 - [>] **ENG-R18 / ENG-R27 / ENG-R21, Release/package acceptance, and GUI/hardware validation.** These are owner-run acceptance activities and are consolidated into the final validation handoff after eligible GitHub implementation is complete.
 - [>] **AUTO-MAINT.** Read-only review may be scheduled separately; dependency/security changes are not implied by this implementation batch.
 
-### Final consolidated owner-validation gate
+### Final consolidated owner-validation gate — owner Build/GUI cycle completed 2026-12-03
 
-The Project Owner selected this order: complete all eligible GitHub-only review/documentation work first, then perform **one consolidated local Windows Build and GUI cycle**. The already passing Debug and Release CTest suites are not to be repeated without a source/build change or a specific diagnostic reason.
+The Project Owner reports completion of the one-pass local Windows Build and basic standalone Release GUI/source workflow cycle. This closes that bounded validation gate; it does not close the independent engineering acceptance items below.
 
-1. **GitHub-only phase — completed for this checkpoint:** static review of CapturePipeline/process-supervisor lifecycle and test seams; review of ENG-R22 cancellation/maximum-blocking boundaries; review of ENG-R28 coordinate-transform provenance/geometry boundaries; synchronization of the canonical records below. This is implementer static review, not independent review or runtime QA.
-2. **One Windows Build cycle — Project Owner execution required:**
-   - Confirm/pull the exact develop commit and run CMake Configure only if the existing build tree needs reconfiguration or its cache/options are stale.
-   - Run one full all-target Debug Build.
-   - Run one full all-target Release Build with ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON; this closes the currently unreported full Release rebuild under that option if successful.
-   - Do not rerun Debug or Release CTest 41/41 as part of this cycle unless a source/build change, build failure, or specific diagnostic need invalidates the existing evidence.
-3. **One GUI cycle — Project Owner execution required, using the resulting standalone Release application:**
-   - Launch and verify normal startup, continued responsiveness, and clean close.
-   - Recorded: Open, Play, Pause, Seek, EOF, Replay.
-   - Webcam: live preview, Pause/Play/Stop, and practical device lifecycle behavior.
-   - Direct: capture from a valid HWND, Pause/Play/Stop, and target-window lifecycle behavior.
-   - Switch between Recorded, Webcam, and Direct sources; observe that old sessions retire before replacements become active.
-   - Observe shutdown/close behavior and any errors or source lockout; do not induce unsafe process failures outside a dedicated test.
-4. **Evidence handoff:** record exact develop commit, Configure outcome (if run), Debug and Release Build results, GUI scenarios and observations, and any failures. Do not mark this gate passed until the Project Owner supplies the results.
+1. **GitHub-only review/documentation:** completed for this checkpoint. The static review is implementer review, not independent review or runtime QA.
+2. **Build — owner-reported PASS:** full all-target Debug Build and full all-target Release Build both completed with exit code 0. The Release cache had `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`. CMake Configure was not needed because the existing cache/options were already correct.
+3. **CTest — deliberately not repeated:** latest owner-reported Debug and Release CTest remain 41/41 PASS; Release integration remains 6/6 PASS. Repeat only after a source/build change, a failure, or a specific diagnostic reason.
+4. **Standalone Release GUI — owner-reported PASS:** the packaged Release executable launched, the window rendered and remained responsive, and it closed normally. Recorded Open/Play/Pause/Seek/EOF/Replay passed; the owner reports the Webcam and Direct source workflows were fully tested and correct.
+5. **Not confirmed in this cycle:** explicit Recorded↔Webcam↔Direct switching with proof that the old session retires before replacement; the full ENG-R18 Direct A→B / stop-restart / pause-resume / Reset / repeated Adaptor activation/deactivation matrix; clean-machine package acceptance; and the remaining process-fault cases.
 
-Page Heap, clean-machine package acceptance, and hosted CI are not part of this cycle. Page Heap is optional diagnostic work unless a failure recurs; package acceptance remains a separate owner-run gate; no CI/Actions or cloud run is authorized. ENG-R22 backend cancellation/maximum-blocking qualification and ENG-R28 geometry/coordinate acceptance remain separate open engineering items.
+**Still open:** ENG-R22 backend-specific cancellation/maximum-blocking; ENG-R28 geometry/transform-chain/stale-result acceptance; ENG-R26-PI unhandled worker access-violation and OS termination/reap failure coverage. Page Heap remains optional unless a failure recurs. Clean-machine package acceptance is a separate owner-run gate. Hosted CI/Actions/cloud remains unauthorized without a new explicit request. The earlier Release 39/41 failures remain unexplained; the later 41/41 retest is not evidence of a root-cause fix.
 
 **GH-04 / ENG-R26-PI static review checkpoint — 2026-12-03:** Current source inspection confirms the pipeline's serial owner-thread model, queued presentation callbacks, one in-flight Read, one outstanding presentation acknowledgement, and fail-closed source lockout when shutdown is unconfirmed. The process supervisor keeps process/pipe state when exit or I/O completion cannot be confirmed; its destructor intentionally releases the owning implementation rather than destroying potentially live OVERLAPPED storage. The Windows process wrapper uses Job Object/process termination followed by a bounded wait; wait/exit-code failures transition to Unreaped. These are source-level observations only.
 
