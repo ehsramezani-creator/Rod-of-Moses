@@ -207,3 +207,7 @@ For a session researching or comparing external projects:
 ## Phase 2C implementation reconciliation — 2026-12-03
 
 The current implementation and remaining validation/fault-injection boundaries are recorded in the central backlog GH-04 through GH-07 and synchronized in documents 01, 02, 10, 12, 14, and 17. GH-01 through GH-03 are implemented; GH-04 remains in progress; GH-05 documentation reconciliation is complete; GH-06 Windows off-GUI scheduling source work is committed while ENG-R22 backend lifecycle qualification remains open; and GH-07 source-session provenance is implemented while source geometry and transform composition remain open. Do not infer Windows Build/CTest/GUI/hardware validation from source or test definitions.
+
+## 24. ENG-R26-PI validation closeout — 2026-12-03
+
+The Project Owner reports successful full all-target Debug and Release Builds and focused CTest results of 3/3 in each configuration for the final PID-ordering and pending named-pipe I/O lifetime regression tests (six successful focused test executions total). ENG-R26-PI is recorded **Completed**. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI. The focused tests do not represent a rerun of the full CTest suite. Canonical evidence is in documents 01 Section 77, 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, 14 Section 24, and 17 Section 18.28; the central backlog remains the sole active task register. ENG-R22, ENG-R21, ENG-R28, and clean-machine package acceptance remain separate open work.

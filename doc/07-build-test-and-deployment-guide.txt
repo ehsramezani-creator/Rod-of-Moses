@@ -580,3 +580,26 @@ Two Windows test extensions and the associated lifetime correction are now commi
 WindowsNamedPipe uses heap-stable pending-I/O storage, checks the final wait result, and quarantines the allocation and handles if destruction occurs while completion is still unconfirmed. CaptureProcessSupervisor propagates unconfirmed pipe completion as Unreaped.
 
 **Required owner validation:** build the affected targets in Windows Release and Debug as appropriate, then run CapturePipelineLifecycleIntegrationTests and CaptureWorkerProcessUnitTests (registered CTest names: CapturePipelineLifecycleIntegrationTests and CaptureWorkerProcessUnitTests). Run the full CTest suite only if focused tests or the build indicate a regression, or as part of the owner's next planned consolidated validation. No such validation was run by the assistant for this commit.
+
+## 30. Owner-reported Debug/Release validation of ENG-R26-PI final regressions — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+**Commands reported by the Project Owner:**
+
+```powershell
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Debug --parallel 4
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --parallel 4
+
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Debug -R "^(CapturePipelineLifecycleIntegrationTests|CaptureWorkerProcessUnitTests|CaptureProcessSupervisorUnitTests)$" --output-on-failure
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release -R "^(CapturePipelineLifecycleIntegrationTests|CaptureWorkerProcessUnitTests|CaptureProcessSupervisorUnitTests)$" --output-on-failure
+```
+
+**Result:** both all-target Builds passed; focused CTest passed 3/3 in Debug and 3/3 in Release. The full unfiltered CTest suite was not rerun for this checkpoint. The commands were run by the Project Owner; the assistant did not execute them. No package, GUI, hardware, Page Heap, clean-machine, hosted CI, or cloud validation is claimed by this record.
+
+**Disposition:** the validation gate for CP-14 is satisfied and ENG-R26-PI is completed. Do not repeat these Builds or focused tests solely for this documentation update. The separate clean-machine package gate and ENG-R22/ENG-R21/ENG-R28 work remain open.

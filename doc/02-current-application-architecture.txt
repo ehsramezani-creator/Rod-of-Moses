@@ -480,3 +480,18 @@ The Phase 2C lifecycle test now carries the actual worker PID in the Opened even
 The named-pipe transport now stores each active OVERLAPPED, event, I/O buffer, and pipe-handle reference in a stable heap allocation. Final event-wait failure leaves that allocation and endpoint state intact; the supervisor remains Unreaped and does not publish a successful stop. If object destruction occurs while the wait is still unconfirmed, the pending allocation and handles are intentionally quarantined until process exit. This prevents freeing kernel-referenced storage at the cost of a fail-safe process-lifetime retention. See document 17 Section 18.27 and backlog ENG-R26-PI / CP-14.
 
 No Build, CTest, GUI, hardware, or package validation is claimed for this change.
+
+## 31. ENG-R26-PI PID-order and pending-I/O validation closeout — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+The results validate the current implementation/test checkpoint for deterministic process retirement ordering and safe retention/recovery of pending named-pipe I/O under the injected final-wait failure. The supervisor must continue to report `Unreaped` rather than `Stopped` whenever I/O completion is unconfirmed. If completion remains permanently unconfirmed at destruction, the heap-stable pending record and associated handles remain quarantined until parent-process exit.
+
+**Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
+
+Separate limits remain: process isolation does not prove backend-specific cooperative cancellation or a measured maximum blocking time (ENG-R22), and it does not close performance/memory (ENG-R21), geometry/transform (ENG-R28), or clean-machine package acceptance. No hard-real-time guarantee is made.

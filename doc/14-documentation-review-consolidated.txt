@@ -566,3 +566,18 @@ Canonical evidence and limits are in documents 01 Section 69, 07 Section 24, 10 
 The latest source checkpoint b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97 implements the deterministic process-retirement assertion and the pending-I/O lifetime correction previously listed as open. The lifecycle test observes A's actual process handle and asserts it is signaled before the B SessionFactory returns a replacement session. The named-pipe transport uses stable heap-owned OVERLAPPED/event/buffer/pipe state, checks the final event wait, and retains/faults that state when completion is unconfirmed; the supervisor does not report Stopped on that path.
 
 The test suite now includes an injected final WAIT_FAILED followed by a successful native wait and cleanup. This is source/test definition and static readback, not executed Windows validation. If completion remains permanently unconfirmed at destruction, the storage and handles are quarantined until the parent application exits. Canonical technical detail and current status are in documents 01 Section 76, 02 Section 30, 07 Section 29, 10 Section 26.70, 11 Section 18, 12 Section 30, and 17 Section 18.27; the active register is backlog ENG-R26-PI / CP-14.
+
+## 24. ENG-R26-PI owner-validation reconciliation and closeout — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+The earlier Section 23 statement that CP-14 had only source/test-definition evidence is superseded by this owner-reported Windows validation checkpoint. The scope is specifically the two final CP-14 regression/lifetime items and their focused tests; the full CTest suite was not rerun for this commit.
+
+**Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
+
+Canonical detail is in documents 01 Section 77, 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, and 17 Section 18.28. ENG-R22 backend cancellation, ENG-R21 performance/memory, ENG-R28 geometry/transform, and clean-machine package acceptance remain separate open work.

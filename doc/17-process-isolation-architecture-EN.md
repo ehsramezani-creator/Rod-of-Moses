@@ -595,3 +595,18 @@ The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait/pending-I/O
 The new Windows test injects a single WAIT_FAILED on the final event wait after peer exit, verifies that pending state remains retained, then restores the native wait and confirms cleanup. The lifecycle integration test adds the direct PID/process-handle ordering assertion.
 
 **Validation boundary:** these are source/test definitions and static implementation evidence only. No Configure, Build, CTest, GUI, hardware, package, Page Heap, hosted CI, or cloud validation was run for this checkpoint. The process-lifetime quarantine is an explicit fail-safe tradeoff for permanently unconfirmed completion; it may retain one operation's storage and handles until application exit.
+
+### 18.28 Owner-reported Windows validation and ENG-R26-PI closeout — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+The lifecycle integration assertion now has owner-run Debug and Release execution evidence: worker A's process handle is signaled before replacement session B is constructed. The pending-I/O test also has owner-run execution evidence for the injected final-wait failure, retained/faulted state, restored native wait, and successful cleanup. The process API failure/recovery and access-violation cases remain covered by their respective focused test targets in this run.
+
+**Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
+
+The fail-safe process-lifetime quarantine remains intentional if completion is permanently unconfirmed. This does not imply a guarantee that every OS failure can be recovered. Backend-specific cancellation/maximum-blocking (ENG-R22), performance/memory (ENG-R21), geometry/transform (ENG-R28), and clean-machine package acceptance remain outside this closeout. No hosted CI or hard-real-time guarantee is claimed.

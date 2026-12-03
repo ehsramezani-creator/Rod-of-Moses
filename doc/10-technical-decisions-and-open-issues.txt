@@ -1637,3 +1637,18 @@ The two previously open test-strengthening/lifetime items now have a bounded sou
 A Windows test injects one final WAIT_FAILED after peer exit, verifies the pending state is retained, then restores the native wait and requires successful completion and cleanup. The PID integration test checks old-worker process signaling before B session construction.
 
 **Disposition:** implementation and test definitions are present in source; Windows execution is pending. No Build, CTest, GUI, hardware, package, Page Heap, hosted CI, or cloud run was performed. A permanently unconfirmed wait intentionally causes a process-lifetime allocation/handle quarantine. This is safer than a kernel use-after-free but remains a fail-safe retention risk, not a promise of recovery from every OS wait failure.
+
+## 26.71 ENG-R26-PI final PID-order and named-pipe lifetime validation — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+**Technical disposition:** the PID assertion observes the actual worker A process handle and checks it is signaled before replacement session B is constructed. The named-pipe final-wait regression injects `WAIT_FAILED`, verifies pending state remains retained and the endpoint remains faulted, then restores the native wait and verifies completion/cleanup. The supervisor does not report `Stopped` while pending I/O completion is unconfirmed. Permanently unconfirmed completion retains the heap-owned operation storage and handles until parent-process exit; this is a deliberate fail-safe retention tradeoff.
+
+**Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
+
+This decision closes the ENG-R26-PI process-isolation implementation and its defined regression-test acceptance. It does not assert backend-specific Open/Read/Seek/Close/Flush cancellation or maximum-blocking (ENG-R22), performance/memory acceptance (ENG-R21), geometry/transform acceptance (ENG-R28), or clean-machine package acceptance. No hard-real-time guarantee, universal kernel-failure recovery, or independent reviewer sign-off is claimed.

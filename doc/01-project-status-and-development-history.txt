@@ -1308,3 +1308,16 @@ The GitHub implementation adds two focused regression checks and a fail-closed l
 **Fault-injection test:** CaptureWorkerProcessTests injects a single WAIT_FAILED result for the final infinite event wait after the silent peer is terminated. It verifies pending I/O remains reported and the endpoint remains faulted, then allows the real wait to run and verifies completion and cleanup. The lifecycle integration test checks A's process handle is signaled before the B session factory can create its worker.
 
 **Evidence boundary:** source and test definitions were committed and statically inspected. No Configure, Build, CTest, GUI, hardware, package, Page Heap, hosted CI, or cloud execution was performed for this update. The owner must run the focused Windows tests before this work is treated as validated. A permanently unconfirmed wait intentionally retains one pending-I/O allocation and its handles until the parent application exits; this is a fail-safe lifetime quarantine, not a general recovery mechanism.
+
+## 77. ENG-R26-PI final Windows validation and closeout — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+**Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
+
+The completed scope is the supervised process-isolation implementation and its defined lifecycle/failure regression coverage. This closeout does **not** close the separate ENG-R22 backend-specific cancellation/maximum-blocking qualification, ENG-R21 performance/memory qualification, ENG-R28 geometry/transform acceptance, or clean-machine package acceptance. Hosted CI remains unauthorized. The earlier intermittent Release 39/41 failures remain unexplained; the later 41/41 retest and this focused CP-14 validation do not establish their root cause. The process-lifetime quarantine remains an intentional fail-safe risk if an I/O completion wait can never be confirmed. See backlog ENG-R26-PI and documents 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, 14 Section 24, and 17 Section 18.28.

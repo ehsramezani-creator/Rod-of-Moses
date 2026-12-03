@@ -755,3 +755,16 @@ On develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97, the A→B Cap
 WindowsNamedPipe now stores pending overlapped state in a stable heap allocation containing the OVERLAPPED, event, pipe handle value, and I/O buffer. The final event wait is checked; if it fails, the pipe remains faulted and the pending storage is not released. CaptureProcessSupervisor propagates unconfirmed pipe completion as Unreaped. The destructor intentionally quarantines the allocation and handles until parent application exit if completion remains unconfirmed at object destruction.
 
 CaptureWorkerProcessTests injects a single WAIT_FAILED at the final infinite event wait after peer exit, verifies the pending state remains retained, then retries with the native wait and verifies cleanup. This is source/test implementation evidence only; no Build, CTest, GUI, hardware, package, Page Heap, or CI execution was performed for this checkpoint. The owner must run the focused Windows validation before these tests are classified as executed.
+
+## 31. ENG-R26-PI final Windows validation and task closeout — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+**Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
+
+The source implementation remains anchored at b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97; this dated record adds owner-reported validation evidence and does not change application source. The focused tests are not a full-suite rerun. Outstanding adjacent work remains separately tracked under ENG-R22, ENG-R21, ENG-R28, and clean-machine package acceptance.
