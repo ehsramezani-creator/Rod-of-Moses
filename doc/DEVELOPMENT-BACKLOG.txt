@@ -472,6 +472,8 @@ Review boundary: this was the implementer's static source/documentation review o
 
 | CP-09 | Add test-only process API injection and real-child failure/recovery tests | `e7e82562e3b78eee34736b06045cabc1c361815d` | `InputSource/ProcessIsolation/include/WindowsWorkerProcess.h`; `InputSource/ProcessIsolation/src/WindowsWorkerProcess.cpp`; `InputSource/ProcessIsolation/tests/CaptureWorkerProcessTests.cpp`; `doc/17-process-isolation-architecture-EN.md`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/DEVELOPMENT-BACKLOG.txt` | Test-only wrappers cover termination, wait, and exit-code observation; tests restore native calls and reap actual children. Not built/run. |
 
+| CP-10 | Refresh repository instruction snapshot and dated project history for CP-09 | `3ccb4afaa792e7fee6be30a3b9d27459e89730f0` | `AGENTS.md`; `doc/01-project-status-and-development-history.txt` | Read back; explicitly states process API fault tests are defined but not executed and retains the unresolved named-pipe wait edge |
+
 ### Execution notes and stop conditions
 
 - Review work is read-only until a concrete, bounded change is justified.
