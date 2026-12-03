@@ -94,6 +94,7 @@ int wmain(int argc,wchar_t**argv){
  runFaultCase(argv[2],L"disconnect",std::chrono::seconds(2),"clean child exit after handshake is rejected",captureipc::MessageType::Open,0U);
  runFaultCase(argv[2],L"pipe-loss",std::chrono::seconds(2),"transport loss while child remains alive is rejected",captureipc::MessageType::Open,0xE100U);
  runFaultCase(argv[2],L"abrupt-exit-after-request",std::chrono::seconds(2),"abrupt child-process termination during an outstanding request is detected and reaped",captureipc::MessageType::Open,0xC001U);
+ runFaultCase(argv[2],L"unhandled-access-violation",std::chrono::seconds(2),"unhandled worker access violation is detected and reaped",captureipc::MessageType::Open,EXCEPTION_ACCESS_VIOLATION);
  runFaultCase(argv[2],L"delay",std::chrono::milliseconds(150),"delayed worker deadline enforced",captureipc::MessageType::Open,0xE100U);
  runFaultCase(argv[2],L"wrong-id",std::chrono::seconds(2),"wrong request ID rejected");
  runFaultCase(argv[2],L"wrong-type",std::chrono::seconds(2),"wrong response type rejected");
