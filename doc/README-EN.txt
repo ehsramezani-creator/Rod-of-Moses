@@ -64,11 +64,13 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 - When a newer dated record conflicts with an older status, retain the older entry as history and identify the newer record that supersedes it.
 - Eleven historical source-document bodies have been retired from the develop tree; use Section 9 to distinguish absent provenance paths from the two retained historical records.
 - Root `AGENTS.md` is the single mandatory repository entry point, durable operating-rule source, and central navigation document. The former root `rmf.txt` and `temp.txt` contents were consolidated into `AGENTS.md` and canonical documents, then the two root files were retired on 2026-12-03. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register. Durable status, history, decisions, and backlogs belong in their owning canonical documents.
+- Root `ROLES-CATALOG.txt` is the canonical consolidated role catalog. It contains the complete contents of all 27 former `roles/` text files, preserving each original relative path and source blob SHA. The original `roles/` directory was retired after read-back verification on 2026-12-03.
 - `project-analysis/` and WoW_CV_Project_Registry.csv are part of the current documentation set and are indexed below.
 
 ## Current file inventory on develop
 
 ### Canonical topic and supporting documents
+- `ROLES-CATALOG.txt` (complete consolidated role catalog)
 - `doc/README-EN.txt`
 - `doc/DEVELOPMENT-BACKLOG.txt`
 - `doc/01-project-status-and-development-history.txt`

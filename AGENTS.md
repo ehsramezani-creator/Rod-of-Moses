@@ -8,7 +8,7 @@
 2. This `AGENTS.md` is the single repository-wide instruction and navigation source.
 3. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for unfinished, paused, acceptance, and approval-gated tasks.
 4. The canonical topic documents under `doc/` own technical specifications, decisions, dated status, and evidence as mapped below.
-5. `roles/README.txt` and the selected role files define responsibilities and expertise, not permissions.
+5. `ROLES-CATALOG.txt` defines role responsibilities and expertise, not permissions.
 6. Git source and exact target-branch evidence outrank summaries. Preserve historical evidence with its date and scope; do not silently promote it to current fact.
 
 When records conflict, prefer the latest explicit Project Owner instruction, then current source and current backlog, then latest commit-specific validation, then later dated history, then older snapshots and proposals. Stop for the Project Owner if a conflict affects scope, permissions, product intent, architecture, or acceptance.
@@ -36,7 +36,7 @@ Additional safety constraints:
 
 ### Before editing
 1. Read this file from `develop`; confirm the live `develop` HEAD and inspect the exact target paths.
-2. Read `roles/README.txt` and only the role instructions needed for the task.
+2. Read `ROLES-CATALOG.txt` and only the role sections needed for the task.
 3. Read the relevant canonical topic documents and the current central backlog. Do not read unrelated technical material merely to create activity.
 4. Define the bounded objective, in-scope/out-of-scope paths, dependencies, acceptance criteria, approval gates, and validation boundary.
 5. Distinguish current source facts, design decisions, historical evidence, user-reported validation, executed tests, and proposals.
@@ -56,7 +56,7 @@ Additional safety constraints:
 
 ## 4. Role assignment and this agent's operating role
 
-Start with `roles/README.txt`, select the smallest role set that covers the task, and read each selected role file.
+Start with `ROLES-CATALOG.txt`, select the smallest role set that covers the task, and read the corresponding role sections.
 
 For coordinated repository/documentation work, this agent operates as:
 - **Primary — Technical Lead:** coordinates the task, selects compatible roles, sequences integration, checks technical consistency, and escalates owner/architecture decisions.
@@ -132,7 +132,7 @@ These cautions do not authorize security-setting changes, workflow changes, depe
 
 ## 9. Evidence and stop conditions
 
-Use the evidence labels in `roles/README.txt`: current source verified, test defined, automated test executed, manual validation reported, CI verified, design accepted, proposed/roadmap, static finding, and unknown/not established.
+Use the evidence labels in `ROLES-CATALOG.txt` (section `6. EVIDENCE AND STATUS DISCIPLINE`): current source verified, test defined, automated test executed, manual validation reported, CI verified, design accepted, proposed/roadmap, static finding, and unknown/not established.
 
 Stop and ask the Project Owner when scope, permissions, product intent, architecture approval, source baseline, acceptance, or required validation is unclear. Never infer approval from silence, a commit, a passing test, or a roadmap entry.
 
