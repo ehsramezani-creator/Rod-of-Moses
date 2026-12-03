@@ -155,6 +155,115 @@ void runUnconfirmedCancellationScenario(const std::wstring& helperPath)
     check(!pipe.connected(), "closed pipe is no longer connected");
 }
 
+
+struct ProcessApiFaultState final
+{
+    bool failTermination = false;
+    bool forceWaitTimeout = false;
+    bool failExitCode = false;
+    unsigned int terminationCalls = 0;
+    unsigned int forcedWaitCalls = 0;
+};
+
+BOOL WINAPI injectedTerminateJobObject(HANDLE job, UINT exitCode, void* context)
+{
+    auto* state = static_cast<ProcessApiFaultState*>(context);
+    if (state && state->failTermination)
+    {
+        ++state->terminationCalls;
+        SetLastError(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+    return ::TerminateJobObject(job, exitCode);
+}
+
+BOOL WINAPI injectedTerminateProcess(HANDLE process, UINT exitCode, void* context)
+{
+    auto* state = static_cast<ProcessApiFaultState*>(context);
+    if (state && state->failTermination)
+    {
+        ++state->terminationCalls;
+        SetLastError(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+    return ::TerminateProcess(process, exitCode);
+}
+
+DWORD WINAPI injectedProcessWait(HANDLE handle, DWORD timeout, void* context)
+{
+    auto* state = static_cast<ProcessApiFaultState*>(context);
+    if (state && state->forceWaitTimeout)
+    {
+        ++state->forcedWaitCalls;
+        return WAIT_TIMEOUT;
+    }
+    return ::WaitForSingleObject(handle, timeout);
+}
+
+BOOL WINAPI injectedGetExitCodeProcess(HANDLE process, LPDWORD exitCode, void* context)
+{
+    auto* state = static_cast<ProcessApiFaultState*>(context);
+    if (state && state->failExitCode)
+    {
+        SetLastError(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+    return ::GetExitCodeProcess(process, exitCode);
+}
+
+void runInjectedTerminationFailureScenario(const std::wstring& helperPath)
+{
+    ProcessApiFaultState state;
+    state.failTermination = true;
+    state.forceWaitTimeout = true;
+    const captureipc::WindowsWorkerProcessTestHooks hooks{
+        &injectedTerminateJobObject, &injectedTerminateProcess,
+        &injectedProcessWait, &injectedGetExitCodeProcess, &state};
+    captureipc::WindowsWorkerProcess process(&hooks);
+    std::string error;
+    check(process.launch(helperPath, {L"--hang", L"0"}, L"", error),
+          "termination-failure fixture worker launches");
+    check(!process.terminateAndWait(std::chrono::milliseconds(20), 0xE004, error),
+          "injected termination and reap failure is reported");
+    check(process.state() == captureipc::WorkerProcessState::Unreaped,
+          "failed termination/wait retains the worker as Unreaped");
+    check(state.terminationCalls == 2 && state.forcedWaitCalls >= 2,
+          "both termination APIs and process waits were deterministically intercepted");
+
+    // Restore the real Win32 APIs before cleanup; the test must never leave a
+    // deliberately retained child running after its own successful exit.
+    state.failTermination = false;
+    state.forceWaitTimeout = false;
+    check(process.terminateAndWait(std::chrono::seconds(5), 0xE005, error),
+          "real Win32 termination and confirmed reap recover the retained worker");
+    check(process.state() == captureipc::WorkerProcessState::Reaped,
+          "recovered worker reaches Reaped after actual OS confirmation");
+}
+
+void runInjectedExitCodeFailureScenario(const std::wstring& helperPath)
+{
+    ProcessApiFaultState state;
+    state.failExitCode = true;
+    const captureipc::WindowsWorkerProcessTestHooks hooks{
+        &injectedTerminateJobObject, &injectedTerminateProcess,
+        &injectedProcessWait, &injectedGetExitCodeProcess, &state};
+    captureipc::WindowsWorkerProcess process(&hooks);
+    std::string error;
+    DWORD exitCode = 0;
+    check(process.launch(helperPath, {L"--exit", L"37"}, L"", error),
+          "exit-code-failure fixture worker launches");
+    check(!process.waitForExit(std::chrono::seconds(5), &exitCode, error),
+          "injected GetExitCodeProcess failure is reported after process signal");
+    check(process.state() == captureipc::WorkerProcessState::Unreaped,
+          "unobserved exit code retains process handles as Unreaped");
+
+    state.failExitCode = false;
+    check(process.waitForExit(std::chrono::seconds(5), &exitCode, error),
+          "real exit-code query recovers after injected API failure");
+    check(exitCode == 37 && process.state() == captureipc::WorkerProcessState::Reaped,
+          "recovered exit observation confirms expected code and reaps process");
+}
+
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -189,6 +298,9 @@ int wmain(int argc, wchar_t** argv)
     check(blocked.state() == captureipc::WorkerProcessState::Reaped,
           "terminated process is reaped");
 
+    runInjectedTerminationFailureScenario(helperPath);
+    runInjectedExitCodeFailureScenario(helperPath);
+
     captureipc::WindowsWorkerProcess invalid;
     check(!invalid.launch(L"Z:\\missing\\InputSourceWorker.exe", {}, L"", error),
           "missing executable fails closed");
@@ -199,7 +311,7 @@ int wmain(int argc, wchar_t** argv)
     runPipeScenario(helperPath, 4U * 1024U, 64U, false);
     runUnconfirmedCancellationScenario(helperPath);
 
-    std::cout << "All CaptureWorkerProcess and named-pipe tests passed, including unconfirmed cancellation retention.\n";
+    std::cout << "All CaptureWorkerProcess and named-pipe tests passed, including injected termination/reap and exit-code failures.\n";
     return EXIT_SUCCESS;
 }
 

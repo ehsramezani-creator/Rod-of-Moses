@@ -1577,3 +1577,16 @@ This entry supersedes only the statement in Section 26.65 that the worker access
 - **GitHub Issues:** the linked repository issue search returned no open or closed Issues; there were no existing issue records to reconcile in this review.
 
 No Build, CTest, GUI, hardware, Page Heap, package, or CI execution was performed. This is implementer static review, not independent review. See document 17 Section 18.23 and the execution ledger in the central backlog.
+ 
+## 26.67 Test-only process API fault injection and recovery coverage — 2026-12-03
+
+The previous Section 26.66 feasibility note is superseded for the process-wrapper APIs only. A test-only injection seam now covers `TerminateJobObject`, `TerminateProcess`, `WaitForSingleObject`, and `GetExitCodeProcess` in `WindowsWorkerProcess`. The seam is compiled only under `CAPTUREIPC_ENABLE_TEST_HOOKS`; each instance receives its own callback/context set, and production builds without that definition call the native Win32 APIs directly.
+
+Two real-child regression scenarios were added to `CaptureWorkerProcessTests`:
+
+1. Force both termination APIs to fail with `ERROR_ACCESS_DENIED` and force process waits to time out. Verify the wrapper reports `Unreaped`, then restore native APIs and require successful termination and confirmed reap of the same child.
+2. Allow a short-lived child to exit, force `GetExitCodeProcess` to fail, verify the wrapper retains its process handles in `Unreaped`, then restore the native query and require the expected exit code and confirmed reap.
+
+These tests are source-defined only and have not been built or executed. They do not model a permanently unreapable OS process. The separate `WindowsNamedPipe::closeAfterPeerExit` final event-wait/lifetime edge remains unresolved because safe recovery from a failed wait requires independently retained pending-I/O storage; this new process seam does not address it.
+
+No production lifecycle policy change is intended. No Build, CTest, GUI, hardware, Page Heap, package, or CI execution is claimed. See document 17 Section 18.24 and central backlog checkpoint CP-09.

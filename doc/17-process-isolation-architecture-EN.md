@@ -537,3 +537,16 @@ A follow-up read-only review of the current `develop` implementation traced the 
 **ENG-R28 geometry boundary:** `CoordinateTransformV1` defines the supported coordinate spaces and an optional `sourceGeometryRevision`, but the produced transform currently records only the normalized-frame-to-standardized-source-frame affine stage plus source/session/frame provenance. `SourceDescriptor` carries no exact per-frame geometry snapshot. Source-client/window/desktop transform composition, geometry revision changes, and stale-result rejection against move/resize/DPI/monitor changes remain unimplemented; do not infer them from HWND or frame dimensions.
 
 No Build, CTest, GUI, hardware, Page Heap, package, or CI execution was performed for this review. The new access-violation test is not yet validated. See ENG-R22/ENG-R28 and GH-AUTO-01–GH-AUTO-10 in the central backlog.
+ 
+### 18.24 Test-only process API fault injection and recovery tests — 2026-12-03
+
+A narrowly scoped test seam is now implemented in `WindowsWorkerProcess` for `TerminateJobObject`, `TerminateProcess`, `WaitForSingleObject`, and `GetExitCodeProcess`.
+
+- The seam is compiled only when `CAPTUREIPC_ENABLE_TEST_HOOKS` is enabled. Its callbacks and context are attached to an individual `WindowsWorkerProcess` instance; a null hook preserves direct native Win32 behavior.
+- The termination-failure scenario launches a real contained child, injects denial from both termination APIs and a wait timeout, and verifies that the process wrapper remains `Unreaped`. It then disables fault injection, calls the real Win32 APIs, and requires confirmed process exit/reap before the test continues.
+- The exit-code scenario launches a real short-lived child, injects a `GetExitCodeProcess` failure after the process is signaled, verifies that process handles remain retained in `Unreaped`, then restores the real query and verifies the expected exit code and confirmed reap.
+- The tests do not intentionally leave a child alive at test completion. This seam tests process-wrapper failure handling and recovery; it does not simulate a permanently unreapable OS process or claim that all kernel failure modes are reproducible.
+- Production builds without test hooks continue to call the native Win32 APIs directly. No public runtime behavior or process lifecycle policy is intentionally changed.
+- The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait result/lifetime edge remains unresolved. It is not safe to treat the process API seam as coverage for that issue: a failed event wait would require pending-I/O storage to remain independently alive beyond the pipe object's lifetime.
+
+The new process API fault-injection tests and the previously added unhandled Access Violation test are **defined in source but not built or executed**. No Build, CTest, GUI, hardware, Page Heap, package, or CI execution was performed. See central backlog GH-AUTO-05/GH-AUTO-17 and checkpoint CP-09.

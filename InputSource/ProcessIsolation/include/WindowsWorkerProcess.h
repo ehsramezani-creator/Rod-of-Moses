@@ -16,6 +16,17 @@
 
 namespace captureipc
 {
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+struct WindowsWorkerProcessTestHooks final
+{
+    BOOL (WINAPI* terminateJobObject)(HANDLE job, UINT exitCode, void* context) = nullptr;
+    BOOL (WINAPI* terminateProcess)(HANDLE process, UINT exitCode, void* context) = nullptr;
+    DWORD (WINAPI* waitForSingleObject)(HANDLE handle, DWORD timeout, void* context) = nullptr;
+    BOOL (WINAPI* getExitCodeProcess)(HANDLE process, LPDWORD exitCode, void* context) = nullptr;
+    void* context = nullptr;
+};
+#endif
+
 enum class WorkerProcessState
 {
     NotStarted,
@@ -29,6 +40,10 @@ class WindowsWorkerProcess final
 {
 public:
     WindowsWorkerProcess() = default;
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    explicit WindowsWorkerProcess(const WindowsWorkerProcessTestHooks* testHooks) noexcept
+        : testHooks_(testHooks) {}
+#endif
     ~WindowsWorkerProcess();
 
     WindowsWorkerProcess(const WindowsWorkerProcess&) = delete;
@@ -59,6 +74,10 @@ public:
 private:
     static std::wstring quoteArgument(const std::wstring& argument);
     static DWORD timeoutToMilliseconds(std::chrono::milliseconds timeout) noexcept;
+    DWORD waitForSingleObject(HANDLE handle, DWORD timeout) const noexcept;
+    BOOL terminateJobObject(HANDLE job, UINT exitCode) const noexcept;
+    BOOL terminateProcess(HANDLE process, UINT exitCode) const noexcept;
+    BOOL getExitCodeProcess(HANDLE process, LPDWORD exitCode) const noexcept;
     void closeAfterConfirmedExit() noexcept;
 
     HANDLE job_ = nullptr;
@@ -66,6 +85,9 @@ private:
     HANDLE primaryThread_ = nullptr;
     DWORD processId_ = 0;
     WorkerProcessState state_ = WorkerProcessState::NotStarted;
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    const WindowsWorkerProcessTestHooks* testHooks_ = nullptr;
+#endif
 };
 } // namespace captureipc
 

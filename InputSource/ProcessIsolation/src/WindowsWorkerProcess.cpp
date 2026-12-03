@@ -30,13 +30,13 @@ WindowsWorkerProcess::~WindowsWorkerProcess()
     // destroying this object. During final application teardown, closing the
     // Job Object is the fail-safe that requests termination of any remaining
     // child; no shared-memory transport is owned by this process wrapper.
-    if (process_ && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
+    if (process_ && waitForSingleObject(process_, 0) == WAIT_TIMEOUT)
     {
         if (job_)
-            static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
+            static_cast<void>(terminateJobObject(job_, ERROR_PROCESS_ABORTED));
         // Also cover the startup-failure case where Job Object assignment
         // itself failed and the suspended process is not a job member.
-        static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
+        static_cast<void>(terminateProcess(process_, ERROR_PROCESS_ABORTED));
     }
     if (job_)
     {
@@ -48,6 +48,42 @@ WindowsWorkerProcess::~WindowsWorkerProcess()
         CloseHandle(process_);
         process_ = nullptr;
     }
+}
+
+DWORD WindowsWorkerProcess::waitForSingleObject(HANDLE handle, DWORD timeout) const noexcept
+{
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    if (testHooks_ && testHooks_->waitForSingleObject)
+        return testHooks_->waitForSingleObject(handle, timeout, testHooks_->context);
+#endif
+    return ::WaitForSingleObject(handle, timeout);
+}
+
+BOOL WindowsWorkerProcess::terminateJobObject(HANDLE job, UINT exitCode) const noexcept
+{
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    if (testHooks_ && testHooks_->terminateJobObject)
+        return testHooks_->terminateJobObject(job, exitCode, testHooks_->context);
+#endif
+    return ::TerminateJobObject(job, exitCode);
+}
+
+BOOL WindowsWorkerProcess::terminateProcess(HANDLE process, UINT exitCode) const noexcept
+{
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    if (testHooks_ && testHooks_->terminateProcess)
+        return testHooks_->terminateProcess(process, exitCode, testHooks_->context);
+#endif
+    return ::TerminateProcess(process, exitCode);
+}
+
+BOOL WindowsWorkerProcess::getExitCodeProcess(HANDLE process, LPDWORD exitCode) const noexcept
+{
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+    if (testHooks_ && testHooks_->getExitCodeProcess)
+        return testHooks_->getExitCodeProcess(process, exitCode, testHooks_->context);
+#endif
+    return ::GetExitCodeProcess(process, exitCode);
 }
 
 std::wstring WindowsWorkerProcess::quoteArgument(const std::wstring& argument)
@@ -163,8 +199,8 @@ bool WindowsWorkerProcess::launch(
         if (!AssignProcessToJobObject(job_, process_))
         {
             const DWORD failure = GetLastError();
-            static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
-            const DWORD waitResult = WaitForSingleObject(process_, INFINITE);
+            static_cast<void>(terminateProcess(process_, ERROR_PROCESS_ABORTED));
+            const DWORD waitResult = waitForSingleObject(process_, INFINITE);
             error = windowsError("AssignProcessToJobObject", failure);
             if (waitResult == WAIT_OBJECT_0)
             {
@@ -185,8 +221,8 @@ bool WindowsWorkerProcess::launch(
         if (resumeResult == static_cast<DWORD>(-1))
         {
             const DWORD failure = GetLastError();
-            static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
-            const DWORD waitResult = WaitForSingleObject(process_, INFINITE);
+            static_cast<void>(terminateJobObject(job_, ERROR_PROCESS_ABORTED));
+            const DWORD waitResult = waitForSingleObject(process_, INFINITE);
             error = windowsError("ResumeThread", failure);
             if (waitResult == WAIT_OBJECT_0)
             {
@@ -212,10 +248,10 @@ bool WindowsWorkerProcess::launch(
         error = "Unexpected exception while launching worker process.";
         if (process_)
         {
-            static_cast<void>(TerminateProcess(process_, ERROR_PROCESS_ABORTED));
+            static_cast<void>(terminateProcess(process_, ERROR_PROCESS_ABORTED));
             if (job_)
-                static_cast<void>(TerminateJobObject(job_, ERROR_PROCESS_ABORTED));
-            if (WaitForSingleObject(process_, INFINITE) == WAIT_OBJECT_0)
+                static_cast<void>(terminateJobObject(job_, ERROR_PROCESS_ABORTED));
+            if (waitForSingleObject(process_, INFINITE) == WAIT_OBJECT_0)
             {
                 closeAfterConfirmedExit();
                 state_ = WorkerProcessState::Failed;
@@ -250,7 +286,7 @@ bool WindowsWorkerProcess::waitForExit(
         return state_ == WorkerProcessState::Reaped;
     }
 
-    const DWORD waitResult = WaitForSingleObject(process_, timeoutToMilliseconds(timeout));
+    const DWORD waitResult = waitForSingleObject(process_, timeoutToMilliseconds(timeout));
     if (waitResult == WAIT_TIMEOUT)
     {
         error = "Worker process did not exit before the supervisor deadline.";
@@ -264,7 +300,7 @@ bool WindowsWorkerProcess::waitForExit(
     }
 
     DWORD observedExitCode = 0;
-    if (!GetExitCodeProcess(process_, &observedExitCode))
+    if (!getExitCodeProcess(process_, &observedExitCode))
     {
         error = windowsError("GetExitCodeProcess", GetLastError());
         state_ = WorkerProcessState::Unreaped;
@@ -292,16 +328,16 @@ bool WindowsWorkerProcess::terminateAndWait(
         return state_ == WorkerProcessState::Reaped;
     }
 
-    if (WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
+    if (waitForSingleObject(process_, 0) == WAIT_TIMEOUT)
     {
         const BOOL jobTerminationRequested =
-            TerminateJobObject(job_, terminationExitCode);
+            terminateJobObject(job_, terminationExitCode);
         const DWORD jobFailure = jobTerminationRequested ? ERROR_SUCCESS : GetLastError();
 
         // TerminateProcess also covers a process whose Job Object assignment
         // failed during startup; an already-exiting process may report ACCESS_DENIED.
         const BOOL processTerminationRequested =
-            TerminateProcess(process_, terminationExitCode);
+            terminateProcess(process_, terminationExitCode);
         const DWORD processFailure =
             processTerminationRequested ? ERROR_SUCCESS : GetLastError();
 
@@ -328,7 +364,7 @@ bool WindowsWorkerProcess::isRunning() const noexcept
     if (!process_ || (state_ != WorkerProcessState::Running &&
                       state_ != WorkerProcessState::Unreaped))
         return false;
-    return WaitForSingleObject(process_, 0) == WAIT_TIMEOUT;
+    return waitForSingleObject(process_, 0) == WAIT_TIMEOUT;
 }
 
 void WindowsWorkerProcess::closeAfterConfirmedExit() noexcept
