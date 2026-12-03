@@ -434,7 +434,7 @@ Review boundary: this was the implementer's static source/documentation review o
 | GH-AUTO-17 | Add or revise focused unit/integration tests for such changes | AV + TERMINATION/WAIT/EXIT-CODE FAILURE TESTS ADDED — NOT EXECUTED — CP-01/02/09 |
 | GH-AUTO-18 | Change CMake/build configuration only where a concrete source/test issue requires it | REVIEWED — NO CMAKE CHANGE REQUIRED; EXISTING CHILD TARGET WIRED |
 | GH-AUTO-19 | Update developer instructions/guides and cross-references affected by completed changes | UPDATED — DOC 01/10/17 AND AGENTS — CP-04/05/06/07 |
-| GH-AUTO-20 | Final diff review, commit/readback verification, and checkpoint reconciliation | COMPLETE — all changed paths read back; final ledger commit recorded below |
+| GH-AUTO-20 | Final diff review, commit/readback verification, and checkpoint reconciliation | COMPLETE — CP-09 commit and all six changed paths read back from `develop` |
 
 ### Checkpoint ledger
 
@@ -470,7 +470,7 @@ Review boundary: this was the implementer's static source/documentation review o
 
 | CP-08 | Reconcile all task statuses/checkpoints after final static review | `6afa85cd72ef1d3856d55affaadba9ec04058784` | `doc/DEVELOPMENT-BACKLOG.txt` | Verified as `develop` HEAD; seven changed paths read back; compare from baseline shows 10 commits and only the seven intended paths; no Build/CTest/GUI/CI run |
 
-| CP-09 | Add test-only process API injection and real-child failure/recovery tests | `PENDING_COMMIT` | `InputSource/ProcessIsolation/include/WindowsWorkerProcess.h`; `InputSource/ProcessIsolation/src/WindowsWorkerProcess.cpp`; `InputSource/ProcessIsolation/tests/CaptureWorkerProcessTests.cpp`; `doc/17-process-isolation-architecture-EN.md`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/DEVELOPMENT-BACKLOG.txt` | Test-only wrappers cover termination, wait, and exit-code observation; tests restore native calls and reap actual children. Not built/run. |
+| CP-09 | Add test-only process API injection and real-child failure/recovery tests | `e7e82562e3b78eee34736b06045cabc1c361815d` | `InputSource/ProcessIsolation/include/WindowsWorkerProcess.h`; `InputSource/ProcessIsolation/src/WindowsWorkerProcess.cpp`; `InputSource/ProcessIsolation/tests/CaptureWorkerProcessTests.cpp`; `doc/17-process-isolation-architecture-EN.md`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/DEVELOPMENT-BACKLOG.txt` | Test-only wrappers cover termination, wait, and exit-code observation; tests restore native calls and reap actual children. Not built/run. |
 
 ### Execution notes and stop conditions
 
