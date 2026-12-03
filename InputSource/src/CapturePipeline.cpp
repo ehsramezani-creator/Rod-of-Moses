@@ -264,6 +264,7 @@ void CapturePipeline::beginPendingOpen()
             event.epoch = requestEpoch;
             event.sourceLabel = sourceLabel;
             event.openInfo = *outcome.openInfo;
+            event.workerProcessId = session_ ? session_->workerProcessId() : 0;
             event.sourceDescriptor = latestSourceDescriptor_;
             publish(std::move(event));
         });

@@ -397,6 +397,11 @@ std::optional<CaptureWorkerSession::OpenInfo> CaptureWorkerSession::openInfo() c
     return openInfo_;
 }
 
+DWORD CaptureWorkerSession::workerProcessId() const noexcept
+{
+    return controller_ ? controller_->workerProcessId() : 0;
+}
+
 std::optional<captureipc::SourceConfiguration> CaptureWorkerSession::sourceConfiguration() const
 {
     return configuration_;

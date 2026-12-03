@@ -471,3 +471,12 @@ The pipeline enforces one in-flight Read and one outstanding presentation acknow
 **Test definitions:** five Windows integration targets (CapturePipelineIntegrationTests, CapturePipelineLifecycleIntegrationTests, CapturePipelineSchedulingIntegrationTests, CapturePipelineFailureInjectionTests, and CapturePipelineNoFrameYetIntegrationTests) cover generated Recorded delivery, A→B switching, Seek target/range and latest-target coalescing behind an in-flight Read, invalid-source recovery, stale-epoch filtering, Pause/Resume, repeated Read requests, callback affinity, session provenance, EOF, and confirmed shutdown. FrameNormalizer/AdaptorProcessor tests cover provenance propagation, mismatch rejection, and same-source session replacement.
 
 **Remaining:** actual child-process crash/pipe-loss injection remains incomplete. Live NoFrameYet polling is covered through an injected session; physical Webcam polling and device lifecycle still require owner validation. Backend cancellation/maximum-blocking contracts remain unqualified. No Configure, Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was performed for these commits.
+
+
+## 30. Process retirement ordering and named-pipe I/O lifetime hardening — 2026-12-03
+
+The Phase 2C lifecycle test now carries the actual worker PID in the Opened event. It independently opens a synchronization handle for worker A and checks that the handle is signaled inside the per-instance session factory immediately before replacement session B is constructed. Since startAndOpen is called only after the factory returns, this directly tests the old-worker-exit-before-new-worker-creation boundary. The assertion is source-defined and awaits owner-run Windows validation.
+
+The named-pipe transport now stores each active OVERLAPPED, event, I/O buffer, and pipe-handle reference in a stable heap allocation. Final event-wait failure leaves that allocation and endpoint state intact; the supervisor remains Unreaped and does not publish a successful stop. If object destruction occurs while the wait is still unconfirmed, the pending allocation and handles are intentionally quarantined until process exit. This prevents freeing kernel-referenced storage at the cost of a fail-safe process-lifetime retention. See document 17 Section 18.27 and backlog ENG-R26-PI / CP-14.
+
+No Build, CTest, GUI, hardware, or package validation is claimed for this change.

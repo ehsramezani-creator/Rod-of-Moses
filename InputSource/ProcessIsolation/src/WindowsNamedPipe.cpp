@@ -12,6 +12,14 @@
 
 namespace captureipc
 {
+struct WindowsNamedPipe::PendingIoStorage final
+{
+    HANDLE pipe = INVALID_HANDLE_VALUE;
+    HANDLE event = nullptr;
+    OVERLAPPED overlapped{};
+    std::vector<std::byte> ioBuffer;
+};
+
 namespace
 {
 std::string windowsError(const char* operation, DWORD code)
@@ -84,9 +92,24 @@ std::uint64_t readLittleEndian64(const std::byte* bytes) noexcept
 }
 }
 
+WindowsNamedPipe::WindowsNamedPipe() = default;
+#ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
+WindowsNamedPipe::WindowsNamedPipe(const WindowsNamedPipeTestHooks* testHooks) noexcept
+    : testHooks_(testHooks) {}
+#endif
+
 WindowsNamedPipe::~WindowsNamedPipe()
 {
     closeAfterPeerExit();
+    if (pending_ && pendingStorage_)
+    {
+        // The OS may still reference this OVERLAPPED and buffer. Leak the
+        // stable heap allocation and its pipe/event handles if completion
+        // cannot be confirmed; freeing it would create a kernel use-after-free.
+        pendingStorage_->pipe = pipe_;
+        pipe_ = INVALID_HANDLE_VALUE;
+        static_cast<void>(pendingStorage_.release());
+    }
 }
 
 DWORD WindowsNamedPipe::waitForSingleObject(HANDLE handle, DWORD timeout) noexcept
@@ -223,28 +246,38 @@ bool WindowsNamedPipe::beginPending(std::string& error)
         return false;
     }
 
-    pendingEvent_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!pendingEvent_)
+    pendingStorage_ = std::make_unique<PendingIoStorage>();
+    pendingStorage_->pipe = pipe_;
+    pendingStorage_->event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!pendingStorage_->event)
     {
-        error = windowsError("CreateEventW", GetLastError());
+        const DWORD failure = GetLastError();
+        pendingStorage_.reset();
+        error = windowsError("CreateEventW", failure);
         return false;
     }
 
-    overlapped_ = {};
-    overlapped_.hEvent = pendingEvent_;
+    pendingStorage_->overlapped = {};
+    pendingStorage_->overlapped.hEvent = pendingStorage_->event;
+    pendingStorage_->ioBuffer = std::move(ioBuffer_);
     pending_ = true;
+    unconfirmedIo_ = false;
     return true;
 }
 
 void WindowsNamedPipe::resetPending() noexcept
 {
-    if (pendingEvent_)
+    if (pendingStorage_)
     {
-        CloseHandle(pendingEvent_);
-        pendingEvent_ = nullptr;
+        if (pendingStorage_->event)
+            CloseHandle(pendingStorage_->event);
+        pendingStorage_->event = nullptr;
+        pendingStorage_->overlapped = {};
+        ioBuffer_ = std::move(pendingStorage_->ioBuffer);
+        pendingStorage_.reset();
     }
-    overlapped_ = {};
     pending_ = false;
+    unconfirmedIo_ = false;
 }
 
 DWORD WindowsNamedPipe::timeoutToMilliseconds(std::chrono::milliseconds timeout) noexcept
@@ -259,10 +292,10 @@ bool WindowsNamedPipe::waitPending(std::chrono::milliseconds timeout,
                                    DWORD& transferred, std::string& error)
 {
     transferred = 0;
-    const DWORD wait = waitForSingleObject(pendingEvent_, timeoutToMilliseconds(timeout));
+    const DWORD wait = waitForSingleObject(pendingStorage_->event, timeoutToMilliseconds(timeout));
     if (wait == WAIT_OBJECT_0)
     {
-        const BOOL completed = GetOverlappedResult(pipe_, &overlapped_, &transferred, FALSE);
+        const BOOL completed = GetOverlappedResult(pipe_, &pendingStorage_->overlapped, &transferred, FALSE);
         const DWORD failure = completed ? ERROR_SUCCESS : GetLastError();
         resetPending();
         if (!completed)
@@ -278,7 +311,7 @@ bool WindowsNamedPipe::waitPending(std::chrono::milliseconds timeout,
         return false;
     }
 
-    if (!CancelIoEx(pipe_, &overlapped_))
+    if (!CancelIoEx(pipe_, &pendingStorage_->overlapped))
     {
         const DWORD failure = GetLastError();
         if (failure != ERROR_NOT_FOUND)
@@ -291,10 +324,10 @@ bool WindowsNamedPipe::waitPending(std::chrono::milliseconds timeout,
     // Keep OVERLAPPED, event, and its backing buffer alive unless cancellation
     // completion is actually observed. A failed confirmation poisons this
     // endpoint until the peer has exited and closeAfterPeerExit is called.
-    const DWORD cancellationWait = waitForSingleObject(pendingEvent_, 0);
+    const DWORD cancellationWait = waitForSingleObject(pendingStorage_->event, 0);
     if (cancellationWait == WAIT_OBJECT_0)
     {
-        const BOOL completed = GetOverlappedResult(pipe_, &overlapped_, &transferred, FALSE);
+        const BOOL completed = GetOverlappedResult(pipe_, &pendingStorage_->overlapped, &transferred, FALSE);
         const DWORD failure = completed ? ERROR_SUCCESS : GetLastError();
         resetPending();
         if (completed)
@@ -324,7 +357,7 @@ bool WindowsNamedPipe::accept(std::chrono::milliseconds timeout, std::string& er
         !beginPending(error))
         return false;
 
-    const BOOL result = ConnectNamedPipe(pipe_, &overlapped_);
+    const BOOL result = ConnectNamedPipe(pipe_, &pendingStorage_->overlapped);
     if (result)
     {
         resetPending();
@@ -370,7 +403,7 @@ bool WindowsNamedPipe::readExact(std::byte* destination, std::size_t size,
         const DWORD request = static_cast<DWORD>(std::min<std::size_t>(
             size - offset, static_cast<std::size_t>(std::numeric_limits<DWORD>::max())));
         DWORD transferred = 0;
-        const BOOL result = ReadFile(pipe_, destination + offset, request, &transferred, &overlapped_);
+        const BOOL result = ReadFile(pipe_, destination + offset, request, &transferred, &pendingStorage_->overlapped);
         if (!result)
         {
             const DWORD failure = GetLastError();
@@ -418,7 +451,7 @@ bool WindowsNamedPipe::writeExact(const std::byte* source, std::size_t size,
         const DWORD request = static_cast<DWORD>(std::min<std::size_t>(
             size - offset, static_cast<std::size_t>(std::numeric_limits<DWORD>::max())));
         DWORD transferred = 0;
-        const BOOL result = WriteFile(pipe_, source + offset, request, &transferred, &overlapped_);
+        const BOOL result = WriteFile(pipe_, source + offset, request, &transferred, &pendingStorage_->overlapped);
         if (!result)
         {
             const DWORD failure = GetLastError();
@@ -540,28 +573,35 @@ bool WindowsNamedPipe::receive(WireMessage& message, std::size_t maximumPayloadB
 
 void WindowsNamedPipe::closeAfterPeerExit() noexcept
 {
+    if (pending_ && pendingStorage_)
+    {
+        // Process exit does not prove that the local overlapped operation has
+        // completed. Retain every referenced object unless the event signals.
+        static_cast<void>(CancelIoEx(pipe_, &pendingStorage_->overlapped));
+        const DWORD wait = waitForSingleObject(pendingStorage_->event, INFINITE);
+        if (wait != WAIT_OBJECT_0)
+        {
+            unconfirmedIo_ = true;
+            faulted_ = true;
+            return;
+        }
+
+        DWORD transferred = 0;
+        static_cast<void>(GetOverlappedResult(
+            pipe_, &pendingStorage_->overlapped, &transferred, FALSE));
+        resetPending();
+    }
+
     if (pipe_ != INVALID_HANDLE_VALUE)
     {
-        if (pending_)
-            static_cast<void>(CancelIoEx(pipe_, nullptr));
         CloseHandle(pipe_);
         pipe_ = INVALID_HANDLE_VALUE;
     }
 
-    if (pendingEvent_)
-    {
-        // Closing the pipe handle cancels its outstanding operations. Keep
-        // the OVERLAPPED and ioBuffer_ alive until the completion event fires.
-        static_cast<void>(waitForSingleObject(pendingEvent_, INFINITE));
-        CloseHandle(pendingEvent_);
-        pendingEvent_ = nullptr;
-    }
-
-    overlapped_ = {};
-    pending_ = false;
     connected_ = false;
     server_ = false;
     faulted_ = false;
+    unconfirmedIo_ = false;
     ioBuffer_.clear();
 }
 } // namespace captureipc

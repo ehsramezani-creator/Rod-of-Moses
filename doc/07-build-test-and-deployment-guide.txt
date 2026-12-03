@@ -568,3 +568,15 @@ After the Release process-fault validation recorded in Section 27, the Project O
 **Disposition:** ENG-R18 is closed for the listed GUI scenarios on the tested owner environment. Do not repeat the successful Build or CTest suites solely for this documentation update.
 
 **Limitations retained:** process-list snapshots are observational and cannot establish PID-level retirement ordering. The source path serializes confirmed worker retirement before replacement, and the A→B integration test verifies session transition/provenance, but a deterministic old-worker-process-handle-signaled-before-new-worker-start assertion remains a separate test-strengthening item under ENG-R26-PI. Backend cancellation/maximum-blocking, the named-pipe final-event-wait/lifetime edge, clean-machine package acceptance, and hosted CI remain separate and open.
+
+
+## 29. ENG-R26-PI PID-order and final named-pipe wait regression tests — 2026-12-03
+
+Two Windows test extensions and the associated lifetime correction are now committed on develop:
+
+1. CapturePipelineLifecycleIntegrationTests records worker A's actual PID from the Opened event, opens an independent process handle, and checks that handle is signaled from the SessionFactory callback before the callback returns the replacement B session. This places the assertion before CaptureWorkerSession::startAndOpen can create B's worker process.
+2. CaptureWorkerProcessTests injects WAIT_FAILED for one final infinite event wait after the peer exits. It verifies that the named-pipe endpoint remains faulted and reports unconfirmed I/O, then restores the native wait and verifies cleanup after the completion event is observed.
+
+WindowsNamedPipe uses heap-stable pending-I/O storage, checks the final wait result, and quarantines the allocation and handles if destruction occurs while completion is still unconfirmed. CaptureProcessSupervisor propagates unconfirmed pipe completion as Unreaped.
+
+**Required owner validation:** build the affected targets in Windows Release and Debug as appropriate, then run CapturePipelineLifecycleIntegrationTests and CaptureWorkerProcessUnitTests (registered CTest names: CapturePipelineLifecycleIntegrationTests and CaptureWorkerProcessUnitTests). Run the full CTest suite only if focused tests or the build indicate a regression, or as part of the owner's next planned consolidated validation. No such validation was run by the assistant for this commit.

@@ -44,6 +44,7 @@ public:
     {
         EventType type = EventType::Error;
         std::uint64_t epoch = 0;
+        std::uint32_t workerProcessId = 0;
         QString sourceLabel;
         QString message;
         CaptureWorkerSession::OpenInfo openInfo;

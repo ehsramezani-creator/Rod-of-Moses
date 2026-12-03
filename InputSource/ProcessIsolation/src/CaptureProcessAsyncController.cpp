@@ -514,6 +514,11 @@ CaptureProcessAsyncController::sourceMetadata() const noexcept
 {
     return sourceMetadata_;
 }
+
+DWORD CaptureProcessAsyncController::workerProcessId() const noexcept
+{
+    return supervisor_ ? supervisor_->workerProcessId() : 0;
+}
 } // namespace captureipc
 
 #endif // _WIN32

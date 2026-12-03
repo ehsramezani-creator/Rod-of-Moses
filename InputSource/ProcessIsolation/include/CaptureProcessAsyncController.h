@@ -88,6 +88,7 @@ public:
     State state() const noexcept;
     bool sourceOpen() const noexcept;
     std::optional<SourceMetadata> sourceMetadata() const noexcept;
+    DWORD workerProcessId() const noexcept;
 
 private:
     using Task = std::function<void(Result&)>;

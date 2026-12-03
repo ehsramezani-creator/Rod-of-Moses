@@ -7,6 +7,8 @@
 #include <QThread>
 #include <QTimer>
 
+#include <Windows.h>
+#include <memory>
 #include <opencv2/core.hpp>
 #include <opencv2/videoio.hpp>
 
@@ -125,6 +127,10 @@ int main(int argc, char** argv)
     std::string currentSessionId;
     std::string sessionIdA;
     std::string failure;
+    DWORD workerPidA = 0;
+    HANDLE workerProcessA = nullptr;
+    bool oldWorkerSignaledBeforeReplacementCreation = false;
+    unsigned int sessionFactoryCalls = 0;
 
     inputsource::CapturePipeline* pipeline = nullptr;
     auto fail = [&](const std::string& message)
@@ -168,15 +174,32 @@ int main(int argc, char** argv)
                 }
                 currentGeneration = event.openInfo.sourceGeneration;
                 currentSessionId = event.sourceDescriptor.sourceSessionId;
+                if (event.workerProcessId == 0)
+                {
+                    fail("Opened event omits the actual worker process ID");
+                    return;
+                }
                 if (phase == Phase::OpeningA)
                 {
                     openedA = true;
+                    workerPidA = event.workerProcessId;
+                    workerProcessA = OpenProcess(SYNCHRONIZE, FALSE, workerPidA);
+                    if (!workerProcessA)
+                    {
+                        fail("A worker process handle can be opened independently");
+                        return;
+                    }
                     sessionIdA = currentSessionId;
                     phase = Phase::ReadingA;
                 }
                 else if (phase == Phase::OpeningB)
                 {
                     openedB = true;
+                    if (!oldWorkerSignaledBeforeReplacementCreation)
+                    {
+                        fail("replacement worker session was created before the old worker process handle was signaled");
+                        return;
+                    }
                     if (currentSessionId == sessionIdA)
                     {
                         fail("source switch reused the prior pipeline session identity");
@@ -352,6 +375,19 @@ int main(int argc, char** argv)
             case inputsource::CapturePipeline::EventType::AdaptorUpdated:
                 break;
             }
+        },
+        [&]() -> std::unique_ptr<inputsource::CaptureWorkerSession>
+        {
+            ++sessionFactoryCalls;
+            if (sessionFactoryCalls == 2)
+            {
+                check(workerProcessA != nullptr,
+                    "A worker process handle is retained before B session construction");
+                check(WaitForSingleObject(workerProcessA, 0) == WAIT_OBJECT_0,
+                    "A worker process is signaled before the B session factory can create its worker");
+                oldWorkerSignaledBeforeReplacementCreation = true;
+            }
+            return std::make_unique<inputsource::CaptureWorkerSession>();
         });
 
     pipeline->moveToThread(&pipelineThread);
@@ -374,7 +410,14 @@ int main(int argc, char** argv)
     check(pipelineThread.wait(10000),
         "pipeline thread exits after confirmed lifecycle shutdown");
 
+    if (workerProcessA)
+    {
+        CloseHandle(workerProcessA);
+        workerProcessA = nullptr;
+    }
     check(!failed, failure.c_str());
+    check(oldWorkerSignaledBeforeReplacementCreation,
+        "old worker process exit is confirmed before replacement session construction");
     check(openedA && openedB && recovered && seekCompleted && seekCompletedCount == 1,
         "pipeline opens A, switches to B, coalesces in-flight seeks, and recovers after an invalid source");
     check(framesA == 1 && framesB == 1 && recoveryFrames == 3,

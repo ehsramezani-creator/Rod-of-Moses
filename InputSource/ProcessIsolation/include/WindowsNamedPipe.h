@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -31,10 +32,9 @@ struct WindowsNamedPipeTestHooks final
 class WindowsNamedPipe final
 {
 public:
-    WindowsNamedPipe() = default;
+    WindowsNamedPipe();
 #ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
-    explicit WindowsNamedPipe(const WindowsNamedPipeTestHooks* testHooks) noexcept
-        : testHooks_(testHooks) {}
+    explicit WindowsNamedPipe(const WindowsNamedPipeTestHooks* testHooks) noexcept;
 #endif
     ~WindowsNamedPipe();
 
@@ -56,7 +56,7 @@ public:
                  std::chrono::milliseconds timeout, std::string& error);
 
     bool connected() const noexcept { return connected_ && !faulted_; }
-    bool hasUnconfirmedIo() const noexcept { return pending_; }
+    bool hasUnconfirmedIo() const noexcept { return pending_ || unconfirmedIo_; }
 #ifdef CAPTUREIPC_ENABLE_TEST_HOOKS
     // Close an idle local endpoint to inject transport loss without ending the child.
     bool closeIdleEndpointForTest() noexcept;
@@ -73,15 +73,16 @@ private:
                     std::chrono::milliseconds timeout, std::string& error);
     bool waitPending(std::chrono::milliseconds timeout, DWORD& transferred,
                      std::string& error);
+    struct PendingIoStorage;
     bool beginPending(std::string& error);
     void resetPending() noexcept;
     static DWORD timeoutToMilliseconds(std::chrono::milliseconds timeout) noexcept;
     DWORD waitForSingleObject(HANDLE handle, DWORD timeout) noexcept;
 
     HANDLE pipe_ = INVALID_HANDLE_VALUE;
-    HANDLE pendingEvent_ = nullptr;
-    OVERLAPPED overlapped_{};
+    std::unique_ptr<PendingIoStorage> pendingStorage_;
     bool pending_ = false;
+    bool unconfirmedIo_ = false;
     bool connected_ = false;
     bool server_ = false;
     bool faulted_ = false;

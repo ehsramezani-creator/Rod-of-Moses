@@ -68,6 +68,7 @@ public:
     virtual bool isBusy() const noexcept;
     virtual bool isOpen() const noexcept;
     std::optional<OpenInfo> openInfo() const noexcept;
+    DWORD workerProcessId() const noexcept;
     std::optional<captureipc::SourceConfiguration> sourceConfiguration() const;
 
 private:

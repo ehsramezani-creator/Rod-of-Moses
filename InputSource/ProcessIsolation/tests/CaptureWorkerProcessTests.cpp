@@ -90,6 +90,7 @@ void runPipeScenario(const std::wstring& helperPath, std::size_t responsePayload
 struct ForcedWaitState final
 {
     unsigned int zeroTimeoutsToForce = 2;
+    bool failNextInfiniteWait = false;
 };
 
 DWORD WINAPI forceInitialTimeouts(HANDLE handle, DWORD timeout, void* context)
@@ -99,6 +100,12 @@ DWORD WINAPI forceInitialTimeouts(HANDLE handle, DWORD timeout, void* context)
     {
         --state->zeroTimeoutsToForce;
         return WAIT_TIMEOUT;
+    }
+    if (timeout == INFINITE && state && state->failNextInfiniteWait)
+    {
+        state->failNextInfiniteWait = false;
+        SetLastError(ERROR_INVALID_HANDLE);
+        return WAIT_FAILED;
     }
     return ::WaitForSingleObject(handle, timeout);
 }
@@ -149,6 +156,12 @@ void runUnconfirmedCancellationScenario(const std::wstring& helperPath)
 
     check(child.terminateAndWait(std::chrono::seconds(5), 0xE003, error),
           "silent peer is terminated and process exit is confirmed");
+    waitState.failNextInfiniteWait = true;
+    pipe.closeAfterPeerExit();
+    check(pipe.hasUnconfirmedIo(),
+          "failed final event wait preserves pending I/O state and heap-owned storage");
+    check(!pipe.connected(),
+          "endpoint is fail-closed while final I/O completion remains unconfirmed");
     pipe.closeAfterPeerExit();
     check(!pipe.hasUnconfirmedIo(),
           "retained I/O state is released only after peer exit and pipe closure");

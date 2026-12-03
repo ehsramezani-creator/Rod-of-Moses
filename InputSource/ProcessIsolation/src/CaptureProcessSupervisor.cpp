@@ -62,6 +62,12 @@ struct CaptureProcessSupervisor::Impl final
         if (process.state() == WorkerProcessState::Reaped)
         {
             pipe.closeAfterPeerExit();
+            if (pipe.hasUnconfirmedIo())
+            {
+                state = CaptureProcessSupervisorState::Unreaped;
+                appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
+                return false;
+            }
             state = CaptureProcessSupervisorState::Failed;
             return true;
         }
@@ -69,6 +75,12 @@ struct CaptureProcessSupervisor::Impl final
             process.state() == WorkerProcessState::NotStarted)
         {
             pipe.closeAfterPeerExit();
+            if (pipe.hasUnconfirmedIo())
+            {
+                state = CaptureProcessSupervisorState::Unreaped;
+                appendDiagnostic(error, "Named-pipe I/O completion remains unconfirmed; transport state is retained.");
+                return false;
+            }
             state = CaptureProcessSupervisorState::Failed;
             return true;
         }
@@ -81,6 +93,12 @@ struct CaptureProcessSupervisor::Impl final
             return false;
         }
         pipe.closeAfterPeerExit();
+        if (pipe.hasUnconfirmedIo())
+        {
+            state = CaptureProcessSupervisorState::Unreaped;
+            appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
+            return false;
+        }
         state = CaptureProcessSupervisorState::Failed;
         return true;
     }
@@ -248,6 +266,12 @@ bool CaptureProcessSupervisor::shutdown(
             return false;
         }
         impl_->pipe.closeAfterPeerExit();
+        if (impl_->pipe.hasUnconfirmedIo())
+        {
+            impl_->state = CaptureProcessSupervisorState::Unreaped;
+            appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
+            return false;
+        }
         impl_->state = CaptureProcessSupervisorState::Stopped;
         return true;
     }
@@ -261,6 +285,12 @@ bool CaptureProcessSupervisor::shutdown(
     if (sent && impl_->process.waitForExit(remainingUntil(deadline), nullptr, error))
     {
         impl_->pipe.closeAfterPeerExit();
+        if (impl_->pipe.hasUnconfirmedIo())
+        {
+            impl_->state = CaptureProcessSupervisorState::Unreaped;
+            appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
+            return false;
+        }
         impl_->state = CaptureProcessSupervisorState::Stopped;
         return true;
     }
@@ -274,6 +304,12 @@ bool CaptureProcessSupervisor::shutdown(
         return false;
     }
     impl_->pipe.closeAfterPeerExit();
+    if (impl_->pipe.hasUnconfirmedIo())
+    {
+        impl_->state = CaptureProcessSupervisorState::Unreaped;
+        appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
+        return false;
+    }
     impl_->state = CaptureProcessSupervisorState::Stopped;
     return true;
 }
