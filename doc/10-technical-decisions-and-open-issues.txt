@@ -462,7 +462,7 @@ The automation items R-07, R-10, R-14, R-15, and R-16 remain OPEN and paused und
 
 `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for unfinished development work. It consolidates engineering acceptance items R-18, R-19, R-21, R-22, R-27, and R-28; paused automation items R-07, R-10, R-14, R-15, and R-16; and the approval-gated Algorithm Management / Template Matching and optional release follow-ups. Each entry identifies its source document and section, acceptance criteria, prerequisites, approval boundary, and destination for returning the final result.
 
-This document remains authoritative for technical decisions, issue evidence, and engineering disposition; the central backlog is authoritative for task lifecycle and execution status. When a task is completed, return the durable decision/result and evidence to the exact source section, replace the task backlink with a result reference, and remove the task from the active backlog. Root `temp.txt` is no longer a development checklist and retains its five permanent rules only.
+This document remains authoritative for technical decisions, issue evidence, and engineering disposition; the central backlog is authoritative for task lifecycle and execution status. When a task is completed, return the durable decision/result and evidence to the exact source section, replace the task backlink with a result reference, and remove the task from the active backlog. Root `AGENTS.md` is the sole repository-wide instruction source; the former root `rmf.txt` and `temp.txt` were retired after their durable instructions were consolidated there on 2026-12-03.
 
 ### 21.1 Reconciliation of historical review statements — 2026-11-24
 

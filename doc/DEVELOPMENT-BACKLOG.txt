@@ -9,7 +9,7 @@
 
 1. A development objective is first defined in its owning topic/decision document. This central register receives the actionable task, its stable ID, exact source section, status, acceptance criteria, and return destination.
 2. Once transferred, the source document retains a concise backlink (Tracked here: DB-...) instead of a second active task list. Technical rationale, constraints, and requirements that are not merely execution status remain in the source document.
-3. The central register is the sole active location for task status, execution sequence, blockers, and completion tracking. Do not maintain duplicate active checklists in root temp.txt or topic documents.
+3. The central register is the sole active location for task status, execution sequence, blockers, and completion tracking. Do not maintain duplicate active checklists in root `AGENTS.md` or topic documents.
 4. A task is not complete merely because code/documentation was changed or a commit was created. Its stated acceptance criteria and required evidence must be satisfied; any required owner approval remains explicit.
 5. On completion, return the durable outcome to the exact source section: final decision, implemented boundary, evidence and limitations, or explicit deferral. Then remove the task from the active sections below; retain a short entry in Section 5 only when a lifecycle audit trail is useful.
 6. If a task is blocked, paused, or awaiting approval, keep it here with that status. Never infer permission to resume paused work from its presence in this register.
@@ -227,7 +227,7 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 ### REL-VER — Executable version-resource metadata
 
 - **Status:** OPEN — OPTIONAL / NON-BLOCKING
-- **Source:** Root temp.txt prior optional release/deployment follow-ups; doc/07-build-test-and-deployment-guide.txt.
+- **Source:** Historical optional release/deployment follow-up formerly noted in root `temp.txt`; current technical guidance is in doc/07-build-test-and-deployment-guide.txt.
 - **Task:** Define and add appropriate Windows executable version-resource fields, including ProductName, FileVersion, and ProductVersion.
 - **Acceptance:** Metadata values and versioning source are documented; generated executable properties are inspected on the approved package baseline.
 - **Return to:** Build/deployment specification in document 07 and dated release evidence in document 01.
@@ -236,7 +236,7 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 ### REL-DBG — Standalone Debug package launch
 
 - **Status:** OPEN — OPTIONAL / NON-BLOCKING
-- **Source:** Root temp.txt prior optional release/deployment follow-ups; doc/07-build-test-and-deployment-guide.txt.
+- **Source:** Historical optional release/deployment follow-up formerly noted in root `temp.txt`; current technical guidance is in doc/07-build-test-and-deployment-guide.txt.
 - **Task:** Manually launch and inspect the standalone Debug package.
 - **Acceptance:** Record machine/environment, package commit, launch result, runtime dependency observations, and limitations.
 - **Return to:** Deployment evidence in document 07 and dated validation history in document 01.
@@ -265,7 +265,7 @@ For every new objective discovered in a topic, roadmap, review, or decision docu
 3. Add the task here and replace the source's active instruction/checklist with a backlink to the task ID. Preserve durable requirements and technical rationale in the source.
 4. When scope/status changes, update this central entry first; synchronize only concise status references where necessary.
 5. On completion, update the source section with the final decision/result, implementation boundary, evidence, and limitations. Replace its backlink with a result reference.
-6. Verify that no active duplicate remains in the source or root temp.txt; then remove the completed entry from Sections 2–4. Add a closed note to Section 5 only if needed for traceability.
+6. Verify that no active duplicate remains in the source or root `AGENTS.md`; then remove the completed entry from Sections 2–4. Add a closed note to Section 5 only if needed for traceability.
 7. Update the documentation index and repository instructions only when their navigation or governance references change.
 
 A task is not considered transferred until both the central entry and source backlink are committed and read back from Git.

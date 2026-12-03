@@ -339,8 +339,8 @@ For documentation-only changes, check completeness, cross-references, status con
 
 ### 9.3 Safety and preservation
 
-- Preserve `AGENTS.md`, `rmf.txt`, and `temp.txt` in Git; none may be deleted. `AGENTS.md` is the single repository entry point; `rmf.txt` is only a compatibility pointer.
-- The six permanent rules at the beginning of the develop root `temp.txt` are immutable.
+- Maintain `AGENTS.md` as the single repository instruction source. The Project Owner explicitly authorized retiring root `rmf.txt` and `temp.txt` after consolidation on 2026-12-03; preserve unrelated files and do not infer broader deletion permission.
+- The six durable operating safeguards formerly held in root `temp.txt` are consolidated in `AGENTS.md`.
 - Keep unrelated changes out of a task.
 - Do not delete/rewrite branches, worktrees, stashes, backups, or unrelated files.
 - Do not use reset, clean, force-push, or history rewrite without explicit authorization.
@@ -485,7 +485,7 @@ The supporting records have distinct roles:
 - `doc/13-ai-agent-roadmap-EN.txt`: planning-only future AI-assisted development model.
 - `doc/project-analysis/`: separate research workspace.
 - `doc/14-documentation-review-consolidated.txt`: this non-canonical synthesis; it must follow the owning documents and must not become a competing source of technical truth.
-- Root `temp.txt` on `develop`: six immutable permanent operating rules at the beginning, followed by dated audit/handoff material. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for engineering, paused automation, approval-gated, and optional development tasks; it links each task to its source and return destination. It does not replace canonical history, decision records, or topic specifications.
+- Root `AGENTS.md`: durable repository operating rules and navigation. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for engineering, paused automation, approval-gated, and optional development tasks; it links each task to its source and return destination. It does not replace canonical history, decision records, or topic specifications. The former root handoff/checklist files were retired on 2026-12-03.
 
 ### 15.2 R-18 through R-30
 
@@ -501,7 +501,7 @@ The user's latest local Debug/Release build and 24/24 CTest results were execute
 - Keep application-code validation evidence tied to the exact branch and commit that was actually tested.
 - Preserve the distinction between static inspection, automated tests, user-reported manual checks, and unverified implementation.
 - The automation workstream remains paused. Its open items are not permission to modify scripts, workflows, settings, or trigger cloud runs.
-- The six permanent rules at the beginning of root `temp.txt` remain verbatim and immutable. The central backlog does not weaken or replace those rules.
+- The durable operating rules are maintained in root `AGENTS.md`. The central backlog does not replace those repository-wide rules.
 
 This reconciliation updates the synthesis to reflect the current supporting plan and the separate remediation branch. The detailed technical findings and acceptance criteria remain owned by documents 10 and 11.
 

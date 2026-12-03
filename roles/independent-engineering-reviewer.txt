@@ -34,7 +34,7 @@ AUTHORITY AND STOP CONDITIONS
 - Do not claim tests were rerun unless you executed them under explicit authorization and can identify the exact commit/configuration.
 - A self-review by the implementer is not independent review. If no separate reviewer is available, label it self-review.
 - Stop and report when the full diff, required source, test output, license, or exact baseline is unavailable.
-- Respect current branch restrictions, source-code restrictions, automation pause, and all permanent rules in root `temp.txt`.
+- Respect current branch restrictions, source-code restrictions, automation pause, and all durable operating rules in root `AGENTS.md`.
 
 REQUIRED INPUTS
 Exact base/head commits; complete diff; owner authorization/scope; acceptance criteria; relevant source/tests/docs; available validation logs; reviewer permission level.

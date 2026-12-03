@@ -15,7 +15,7 @@ This map follows the tracked source tree at commit `25f4edc`. Build directories 
 ### Repository root
 
 - `.gitignore` — excludes generated/local artifacts from Git.
-- At the historical snapshot, `rmf.txt` was the development handoff and restart checkpoint. On the current develop branch, root `AGENTS.md` is the single repository entry point and `rmf.txt` is only a compatibility pointer.
+- At the historical snapshot, `rmf.txt` was the development handoff and restart checkpoint. On the current develop branch, root `AGENTS.md` is the single repository instruction entry point; the former root `rmf.txt` and `temp.txt` were retired on 2026-12-03 after consolidation.
 - `Adaptor/` — independent frame-adaptation pipeline.
 - `AlgorithmConnector/` — downstream algorithm connector contracts, queues, dispatcher, and tests.
 - `InputSource/` — application, shared FrameCore, capture-source modules, and Windows deployment.
@@ -112,3 +112,5 @@ This map follows the tracked source tree at commit `25f4edc`. Build directories 
 ## Current develop tree note — 2026-11-23
 
 The application source, tests, tools, roles, and canonical documentation are present on develop following merge commit `5315cc1de7c6127b967cb99c762037ca461bb0a3`. The develop checkpoint at the time of the merge was `69f8a99b3d1ed2bc469bff814a0ce86a691b77da`. Root `AGENTS.md` was subsequently established as the single repository entry point, and root `rmf.txt` was reduced to a compatibility pointer. This later tree state does not change the historical scope of the directory map above; refresh the map from the actual tree before using it as an inventory.
+
+**Current instruction-file update — 2026-12-03:** Root `AGENTS.md` now contains the durable repository rules, role-selection guidance, execution boundaries, and canonical document map. The owner-authorized consolidation retired root `rmf.txt` and `temp.txt`; this historical tree map remains tied to its cited source commit and must not be used as a current inventory.

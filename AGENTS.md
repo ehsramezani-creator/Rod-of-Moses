@@ -1,113 +1,128 @@
-# Rod-of-Moses — Repository Entry Point and Agent Instructions
+# Rod-of-Moses — Repository Instructions and Engineering Entry Point
 
-**This is the single mandatory starting document for every new project session.** Read it first. It provides the repository-wide operating boundary and routes work to canonical project documents. Do not use root `rmf.txt` as a second handoff or instruction source.
+**Single mandatory starting point:** read this file at the beginning of every project task. It contains the durable repository operating rules, role assignment method, current execution boundaries, and links to canonical project records. No separate root handoff or temporary instruction file is required.
 
-## 1. Authority and precedence
+## 1. Authority and source precedence
 
 1. The Project Owner's latest explicit instruction controls task intent, scope, approvals, and acceptance.
-2. This `AGENTS.md` is the single repository entry point and central navigation document.
-3. Root `temp.txt` contains six permanent operating rules and a dated, concise automation handoff. Read it after this file; preserve all six rules verbatim and never weaken or contradict them. `doc/DEVELOPMENT-BACKLOG.txt` remains the sole canonical development-task register.
-4. The canonical topic documents under `doc/` govern their respective technical subjects (see the map below).
-5. `roles/README.txt` and the selected role files define expertise and responsibilities, not repository permissions.
-6. Root `rmf.txt` is retained only as a compatibility pointer to this file. It is not a handoff, status register, index, or instruction source.
+2. This `AGENTS.md` is the single repository-wide instruction and navigation source.
+3. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for unfinished, paused, acceptance, and approval-gated tasks.
+4. The canonical topic documents under `doc/` own technical specifications, decisions, dated status, and evidence as mapped below.
+5. `roles/README.txt` and the selected role files define responsibilities and expertise, not permissions.
+6. Git source and exact target-branch evidence outrank summaries. Preserve historical evidence with its date and scope; do not silently promote it to current fact.
 
-If instructions conflict, follow the higher-authority source and stop for the Project Owner when the conflict affects scope, permissions, product intent, or acceptance.
+When records conflict, prefer the latest explicit Project Owner instruction, then current source and current backlog, then latest commit-specific validation, then later dated history, then older snapshots and proposals. Stop for the Project Owner if a conflict affects scope, permissions, product intent, architecture, or acceptance.
 
-## 2. Current repository operating boundary
+## 2. Durable operating rules
 
-- **Current write scope:** `develop` is the sole authorized write branch. The Project Owner has authorized task-scoped changes to application source code, modules, automation, and documentation on `develop`; keep every change within the active task and its acceptance criteria. `hardstone` and `master` remain read-only. GitHub's branch listing no longer includes `auto` as of 2026-11-28. Do not recreate it; leave any residual local ref untouched unless the Project Owner directs otherwise.
-- **Source changes:** task-scoped application source/module changes are authorized on `develop` by the Project Owner's current direction. Keep changes within the active backlog item and its acceptance criteria. Material architecture/public-contract decisions, dependencies, settings, and unrelated work remain approval-gated; this authorization does not grant validation permission.
-- **Automation:** automation implementation and its integration are carried on `develop`. Owner direction on 2026-12-01 authorizes correcting the LDM source snapshot, adding automation fixture coverage to the Windows workflow, and one bounded `windows-latest` GitHub Actions validation cycle on the now-public repository, including corrective reruns needed to resolve defects discovered within that same cycle. Use only standard public GitHub-hosted runners; larger runners, paid fallback, quota/spend changes, account/security-setting changes, and further CI runs remain separately gated. Keep additional cloud spend at $0. This does not authorize GUI/hardware or clean-machine package acceptance. AI-tool adoption, installation, model download, account connection, and pilot remain deferred unless the Project Owner makes a new explicit decision.
-- **Cost:** additional cloud spend must remain $0. Do not enable paid usage, increase quotas/spending limits, or trigger paid fallback.
-- **Validation:** do not run builds, tests, GUI/hardware checks, package validation, or CI unless the Project Owner explicitly requests it.
-- **Security:** never access, request, expose, or commit secrets, credentials, tokens, private keys, or `.env` contents.
-- **Preservation:** preserve unrelated files, branches, worktrees, stashes, backups, build trees, package outputs, and snapshots. Do not perform destructive Git/filesystem operations without the applicable explicit authorization.
-- Root `rmf.txt` and `temp.txt` are important tracked files and must never be deleted.
+These rules consolidate the former root `temp.txt` safeguards into this file. They apply to all project work.
 
-## 3. Required workflow
+1. **Bounded scope:** task-scoped application source, modules, automation, and documentation may be changed on `develop` under the current owner authorization. Make only changes needed for the active task and its acceptance criteria. This standing authorization does not approve unrelated work, dependencies, settings, product choices, or material architecture/public-contract changes.
+2. **Read the entry point:** before each project response/work cycle, re-read this `AGENTS.md` from `develop`. After each response, re-read it from Git as the continuity checkpoint; update it only when durable repository-wide rules, navigation, or current operating boundaries change.
+3. **Git-first inspection:** use the exact target-branch Git version as the source of truth. When a local working copy is involved, compare its file hash with the Git blob before relying on local content; inspect local differences only when necessary.
+4. **Work directly in Git:** perform authorized repository edits through direct Git/GitHub operations. Do not hand repository tasks to another execution environment or rely on uncommitted local changes.
+5. **Autonomous bounded execution and commits:** when the task does not require user-computer validation or an owner decision, complete all eligible dependent Git steps without unnecessary pauses. Every completed change must be committed and read back from Git. Ask the Project Owner only when a required decision, permission, or user-side validation is reached.
+6. **Branch restriction:** read access to other branches is permitted, but all writes are restricted to `develop`. `hardstone` and `master` are read-only. The remote `auto` branch was absent from the branch listing on 2026-11-28; do not recreate it or alter any residual ref without explicit owner direction. Never promote, merge, rebase, reset, force-push, rewrite history, or change branch topology without separate explicit authorization.
 
-### Before work
+Additional safety constraints:
+- Do not run builds, tests, PowerShell fixtures, GUI/application launches, hardware checks, package validation, or GitHub Actions/CI unless the Project Owner explicitly requests the relevant validation.
+- The bounded hosted Windows validation authorization was consumed by run `46732123231`; no additional Actions/cloud run is authorized without a new explicit owner request. Keep additional cloud spend at **$0**; do not enable paid fallback, increase quotas, or change account/security settings.
+- Never access, request, expose, or commit secrets, credentials, tokens, private keys, or `.env` contents.
+- Preserve unrelated files, branches, worktrees, stashes, backups, build trees, package outputs, and snapshots. A deletion is permitted only when it is explicitly within the Project Owner's current task scope.
+- Keep automation optional: direct CMake/MSBuild/CTest workflows must remain usable independently of LDM, agents, or cloud services.
+- Never claim a test, build, GUI, hardware, package, CI, or independent review result that was not actually performed by the named party against the exact commit.
 
-1. Read this `AGENTS.md` first, then read root `temp.txt` from `develop` and preserve its six permanent rules.
-2. Confirm the exact branch and HEAD; inspect target paths and relevant repository state. Do not rely on an old commit or another branch's inventory.
-3. Read `roles/README.txt` and only the role instructions relevant to the task.
-4. Read the canonical topic documents relevant to the task. The detailed index is `doc/README-EN.txt`.
-5. Define the bounded objective, files in/out of scope, assumptions, approvals, acceptance criteria, and validation boundary. Stop if required approval is missing.
+## 3. Required task workflow
 
-### During work
+### Before editing
+1. Read this file from `develop`; confirm the live `develop` HEAD and inspect the exact target paths.
+2. Read `roles/README.txt` and only the role instructions needed for the task.
+3. Read the relevant canonical topic documents and the current central backlog. Do not read unrelated technical material merely to create activity.
+4. Define the bounded objective, in-scope/out-of-scope paths, dependencies, acceptance criteria, approval gates, and validation boundary.
+5. Distinguish current source facts, design decisions, historical evidence, user-reported validation, executed tests, and proposals.
 
-6. Make the smallest coherent change that satisfies the authorized task. Do not broaden scope or silently convert a proposal into an accepted decision.
-7. Distinguish current source facts, static findings, historical evidence, user-reported validation, executed tests, and proposals.
-8. Do not run prohibited validation or use tools/permissions beyond the task authorization.
-9. If source evidence, ownership, lifecycle, security, or requirements are ambiguous, stop and report the uncertainty.
+### During editing
+6. Make the smallest coherent change set. Combine dependent documentation/Git changes when this reduces intermediate inconsistent states.
+7. For coordinated multi-file Git changes, prefer the Git data workflow: create blobs, create one tree based on the observed parent tree, create one commit, then update only `develop` with an expected-HEAD check. This keeps related changes atomic and traceable.
+8. Never write the same path concurrently. If a blob SHA or branch HEAD changes, re-fetch and reconcile; do not overwrite concurrent work.
+9. Stop when a product decision, material architecture choice, source contract, permission, or acceptance criterion is unresolved.
 
 ### At completion
+10. Review the complete diff, affected links, indexes, status labels, source backlinks, and language counterparts.
+11. Update the owning canonical document and central backlog together when task status or source backlinks change. Update this file only for repository-wide instructions, operating boundaries, or navigation changes.
+12. Commit every authorized completed change on `develop`; read changed files back from Git and verify the resulting branch HEAD and commit.
+13. Report changed paths, commit SHA, exact verification performed, checks not run, evidence class, and unresolved risks.
+14. Do not treat a commit, static inspection, test definition, or role assignment as owner acceptance.
 
-10. Review the exact diff and affected links, indexes, status labels, and language counterparts.
-11. Update the owning canonical document and `doc/DEVELOPMENT-BACKLOG.txt` together when task status or source backlinks change. Update this `AGENTS.md` when repository-wide rules, the project entry point, current operating state, or navigation map changes. Keep `rmf.txt` as the minimal pointer only. Preserve the six permanent `temp.txt` rules; its automation handoff is supplementary and does not replace the canonical backlog.
-12. Commit every completed change authorized by the current owner direction. Do not leave an authorized completed change uncommitted.
-13. Read changed files back from Git and verify the resulting branch HEAD. Do not claim tests/builds/reviews that were not actually performed.
-14. After each response, re-read root `temp.txt` from Git as required by its permanent Rule 2.
+## 4. Role assignment and this agent's operating role
 
-## 4. Role selection and separation
+Start with `roles/README.txt`, select the smallest role set that covers the task, and read each selected role file.
 
-Start with [`roles/README.txt`](roles/README.txt). Select the smallest role set that covers the task and read each selected role file before assigning it.
+For coordinated repository/documentation work, this agent operates as:
+- **Primary — Technical Lead:** coordinates the task, selects compatible roles, sequences integration, checks technical consistency, and escalates owner/architecture decisions.
+- **Execution — Developer Agent:** performs only the bounded, owner-authorized Git changes and supplies a reviewable diff and commit evidence.
+- **Supporting — Technical Writer:** keeps instructions, links, indexes, and canonical documents accurate and synchronized.
+- **Supporting — Technical Project Manager:** tracks dependencies, blockers, status, and evidence without expanding scope.
+- **Conditional — Software Architect:** reviews module boundaries, dependencies, lifecycle, and public contracts when the task touches architecture.
+- **Separate QA / Independent Reviewer:** QA owns test strategy/evidence; an Independent Engineering Reviewer performs read-only review. This agent must never describe its own self-review as an independent review.
 
-- **Technical Lead:** coordinates execution and role selection.
-- **Software Architect:** analyzes module boundaries, dependency direction, contracts, lifecycle, and system coherence.
-- **Technical Writer:** maintains accurate, navigable, synchronized documentation.
-- **Technical Project Manager:** tracks sequence, delivery, blockers, and evidence-based status.
-- **Developer Agent:** implements only an explicitly authorized bounded task; it has no default Git-integration authority.
-- **Independent Engineering Reviewer:** performs a separate read-only review and reports findings; it does not edit, merge, or approve on the Project Owner's behalf.
-- **QA Engineer:** owns test strategy and verification evidence; QA responsibility does not authorize test execution.
-- **Automation Engineer:** may inspect/document the paused automation workstream but may not resume it without explicit authorization.
-
-The repository currently has 26 role instruction files. The role catalog and selection matrix are maintained in `roles/README.txt`. One agent may cover compatible roles, but self-review must not be represented as independent review. Role assignment never grants file, branch, tool, test, cloud, or account permissions.
+Role assignment does not grant file, branch, tool, test, cloud, account, or approval permissions. The Project Owner remains the final authority.
 
 ## 5. Canonical document map
 
-Read only the documents relevant to the assigned task. [`doc/README-EN.txt`](doc/README-EN.txt) is the detailed inventory for the current `develop` documentation tree.
+Read the documents relevant to the task. `doc/README-EN.txt` is the detailed branch-specific inventory.
 
 | Path | Authority |
 |---|---|
-| `doc/01-project-status-and-development-history.txt` | Dated project status, completed work, validation history, and remaining work |
-| `doc/DEVELOPMENT-BACKLOG.txt` | Sole active register for unfinished development tasks, source backlinks, approval gates, and return-to-source lifecycle |
-| `doc/02-current-application-architecture.txt` | Current application modules, contracts, frame flow, and implementation boundaries |
+| `doc/01-project-status-and-development-history.txt` | Dated project status, completed work, validation history, and remaining work summary |
+| `doc/DEVELOPMENT-BACKLOG.txt` | Sole active register for unfinished tasks, acceptance, blockers, approvals, and return-to-source lifecycle |
+| `doc/02-current-application-architecture.txt` | Current modules, contracts, frame flow, lifecycle, and implementation boundaries |
 | `doc/03-computer-vision-algorithm-catalog.txt` | CV taxonomy and algorithm input/output specification |
-| `doc/04-game-agent-target-architecture.txt` | Target Game Agent architecture; not proof of implementation |
-| `doc/05-screen-region-model.txt` | Screen-region concepts and calibration requirements |
+| `doc/04-game-agent-target-architecture.txt` | Conceptual Game Agent target; not proof of implementation |
+| `doc/05-screen-region-model.txt` | Conceptual screen-region model and calibration requirements |
 | `doc/06-algorithm-management-architecture.txt` | AlgorithmManagement foundation and runtime-integration boundaries |
 | `doc/07-build-test-and-deployment-guide.txt` | Build, test, deployment procedures, and dated evidence |
 | `doc/08-development-and-git-workflow.txt` | Branch responsibilities, Git workflow, documentation synchronization, and safeguards |
-| `doc/09-development-automation-and-ai-tools.txt` | Automation architecture, tool boundaries, current implementation, and validation status |
+| `doc/09-development-automation-and-ai-tools.txt` | Automation architecture, tool boundaries, AI policy, and automation evidence |
 | `doc/10-technical-decisions-and-open-issues.txt` | Accepted decisions, review findings, open items, and evidence boundaries |
 | `doc/11-prioritized-remediation-and-verification-plan-EN.txt` | Dependency-ordered remediation plan; not implementation authorization |
-| `doc/12-development-history-archive.txt` | Detailed dated chronology and archived branch-specific snapshots |
-| `doc/13-ai-agent-roadmap-EN.txt` | Planning-only Developer/Reviewer roadmap |
-| `doc/14-documentation-review-consolidated.txt` | Non-canonical synthesis, subordinate to owning documents |
-| `doc/15-historical-repository-tree-map.txt` | Historical tree map; not a current repository inventory |
+| `doc/12-development-history-archive.txt` | Detailed dated chronology and archived snapshots |
+| `doc/13-ai-agent-roadmap-EN.txt` | Planning-only future Developer/Reviewer roadmap |
+| `doc/14-documentation-review-consolidated.txt` | Supplemental synthesis, subordinate to owning documents |
+| `doc/15-historical-repository-tree-map.txt` | Historical tree snapshot; not a current repository inventory |
 | `doc/16-visual-algorithm-development-environment-EN.md` | Proposed visual algorithm development environment; planning reference only |
-| `doc/17-process-isolation-architecture-EN.md` | Owner-approved capture worker process-isolation architecture and phased acceptance |
-| `doc/project-analysis/` | External project research, comparisons, templates, and registry |
+| `doc/17-process-isolation-architecture-EN.md` | Owner-approved phased capture-worker/process-isolation architecture |
+| `doc/project-analysis/` | External project research, comparison, templates, and registry |
 
-## 6. Engineering invariants
+## 6. Current engineering invariants
 
-- Verify the exact target branch and source before making implementation claims.
 - The documented application baseline is modular C++20 / CMake / Qt 6, currently Windows desktop.
-- Capture sources are Direct, Recorded, and Webcam; TightVNC is obsolete terminology.
+- Active capture sources are Direct, Recorded, and Webcam; TightVNC is obsolete.
 - Preserve the documented boundary: capture sources → FrameCore → Adaptor → AlgorithmConnector/dispatcher → algorithm connector/result presentation.
 - Keep `StandardFrame` and `SourceDescriptor` distinct. Keep Adaptor algorithm-agnostic; GUI code presents state and controls rather than owning capture or image processing.
 - Do not claim AlgorithmManagement is the single active runtime path without current source evidence.
-- Template Matching is not semantic WoW perception or a general autonomous agent.
+- Template Matching is an experimental image-matching method, not semantic WoW perception or a general autonomous agent.
 - Game Agent, World State Model, fusion, planning, and action control are target architecture unless verified in current source.
-- Never equate normalized-frame coordinates with screen, desktop, or game-world coordinates. Preserve timestamp, sequence, generation, freshness, uncertainty, and coordinate-space semantics.
+- Never equate normalized-frame coordinates with screen, desktop, or game-world coordinates. Preserve timestamp, sequence, generation, session identity, freshness, uncertainty, and coordinate-space semantics.
+- Do not claim hard real-time or bounded backend cancellation guarantees on a general-purpose desktop OS without evidence.
 
-## 7. Evidence and stop conditions
+## 7. Current implementation and validation snapshot
 
-Use the evidence labels and rules in `roles/README.txt`: current source verified, test defined, automated test executed, manual validation reported, CI verified, design accepted, proposed/roadmap, static finding, and unknown/not established.
+This is a navigation snapshot, not a second task register. The central backlog and latest dated source documents remain authoritative.
 
-Stop and ask the Project Owner when scope, permissions, product intent, architecture approval, source baseline, or required evidence is unclear. A passing test, role assignment, commit, roadmap entry, or silence is not owner approval.
+- The 2026-12-03 Phase 2C source update records all three Windows capture types routed through the dedicated worker-backed CapturePipeline. MainWindow is a queued presentation/metadata client; capture reads, frame standardization, FrameCore/Adaptor processing, and playback scheduling run on the pipeline thread. See the latest sections of documents 01, 02, 10, 17, and the GH-01–GH-07 checklist in the backlog.
+- GH-01–GH-03 and GH-05–GH-07 are recorded implemented in source/documentation. GH-04 remains in progress: five Windows integration targets are defined; real OS child-process crash/pipe-loss injection and owner-run Windows validation remain open.
+- ENG-R22 remains open for backend Open/Read/Close/Flush cancellation and maximum-blocking qualification plus owner-run real-device/GUI evidence. Process isolation does not itself prove bounded backend lifecycle.
+- ENG-R28 source-session provenance is implemented; source-geometry revisions, client/window/desktop transform stages, transform composition, and stale-geometry rejection remain open.
+- AUTO-R07 hosted validation run `46732123231` failed at Debug Build after Configure; a source correction is committed but not yet verified by a later build. The bounded hosted authorization is consumed. No additional CI run is authorized without a new explicit owner request.
+- All active task statuses, optional work, and approval gates are maintained only in `doc/DEVELOPMENT-BACKLOG.txt`. Do not copy its checklist into this file.
+
+## 8. Evidence and stop conditions
+
+Use the evidence labels in `roles/README.txt`: current source verified, test defined, automated test executed, manual validation reported, CI verified, design accepted, proposed/roadmap, static finding, and unknown/not established.
+
+Stop and ask the Project Owner when scope, permissions, product intent, architecture approval, source baseline, acceptance, or required validation is unclear. Never infer approval from silence, a commit, a passing test, or a roadmap entry.
 
 ---
 
-End of repository entry point.
+End of repository instructions.

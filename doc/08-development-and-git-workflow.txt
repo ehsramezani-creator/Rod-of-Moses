@@ -25,7 +25,7 @@ The feature branch remained present at the integration checkpoint; its deletion 
 1. Inspect the current branch, HEAD, working tree, upstreams, and relevant history.
 2. Review the latest verified hardstone baseline and compare with develop where relevant; do not synchronize automatically.
 3. Define a focused task and acceptance criteria.
-4. Use root `temp.txt` on develop only for its six permanent safeguards. Use `doc/DEVELOPMENT-BACKLOG.txt` for all active/paused development task tracking. Durable project history belongs in document 01, review dispositions in document 10, and automation architecture and operating boundaries in document 09; dated execution evidence in document 01; and unresolved review decisions in document 10.
+4. Read root `AGENTS.md` as the single repository instruction source. Use `doc/DEVELOPMENT-BACKLOG.txt` for all active/paused development task tracking. Durable project history belongs in document 01, review dispositions in document 10, and automation architecture and operating boundaries in document 09.
 5. Perform authorized changes on develop.
 6. Validate the changed material at the appropriate level.
 7. Review the exact diff and source references.
@@ -52,7 +52,7 @@ For application changes, build/test and manual requirements remain separate; doc
 - Do not delete or rewrite branches, worktrees, stashes, or unrelated files.
 - Do not use destructive operations (reset, clean, force-push, history rewrite) without explicit authorization.
 - Do not modify master or hardstone during this develop-only documentation phase.
-- Preserve `rmf.txt` and `temp.txt` in Git.
+- Preserve unrelated tracked files. Explicit owner-authorized additions, updates, or deletions within the active task scope are permitted.
 - Keep unrelated changes out of a task commit.
 - Never report a commit or validation as successful without observing the result.
 
@@ -62,12 +62,12 @@ For application changes, build/test and manual requirements remain separate; doc
 - `doc/nextstep.txt` describes the one-logical-change validation gate.
 - `doc/decisions.txt` captures agreed rules and technical decisions.
 - `doc/12-development-history-archive.txt` preserves dated checkpoints.
-- On `develop`, root `temp.txt` begins with its six immutable permanent rules; dated audit/handoff material follows. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for engineering, paused-automation, approval-gated, and optional development tasks. It is not the canonical store for durable project history, source-disposition details, or technical decisions.
+- Root `AGENTS.md` is the single instruction and navigation source. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active register for engineering, paused-automation, approval-gated, and optional development tasks. It is not the canonical store for durable project history, source-disposition details, or technical decisions.
 
-**Rule 2 path:** Rule 2 refers to the root-level `temp.txt` in the checked-out branch. On `develop`, read and maintain the repository-root `temp.txt`; do not redirect this rule to `doc/temp.txt`. Preserve all six permanent rules verbatim.
-- `AGENTS.md` is the single mandatory repository entry point and central navigation document. `doc/README-EN.txt` is the detailed develop documentation inventory. Root `rmf.txt` is retained only as a compatibility pointer; do not use it as a handoff or update it with project status.
+**Repository instruction path:** Read and maintain root `AGENTS.md` as the single repository-wide instruction source. Historical references to temporary root checklists or handoff files are not active workflow instructions.
+- `AGENTS.md` is the single mandatory repository entry point and central navigation document. `doc/README-EN.txt` is the detailed develop documentation inventory. No separate root handoff or temporary checklist is maintained.
 
-The six permanent rules in root `temp.txt` are immutable. Keep all task status and execution tracking in `doc/DEVELOPMENT-BACKLOG.txt`; do not treat a backlog entry as authorization to resume paused work.
+The durable operating rules are maintained in root `AGENTS.md`. Keep all task status and execution tracking in `doc/DEVELOPMENT-BACKLOG.txt`; do not treat a backlog entry as authorization to resume paused work.
 
 ## 6. Review and promotion gates
 
@@ -98,7 +98,7 @@ The following historical instructions were reviewed against later explicit user 
 - The former one-command-at-a-time restriction is superseded by the later authorization to complete consecutive non-computer-dependent steps without pausing for confirmation at every step.
 - The former pause-after-each-checkpoint instruction is superseded where the user has explicitly authorized autonomous continuation. It does not remove the need to stop when local execution, a material design decision, or explicit owner approval is required.
 - The old FrameManager-specific application-change restriction was a phase-specific rule and was superseded by the subsequently completed Priority 4 work. It is not a general authorization to change unrelated application code.
-- Durable constraints remain active: do not change source code or other protected scope without authorization; preserve branches, worktrees, stashes, backups, and unrelated files; do not perform destructive Git operations without explicit approval; keep Adaptor independent of algorithm internals; preserve SourceDescriptor as a separate contract; distinguish actual validation from static inspection; and preserve `rmf.txt` and `temp.txt` in Git.
+- Durable constraints remain active: keep changes task-scoped; preserve branches, worktrees, stashes, backups, and unrelated files; do not perform destructive Git operations without explicit approval; keep Adaptor independent of algorithm internals; preserve SourceDescriptor as a separate contract; and distinguish actual validation from static inspection.
 
 The former supplemental working-rule blocks in `doc/decisions.txt` and `doc/dev.txt` were reconciled into this workflow and the relevant architecture/decision documents. Those old source files are retired from the develop tree; their paths remain historical provenance, not active instruction sources. Always prefer later explicit user instructions over a superseded session-specific rule while retaining the durable safeguards above.
 
@@ -115,14 +115,14 @@ Git/GitHub governance, branch responsibilities, review gates, preservation rules
 - Do not assume that develop and hardstone have identical histories or source contents. The integration merge into develop did not promote, synchronize, or modify hardstone/master.
 - Do not merge, cherry-pick, synchronize, reset, rebase, force-push, recreate, or delete branches unless the owner explicitly authorizes that exact operation.
 - Record branch names and full commit SHAs for cross-branch audits. Mark source-level findings as static unless a build/test/runtime check was actually executed against that exact baseline.
-- Documentation-only changes are committed to develop. Preserve root `AGENTS.md`, `rmf.txt`, and `temp.txt`; keep historical evidence and unresolved items in their canonical destinations.
-- Root `temp.txt` begins with its six permanent operating rules, followed by dated audit/handoff material; `doc/DEVELOPMENT-BACKLOG.txt` owns the current application and paused-automation task registers. Durable project history belongs in document 01/history; architecture and design in documents 02–06; build/test evidence in document 07; branch governance in this document; automation in document 09; decisions/open issues in document 10; and remediation sequencing in document 11.
+- Documentation-only changes are committed to develop. Maintain root `AGENTS.md` as the single instruction entry point; keep historical evidence and unresolved items in their canonical destinations.
+- Root `AGENTS.md` contains the durable operating rules and repository navigation; `doc/DEVELOPMENT-BACKLOG.txt` owns the current application and paused-automation task registers. Durable project history belongs in document 01/history; architecture and design in documents 02–06; build/test evidence in document 07; branch governance in this document; automation in document 09; decisions/open issues in document 10; and remediation sequencing in document 11.
 
 ## 10. Owner-directed scope — updated 2026-11-28
 
 The active and sole authorized write branch is `develop`. Task-scoped changes to application source code, modules, automation, and documentation are authorized on this branch, subject to the central backlog, architecture/owner approval gates, and explicit validation permissions. `hardstone` and `master` remain read-only. The remote `auto` branch is no longer listed as of 2026-11-28; do not recreate it or alter any residual local ref without owner direction. The assistant's working responsibilities combine Technical Lead, Technical Writer, and Technical Project Manager, with Software Architect review where architecture boundaries are affected. Every completed authorized change must be committed and read back from Git.
 
-The six permanent rules in root `temp.txt` remain authoritative. In particular, no tests or local application execution are to be initiated unless the Project Owner explicitly requests them.
+Root `AGENTS.md` is authoritative for repository-wide operating rules. In particular, no tests or local application execution are to be initiated unless the Project Owner explicitly requests them.
 
 ## 11. Direct GitHub and local Git access
 
@@ -172,4 +172,4 @@ The 2026-11-24 owner instruction temporarily restricted non-Windows automation w
 - Build, test, GUI/hardware, package/deployment, GitHub Actions, cloud, paid, quota, account, security-setting, and branch-protection operations remain separately gated; no such permission is implied by the branch/source authorization.
 - AI-tool adoption remains deferred by the owner decision recorded in the automation documents.
 
-Root `temp.txt` contains the six current permanent rules and dated historical audit/handoff material. `doc/DEVELOPMENT-BACKLOG.txt` remains the sole canonical development-task register.
+The former root handoff/checklist files were retired on 2026-12-03 after their durable instructions were consolidated into `AGENTS.md`; `doc/DEVELOPMENT-BACKLOG.txt` remains the sole canonical development-task register.

@@ -1,9 +1,0 @@
-# Legacy compatibility pointer
-
-This file is retained in Git for compatibility and historical references. It is no longer a project handoff, status register, documentation index, or instruction source.
-
-**The single mandatory starting document for all Rod-of-Moses project work is [AGENTS.md](AGENTS.md).**
-
-For detailed topic documentation, follow the canonical index in [doc/README-EN.txt](doc/README-EN.txt). For permanent operating rules and the active checklist/backlog, read [temp.txt](temp.txt) as directed by AGENTS.md.
-
-Do not add project status, workflow instructions, inventories, or new handoff material to this file. Place durable information in its owning canonical document and update AGENTS.md only when repository-wide navigation or operating rules change.

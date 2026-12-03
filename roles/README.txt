@@ -36,7 +36,7 @@ The role system covers the current C++/Qt capture and frame-processing applicati
 - No role grants access to secrets, credentials, private data, paid services, cloud quota, or account settings.
 - Commit, push, merge, branch creation/deletion, promotion, release, reset, clean, force-push, stash mutation, and other destructive actions require the applicable explicit owner authorization. Follow any narrower standing delegation documented in the current handoff.
 - The Project Owner's 2026-11-28 direction authorizes task-scoped application source/module, automation, and documentation changes on `develop`, the sole writable branch. `hardstone` and `master` are read-only; the remote `auto` branch is no longer listed as of 2026-11-28. Do not recreate it or alter any residual local ref without owner direction.
-- The six permanent rules in root `temp.txt` are mandatory. Current Rule 1 authorizes task-scoped application source/module, automation, and documentation changes on `develop`, without expanding the active task or bypassing architecture/owner approval gates. Rule 5 requires authorized Git work to be committed. Do not run tests or launch the application unless explicitly requested.
+- Root `AGENTS.md` is the single mandatory source for durable operating rules. It authorizes task-scoped application source/module, automation, and documentation changes on `develop`, subject to architecture/owner approval gates; it requires authorized Git changes to be committed. Do not run tests or launch the application unless explicitly requested.
 - Automation implementation is integrated on `develop`. Windows tests/builds, application/package validation, GitHub Actions, cloud execution, paid usage, quota changes, account/security-setting changes, and additional cloud spend remain separately gated. Preserve the $0 additional-cloud-spend constraint. AI-tool adoption, installation, model downloads, account connections, and pilots remain deferred by the Project Owner.
 
 2. PROJECT-SPECIFIC ENGINEERING BASELINE
@@ -76,9 +76,9 @@ Authoritative document ownership:
 - `doc/15`: historical source-tree map, not a current inventory.
 - `doc/project-analysis/`: evidence-based external project research, comparison, templates, and registry.
 - Root `AGENTS.md`: single mandatory repository entry point and central navigation.
-- Root `temp.txt`: six permanent operating rules plus a dated supplementary automation handoff; the canonical task register remains `doc/DEVELOPMENT-BACKLOG.txt`.
+- Root `AGENTS.md`: sole repository instruction and navigation source; `doc/DEVELOPMENT-BACKLOG.txt` remains the canonical task register.
 - `doc/DEVELOPMENT-BACKLOG.txt`: sole active task register, including source-document backlinks, approval gates, and completion/return lifecycle.
-- Root `rmf.txt`: legacy compatibility pointer only; not an instruction source.
+- No separate root handoff or temporary instruction file is maintained; the former `rmf.txt` and `temp.txt` were retired after consolidation into `AGENTS.md` on 2026-12-03.
 
 If two records conflict, prefer exact current branch/source evidence, then the latest dated commit-specific validation or explicit owner decision, then later history, then older snapshots and proposals. Preserve the older evidence with its date and scope rather than silently erasing it.
 
@@ -86,7 +86,7 @@ If two records conflict, prefer exact current branch/source evidence, then the l
 --------------------------
 
 Before acting:
-1. Read root `AGENTS.md` first, then root `temp.txt` from the requested branch. Preserve all six permanent temp rules verbatim. Read `doc/DEVELOPMENT-BACKLOG.txt` for the active, paused, and approval-gated development task register.
+1. Read root `AGENTS.md` from the requested branch. Read `doc/DEVELOPMENT-BACKLOG.txt` for the active, paused, and approval-gated development task register.
 2. Inspect the exact branch, HEAD commit, target paths, and relevant Git state. Do not infer branch contents from another branch or from a historical inventory.
 3. Read the owning architecture, status, decision, build, automation, and research documents relevant to the task.
 4. Select the smallest role set that covers the work. Name one primary role, supporting specialists, and an independent reviewer when risk warrants it.
@@ -103,7 +103,7 @@ During work:
 At completion:
 12. Review the exact diff and all affected references, paths, indexes, status labels, and language counterparts.
 13. Have QA and/or the Independent Engineering Reviewer perform their distinct checks when applicable; do not claim an independent review if none occurred.
-14. Update the owning canonical documents and `doc/DEVELOPMENT-BACKLOG.txt` together when task status or source backlinks change. Update `AGENTS.md` when repository-wide rules, current operating state, or navigation changes; keep `rmf.txt` as a minimal pointer; preserve the six permanent rules in `temp.txt`; its P0–P7 automation handoff is supplementary, while `doc/DEVELOPMENT-BACKLOG.txt` remains canonical.
+14. Update the owning canonical documents and `doc/DEVELOPMENT-BACKLOG.txt` together when task status or source backlinks change. Update `AGENTS.md` when repository-wide rules, current operating state, or navigation changes. The former root handoff/checklist content is consolidated here; `doc/DEVELOPMENT-BACKLOG.txt` remains the sole active task register.
 15. Commit authorized changes on the authorized branch and read them back from Git to verify the exact result.
 16. Report changed paths, commit SHA, verification performed, validation not performed, and unresolved risks.
 
