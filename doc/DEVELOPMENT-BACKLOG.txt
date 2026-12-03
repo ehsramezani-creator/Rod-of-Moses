@@ -440,7 +440,7 @@ Review boundary: this was the implementer's static source/documentation review o
 
 | Checkpoint | Work item(s) | Commit | Changed paths | Verification / boundary |
 |---|---|---|---|---|
-| CP-00 | Register this work sequence | Pending at plan creation | `doc/DEVELOPMENT-BACKLOG.txt` | Initial plan; baseline recorded above |
+| CP-00 | Register this work sequence | `b0aef0e8ef5aa4c79d588f86465e8bdf6db1c29b` | `doc/DEVELOPMENT-BACKLOG.txt` | Plan committed and read back from `develop`; subsequent checkpoint update is this commit |
 
 ### Execution notes and stop conditions
 
