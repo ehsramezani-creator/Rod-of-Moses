@@ -117,7 +117,20 @@ This is a navigation snapshot, not a second task register. The central backlog a
 - AUTO-R07 hosted validation run `46732123231` failed at Debug Build after Configure; a source correction is committed but not yet verified by a later build. The bounded hosted authorization is consumed. No additional CI run is authorized without a new explicit owner request.
 - All active task statuses, optional work, and approval gates are maintained only in `doc/DEVELOPMENT-BACKLOG.txt`. Do not copy its checklist into this file.
 
-## 8. Evidence and stop conditions
+## 8. Security and historical audit carry-forward
+
+A read-only repository security audit was recorded on 2026-11-24. The following findings are retained as **historical static cautions**, not as claims that the same defect is present or has been fixed at the current commit. Re-check the exact current source/configuration before acting on them.
+
+- **Branch governance:** the current GitHub branch response for `develop` reports `protected=false` and `protection.enabled=false`. Do not assume server-enforced reviews, required CI checks, or force-push protection. Detailed ruleset/security-setting visibility was not established.
+- **Untrusted image resource limits:** the audit found `TemplateImageLoader` using full-file `QFile::readAll()` with no application-level file-byte, decoded width/height, or total-pixel limit before `cv::imdecode`. If this remains true, unusually large or decompression-heavy images can consume excessive memory/CPU. Verify current source before accepting arbitrary image inputs.
+- **Local source-snapshot exposure:** the audit found recursive source-snapshot copying that might include ignored/untracked local files because the copy path did not enforce `.gitignore` or a strict tracked-file allowlist. Never place secrets in source directories; verify current snapshot behavior before use.
+- **Workflow credential and supply-chain posture:** the audit noted checkout credential persistence was not explicitly disabled and Actions were referenced by mutable version tags rather than immutable SHAs. Re-check the current workflow; any change requires the applicable owner authorization.
+- **Report/log disclosure:** automation reports and logs may contain absolute paths, repository metadata, command output, and failure details. Treat uploaded logs as potentially sensitive; review artifact retention and access before sharing.
+- **Secret scanning and alerts:** the historical pattern scan covered only 14 high-risk files and was not a full repository/history scan. Live Dependabot, secret-scanning, code-scanning, push-protection, and related alert/settings state was not established. Absence of a finding in that limited scan is not evidence that the repository/history is clean.
+
+These cautions do not authorize security-setting changes, workflow changes, dependency changes, CI runs, or additional cloud spend. Keep additional cloud spend at $0 and follow the validation/approval gates above. The dated audit also contained historical Actions-run and billing statistics; they are not current quota, billing, or service-state evidence and are intentionally not repeated here.
+
+## 9. Evidence and stop conditions
 
 Use the evidence labels in `roles/README.txt`: current source verified, test defined, automated test executed, manual validation reported, CI verified, design accepted, proposed/roadmap, static finding, and unknown/not established.
 

@@ -500,7 +500,7 @@ This section records the user's working rules and the current authorized impleme
 
 ## 16. Temporary checklist and handoff protocol — migrated
 
-The current session/checklist workflow and documentation responsibilities are maintained in `doc/08-development-and-git-workflow.txt` and the five permanent rules at the beginning of root `temp.txt`. The earlier 2026-11-04 procedure is retired; consult those current sources rather than treating this historical procedure as active instruction. Historical source identity and migration are recorded in root `review.txt`.
+At the historical checkpoint represented by this section, the session/checklist workflow and documentation responsibilities were maintained in `doc/08-development-and-git-workflow.txt` and the permanent rules at the beginning of root `temp.txt`. The earlier 2026-11-04 procedure is retired. As of 2026-12-03, the durable repository rules and navigation are consolidated in root `AGENTS.md`; consult it rather than treating this historical procedure or its former file paths as active instructions. Historical source identity and migration are recorded in root `review.txt`.
 
 ## 17. Consolidated completion checkpoint — 2026-11-04
 

@@ -182,7 +182,7 @@ This section preserves the dated implementation, test, CI, and handoff evidence 
 - Reviewing the complete diff, successful CI, and applicable manual validation before merging is required.
 - Rules for preserving local changes, backup branches, stashes, and worktrees have been documented.
 - `dev.txt`, `temp.txt`, and `rmf.txt` were required to remain tracked in Git at this historical checkpoint.
-- At that time, `temp.txt` held the session checklist, `dev.txt` the development workflow, and `rmf.txt` the project handoff. The current ownership is documented in root `AGENTS.md` and `doc/README-EN.txt`; `rmf.txt` is now a compatibility pointer.
+- At that historical checkpoint, `temp.txt` held the session checklist, `dev.txt` the development workflow, and `rmf.txt` the project handoff. Root `AGENTS.md` and `doc/README-EN.txt` later became the current instruction/navigation sources; the compatibility pointer was retired on 2026-12-03.
 
 #### 3.3 GitHub Actions and CI
 
