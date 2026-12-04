@@ -1695,3 +1695,12 @@ The unchanged-source second Configure passed in 11.58 s (Schema v2 report `20261
 The subsequent Debug Build passed in 17.5 s (report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`, exit code 0). The supplied build/stdout logs showed no C++ source compilation commands or source-file compile lines. Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment remained active. This supports incremental behavior without a full C++ source rebuild; it is not evidence of zero build activity. No CTest ran in this second cycle.
 
 Combined with the initial owner-reported full Debug/Release validation and 82/82 CTest pass in Section 26.73, AUTO-R17 acceptance is satisfied. The historical stale-object ABI/ODR diagnosis remains the best-supported explanation, not a controlled reproduction. All results are owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review.
+
+
+## 26.75 ENG-R22 CapturePipeline pending Seek stranded by in-flight EOF — static correction — 2026-12-04
+
+A current-source review found that a pending Seek could be stranded if it was queued while a Read was in flight and that Read then returned EndOfStream. The worker adapter maps EOF to a distinct endOfStream outcome with succeeded=false, while the pipeline previously dispatched pendingSeek_ only for succeeded outcomes. The EOF branch then stopped playback and returned without executing the pending Seek.
+
+The pipeline now dispatches a pending Seek after either a successful Read or EndOfStream, provided the source was not reported lost. Existing SourceLost and other error handling is unchanged. A deterministic injected-session regression target is registered as CapturePipelinePendingSeekEofIntegrationTests; it verifies that a queued Seek completes before EOF is published.
+
+**Evidence boundary:** this is a source-level correction and test definition read back from develop. No Build or CTest was run by the assistant. Owner-run Windows validation of the new target remains required. ENG-R22 remains open for real Direct WGC, Recorded OpenCV, and Media Foundation backend cancellation/maximum-blocking evidence. Process isolation remains containment/escalation, not cooperative backend cancellation or a hard-real-time guarantee. See document 17 Section 18.29, document 02 Section 32, and backlog G1-05 / G3-02.

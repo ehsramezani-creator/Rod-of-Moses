@@ -496,6 +496,14 @@ The results validate the current implementation/test checkpoint for deterministi
 
 Separate limits remain: process isolation does not prove backend-specific cooperative cancellation or a measured maximum blocking time (ENG-R22), and it does not close performance/memory (ENG-R21), geometry/transform (ENG-R28), or clean-machine package acceptance. No hard-real-time guarantee is made.
 
+## 32. Pending Seek handling when an in-flight Read reaches EOF — 2026-12-04
+
+The CapturePipeline completion path now executes the latest coalesced pending Seek when the in-flight Read completes either with a frame/success result or with EndOfStream. Previously, EOF was represented as a distinct non-success outcome, so a Seek queued behind the final Read could remain pending after the playback timer stopped. SourceLost and other Read errors do not trigger the pending Seek.
+
+A deterministic injected-session regression target, CapturePipelinePendingSeekEofIntegrationTests, covers the ordering and verifies that the Seek completion is delivered before an EOF event. The test is registered for Windows integration testing but has not yet been built or executed by the Project Owner. This correction does not change backend operations or establish bounded cancellation.
+
+See document 17 Section 18.29 and backlog ENG-R22 / G1-05.
+
 ## Repository-wide local working-copy path rule (effective 2026-12-04)
 
 The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:

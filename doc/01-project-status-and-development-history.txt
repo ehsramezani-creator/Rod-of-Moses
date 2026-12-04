@@ -1373,3 +1373,12 @@ This is sufficient owner-reported evidence that an unchanged source snapshot is 
 
 This is owner-run local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The build tree, CMake cache, source snapshot, backups, and reports were preserved; no cleanup or deletion was performed.
 
+
+
+## 82. 2026-12-04 — ENG-R22 pending Seek after in-flight EOF correction
+
+A Git-only static review of the current CapturePipeline found that a Seek queued while a Read was in flight could remain pending if that Read completed with EndOfStream. The worker outcome represents EOF as a distinct non-success result, but the pipeline previously dispatched a pending Seek only after successful Read outcomes. The EOF branch therefore stopped playback before the accepted Seek could run.
+
+The pipeline now dispatches the coalesced pending Seek after either a successful Read or EndOfStream, while retaining the existing SourceLost and other error paths. A deterministic injected-session regression target, CapturePipelinePendingSeekEofIntegrationTests, was added and registered in the Windows CMake test graph.
+
+This checkpoint records source and test-definition changes only. The new target has not been built or executed by the assistant; owner-run Windows validation remains pending. The fix does not qualify backend cancellation, maximum blocking, physical device teardown, or hard-real-time behavior. ENG-R22 remains open under the central backlog.

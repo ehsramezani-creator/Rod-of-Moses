@@ -611,6 +611,16 @@ The lifecycle integration assertion now has owner-run Debug and Release executio
 
 The fail-safe process-lifetime quarantine remains intentional if completion is permanently unconfirmed. This does not imply a guarantee that every OS failure can be recovered. Backend-specific cancellation/maximum-blocking (ENG-R22), performance/memory (ENG-R21), geometry/transform (ENG-R28), and clean-machine package acceptance remain outside this closeout. No hosted CI or hard-real-time guarantee is claimed.
 
+### 18.29 CapturePipeline pending Seek after in-flight EOF correction — 2026-12-04
+
+A static review of the current develop pipeline completion path found a deterministic scheduling defect. When a Seek arrived while a Read was already in flight, pendingSeek_ correctly retained/coalesced the latest target and dispatchPendingSeek() deferred while readPending_ was true. However, the Read completion callback dispatched that pending Seek only when outcome.succeeded was true. The worker adapter represents EndOfStream as endOfStream=true with succeeded=false; consequently, an in-flight Read that reached EOF caused the pipeline to publish EndOfStream and stop playback without executing the already accepted pending Seek.
+
+**Correction:** the completion callback now dispatches a pending Seek when the Read succeeded or completed with EndOfStream, provided the source was not reported lost. SourceLost and other Read errors retain their existing terminal/error handling. This preserves the ability to seek/replay when the final in-flight Read reaches EOF.
+
+**Regression test:** CapturePipelinePendingSeekEofIntegrationTests injects a deterministic session, queues a Seek behind an in-flight Read, completes that Read with the same distinct EOF outcome used by CaptureWorkerSession::fromController, and asserts that the Seek target/range completes before any EndOfStream event. The target is registered in InputSource/CMakeLists.txt. It is source-defined only at this checkpoint; no Build or CTest execution is claimed.
+
+This correction is a pipeline scheduling fix, not backend cancellation evidence. Direct WGC, OpenCV Recorded, and real Media Foundation operations remain unqualified for bounded Open/Read/Seek/Close/Flush. The Project Owner must run the new focused Windows target before its regression evidence is considered validated. See backlog G1-05, ENG-R22, and G3-02.
+
 ## Repository-wide local working-copy path rule (effective 2026-12-04)
 
 The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
