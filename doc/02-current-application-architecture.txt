@@ -506,7 +506,7 @@ The CapturePipeline completion path now executes the latest coalesced pending Se
 
 A deterministic injected-session regression target, CapturePipelinePendingSeekEofIntegrationTests, covers the ordering and verifies that the Seek completion is delivered before an EOF event. The Project Owner built and ran this target successfully in both Debug and Release on 2026-12-04 (1/1 CTest pass in each configuration) after a successful Configure. This owner-reported focused validation does not exercise a physical backend, change backend operations, or establish bounded cancellation.
 
-See document 17 Sections 18.29–18.30 and backlog ENG-R22 / G1-05 / G3-02.
+See document 17 Sections 18.29–18.30 and central backlog G3-02 (remaining ENG-R22 backend qualification).
 
 ## 33. Owner clarification — source-neutral Adaptor output and Webcam-only perspective rectification — 2026-12-04
 
