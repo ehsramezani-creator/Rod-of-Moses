@@ -53,7 +53,7 @@
 
 - Implementation committed on `develop`; owner-run Windows fixture acceptance passed: 2/2 suites, 46/46 assertions, exit code 0. See Section 5 closeout and doc/09 Section 27.25.
 
-**G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust**
+**G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust — IN PROGRESS**
 
 - Finding: the `develop` workflow references `actions/checkout@v7` and `actions/upload-artifact@v7` by mutable tags. Checkout does not explicitly disable persisted credentials although the workflow only needs read access. Workflow permissions are already restricted to `contents: read`, which should remain.
 - Work: verify current upstream action releases and pin each third-party Action to a full immutable commit SHA, or adopt GitHub’s workflow dependency lockfile if supported by the repository’s chosen workflow model. Set `persist-credentials: false` for checkout unless a documented step requires Git credentials. Keep permissions least-privilege. Review report/log artifact contents and retention before public upload. The SHAs observed in the historical run log are evidence of what that run resolved, not automatically approved pins; re-verify before use.
@@ -343,11 +343,15 @@
 
 ### AUTO-R19 — Harden GitHub Actions dependency and credential handling
 
-- **Status:** OPEN — STATIC WORKFLOW REVIEW FINDING; NO WORKFLOW CHANGE OR NEW RUN YET
+- **Status:** OPEN — IMPLEMENTED: VERIFIED IMMUTABLE ACTION SHAS + CHECKOUT CREDENTIAL PERSISTENCE DISABLED; ARTIFACT RETENTION DECISION AND HOSTED VERIFICATION PENDING
 - **Source:** .github/workflows/windows-ci.yml; .github/dependabot.yml; doc/09-development-automation-and-ai-tools.txt; execution roadmap, Section 1.1.
 - **Task:** Pin third-party Actions to verified full-length commit SHAs or adopt GitHub workflow dependency lockfiles; disable checkout credential persistence when no Git operation requires it; retain least-privilege contents: read; reconcile duplicate fixture invocation so the workflow and automation-all.tests.ps1 do not drift; review public artifact contents and retention.
 - **Acceptance:** Workflow uses immutable/locked dependencies, checkout does not retain an unnecessary token, permissions remain least-privilege, and fixture entry-point ownership is unambiguous. Any execution requires the separate AUTO-R07 authorization gate.
 - **Tools:** GitHub direct workflow edits/readback; GitHub Actions secure-use documentation; Dependabot for subsequent updates; GitHub Actions logs/artifact APIs after an authorized run.
+- **Implementation update (2026-12-04):** `.github/workflows/windows-ci.yml` now pins `actions/checkout` v7.0.1 to verified commit `3d3c42e5aac5ba805825da76410c181273ba90b1` and both `actions/upload-artifact` v7.0.2 uses to verified commit `cf430e030ddbb5b0abf93d22962f4752f3646cd9`. GitHub's commit API reports valid signatures for both upstream commits. Checkout now sets `persist-credentials: false`; later workflow Git operations only inspect the checked-out project repository locally and fetch the public vcpkg baseline from its own repository. `contents: read` remains the only workflow token permission. AUTO-R18 already changed fixture execution to the single `automation-all.tests.ps1` entry point.
+- **Static artifact review:** report JSON/text expose repository/branch/commit, run/stage status and timing, test counts, and absolute ephemeral runner/build/source-snapshot/report paths. Uploaded logs contain command lines and raw native stdout/stderr (CMake/MSBuild/CTest/vcpkg diagnostics); the Release artifact is the standalone application package. No explicit secret/token field is written by the inspected report builders, but raw logs are not redacted and must not be used to print secrets. Treat artifacts as downloadable by repository readers. The live repository-level retention setting is not available through the current GitHub connection. GitHub documents a 90-day default, with public-repository retention configurable from 1 to 90 days; the workflow currently inherits that repository setting because no per-artifact `retention-days` is specified. The owner must choose the desired retention period before this review can be closed.
+- **Lockfile decision:** GitHub's workflow dependency lockfile feature is documented as GitHub Enterprise Cloud-only. This user-owned repository therefore uses full verified commit SHA pins in the workflow instead; no lockfile or repository/account setting was introduced.
+- **Verification boundary:** static GitHub readback only; no workflow run, dispatch, rerun, or artifact upload was performed. AUTO-R07's prior hosted authorization remains consumed; a new run requires a separate explicit owner request.
 - **Permission boundary:** No workflow dispatch, rerun, quota change, larger runner, paid fallback, or account/security-setting change is authorized by this task entry.
 
 ## 4. Approval-gated algorithm and release follow-ups
