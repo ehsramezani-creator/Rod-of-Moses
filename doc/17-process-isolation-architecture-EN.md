@@ -683,3 +683,12 @@ The existing CoordinateTransformV2 is a point-mapping primitive and does not its
 
 Homography is restricted to the selected planar region; it cannot recover occluded or out-of-frame pixels, correct lens distortion, or reconstruct a non-planar scene. This is an owner-approved requirement clarification, not an implementation or validation claim. See backlog G1-06 / G3-04 and documents 02 Section 33, 06 Section 20, and 10 Section 26.79.
 
+
+
+### 18.34 Closeout boundary for ENG-R22-adjacent regressions — 2026-12-05
+
+The pending-Seek-after-in-flight-EOF regression is **owner-validated and closed**: the Project Owner reports focused Debug CTest 1/1 and Release CTest 1/1 for `CapturePipelinePendingSeekEofIntegrationTests`. See Section 18.30 for the full execution details. The earlier Section 18.29 statement that validation was still pending is a historical checkpoint and is superseded by Section 18.30.
+
+ENG-R26-PI is also **completed** as recorded in Section 18.28, including owner-reported Debug/Release focused validation of PID-ordering and pending-I/O lifetime regressions. These completed process-isolation and pipeline regression items are not part of the remaining ENG-R22 work list.
+
+ENG-R22 remains open for real Direct, Recorded, and Webcam backend-specific cancellation, maximum observed blocking, teardown, and resource-lifetime qualification. Worker-process containment and injected-session tests do not establish cooperative backend cancellation or a hard-real-time guarantee.
