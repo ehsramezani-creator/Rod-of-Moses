@@ -1096,3 +1096,10 @@ The Project Owner requested that slow, largely independent Windows validation wo
 **Remaining acceptance is consolidated under AUTO-R07:** hosted execution of the separated workflows, exact cache hit/prefix-restore/miss classification, cache preparation/restore lifecycle where needed, current-head Configure/Build/CTest, report and artifact inspection, Release package inspection, and clean-machine package launch. Run #696 (`47437809847`) was still in progress at the latest job inspection on 2026-12-05: job `145407366242` had steps 1–7 successful, step 8 in progress, and report/artifact/package steps pending. Do not infer success or a cache hit from the completed restore step alone. Any further workflow dispatch requires explicit owner authorization.
 
 This closeout records implementation status only; it does not claim hosted verification, clean-machine acceptance, or additional Actions execution. See AUTO-R07 in the central backlog and the dated status in document 01 Section 88.
+
+
+## 27.30 Historical AUTO-R15/AUTO-R16/AUTO-R11 status reconciliation — 2026-12-05
+
+AUTO-R15 and AUTO-R16 are **CLOSED**, with their implementation and owner-reported local Windows validation recorded in Sections 27.9 and 27.2. The older statements in Sections 27.2/27.4 and the historical checkpoint at Section 27.8 that describe their validation as pending are superseded snapshots; they must not be interpreted as current status or active work. The old AUTO-R11 promotion prerequisite is likewise superseded by the develop-only branch direction recorded in the later project governance decision. These older passages are retained for chronology, not as open tasks.
+
+The remaining G1-04 item is limited to the Project Owner's decision whether Persian translations of `wow-bot.txt` and `wow_bot.txt` are wanted, followed by registry updates only if approved. No translation or file creation is authorized by this status reconciliation.
