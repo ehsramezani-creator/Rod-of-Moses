@@ -1704,3 +1704,20 @@ A current-source review found that a pending Seek could be stranded if it was qu
 The pipeline now dispatches a pending Seek after either a successful Read or EndOfStream, provided the source was not reported lost. Existing SourceLost and other error handling is unchanged. A deterministic injected-session regression target is registered as CapturePipelinePendingSeekEofIntegrationTests; it verifies that a queued Seek completes before EOF is published.
 
 **Evidence boundary:** this is a source-level correction and test definition read back from develop. No Build or CTest was run by the assistant. Owner-run Windows validation of the new target remains required. ENG-R22 remains open for real Direct WGC, Recorded OpenCV, and Media Foundation backend cancellation/maximum-blocking evidence. Process isolation remains containment/escalation, not cooperative backend cancellation or a hard-real-time guarantee. See document 17 Section 18.29, document 02 Section 32, and backlog G1-05 / G3-02.
+
+
+## 26.76 ENG-R22 pending-Seek / in-flight EOF regression — owner validation — 2026-12-04
+
+The Project Owner completed the focused Windows validation on develop commit `1e538a9653b7e2a13609a582b6e8d26e9d1c51bf` after refreshing the persistent source snapshot:
+
+| Stage | Result |
+|---|---:|
+| CMake Configure | PASS, 11.01 s |
+| Debug target Build | PASS |
+| Debug `CapturePipelinePendingSeekEofIntegrationTests` | 1/1 PASS, 0.09 s |
+| Release target Build | PASS |
+| Release `CapturePipelinePendingSeekEofIntegrationTests` | 1/1 PASS, 0.08 s |
+
+The Build output shows the changed pipeline source and new regression-test source compiled in both configurations. The test uses an injected session and validates that a pending Seek completes before EOF is published when the in-flight Read returns EndOfStream. This is owner-reported local Windows evidence; the assistant did not run these commands. No full CTest suite, GUI, physical device, package, Page Heap, or hosted CI validation is claimed.
+
+**Disposition:** the static pipeline correction and its focused Debug/Release regression acceptance are complete. Real Direct WGC, OpenCV Recorded, and Media Foundation backend cancellation, maximum observed blocking, Close/Flush teardown, and resource lifetime remain unqualified under ENG-R22. Process isolation is containment/escalation, not cooperative cancellation or a hard-real-time guarantee. See document 07 Section 35, document 17 Section 18.30, and backlog G1-05 / G3-02.
