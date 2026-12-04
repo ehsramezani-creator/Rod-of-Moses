@@ -18,6 +18,7 @@ namespace
 {
 
 std::string gLastStage = "process entry";
+std::uint64_t gPaintSequence = 0;
 
 void logStage(const std::string& stage)
 {
@@ -44,13 +45,14 @@ LRESULT CALLBACK testWindowProcedure(
             const int width = client.right - client.left;
             const int height = client.bottom - client.top;
 
-            // Make the client image depend on its current geometry. Windows
-            // Graphics Capture may suppress unchanged frames on newer Windows
-            // builds, so a resize must also produce visibly changed content.
+            // Keep the client image changing while the test waits for capture.
+            // Newer Windows builds may suppress unchanged Graphics Capture frames;
+            // a timer-driven repaint ensures a fresh frame can arrive after Recreate.
+            const std::uint64_t paintSequence = ++gPaintSequence;
             const COLORREF color = RGB(
-                static_cast<BYTE>((width * 3) % 200 + 30),
-                static_cast<BYTE>((height * 5) % 200 + 30),
-                static_cast<BYTE>(((width + height) * 7) % 200 + 30));
+                static_cast<BYTE>((static_cast<std::uint64_t>(width) * 3U + paintSequence * 53U) % 200U + 30U),
+                static_cast<BYTE>((static_cast<std::uint64_t>(height) * 5U + paintSequence * 97U) % 200U + 30U),
+                static_cast<BYTE>((static_cast<std::uint64_t>(width + height) * 7U + paintSequence * 139U) % 200U + 30U));
             HBRUSH brush = CreateSolidBrush(color);
             if (brush)
             {
@@ -61,8 +63,14 @@ LRESULT CALLBACK testWindowProcedure(
         EndPaint(window, &paint);
         return 0;
     }
+    case WM_TIMER:
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
     case WM_SIZE:
         InvalidateRect(window, nullptr, FALSE);
+        break;
+    case WM_DESTROY:
+        KillTimer(window, 1);
         break;
     default:
         break;
@@ -98,6 +106,11 @@ HWND createTestWindow(const wchar_t* title, int width = 480, int height = 320)
 
     if (window)
     {
+        if (!SetTimer(window, 1, 100, nullptr))
+        {
+            DestroyWindow(window);
+            return nullptr;
+        }
         ShowWindow(window, SW_SHOWNORMAL);
         UpdateWindow(window);
     }
