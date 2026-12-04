@@ -69,7 +69,7 @@ A separate CoordinateTransformV2 projective primitive is now present in Adaptor.
 
 ENG-R28 Option C was approved by the Project Owner on 2026-12-04. The intended chain is NormalizedFramePixels → StandardFramePixels → source-client pixels → window pixels → desktop pixels, with only source-supported stages present. A camera observing a planar monitor/surface at an angle requires a calibrated homography from its frame quadrilateral to that target plane. A homography does not correct lens distortion and must not be extrapolated to arbitrary non-planar scene points. Recorded and Webcam sources have no implicit desktop mapping; calibration must be explicit and tied to the relevant source/session/frame geometry revision.
 
-Per-frame source geometry, worker IPC transport, authoritative Direct client/window/desktop measurements, transform-chain composition, stale-result rejection, DPI/monitor handling, and source-specific calibration remain unimplemented. HWND identity or frame dimensions alone are not a geometry transform. See document 10 Section 26.77, document 17 Section 18.31, and ENG-R28 in the central backlog.
+Per-frame source geometry, worker IPC transport, authoritative Direct client/window/desktop measurements, transform-chain composition, stale-result rejection, DPI/monitor handling, and source-specific calibration remain unimplemented. HWND identity or frame dimensions alone are not a geometry transform. See document 10 Sections 26.77–26.78, document 17 Sections 18.31–18.32, and ENG-R28 in the central backlog.
 
 
 ### AlgorithmConnector
