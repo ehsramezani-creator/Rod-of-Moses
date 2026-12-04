@@ -85,7 +85,7 @@ The sole active status and sequencing register is `doc/DEVELOPMENT-BACKLOG.txt`.
 
 **Resolved item:** R-20 (Release-active test assertions) is CLOSED in document 10, Section 20, based on the recorded always-active CHECK migration and historical Debug/Release evidence. It is not remaining work.
 
-AlgorithmManagement runtime integration, global resource admission, performance/memory acceptance, rate-policy acceptance, coordinate provenance, and bounded off-GUI scheduling remain open or approval-gated; the GUI lifecycle acceptance is closed and is recorded in Section 75; their current dispositions and task IDs are maintained in documents 02, 06, 10, and the central backlog.
+The remaining open or approval-gated topics—AlgorithmManagement runtime integration, global resource admission, performance/memory acceptance, rate-policy acceptance, coordinate provenance, and bounded off-GUI scheduling—are maintained in documents 02, 06, 10, and the central backlog. The closed GUI lifecycle acceptance is recorded in Section 75.
 
 ## 7. Evidence discipline
 
