@@ -1,0 +1,260 @@
+# CMake Configure Performance Investigation
+
+**Status:** Investigation baseline; no optimization has been implemented  
+**Created:** 2026-12-05  
+**Repository baseline:** `develop` at `8c9f35de970b14e5985b119bd4ea608daf15ea61`  
+**Purpose:** Preserve the verified observations, hypotheses, and measurement plan for reducing GitHub Actions configure time. Use this document as the working reference for the next investigation steps; do not treat proposed changes as accepted implementation decisions.
+
+## 1. Executive summary
+
+The dominant known time cost in the Windows GitHub Actions pipeline is the step reported as **CMake Configure**. Recorded runs show approximately 84 minutes in one run and approximately 112 minutes in another, while the subsequent Debug build and Debug CTest were around 1.5 minutes and 20 seconds respectively.
+
+The leading explanation is that the configure step is doing more than CMake's own project configuration: because the vcpkg CMake toolchain is active and manifest installation is enabled by default, vcpkg may install the manifest dependencies during CMake configure. The separate dependency-preparation workflow and its cache do not, by themselves, prove that the application workflow reuses the same installed dependency tree.
+
+This is a strong, testable hypothesis, not yet a proven attribution of the full 84–112 minutes. The first next step must be measurement and log inspection, not an immediate code or workflow change.
+
+## 2. Current repository and workflow observations
+
+The live repository metadata was checked on 2026-12-05:
+
+- Repository: `ehsramezani-creator/Rod-of-Moses`.
+- Default branch: `develop`.
+- The current `develop` head at the time this document was prepared: `8c9f35de970b14e5985b119bd4ea608daf15ea61`.
+- The repository grants the connected GitHub integration read/write access. This document is scoped to the performance investigation only.
+
+The following files were inspected at that `develop` baseline:
+
+- `.github/workflows/windows-ci.yml`
+- `.github/workflows/windows-dependencies.yml`
+- `tools/rod-dev.ps1`
+- `InputSource/CMakeLists.txt`
+- `InputSource/vcpkg.json`
+
+### 2.1 Application workflow
+
+The Windows application workflow currently:
+
+1. Starts with a unique build directory for the run/attempt.
+2. Restores the vcpkg binary and download caches.
+3. Runs a separate vcpkg synchronization step.
+4. Invokes `tools/rod-dev.ps1` for application configure, Debug/Release builds, and CTest.
+5. Collects and uploads validation reports/artifacts.
+
+The cache currently described in the workflow is for vcpkg binary and download data. It is not evidence that the CMake build tree or the complete `vcpkg_installed` tree is being reused across application runs.
+
+### 2.2 Dependency-preparation workflow
+
+`.github/workflows/windows-dependencies.yml` separately runs vcpkg manifest installation and saves vcpkg binary/download cache content.
+
+It has not yet been established that this workflow creates an installed dependency tree at a stable path that the application workflow can reuse. A binary cache is not the same thing as an installed tree:
+
+- A binary cache stores reusable built package artifacts.
+- An installed tree contains the package files and CMake package metadata consumed by the application configure/build.
+- A cache hit can reduce package build time, but vcpkg may still need to restore packages into the installed tree.
+
+Therefore, the separate preparation workflow may reduce dependency build cost without eliminating manifest installation/restoration during the later CMake configure.
+
+### 2.3 Local configure script
+
+At the inspected baseline, `tools/rod-dev.ps1`:
+
+- Uses a persistent local build directory by default.
+- Rebuilds a source snapshot and compares file hashes; changed snapshot files receive updated timestamps to preserve MSBuild dependency invalidation.
+- Invokes CMake with the vcpkg toolchain file and the `x64-windows` triplet.
+- Passes `VCPKG_DOWNLOADS` when configured.
+- Does not pass `-DVCPKG_MANIFEST_INSTALL=OFF` in the configure command.
+- Uses the same local build directory for subsequent build operations.
+
+The GitHub workflow's unique build directory means that the local incremental-build behavior does not automatically carry over to GitHub-hosted runs.
+
+## 3. Why CMake Configure may be expensive
+
+The project uses vcpkg manifest mode through its CMake toolchain. In manifest mode, vcpkg's CMake integration performs manifest installation during configure by default unless it is explicitly disabled.
+
+Consequently, the visible configure step can include several kinds of work:
+
+1. Source snapshot creation and hashing performed by the project script before CMake starts.
+2. vcpkg manifest evaluation and dependency installation/restoration.
+3. Downloading and extracting package sources or archives when required.
+4. Building packages from source when no compatible binary artifact is available.
+5. CMake package discovery and project configuration.
+6. CMake generation of the build system.
+
+The current workflow step aggregates these activities. Its total elapsed time must not be attributed entirely to CMake's own configure/generate work without finer-grained measurements.
+
+The manifest includes major dependencies such as Qt 6 and OpenCV, plus their transitive dependencies. These can make a cold dependency setup expensive, but the actual contribution of each package must be obtained from logs or explicit timing.
+
+## 4. Recorded CI timing evidence
+
+The following values are retained from the investigated runs. They are historical observations, not current performance guarantees.
+
+| Run | Commit | Configure / aggregate step | Debug Build | Debug CTest | Result |
+|---|---|---:|---:|---:|---|
+| #694 — ID `47391923914` | `2b923cb` | about 111 min 54 sec | not used here as a comparable benchmark | not used here as a comparable benchmark | Debug CTest failed: 42/43 |
+| #695 — ID `47415772710` | `8efef23` | 5,033.55 sec (83 min 54 sec) | 92.66 sec | 19.12 sec | Debug CTest failed: 42/43 |
+| #696 — ID `47437809847` | `0fc66e7` | aggregate application step was still running at the last inspected checkpoint; internal timings unavailable | unavailable | unavailable | In progress at that checkpoint |
+
+Additional Run #696 observations at the last inspected checkpoint:
+
+- The separate vcpkg synchronization step completed in approximately 14 seconds.
+- The step named `Run application Configure, Debug/Release Build and CTest` was still in progress.
+- The job log retrieval returned `BlobNotFound`, so its internal timing and detailed cache-hit evidence could not be inspected.
+
+**Interpretation:** Run #695 clearly shows that the configure/application aggregate dominates the visible elapsed time compared with the Debug build and test. Run #696's short separate synchronization step does not prove that manifest installation inside CMake configure was skipped. The exact relationship between binary-cache restoration, installed-tree population, and configure time remains unmeasured.
+
+## 5. Build/test dependency graph
+
+The six principal operations and their required ordering are:
+
+1. vcpkg synchronization / dependency availability.
+2. CMake Configure.
+3. Debug Build.
+4. Debug CTest.
+5. Release Build.
+6. Release CTest.
+
+Dependencies:
+
+- Operation 2 requires the dependencies/toolchain setup from operation 1.
+- Operations 3 and 5 both require successful operation 2.
+- Operation 4 requires successful operation 3.
+- Operation 6 requires successful operation 5.
+- The Debug and Release branches can potentially run in parallel after configure, provided they use compatible, isolated build outputs and sufficient runner resources. This is a potential scheduling optimization, not a current guarantee.
+- The separate dependency-preparation workflow can be run independently, but the application workflow must still consume the prepared dependency state correctly.
+
+In compact form:
+
+```text
+vcpkg dependency preparation
+            |
+      CMake Configure
+         /       \\
+  Debug Build   Release Build
+       |              |
+  Debug CTest    Release CTest
+```
+
+The graph distinguishes logical dependencies from the current workflow's actual sequential implementation. Parallelizing Debug and Release does not solve an expensive configure step; it only reduces elapsed time after configure.
+
+## 6. Main hypothesis and unresolved questions
+
+### H1 — Manifest installation is occurring inside CMake Configure
+
+**Evidence supporting it:**
+
+- The CMake invocation uses the vcpkg toolchain.
+- The inspected configure command does not set `VCPKG_MANIFEST_INSTALL=OFF`.
+- vcpkg manifest installation is enabled by default in the CMake integration.
+- The visible configure step is exceptionally long compared with the subsequent build and test steps.
+
+**Not yet proven:**
+
+- How much of the 84–112 minutes is vcpkg manifest installation.
+- Whether the long time is source builds, downloads, package extraction, restore work, or CMake itself.
+- Whether the dependency-preparation workflow produced a reusable installed tree.
+- Whether the application workflow's vcpkg binary/download cache was a hit for the relevant package ABI keys.
+
+### H2 — The application workflow starts with a cold build tree
+
+The application workflow uses a run-specific build directory. This prevents normal CMake/MSBuild incremental state from carrying over between GitHub-hosted runs. It is a plausible contributor to repeated configuration/generation work, but does not by itself explain an 84-minute configure step.
+
+### H3 — Binary cache and installed-tree reuse are not equivalent
+
+The current cache design restores vcpkg binary/download caches. It may still require vcpkg to populate a new `vcpkg_installed` directory for each run. A stable installed root could avoid some repeated work, but it must be keyed and validated against manifest, baseline, triplet, toolchain, compiler, and relevant feature inputs.
+
+## 7. Candidate optimization approaches — proposals only
+
+No item in this section has been implemented or approved. Evaluate each against measurements before changing the project.
+
+### A. Measure and separate the work inside Configure — highest priority
+
+Add timing boundaries (in a controlled diagnostic run) around:
+
+- Source snapshot/hash preparation.
+- vcpkg manifest installation.
+- CMake configure/generate after dependency installation is already complete.
+
+Capture vcpkg output and package-level timing so the slow ports and cache behavior are visible. Record the exact run ID, commit, runner image, toolchain versions, manifest hash, baseline, triplet, and cache keys.
+
+### B. Reuse a compatible vcpkg installed tree
+
+Investigate whether the dependency workflow can prepare an installed tree at a known path and whether the application workflow can restore/use that exact tree safely.
+
+Before adopting this approach, define a cache key that accounts for at least:
+
+- `InputSource/vcpkg.json` and the manifest baseline.
+- vcpkg executable/toolchain revision.
+- Triplet and target architecture.
+- Compiler/toolset and relevant environment.
+- Feature/overlay inputs and any custom triplet/port configuration.
+
+Do not assume that caching `vcpkg_installed` is correct merely because the manifest hash matches. Validate ABI compatibility and ensure the application configure uses the same install root.
+
+### C. Separate dependency installation from CMake configure
+
+Once dependency installation is explicitly completed and verified, test configuring with:
+
+```text
+-DVCPKG_MANIFEST_INSTALL=OFF
+```
+
+This flag must not be introduced until the application workflow can reliably provide the complete compatible installed dependency tree. Otherwise configure may fail because required packages are absent.
+
+### D. Improve and verify binary caching
+
+Inspect exact cache-key matches, package ABI hashes, cache restore output, and vcpkg's package-level decisions. A cache restore step completing successfully is not equivalent to every dependency being a binary-cache hit.
+
+A diagnostic run using vcpkg's binary-cache-only behavior may help determine whether the required binary artifacts are present, but should be isolated from the normal production validation workflow.
+
+### E. Preserve build-tree state where safe
+
+Evaluate whether a compatible CMake build directory can be reused between runs. This requires careful invalidation for source, generator, compiler, SDK, toolchain, triplet, and dependency changes. Never reuse a build tree across incompatible toolchain configurations.
+
+### F. Use CMake profiling after vcpkg cost is isolated
+
+CMake profiling can identify expensive CMake configure operations once dependency installation is not masking them. It is not the first diagnostic while manifest installation remains part of the same aggregate step.
+
+### G. Consider parallel Debug/Release validation
+
+After a successful configure, Debug and Release build/test branches may be scheduled independently if they use separate configuration outputs and the runner has enough CPU, memory, and disk. This reduces post-configure wall time but cannot reduce configure time itself.
+
+## 8. Recommended investigation sequence
+
+Follow this order to avoid optimizing the wrong component:
+
+1. **Establish a fresh baseline.** Inspect the latest run(s) on the current `develop` head; do not rely on the historical run statuses in Section 4 as current.
+2. **Obtain complete logs.** Retrieve the application job log or report artifact and identify the internal vcpkg/CMake command boundaries.
+3. **Measure the existing path.** Record source snapshot time, manifest install time, CMake configure/generate time, and package-level timings separately.
+4. **Inspect cache effectiveness.** Determine exact cache hits/misses and vcpkg ABI decisions; distinguish binary cache from installed-tree reuse.
+5. **Choose one controlled change.** Prefer a single change that directly addresses the measured bottleneck.
+6. **Run a comparable benchmark.** Keep commit inputs, runner image, toolchain, manifest, and test scope constant; compare wall time and correctness.
+7. **Update this document.** Record the change, commit, run IDs, before/after timings, cache evidence, and any regressions before selecting the next optimization.
+
+Do not combine installed-tree caching, disabling manifest installation, build-tree caching, and Debug/Release parallelization in one unmeasured change. That would make the result difficult to attribute and debug.
+
+## 9. External technical references
+
+The following official references informed the investigation. Re-check the current documentation before implementing a change because vcpkg and GitHub Actions behavior can evolve.
+
+- vcpkg CMake integration and `VCPKG_MANIFEST_INSTALL`: https://learn.microsoft.com/en-us/vcpkg/users/buildsystems/cmake-integration
+- vcpkg manifest mode: https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode
+- vcpkg `VCPKG_INSTALLED_DIR`: https://learn.microsoft.com/en-us/vcpkg/users/buildsystems/cmake-integration#vcpkg_installed_dir
+- vcpkg binary caching: https://learn.microsoft.com/en-us/vcpkg/users/binarycaching
+- vcpkg binary caching configuration and ABI concepts: https://learn.microsoft.com/en-us/vcpkg/reference/binarycaching
+- vcpkg command-line reference, including install-root options: https://learn.microsoft.com/en-us/vcpkg/commands/install
+- CMake profiling options: https://cmake.org/cmake/help/latest/manual/cmake.1.html
+- GitHub Actions dependency caching: https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows
+
+## 10. Change-control boundary
+
+Until the user chooses the next action:
+
+- This document is an investigation record, not authorization to change build scripts, CMake files, manifests, workflows, cache keys, or runner configuration.
+- Do not trigger GitHub Actions runs as part of this document-only step.
+- Do not delete files, clean build directories, or remove existing caches.
+- Keep all future repository work on `develop`.
+- For each proposed implementation, first explain the exact scope and expected evidence, then wait for the user's explicit decision where required.
+
+---
+
+**Current conclusion:** The first bottleneck to isolate is vcpkg manifest installation occurring during the CMake configure step. The immediate next action should be read-only log/timing analysis on a fresh run, not speculative workflow modification.
