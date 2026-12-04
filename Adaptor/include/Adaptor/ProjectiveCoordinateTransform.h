@@ -96,6 +96,16 @@ struct CoordinateTransformV2 final
         if (!hasStableDeterminant(matrix))
             return false;
 
+        double matrixScale = 0.0;
+        for (const double value : matrix)
+            matrixScale = std::max(matrixScale, std::abs(value));
+        if (!std::isfinite(matrixScale) || matrixScale == 0.0)
+            return false;
+
+        std::array<double, 9> normalized{};
+        for (std::size_t index = 0; index < matrix.size(); ++index)
+            normalized[index] = matrix[index] / matrixScale;
+
         if (!isConvex(validInputRegion))
             return false;
 
