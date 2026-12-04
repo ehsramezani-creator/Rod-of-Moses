@@ -500,9 +500,9 @@ Separate limits remain: process isolation does not prove backend-specific cooper
 
 The CapturePipeline completion path now executes the latest coalesced pending Seek when the in-flight Read completes either with a frame/success result or with EndOfStream. Previously, EOF was represented as a distinct non-success outcome, so a Seek queued behind the final Read could remain pending after the playback timer stopped. SourceLost and other Read errors do not trigger the pending Seek.
 
-A deterministic injected-session regression target, CapturePipelinePendingSeekEofIntegrationTests, covers the ordering and verifies that the Seek completion is delivered before an EOF event. The test is registered for Windows integration testing but has not yet been built or executed by the Project Owner. This correction does not change backend operations or establish bounded cancellation.
+A deterministic injected-session regression target, CapturePipelinePendingSeekEofIntegrationTests, covers the ordering and verifies that the Seek completion is delivered before an EOF event. The Project Owner built and ran this target successfully in both Debug and Release on 2026-12-04 (1/1 CTest pass in each configuration) after a successful Configure. This owner-reported focused validation does not exercise a physical backend, change backend operations, or establish bounded cancellation.
 
-See document 17 Section 18.29 and backlog ENG-R22 / G1-05.
+See document 17 Sections 18.29–18.30 and backlog ENG-R22 / G1-05 / G3-02.
 
 ## Repository-wide local working-copy path rule (effective 2026-12-04)
 
