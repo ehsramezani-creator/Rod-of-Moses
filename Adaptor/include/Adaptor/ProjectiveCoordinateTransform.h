@@ -88,28 +88,12 @@ struct CoordinateTransformV2 final
              *calibrationRevision == 0))
             return false;
 
-        double scale = 0.0;
         for (const double value : matrix)
         {
             if (!std::isfinite(value))
                 return false;
-            scale = std::max(scale, std::abs(value));
         }
-        if (scale == 0.0)
-            return false;
-
-        std::array<double, 9> normalized{};
-        for (std::size_t index = 0; index < matrix.size(); ++index)
-            normalized[index] = matrix[index] / scale;
-        const double normalizedDeterminant =
-            normalized[0] * (normalized[4] * normalized[8] -
-                             normalized[5] * normalized[7]) -
-            normalized[1] * (normalized[3] * normalized[8] -
-                             normalized[5] * normalized[6]) +
-            normalized[2] * (normalized[3] * normalized[7] -
-                             normalized[4] * normalized[6]);
-        if (!std::isfinite(normalizedDeterminant) ||
-            std::abs(normalizedDeterminant) <= 1.0e-12)
+        if (!hasStableDeterminant(matrix))
             return false;
 
         if (!isConvex(validInputRegion))
@@ -216,7 +200,8 @@ struct CoordinateTransformV2 final
         const double determinant =
             a * (e * i - f * h) - b * (d * i - f * g) +
             c * (d * h - e * g);
-        if (!std::isfinite(determinant) || std::abs(determinant) <= 1.0e-12)
+        if (!std::isfinite(determinant) || determinant == 0.0 ||
+            !hasStableDeterminant(matrix))
             return std::nullopt;
 
         const double inv = 1.0 / determinant;
@@ -246,6 +231,48 @@ struct CoordinateTransformV2 final
     }
 
 private:
+    // Compare the determinant with the product of row norms rather than the
+    // cube of the largest coefficient. The latter incorrectly rejects valid
+    // inverse homographies when a pixel-space translation dominates otherwise
+    // small inverse coefficients.
+    static bool hasStableDeterminant(
+        const std::array<double, 9>& values) noexcept
+    {
+        double scale = 0.0;
+        for (const double value : values)
+        {
+            if (!std::isfinite(value))
+                return false;
+            scale = std::max(scale, std::abs(value));
+        }
+        if (scale == 0.0)
+            return false;
+
+        std::array<double, 9> normalized{};
+        for (std::size_t index = 0; index < values.size(); ++index)
+            normalized[index] = values[index] / scale;
+
+        const double row0 = std::hypot(
+            std::hypot(normalized[0], normalized[1]), normalized[2]);
+        const double row1 = std::hypot(
+            std::hypot(normalized[3], normalized[4]), normalized[5]);
+        const double row2 = std::hypot(
+            std::hypot(normalized[6], normalized[7]), normalized[8]);
+        const double rowNormProduct = row0 * row1 * row2;
+        if (!std::isfinite(rowNormProduct) || rowNormProduct == 0.0)
+            return false;
+
+        const double determinant =
+            normalized[0] * (normalized[4] * normalized[8] -
+                             normalized[5] * normalized[7]) -
+            normalized[1] * (normalized[3] * normalized[8] -
+                             normalized[5] * normalized[6]) +
+            normalized[2] * (normalized[3] * normalized[7] -
+                             normalized[4] * normalized[6]);
+        return std::isfinite(determinant) &&
+            std::abs(determinant) > 1.0e-12 * rowNormProduct;
+    }
+
     static bool validBounds(const CoordinateRectangle& bounds) noexcept
     {
         return std::isfinite(bounds.x) && std::isfinite(bounds.y) &&

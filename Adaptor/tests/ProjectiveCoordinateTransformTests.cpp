@@ -118,6 +118,9 @@ void inverseRoundTripAndNegativeDesktopOrigin()
     const auto inverse = transform.inverse();
     expect(inverse.has_value() && inverse->isValid(),
            "projective transform exposes a valid inverse");
+    const auto forwardAgain = inverse->inverse();
+    expect(forwardAgain.has_value() && forwardAgain->isValid(),
+           "inverse homography remains invertible with translated pixel coordinates");
 
     const CoordinatePoint original{1.0 / 3.0, 1.0 / 3.0};
     const auto mapped = transform.mapPoint(original);
