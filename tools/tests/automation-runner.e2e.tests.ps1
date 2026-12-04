@@ -310,9 +310,9 @@ exit /b %ROM_MOCK_EXIT%
         $lockProcess.Refresh()
     }
     $lockProcess.Refresh()
-    $lockStdoutAtStart = if (Test-Path -LiteralPath $lockStdout -PathType Leaf) { (Get-Content -LiteralPath $lockStdout -Raw).Trim() } else { '<stdout not created>' }
-    $lockStderrAtStart = if (Test-Path -LiteralPath $lockStderr -PathType Leaf) { (Get-Content -LiteralPath $lockStderr -Raw).Trim() } else { '<stderr not created>' }
-    $lockExitAtStart = if (Test-Path -LiteralPath $lockExitCodeFile -PathType Leaf) { (Get-Content -LiteralPath $lockExitCodeFile -Raw).Trim() } else { '<exit code not written>' }
+    $lockStdoutAtStart = if (Test-Path -LiteralPath $lockStdout -PathType Leaf) { ([string](Get-Content -LiteralPath $lockStdout -Raw)).Trim() } else { '<stdout not created>' }
+    $lockStderrAtStart = if (Test-Path -LiteralPath $lockStderr -PathType Leaf) { ([string](Get-Content -LiteralPath $lockStderr -Raw)).Trim() } else { '<stderr not created>' }
+    $lockExitAtStart = if (Test-Path -LiteralPath $lockExitCodeFile -PathType Leaf) { ([string](Get-Content -LiteralPath $lockExitCodeFile -Raw)).Trim() } else { '<exit code not written>' }
     $lockStarted = Test-Path -LiteralPath $lockStartedFile -PathType Leaf
     $lockDiagnostic = "rod-dev holds its exclusive workspace lock during native Configure (started=$lockStarted; processExited=$($lockProcess.HasExited); wrapperExit=$($lockProcess.ExitCode); childExit=$lockExitAtStart; stdout=$lockStdoutAtStart; stderr=$lockStderrAtStart)"
     Assert-RunnerTest ($lockStarted -and -not $lockProcess.HasExited) $lockDiagnostic
@@ -327,7 +327,7 @@ exit /b %ROM_MOCK_EXIT%
     $lockProcess.Refresh()
     $lockStdoutText = if (Test-Path -LiteralPath $lockStdout) { Get-Content -LiteralPath $lockStdout -Raw } else { '<stdout file missing>' }
     $lockStderrText = if (Test-Path -LiteralPath $lockStderr) { Get-Content -LiteralPath $lockStderr -Raw } else { '<stderr file missing>' }
-    $lockExitCodeText = if (Test-Path -LiteralPath $lockExitCodeFile) { (Get-Content -LiteralPath $lockExitCodeFile -Raw).Trim() } else { '<exit-code file missing>' }
+    $lockExitCodeText = if (Test-Path -LiteralPath $lockExitCodeFile) { ([string](Get-Content -LiteralPath $lockExitCodeFile -Raw)).Trim() } else { '<exit-code file missing>' }
     $lockExitCode = 1
     if ($lockExitCodeText -match '^\d+$') { $lockExitCode = [int]$lockExitCodeText }
     $lockCompletionMessage = "rod-dev lock-holder Configure completes successfully after contention (exit=$lockExitCode; wrapper=$($lockProcess.ExitCode)); stdout: $lockStdoutText; stderr: $lockStderrText"
