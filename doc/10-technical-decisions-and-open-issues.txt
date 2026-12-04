@@ -1803,3 +1803,15 @@ The separation is by responsibility, not by splitting a configured CMake build t
 **Consequences and limits:** dependency preparation is a separate manual operation and may be run again when the manifest, baseline, runner/toolchain compatibility epoch, or cache availability changes. It does not prove that the application builds. Automation fixture success does not prove application Build/CTest. Cache restore does not prove a cache hit for every package. The full application workflow remains the source of Build/Test/report/package evidence.
 
 **Authorization and validation:** all workflows remain manual-only, and their jobs are restricted to `refs/heads/develop`. This source/documentation task did not dispatch any workflow and does not reopen AUTO-R07's hosted validation gate. Static implementation only; workflow execution and cache behavior remain pending a new explicit owner authorization. See doc/07 Section 37, doc/09 Section 27.28, and AUTO-R20 / AUTO-R07 in the central backlog.
+
+
+## 26.81 ENG-R22 focused regression closeouts and remaining backend qualification — 2026-12-05
+
+Two previously recorded ENG-R22-adjacent regression items are complete and must not remain in the active backend qualification sequence:
+
+1. **Pending Seek after an in-flight Read reaches EOF — COMPLETED.** The pipeline dispatches the queued Seek on either successful Read or EOF, provided the source is not lost. The owner reports the focused `CapturePipelinePendingSeekEofIntegrationTests` target passed 1/1 in Debug and 1/1 in Release. The complete evidence is document 17 Section 18.30 and document 07 Section 35. This injected-session regression does not exercise real capture/decoder backend cancellation.
+2. **ENG-R26-PI process isolation regression work — COMPLETED.** Worker PID retirement ordering, final named-pipe event-wait failure retention/recovery, process API failure/recovery, and worker access-violation supervision have owner-reported focused Debug/Release validation (document 17 Section 18.28). These tests and fixes are not unfinished ENG-R22 work and must not be duplicated under G3-02.
+
+**ENG-R22 remains OPEN** only for source-specific real backend lifecycle qualification: Direct WGC acquisition/Map/readback/close and window/device changes; Recorded OpenCV read/seek/close interruption and teardown; and Webcam real Media Foundation Source Reader scheduling, physical device removal/preemption, Flush/callback ordering, COM/MF teardown, and resource lifetime. Record cancellation outcomes and maximum observed stop-to-return duration per operation. Process termination is containment/escalation, not proof of cooperative cancellation; no hard-real-time or numeric bound is established.
+
+The active backlog G3-02 now tracks only this remaining backend/device qualification. The closeouts above are retained as evidence, not reopened tasks.
