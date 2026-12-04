@@ -768,3 +768,10 @@ The focused tests exercise the deterministic old-worker-process-handle-signaled-
 **Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
 
 The source implementation remains anchored at b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97; this dated record adds owner-reported validation evidence and does not change application source. The focused tests are not a full-suite rerun. Outstanding adjacent work remains separately tracked under ENG-R22, ENG-R21, ENG-R28, and clean-machine package acceptance.
+
+
+## 32. 2026-12-04 — Stale incremental objects caused the Debug CapturePipeline AV pattern
+
+The Project Owner's Debug run on develop commit d183565 failed four CapturePipeline integration tests with an access violation while moving the event's optional frame. Comparing source baselines showed that commit b02ee21 added workerProcessId to the public CapturePipeline::Event layout and changed the Lifecycle integration test source. The build log showed the pipeline library rebuilt, the Lifecycle source recompiled, and the four failing test targets linked without corresponding source recompilation. Earlier stale-object linker errors (LNK2005) were also recorded in the same build sequence.
+
+This evidence identifies a likely ABI/ODR mismatch between stale test translation units and the updated pipeline library. The OpenCV frame move was where the invalid layout was observed, not evidence that OpenCV or the StandardFrame move constructor was defective. rod-dev.ps1 was updated to maintain a SHA-256 source-snapshot manifest and advance timestamps for changed/new files; a missing manifest forces one non-destructive full dependency rebuild. This correction has not yet been validated by an owner-run Windows Configure/Build/CTest cycle.

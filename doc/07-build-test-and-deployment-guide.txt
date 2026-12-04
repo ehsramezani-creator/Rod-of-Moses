@@ -616,3 +616,14 @@ powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location
 ```
 
 The `validate` action is the consolidated Configure + Debug/Release Build/CTest + Schema v2 report path. It must not be run by the assistant. The owner should preserve the existing LDM workspace/build cache and all unrelated local files. This command does not perform GUI-label inspection, physical-device lifecycle checks, performance profiling, or clean-machine package acceptance.
+
+
+## 32. Debug CapturePipeline access violation traced to stale incremental objects — 2026-12-04
+
+The four Debug failures recorded after the 2026-12-03 b02ee21 source update were traced to a build-artifact coherence problem, not an established defect in OpenCV or StandardFrame.
+
+The CapturePipeline::Event public layout changed when workerProcessId was added. The Debug build log shows CapturePipeline.lib was rebuilt and the Lifecycle integration source was recompiled, while the four failing integration targets were linked without their .cpp files being compiled. The Lifecycle source had changed in the same commit; the other four test sources had not. Earlier in the same build sequence, stale object files also caused duplicate WindowsNamedPipe constructor definitions (LNK2005), and targeted removal/rebuild was needed to proceed. Together, these observations strongly support stale MSVC objects compiled against the previous Event layout. Such an object can interpret the changed Event member offsets incorrectly, making the optional StandardFrame move in initialize() appear to contain an invalid frame.
+
+**Automation correction:** tools/rod-dev.ps1 now records SHA-256 hashes for the copied source snapshot in the build directory. On each Configure it compares the new snapshot with that manifest and advances timestamps only for changed/new files. This makes MSBuild rebuild translation units that depend on changed public headers. If the manifest is absent or unreadable, all snapshot files are timestamp-invalidated once; no build output is deleted. The manifest is written only after successful CMake Configure.
+
+**Owner validation required:** after pulling the correction, run the existing consolidated rod-dev.ps1 validate action on the local Windows workspace. The first run after this change intentionally invalidates the entire snapshot once, causing a full rebuild while preserving the existing build directory, source-snapshot backups, reports, and unrelated files. The assistant did not run Configure, Build, CTest, Page Heap, GUI, hardware, package, or CI. The Debug 37/41 result remains historical evidence until this fresh dependency rebuild is validated.

@@ -247,6 +247,37 @@ function Copy-SourceTree {
     }
 }
 
+function Get-SourceSnapshotManifest {
+    param([Parameter(Mandatory = $true)][string]$Root)
+
+    $rootPath = [System.IO.Path]::GetFullPath($Root)
+    $rootPrefix = $rootPath.TrimEnd([char[]]@('\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+    $manifest = @{}
+
+    foreach ($file in Get-ChildItem -LiteralPath $rootPath -File -Recurse -Force) {
+        $relativePath = $file.FullName.Substring($rootPrefix.Length)
+        $relativePath = $relativePath.Replace(
+            [System.IO.Path]::AltDirectorySeparatorChar,
+            [System.IO.Path]::DirectorySeparatorChar)
+        $manifest[$relativePath] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
+    }
+
+    return $manifest
+}
+
+function Write-SourceSnapshotManifest {
+    if ($null -eq $script:PendingSourceSnapshotManifest) {
+        throw 'The source snapshot manifest was not prepared before CMake configure.'
+    }
+
+    $manifestPath = Join-Path $script:BuildPath '.rod-source-snapshot-manifest.json'
+    $temporaryPath = "$manifestPath.$($script:RunStamp).tmp"
+    $json = ConvertTo-Json -InputObject $script:PendingSourceSnapshotManifest -Depth 3
+    [System.IO.File]::WriteAllText($temporaryPath, $json)
+    Move-Item -LiteralPath $temporaryPath -Destination $manifestPath -Force -ErrorAction Stop
+    Write-StepOutput -Lines @("Recorded source snapshot manifest: $manifestPath")
+}
+
 function New-SourceSnapshot {
     # Preserve the previous generated snapshot, then create a clean destination.
     # Copy-SourceTree intentionally skips generated directories; replacing the
@@ -283,7 +314,47 @@ function New-SourceSnapshot {
     if (-not (Test-Path -LiteralPath $snapshotCMake -PathType Leaf)) {
         throw "Source snapshot is incomplete: $snapshotCMake"
     }
-    Write-StepOutput -Lines @("Isolated source snapshot: $script:SourceSnapshotRoot")
+
+    # The persistent CMake build tree can outlive a replaced source snapshot.
+    # Compare content, not copied file timestamps: changed headers must become
+    # newer than existing MSBuild objects so dependent translation units rebuild.
+    $manifestPath = Join-Path $script:BuildPath '.rod-source-snapshot-manifest.json'
+    $previousManifest = @{}
+    $hasPreviousManifest = $false
+    if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        try {
+            $storedManifest = Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop |
+                ConvertFrom-Json -ErrorAction Stop
+            foreach ($property in $storedManifest.PSObject.Properties) {
+                $previousManifest[$property.Name] = [string]$property.Value
+            }
+            $hasPreviousManifest = $true
+        } catch {
+            Write-StepOutput -Lines @("Existing source snapshot manifest is unreadable; all source dependencies will be invalidated: $manifestPath")
+        }
+    }
+
+    $currentManifest = Get-SourceSnapshotManifest -Root $script:SourceSnapshotRoot
+    $script:SourceSnapshotInvalidatedFiles = 0
+    $dependencyTimestamp = [DateTime]::UtcNow.AddSeconds(2)
+    foreach ($entry in $currentManifest.GetEnumerator()) {
+        $changed = -not $hasPreviousManifest
+        if ($hasPreviousManifest) {
+            $changed = -not $previousManifest.ContainsKey($entry.Key) -or
+                $previousManifest[$entry.Key] -ne $entry.Value
+        }
+        if ($changed) {
+            $sourcePath = Join-Path $script:SourceSnapshotRoot $entry.Key
+            [System.IO.File]::SetLastWriteTimeUtc($sourcePath, $dependencyTimestamp)
+            $script:SourceSnapshotInvalidatedFiles++
+        }
+    }
+    $script:PendingSourceSnapshotManifest = $currentManifest
+
+    Write-StepOutput -Lines @(
+        "Isolated source snapshot: $script:SourceSnapshotRoot",
+        "Incremental dependency invalidation: $script:SourceSnapshotInvalidatedFiles changed/new source file(s)."
+    )
 }
 
 function Invoke-Configure {
@@ -330,6 +401,7 @@ function Invoke-Configure {
     }
     $arguments += '-DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON'
     Invoke-Native -Executable $cmake.Source -Arguments $arguments
+    Write-SourceSnapshotManifest
 }
 
 function Invoke-Build {

@@ -1659,3 +1659,18 @@ This decision closes the ENG-R26-PI process-isolation implementation and its def
 `TemporalControllerTests` now exercises Drop, Latest, and FixedInterval with a 5 FPS source and a 10 FPS requested delivery cap. The test asserts that only actual source frames are delivered, measured input/output cadence remains 5 FPS, and the requested cap remains separately reported. This protects the invariant that a delivery cap cannot manufacture source frames.
 
 **Disposition:** implementation/test definition added; no Build/CTest or GUI execution is claimed. Owner-run Windows validation and the complete above/equal/below source-rate matrix plus four distinct Adaptor FPS labels remain open under ENG-R27.
+
+
+## 26.72 Debug CapturePipeline access violation — stale Event ABI in incremental build artifacts — 2026-12-04
+
+The Project Owner's Debug run on develop commit d183565a4c400d2b7c6ab2a59741ce2447f4f629 reported four CapturePipeline integration tests failing with 0xC0000005 during the move of std::optional<StandardFrame> in the initialize() path. The call stack alone initially suggested an invalid frame move, but source comparison and the full build log reveal a more specific build-coherence explanation.
+
+Between the previously passing Release source baseline 4b475f012b50e9a32684ff9defeeb07581db8a49 and the failing Debug source baseline, the relevant application-layout change is the addition of workerProcessId to CapturePipeline::Event in commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97. This changes the layout and offsets of subsequent members, including frame. The same commit changed CapturePipelineLifecycleIntegrationTests.cpp, but did not change the other four CapturePipeline integration test sources.
+
+The owner-provided Debug build log shows CapturePipeline.lib rebuilt, CapturePipelineLifecycleIntegrationTests.cpp recompiled, and the four failing test executables linked without their corresponding test source files being compiled. The earlier LNK2005 duplicate WindowsNamedPipe constructor errors and the need to remove/rebuild individual object files are additional direct evidence that stale object files survived the source-snapshot refresh. The stable source snapshot path was replaced while the persistent CMake/MSBuild build tree remained in place; the runner had no content-hash dependency invalidation.
+
+**Diagnosis:** stale translation units compiled against the old CapturePipeline::Event layout were linked with the updated pipeline library. The resulting ABI/ODR mismatch can explain why the old object code interprets the new event layout incorrectly and attempts to move an invalid StandardFrame, producing the OpenCV access violation. This is the best-supported root-cause diagnosis from the available source/build evidence; it is not yet confirmed by a clean rebuild.
+
+**Correction:** the local runner now persists a SHA-256 manifest of the source snapshot in the selected build directory. Configure compares source content against the last successfully configured manifest and advances timestamps for changed/new files so MSBuild recompiles dependent translation units. A missing/unreadable manifest triggers one full timestamp invalidation without deleting build outputs. The manifest is written only after successful CMake Configure.
+
+**Validation gate:** owner-run Configure + all-target Debug Build + Debug CTest, followed by Release stages in the existing consolidated validation action, is still required. No test/build/Page Heap/GUI/hardware/package/CI execution is claimed here. Do not change StandardFrame move semantics or CapturePipeline::Event production layout to mask this build-artifact mismatch.

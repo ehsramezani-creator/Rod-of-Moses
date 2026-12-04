@@ -1328,3 +1328,10 @@ The completed scope is the supervised process-isolation implementation and its d
 A deterministic regression case was added to `Adaptor/tests/TemporalControllerTests.cpp` for each of Drop, Latest, and FixedInterval. It feeds five source frames at 5 FPS while the requested delivery cap is 10 FPS and asserts that all five real frames are delivered, measured input FPS and actual output FPS remain 5, and the requested cap remains independently observable. This checks that temporal policies do not synthesize frames when source cadence is below the requested cap.
 
 **Evidence boundary:** source/test definition only. No Build or CTest was run for this commit. Owner-run Debug/Release validation and the remaining above/equal-rate matrix plus four-label GUI inspection remain open. This does not close ENG-R27.
+
+
+## 78. 2026-12-04 — Debug CapturePipeline AV traced to stale incremental build objects
+
+The four Debug CapturePipeline integration-test failures from the 2026-12-03 local validation are now strongly attributed to stale MSVC object files after the public CapturePipeline::Event layout changed in commit b02ee21. The owner-provided build log shows the pipeline library and changed Lifecycle test were rebuilt, while the four failing test sources were linked without visible recompilation. Earlier duplicate-constructor LNK2005 failures independently confirmed stale object retention in the same persistent build tree.
+
+The correction is in the local build automation, not the capture/frame runtime: rod-dev.ps1 now tracks source-snapshot content by SHA-256 and advances timestamps for changed/new files; a missing or invalid manifest triggers one non-destructive full dependency invalidation. This is a static source correction only. The owner must run the consolidated Windows validation after pulling the commit. The previous Debug 37/41 result remains a failed historical run until that validation is completed.
