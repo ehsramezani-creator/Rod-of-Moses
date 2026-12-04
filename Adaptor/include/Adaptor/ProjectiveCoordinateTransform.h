@@ -1,0 +1,335 @@
+#pragma once
+
+#include "Adaptor/FrameCoordinateTransform.h"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace adaptor
+{
+
+// A projective stage maps a convex quadrilateral in one coordinate space to
+// another. Unlike CoordinateTransformV1, it does not approximate the mapped
+// quadrilateral with an axis-aligned rectangle.
+struct CoordinateQuadrilateral final
+{
+    std::array<CoordinatePoint, 4> points{};
+
+    bool operator==(const CoordinateQuadrilateral&) const = default;
+};
+
+struct CoordinateQuadrilateralMapping final
+{
+    CoordinateMappingStatus status = CoordinateMappingStatus::Unavailable;
+    CoordinateQuadrilateral quadrilateral{};
+    bool hasValue = false;
+};
+
+enum class CoordinateTransformProvenance : std::uint8_t
+{
+    Derived,
+    NativeCapture,
+    UserCalibrated
+};
+
+// Version 2 is deliberately separate from CoordinateTransformV1. V1 remains
+// the affine normalization contract; V2 represents a projective homography,
+// including perspective caused by an oblique camera view of a planar surface.
+//
+// Coordinates use the shared top-left, +X-right, +Y-down, pixel-edge convention.
+// Bounds may have negative origins (for example, a virtual desktop spanning
+// monitors to the left of the primary display).
+struct CoordinateTransformV2 final
+{
+    static constexpr std::uint32_t CurrentVersion = 2;
+
+    std::uint32_t version = CurrentVersion;
+    CoordinateSpace fromSpace = CoordinateSpace::SourceClientPixels;
+    CoordinateSpace toSpace = CoordinateSpace::DesktopPixels;
+    CoordinateRectangle inputBounds{};
+    CoordinateRectangle outputBounds{};
+
+    // Row-major homography:
+    // x' = (m[0]x + m[1]y + m[2]) / (m[6]x + m[7]y + m[8])
+    // y' = (m[3]x + m[4]y + m[5]) / (m[6]x + m[7]y + m[8])
+    std::array<double, 9> matrix{1.0, 0.0, 0.0,
+                                 0.0, 1.0, 0.0,
+                                 0.0, 0.0, 1.0};
+
+    // The calibrated/authoritative domain is a convex quadrilateral in
+    // fromSpace. Points outside it are not validly projectable, even if the
+    // homography happens to return finite numbers there.
+    CoordinateQuadrilateral validInputRegion{};
+
+    std::string sourceId;
+    std::string sourceSessionId;
+    std::uint64_t sourceGeneration = 0;
+    std::uint64_t frameSequence = 0;
+    std::optional<std::uint64_t> sourceGeometryRevision;
+    std::string calibrationId;
+    CoordinateTransformProvenance provenance =
+        CoordinateTransformProvenance::Derived;
+
+    bool operator==(const CoordinateTransformV2&) const = default;
+
+    bool isValid() const noexcept
+    {
+        if (version != CurrentVersion ||
+            !isSupported(fromSpace) || !isSupported(toSpace) ||
+            fromSpace == toSpace ||
+            !validBounds(inputBounds) || !validBounds(outputBounds))
+            return false;
+
+        if (provenance == CoordinateTransformProvenance::UserCalibrated &&
+            calibrationId.empty())
+            return false;
+
+        double scale = 0.0;
+        for (const double value : matrix)
+        {
+            if (!std::isfinite(value))
+                return false;
+            scale = std::max(scale, std::abs(value));
+        }
+        if (scale == 0.0)
+            return false;
+
+        const double determinant =
+            matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7]) -
+            matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6]) +
+            matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6]);
+        const double normalizedDeterminant =
+            determinant / (scale * scale * scale);
+        if (!std::isfinite(normalizedDeterminant) ||
+            std::abs(normalizedDeterminant) <= 1.0e-12)
+            return false;
+
+        if (!isConvex(validInputRegion))
+            return false;
+
+        double denominatorSign = 0.0;
+        for (const auto& point : validInputRegion.points)
+        {
+            if (!inside(point, inputBounds))
+                return false;
+
+            const double denominator =
+                matrix[6] * point.x + matrix[7] * point.y + matrix[8];
+            const double denominatorScale = std::max(
+                {1.0, std::abs(matrix[6] * point.x),
+                 std::abs(matrix[7] * point.y), std::abs(matrix[8])});
+            if (!std::isfinite(denominator) ||
+                std::abs(denominator) <= 1.0e-12 * denominatorScale)
+                return false;
+
+            const double sign = denominator > 0.0 ? 1.0 : -1.0;
+            if (denominatorSign != 0.0 && sign != denominatorSign)
+                return false;
+            denominatorSign = sign;
+
+            CoordinatePoint mapped;
+            if (!mapUnchecked(point, mapped) || !inside(mapped, outputBounds))
+                return false;
+        }
+        return true;
+    }
+
+    CoordinatePointMapping mapPoint(CoordinatePoint point) const noexcept
+    {
+        if (!isValid())
+            return {CoordinateMappingStatus::InvalidTransform, {}, false};
+        if (!std::isfinite(point.x) || !std::isfinite(point.y))
+            return {CoordinateMappingStatus::InvalidInput, {}, false};
+
+        CoordinatePoint mapped;
+        if (!mapUnchecked(point, mapped))
+            return {CoordinateMappingStatus::InvalidTransform, {}, false};
+
+        if (!inside(point, inputBounds) || !inside(point, validInputRegion) ||
+            !inside(mapped, outputBounds))
+            return {CoordinateMappingStatus::OutsideContent, mapped, true};
+
+        return {CoordinateMappingStatus::Valid, mapped, true};
+    }
+
+    CoordinateQuadrilateralMapping mapRectangle(
+        CoordinateRectangle rectangle) const noexcept
+    {
+        if (!isValid())
+            return {CoordinateMappingStatus::InvalidTransform, {}, false};
+        if (!validBounds(rectangle))
+            return {CoordinateMappingStatus::InvalidInput, {}, false};
+
+        const double right = rectangle.x + rectangle.width;
+        const double bottom = rectangle.y + rectangle.height;
+        const CoordinatePoint corners[] = {
+            {rectangle.x, rectangle.y}, {right, rectangle.y},
+            {right, bottom}, {rectangle.x, bottom}
+        };
+
+        CoordinateQuadrilateralMapping result;
+        bool allValid = true;
+        bool anyValid = false;
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            if (!mapUnchecked(corners[i], result.quadrilateral.points[i]))
+                return {CoordinateMappingStatus::InvalidTransform, {}, false};
+
+            const bool valid = inside(corners[i], inputBounds) &&
+                inside(corners[i], validInputRegion) &&
+                inside(result.quadrilateral.points[i], outputBounds);
+            allValid = allValid && valid;
+            anyValid = anyValid || valid;
+        }
+
+        result.status = allValid ? CoordinateMappingStatus::Valid
+            : anyValid ? CoordinateMappingStatus::PartiallyClipped
+                       : CoordinateMappingStatus::OutsideContent;
+        result.hasValue = true;
+        return result;
+    }
+
+    std::optional<CoordinateTransformV2> inverse() const
+    {
+        if (!isValid())
+            return std::nullopt;
+
+        const double a = matrix[0], b = matrix[1], c = matrix[2];
+        const double d = matrix[3], e = matrix[4], f = matrix[5];
+        const double g = matrix[6], h = matrix[7], i = matrix[8];
+        const double determinant =
+            a * (e * i - f * h) - b * (d * i - f * g) +
+            c * (d * h - e * g);
+        if (!std::isfinite(determinant) || determinant == 0.0)
+            return std::nullopt;
+
+        const double inv = 1.0 / determinant;
+        CoordinateTransformV2 result = *this;
+        result.fromSpace = toSpace;
+        result.toSpace = fromSpace;
+        result.inputBounds = outputBounds;
+        result.outputBounds = inputBounds;
+        result.matrix = {
+            (e * i - f * h) * inv, (c * h - b * i) * inv,
+            (b * f - c * e) * inv,
+            (f * g - d * i) * inv, (a * i - c * g) * inv,
+            (c * d - a * f) * inv,
+            (d * h - e * g) * inv, (b * g - a * h) * inv,
+            (a * e - b * d) * inv
+        };
+
+        for (std::size_t index = 0; index < 4; ++index)
+        {
+            if (!mapUnchecked(validInputRegion.points[index],
+                              result.validInputRegion.points[index]))
+                return std::nullopt;
+        }
+        if (!result.isValid())
+            return std::nullopt;
+        return result;
+    }
+
+private:
+    static bool validBounds(const CoordinateRectangle& bounds) noexcept
+    {
+        return std::isfinite(bounds.x) && std::isfinite(bounds.y) &&
+            std::isfinite(bounds.width) && std::isfinite(bounds.height) &&
+            bounds.width > 0.0 && bounds.height > 0.0 &&
+            std::isfinite(bounds.x + bounds.width) &&
+            std::isfinite(bounds.y + bounds.height);
+    }
+
+    static bool inside(CoordinatePoint point,
+                       const CoordinateRectangle& bounds) noexcept
+    {
+        return point.x >= bounds.x && point.y >= bounds.y &&
+            point.x <= bounds.x + bounds.width &&
+            point.y <= bounds.y + bounds.height;
+    }
+
+    static bool inside(CoordinatePoint point,
+                       const CoordinateQuadrilateral& polygon) noexcept
+    {
+        double sign = 0.0;
+        for (std::size_t index = 0; index < 4; ++index)
+        {
+            const auto& a = polygon.points[index];
+            const auto& b = polygon.points[(index + 1) % 4];
+            const double cross =
+                (b.x - a.x) * (point.y - a.y) -
+                (b.y - a.y) * (point.x - a.x);
+            if (std::abs(cross) <= 1.0e-10)
+                continue;
+            const double current = cross > 0.0 ? 1.0 : -1.0;
+            if (sign != 0.0 && current != sign)
+                return false;
+            sign = current;
+        }
+        return true;
+    }
+
+    static bool isConvex(const CoordinateQuadrilateral& polygon) noexcept
+    {
+        double sign = 0.0;
+        double twiceArea = 0.0;
+        for (std::size_t index = 0; index < 4; ++index)
+        {
+            const auto& a = polygon.points[index];
+            const auto& b = polygon.points[(index + 1) % 4];
+            const auto& c = polygon.points[(index + 2) % 4];
+            if (!std::isfinite(a.x) || !std::isfinite(a.y))
+                return false;
+            const double cross =
+                (b.x - a.x) * (c.y - b.y) -
+                (b.y - a.y) * (c.x - b.x);
+            if (!std::isfinite(cross) || std::abs(cross) <= 1.0e-10)
+                return false;
+            const double current = cross > 0.0 ? 1.0 : -1.0;
+            if (sign != 0.0 && current != sign)
+                return false;
+            sign = current;
+            twiceArea += a.x * b.y - b.x * a.y;
+        }
+        return std::isfinite(twiceArea) && std::abs(twiceArea) > 1.0e-10;
+    }
+
+    bool mapUnchecked(CoordinatePoint point,
+                      CoordinatePoint& mapped) const noexcept
+    {
+        const double denominator =
+            matrix[6] * point.x + matrix[7] * point.y + matrix[8];
+        const double denominatorScale = std::max(
+            {1.0, std::abs(matrix[6] * point.x),
+             std::abs(matrix[7] * point.y), std::abs(matrix[8])});
+        if (!std::isfinite(denominator) ||
+            std::abs(denominator) <= 1.0e-12 * denominatorScale)
+            return false;
+
+        mapped.x = (matrix[0] * point.x + matrix[1] * point.y + matrix[2]) /
+            denominator;
+        mapped.y = (matrix[3] * point.x + matrix[4] * point.y + matrix[5]) /
+            denominator;
+        return std::isfinite(mapped.x) && std::isfinite(mapped.y);
+    }
+
+    static bool isSupported(CoordinateSpace value) noexcept
+    {
+        switch (value)
+        {
+        case CoordinateSpace::AlgorithmOutputPixels:
+        case CoordinateSpace::NormalizedFramePixels:
+        case CoordinateSpace::StandardFramePixels:
+        case CoordinateSpace::SourceClientPixels:
+        case CoordinateSpace::WindowPixels:
+        case CoordinateSpace::DesktopPixels:
+            return true;
+        }
+        return false;
+    }
+};
+
+} // namespace adaptor
