@@ -79,7 +79,7 @@ The following work is recorded on `develop`:
 
 ## 6. Current application-level work and task backlinks
 
-The sole active status and sequencing register is `doc/DEVELOPMENT-BACKLOG.txt`. The six engineering acceptance/runtime items are tracked there as ENG-R18, ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28. The semantic CV candidate evaluation objective is tracked there as CV-EVAL, sourced from document 03 Sections 5 and 7.2. This section is a project-status summary, not a second active task list.
+The sole active status and sequencing register is `doc/DEVELOPMENT-BACKLOG.txt`. The five currently open engineering acceptance/runtime items are tracked there as ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28. ENG-R18 GUI lifecycle acceptance is closed; its owner-reported evidence remains in Section 75 and the detailed closeout in document 17 Section 18.26. The semantic CV candidate evaluation objective is tracked there as CV-EVAL, sourced from document 03 Sections 5 and 7.2. This section is a project-status summary, not a second active task list.
 
 **CV-EVAL — Tracked here:** the semantic CV candidate for WoW WotLK 3.3.5a remains unselected. Template Matching is only an experimental image-matching baseline, not general semantic perception. Evaluation must cover target-task fit, licensing, maintenance, dependencies, Windows/build feasibility, input/output and coordinate contracts, representative accuracy, latency/resource cost, and integration effort. No candidate selection, model/dependency acquisition, or implementation is authorized by this status statement; see document 03 and the approval gate in the central backlog.
 
