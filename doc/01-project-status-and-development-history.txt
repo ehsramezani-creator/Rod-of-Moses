@@ -1421,3 +1421,16 @@ The owner-validated CoordinateTransformV2 primitive maps point coordinates but d
 
 This is an owner-approved requirement clarification only. ENG-R28 remains OPEN; no source implementation or new validation is claimed. See doc/02 Section 33, doc/06 Section 20, doc/10 Section 26.79, doc/11 Section 20, doc/12 Section 35, doc/14 Section 26, doc/17 Section 18.33, and the central backlog.
 
+
+
+## 86. 2026-12-05 — Windows workflow separation and vcpkg cache implementation
+
+At the `develop` baseline `689c6946948919e1a1cdcb8ef5dbba99ddd7a93b`, following owner-triggered run #695 (`47415772710`) that passed Configure/Debug Build but failed Debug CTest 42/43 at DirectCapture rapid resize, the Windows validation workflow was statically reviewed and split into three manually dispatched workflows. The current baseline's timer-driven fixture repaint has not yet been validated by a hosted run.
+
+- Automation fixture tests are independent of CMake/vcpkg and run through `automation-all.tests.ps1`.
+- Dependency preparation synchronizes the manifest-pinned vcpkg baseline, installs `InputSource/vcpkg.json` for `x64-windows`, and saves vcpkg binary/download caches.
+- Application validation restores those caches and retains Configure, Debug/Release Build/CTest, Schema v2 report validation, and Release package artifact collection in one runner job.
+
+The existing application workflow's PowerShell fixture stage was removed because it now has its own workflow. All workflows remain manual-only and their jobs are restricted to `refs/heads/develop`. The cache is an optimization, not a correctness dependency: a miss, eviction, or ABI mismatch falls back to ordinary vcpkg download/build work. The CMake/MSBuild build tree is not transferred between runners.
+
+The implementation and technical rationale are documented in doc/07 Section 37, doc/09 Section 27.28, and doc/10 Section 26.80; AUTO-R20 is registered in the central backlog. This is static Git source/documentation work only. No YAML workflow execution, cache restore/save, vcpkg install, Configure, Build, CTest, artifact upload, clean-machine package test, or hosted CI run was performed. AUTO-R07's explicit hosted-run authorization remains required.

@@ -716,3 +716,40 @@ ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on
 This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. It validates only the mathematical primitive test target. The full CTest suite, all-target Build, GUI, window/client/desktop geometry, DPI/monitor changes, physical camera, calibration, package, Page Heap, and hosted CI were not run. The stale-object diagnosis is based on the observed Object/header timestamps and the successful forced recompilation; no production-code change was made for the initial test failure.
 
 Do not mark ENG-R28 complete. The per-frame source-geometry contract, FrameCore propagation, worker FrameDescriptor/IPC transport, authoritative Direct client/window/desktop measurements, Recorded/Webcam calibration, transform-chain composition, and stale-result rejection remain open. Real Windows geometry scenarios remain in backlog G3-04.
+
+
+## 37. Separated Windows automation, dependency preparation, and application validation — 2026-12-05
+
+The latest owner-triggered application run before this workflow split was run #695 (`47415772710`) on source commit `8efef236`; it passed Configure and Debug Build but failed Debug CTest at `DirectCaptureWindowsIntegrationTests` (42/43 tests passed). The subsequent current baseline `689c694` adds timer-driven repaint to the DirectCapture test fixture and was not covered by that run. This is the reason to preserve the failure as historical evidence rather than claim the fixture issue is resolved.
+
+The Windows GitHub Actions configuration is divided into three manual workflows. All remain `workflow_dispatch`-only and each job is restricted to `refs/heads/develop`; no push, pull-request, or scheduled trigger was introduced.
+
+| Workflow | Responsibility | Does not do |
+|---|---|---|
+| `.github/workflows/automation-ci.yml` — Windows Automation Tests | Runs `tools/tests/automation-all.tests.ps1` on a standard Windows runner. | Does not configure CMake, build the application, run CTest, or install vcpkg dependencies. |
+| `.github/workflows/windows-dependencies.yml` — Windows Dependency Cache Preparation | Synchronizes vcpkg to the manifest baseline, bootstraps it, installs the `InputSource/vcpkg.json` manifest for `x64-windows`, and saves vcpkg binary/download caches. | Does not build or test Rod-of-Moses application targets. |
+| `.github/workflows/windows-ci.yml` — Windows Build and Test | Restores the prepared vcpkg caches, configures through `rod-dev.ps1 validate`, builds/tests Debug and Release, validates the Schema v2 report, and uploads reports plus the standalone Release package. | Does not rerun the PowerShell automation fixture suite or save/overwrite the dependency cache. |
+
+### Cache contract
+
+- Cache root on each hosted runner: `$RUNNER_TEMP/RodOfMoses-vcpkg-cache`, with separate `binary` and `downloads` directories.
+- `VCPKG_DEFAULT_BINARY_CACHE` points to the binary directory; `VCPKG_DOWNLOADS` points to the download directory. Both variables are passed to vcpkg and inherited by the CMake/LDM validation process.
+- The cache key namespace includes the runner family, triplet, cache epoch (`v1`), and SHA-256 hash of `InputSource/vcpkg.json`. vcpkg's own package ABI hashes decide whether an individual binary package is compatible; an archive in the cache is not blindly installed merely because the GitHub cache was restored.
+- The dependency-preparation workflow restores the latest matching prefix, performs manifest installation, and saves a run-specific cache key only after successful installation. This permits later preparation runs to extend the cache without attempting to overwrite an immutable GitHub cache entry.
+- The application workflow uses cache restore only. It does not write cache entries on every application validation run. Each restore step prints the exact-key `cache-hit` output; a value other than `true` is not by itself proof of a total miss because a `restore-keys` prefix may have restored an older entry. Inspect the cache action log to identify the actual restored key. If a cache is absent, evicted, or incompatible with the current toolchain, vcpkg may download/build the missing packages during Configure; the build remains correct but may take longer.
+- Re-run dependency preparation after a manifest/baseline change, a deliberate cache-epoch change, or a material runner/toolchain change. The current cache epoch is `v1`; increment it deliberately when the cache compatibility boundary changes.
+- GitHub Actions caches are disposable and subject to repository cache limits/eviction. They are an optimization, not a required build input or a permanent dependency store.
+
+### Execution guidance
+
+1. Run **Windows Automation Tests** for changes limited to PowerShell/report/runner automation.
+2. Run **Windows Dependency Cache Preparation** when no compatible cache is available or after dependency/toolchain cache invalidation.
+3. Run **Windows Build and Test** for application source/build/test changes and full validation.
+4. A dependency-preparation run is not an application Build/Test pass. A cache hit is not a test result. Keep the three evidence classes separate.
+5. The three workflows are manually dispatched independently. The current AUTO-R07 hosted-run gate still applies: this source change does not dispatch, authorize, or imply any new Actions run.
+
+### Static implementation evidence and limits
+
+The workflow files pin checkout v7.0.1, upload-artifact v7.0.2, and cache v5 to full commit SHAs. Checkout credential persistence remains disabled; each workflow grants only `contents: read`. The cache action v5 uses Node.js 24 and requires a sufficiently recent Actions runner. The standard hosted Windows runner must satisfy the upstream runner-version requirement.
+
+This section documents workflow source as committed on `develop`; it does not claim YAML execution, cache hit/miss behavior, vcpkg install success, CMake Configure, Build, CTest, artifact upload, or clean-machine package acceptance. See doc/09 Section 27.28, doc/10 Section 26.80, and AUTO-R20 / AUTO-R07 in the central backlog.

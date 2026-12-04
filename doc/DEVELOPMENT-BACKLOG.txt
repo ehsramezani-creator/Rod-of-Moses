@@ -32,11 +32,11 @@
 
 **Review baseline and evidence boundary**
 
-- Repository: `ehsramezani-creator/Rod-of-Moses`; authorized write branch: `develop`; reviewed documentation HEAD at start of this update: `3fb232a85fa9ba14fabe61cbcbfa67ecf91612c8` (confirmed against the live `develop` ref on 2026-12-04). The active Windows CI run remains pinned to source HEAD `2b923cb52688299616900040275e368145ede2c9`.
+- Repository: `ehsramezani-creator/Rod-of-Moses`; authorized write branch: `develop`; review baseline before this workflow/documentation change: `689c6946948919e1a1cdcb8ef5dbba99ddd7a93b` (confirmed against the live `develop` ref).
 - The Git tree contained 219 tracked files and was not truncated. All 26 repository instruction, engineering, automation, roadmap, analysis, and registry documents surfaced by the tree were retrieved and reviewed, including `AGENTS.md`, `ROLES-CATALOG.txt`, documents 01–17, the project-analysis reports/template, and the CSV registry. The source-code review in this pass was focused on the automation entry points, workflow, dependency manifest, CMake graph, image loader, and the source/lifecycle areas referenced by the open engineering tasks; it was not a line-by-line audit of every C++ source file.
 - The Project Owner reported a full local Configure + Debug Build/CTest + Release Build/CTest pass on code commit `2260e972ebf46a06861fb9168ba32dc09a00b24f`: 82/82 tests passed, zero failures, report `20261204-115440-a65df0682d034cf08107aefd59403455`. The current HEAD adds documentation-only commits after that code commit. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI.
 - AUTO-R17 repeat-Configure acceptance was subsequently completed by the Project Owner on 2026-12-04: second Configure succeeded and reported 0 changed/new source files; the following Debug Build succeeded without visible C++ source compilation commands. See the AUTO-R17 closeout and doc/07 Section 33.
-- Current `develop` has one Windows workflow, `.github/workflows/windows-ci.yml`, with `workflow_dispatch` only. Run `47391923914` (Windows CI, run #694, event `workflow_dispatch`, branch `develop`, source head `2b923cb52688299616900040275e368145ede2c9`) remains `in_progress` with no conclusion. Its only job, `build-and-test` (`145247277958`), is also `in_progress`; steps 1–6 succeeded, step 7 `Run automation validation` is in progress, and report collection, artifact upload, and Release package upload remain pending. The later documentation-only commit `3fb232a85fa9ba14fabe61cbcbfa67ecf91612c8` does not change the already-running job's checked-out source commit. The workflow is `workflow_dispatch`-only; do not dispatch another run while this one is active. Its same-branch concurrency group uses `cancel-in-progress: true`, so a new run could cancel the current run. The current run's final result, reports/artifacts, and package outcome are not yet established. The earlier bounded run `46732123231` remains historical: it targeted `ee462fdbee7b9fa6e937d96a50c3b952e19184e0`, passed the two automation fixtures, vcpkg synchronization, and Configure, then failed Debug Build at the then-unqualified `MediaFoundationSourceReaderOperations` reference; Debug CTest, Release stages, and package upload were skipped. Its report/log artifact was retrieved and inspected, but it did not produce a current Release package. No additional run is authorized without a new explicit owner request.
+- At this review baseline, `.github/workflows/windows-ci.yml` was the only Windows workflow and was `workflow_dispatch`-only. The latest owner-triggered run available for this review is run `47415772710` (Windows CI, run #695), job `145330965487`, branch `develop`, source commit `8efef2360e4343be8bcbd7c93634cf0b86f4f4cb`. Automation fixtures and vcpkg synchronization passed; CMake Configure and Debug Build passed; Debug CTest failed 1 of 43 tests: `DirectCaptureWindowsIntegrationTests`, with the rapid-resize changed-dimensions assertion. The later current HEAD `689c6946948919e1a1cdcb8ef5dbba99ddd7a93b` changes the DirectCapture test fixture to repaint on a timer, but that commit has not been validated by a later hosted run in this review. The previous run `46732123231` remains historical and failed Debug Build at the then-unqualified `MediaFoundationSourceReaderOperations` reference. The bounded hosted validation authorization is not inferred from this source-edit request; do not dispatch a new run without explicit owner authorization.
 - Dependabot configuration is present on the default branch and on `develop`: weekly Monday GitHub Actions and vcpkg updates, targeting `develop`, with a five-PR limit per ecosystem. No open PRs, open issues, or releases were returned by the current GitHub metadata review.
 - GitHub currently reports `develop` as unprotected and no repository rulesets. This is a governance observation, not permission to change repository settings. Live Dependabot/code-scanning/secret-scanning alert state could not be read through the available GitHub connection; record it as UNKNOWN, not as zero alerts.
 - Current vcpkg baseline `a4f7741c53c97354fc43222fea17955c657dd549` resolves QtBase to 6.11.3. The Qt advisory for CVE-2026-116337 identifies an HTTP-response resource-consumption issue in Qt Network and publishes 6.11-branch patches. The project’s reachable use of the vulnerable path is not established; no dependency update or patch is authorized by this finding alone.
@@ -53,9 +53,9 @@
 
 - Implementation committed on `develop`; owner-run Windows fixture acceptance passed: 2/2 suites, 46/46 assertions, exit code 0. See Section 5 closeout and doc/09 Section 27.25.
 
-**G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust — IN PROGRESS (static implementation complete; hosted verification gated)**
+**G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust — IMPLEMENTED (static; hosted verification gated)**
 
-- Implemented on `develop`: `actions/checkout` v7.0.1 and `actions/upload-artifact` v7.0.2 are pinned to verified immutable commit SHAs; checkout sets `persist-credentials: false`; workflow permissions remain `contents: read`; the fixture stage uses `automation-all.tests.ps1` as its single entry point.
+- Implemented on `develop`: `actions/checkout` v7.0.1 and `actions/upload-artifact` v7.0.2 are pinned to immutable commit SHAs; checkout sets `persist-credentials: false`; workflow permissions remain `contents: read`; the automation fixture has one entry point; and `actions/cache` v5 is pinned to full commit SHA `caa296126883cff596d87d8935842f9db880ef25` for the separated vcpkg cache workflows.
 - Artifact review: reports/logs and the standalone Release package are downloadable repository artifacts. The Project Owner selected a 14-day retention period for both classes; each upload step now sets `retention-days: 14`.
 - Tools: GitHub direct edits/readback, official GitHub Actions secure-use and artifact-retention documentation. Static implementation is eligible for direct Git review; workflow execution remains Group 2 and separately gated.
 - Done when: immutable action pins, non-persisted checkout credentials, least-privilege permissions, one fixture entry point, and explicit 14-day retention for both artifact classes are present; workflow behavior is verified only under a new owner-authorized run.
@@ -114,13 +114,19 @@
 - REL-VER: add executable ProductName/FileVersion/ProductVersion metadata only if the owner elects to prioritize it. Use Git edits to CMake/resource metadata; inspect the resulting executable on Windows in Group 3.
 - REL-DBG remains an optional owner-run Debug package launch check, not a blocker for the main engineering sequence.
 
+**G1-07 / P1 — AUTO-R20: separate Windows automation, dependency preparation, and application validation — IMPLEMENTED (static; workflow acceptance gated)**
+
+- Added `.github/workflows/automation-ci.yml` for PowerShell automation fixtures only; added `.github/workflows/windows-dependencies.yml` to seed vcpkg binary/download caches from the pinned manifest; refactored `.github/workflows/windows-ci.yml` to restore caches and retain the full application Configure/Debug/Release Build/Test/report/package job.
+- All workflows remain `workflow_dispatch`-only and their jobs are restricted to `refs/heads/develop`. No trigger, secret, PAT, paid runner, or repository setting was added. The application CMake/MSBuild build tree remains inside one job; only cache data crosses workflow runs.
+- Static source review only. YAML execution, cache restore/save, vcpkg manifest install, Build, CTest, and artifact behavior remain unverified until separately authorized owner-run workflows.
+
 ### Group 2 — work through project automation and GitHub
 
 **G2-01 / P2 — AUTO-R07: complete the authorized Windows CI and report/package evidence**
 
-- Existing toolchain: `.github/workflows/windows-ci.yml` on standard `windows-latest`, `tools/rod-dev.ps1 validate`, Schema v2 reports, fixture scripts, and GitHub Actions artifact/log APIs.
-- The workflow is manual-only on `develop`. The previous bounded hosted authorization was consumed by run `46732123231`; no new run is authorized until the Project Owner explicitly asks. The connected GitHub tool can inspect runs, jobs, logs, and artifacts, but cannot dispatch a new workflow. The owner must start it in Actions UI or with GitHub CLI after the workflow hardening and local validation steps are ready.
-- Acceptance: one current-HEAD run completes automation fixtures, Configure, Debug Build/CTest, Release Build/CTest, report validation and package collection; retrieve and inspect the artifacts. The owner must separately launch the package on a clean Windows machine (Group 3).
+- Existing toolchain: `.github/workflows/automation-ci.yml` for PowerShell fixtures, `.github/workflows/windows-dependencies.yml` for vcpkg cache preparation, and `.github/workflows/windows-ci.yml` for application validation; `tools/rod-dev.ps1 validate`, Schema v2 reports, and GitHub Actions artifact/log APIs.
+- All three workflows are manual-only on `develop`. The latest owner-triggered application run (#695, `47415772710`) failed at `DirectCaptureWindowsIntegrationTests`; the current source HEAD's timer-driven fixture correction was not covered by that run. No new run is authorized until the Project Owner explicitly asks. The connected GitHub tool can inspect runs, jobs, logs, and artifacts, but cannot dispatch a new workflow. The owner starts each workflow in Actions UI or with GitHub CLI.
+- Acceptance: after explicit authorization, run the Automation Tests workflow; ensure the Dependency Cache Preparation workflow seeds a compatible cache when needed; run the current-HEAD Windows Build and Test workflow through Configure, Debug Build/CTest, Release Build/CTest, report validation, and package collection; retrieve and inspect artifacts. The owner must separately launch the package on a clean Windows machine (Group 3).
 - Cost: standard GitHub-hosted runners in public repositories are documented as free; do not use larger runners or paid fallback. Preserve the project’s $0 additional-spend rule and explicit run authorization.
 
 **G2-02 / P3 — AUTO-MAINT: recurring Dependabot and GitHub maintenance**
@@ -139,6 +145,13 @@
 
 - `automation-settings.ps1` and `automation.settings.json` exist, but the Native `rod-dev.ps1` and `rod-build.ps1` entry points do not consume them. The owner deferred integration pending Windows validation and an explicit resume decision.
 - If reopened, use the existing PowerShell helper/config, both Native entry points, and Windows fixtures to reconcile Vcpkg-root precedence, configuration, parallelism, triplet, and local/CI distinctions. Do not modify the pair before the owner reopens the task.
+
+**G2-05 / P2 — AUTO-R20: validate the separated Windows workflows and cache lifecycle**
+
+- Owner-run sequence after a new explicit hosted-run authorization: run Windows Automation Tests; run Windows Dependency Cache Preparation when the cache key has no usable entry; then run Windows Build and Test.
+- Verify cache miss and save on the preparation workflow, cache restore in application validation, and a subsequent application run that restores the prepared cache. Record the exact-key `cache-hit` output, inspect the restore action log to distinguish prefix restore from a complete miss, and record stage durations; do not infer a cache hit merely because the action completed.
+- The dependency workflow is optional when a matching cache is already available. If it is evicted or ABI-incompatible, normal vcpkg installation during CMake Configure remains the fallback.
+- This is still under AUTO-R07's hosted execution gate. The present owner request authorized source/documentation implementation only; no workflow run is authorized here.
 
 ### Group 3 — tasks that require the owner’s Windows computer or physical environment
 
@@ -192,6 +205,7 @@
 - AUTO-R14: shared settings integration is deferred pending Windows validation and explicit reopening.
 - AUTO-R17: COMPLETED 2026-12-04 after the unchanged-source Configure reported 0 changed/new files and the subsequent Debug Build passed without visible C++ source compilation commands; see Section 5 closeout and doc/07 Section 33.
 - AUTO-R07: no new hosted Actions run until explicit owner authorization; no larger runner, quota change, paid fallback, or additional cloud spend.
+- AUTO-R20: workflow source changes are implemented, but no workflow dispatch, cache seed, cache restore, or hosted validation is implied by the implementation request.
 - ENG-R19 / ALG-2B Phase 2: no implementation until the owner confirms Input Sources and Adaptor are complete.
 - ENG-R28: no public geometry-contract change until the missing source/window geometry requirements are agreed.
 - CV-EVAL: evaluation scope, target scenarios, licenses, and data/model provenance require approval before research execution or acquisition.
@@ -202,16 +216,17 @@
 
 1. AUTO-R18 — make local automation enforce the one permitted working-copy root and keep generated snapshots limited to Git-tracked source.
 2. AUTO-R19 — harden workflow action references and checkout credentials before the next CI run.
-3. AUTO-R17 — COMPLETED 2026-12-04: unchanged-source Configure and incremental Debug Build acceptance recorded.
-4. ENG-R22 — complete source/backend lifecycle qualification; implement only evidence-backed source fixes.
-5. ENG-R28 — complete geometry provenance and real-coordinate validation.
-6. ENG-R27 — execute rate-policy and GUI-label acceptance.
-7. ENG-R21 — measure performance/memory and then set evidence-backed budgets.
-8. AUTO-R07 — obtain a newly authorized current hosted run and clean-machine package evidence.
-9. AUTO-MAINT — continue Dependabot, Qt/security, and repository-governance review.
-10. ENG-R19 / ALG-2B Phase 2 — only after the owner closes the Input Sources/Adaptor phase.
-11. CV-EVAL — only after the owner approves target scenarios and evaluation scope.
-12. Game Agent and VADE remain future product work: World State, perception-to-state fusion, planning, action control, memory, learning, and the proposed visual algorithm graph/runtime are not implemented and are not part of the immediate acceptance sequence.
+3. AUTO-R20 — separate PowerShell automation, vcpkg cache preparation, and application Build/Test workflows; validate only after the AUTO-R07 owner gate is reopened.
+4. AUTO-R17 — COMPLETED 2026-12-04: unchanged-source Configure and incremental Debug Build acceptance recorded.
+5. ENG-R22 — complete source/backend lifecycle qualification; implement only evidence-backed source fixes.
+6. ENG-R28 — complete geometry provenance and real-coordinate validation.
+7. ENG-R27 — execute rate-policy and GUI-label acceptance.
+8. ENG-R21 — measure performance/memory and then set evidence-backed budgets.
+9. AUTO-R07 — obtain a newly authorized current hosted run and clean-machine package evidence.
+10. AUTO-MAINT — continue Dependabot, Qt/security, and repository-governance review.
+11. ENG-R19 / ALG-2B Phase 2 — only after the owner closes the Input Sources/Adaptor phase.
+12. CV-EVAL — only after the owner approves target scenarios and evaluation scope.
+13. Game Agent and VADE remain future product work: World State, perception-to-state fusion, planning, action control, memory, learning, and the proposed visual algorithm graph/runtime are not implemented and are not part of the immediate acceptance sequence.
 
 **Closed work not to reopen by default:** ENG-R18 GUI lifecycle acceptance; ENG-R26-PI process-isolation implementation/closeout; AUTO-R15 and AUTO-R16; R-20, R-23, R-24, R-25, R-29, and R-30. Their adjacent open acceptance work remains separately listed above.
 
@@ -366,6 +381,19 @@
 - **Lockfile decision:** GitHub's workflow dependency lockfile feature is documented as GitHub Enterprise Cloud-only. This user-owned repository therefore uses full verified commit SHA pins in the workflow instead; no lockfile or repository/account setting was introduced.
 - **Verification boundary:** static GitHub readback only; no workflow run, dispatch, rerun, or artifact upload was performed. AUTO-R07's prior hosted authorization remains consumed; a new run requires a separate explicit owner request.
 - **Permission boundary:** No workflow dispatch, rerun, quota change, larger runner, paid fallback, or account/security-setting change is authorized by this task entry.
+
+
+
+
+### AUTO-R20 — Separated Windows automation and vcpkg dependency-cache workflows
+
+- **Status:** OPEN — IMPLEMENTED ON DEVELOP (STATIC SOURCE REVIEW); HOSTED WORKFLOW/CACHE ACCEPTANCE GATED BY AUTO-R07
+- **Source:** `.github/workflows/automation-ci.yml`, `.github/workflows/windows-dependencies.yml`, `.github/workflows/windows-ci.yml`; doc/07 Section 37; doc/09 Section 27.28; doc/10 Section 26.80.
+- **Objective:** avoid rerunning PowerShell fixtures and rebuilding vcpkg dependencies as inseparable parts of every application validation run.
+- **Implementation:** three manual workflows now own separate responsibilities: PowerShell fixture tests; vcpkg baseline/manifest installation plus cache seeding; application Configure, Debug/Release Build/CTest, Schema v2 report validation, and package artifacts.
+- **Cache contract:** the dependency workflow restores the current manifest-hash prefix and saves a unique cache key after a successful install. The application workflow restores only. Cache contents include vcpkg binary archives and download assets; vcpkg ABI hashes remain authoritative for binary compatibility. Cache epoch `v1` must be incremented deliberately when the compatibility boundary changes.
+- **Acceptance:** owner-authorized Windows workflow execution verifies the automation fixture job, dependency cache miss/seed, subsequent cache restore, application Configure/Build/CTest, report validation, and artifact handling. Cache loss must fall back to normal vcpkg work without changing build correctness.
+- **Gate:** no workflow run is authorized by this implementation request. AUTO-R07 still requires a new explicit owner request before any Actions dispatch. No PAT, GitHub Packages feed, larger runner, paid fallback, quota/account/security-setting change, or additional cloud spend.
 
 ## 4. Approval-gated algorithm and release follow-ups
 

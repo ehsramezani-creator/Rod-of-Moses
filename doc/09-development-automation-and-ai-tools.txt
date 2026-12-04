@@ -1,6 +1,6 @@
 # Development Automation and AI Tools
 
-**Status:** AUTO-R15/AUTO-R16 local automation scope completed; public Windows CI resumed for one owner-authorized validation cycle (2026-12-01); clean-machine package acceptance remains open  
+**Status:** Local automation fixtures and LDM repeat-Configure acceptance are owner-validated; Windows Actions are statically separated into automation, dependency-cache preparation, and application Build/Test workflows (2026-12-05); workflow execution and clean-machine package acceptance remain gated  
 **Created:** 2026-11-18
 
 ## 1. Purpose and boundary
@@ -1068,3 +1068,20 @@ The second `rod-dev.ps1 configure` passed in 11.58 s with Schema v2 report `2026
 The following `rod-dev.ps1 build -Configuration Debug` passed in 17.5 s with report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd` (exit code 0). The supplied build/stdout logs contained no visible C++ source compilation commands or source-file compile lines. Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment did run. This supports that the unchanged snapshot did not cause a full C++ source rebuild; it does not mean that no build work occurred.
 
 Together with the initial owner-reported full Debug/Release validation and 82/82 CTest pass, these results satisfy AUTO-R17. The repeat Configure/Build pair did not run CTest. This is owner-run local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The persistent build tree, cache, source snapshot, backups, and reports were preserved. No cleanup, deletion, GUI, hardware, Page Heap, package acceptance, or hosted workflow run is claimed.
+
+
+## 27.28 Windows workflow separation and reusable vcpkg cache — 2026-12-05
+
+The Project Owner requested that slow, largely independent Windows validation work be separated so routine changes do not repeatedly pay the full dependency-preparation cost. Immediately before this split, owner-triggered run #695 (`47415772710`) on commit `8efef236` passed automation fixtures, vcpkg synchronization, Configure, and Debug Build, then failed Debug CTest (42/43) at `DirectCaptureWindowsIntegrationTests` during rapid resize. The subsequent current baseline `689c694` adds timer-driven fixture repaint but has not been covered by another hosted run. The implementation here changes only GitHub Actions workflow definitions and their owning documentation; application source, CMake targets, vcpkg manifest/baseline, local LDM behavior, and dependency versions are unchanged.
+
+**Implemented on develop:**
+
+1. `.github/workflows/automation-ci.yml` is a manual-only Windows workflow for the single `automation-all.tests.ps1` fixture entry point. It has no CMake/vcpkg/application Build or CTest stage.
+2. `.github/workflows/windows-dependencies.yml` is a manual-only preparation workflow. It synchronizes the hosted vcpkg checkout to the exact baseline in the manifest, bootstraps vcpkg, installs the manifest for `x64-windows`, and saves the binary/download cache only after successful installation.
+3. `.github/workflows/windows-ci.yml` is now the application Build/Test workflow. It restores the matching vcpkg caches, runs the existing LDM Configure + Debug/Release Build/CTest sequence, retains Schema v2 report validation, and preserves both artifact uploads. The duplicate automation fixture stage was removed from this full workflow.
+
+**Cache behavior:** the two cache directories live under the runner temporary directory. The cache key includes the manifest hash, triplet, runner family, and a manually managed compatibility epoch. vcpkg's ABI metadata remains the authority for package compatibility. The dependency workflow uses a unique run-specific save key and a shared restore prefix; the application workflow restores only and does not create a new large cache copy on every Build/Test run. The workflows print the exact-key `cache-hit` output; when it is not `true`, inspect the cache action log because a prefix restore and a complete miss are different cases. A missing, evicted, or ABI-incompatible cache causes vcpkg to perform the required download/build work during Configure; cache loss must not break correctness.
+
+**Security and cost boundaries:** all three workflows remain `workflow_dispatch`-only, and their jobs run only when the selected ref is `develop`. Checkout and upload-artifact remain pinned to their previously reviewed immutable SHAs; actions/cache v5 is also pinned to full commit SHA `caa296126883cff596d87d8935842f9db880ef25`. Each workflow grants only `contents: read`; checkout sets `persist-credentials: false`. No PAT, GitHub Packages feed, new secret, larger runner, paid fallback, account setting, or additional cloud spend is introduced.
+
+**Validation boundary:** static Git source/readback only. No workflow was dispatched. YAML parsing/execution, cache restore/save, manifest installation, CMake, Build, CTest, report/artifact upload, and package launch remain unverified. AUTO-R07's separate hosted-run authorization remains required. See doc/07 Section 37, doc/10 Section 26.80, and the central AUTO-R20 / AUTO-R07 records.
