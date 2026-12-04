@@ -19,7 +19,6 @@ namespace adaptor
 struct CoordinateQuadrilateral final
 {
     std::array<CoordinatePoint, 4> points{};
-
 };
 
 struct CoordinateQuadrilateralMapping final
@@ -48,7 +47,7 @@ struct CoordinateTransformV2 final
     static constexpr std::uint32_t CurrentVersion = 2;
 
     std::uint32_t version = CurrentVersion;
-    CoordinateSpace fromSpace = CoordinateSpace::SourceClientPixels;
+    CoordinateSpace fromSpace = CoordinateSpace::StandardFramePixels;
     CoordinateSpace toSpace = CoordinateSpace::DesktopPixels;
     CoordinateRectangle inputBounds{};
     CoordinateRectangle outputBounds{};
@@ -71,6 +70,7 @@ struct CoordinateTransformV2 final
     std::uint64_t frameSequence = 0;
     std::optional<std::uint64_t> sourceGeometryRevision;
     std::string calibrationId;
+    std::optional<std::uint64_t> calibrationRevision;
     CoordinateTransformProvenance provenance =
         CoordinateTransformProvenance::Derived;
 
@@ -84,7 +84,8 @@ struct CoordinateTransformV2 final
             return false;
 
         if (provenance == CoordinateTransformProvenance::UserCalibrated &&
-            calibrationId.empty())
+            (calibrationId.empty() || !calibrationRevision ||
+             *calibrationRevision == 0))
             return false;
 
         double scale = 0.0;
@@ -97,12 +98,16 @@ struct CoordinateTransformV2 final
         if (scale == 0.0)
             return false;
 
-        const double determinant =
-            matrix[0] * (matrix[4] * matrix[8] - matrix[5] * matrix[7]) -
-            matrix[1] * (matrix[3] * matrix[8] - matrix[5] * matrix[6]) +
-            matrix[2] * (matrix[3] * matrix[7] - matrix[4] * matrix[6]);
+        std::array<double, 9> normalized{};
+        for (std::size_t index = 0; index < matrix.size(); ++index)
+            normalized[index] = matrix[index] / scale;
         const double normalizedDeterminant =
-            determinant / (scale * scale * scale);
+            normalized[0] * (normalized[4] * normalized[8] -
+                             normalized[5] * normalized[7]) -
+            normalized[1] * (normalized[3] * normalized[8] -
+                             normalized[5] * normalized[6]) +
+            normalized[2] * (normalized[3] * normalized[7] -
+                             normalized[4] * normalized[6]);
         if (!std::isfinite(normalizedDeterminant) ||
             std::abs(normalizedDeterminant) <= 1.0e-12)
             return false;
@@ -299,19 +304,26 @@ private:
     bool mapUnchecked(CoordinatePoint point,
                       CoordinatePoint& mapped) const noexcept
     {
-        const double denominator =
-            matrix[6] * point.x + matrix[7] * point.y + matrix[8];
+        double scale = 0.0;
+        for (const double value : matrix)
+            scale = std::max(scale, std::abs(value));
+        if (!std::isfinite(scale) || scale == 0.0)
+            return false;
+
+        const double m0 = matrix[0] / scale, m1 = matrix[1] / scale;
+        const double m2 = matrix[2] / scale, m3 = matrix[3] / scale;
+        const double m4 = matrix[4] / scale, m5 = matrix[5] / scale;
+        const double m6 = matrix[6] / scale, m7 = matrix[7] / scale;
+        const double m8 = matrix[8] / scale;
+        const double denominator = m6 * point.x + m7 * point.y + m8;
         const double denominatorScale = std::max(
-            {1.0, std::abs(matrix[6] * point.x),
-             std::abs(matrix[7] * point.y), std::abs(matrix[8])});
+            {1.0, std::abs(m6 * point.x), std::abs(m7 * point.y), std::abs(m8)});
         if (!std::isfinite(denominator) ||
             std::abs(denominator) <= 1.0e-12 * denominatorScale)
             return false;
 
-        mapped.x = (matrix[0] * point.x + matrix[1] * point.y + matrix[2]) /
-            denominator;
-        mapped.y = (matrix[3] * point.x + matrix[4] * point.y + matrix[5]) /
-            denominator;
+        mapped.x = (m0 * point.x + m1 * point.y + m2) / denominator;
+        mapped.y = (m3 * point.x + m4 * point.y + m5) / denominator;
         return std::isfinite(mapped.x) && std::isfinite(mapped.y);
     }
 

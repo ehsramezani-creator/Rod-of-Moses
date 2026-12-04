@@ -15,6 +15,7 @@ endif()
 
 add_library(Adaptor STATIC
     include/Adaptor/FrameCoordinateTransform.h
+    include/Adaptor/ProjectiveCoordinateTransform.h
     include/Adaptor/NormalizedFrame.h
     src/InputFrameAdapter.cpp
     src/ProcessingProfile.cpp

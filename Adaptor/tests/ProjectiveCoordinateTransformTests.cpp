@@ -23,7 +23,7 @@ adaptor::CoordinateTransformV2 makePerspectiveTransform()
 {
     using namespace adaptor;
     CoordinateTransformV2 transform;
-    transform.fromSpace = CoordinateSpace::SourceClientPixels;
+    transform.fromSpace = CoordinateSpace::StandardFramePixels;
     transform.toSpace = CoordinateSpace::DesktopPixels;
     transform.inputBounds = {0.0, 0.0, 1.0, 1.0};
     transform.outputBounds = {0.0, 0.0, 1.0, 1.0};
@@ -44,6 +44,7 @@ adaptor::CoordinateTransformV2 makePerspectiveTransform()
     transform.frameSequence = 12;
     transform.sourceGeometryRevision = 7;
     transform.calibrationId = "screen-plane-calibration-1";
+    transform.calibrationRevision = 1;
     transform.provenance = CoordinateTransformProvenance::UserCalibrated;
     return transform;
 }
