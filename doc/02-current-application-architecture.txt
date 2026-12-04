@@ -533,3 +533,10 @@ All manual project work, source edits, repository-local documentation edits, Git
 This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
 
 Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 34. ENG-R22 regression evidence and active boundary — 2026-12-05
+
+The CapturePipeline pending-Seek-after-in-flight-EOF correction is owner-validated in focused Debug and Release CTest (1/1 in each configuration); see document 17 Section 18.30. The ENG-R26-PI process-isolation/PID-ordering/pending-I/O regression set is owner-validated and closed; see document 17 Section 18.28. These are completed regression gates and are not active ENG-R22 tasks.
+
+ENG-R22 remains limited to real backend lifecycle and cancellation qualification for Direct WGC, Recorded OpenCV, and Webcam Media Foundation operations. Moving calls to CapturePipeline and containing them in a worker process does not prove cooperative cancellation or a maximum stop-to-return duration.
