@@ -1382,3 +1382,18 @@ A Git-only static review of the current CapturePipeline found that a Seek queued
 The pipeline now dispatches the coalesced pending Seek after either a successful Read or EndOfStream, while retaining the existing SourceLost and other error paths. A deterministic injected-session regression target, CapturePipelinePendingSeekEofIntegrationTests, was added and registered in the Windows CMake test graph.
 
 This checkpoint records source and test-definition changes only. The new target has not been built or executed by the assistant; owner-run Windows validation remains pending. The fix does not qualify backend cancellation, maximum blocking, physical device teardown, or hard-real-time behavior. ENG-R22 remains open under the central backlog.
+
+
+## 83. 2026-12-04 — ENG-R22 pending Seek / in-flight EOF focused validation
+
+The Project Owner completed the focused regression validation for the pending-Seek-after-EOF correction on develop commit `1e538a9653b7e2a13609a582b6e8d26e9d1c51bf`.
+
+- CMake Configure passed in 11.01 seconds.
+- The target-filtered Debug Build passed; the output showed `CapturePipeline.cpp` and `CapturePipelinePendingSeekEofIntegrationTests.cpp` compiled and the executable linked.
+- Debug CTest passed 1/1 in 0.09 seconds.
+- The target-filtered Release Build passed; both relevant source files were compiled and the executable linked.
+- Release CTest passed 1/1 in 0.08 seconds.
+
+This is owner-reported local Windows validation, not assistant-executed validation, hosted CI, or independent QA review. Only the focused test target was run; no full CTest suite or GUI/device/backend validation is implied.
+
+**Disposition:** the Group 1 pipeline correction and the focused owner-run Debug/Release regression gate are complete. ENG-R22 remains open only for real backend lifecycle/cancellation and maximum-observed-blocking qualification across Direct WGC, Recorded OpenCV, and Media Foundation. No hard-real-time or numeric shutdown guarantee is claimed. See document 07 Section 35, document 17 Section 18.30, and the central backlog.
