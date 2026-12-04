@@ -346,6 +346,19 @@ exit /b %ROM_MOCK_EXIT%
 
     Write-Host 'ALL AUTOMATION RUNNER E2E FIXTURE TESTS PASSED'
 }
+catch {
+    $fixtureError = $_
+    Write-Host 'E2E FIXTURE UNHANDLED ERROR DETAILS'
+    Write-Host ("Message: " + [string]$fixtureError.Exception.Message)
+    Write-Host ("Category: " + [string]$fixtureError.CategoryInfo)
+    if ($fixtureError.InvocationInfo) {
+        Write-Host ([string]$fixtureError.InvocationInfo.PositionMessage)
+    }
+    if ($fixtureError.ScriptStackTrace) {
+        Write-Host ("ScriptStackTrace: " + [string]$fixtureError.ScriptStackTrace)
+    }
+    throw
+}
 finally {
     if ($null -ne $lockProcess) {
         $lockProcess.Refresh()
