@@ -322,15 +322,6 @@
 - **Return to:** R-14 in document 10 Section 18 and automation architecture/status in document 09, Section 27.4.
 - **Gate:** Integration is deferred until Windows validation is available and explicitly authorized. No settings/configuration or security-setting changes are authorized by this decision.
 
-### AUTO-R15 — Local LDM build-tree identity and concurrency
-
-- **Status:** CLOSED — ACCEPTED (2026-11-29; persistent LDM validation and repeated Configure PASS)
-- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-15); doc/09-development-automation-and-ai-tools.txt, Sections 27.2 and 27.9.
-- **Selected design:** Stable `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot` paired with persistent `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`, protected by an exclusive `rod-dev.lock` for all `rod-dev` invocations.
-- **Implementation:** `tools/rod-dev.ps1` reuses the stable snapshot path, acquires/releases the exclusive workspace lock, and rejects missing/mismatched `CMAKE_HOME_DIRECTORY` cache entries before invoking CMake. Existing snapshots/build/report data were preserved.
-- **Evidence (2026-11-29):** The combined local fixtures passed 35/35 assertions (report/parser 11/11; runner E2E 24/24), including repeated default Configure, mismatched-cache rejection, and two-process contention (overlapping invocation rejected; lock-holder child and wrapper exit 0). The real persistent LDM `validate` run then passed CMake Configure (20.37 s), Debug Build (80.59 s), Debug CTest (29/29), Release Build (121.24 s), and Release CTest (29/29). The schema-v2 report returned SUCCESS, exit code 0, 58/58 passed, 0 failures, 0 disabled, and 0 skipped. A subsequent `rod-dev configure` against the same persistent workspace also passed (CMake Configure 7.82 s; schema-v2 report SUCCESS, exit 0), confirming repeat Configure against the real cache. Build directory: `%LOCALAPPDATA%\\RodOfMoses-LDM\\build`; source snapshot: `%LOCALAPPDATA%\\RodOfMoses-LDM\\source-snapshot`.
-- **Boundary:** No GUI/manual hardware test, clean-machine package acceptance, GitHub Actions, or cloud execution was performed.
-
 ### AUTO-R17 — Persistent source-snapshot dependency invalidation
 
 - **Status:** IMPLEMENTED — INITIAL OWNER WINDOWS VALIDATION PASS (82/82); REPEAT-CONFIGURE ACCEPTANCE PENDING
@@ -471,9 +462,11 @@ End of central development backlog.
 **Phase 2C owner acceptance and implementation checkpoint (2026-12-02):** The Project Owner accepted the four design decisions in doc/17 Section 18.11. Protocol 1.2/schema 3, tagged Recorded/Webcam/Direct configuration, three worker source factory paths, Direct identity validation/MTA setup, BGR24 normalization, typed NoFrameYet/EndOfStream/SourceLost results, and the generic CaptureWorkerSession API with Recorded compatibility alias are implemented in source. MainWindow still uses only the Recorded worker path; Webcam/Direct remain in-process. The dedicated pipeline thread and FrameManager/AdaptorProcessor migration remain pending. No Build/CTest/GUI/hardware/package/CI validation was performed by the assistant. See doc/17 Section 18.12 and doc/10 Section 26.58.
 
 
-**Current-status precedence:** Sections 2, 4, and 5 above are the current task register. The execution checklists and checkpoint narratives below are dated historical records; where they retain earlier pending wording, the later CP-15/ENG-R26-PI closeout and current task sections supersede it.
+**Current-status precedence (reconciled 2026-12-04):** Section 1.1 is the current ordered execution roadmap. Sections 2 and 4 contain current open/approval-gated task entries; Section 5 retains completed/closed dispositions. Sections 3 and 6 and their checkpoint narratives are dated historical records only, not executable checklists. Where they retain earlier pending wording, Section 1.1 and the current task entries supersede them.
 
 ## 6. Owner-authorized autonomous GitHub execution checklist — 2026-12-02
+**Superseded for current execution order on 2026-12-04:** Use Section 1.1 and the current task entries in Sections 2 and 4. This dated checklist is retained as historical authorization/checkpoint evidence only; do not resume unchecked items from it.
+
 
 **Purpose:** Track the Project Owner's authorization to implement all currently eligible GitHub-side work in dependency order, then hand off one consolidated Windows Build/Test/GUI validation cycle. This section is the execution checklist within the central backlog; it is not a second task register.
 
@@ -597,6 +590,8 @@ Review boundary: this was the implementer's static source/documentation review o
 ---
 
 ## 3. Autonomous GitHub work sequence — 2026-12-03
+**Historical checkpoint only (2026-12-04):** Use Section 1.1 for current priority/grouping and Sections 2/4 for current task status. Do not treat this dated work sequence as an active checklist.
+
 
 **Execution scope:** the Project Owner requested autonomous completion of the previously listed GitHub-side work. Writes are restricted to `develop`. This section is the execution checkpoint log for this bounded request; the existing backlog remains the sole active task register.
 
