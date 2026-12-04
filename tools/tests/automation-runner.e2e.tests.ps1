@@ -309,7 +309,13 @@ exit /b %ROM_MOCK_EXIT%
         Start-Sleep -Milliseconds 100
         $lockProcess.Refresh()
     }
-    Assert-RunnerTest ((Test-Path -LiteralPath $lockStartedFile -PathType Leaf) -and -not $lockProcess.HasExited) 'rod-dev holds its exclusive workspace lock during native Configure'
+    $lockProcess.Refresh()
+    $lockStdoutAtStart = if (Test-Path -LiteralPath $lockStdout -PathType Leaf) { (Get-Content -LiteralPath $lockStdout -Raw).Trim() } else { '<stdout not created>' }
+    $lockStderrAtStart = if (Test-Path -LiteralPath $lockStderr -PathType Leaf) { (Get-Content -LiteralPath $lockStderr -Raw).Trim() } else { '<stderr not created>' }
+    $lockExitAtStart = if (Test-Path -LiteralPath $lockExitCodeFile -PathType Leaf) { (Get-Content -LiteralPath $lockExitCodeFile -Raw).Trim() } else { '<exit code not written>' }
+    $lockStarted = Test-Path -LiteralPath $lockStartedFile -PathType Leaf
+    $lockDiagnostic = "rod-dev holds its exclusive workspace lock during native Configure (started=$lockStarted; processExited=$($lockProcess.HasExited); wrapperExit=$($lockProcess.ExitCode); childExit=$lockExitAtStart; stdout=$lockStdoutAtStart; stderr=$lockStderrAtStart)"
+    Assert-RunnerTest ($lockStarted -and -not $lockProcess.HasExited) $lockDiagnostic
 
     $overlap = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-ExecutionMode', 'TestFixture', '-RepoRoot', $repoRoot)
     $overlapOutput = $overlap.Output | Out-String
