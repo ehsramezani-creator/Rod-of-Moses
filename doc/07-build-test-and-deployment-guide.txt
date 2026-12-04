@@ -651,3 +651,32 @@ Following the initial full validation in Section 32, the Project Owner performed
 The evidence supports that the unchanged snapshot did not trigger a full C++ source rebuild. It does not claim zero build activity, zero linking, or zero generated-code/deployment work. No CTest was run in this repeat Configure/Build pair; the earlier 82/82 full Debug/Release CTest evidence remains the initial validation recorded in Section 32.
 
 This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The persistent build tree, cache, source snapshot, backups, and reports were preserved. AUTO-R17 is complete; no hosted CI, GUI, hardware, Page Heap, or clean-machine package acceptance is implied.
+
+
+## 34. Focused validation of the pending Seek / in-flight EOF regression — 2026-12-04
+
+The new Windows-only target CapturePipelinePendingSeekEofIntegrationTests verifies that a Seek queued behind an in-flight Read is executed when that Read completes with EndOfStream. It uses an injected CaptureWorkerSession; it does not launch InputSourceWorker or exercise a physical backend.
+
+**Owner procedure:** first fast-forward the exact authorized local develop branch to the current origin/develop, then from the repository root refresh the existing persistent source snapshot:
+
+```powershell
+.\tools\rod-dev.ps1 configure -RepoRoot (Get-Location).Path
+```
+
+Build only the new target and run only its registered CTest in Debug:
+
+```powershell
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Debug --target CapturePipelinePendingSeekEofIntegrationTests --parallel 4
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Debug --output-on-failure -R "^CapturePipelinePendingSeekEofIntegrationTests$"
+```
+
+Repeat the same target in Release:
+
+```powershell
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --target CapturePipelinePendingSeekEofIntegrationTests --parallel 4
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on-failure -R "^CapturePipelinePendingSeekEofIntegrationTests$"
+```
+
+The focused CMake commands are used because the current rod-dev build action builds all targets and does not expose a target filter. Do not delete, recreate, or clean the existing build directory, cache, source snapshot, reports, or unrelated files. Do not run the full CTest suite, GUI, hardware, Page Heap, package validation, or hosted CI as part of this focused regression check. The new target is source-defined but has not yet been built or executed; record exact Debug/Release results and retain full failure output if either stage fails.
+
+Passing this injected-session test validates only the pipeline's pending-Seek/EOF scheduling path. It does not qualify Direct WGC, Recorded OpenCV, or real Media Foundation backend cancellation, maximum blocking, or teardown. Continue to ENG-R22 Group 3 backend qualification only after the focused regression target passes.

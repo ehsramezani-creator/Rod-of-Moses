@@ -139,6 +139,7 @@
 - Recorded: test real OpenCV decoder read/seek/close behavior on representative media, including large or damaged files and a close/seek while the worker is busy.
 - Webcam: test a real `IMFSourceReader`, physical disconnect/reconnect, device removal/preemption, Flush/callback ordering, and COM/Media Foundation teardown.
 - Record per-operation maximum observed blocking, cancellation result, worker termination/reap, and resource lifetime. A worker kill is containment, not cooperative cancellation; do not claim a hard bound from a fake reader or generated-video fixture.
+- **First owner-run gate for the current Group 1 correction:** after syncing develop and refreshing the existing source snapshot, build and run CapturePipelinePendingSeekEofIntegrationTests in Debug and Release before beginning physical-backend qualification. Exact target-filtered CMake/CTest commands are in doc/07 Section 34. This is pipeline regression validation, not backend cancellation evidence.
 - Use the existing LDM validation and focused CTest targets first; then the real GUI/device workflows. No Page Heap, stress, or long-running test without a separate explicit request.
 
 **G3-03 / P1 — ENG-R27: execute rate-policy and GUI acceptance**
