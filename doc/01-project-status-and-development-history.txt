@@ -1397,3 +1397,16 @@ The Project Owner completed the focused regression validation for the pending-Se
 This is owner-reported local Windows validation, not assistant-executed validation, hosted CI, or independent QA review. Only the focused test target was run; no full CTest suite or GUI/device/backend validation is implied.
 
 **Disposition:** the Group 1 pipeline correction and the focused owner-run Debug/Release regression gate are complete. ENG-R22 remains open only for real backend lifecycle/cancellation and maximum-observed-blocking qualification across Direct WGC, Recorded OpenCV, and Media Foundation. No hard-real-time or numeric shutdown guarantee is claimed. See document 07 Section 35, document 17 Section 18.30, and the central backlog.
+
+## 84. 2026-12-04 — ENG-R28 projective-transform primitive Debug/Release validation
+
+The Project Owner completed focused Windows validation of the dedicated `ProjectiveCoordinateTransformUnitTests` target against the source snapshot configured from develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`.
+
+- The existing CMake Configure at this commit passed (Schema v2 report `20261204-145718-8e5978974893431d96744b0edce70b3c`, exit code 0).
+- The first Debug test attempt failed at `projective transform exposes a valid inverse`. Investigation found that the Debug Object file was older than the current source-snapshot header and MSBuild did not recompile the translation unit. Removing only this target's Debug `*.obj` and `*.tlog` files forced the test source to compile again; no source code or general build-tree cleanup was performed.
+- The subsequent Debug Build visibly compiled `mocs_compilation_Debug.cpp` and `ProjectiveCoordinateTransformTests.cpp`; focused CTest passed 1/1 in 0.10 seconds.
+- The Release Build visibly compiled `ProjectiveCoordinateTransformTests.cpp` and `mocs_compilation_Release.cpp`; focused CTest passed 1/1 in 0.09 seconds.
+
+This is Project-Owner-reported local Windows validation, not assistant-executed validation, hosted CI, or independent QA review. Only the dedicated primitive target was built and tested. No full CTest suite, all-target Build, GUI, physical camera, real window/client/desktop geometry, DPI/monitor change, calibration, package, Page Heap, or hosted CI validation is claimed.
+
+**Disposition:** the mathematical projective-transform primitive and its registered focused test target are validated in Debug and Release. ENG-R28 remains OPEN: the primitive is not integrated into the live frame pipeline, and per-frame source geometry, worker IPC transport, authoritative Direct geometry, Recorded/Webcam calibration, transform composition, and stale-geometry rejection remain unimplemented. See doc/07 Section 36, doc/10 Section 26.78, doc/12 Section 34, doc/14 Section 25, doc/17 Section 18.32, and the central backlog.

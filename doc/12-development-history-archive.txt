@@ -800,3 +800,15 @@ After the initial full Debug/Release validation and 82/82 CTest pass in Section 
 The subsequent Debug Build passed in 17.5 s (Schema v2 report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`, exit code 0). The supplied build/stdout logs showed no C++ source compilation commands or source-file compile lines. Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment did occur. This supports that the unchanged source snapshot did not trigger a full C++ source rebuild, without claiming zero build activity or zero linking. No CTest was run in this second cycle.
 
 This owner-run local Windows evidence completes AUTO-R17 repeat-Configure acceptance. No assistant-executed validation, hosted CI, GUI, hardware, Page Heap, or clean-machine package acceptance is claimed. The persistent build tree, cache, source snapshot, backups, and reports were preserved.
+
+## 34. ENG-R28 projective-transform primitive Debug/Release validation — 2026-12-04
+
+The Project Owner ran the focused `ProjectiveCoordinateTransformTests` target against the source snapshot configured from develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`. Configure had passed at this commit (Schema v2 report `20261204-145718-8e5978974893431d96744b0edce70b3c`, exit code 0).
+
+The first Debug focused CTest failed at `projective transform exposes a valid inverse`. The target Object file was older than the current source-snapshot header, and MSBuild did not recompile the test translation unit. The owner removed only the Debug target's `*.obj` and `*.tlog` files, then rebuilt that target. The build output showed the test source and MOC source compiled and the executable linked. Debug CTest then passed 1/1 in 0.10 seconds.
+
+The Release target Build visibly compiled the test source and MOC source and linked the executable. Release CTest passed 1/1 in 0.09 seconds.
+
+This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. No source-code change was made in response to the stale-object failure. The focused result covers only the projective-transform primitive test target, not full-suite CTest, all-target Build, GUI, hardware, real geometry, calibration, package, Page Heap, or CI.
+
+ENG-R28 remains open because the primitive is not yet integrated with per-frame source geometry, FrameCore, worker IPC, authoritative Direct geometry, Recorded/Webcam calibration, transform-chain composition, or stale-result rejection.

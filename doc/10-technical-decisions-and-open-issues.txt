@@ -1736,4 +1736,20 @@ The Project Owner approved Option C: define a general versioned geometry/provena
 
 A camera homography is valid only for its calibrated planar region. It does not correct lens distortion and must not be treated as a general 3D scene mapping. Direct desktop mapping must use measured/validated source geometry; HWND identity and frame dimensions alone are insufficient. Recorded/Webcam desktop mapping remains unavailable unless an explicit calibration establishes it.
 
-**Validation boundary:** source, test definition, and CMake registration were read back from develop. No Configure, Build, CTest, GUI, hardware, or camera-calibration validation was run by the assistant. Owner-run Windows validation remains required. This is a partial implementation checkpoint, not ENG-R28 completion.
+**Validation boundary at initial record:** source, test definition, and CMake registration were read back from develop; owner-run Windows validation was still pending. The subsequent owner-reported Configure and focused Debug/Release Build/CTest results are recorded in Section 26.78. This remains a partial implementation checkpoint, not ENG-R28 completion.
+
+## 26.78 ENG-R28 projective-transform primitive — focused owner validation — 2026-12-04
+
+**Evidence baseline:** Project Owner-reported local Windows validation against the source snapshot configured from develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`. Configure passed at this commit (Schema v2 report `20261204-145718-8e5978974893431d96744b0edce70b3c`, exit code 0).
+
+The first Debug focused CTest attempt failed at `projective transform exposes a valid inverse`. Investigation showed the target's `ProjectiveCoordinateTransformTests.obj` timestamp was 11:23 while the source-snapshot header was timestamped 15:28; MSBuild did not rebuild the test translation unit even after the header timestamp was advanced. The owner removed only this target's Debug `*.obj` and `*.tlog` outputs and rebuilt the target. The output then explicitly showed `ProjectiveCoordinateTransformTests.cpp` compilation and executable relinking. No source code was changed to address the test failure.
+
+**Final focused results:**
+- Debug target Build: PASS; test source and MOC source visibly compiled.
+- Debug `ProjectiveCoordinateTransformUnitTests`: 1/1 PASS (0.10 s).
+- Release target Build: PASS; test source and MOC source visibly compiled.
+- Release `ProjectiveCoordinateTransformUnitTests`: 1/1 PASS (0.09 s).
+
+**Interpretation:** the original failing Debug execution used a stale target Object; the failure was not reproduced after confirmed recompilation. This is strong evidence for an incremental-build artifact, not proof of a broader MSBuild defect or of a production-code correction. No independent QA review or assistant-executed local validation is claimed.
+
+**Disposition:** the Adaptor projective-transform mathematical primitive and its focused unit-test target are owner-validated in Debug and Release. ENG-R28 remains OPEN. This result does not validate attachment to NormalizedFrame, per-frame SourceGeometrySnapshot, FrameCore or worker IPC propagation, Direct client/window/desktop geometry, Recorded/Webcam calibration, transform-chain composition, DPI/monitor/window revisions, stale-result rejection, GUI workflows, or real physical camera/window mapping. Homography remains restricted to its calibrated planar region; it is not lens-distortion correction or a general non-planar 3D mapping. See backlog G1-06 / G3-04, document 02, and document 17 Section 18.32.

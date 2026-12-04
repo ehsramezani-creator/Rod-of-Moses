@@ -697,3 +697,22 @@ The Project Owner completed the exact focused procedure in Section 34 from the a
 The build output confirms that `CapturePipeline.cpp` and `CapturePipelinePendingSeekEofIntegrationTests.cpp` were compiled in both configurations and that the target executable was produced. CTest ran only `CapturePipelinePendingSeekEofIntegrationTests`; no full-suite result is implied.
 
 This is Project-Owner-reported local Windows validation, not assistant-executed validation, hosted CI, GUI/device testing, or independent QA review. The injected-session test verifies the pipeline's pending-Seek/EOF scheduling order. It does not launch the worker process or exercise real Direct WGC, OpenCV Recorded, or Media Foundation operations. ENG-R22 remains open for real backend Open/Read/Seek/Close/Flush cancellation, observed blocking, teardown, and resource-lifetime qualification. No hard-real-time or numeric shutdown bound is claimed.
+
+## 36. ENG-R28 projective-transform primitive — owner-reported focused validation — 2026-12-04
+
+The Project Owner validated the dedicated `ProjectiveCoordinateTransformTests` target using the existing LDM build directory and source snapshot configured from develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`. The Configure step had passed at this commit (Schema v2 report `20261204-145718-8e5978974893431d96744b0edce70b3c`, exit code 0).
+
+**Debug recovery and validation:** the initial focused CTest failed at `projective transform exposes a valid inverse`. The target Object file timestamp was older than the source-snapshot header. Touching the header did not trigger a source compile. The owner then removed only files matching `*.obj` and `*.tlog` under `%LOCALAPPDATA%\RodOfMoses-LDM\build\Adaptor\ProjectiveCoordinateTransformTests.dir\Debug`, and rebuilt only the target. The output showed both `mocs_compilation_Debug.cpp` and `ProjectiveCoordinateTransformTests.cpp` compiled and the executable linked. Focused Debug CTest passed 1/1 in 0.10 seconds.
+
+**Release validation:** the target Build output showed `ProjectiveCoordinateTransformTests.cpp` and `mocs_compilation_Release.cpp` compiled and the executable linked. Focused Release CTest passed 1/1 in 0.09 seconds.
+
+Commands used for the focused test execution:
+
+```powershell
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Debug --output-on-failure -R "^ProjectiveCoordinateTransformUnitTests$"
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on-failure -R "^ProjectiveCoordinateTransformUnitTests$"
+```
+
+This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. It validates only the mathematical primitive test target. The full CTest suite, all-target Build, GUI, window/client/desktop geometry, DPI/monitor changes, physical camera, calibration, package, Page Heap, and hosted CI were not run. The stale-object diagnosis is based on the observed Object/header timestamps and the successful forced recompilation; no production-code change was made for the initial test failure.
+
+Do not mark ENG-R28 complete. The per-frame source-geometry contract, FrameCore propagation, worker FrameDescriptor/IPC transport, authoritative Direct client/window/desktop measurements, Recorded/Webcam calibration, transform-chain composition, and stale-result rejection remain open. Real Windows geometry scenarios remain in backlog G3-04.
