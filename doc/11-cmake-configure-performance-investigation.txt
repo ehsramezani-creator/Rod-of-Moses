@@ -2,7 +2,7 @@
 
 **Status:** Investigation baseline; no optimization has been implemented  
 **Created:** 2026-12-05  
-**Repository baseline:** `develop` at `8c9f35de970b14e5985b119bd4ea608daf15ea61`  
+**Repository baseline:** `develop` at `26e5ecbc3ad2dd84688cf186816fa6bc0845876e` (baseline immediately before this document-only update)  
 **Purpose:** Preserve the verified observations, hypotheses, and measurement plan for reducing GitHub Actions configure time. Use this document as the working reference for the next investigation steps; do not treat proposed changes as accepted implementation decisions.
 
 ## 1. Executive summary
@@ -19,7 +19,7 @@ The live repository metadata was checked on 2026-12-05:
 
 - Repository: `ehsramezani-creator/Rod-of-Moses`.
 - Default branch: `develop`.
-- The current `develop` head at the time this document was prepared: `8c9f35de970b14e5985b119bd4ea608daf15ea61`.
+- The `develop` head immediately before this update was verified as `26e5ecbc3ad2dd84688cf186816fa6bc0845876e`.
 - The repository grants the connected GitHub integration read/write access. This document is scoped to the performance investigation only.
 
 The following files were inspected at that `develop` baseline:
@@ -258,3 +258,160 @@ Until the user chooses the next action:
 ---
 
 **Current conclusion:** The first bottleneck to isolate is vcpkg manifest installation occurring during the CMake configure step. The immediate next action should be read-only log/timing analysis on a fresh run, not speculative workflow modification.
+
+
+## 11. Evidence update — 2026-12-05
+
+This section supersedes earlier uncertainty where the live workflow and script now provide more precise architectural evidence. It does **not** claim that the root cause of the long elapsed time has been fully measured.
+
+### 11.1 Live repository baseline
+
+A fresh GitHub read confirmed:
+
+- Repository: `ehsramezani-creator/Rod-of-Moses`.
+- `develop` is the branch being used for this investigation.
+- The latest commit on `develop` immediately before this document update was `26e5ecbc3ad2dd84688cf186816fa6bc0845876e` (`Document CMake configure performance investigation`).
+- The current versions of `.github/workflows/windows-ci.yml`, `.github/workflows/windows-dependencies.yml`, `tools/rod-dev.ps1`, and `InputSource/vcpkg.json` were read directly from `develop`.
+
+No source, CMake, manifest, or workflow change is part of this update.
+
+### 11.2 Important correction: what the application workflow's synchronization step actually does
+
+The application workflow step named **Synchronize vcpkg with manifest baseline** does **not** run `vcpkg install`.
+
+Its commands:
+
+1. Fetch the manifest baseline commit from the vcpkg repository.
+2. Check out that baseline in the runner's vcpkg checkout.
+3. Run `bootstrap-vcpkg.bat -disableMetrics`.
+4. Verify the checked-out baseline SHA.
+5. Print the vcpkg version.
+
+Therefore, the step establishes the intended vcpkg tool revision/baseline. It does not install the application's manifest dependencies into an installed tree. The step name should not be interpreted as evidence that dependencies are already installed for the later CMake configure.
+
+By contrast, the separate `windows-dependencies.yml` workflow explicitly runs:
+
+```powershell
+vcpkg install "--x-manifest-root=$manifestRoot" --triplet x64-windows
+```
+
+This is a real manifest installation, but its output location and persistence are important.
+
+### 11.3 Confirmed installed-tree separation
+
+The live workflow and current vcpkg documentation establish two different install destinations:
+
+- In `windows-dependencies.yml`, the manifest root is the checked-out repository's `InputSource` directory. The CLI command does not pass `--x-install-root`. In manifest mode, vcpkg's default installation tree is a `vcpkg_installed` directory associated with that manifest (normally alongside the manifest).
+- In the application workflow, `rod-dev.ps1` configures CMake with the vcpkg toolchain and does not set `VCPKG_INSTALLED_DIR` or `VCPKG_MANIFEST_INSTALL=OFF`. For CMake manifest integration, the default installed directory is `${CMAKE_BINARY_DIR}/vcpkg_installed`. The workflow gives each run/attempt a unique CMake build directory under `RUNNER_TEMP\RodOfMoses\build\<run-attempt-key>`.
+
+The cache paths in both workflows contain only:
+
+- `RodOfMoses-vcpkg-cache\binary`
+- `RodOfMoses-vcpkg-cache\downloads`
+
+They do **not** contain the dependency workflow's `InputSource\vcpkg_installed` tree, and the dependency workflow does not upload that installed tree as an artifact. Consequently, the application workflow does not consume that prepared installed tree. Its CMake configure uses a different build-local installed tree and, with manifest installation enabled, invokes vcpkg installation for that tree.
+
+This is now a confirmed workflow-architecture fact, not merely a hypothesis. It still does not prove that the install itself accounts for all (or most) of the observed 84–112 minutes.
+
+### 11.4 What the current binary cache can and cannot prove
+
+The two workflows share the same binary-cache and download-cache directory conventions and the same manifest-hash restore prefix. Their exact keys differ:
+
+- Application workflow: `vcpkg-windows-latest-x64-v1-<manifest-hash>-build-<run-id>-<attempt>`
+- Dependency-preparation workflow: `vcpkg-windows-latest-x64-v1-<manifest-hash>-prepare-<run-id>-<attempt>`
+- Both restore using the prefix `vcpkg-windows-latest-x64-v1-<manifest-hash>-`.
+
+The application workflow includes a step that reports whether the exact cache key matched. A successful restore step alone is not enough to conclude that the exact key matched: a prefix restore can also succeed. The exact output for Run #696 was not available from the retrieved job data.
+
+The cache key includes the manifest file hash (which includes its builtin baseline and declared dependencies) and the literal triplet/cache epoch. It does not encode the actual resolved compiler, CMake, PowerShell, or runner-image versions. vcpkg's own binary-cache ABI calculation is the compatibility gate for individual package archives and includes inputs such as compiler executables, triplet, selected features, dependency ABI hashes, CMake/PowerShell versions, port files, and relevant toolchain inputs.
+
+Therefore:
+
+- A broad GitHub Actions cache restore can provide candidate binary archives.
+- A cache restore is not proof that every package was restored from a compatible binary.
+- A compatible ABI hit can avoid rebuilding a package from source.
+- A cache miss or ABI mismatch can cause a package to be built again.
+- Even with binary hits, vcpkg may still need to restore/extract package contents into the new run's installed tree.
+
+No package-level cache hit/miss or source-build timing has yet been obtained for Run #696. The hypothesis that Qt/OpenCV or their transitive dependencies were rebuilt from source remains plausible but unproven.
+
+### 11.5 Configure timing includes source snapshot work
+
+The current `tools/rod-dev.ps1` implementation provides a further clarification about the timing boundary:
+
+- `validate` invokes `Invoke-Step -Name 'CMake configure'`.
+- `Invoke-Step` starts its stopwatch before calling the operation and records the duration only after the operation returns.
+- `Invoke-Configure` calls `New-SourceSnapshot` **before** launching `cmake.exe`.
+- `New-SourceSnapshot` copies tracked files under `InputSource`, `Adaptor`, and `Algorithms` into the isolated source snapshot.
+- It then calls `Get-SourceSnapshotManifest`, which recursively enumerates the snapshot and computes SHA-256 for each file using `Get-FileHash`.
+- It compares those hashes with the previous snapshot manifest and updates timestamps for changed/new files.
+- Only after this work does `Invoke-Configure` call the native CMake process.
+
+Thus, the duration recorded for the **CMake configure stage** includes source snapshot copy, hash computation, invalidation checks, and the CMake process (including vcpkg manifest installation invoked by the toolchain). It is not a pure measurement of `cmake.exe` runtime.
+
+The script currently does not record separate elapsed times for source copy, SHA-256 hashing, vcpkg install, or CMake configure/generate. The contribution of source snapshot work is therefore unknown and must be measured rather than assumed to be negligible or dominant.
+
+### 11.6 Run #696 — latest live checkpoint
+
+Run #696 was rechecked directly on GitHub:
+
+- Run ID: `47437809847`.
+- Commit: `0fc66e7` (the workflow split/cache change).
+- Job ID: `145407366242`.
+- At the latest check on 2026-12-05, the job was still `in_progress`.
+- Completed successfully: runner setup, checkout, disk-space report, toolchain-version report, cache restore, exact-cache-key reporting step, and vcpkg baseline synchronization.
+- Still in progress: `Run application Configure, Debug/Release Build and CTest`.
+- Pending: report collection and artifact uploads.
+- The job-log retrieval endpoint returned `BlobNotFound` (HTTP 404) at the time of inspection.
+- The run had no published artifacts at the time of inspection.
+
+The fact that the exact-cache-key reporting step completed does not expose its output value in the retrieved step summary. Therefore, exact cache hit versus prefix restore versus total miss remains unknown for this run.
+
+Run #696 is not yet a usable completed benchmark at this checkpoint. Its final stage timings, internal report, package-level vcpkg logs, cache outcome, and test result must be collected after completion if they become available. Do not trigger a replacement run merely to obtain this information.
+
+### 11.7 Revised evidence classification
+
+| Statement | Classification | Reason |
+|---|---|---|
+| Application workflow's baseline synchronization step does not run manifest install | Confirmed | The checked-in workflow commands were inspected |
+| Dependency-preparation workflow runs manifest install | Confirmed | Explicit `vcpkg install` command is present |
+| Dependency workflow's installed tree is not in the saved cache paths or uploaded artifacts | Confirmed | Workflow cache paths and artifact steps were inspected |
+| Application CMake configure uses a separate build-local installed tree by default | Confirmed from workflow + vcpkg integration defaults | Unique build directory; no installed-dir override; manifest install remains enabled |
+| Configure-stage timing includes source snapshot copy and SHA-256 hashing | Confirmed from script control flow | These operations execute inside the timed `Invoke-Step` operation |
+| Binary cache exact hit occurred in Run #696 | Unknown | Output value was not retrievable |
+| Qt/OpenCV packages were rebuilt from source in Run #696 | Unknown | No package-level log or completed report was available |
+| Source snapshot hashing materially contributes to the long duration | Unknown | No separate timing exists |
+| vcpkg manifest installation explains the entire 84–112 minute duration | Not established | The stage combines several operations and no package-level timing is available |
+
+### 11.8 Updated diagnostic plan
+
+The next diagnostic should isolate the stage without changing normal workflow behavior:
+
+1. After Run #696 completes, retrieve its uploaded report/log artifact if available and record its final stage durations.
+2. Retrieve the exact cache-report output and restore-action log; classify the result as exact hit, prefix restore, or miss.
+3. Inspect the vcpkg manifest-install log produced under the CMake build directory (the vcpkg CMake integration writes `vcpkg-manifest-install.log`) and collect package-level cache/source-build messages.
+4. Add or use diagnostic timing boundaries for source snapshot copy, recursive SHA-256 manifest generation, vcpkg install, and the remaining CMake configure/generate work. Do not infer these sub-times from the aggregate stage duration.
+5. Record the runner image/toolchain versions beside the cache outcome, then compare package ABI behavior.
+6. Only after these measurements decide whether to reuse a compatible installed tree, change cache configuration, or otherwise separate dependency installation from CMake configure.
+
+A controlled diagnostic can also evaluate vcpkg's `--only-binarycaching` behavior to identify whether all required compatible archives are present. This should be performed only in an explicitly authorized isolated diagnostic run; it must not replace the normal validation path without approval.
+
+### 11.9 Updated conclusion
+
+The investigation has identified a concrete architectural inefficiency: the dependency-preparation workflow builds a manifest installed tree that the application workflow does not reuse. The workflows share binary/download caches, but the application configure still has to populate its own build-local installed tree.
+
+The configure-stage measurement is also broader than previously described: it includes source snapshot copying and per-file SHA-256 hashing before CMake starts. The stage additionally includes vcpkg manifest installation through the CMake toolchain because manifest installation has not been disabled.
+
+These findings explain **what work is grouped into the long stage** and why the separate dependency workflow does not eliminate application-time installation. They do not yet identify the measured time share of each activity. The root cause of the full 84–112 minute duration remains unproven until Run #696 logs/package-level evidence or a separately timed diagnostic is available.
+
+No optimization has been implemented. The next action remains evidence collection and timing separation, not speculative workflow or CMake changes.
+
+### 11.10 Additional official references checked on 2026-12-05
+
+- vcpkg CMake integration, including manifest install defaults and `VCPKG_INSTALLED_DIR`: https://learn.microsoft.com/en-us/vcpkg/users/buildsystems/cmake-integration
+- vcpkg manifest mode and per-manifest `vcpkg_installed` directory: https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode
+- vcpkg installation tree layout: https://learn.microsoft.com/en-us/vcpkg/reference/installation-tree-layout
+- vcpkg install command, including `--only-binarycaching` and `--skip-install-if-cached`: https://learn.microsoft.com/en-us/vcpkg/commands/install
+- vcpkg binary caching and ABI hash inputs: https://learn.microsoft.com/en-us/vcpkg/reference/binarycaching
+- vcpkg binary caching overview and sensitivity to configuration changes: https://learn.microsoft.com/en-us/vcpkg/consume/binary-caching-overview
+- Current vcpkg CMake toolchain implementation: https://github.com/microsoft/vcpkg/blob/master/scripts/buildsystems/vcpkg.cmake
