@@ -1434,3 +1434,16 @@ At the `develop` baseline `689c6946948919e1a1cdcb8ef5dbba99ddd7a93b`, following 
 The existing application workflow's PowerShell fixture stage was removed because it now has its own workflow. All workflows remain manual-only and their jobs are restricted to `refs/heads/develop`. The cache is an optimization, not a correctness dependency: a miss, eviction, or ABI mismatch falls back to ordinary vcpkg download/build work. The CMake/MSBuild build tree is not transferred between runners.
 
 The implementation and technical rationale are documented in doc/07 Section 37, doc/09 Section 27.28, and doc/10 Section 26.80; AUTO-R20 is registered in the central backlog. This is static Git source/documentation work only. No YAML workflow execution, cache restore/save, vcpkg install, Configure, Build, CTest, artifact upload, clean-machine package test, or hosted CI run was performed. AUTO-R07's explicit hosted-run authorization remains required.
+
+## 87. 2026-12-05 — Current-head Windows Build and Test run #696 in progress
+
+The current `develop` HEAD is `0fc66e7799068cf20ce24fed51df18dce25b4437`. Windows Build and Test run #696 (`47437809847`, event `workflow_dispatch`) targets this exact commit. At the time of this record it is `in_progress`, with job `build-and-test` (`145407366242`) also `in_progress`.
+
+- Steps 1–7 completed successfully: runner setup, checkout, disk/toolchain reporting, vcpkg cache restore, cache-key reporting, and vcpkg baseline synchronization.
+- Step 8, `Run application Configure, Debug/Release Build and CTest`, is in progress.
+- Runner report collection, Windows validation report/log upload, and standalone Release package upload are pending.
+- The cache restore step completed, but this status record does not establish an exact cache hit, prefix restore, or complete miss; inspect the step output/log before classifying it.
+- Run #695 (`47415772710`) on `8efef236` is a prior failure (Debug CTest 42/43, DirectCapture rapid-resize assertion). The timer-driven fixture correction is in commit `689c694`; run #696 is the first listed application workflow run on the subsequent workflow-split HEAD.
+- Run #696 exercises the application Build/Test workflow and its cache-restore path only. It does not execute the separate Windows Automation Tests or Windows Dependency Cache Preparation workflows. No conclusion, test result, report artifact, or Release package outcome is claimed while the run is active.
+
+No additional workflow should be dispatched while run #696 is active. Any further hosted run requires a new explicit owner authorization. See the central backlog AUTO-R07 / AUTO-R20 entries and doc/07 Section 38.

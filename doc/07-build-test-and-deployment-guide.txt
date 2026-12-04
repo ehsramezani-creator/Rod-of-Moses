@@ -753,3 +753,16 @@ The Windows GitHub Actions configuration is divided into three manual workflows.
 The workflow files pin checkout v7.0.1, upload-artifact v7.0.2, and cache v5 to full commit SHAs. Checkout credential persistence remains disabled; each workflow grants only `contents: read`. The cache action v5 uses Node.js 24 and requires a sufficiently recent Actions runner. The standard hosted Windows runner must satisfy the upstream runner-version requirement.
 
 This section documents workflow source as committed on `develop`; it does not claim YAML execution, cache hit/miss behavior, vcpkg install success, CMake Configure, Build, CTest, artifact upload, or clean-machine package acceptance. See doc/09 Section 27.28, doc/10 Section 26.80, and AUTO-R20 / AUTO-R07 in the central backlog.
+
+## 38. Current-head Windows Build and Test run #696 — in progress — 2026-12-05
+
+Run #696 (`47437809847`) targets `develop` commit `0fc66e7799068cf20ce24fed51df18dce25b4437` using the new **Windows Build and Test** workflow. At the time of this record, job `145407366242` was in progress.
+
+- Runner setup, checkout, disk/toolchain reporting, vcpkg cache restore, cache-key reporting, and vcpkg baseline synchronization (steps 1–7) completed successfully.
+- The combined application Configure, Debug/Release Build and CTest step (step 8) was in progress.
+- Report validation/collection and report/log plus standalone Release package uploads had not yet run.
+- The cache restore action completed, but no cache-hit classification is recorded here: exact-key hit, prefix restore, and complete miss must be distinguished from the step output/log.
+- This run does not execute the separate Windows Automation Tests workflow or the Windows Dependency Cache Preparation workflow. It cannot alone establish those workflows' acceptance or cache-seed lifecycle.
+- The prior run #695 (`47415772710`) failed Debug CTest 42/43 at the DirectCapture rapid-resize assertion on `8efef236`; the timer-driven repaint fixture change is in `689c694`. Run #696 is the current-head attempt after that change and after workflow separation.
+
+**Evidence status:** live GitHub Actions status observed on 2026-12-05; run still active. No Configure/Build/CTest result, report artifact, package artifact, or clean-machine launch result is claimed until the run completes and its logs/artifacts are inspected. Do not dispatch another workflow while this run is active; any subsequent run needs explicit owner authorization.
