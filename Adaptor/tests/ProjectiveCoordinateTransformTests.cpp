@@ -108,6 +108,13 @@ void inverseRoundTripAndNegativeDesktopOrigin()
     };
     expect(transform.isValid(), "desktop transform accepts a negative virtual origin");
 
+    const auto negativeOriginCorner = transform.mapPoint({0.0, 2.0 / 3.0});
+    expect(negativeOriginCorner.hasValue &&
+           negativeOriginCorner.status == CoordinateMappingStatus::Valid &&
+           std::abs(negativeOriginCorner.point.x + 1920.0) < 1.0e-9 &&
+           std::abs(negativeOriginCorner.point.y - 1080.0) < 1.0e-9,
+           "projective boundary rounding preserves the negative desktop edge");
+
     const auto inverse = transform.inverse();
     expect(inverse.has_value() && inverse->isValid(),
            "projective transform exposes a valid inverse");

@@ -136,7 +136,7 @@ struct CoordinateTransformV2 final
             denominatorSign = sign;
 
             CoordinatePoint mapped;
-            if (!mapUnchecked(point, mapped) || !inside(mapped, outputBounds))
+            if (!mapUnchecked(point, mapped) || !insideWithTolerance(mapped, outputBounds))
                 return false;
         }
         return true;
@@ -154,7 +154,7 @@ struct CoordinateTransformV2 final
             return {CoordinateMappingStatus::InvalidTransform, {}, false};
 
         if (!inside(point, inputBounds) || !inside(point, validInputRegion) ||
-            !inside(mapped, outputBounds))
+            !insideWithTolerance(mapped, outputBounds))
             return {CoordinateMappingStatus::OutsideContent, mapped, true};
 
         return {CoordinateMappingStatus::Valid, mapped, true};
@@ -185,7 +185,7 @@ struct CoordinateTransformV2 final
 
             const bool valid = inside(corners[i], inputBounds) &&
                 inside(corners[i], validInputRegion) &&
-                inside(result.quadrilateral.points[i], outputBounds);
+                insideWithTolerance(result.quadrilateral.points[i], outputBounds);
             allValid = allValid && valid;
             anyValid = anyValid || valid;
         }
@@ -261,6 +261,24 @@ private:
         return point.x >= bounds.x && point.y >= bounds.y &&
             point.x <= bounds.x + bounds.width &&
             point.y <= bounds.y + bounds.height;
+    }
+
+    // Projective arithmetic can place an exact boundary point a few ULPs
+    // outside its destination bounds (notably at negative virtual-desktop
+    // origins). Keep input-domain classification exact, but tolerate a
+    // scale-relative rounding margin when validating mapped output edges.
+    static bool insideWithTolerance(
+        CoordinatePoint point, const CoordinateRectangle& bounds) noexcept
+    {
+        const double right = bounds.x + bounds.width;
+        const double bottom = bounds.y + bounds.height;
+        const double tolerance = 1.0e-9 * std::max(
+            {1.0, std::abs(bounds.x), std::abs(bounds.y),
+             std::abs(right), std::abs(bottom), bounds.width, bounds.height});
+        return point.x >= bounds.x - tolerance &&
+            point.y >= bounds.y - tolerance &&
+            point.x <= right + tolerance &&
+            point.y <= bottom + tolerance;
     }
 
     static bool inside(CoordinatePoint point,
