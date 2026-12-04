@@ -53,13 +53,12 @@
 
 - Implementation committed on `develop`; owner-run Windows fixture acceptance passed: 2/2 suites, 46/46 assertions, exit code 0. See Section 5 closeout and doc/09 Section 27.25.
 
-**G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust — IN PROGRESS**
+**G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust — IN PROGRESS (static implementation complete; hosted verification gated)**
 
-- Finding: the `develop` workflow references `actions/checkout@v7` and `actions/upload-artifact@v7` by mutable tags. Checkout does not explicitly disable persisted credentials although the workflow only needs read access. Workflow permissions are already restricted to `contents: read`, which should remain.
-- Work: verify current upstream action releases and pin each third-party Action to a full immutable commit SHA, or adopt GitHub’s workflow dependency lockfile if supported by the repository’s chosen workflow model. Set `persist-credentials: false` for checkout unless a documented step requires Git credentials. Keep permissions least-privilege. Review report/log artifact contents and retention before public upload. The SHAs observed in the historical run log are evidence of what that run resolved, not automatically approved pins; re-verify before use.
-- Optional cleanup: the repository already has `automation-all.tests.ps1`, which invokes both fixture suites, while the workflow lists the two child scripts separately. Decide whether to use the aggregator as the single workflow entry point to reduce drift.
-- Tools: GitHub direct edits to `.github/workflows/windows-ci.yml` and fixture scripts; official GitHub Actions secure-use documentation; Dependabot for future action-version PRs; GitHub readback. Static validation can be prepared in Git; actual workflow execution is Group 2 and separately gated.
-- Done when: action references are immutable/locked, checkout credentials are not persisted unnecessarily, permissions remain minimal, fixture invocation has one clear source of truth, and workflow behavior is verified only under a new owner-authorized run.
+- Implemented on `develop`: `actions/checkout` v7.0.1 and `actions/upload-artifact` v7.0.2 are pinned to verified immutable commit SHAs; checkout sets `persist-credentials: false`; workflow permissions remain `contents: read`; the fixture stage uses `automation-all.tests.ps1` as its single entry point.
+- Artifact review: reports/logs and the standalone Release package are downloadable repository artifacts. The Project Owner selected a 14-day retention period for both classes; each upload step now sets `retention-days: 14`.
+- Tools: GitHub direct edits/readback, official GitHub Actions secure-use and artifact-retention documentation. Static implementation is eligible for direct Git review; workflow execution remains Group 2 and separately gated.
+- Done when: immutable action pins, non-persisted checkout credentials, least-privilege permissions, one fixture entry point, and explicit 14-day retention for both artifact classes are present; workflow behavior is verified only under a new owner-authorized run.
 
 **G1-03 / P1 — AUTO-MAINT: source and dependency security triage**
 
