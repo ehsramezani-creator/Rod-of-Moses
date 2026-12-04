@@ -52,9 +52,25 @@ function Invoke-RunnerProcess {
     $token = [guid]::NewGuid().ToString('N')
     $stdoutPath = Join-Path $fixtureRoot ($token + '.stdout.log')
     $stderrPath = Join-Path $fixtureRoot ($token + '.stderr.log')
-    $process = Start-Process -FilePath $script:WindowsPowerShellPath `
-        -ArgumentList $quotedArguments -Wait -PassThru -NoNewWindow `
-        -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    # Windows PowerShell 5.1 can inherit PowerShell 7 module paths through
+    # Start-Process. That can shadow its own Microsoft.PowerShell.Utility module
+    # and make Get-FileHash unavailable. Remove the variable only for this child
+    # launch; Windows PowerShell rebuilds its edition-specific default value.
+    $originalPSModulePath = $env:PSModulePath
+    try {
+        Remove-Item Env:PSModulePath -ErrorAction SilentlyContinue
+        $process = Start-Process -FilePath $script:WindowsPowerShellPath `
+            -ArgumentList $quotedArguments -Wait -PassThru -NoNewWindow `
+            -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    }
+    finally {
+        if ($null -eq $originalPSModulePath) {
+            Remove-Item Env:PSModulePath -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:PSModulePath = $originalPSModulePath
+        }
+    }
     $output = @()
     if (Test-Path -LiteralPath $stdoutPath -PathType Leaf) { $output += @(Get-Content -LiteralPath $stdoutPath) }
     if (Test-Path -LiteralPath $stderrPath -PathType Leaf) { $output += @(Get-Content -LiteralPath $stderrPath) }
