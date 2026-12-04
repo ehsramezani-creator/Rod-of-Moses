@@ -147,6 +147,7 @@ jobs:
         with:
           name: Rod-of-Moses-Automation-Reports
           path: ${{ runner.temp }}/RodOfMoses/reports/${{ github.run_id }}-${{ github.run_attempt }}/
+          retention-days: 14
           if-no-files-found: warn
 
       - name: Upload standalone Release package
@@ -155,4 +156,5 @@ jobs:
         with:
           name: Rod-of-Moses-InputSource-Windows-Release
           path: ${{ steps.collect.outputs.package_dir }}
+          retention-days: 14
           if-no-files-found: error
