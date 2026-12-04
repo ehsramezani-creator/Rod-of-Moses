@@ -60,7 +60,7 @@
 **G1-04 / P1 — reconcile stale status text without reopening completed tasks**
 
 - Reconcile the older ENG-R22 text that still describes some real-process fault tests as unexecuted against the later CP-15 / ENG-R26-PI owner-reported closeout. Keep backend cancellation qualification open, but do not duplicate or reopen the completed ENG-R26-PI process-fault work.
-- Confirm that historical AUTO-R15/AUTO-R16/AUTO-R11 entries are explicitly superseded by their dated closeouts. This is a documentation consistency check only; those completed implementation tasks are not active work.
+
 - The project-analysis registry has blank Persian-analysis-file fields for the two existing English reports (wow-bot.txt and wow_bot.txt). Decide whether Persian translations are wanted; create them only from the reviewed English reports and keep the registry fields accurate. Do not describe the blank fields as broken file references.
 - Tools: GitHub file search/read, commit history, and direct Git edits to the central register and the exact owning documentation only.
 
