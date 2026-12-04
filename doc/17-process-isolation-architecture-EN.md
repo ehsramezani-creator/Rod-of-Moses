@@ -619,7 +619,7 @@ A static review of the current develop pipeline completion path found a determin
 
 **Regression test:** CapturePipelinePendingSeekEofIntegrationTests injects a deterministic session, queues a Seek behind an in-flight Read, completes that Read with the same distinct EOF outcome used by CaptureWorkerSession::fromController, and asserts that the Seek target/range completes before any EndOfStream event. The target is registered in InputSource/CMakeLists.txt. It is source-defined only at this checkpoint; no Build or CTest execution is claimed.
 
-This correction is a pipeline scheduling fix, not backend cancellation evidence. Direct WGC, OpenCV Recorded, and real Media Foundation operations remain unqualified for bounded Open/Read/Seek/Close/Flush. The Project Owner must run the new focused Windows target before its regression evidence is considered validated. See backlog G1-05, ENG-R22, and G3-02.
+This correction is a pipeline scheduling fix, not backend cancellation evidence. Direct WGC, OpenCV Recorded, and real Media Foundation operations remain unqualified for bounded Open/Read/Seek/Close/Flush. The Project Owner must run the new focused Windows target before its regression evidence is considered validated. See ENG-R22 and G3-02 in the central backlog.
 
 ## Repository-wide local working-copy path rule (effective 2026-12-04)
 
