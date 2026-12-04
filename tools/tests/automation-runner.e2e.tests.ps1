@@ -145,6 +145,7 @@ exit /b %ROM_MOCK_EXIT%
     Set-Content -LiteralPath (Join-Path $repoRoot 'InputSource\CMakeLists.txt') -Value '# isolated mock project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Adaptor\CMakeLists.txt') -Value '# mock Adaptor project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Adaptor\fixture.txt') -Value 'mock' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $repoRoot 'Adaptor\build-notes.txt') -Value 'tracked file with build prefix' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\CMakeLists.txt') -Value '# mock Algorithms project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -Value '# mock AlgorithmConnector project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\fixture.txt') -Value 'mock' -Encoding ASCII
@@ -253,6 +254,7 @@ exit /b %ROM_MOCK_EXIT%
     Assert-RunnerTest ((Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\CMakeLists.txt') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\AlgorithmConnector\fixture.txt') -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $snapshot 'AlgorithmConnector') -PathType Container)) 'rod-dev snapshot preserves the current Algorithms/AlgorithmConnector source layout'
     Assert-RunnerTest (-not (Test-Path -LiteralPath (Join-Path $snapshot 'Adaptor\ignored-fixture.txt') -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $snapshot 'Adaptor\untracked-fixture.txt') -PathType Leaf)) 'rod-dev snapshot excludes ignored and untracked files'
     Assert-RunnerTest (Test-Path -LiteralPath (Join-Path $snapshot 'Adaptor\fixture.txt') -PathType Leaf) 'rod-dev snapshot retains Git-tracked source files'
+    Assert-RunnerTest (Test-Path -LiteralPath (Join-Path $snapshot 'Adaptor\build-notes.txt') -PathType Leaf) 'rod-dev snapshot retains tracked files whose names begin with build'
 
     # The stable source path must remain compatible with the persistent default
     # CMake tree across separate Configure invocations.
