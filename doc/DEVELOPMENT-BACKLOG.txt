@@ -77,7 +77,7 @@
 
 - Reconcile the older ENG-R22 text that still describes some real-process fault tests as unexecuted against the later CP-15 / ENG-R26-PI owner-reported closeout. Keep backend cancellation qualification open, but do not duplicate or reopen the completed ENG-R26-PI process-fault work.
 - Reconcile historical automation sections that still say AUTO-R15/AUTO-R16/AUTO-R11 are open against the current central register and later dated closeouts. Historical entries may remain as history, but must be clearly superseded and must not be presented as current work.
-- Review the project-analysis registry’s references to Persian report files that are not present in the current tree. Restore only if the owner identifies an authoritative source; otherwise mark the references as unavailable rather than inventing reports.
+- The project-analysis registry has blank Persian-analysis-file fields for the two existing English reports (wow-bot.txt and wow_bot.txt). Decide whether Persian translations are wanted; create them only from the reviewed English reports and keep the registry fields accurate. Do not describe the blank fields as broken file references.
 - Tools: GitHub file search/read, commit history, and direct Git edits to the central register and the exact owning documentation only.
 
 **G1-05 / P2 — ENG-R22: complete source/backend contract work that can be proven statically**
