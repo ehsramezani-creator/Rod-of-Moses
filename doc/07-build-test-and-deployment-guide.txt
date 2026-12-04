@@ -680,3 +680,20 @@ ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on
 The focused CMake commands are used because the current rod-dev build action builds all targets and does not expose a target filter. Do not delete, recreate, or clean the existing build directory, cache, source snapshot, reports, or unrelated files. Do not run the full CTest suite, GUI, hardware, Page Heap, package validation, or hosted CI as part of this focused regression check. The new target is source-defined but has not yet been built or executed; record exact Debug/Release results and retain full failure output if either stage fails.
 
 Passing this injected-session test validates only the pipeline's pending-Seek/EOF scheduling path. It does not qualify Direct WGC, Recorded OpenCV, or real Media Foundation backend cancellation, maximum blocking, or teardown. Continue to ENG-R22 Group 3 backend qualification only after the focused regression target passes.
+
+
+## 35. ENG-R22 focused pending-Seek / EOF regression — owner validation — 2026-12-04
+
+The Project Owner completed the exact focused procedure in Section 34 from the authorized Windows working copy, using the existing persistent LDM build directory and the source snapshot configured from develop commit `1e538a9653b7e2a13609a582b6e8d26e9d1c51bf`.
+
+| Stage | Result | Observed duration |
+|---|---:|---:|
+| CMake Configure | PASS | 11.01 s |
+| Debug target Build | PASS | Not reported |
+| Debug focused CTest | 1/1 PASS | 0.09 s |
+| Release target Build | PASS | Not reported |
+| Release focused CTest | 1/1 PASS | 0.08 s |
+
+The build output confirms that `CapturePipeline.cpp` and `CapturePipelinePendingSeekEofIntegrationTests.cpp` were compiled in both configurations and that the target executable was produced. CTest ran only `CapturePipelinePendingSeekEofIntegrationTests`; no full-suite result is implied.
+
+This is Project-Owner-reported local Windows validation, not assistant-executed validation, hosted CI, GUI/device testing, or independent QA review. The injected-session test verifies the pipeline's pending-Seek/EOF scheduling order. It does not launch the worker process or exercise real Direct WGC, OpenCV Recorded, or Media Foundation operations. ENG-R22 remains open for real backend Open/Read/Seek/Close/Flush cancellation, observed blocking, teardown, and resource-lifetime qualification. No hard-real-time or numeric shutdown bound is claimed.
