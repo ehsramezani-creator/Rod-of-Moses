@@ -122,10 +122,10 @@ struct CoordinateTransformV2 final
                 return false;
 
             const double denominator =
-                matrix[6] * point.x + matrix[7] * point.y + matrix[8];
+                normalized[6] * point.x + normalized[7] * point.y + normalized[8];
             const double denominatorScale = std::max(
-                {1.0, std::abs(matrix[6] * point.x),
-                 std::abs(matrix[7] * point.y), std::abs(matrix[8])});
+                {1.0, std::abs(normalized[6] * point.x),
+                 std::abs(normalized[7] * point.y), std::abs(normalized[8])});
             if (!std::isfinite(denominator) ||
                 std::abs(denominator) <= 1.0e-12 * denominatorScale)
                 return false;
@@ -202,13 +202,21 @@ struct CoordinateTransformV2 final
         if (!isValid())
             return std::nullopt;
 
-        const double a = matrix[0], b = matrix[1], c = matrix[2];
-        const double d = matrix[3], e = matrix[4], f = matrix[5];
-        const double g = matrix[6], h = matrix[7], i = matrix[8];
+        double scale = 0.0;
+        for (const double value : matrix)
+            scale = std::max(scale, std::abs(value));
+        if (!std::isfinite(scale) || scale == 0.0)
+            return std::nullopt;
+
+        const double a = matrix[0] / scale, b = matrix[1] / scale;
+        const double c = matrix[2] / scale, d = matrix[3] / scale;
+        const double e = matrix[4] / scale, f = matrix[5] / scale;
+        const double g = matrix[6] / scale, h = matrix[7] / scale;
+        const double i = matrix[8] / scale;
         const double determinant =
             a * (e * i - f * h) - b * (d * i - f * g) +
             c * (d * h - e * g);
-        if (!std::isfinite(determinant) || determinant == 0.0)
+        if (!std::isfinite(determinant) || std::abs(determinant) <= 1.0e-12)
             return std::nullopt;
 
         const double inv = 1.0 / determinant;
