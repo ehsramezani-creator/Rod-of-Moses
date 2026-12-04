@@ -1447,3 +1447,14 @@ The current `develop` HEAD is `0fc66e7799068cf20ce24fed51df18dce25b4437`. Window
 - Run #696 exercises the application Build/Test workflow and its cache-restore path only. It does not execute the separate Windows Automation Tests or Windows Dependency Cache Preparation workflows. No conclusion, test result, report artifact, or Release package outcome is claimed while the run is active.
 
 No additional workflow should be dispatched while run #696 is active. Any further hosted run requires a new explicit owner authorization. See the central backlog AUTO-R07 / AUTO-R20 entries and doc/07 Section 38.
+
+
+## 88. Backlog closeout reconciliation — 2026-12-05
+
+The active backlog was reconciled against the owning engineering and automation records. AUTO-R17 is removed from active work: its persistent source-snapshot dependency invalidation, repeat-Configure, and incremental Debug Build acceptance were already completed and owner-validated; the durable evidence remains in Sections 79 and 81, document 07 Sections 32–33, document 09 Sections 27.24/27.27, and document 10 Sections 26.73–26.74.
+
+The ENG-R22 pending-Seek-after-in-flight-EOF regression is closed after the owner-reported focused Debug and Release CTest results of 1/1 in each configuration (document 17 Section 18.30; document 07 Section 35). ENG-R26-PI process-fault, worker PID-ordering, and pending-I/O lifetime regression work remains closed on its owner-reported focused Debug/Release evidence (document 17 Section 18.28). Neither closeout closes ENG-R22 backend cancellation and maximum-blocking qualification.
+
+AUTO-R19 workflow hardening and AUTO-R20 workflow separation are complete as source implementations. Their hosted verification, cache lifecycle evidence, report/artifact inspection, and clean-machine package acceptance are consolidated under AUTO-R07; they are not separate active execution tasks. Run #696 (`47437809847`) was still in progress at the latest job inspection on 2026-12-05: steps 1–7 succeeded, step 8 remained in progress, and report/artifact/package steps were pending. This is not a completion claim.
+
+The backlog now has one AUTO-MAINT activity for recurring Dependabot/security/governance review and one AUTO-R07 hosted-validation gate. Historical AUTO-R15/AUTO-R16/AUTO-R11 closeouts remain historical evidence and are not active work. No build, test, workflow dispatch, or additional cloud execution was performed as part of this documentation reconciliation.
