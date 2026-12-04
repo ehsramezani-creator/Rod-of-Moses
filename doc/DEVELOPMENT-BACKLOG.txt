@@ -312,31 +312,10 @@
 - **Gate:** No settings changes, dependency merges, automatic merges, or Windows compatibility tests under the current authorization.
 
 
-### AUTO-R19 — Harden GitHub Actions dependency and credential handling
+### AUTO-R19 / AUTO-R20 — implementation closeout
 
-- **Status:** OPEN — IMPLEMENTED: VERIFIED IMMUTABLE ACTION SHAS + CHECKOUT CREDENTIAL PERSISTENCE DISABLED + 14-DAY ARTIFACT RETENTION; HOSTED VERIFICATION PENDING UNDER AUTO-R07 GATE
-- **Source:** .github/workflows/windows-ci.yml; .github/dependabot.yml; doc/09-development-automation-and-ai-tools.txt; execution roadmap, Section 1.1.
-- **Task:** Pin third-party Actions to verified full-length commit SHAs or adopt GitHub workflow dependency lockfiles; disable checkout credential persistence when no Git operation requires it; retain least-privilege contents: read; reconcile duplicate fixture invocation so the workflow and automation-all.tests.ps1 do not drift; review public artifact contents and retention.
-- **Acceptance:** Workflow uses immutable/locked dependencies, checkout does not retain an unnecessary token, permissions remain least-privilege, and fixture entry-point ownership is unambiguous. Any execution requires the separate AUTO-R07 authorization gate.
-- **Tools:** GitHub direct workflow edits/readback; GitHub Actions secure-use documentation; Dependabot for subsequent updates; GitHub Actions logs/artifact APIs after an authorized run.
-- **Implementation update (2026-12-04):** `.github/workflows/windows-ci.yml` now pins `actions/checkout` v7.0.1 to verified commit `3d3c42e5aac5ba805825da76410c181273ba90b1` and both `actions/upload-artifact` v7.0.2 uses to verified commit `cf430e030ddbb5b0abf93d22962f4752f3646cd9`. GitHub's commit API reports valid signatures for both upstream commits. Checkout now sets `persist-credentials: false`; later workflow Git operations only inspect the checked-out project repository locally and fetch the public vcpkg baseline from its own repository. `contents: read` remains the only workflow token permission. AUTO-R18 already changed fixture execution to the single `automation-all.tests.ps1` entry point.
-- **Static artifact review:** report JSON/text expose repository/branch/commit, run/stage status and timing, test counts, and absolute ephemeral runner/build/source-snapshot/report paths. Uploaded logs contain command lines and raw native stdout/stderr (CMake/MSBuild/CTest/vcpkg diagnostics); the Release artifact is the standalone application package. No explicit secret/token field is written by the inspected report builders, but raw logs are not redacted and must not be used to print secrets. Treat artifacts as downloadable by repository readers. The Project Owner selected 14-day retention, and both workflow upload steps now set `retention-days: 14` (see doc/09 Section 27.26). The live repository-level retention setting was not inspected or changed; it does not override the explicit per-artifact workflow setting.
-- **Lockfile decision:** GitHub's workflow dependency lockfile feature is documented as GitHub Enterprise Cloud-only. This user-owned repository therefore uses full verified commit SHA pins in the workflow instead; no lockfile or repository/account setting was introduced.
-- **Verification boundary:** static GitHub readback only; no workflow run, dispatch, rerun, or artifact upload was performed. AUTO-R07's prior hosted authorization remains consumed; a new run requires a separate explicit owner request.
-- **Permission boundary:** No workflow dispatch, rerun, quota change, larger runner, paid fallback, or account/security-setting change is authorized by this task entry.
-
-
-
-
-### AUTO-R20 — Separated Windows automation and vcpkg dependency-cache workflows
-
-- **Status:** OPEN — WORKFLOW SPLIT IMPLEMENTED; CURRENT-HEAD APPLICATION RUN #696 IN PROGRESS; SEPARATE AUTOMATION/DEPENDENCY-CACHE WORKFLOW ACCEPTANCE REMAINS
-- **Source:** `.github/workflows/automation-ci.yml`, `.github/workflows/windows-dependencies.yml`, `.github/workflows/windows-ci.yml`; doc/07 Section 37; doc/09 Section 27.28; doc/10 Section 26.80.
-- **Objective:** avoid rerunning PowerShell fixtures and rebuilding vcpkg dependencies as inseparable parts of every application validation run.
-- **Implementation:** three manual workflows now own separate responsibilities: PowerShell fixture tests; vcpkg baseline/manifest installation plus cache seeding; application Configure, Debug/Release Build/CTest, Schema v2 report validation, and package artifacts.
-- **Cache contract:** the dependency workflow restores the current manifest-hash prefix and saves a unique cache key after a successful install. The application workflow restores only. Cache contents include vcpkg binary archives and download assets; vcpkg ABI hashes remain authoritative for binary compatibility. Cache epoch `v1` must be incremented deliberately when the compatibility boundary changes.
-- **Acceptance:** verify the Windows Automation Tests workflow, the dependency workflow's cache miss/seed when required, and the application workflow's subsequent cache restore plus Configure/Build/CTest/report/artifact handling. Current run #696 exercises only the application workflow and cache restore; the exact cache result remains to be read from logs, and it does not verify the separate automation or dependency-preparation workflows. Cache loss must fall back to normal vcpkg work without changing build correctness.
-- **Gate:** no workflow run is authorized by this implementation request. AUTO-R07 still requires a new explicit owner request before any Actions dispatch. No PAT, GitHub Packages feed, larger runner, paid fallback, quota/account/security-setting change, or additional cloud spend.
+- **Status:** IMPLEMENTATION COMPLETED; no separate active task. Remaining hosted workflow execution, cache lifecycle verification, reports/artifacts, and package acceptance are consolidated under AUTO-R07 (G2-01 / G3-06).
+- **Return to:** doc/09 Section 27.29 for the completed implementation boundary; doc/01 Section 88 for dated status.
 
 ## 4. Approval-gated algorithm and release follow-ups
 
