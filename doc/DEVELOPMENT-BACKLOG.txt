@@ -346,11 +346,11 @@
 
 ### AUTO-R18 — Enforce the single authorized local root and tracked-only source snapshots
 
-- **Status:** OPEN — STATIC SAFETY FINDINGS CONFIRMED; IMPLEMENTATION AND WINDOWS FIXTURE VALIDATION NOT STARTED
+- **Status:** OPEN — IMPLEMENTATION COMMITTED ON DEVELOP; OWNER WINDOWS FIXTURE VALIDATION PENDING
 - **Source:** root AGENTS.md, Sections 2.1 and 3; tools/rod-dev.ps1; tools/rod-build.ps1; tools/tests/automation-runner.e2e.tests.ps1; execution roadmap, Section 1.1.
-- **Task:** Make local automation reject any working-copy root other than C:\Users\ehsra\Documents\GitHub\Rod-of-Moses. Provide only explicit, narrow modes for GitHub-hosted runners and disposable test fixtures. Build the generated source snapshot from Git-tracked files rather than recursively copying arbitrary ignored/untracked files.
-- **Acceptance:** Wrong local roots fail before file operations; the exact root succeeds; CI/test exceptions require explicit flags and cannot be selected accidentally; ignored/untracked files are excluded from source snapshots; PowerShell fixtures pass on the owner’s Windows environment. Preserve existing build trees and snapshots; do not clean or delete them.
-- **Tools:** GitHub direct edits/readback; git ls-files in the script; PowerShell fixture tests and existing automation-runner E2E suite. Assistant does not run local fixtures or builds.
+- **Task:** IMPLEMENTED on develop: both entry points default to `-ExecutionMode Local` and enforce the exact authorized root; `GitHubActions` mode requires runner environment markers plus an exact `GITHUB_WORKSPACE` match; `TestFixture` mode requires a marked disposable repository below the system temp directory. The LDM snapshot uses `git ls-files --cached --full-name` for the three source roots and copies only eligible tracked files. Existing no-delete/no-clean build-tree policy is preserved.
+- **Acceptance:** E2E fixtures have been added for exact local root acceptance, wrong-root rejection in both entry points, explicit hosted-runner mode, marked test-fixture mode, missing-marker rejection, and exclusion of ignored/untracked files. These fixtures have NOT been run after this change; Windows PowerShell execution and results remain pending. The task stays open until owner-side fixture output is reviewed.
+- **Tools:** GitHub direct edits/readback; `git ls-files` in the script; `automation-all.tests.ps1` is now the single workflow fixture entry point. Windows execution remains Group 3.
 - **Permission boundary:** Source/automation edits on develop are within the current task-scoped authorization. Local validation remains owner-run.
 
 ### AUTO-R19 — Harden GitHub Actions dependency and credential handling

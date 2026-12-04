@@ -1032,3 +1032,15 @@ All manual project work, source edits, repository-local documentation edits, Git
 This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
 
 Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 27.25 AUTO-R18 — explicit repository execution modes and tracked-only source snapshot — 2026-12-04
+
+**Implemented on `develop` (Windows validation pending):** both `tools/rod-dev.ps1` and `tools/rod-build.ps1` now default to `-ExecutionMode Local` and fail closed unless the Git root is exactly `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. The shared guard in `tools/automation-report.ps1` provides two explicit exceptions:
+
+- `GitHubActions` requires the GitHub runner environment markers (`GITHUB_ACTIONS=true`, workspace, runner OS, run ID, and job) and an exact match between the repository root and `GITHUB_WORKSPACE`.
+- `TestFixture` requires a repository below the system temporary directory and the exact `.rod-of-moses-automation-test-fixture` marker value. It is used only by the disposable E2E fixture.
+
+The LDM source snapshot now comes from `git ls-files --cached --full-name` for `InputSource`, `Adaptor`, and `Algorithms`; ignored/untracked files are not recursively discovered or copied. Existing generated build trees, prior snapshots, and no-clean behavior remain unchanged. The E2E fixture now covers local-root acceptance/rejection, explicit runner/test modes, fixture-marker rejection, and ignored/untracked-file exclusion. The workflow invokes `automation-all.tests.ps1` as its single fixture entry point and explicitly selects `GitHubActions` for hosted validation.
+
+**Validation boundary:** no PowerShell fixture, Build, CTest, GUI, hardware, package, or GitHub Actions run was performed as part of this Git change. The Project Owner must run `tools/tests/automation-all.tests.ps1` on the exact authorized Windows working copy and provide the output. Hosted workflow execution remains separately gated by AUTO-R07 and its consumed authorization; this change does not dispatch or authorize a new run.

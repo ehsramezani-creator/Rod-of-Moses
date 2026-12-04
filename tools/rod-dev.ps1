@@ -10,7 +10,9 @@ param(
     [string]$VcpkgRoot = $env:VCPKG_ROOT,
     [string]$VcpkgDownloads = $env:VCPKG_DOWNLOADS,
     [string]$ReportDirectory,
-    [string]$RepoRoot
+    [string]$RepoRoot,
+    [ValidateSet('Local', 'GitHubActions', 'TestFixture')]
+    [string]$ExecutionMode = 'Local'
 )
 
 Set-StrictMode -Version Latest
@@ -41,7 +43,7 @@ try {
 if ($gitExitCode -ne 0 -or [string]::IsNullOrWhiteSpace(($repoTopLevel | Out-String).Trim())) {
     throw "The specified directory is not inside a Git repository: $resolvedRepoPath"
 }
-$script:RepoRoot = [System.IO.Path]::GetFullPath(($repoTopLevel | Out-String).Trim())
+$script:RepoRoot = Assert-RomExecutionRoot -RepositoryRoot ([System.IO.Path]::GetFullPath(($repoTopLevel | Out-String).Trim())) -Mode $ExecutionMode
 if (-not (Test-Path -LiteralPath (Join-Path $script:RepoRoot 'InputSource/CMakeLists.txt') -PathType Leaf)) {
     throw "InputSource/CMakeLists.txt was not found in repository: $script:RepoRoot"
 }
@@ -228,23 +230,28 @@ function Invoke-Step {
     return $false
 }
 
-function Copy-SourceTree {
-    param(
-        [Parameter(Mandatory = $true)][string]$Source,
-        [Parameter(Mandatory = $true)][string]$Destination
-    )
-    New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-    foreach ($item in Get-ChildItem -LiteralPath $Source -Force) {
-        if ($item.PSIsContainer) {
-            if ($item.Name -eq '.git' -or $item.Name -eq '.vs' -or
-                $item.Name -eq 'build-package' -or $item.Name -like 'build*') {
-                continue
-            }
-            Copy-SourceTree -Source $item.FullName -Destination (Join-Path $Destination $item.Name)
-        } else {
-            Copy-Item -LiteralPath $item.FullName -Destination $Destination -Force
-        }
+function Copy-TrackedSourceFiles {
+    $git = Get-Command git -ErrorAction Stop
+    $trackedPaths = & $git.Source -C $script:RepoRoot ls-files --cached --full-name -- InputSource Adaptor Algorithms 2>$null
+    $gitExitCode = $LASTEXITCODE
+    if ($gitExitCode -ne 0) { throw "git ls-files failed while preparing the source snapshot (exit $gitExitCode)." }
+    $copiedFiles = 0
+    foreach ($trackedPathValue in @($trackedPaths)) {
+        $relativePath = ([string]$trackedPathValue).Trim()
+        if ([string]::IsNullOrWhiteSpace($relativePath)) { continue }
+        $relativePath = $relativePath.Replace('\', '/')
+        $segments = $relativePath.Split('/')
+        if ($segments[0] -notin @('InputSource', 'Adaptor', 'Algorithms')) { continue }
+        if (@($segments | Where-Object { $_ -eq '.git' -or $_ -eq '.vs' -or $_ -eq 'build-package' -or $_ -like 'build*' }).Count -gt 0) { continue }
+        $sourcePath = Join-Path $script:RepoRoot ($relativePath.Replace('/', [string][System.IO.Path]::DirectorySeparatorChar))
+        if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw "Git-tracked source file is missing from the working tree: $relativePath" }
+        $destinationPath = Join-Path $script:SourceSnapshotRoot ($relativePath.Replace('/', [string][System.IO.Path]::DirectorySeparatorChar))
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destinationPath) | Out-Null
+        Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
+        $copiedFiles++
     }
+    if ($copiedFiles -eq 0) { throw 'git ls-files returned no eligible tracked source files for InputSource, Adaptor, or Algorithms.' }
+    Write-StepOutput -Lines @("Copied $copiedFiles Git-tracked source file(s) into the isolated snapshot.")
 }
 
 function Get-SourceSnapshotManifest {
@@ -289,13 +296,7 @@ function New-SourceSnapshot {
         Write-StepOutput -Lines @("Preserved previous source snapshot: $snapshotBackupPath")
     }
     New-Item -ItemType Directory -Path $script:SourceSnapshotRoot -Force -ErrorAction Stop | Out-Null
-    foreach ($directory in @('InputSource', 'Adaptor', 'Algorithms')) {
-        $sourceDirectory = Join-Path $script:RepoRoot $directory
-        if (-not (Test-Path -LiteralPath $sourceDirectory -PathType Container)) {
-            throw "Required source directory was not found: $sourceDirectory"
-        }
-        Copy-SourceTree -Source $sourceDirectory -Destination (Join-Path $script:SourceSnapshotRoot $directory)
-    }
+    Copy-TrackedSourceFiles
 
     # InputSource adds the complete Algorithms tree, which owns AlgorithmConnector
     # and the other algorithm modules. Keep the snapshot layout identical to Git.

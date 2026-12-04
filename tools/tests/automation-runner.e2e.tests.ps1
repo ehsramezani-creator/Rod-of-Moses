@@ -13,6 +13,7 @@ foreach ($required in @($rodBuild, $rodDev, (Join-Path $toolsRoot 'automation-re
         throw "Required automation file was not found: $required"
     }
 }
+. (Join-Path $toolsRoot 'automation-report.ps1')
 
 $fixtureRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('RodOfMoses-RunnerE2E-' + [guid]::NewGuid().ToString('N'))
 $mockBin = Join-Path $fixtureRoot 'mock-bin'
@@ -26,6 +27,11 @@ $originalMockExit = $env:ROM_MOCK_EXIT
 $originalMockJunit = $env:ROM_MOCK_JUNIT_MODE
 $originalMockBuild = $env:ROM_MOCK_BUILD_DIR
 $originalMockCmakeStartedFile = $env:ROM_MOCK_CMAKE_STARTED_FILE
+$originalGitHubActions = $env:GITHUB_ACTIONS
+$originalGitHubWorkspace = $env:GITHUB_WORKSPACE
+$originalRunnerOs = $env:RUNNER_OS
+$originalGitHubRunId = $env:GITHUB_RUN_ID
+$originalGitHubJob = $env:GITHUB_JOB
 $lockProcess = $null
 
 function Assert-RunnerTest {
@@ -142,6 +148,7 @@ exit /b %ROM_MOCK_EXIT%
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\CMakeLists.txt') -Value '# mock Algorithms project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -Value '# mock AlgorithmConnector project' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $repoRoot 'Algorithms\AlgorithmConnector\fixture.txt') -Value 'mock' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $repoRoot '.gitignore') -Value 'Adaptor/ignored-fixture.txt' -Encoding ASCII
     $gitExecutable = [string](Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source)
     $gitInit = Start-Process -FilePath $gitExecutable -ArgumentList 'init' -WorkingDirectory $repoRoot -Wait -PassThru -NoNewWindow
     if ($gitInit.ExitCode -ne 0) { throw "Could not initialize disposable fixture repository (exit $($gitInit.ExitCode))." }
@@ -150,51 +157,84 @@ exit /b %ROM_MOCK_EXIT%
     & $gitExecutable -C $repoRoot add .
     $gitCommit = Start-Process -FilePath $gitExecutable -ArgumentList 'commit -m "Create isolated runner fixture"' -WorkingDirectory $repoRoot -Wait -PassThru -NoNewWindow
     if ($gitCommit.ExitCode -ne 0) { throw "Could not commit disposable fixture repository (exit $($gitCommit.ExitCode))." }
+    Set-Content -LiteralPath (Join-Path $repoRoot '.rod-of-moses-automation-test-fixture') -Value 'ROD-OF-MOSES-AUTOMATION-TEST-FIXTURE-V1' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $repoRoot 'Adaptor\ignored-fixture.txt') -Value 'ignored' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $repoRoot 'Adaptor\untracked-fixture.txt') -Value 'untracked' -Encoding ASCII
+    # Explicit execution-mode guard coverage.
+    [void](Assert-RomExecutionRoot -RepositoryRoot 'C:\Users\ehsra\Documents\GitHub\Rod-of-Moses' -Mode Local)
+    Assert-RunnerTest $true 'local execution mode recognizes only the exact authorized working-copy path'
+    $wrongLocalRootRejected = $false
+    try { [void](Assert-RomExecutionRoot -RepositoryRoot $repoRoot -Mode Local) } catch { $wrongLocalRootRejected = $_.Exception.Message -match 'restricted to the authorized repository root' }
+    Assert-RunnerTest $wrongLocalRootRejected 'local execution mode rejects a temporary repository root'
+    [void](Assert-RomExecutionRoot -RepositoryRoot $repoRoot -Mode TestFixture)
+    Assert-RunnerTest $true 'TestFixture mode accepts a marked repository below the system temp directory'
+    $unmarkedRoot = Join-Path $fixtureRoot 'unmarked-repository'
+    New-Item -ItemType Directory -Path $unmarkedRoot -Force | Out-Null
+    $unmarkedRejected = $false
+    try { [void](Assert-RomExecutionRoot -RepositoryRoot $unmarkedRoot -Mode TestFixture) } catch { $unmarkedRejected = $_.Exception.Message -match 'requires the exact fixture marker' }
+    Assert-RunnerTest $unmarkedRejected 'TestFixture mode rejects a repository without the exact marker'
+    $env:GITHUB_ACTIONS = 'true'
+    $env:GITHUB_WORKSPACE = $repoRoot
+    $env:RUNNER_OS = 'Windows'
+    $env:GITHUB_RUN_ID = 'fixture-run'
+    $env:GITHUB_JOB = 'fixture-job'
+    [void](Assert-RomExecutionRoot -RepositoryRoot $repoRoot -Mode GitHubActions)
+    Assert-RunnerTest $true 'GitHubActions mode requires and accepts the explicit hosted-runner environment'
+    if ($null -eq $originalGitHubActions) { Remove-Item Env:GITHUB_ACTIONS -ErrorAction SilentlyContinue } else { $env:GITHUB_ACTIONS = $originalGitHubActions }
+    if ($null -eq $originalGitHubWorkspace) { Remove-Item Env:GITHUB_WORKSPACE -ErrorAction SilentlyContinue } else { $env:GITHUB_WORKSPACE = $originalGitHubWorkspace }
+    if ($null -eq $originalRunnerOs) { Remove-Item Env:RUNNER_OS -ErrorAction SilentlyContinue } else { $env:RUNNER_OS = $originalRunnerOs }
+    if ($null -eq $originalGitHubRunId) { Remove-Item Env:GITHUB_RUN_ID -ErrorAction SilentlyContinue } else { $env:GITHUB_RUN_ID = $originalGitHubRunId }
+    if ($null -eq $originalGitHubJob) { Remove-Item Env:GITHUB_JOB -ErrorAction SilentlyContinue } else { $env:GITHUB_JOB = $originalGitHubJob }
 
     # rod-build: successful configure, preserved native failure code, valid and invalid JUnit.
     $buildPath = Join-Path $buildRoot 'rod-build'
     $buildReports = Join-Path $reportRoot 'rod-build'
 
+    # Both local entry points must reject this temporary repository before side effects.
+    $wrongRootBuild = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', (Join-Path $buildRoot 'wrong-root-build'), '-ReportDirectory', (Join-Path $reportRoot 'wrong-root-reports'))
+    Assert-RunnerTest ($wrongRootBuild.ExitCode -ne 0 -and (($wrongRootBuild.Output | Out-String) -match 'restricted to the authorized repository root')) 'rod-build Local mode rejects a temporary repository before creating output directories'
+    $wrongRootDev = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('status', '-RepoRoot', $repoRoot)
+    Assert-RunnerTest ($wrongRootDev.ExitCode -ne 0 -and (($wrongRootDev.Output | Out-String) -match 'restricted to the authorized repository root')) 'rod-dev Local mode rejects a temporary repository before creating its workspace'
     # rod-build path safety: reject paths inside the repository/source before creating anything.
     $unsafeBuildInRepo = Join-Path $repoRoot 'unsafe-build'
     $unsafeReportsInRepo = Join-Path $repoRoot 'unsafe-reports'
     $unsafeBuildInSource = Join-Path (Join-Path $repoRoot 'InputSource') 'unsafe-build'
     $repoSentinel = Join-Path $repoRoot 'Adaptor\fixture.txt'
     $sentinelBefore = (Get-Content -LiteralPath $repoSentinel -Raw)
-    $unsafeBuildResult = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $unsafeBuildInRepo, '-ReportDirectory', $buildReports)
+    $unsafeBuildResult = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $unsafeBuildInRepo, '-ReportDirectory', $buildReports)
     Assert-RunnerTest ($unsafeBuildResult.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $unsafeBuildInRepo)) 'rod-build rejects BuildDirectory inside repository before creating it'
-    $unsafeReportsResult = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $unsafeReportsInRepo)
+    $unsafeReportsResult = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $unsafeReportsInRepo)
     Assert-RunnerTest ($unsafeReportsResult.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $unsafeReportsInRepo)) 'rod-build rejects ReportDirectory inside repository before creating it'
-    $unsafeSourceResult = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $unsafeBuildInSource, '-ReportDirectory', $buildReports)
+    $unsafeSourceResult = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $unsafeBuildInSource, '-ReportDirectory', $buildReports)
     Assert-RunnerTest ($unsafeSourceResult.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $unsafeBuildInSource)) 'rod-build rejects BuildDirectory inside SourceDirectory before creating it'
     Assert-RunnerTest ((Get-Content -LiteralPath $repoSentinel -Raw) -ceq $sentinelBefore) 'rod-build path rejection preserves repository sentinel content'
 
     $nestedBuild = Join-Path $buildRoot 'nested-default'
     $nestedReports = Join-Path $nestedBuild 'reports'
-    $nestedConfigure = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $nestedBuild, '-ReportDirectory', $nestedReports)
+    $nestedConfigure = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $nestedBuild, '-ReportDirectory', $nestedReports)
     Assert-RunnerTest ($nestedConfigure.ExitCode -eq 0 -and (Test-Path -LiteralPath $nestedReports -PathType Container)) 'rod-build allows ReportDirectory nested inside BuildDirectory'
 
     $env:ROM_MOCK_BUILD_DIR = $buildPath
-    $configure = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
+    $configure = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Configure', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
     Assert-RunnerTest ($configure.ExitCode -eq 0) 'rod-build Configure succeeds with mocked CMake'
     $configureReport = Get-LatestJsonReport -Directory $buildReports
     Assert-RunnerTest ($configureReport.SchemaVersion -eq 2 -and $configureReport.Run.ExitCode -eq 0 -and $configureReport.Stages.Count -eq 1) 'rod-build Configure emits a consistent v2 report'
 
     $env:ROM_MOCK_EXIT = '29'
-    $buildFailure = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Build', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
+    $buildFailure = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Build', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
     Assert-RunnerTest ($buildFailure.ExitCode -eq 29) 'rod-build Build preserves native exit code 29'
     $buildFailureReport = Get-LatestJsonReport -Directory $buildReports
     Assert-RunnerTest ($buildFailureReport.Run.ExitCode -eq 29 -and $buildFailureReport.Run.Status -eq 'FAILED' -and $buildFailureReport.Stages[0].ExitCode -eq 29) 'rod-build failure report preserves exit code and failed status'
 
     $env:ROM_MOCK_EXIT = '0'
     $env:ROM_MOCK_JUNIT_MODE = 'ctest'
-    $testSuccess = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Test', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
+    $testSuccess = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Test', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
     Assert-RunnerTest ($testSuccess.ExitCode -eq 0) 'rod-build Test accepts valid mocked JUnit'
     $testSuccessReport = Get-LatestJsonReport -Directory $buildReports
     Assert-RunnerTest ($testSuccessReport.Tests.Total -eq 3 -and $testSuccessReport.Tests.Passed -eq 2 -and $null -eq $testSuccessReport.Tests.Errors -and $testSuccessReport.Tests.Disabled -eq 1) 'rod-build Test reports JUnit totals'
 
     $env:ROM_MOCK_JUNIT_MODE = 'missing'
-    $missingJunit = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-Action', 'Test', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
+    $missingJunit = Invoke-RunnerProcess -ScriptPath $rodBuild -Arguments @('-ExecutionMode', 'TestFixture', '-Action', 'Test', '-SourceDirectory', (Join-Path $repoRoot 'InputSource'), '-BuildDirectory', $buildPath, '-ReportDirectory', $buildReports)
     Assert-RunnerTest ($missingJunit.ExitCode -eq 1) 'rod-build Test rejects missing JUnit after native success'
     $missingJunitReport = Get-LatestJsonReport -Directory $buildReports
     Assert-RunnerTest ($null -eq $missingJunitReport.Tests.Total -and $missingJunitReport.Run.Status -eq 'FAILED') 'rod-build missing-JUnit report keeps test counts unknown'
@@ -204,25 +244,27 @@ exit /b %ROM_MOCK_EXIT%
     $env:ROM_MOCK_EXIT = '0'
     $devBuild = Join-Path $buildRoot 'rod-dev-validate'
     $devReports = Join-Path $reportRoot 'rod-dev-validate'
-    $validate = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('validate', '-RepoRoot', $repoRoot, '-BuildDirectory', $devBuild, '-ReportDirectory', $devReports, '-Configuration', 'Release')
+    $validate = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('validate', '-ExecutionMode', 'TestFixture', '-RepoRoot', $repoRoot, '-BuildDirectory', $devBuild, '-ReportDirectory', $devReports, '-Configuration', 'Release')
     Assert-RunnerTest ($validate.ExitCode -eq 0) 'rod-dev Native validate succeeds with mocked CMake/CTest'
     $validateReport = Get-LatestJsonReport -Directory $devReports
     Assert-RunnerTest ($validateReport.SchemaVersion -eq 2 -and $validateReport.Stages.Count -eq 5 -and $validateReport.Run.Backend -eq 'Native') 'rod-dev validate emits five Native v2 stages'
     Assert-RunnerTest ($validateReport.Tests.Total -eq 6 -and $validateReport.Tests.Passed -eq 4 -and $null -eq $validateReport.Tests.Errors -and $validateReport.Tests.Disabled -eq 2 -and $validateReport.Tests.JUnitPaths.Count -eq 2) 'rod-dev aggregates Debug and Release CTest reports with unknown errors and disabled counts'
     $snapshot = [string]$validateReport.SourceSnapshotDirectory
     Assert-RunnerTest ((Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\CMakeLists.txt') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\AlgorithmConnector\CMakeLists.txt') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $snapshot 'Algorithms\AlgorithmConnector\fixture.txt') -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $snapshot 'AlgorithmConnector') -PathType Container)) 'rod-dev snapshot preserves the current Algorithms/AlgorithmConnector source layout'
+    Assert-RunnerTest (-not (Test-Path -LiteralPath (Join-Path $snapshot 'Adaptor\ignored-fixture.txt') -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $snapshot 'Adaptor\untracked-fixture.txt') -PathType Leaf)) 'rod-dev snapshot excludes ignored and untracked files'
+    Assert-RunnerTest (Test-Path -LiteralPath (Join-Path $snapshot 'Adaptor\fixture.txt') -PathType Leaf) 'rod-dev snapshot retains Git-tracked source files'
 
     # The stable source path must remain compatible with the persistent default
     # CMake tree across separate Configure invocations.
-    $defaultConfigureOne = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
-    $defaultConfigureTwo = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
+    $defaultConfigureOne = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-ExecutionMode', 'TestFixture', '-RepoRoot', $repoRoot)
+    $defaultConfigureTwo = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-ExecutionMode', 'TestFixture', '-RepoRoot', $repoRoot)
     $defaultBuild = Join-Path $localAppData 'RodOfMoses-LDM\build'
     $defaultCache = Join-Path $defaultBuild 'CMakeCache.txt'
     $stableSource = Join-Path $localAppData 'RodOfMoses-LDM\source-snapshot\InputSource'
     $cacheText = if (Test-Path -LiteralPath $defaultCache) { Get-Content -LiteralPath $defaultCache -Raw } else { '' }
     Assert-RunnerTest ($defaultConfigureOne.ExitCode -eq 0 -and $defaultConfigureTwo.ExitCode -eq 0 -and $cacheText.Contains($stableSource)) 'rod-dev default Configure reuses a stable source/build identity'
     Set-Content -LiteralPath $defaultCache -Value ('CMAKE_HOME_DIRECTORY:INTERNAL=' + (Join-Path $fixtureRoot 'stale-source')) -Encoding ASCII
-    $staleBuild = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
+    $staleBuild = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-ExecutionMode', 'TestFixture', '-RepoRoot', $repoRoot)
     Assert-RunnerTest ($staleBuild.ExitCode -ne 0 -and (($staleBuild.Output | Out-String) -match 'different source snapshot')) 'rod-dev rejects a CMake cache with a mismatched source path'
 
     # Hold the real rod-dev workspace lock inside a delayed mocked CMake call,
@@ -236,7 +278,7 @@ exit /b %ROM_MOCK_EXIT%
     $env:ROM_MOCK_EXIT = '0'
     $lockBuild = Join-Path $buildRoot 'rod-dev-lock-holder-build'
     $lockReports = Join-Path $reportRoot 'rod-dev-lock-holder-reports'
-    $lockArguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" configure -RepoRoot "{1}" -BuildDirectory "{2}" -ReportDirectory "{3}"' -f $rodDev, $repoRoot, $lockBuild, $lockReports
+    $lockArguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" configure -ExecutionMode TestFixture -RepoRoot "{1}" -BuildDirectory "{2}" -ReportDirectory "{3}"' -f $rodDev, $repoRoot, $lockBuild, $lockReports
     @(
         '@echo off'
         "powershell.exe $lockArguments 1> `"$lockStdout`" 2> `"$lockStderr`""
@@ -251,7 +293,7 @@ exit /b %ROM_MOCK_EXIT%
     }
     Assert-RunnerTest ((Test-Path -LiteralPath $lockStartedFile -PathType Leaf) -and -not $lockProcess.HasExited) 'rod-dev holds its exclusive workspace lock during native Configure'
 
-    $overlap = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot)
+    $overlap = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-ExecutionMode', 'TestFixture', '-RepoRoot', $repoRoot)
     $overlapOutput = $overlap.Output | Out-String
     Assert-RunnerTest ($overlap.ExitCode -ne 0 -and $overlapOutput -match 'Another rod-dev operation is using the local automation workspace') 'rod-dev rejects a concurrent invocation while the workspace lock is held'
 
@@ -273,7 +315,7 @@ exit /b %ROM_MOCK_EXIT%
     $env:ROM_MOCK_EXIT = '29'
     $devFailureBuild = Join-Path $buildRoot 'rod-dev-failure'
     $devFailureReports = Join-Path $reportRoot 'rod-dev-failure'
-    $devFailure = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-RepoRoot', $repoRoot, '-BuildDirectory', $devFailureBuild, '-ReportDirectory', $devFailureReports)
+    $devFailure = Invoke-RunnerProcess -ScriptPath $rodDev -Arguments @('configure', '-ExecutionMode', 'TestFixture', '-RepoRoot', $repoRoot, '-BuildDirectory', $devFailureBuild, '-ReportDirectory', $devFailureReports)
     Assert-RunnerTest ($devFailure.ExitCode -eq 29) 'rod-dev Configure preserves native exit code 29'
     $devFailureReport = Get-LatestJsonReport -Directory $devFailureReports
     Assert-RunnerTest ($devFailureReport.Run.ExitCode -eq 29 -and $devFailureReport.Run.Status -eq 'FAILED' -and $devFailureReport.Stages[0].ExitCode -eq 29) 'rod-dev failure report preserves exit code and failed status'
@@ -294,6 +336,11 @@ finally {
     if ($null -eq $originalMockJunit) { Remove-Item Env:ROM_MOCK_JUNIT_MODE -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_JUNIT_MODE = $originalMockJunit }
     if ($null -eq $originalMockBuild) { Remove-Item Env:ROM_MOCK_BUILD_DIR -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_BUILD_DIR = $originalMockBuild }
     if ($null -eq $originalMockCmakeStartedFile) { Remove-Item Env:ROM_MOCK_CMAKE_STARTED_FILE -ErrorAction SilentlyContinue } else { $env:ROM_MOCK_CMAKE_STARTED_FILE = $originalMockCmakeStartedFile }
+    if ($null -eq $originalGitHubActions) { Remove-Item Env:GITHUB_ACTIONS -ErrorAction SilentlyContinue } else { $env:GITHUB_ACTIONS = $originalGitHubActions }
+    if ($null -eq $originalGitHubWorkspace) { Remove-Item Env:GITHUB_WORKSPACE -ErrorAction SilentlyContinue } else { $env:GITHUB_WORKSPACE = $originalGitHubWorkspace }
+    if ($null -eq $originalRunnerOs) { Remove-Item Env:RUNNER_OS -ErrorAction SilentlyContinue } else { $env:RUNNER_OS = $originalRunnerOs }
+    if ($null -eq $originalGitHubRunId) { Remove-Item Env:GITHUB_RUN_ID -ErrorAction SilentlyContinue } else { $env:GITHUB_RUN_ID = $originalGitHubRunId }
+    if ($null -eq $originalGitHubJob) { Remove-Item Env:GITHUB_JOB -ErrorAction SilentlyContinue } else { $env:GITHUB_JOB = $originalGitHubJob }
     if (Test-Path -LiteralPath $fixtureRoot -PathType Container) {
         Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
     }

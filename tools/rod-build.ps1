@@ -11,7 +11,9 @@ param(
     [ValidateRange(1, 128)]
     [int]$Parallel = 4,
     [string]$VcpkgRoot = $env:VCPKG_ROOT,
-    [string]$ReportDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build\reports')
+    [string]$ReportDirectory = (Join-Path $env:LOCALAPPDATA 'RodOfMoses-Build\reports'),
+    [ValidateSet('Local', 'GitHubActions', 'TestFixture')]
+    [string]$ExecutionMode = 'Local'
 )
 
 Set-StrictMode -Version Latest
@@ -58,7 +60,7 @@ try {
 if ($repoExitCode -ne 0 -or [string]::IsNullOrWhiteSpace(($repoOutput | Out-String).Trim())) {
     throw "Could not determine the Git repository containing SourceDirectory: $source"
 }
-$repoRoot = [System.IO.Path]::GetFullPath(($repoOutput | Out-String).Trim())
+$repoRoot = Assert-RomExecutionRoot -RepositoryRoot ([System.IO.Path]::GetFullPath(($repoOutput | Out-String).Trim())) -Mode $ExecutionMode
 
 foreach ($candidate in @(@{ Name = 'BuildDirectory'; Path = $build }, @{ Name = 'ReportDirectory'; Path = $reports })) {
     if ((Test-RomPathWithin -Path $candidate.Path -Parent $repoRoot) -or

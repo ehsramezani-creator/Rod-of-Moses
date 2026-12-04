@@ -1,5 +1,34 @@
 Set-StrictMode -Version Latest
 
+function Assert-RomExecutionRoot {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+        [ValidateSet('Local', 'GitHubActions', 'TestFixture')]
+        [string]$Mode = 'Local'
+    )
+    $actualRoot = [System.IO.Path]::GetFullPath($RepositoryRoot).TrimEnd([char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar))
+    $comparison = [System.StringComparison]::OrdinalIgnoreCase
+    switch ($Mode) {
+        'Local' {
+            $authorizedRoot = 'C:\Users\ehsra\Documents\GitHub\Rod-of-Moses'
+            if (-not $actualRoot.Equals($authorizedRoot, $comparison)) { throw "Local automation is restricted to the authorized repository root '$authorizedRoot'. Refusing: $actualRoot" }
+        }
+        'GitHubActions' {
+            if ($env:GITHUB_ACTIONS -cne 'true' -or [string]::IsNullOrWhiteSpace($env:GITHUB_WORKSPACE) -or [string]::IsNullOrWhiteSpace($env:RUNNER_OS) -or [string]::IsNullOrWhiteSpace($env:GITHUB_RUN_ID) -or [string]::IsNullOrWhiteSpace($env:GITHUB_JOB)) { throw 'GitHubActions mode requires the complete GitHub-hosted runner environment.' }
+            $workspaceRoot = [System.IO.Path]::GetFullPath($env:GITHUB_WORKSPACE).TrimEnd([char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar))
+            if (-not $actualRoot.Equals($workspaceRoot, $comparison)) { throw "GitHubActions repository root must equal GITHUB_WORKSPACE. Workspace: $workspaceRoot; repository: $actualRoot" }
+        }
+        'TestFixture' {
+            $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd([char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar))
+            $tempPrefix = $tempRoot + [System.IO.Path]::DirectorySeparatorChar
+            if (-not $actualRoot.StartsWith($tempPrefix, $comparison)) { throw "TestFixture mode is restricted to a disposable repository below the system temporary directory. Refusing: $actualRoot" }
+            $markerPath = Join-Path $actualRoot '.rod-of-moses-automation-test-fixture'
+            if (-not (Test-Path -LiteralPath $markerPath -PathType Leaf) -or (Get-Content -LiteralPath $markerPath -Raw -ErrorAction Stop).Trim() -cne 'ROD-OF-MOSES-AUTOMATION-TEST-FIXTURE-V1') { throw "TestFixture mode requires the exact fixture marker: $markerPath" }
+        }
+    }
+    return $actualRoot
+}
 function Get-RomUtcTimestamp {
     return [DateTimeOffset]::UtcNow.ToString('o')
 }

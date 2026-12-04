@@ -45,9 +45,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\tests\automation-report.tests.ps1"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\tests\automation-runner.e2e.tests.ps1"
+          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\tests\automation-all.tests.ps1"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Synchronize vcpkg with manifest baseline
@@ -81,6 +79,7 @@ jobs:
 
           & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\rod-dev.ps1" validate `
             -RepoRoot "$env:GITHUB_WORKSPACE" `
+            -ExecutionMode GitHubActions `
             -BuildDirectory $build `
             -ReportDirectory $reports
 
