@@ -49,7 +49,7 @@
 
 ### Group 1 — Direct Git work by the assistant
 
-**G1-01 / P0 — AUTO-R18: enforce the single local root and Git-tracked source snapshot**
+**G1-01 / P0 — AUTO-R18: enforce the single local root and Git-tracked source snapshot — COMPLETED 2026-12-04**
 
 - Finding: `rod-dev.ps1` accepts an arbitrary `-RepoRoot` and only checks for a Git repository and `InputSource/CMakeLists.txt`; `rod-build.ps1` accepts an arbitrary `SourceDirectory`. Neither local entry point enforces the exact owner-authorized working-copy root. `Copy-SourceTree` recursively copies all files under InputSource, Adaptor, and Algorithms rather than using Git’s tracked-file list, so ignored/untracked files can enter the generated source snapshot.
 - Work: add a fail-closed local-root check to both local entry points; distinguish an explicitly identified GitHub-hosted runner from local execution; permit temporary fixture roots only through a narrow test-only opt-in; construct source snapshots from the Git-tracked file manifest (for example, `git ls-files -z`) rather than arbitrary recursive contents; preserve the existing no-delete/no-clean build-tree policy.
@@ -344,14 +344,6 @@
 - **Return to:** Dated maintenance history in document 01 and relevant automation/workflow/security policy in documents 08–09.
 - **Gate:** No settings changes, dependency merges, automatic merges, or Windows compatibility tests under the current authorization.
 
-### AUTO-R18 — Enforce the single authorized local root and tracked-only source snapshots
-
-- **Status:** OPEN — IMPLEMENTATION COMMITTED ON DEVELOP; OWNER WINDOWS FIXTURE VALIDATION PENDING
-- **Source:** root AGENTS.md, Sections 2.1 and 3; tools/rod-dev.ps1; tools/rod-build.ps1; tools/tests/automation-runner.e2e.tests.ps1; execution roadmap, Section 1.1.
-- **Task:** IMPLEMENTED on develop: both entry points default to `-ExecutionMode Local` and enforce the exact authorized root; `GitHubActions` mode requires runner environment markers plus an exact `GITHUB_WORKSPACE` match; `TestFixture` mode requires a marked disposable repository below the system temp directory. The LDM snapshot uses `git ls-files --cached --full-name` for the three source roots and copies only eligible tracked files. Existing no-delete/no-clean build-tree policy is preserved.
-- **Acceptance:** E2E fixtures have been added for exact local root acceptance, wrong-root rejection in both entry points, explicit hosted-runner mode, marked test-fixture mode, missing-marker rejection, and exclusion of ignored/untracked files. These fixtures have NOT been run after this change; Windows PowerShell execution and results remain pending. The task stays open until owner-side fixture output is reviewed.
-- **Tools:** GitHub direct edits/readback; `git ls-files` in the script; `automation-all.tests.ps1` is now the single workflow fixture entry point. Windows execution remains Group 3.
-- **Permission boundary:** Source/automation edits on develop are within the current task-scoped authorization. Local validation remains owner-run.
 
 ### AUTO-R19 — Harden GitHub Actions dependency and credential handling
 
@@ -422,6 +414,8 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 - **Gate:** Requires explicit request to run the application/package on the user's machine. Clean-machine Release verification is tracked only under AUTO-R07 and must not be duplicated here.
 
 ## 5. Closed / resolved disposition and provenance notes
+
+- **AUTO-R18 — CLOSED (2026-12-04):** Both `rod-dev.ps1` and `rod-build.ps1` enforce the exact authorized local root by default; GitHub Actions and disposable fixture execution require explicit scoped modes; LDM snapshots use only Git-tracked source files; no-delete/no-clean behavior is preserved. Implementation commits on `develop`: `78976d65b7def238cf9145b2401eb8ea35b9162d`, `5a33fb2698600e96c2ffb8fb93b73a882dcdbed7`, and `358907347499330dcf26c40cbcca880372033efe`. The Project Owner then ran `tools/tests/automation-all.tests.ps1` on the authorized Windows working copy: 2/2 suites passed, 46/46 assertions passed, 0 failed, exit code 0. Expected error output from negative-path cases was correctly handled by passing assertions. This is owner-run local fixture evidence, not assistant-run validation, hosted CI, or independent QA sign-off. No Build/CTest/GUI/hardware/package/Page Heap/Actions run is implied; AUTO-R07 hosted validation remains separately gated. Evidence returned to doc/09 Section 27.25 and doc/01 Section 80.
 
 - **ENG-R26-PI — CLOSED (2026-12-03; CP-15):** Supervised process isolation for Direct, Recorded, and Webcam, including PID-level old-worker-retirement ordering and named-pipe pending-I/O final-wait lifetime hardening. The Project Owner reports all-target Debug and Release Builds PASS and the focused lifecycle/process-worker/process-supervisor CTest set PASS 3/3 in each configuration on source commit `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97`. This is owner-reported local Windows evidence, not assistant-executed validation, full-suite CTest on that commit, hosted CI, or independent QA sign-off. A permanently unconfirmed I/O completion remains quarantined until parent-process exit. ENG-R22 backend cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R28 geometry/transform, and clean-machine package acceptance remain separate open work. See docs 01 Section 77, 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, 14 Section 24, and 17 Section 18.28.
 

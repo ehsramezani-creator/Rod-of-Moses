@@ -1353,3 +1353,10 @@ All manual project work, source edits, repository-local documentation edits, Git
 This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
 
 Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 80. 2026-12-04 — AUTO-R18 Windows automation fixture acceptance
+
+The Project Owner ran `tools/tests/automation-all.tests.ps1` from the exact authorized Windows working copy after synchronizing `develop` to implementation commit `358907347499330dcf26c40cbcca880372033efe`. Both fixture suites passed: `automation-report.tests.ps1` completed 11 assertions and `automation-runner.e2e.tests.ps1` completed 35. The combined summary reported 46 passing assertions, 2 fixture suites passed, 0 failed, and exit code 0. The negative-path rejection messages printed during the E2E suite were expected test stimuli; the corresponding assertions passed.
+
+This owner-run result satisfies AUTO-R18's local PowerShell fixture acceptance. It is not assistant-executed validation, hosted CI, or independent QA review. No Build, CTest, GUI, hardware, package, Page Heap, or GitHub Actions run is claimed. AUTO-R07's separate hosted-run authorization remains consumed and unchanged.
