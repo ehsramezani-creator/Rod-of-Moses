@@ -670,3 +670,16 @@ The first Debug focused CTest failed at `projective transform exposes a valid in
 This is Project-Owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The stale-object diagnosis is supported by the observed timestamps and successful forced recompilation; no production-code change was made for the initial failure. Only the focused primitive target was tested. No full CTest suite, all-target Build, GUI, physical camera/window geometry, DPI/monitor changes, calibration, package, Page Heap, or CI result is implied.
 
 **Disposition:** the projective mathematical primitive is owner-validated in Debug and Release. ENG-R28 remains OPEN because the primitive is not yet integrated into the live pipeline. Per-frame source geometry, FrameCore and worker IPC transport, authoritative Direct client/window/desktop geometry, Recorded/Webcam calibration, transform-chain composition, geometry revision handling, and stale-result rejection remain unimplemented. Real Windows geometry acceptance remains G3-04.
+
+### 18.33 ENG-R28 owner clarification — Webcam-only image rectification and common Adaptor output — 2026-12-04
+
+The Project Owner clarified that ENG-R28 must ultimately deliver a rectangular image, not only a coordinate transform, and that Adaptor is the source-neutral preparation boundary for the downstream algorithm path.
+
+- **Direct and Recorded:** their incoming images are already rectangular. They bypass the new projective image-rectification operation but continue through ordinary Adaptor profile preparation.
+- **Webcam:** when a planar rectangular target is viewed obliquely, the user manually selects its four corners in the captured frame. The first implementation does not attempt automatic corner detection. Adaptor uses the homography to resample/warp the pixels into a rectangular raster.
+- **Common downstream contract:** all three source paths produce the same `adaptor::NormalizedFrame` contract for the future AlgorithmManager. The manager must not contain source-specific branches or camera-correction logic. Preserve source/session/frame timing and geometry/calibration revision as metadata. Output width/height may differ; the sizing/aspect-ratio rule remains open.
+
+The existing CoordinateTransformV2 is a point-mapping primitive and does not itself produce a warped image. Manual corner-selection UI, pixel resampling, calibration lifecycle, and live integration are not implemented. AlgorithmManager runtime wiring remains deferred. The broader SourceGeometrySnapshot, FrameCore/IPC propagation, transform composition, and stale-result work also remain open.
+
+Homography is restricted to the selected planar region; it cannot recover occluded or out-of-frame pixels, correct lens distortion, or reconstruct a non-planar scene. This is an owner-approved requirement clarification, not an implementation or validation claim. See backlog G1-06 / G3-04 and documents 02 Section 33, 06 Section 20, and 10 Section 26.79.
+

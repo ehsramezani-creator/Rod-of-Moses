@@ -508,6 +508,20 @@ A deterministic injected-session regression target, CapturePipelinePendingSeekEo
 
 See document 17 Sections 18.29–18.30 and backlog ENG-R22 / G1-05 / G3-02.
 
+## 33. Owner clarification — source-neutral Adaptor output and Webcam-only perspective rectification — 2026-12-04
+
+The Project Owner clarified the intended product behavior and the responsibility of Adaptor:
+
+- Adaptor is the source-neutral preparation boundary. It receives frames from Direct, Recorded, and Webcam, applies the source-appropriate preparation, and emits one consistent downstream `adaptor::NormalizedFrame` contract. The downstream AlgorithmManager must not need a different processing path based on which capture source produced the frame.
+- Direct and Recorded inputs are already rectangular and suitable for the existing generic preparation path. They do **not** receive the new projective perspective-rectification operation. This does not bypass other generic Adaptor profile operations.
+- Webcam is the only source requiring this perspective-rectification feature. In the initial scope, the user manually identifies the four corners of the planar rectangular target in the camera frame. Automatic corner detection is explicitly out of scope. Adaptor uses the four-point calibration to compute a homography and resample/warp the pixels into a new rectangular raster image.
+- The output rectangle's width and height may vary. The exact target-size/aspect-ratio policy and how those values are selected remain to be designed; this clarification does not require identical pixel dimensions across all sources.
+- The image and its geometry/provenance metadata must remain associated. Source/session/frame identity, timing, and calibration/geometry revision must not be discarded merely because the image delivered downstream has a common contract.
+- CoordinateTransformV2 is a point-coordinate mapping primitive. It does not itself perform image resampling or produce a rectified raster. The existing mathematical primitive is owner-validated, but manual corner selection, the pixel-warp operation, and live Adaptor integration are not implemented by this record.
+- A homography applies only to the calibrated planar region. It cannot recover hidden or out-of-frame pixels, correct lens distortion, or reconstruct a non-planar 3D scene.
+
+This is an owner-approved requirement clarification, not evidence that Webcam rectification or the common live AlgorithmManager route has been implemented. AlgorithmManager runtime composition and Phase 2 integration remain deferred as recorded in document 06 and the central backlog.
+
 ## Repository-wide local working-copy path rule (effective 2026-12-04)
 
 The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:

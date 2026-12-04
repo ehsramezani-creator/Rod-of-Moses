@@ -326,6 +326,17 @@ ENG-R19 and ALG-2B Phase 2 remain separately gated as recorded above; the curren
 
 CapturePipelineNoFrameYetIntegrationTests injects a live Webcam session that repeatedly returns NoFrameYet and verifies that the dedicated pipeline timer continues polling on the pipeline thread, does not emit EndOfStream or SourceLost, and stops cleanly when requested. This is a deterministic session-boundary test; it does not replace physical Webcam validation or establish backend timing/cancellation bounds.
 
+## 20. Source-neutral Adaptor output for the future AlgorithmManager — owner clarification, 2026-12-04
+
+The Project Owner clarified the intended boundary between capture sources, Adaptor, and AlgorithmManager:
+
+- Direct and Recorded frames are already rectangular; they bypass the new perspective-rectification operation while continuing through the ordinary generic Adaptor preparation profile.
+- Webcam may require perspective rectification when a planar rectangular target is viewed obliquely. In the initial scope, the user manually selects its four corners; automatic corner detection is out of scope. Adaptor owns the homography-based pixel resampling that produces the rectangular image.
+- After source-specific preparation, Adaptor emits the same `adaptor::NormalizedFrame` contract for all three sources. AlgorithmManager consumes that common contract and must not contain source-specific Direct/Recorded/Webcam branches or Webcam perspective-correction logic.
+- The common contract does not imply identical output width/height. The target rectangle sizing/aspect-ratio policy remains open. Source/session/frame timing and geometry/calibration provenance remain available as metadata rather than being erased by normalization.
+
+This records the intended target boundary only. AlgorithmManager is not yet instantiated by the application composition root, the management window remains a shell, and managed frame delivery remains deferred until the Project Owner's explicit Input Sources/Adaptor completion gate. No runtime integration or image-rectification implementation is claimed.
+
 ## Repository-wide local working-copy path rule (effective 2026-12-04)
 
 The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:

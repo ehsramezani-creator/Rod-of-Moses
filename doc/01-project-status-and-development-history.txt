@@ -1410,3 +1410,14 @@ The Project Owner completed focused Windows validation of the dedicated `Project
 This is Project-Owner-reported local Windows validation, not assistant-executed validation, hosted CI, or independent QA review. Only the dedicated primitive target was built and tested. No full CTest suite, all-target Build, GUI, physical camera, real window/client/desktop geometry, DPI/monitor change, calibration, package, Page Heap, or hosted CI validation is claimed.
 
 **Disposition:** the mathematical projective-transform primitive and its registered focused test target are validated in Debug and Release. ENG-R28 remains OPEN: the primitive is not integrated into the live frame pipeline, and per-frame source geometry, worker IPC transport, authoritative Direct geometry, Recorded/Webcam calibration, transform composition, and stale-geometry rejection remain unimplemented. See doc/07 Section 36, doc/10 Section 26.78, doc/12 Section 34, doc/14 Section 25, doc/17 Section 18.32, and the central backlog.
+
+## 85. 2026-12-04 — ENG-R28 Webcam image-rectification requirement clarified
+
+The Project Owner clarified the intended Adaptor responsibility: Direct, Recorded, and Webcam frames must be prepared into one source-neutral `adaptor::NormalizedFrame` contract for downstream algorithm processing. The future AlgorithmManager must not need source-specific branches; source/session/frame and geometry/calibration provenance remains available as metadata.
+
+The new perspective image-rectification operation applies only to Webcam. Direct and Recorded inputs are already rectangular and bypass this operation while continuing through ordinary generic Adaptor preparation. For Webcam, the initial workflow is manual: the user selects the four corners of the planar target, and Adaptor uses a homography to warp/resample pixels into a rectangular output image. Automatic corner detection is out of scope. Output dimensions may vary; the target sizing/aspect-ratio policy remains open.
+
+The owner-validated CoordinateTransformV2 primitive maps point coordinates but does not create a rectified raster. Manual selection UI, pixel resampling, calibration lifecycle, and live Adaptor integration are not implemented. AlgorithmManager runtime wiring remains deferred. Homography cannot restore occluded/out-of-frame content, correct lens distortion, or rectify a non-planar scene.
+
+This is an owner-approved requirement clarification only. ENG-R28 remains OPEN; no source implementation or new validation is claimed. See doc/02 Section 33, doc/06 Section 20, doc/10 Section 26.79, doc/11 Section 20, doc/12 Section 35, doc/14 Section 26, doc/17 Section 18.33, and the central backlog.
+

@@ -812,3 +812,19 @@ The Release target Build visibly compiled the test source and MOC source and lin
 This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. No source-code change was made in response to the stale-object failure. The focused result covers only the projective-transform primitive test target, not full-suite CTest, all-target Build, GUI, hardware, real geometry, calibration, package, Page Heap, or CI.
 
 ENG-R28 remains open because the primitive is not yet integrated with per-frame source geometry, FrameCore, worker IPC, authoritative Direct geometry, Recorded/Webcam calibration, transform-chain composition, or stale-result rejection.
+
+## 35. 2026-12-04 — ENG-R28 Webcam rectification and source-neutral Adaptor requirement
+
+The Project Owner clarified the intended output of the input-preparation pipeline: regardless of whether a frame originates from Direct, Recorded, or Webcam, Adaptor must prepare it into one common form suitable for downstream algorithm processing. The future AlgorithmManager should receive the same `adaptor::NormalizedFrame` contract and should not need to know which source produced the frame; source/session/frame and geometry/calibration provenance remains attached as metadata.
+
+The new image-rectification operation is source-specific:
+
+- Direct and Recorded frames are already rectangular and do not require projective perspective rectification. They continue through ordinary generic Adaptor preparation.
+- Webcam may capture a planar rectangular target obliquely, making it appear as a quadrilateral. In the initial scope, the user manually selects the four corners. Automatic corner detection is not included.
+- Adaptor must use the homography to resample/warp the pixels and produce a rectangular output image. Coordinate mapping alone does not satisfy this image-output requirement.
+- The output width and height may vary. The exact sizing/aspect-ratio rule remains undecided.
+
+This is a requirement clarification, not a report of implementation. The existing CoordinateTransformV2 point-mapping primitive is owner-validated, but it does not perform pixel warping. The manual selection UI, image resampling operation, calibration lifecycle, and live source-neutral output integration remain open. The AlgorithmManager itself is still not wired into the live application path.
+
+The homography is limited to the selected planar region. It cannot reconstruct content hidden by occlusion or outside the camera frame, correct lens distortion, or recover arbitrary 3D geometry. See documents 01 Section 85, 02 Section 33, 06 Section 20, 10 Section 26.79, 11 Section 20, 14 Section 26, 17 Section 18.33, and backlog ENG-R28.
+

@@ -466,6 +466,21 @@ The detailed plan and historical acceptance criteria in this document remain tec
 
 **Disposition:** ENG-R26-PI is COMPLETED for the supervised capture-worker process-isolation implementation and its defined lifecycle/failure regression coverage. The fail-safe pending-I/O quarantine remains intentional if completion can never be confirmed. ENG-R22 backend cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R28 geometry/transform, and clean-machine package acceptance remain separate open work. See the central backlog and documents 01 Section 77, 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, 14 Section 24, and 17 Section 18.28.
 
+## 20. ENG-R28 plan refinement — Webcam-only pixel rectification — 2026-12-04
+
+The Project Owner has clarified that the goal is not only to map point coordinates: Adaptor must produce a rectangular **image** for downstream processing. Keep this as a refinement of ENG-R28, not as evidence of implementation or a second task register.
+
+Recommended dependency order:
+
+1. Preserve the existing CoordinateTransformV2 point-mapping primitive and define the manual four-corner calibration data/coordinate convention for Webcam.
+2. Define the user-facing corner-selection and preview workflow. Automatic corner detection is out of scope for the initial version.
+3. Implement the pixel resampling/warp operation inside Adaptor for Webcam only. Direct and Recorded already provide rectangular frames and bypass this perspective-rectification operation, while retaining ordinary generic Adaptor preparation.
+4. Define the output rectangle sizing/aspect-ratio policy, invalid-calibration handling, calibration lifetime/revision, and interpolation/border behavior before freezing the runtime contract.
+5. Ensure all three sources emit the same `adaptor::NormalizedFrame` contract to the future AlgorithmManager, preserving source/session/frame and calibration provenance as metadata. AlgorithmManager must not branch on the input source or own camera correction.
+6. Complete the broader ENG-R28 geometry snapshot, worker IPC propagation, transform composition, and stale-result rejection work, then perform owner-run Windows and physical Webcam acceptance.
+
+The output dimensions may differ between source sessions; a common contract does not mean every image has identical width/height. Homography applies only to the selected planar region and cannot recover occluded/out-of-frame pixels or correct lens distortion. AlgorithmManager runtime integration remains separately deferred until the Project Owner confirms Input Sources and Adaptor are complete. See the central ENG-R28 entry and the owning architecture/decision records.
+
 ## Repository-wide local working-copy path rule (effective 2026-12-04)
 
 The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:

@@ -1753,3 +1753,32 @@ The first Debug focused CTest attempt failed at `projective transform exposes a 
 **Interpretation:** the original failing Debug execution used a stale target Object; the failure was not reproduced after confirmed recompilation. This is strong evidence for an incremental-build artifact, not proof of a broader MSBuild defect or of a production-code correction. No independent QA review or assistant-executed local validation is claimed.
 
 **Disposition:** the Adaptor projective-transform mathematical primitive and its focused unit-test target are owner-validated in Debug and Release. ENG-R28 remains OPEN. This result does not validate attachment to NormalizedFrame, per-frame SourceGeometrySnapshot, FrameCore or worker IPC propagation, Direct client/window/desktop geometry, Recorded/Webcam calibration, transform-chain composition, DPI/monitor/window revisions, stale-result rejection, GUI workflows, or real physical camera/window mapping. Homography remains restricted to its calibrated planar region; it is not lens-distortion correction or a general non-planar 3D mapping. See backlog G1-06 / G3-04, document 02, and document 17 Section 18.32.
+
+## 26.79 ENG-R28 owner clarification — Webcam pixel rectification and source-neutral Adaptor output — 2026-12-04
+
+The Project Owner clarified the product requirement for perspective correction and the intended responsibility of Adaptor. This narrows the source-specific image operation while preserving the previously approved general geometry/provenance contract.
+
+**Accepted requirement**
+1. **Direct:** incoming frames are already rectangular. Do not apply the new projective image-rectification operation. Continue ordinary generic Adaptor preparation.
+2. **Recorded:** incoming frames are already rectangular. Do not apply the new projective image-rectification operation. Continue ordinary generic Adaptor preparation.
+3. **Webcam:** perspective rectification is required when the camera sees a planar rectangular target obliquely. For the initial implementation, the user manually selects the four target corners in the camera frame. Automatic corner detection is out of scope.
+4. Adaptor computes/uses the homography and performs pixel resampling (image warping) to produce a rectangular output raster. A coordinate-only mapping is insufficient to meet this requirement.
+5. Adaptor emits the same source-neutral `adaptor::NormalizedFrame` contract for Direct, Recorded, and Webcam. The future AlgorithmManager must not branch on capture-source type or own Webcam-specific rectification. Source/session/frame timing and calibration/geometry revision provenance remain available as metadata.
+6. Output rectangle dimensions may vary. The target width/height and aspect-ratio policy are not yet decided and must not be invented by implementation.
+
+**Separation from the existing ENG-R28 foundation**
+
+The owner-validated CoordinateTransformV2 primitive provides 3×3 projective point mapping and inverse mapping. It does not resample pixels or create a rectified image. Manual calibration UI, the Adaptor-owned image-warp/resampling operation, its live pipeline integration, and the common downstream delivery path remain unimplemented. The fact that the primitive's focused Debug/Release tests passed does not validate any of those capabilities.
+
+**Open design/acceptance details**
+
+- User interaction and preview for selecting the four corners; corner ordering, coordinate convention, convexity/degeneracy rejection, and calibration lifetime.
+- How target output width/height and aspect ratio are chosen; interpolation and border handling.
+- When calibration becomes stale (camera movement, target movement, resolution/device changes) and how the user is asked to recalibrate.
+- How calibration ID/revision and source/session/frame provenance travel through FrameCore and worker IPC, and how stale asynchronous results are rejected.
+- Real Webcam validation of the selected quadrilateral and resulting rectangular raster. Direct source-to-client/window/desktop geometry remains a separate ENG-R28 concern; Direct and Recorded do not receive perspective image rectification.
+
+A homography is valid only for the selected planar region. It cannot restore occluded/out-of-frame content, correct lens distortion, or rectify arbitrary non-planar scenes.
+
+**Disposition:** owner-approved requirement clarification; ENG-R28 remains OPEN. This record changes documentation only. No source, UI, CMake, test, Build, CTest, GUI, physical-camera, package, or CI validation was performed for this clarification. See documents 01 Section 85, 02 Section 33, 06 Section 20, 11 Section 20, 12 Section 35, 14 Section 26, 17 Section 18.33, and backlog G1-06 / G3-04.
+
