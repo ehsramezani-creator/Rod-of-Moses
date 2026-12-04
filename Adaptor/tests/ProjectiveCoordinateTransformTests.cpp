@@ -101,7 +101,7 @@ void inverseRoundTripAndNegativeDesktopOrigin()
     auto transform = makePerspectiveTransform();
     transform.outputBounds = {-1920.0, 0.0, 1920.0, 1080.0};
     transform.matrix = {
-        1920.0, 0.0, -1920.0,
+        1920.0, 960.0, -1920.0,
         0.0, 1080.0, 0.0,
         0.0, -0.5, 1.0
     };

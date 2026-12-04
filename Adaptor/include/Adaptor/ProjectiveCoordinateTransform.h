@@ -2,6 +2,7 @@
 
 #include "Adaptor/FrameCoordinateTransform.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -19,7 +20,6 @@ struct CoordinateQuadrilateral final
 {
     std::array<CoordinatePoint, 4> points{};
 
-    bool operator==(const CoordinateQuadrilateral&) const = default;
 };
 
 struct CoordinateQuadrilateralMapping final
@@ -74,7 +74,6 @@ struct CoordinateTransformV2 final
     CoordinateTransformProvenance provenance =
         CoordinateTransformProvenance::Derived;
 
-    bool operator==(const CoordinateTransformV2&) const = default;
 
     bool isValid() const noexcept
     {
