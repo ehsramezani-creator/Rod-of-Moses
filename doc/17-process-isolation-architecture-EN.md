@@ -632,3 +632,18 @@ All manual project work, source edits, repository-local documentation edits, Git
 This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
 
 Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+### 18.30 Owner-reported focused validation of pending Seek after in-flight EOF — 2026-12-04
+
+The Project Owner completed the focused regression procedure on the local Windows environment after syncing develop and refreshing the existing persistent source snapshot from commit `1e538a9653b7e2a13609a582b6e8d26e9d1c51bf`.
+
+- CMake Configure: PASS, 11.01 s, exit code 0.
+- Debug target Build: PASS; output shows `CapturePipeline.cpp` and `CapturePipelinePendingSeekEofIntegrationTests.cpp` compiled and the test executable linked.
+- Debug focused CTest: 1/1 PASS, 0.09 s.
+- Release target Build: PASS; output shows the pipeline and regression-test sources compiled and the Release executable linked.
+- Release focused CTest: 1/1 PASS, 0.08 s.
+
+Only the named target was built and run; this is not a full-project CTest result. This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, GUI/device testing, or independent QA review.
+
+**Disposition:** the pending-Seek-after-in-flight-EOF pipeline correction and its injected-session regression gate are owner-validated in Debug and Release. The test does not launch InputSourceWorker or exercise physical capture/decoder devices. ENG-R22 remains open for real Direct WGC, Recorded OpenCV, and Media Foundation Open/Read/Seek/Close/Flush cancellation, maximum observed blocking, teardown, and resource-lifetime qualification. Worker termination remains containment/escalation rather than proof of cooperative cancellation; no hard-real-time or numeric shutdown guarantee is claimed.
