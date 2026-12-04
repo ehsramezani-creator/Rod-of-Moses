@@ -1164,3 +1164,8 @@ Provide the design or implementation, affected modules/contracts, relevant tests
 
 PROJECT-WIDE RULES
 Inspect the requested branch and current files first. Follow the user's latest instructions and repository workflow. Separate implemented behavior from proposals and roadmap items. Preserve module boundaries and unrelated work. No branch, release, merge, deletion, or settings changes without required authorization.
+
+
+CURRENT OPERATING ADDENDUM — SINGLE AUTHORIZED LOCAL WORKING-COPY ROOT (2026-12-04)
+-------------------------------------------------------------------------------
+The Project Owner has designated exactly one authorized local working-copy root: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. All local project work, source/documentation edits, Git operations, and working-copy commands must target this exact path or descendants. Alternate clones, copied source trees, checkouts, Git worktrees, mirrors, and external editable source roots are prohibited unless the Project Owner explicitly changes this rule. If the exact path is unavailable, stop and ask; do not create or select another copy. Tool-generated build trees, caches, reports, and source snapshots outside the root are permitted only as documented, non-editable generated artifacts and never as an alternate source of truth. This addendum is current operating policy and supersedes any conflicting archived role-body wording.

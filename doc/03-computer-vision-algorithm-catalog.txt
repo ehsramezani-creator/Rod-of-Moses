@@ -172,3 +172,15 @@ These references help identify API areas and vocabulary; they do not recommend o
 The R-27 semantic correction is implemented in the remediation work integrated into develop: nominal source rate, measured input rate, requested delivery cap, and actual delivered rate are separate concepts. Recorded sources expose nominal media FPS; Direct and Webcam expose unknown when no trustworthy nominal value is available. Profile validation uses source capability rather than treating the requested cap as proof of available frames.
 
 This does not close acceptance testing. Drop, Latest, and FixedInterval behavior still requires below/equal/above-source-rate checks, and the four Adaptor FPS labels still require visual verification. No such tests were run during this documentation update.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.

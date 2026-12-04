@@ -1672,3 +1672,15 @@ The Project Owner's Debug run on develop commit d183565a4c400d2b7c6ab2a59741ce24
 **Owner-reported Windows validation (2026-12-04; develop commit 2260e972ebf46a06861fb9168ba32dc09a00b24f):** the consolidated `rod-dev.ps1 validate` run completed successfully. CMake Configure PASS (33.05 s); all-target Debug Build PASS (199.51 s); Debug CTest PASS; all-target Release Build PASS (244.35 s); Release CTest PASS (23.48 s). The schema-v2 report records SUCCESS, exit code 0, and 82/82 test executions passed (0 failures, 0 disabled, 0 skipped). Report ID: `20261204-115440-a65df0682d034cf08107aefd59403455`. The JSON and text reports are under `%LOCALAPPDATA%\\RodOfMoses-LDM\\build\\automation-reports\\20261204-115440-a65df0682d034cf08107aefd59403455-summary.{json,txt}`. This is Project-Owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or an independent QA review.
 
 **Remaining acceptance:** the second Configure with unchanged source has not yet been reported; verify that unchanged files are not invalidated and no full rebuild is triggered before closing AUTO-R17. Do not change StandardFrame move semantics or CapturePipeline::Event production layout to mask this build-artifact mismatch.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.

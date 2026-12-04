@@ -211,3 +211,15 @@ The current implementation and remaining validation/fault-injection boundaries a
 ## 24. ENG-R26-PI validation closeout — 2026-12-03
 
 The Project Owner reports successful full all-target Debug and Release Builds and focused CTest results of 3/3 in each configuration for the final PID-ordering and pending named-pipe I/O lifetime regression tests (six successful focused test executions total). ENG-R26-PI is recorded **Completed**. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI. The focused tests do not represent a rerun of the full CTest suite. Canonical evidence is in documents 01 Section 77, 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, 14 Section 24, and 17 Section 18.28; the central backlog remains the sole active task register. ENG-R22, ENG-R21, ENG-R28, and clean-machine package acceptance remain separate open work.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.

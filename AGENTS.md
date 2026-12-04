@@ -20,6 +20,7 @@ These rules consolidate the former root `temp.txt` safeguards into this file. Th
 1. **Bounded scope:** task-scoped application source, modules, automation, and documentation may be changed on `develop` under the current owner authorization. Make only changes needed for the active task and its acceptance criteria. This standing authorization does not approve unrelated work, dependencies, settings, product choices, or material architecture/public-contract changes.
 2. **Read the entry point:** before each project response/work cycle, re-read this `AGENTS.md` from `develop`. After each response, re-read it from Git as the continuity checkpoint; update it only when durable repository-wide rules, navigation, or current operating boundaries change.
 3. **Git-first inspection:** use the exact target-branch Git version as the source of truth. When a local working copy is involved, compare its file hash with the Git blob before relying on local content; inspect local differences only when necessary.
+4. **Single local working-copy root:** the only authorized local project working-copy path is exactly `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. This rule is mandatory; see Section 2.1 below for scope, prohibited alternatives, and generated-artifact limits.
 4. **Work directly in Git:** perform authorized repository edits through direct Git/GitHub operations. Do not hand repository tasks to another execution environment or rely on uncommitted local changes.
 5. **Autonomous bounded execution and commits:** when the task does not require user-computer validation or an owner decision, complete all eligible dependent Git steps without unnecessary pauses. Every completed change must be committed and read back from Git. Ask the Project Owner only when a required decision, permission, or user-side validation is reached.
 6. **Branch restriction:** read access to other branches is permitted, but all writes are restricted to `develop`. `hardstone` and `master` are read-only. The remote `auto` branch was absent from the branch listing on 2026-11-28; do not recreate it or alter any residual ref without explicit owner direction. Never promote, merge, rebase, reset, force-push, rewrite history, or change branch topology without separate explicit authorization.
@@ -32,6 +33,20 @@ Additional safety constraints:
 - Keep automation optional: direct CMake/MSBuild/CTest workflows must remain usable independently of LDM, agents, or cloud services.
 - Never claim a test, build, GUI, hardware, package, CI, or independent review result that was not actually performed by the named party against the exact commit.
 
+
+### 2.1 Mandatory local working-copy path
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root or paths beneath it. No alternate clone, copied source tree, checkout, Git worktree, mirror, or external directory may be used as a project working root, editable source tree, or source of truth.
+
+If the repository is absent from this exact path, stop and ask the Project Owner. Do not silently use, create, move, copy, delete, or recreate another working copy.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by documented project automation, remain generated artifacts, and are never manually edited or treated as source of truth. Commands and automation that select a repository root must verify the exact authorized path before operating.
+
+This rule governs the Project Owner's local computer. It does not imply that the assistant has inspected or can control that filesystem.
 ## 3. Required task workflow
 
 ### Before editing
