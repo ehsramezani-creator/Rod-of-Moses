@@ -199,7 +199,7 @@
 5. ENG-R21 — obtain workload/overload priorities, then measure performance and memory.
 6. ENG-R19 / ALG-2B Phase 2 — only after the owner confirms Input Sources and Adaptor are complete; implementation and Windows acceptance are one gated deliverable.
 7. CV-EVAL — only after the owner approves target scenarios, evaluation scope, licenses, and data/model provenance; research and hardware benchmark are one gated deliverable.
-10. Game Agent and VADE remain future product work: World State, perception-to-state fusion, planning, action control, memory, learning, and the proposed visual algorithm graph/runtime are not implemented and are not part of the immediate acceptance sequence.
+8. Game Agent and VADE remain future product work: World State, perception-to-state fusion, planning, action control, memory, learning, and the proposed visual algorithm graph/runtime are not implemented and are not part of the immediate acceptance sequence.
 
 
 **Execution policy:** all Git writes stay on `develop`; other branches are read-only. Local work must use exactly `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. The assistant may author source/tests/docs/workflows directly in Git but must not claim local validation. The owner runs Group 3 steps. No additional Actions/cloud run or spend without explicit authorization.
