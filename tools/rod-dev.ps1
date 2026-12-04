@@ -237,12 +237,20 @@ function Copy-TrackedSourceFiles {
     if ($gitExitCode -ne 0) { throw "git ls-files failed while preparing the source snapshot (exit $gitExitCode)." }
     $copiedFiles = 0
     foreach ($trackedPathValue in @($trackedPaths)) {
-        $relativePath = ([string]$trackedPathValue).Trim()
-        if ([string]::IsNullOrWhiteSpace($relativePath)) { continue }
+        $relativePath = [string]$trackedPathValue
+        if ($relativePath.Length -eq 0) { continue }
         $relativePath = $relativePath.Replace('\', '/')
         $segments = $relativePath.Split('/')
         if ($segments[0] -notin @('InputSource', 'Adaptor', 'Algorithms')) { continue }
-        if (@($segments | Where-Object { $_ -eq '.git' -or $_ -eq '.vs' -or $_ -eq 'build-package' -or $_ -like 'build*' }).Count -gt 0) { continue }
+        $excludedGeneratedDirectory = $false
+        for ($segmentIndex = 0; $segmentIndex -lt ($segments.Length - 1); $segmentIndex++) {
+            $segment = $segments[$segmentIndex]
+            if ($segment -eq '.git' -or $segment -eq '.vs' -or $segment -eq 'build-package' -or $segment -like 'build*') {
+                $excludedGeneratedDirectory = $true
+                break
+            }
+        }
+        if ($excludedGeneratedDirectory) { continue }
         $sourcePath = Join-Path $script:RepoRoot ($relativePath.Replace('/', [string][System.IO.Path]::DirectorySeparatorChar))
         if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw "Git-tracked source file is missing from the working tree: $relativePath" }
         $destinationPath = Join-Path $script:SourceSnapshotRoot ($relativePath.Replace('/', [string][System.IO.Path]::DirectorySeparatorChar))
