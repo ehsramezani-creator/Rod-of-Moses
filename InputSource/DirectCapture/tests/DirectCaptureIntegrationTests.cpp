@@ -32,6 +32,42 @@ constexpr wchar_t kDifferentTitle[] = L"Rod of Moses DirectCapture Different Tit
 LRESULT CALLBACK testWindowProcedure(
     HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 {
+    switch (message)
+    {
+    case WM_PAINT:
+    {
+        PAINTSTRUCT paint{};
+        HDC deviceContext = BeginPaint(window, &paint);
+        RECT client{};
+        if (GetClientRect(window, &client))
+        {
+            const int width = client.right - client.left;
+            const int height = client.bottom - client.top;
+
+            // Make the client image depend on its current geometry. Windows
+            // Graphics Capture may suppress unchanged frames on newer Windows
+            // builds, so a resize must also produce visibly changed content.
+            const COLORREF color = RGB(
+                static_cast<BYTE>((width * 3) % 200 + 30),
+                static_cast<BYTE>((height * 5) % 200 + 30),
+                static_cast<BYTE>(((width + height) * 7) % 200 + 30));
+            HBRUSH brush = CreateSolidBrush(color);
+            if (brush)
+            {
+                FillRect(deviceContext, &client, brush);
+                DeleteObject(brush);
+            }
+        }
+        EndPaint(window, &paint);
+        return 0;
+    }
+    case WM_SIZE:
+        InvalidateRect(window, nullptr, FALSE);
+        break;
+    default:
+        break;
+    }
+
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
@@ -70,9 +106,18 @@ HWND createTestWindow(const wchar_t* title, int width = 480, int height = 320)
 
 bool resizeTestWindow(HWND window, int width, int height)
 {
-    return SetWindowPos(
-        window, nullptr, 0, 0, width, height,
-        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE) != FALSE;
+    if (!SetWindowPos(
+            window, nullptr, 0, 0, width, height,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE))
+    {
+        return false;
+    }
+
+    // Force the geometry-dependent WM_PAINT to complete before the next
+    // resize, while keeping the rapid-resize sequence deterministic.
+    InvalidateRect(window, nullptr, FALSE);
+    UpdateWindow(window);
+    return true;
 }
 
 bool waitForFrame(
