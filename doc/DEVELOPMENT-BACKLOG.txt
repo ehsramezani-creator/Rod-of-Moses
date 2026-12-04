@@ -83,11 +83,14 @@
 - Keep the distinction explicit: process isolation and worker termination are containment/escalation, not proof that Direct WGC, OpenCV Recorded, or real Media Foundation operations cooperatively cancel or return within a finite bound. No hard real-time behavior or numeric shutdown guarantee is claimed.
 - Tools: GitHub source tree, code search/read, CMake/test-definition review, Git Data API edits and readback. Windows Build/CTest and real backend behavior are Group 3.
 
-**G1-06 / P2 — ENG-R28: finish the approved coordinate-provenance design and source implementation**
+**G1-06 / P2 — ENG-R28: finish the approved coordinate-provenance design and source implementation — IN PROGRESS (Option C owner-approved 2026-12-04)**
 
-- Complete the versioned transform chain and geometry provenance only where the source provides authoritative geometry. Specify how source-frame, client-area, window, and desktop coordinates compose; handle geometry revisions, stale results, DPI, monitor changes, and window movement/resize. Do not infer desktop coordinates from pixels without a validated transform.
-- If the required source/window geometry contract is not already explicit, present the alternatives and obtain owner approval before changing public contracts.
-- Tools: GitHub inspection/editing of FrameCore, Adaptor, CoordinateMapping, source descriptors, and tests; architecture review in Git. Actual window/DPI/monitor scenarios are Group 3.
+- The Project Owner approved Option C: establish one general, versioned geometry/transform contract for Direct, Recorded, and Webcam, then implement authoritative source geometry incrementally. The owner specifically requires projective mapping for oblique camera views where a planar rectangular surface appears as a trapezoid or other quadrilateral in the captured frame.
+- Implemented foundation on develop: Adaptor/include/Adaptor/ProjectiveCoordinateTransform.h adds a separate CoordinateTransformV2 homography primitive with a convex quadrilateral validity region, quadrilateral output (not a bounding-box approximation), inverse mapping, source/frame/geometry provenance fields, and calibration ID/revision. ProjectiveCoordinateTransformTests is registered in CMake and covers perspective corners/interior points, inverse round-trip, negative virtual-desktop origin, invalid calibration, and denominator singularity. Existing affine V1 remains unchanged.
+- Not yet integrated: per-frame SourceGeometrySnapshot in FrameCore/RawFrame/StandardFrame; transport through the worker FrameDescriptor/IPC; authoritative Direct client/window/desktop geometry; Recorded/Webcam calibration association; a composed NormalizedFrame → source-frame → client → window → desktop transform chain; and stale-result checks against current geometry revisions.
+- Geometry must be reported only when authoritative. A camera homography applies to a calibrated planar region; it does not correct lens distortion or justify mapping arbitrary non-planar scenes. Lens calibration is a separate model. Never infer desktop position from HWND identity or frame dimensions alone.
+- Owner-run Windows Configure/Build/CTest and real window movement, resize, DPI, monitor, and camera-calibration scenarios remain Group 3. No Build or CTest has been run for the new target.
+- Tools: GitHub source/CMake/test/document edits and static architecture review.
 
 **G1-07 / P3 — ENG-R19 and ALG-2B Phase 2: prepare the manager integration, but respect the deferral**
 

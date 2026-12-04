@@ -1721,3 +1721,19 @@ The Project Owner completed the focused Windows validation on develop commit `1e
 The Build output shows the changed pipeline source and new regression-test source compiled in both configurations. The test uses an injected session and validates that a pending Seek completes before EOF is published when the in-flight Read returns EndOfStream. This is owner-reported local Windows evidence; the assistant did not run these commands. No full CTest suite, GUI, physical device, package, Page Heap, or hosted CI validation is claimed.
 
 **Disposition:** the static pipeline correction and its focused Debug/Release regression acceptance are complete. Real Direct WGC, OpenCV Recorded, and Media Foundation backend cancellation, maximum observed blocking, Close/Flush teardown, and resource lifetime remain unqualified under ENG-R22. Process isolation is containment/escalation, not cooperative cancellation or a hard-real-time guarantee. See document 07 Section 35, document 17 Section 18.30, and backlog G1-05 / G3-02.
+
+
+## 26.77 ENG-R28 Option C approval and projective-transform foundation — 2026-12-04
+
+The Project Owner approved Option C: define a general versioned geometry/provenance contract across Direct, Recorded, and Webcam, then add authoritative source geometry incrementally. The owner highlighted oblique camera views: a planar rectangular surface may appear as a trapezoid or other quadrilateral in the captured frame, so coordinate mapping must not assume axis-aligned rectangles.
+
+**Implemented foundation on develop:**
+- Added Adaptor/include/Adaptor/ProjectiveCoordinateTransform.h with a separate CoordinateTransformV2. It represents a 3×3 projective homography, validates a convex quadrilateral input domain and denominator behavior, maps rectangles to four-corner quadrilaterals, supports inverse mapping, allows negative virtual-desktop origins, and carries source/frame/geometry and calibration ID/revision provenance.
+- Added Adaptor/tests/ProjectiveCoordinateTransformTests.cpp and registered ProjectiveCoordinateTransformUnitTests in Adaptor/CMakeLists.txt.
+- Existing affine CoordinateTransformV1 was not changed.
+
+**Still open:** V2 is not yet attached to NormalizedFrame or populated by a capture source. FrameCore has no per-frame SourceGeometrySnapshot; the worker FrameDescriptor/IPC does not transport geometry. Direct client/window/desktop geometry, the full transform chain, source-specific Recorded/Webcam calibration, DPI/monitor/window-change revisions, and stale-result rejection remain unimplemented.
+
+A camera homography is valid only for its calibrated planar region. It does not correct lens distortion and must not be treated as a general 3D scene mapping. Direct desktop mapping must use measured/validated source geometry; HWND identity and frame dimensions alone are insufficient. Recorded/Webcam desktop mapping remains unavailable unless an explicit calibration establishes it.
+
+**Validation boundary:** source, test definition, and CMake registration were read back from develop. No Configure, Build, CTest, GUI, hardware, or camera-calibration validation was run by the assistant. Owner-run Windows validation remains required. This is a partial implementation checkpoint, not ENG-R28 completion.

@@ -61,11 +61,15 @@ The Adaptor's contract is generic. Model-specific preprocessing, model APIs, OCR
 
 ### Adaptor coordinate provenance
 
-The approved coordinate convention is top-left origin, +X right, +Y down, pixel-edge coordinates, and half-open rectangles `[left,right) × [top,bottom)`. OpenCV integer pixel-index points refer to pixel centers and require an explicit +0.5 conversion when used with this convention.
+The approved coordinate convention is top-left origin, +X right, +Y down, pixel-edge coordinates, and half-open rectangles [left,right) × [top,bottom). OpenCV integer pixel-index points refer to pixel centers and require an explicit +0.5 conversion when used with this convention.
 
-`FrameNormalizer` emits a version-1 affine transform from NormalizedFramePixels to StandardFramePixels for Identity, Stretch, Crop, and Preserve. It records input/output dimensions, operation provenance, and the valid non-padding content rectangle. Point/rectangle mapping reports invalid, outside, padded, and partially clipped cases rather than silently clamping. The transform is copied with NormalizedFrame.
+FrameNormalizer emits the existing version-1 affine transform from NormalizedFramePixels to StandardFramePixels for Identity, Stretch, Crop, and Preserve. It records input/output dimensions, operation provenance, the valid non-padding content rectangle, source ID, frame sequence, and the available source-generation/session provenance. V1 remains unchanged for compatibility.
 
-This is only the first spatial stage. The dispatcher source-generation is attached to the TemplateMatchingOutputV2 result snapshot from AlgorithmInput; the pre-dispatch NormalizedFrame transform has no source-generation/session binding. StandardFrame/SourceDescriptor still do not provide a source-session ID or exact source-client/window/desktop geometry revisions; no such mapping is inferred. TemplateMatchingOutputV2 identifies its rectangle as NormalizedFramePixels and carries the source frame sequence plus the optional Adaptor transform. See document 10 Section 26.28 and ENG-R28 in the central backlog.
+A separate CoordinateTransformV2 projective primitive is now present in Adaptor. It uses a 3×3 homography, a convex quadrilateral validity region, and quadrilateral mapping results; it does not reduce a perspective-mapped region to an axis-aligned bounding box. It carries optional source-geometry revision plus calibration ID/revision and supports inverse mapping. This is a mathematical contract foundation only: it is not yet attached to NormalizedFrame, populated by a capture source, or composed into the live frame pipeline.
+
+ENG-R28 Option C was approved by the Project Owner on 2026-12-04. The intended chain is NormalizedFramePixels → StandardFramePixels → source-client pixels → window pixels → desktop pixels, with only source-supported stages present. A camera observing a planar monitor/surface at an angle requires a calibrated homography from its frame quadrilateral to that target plane. A homography does not correct lens distortion and must not be extrapolated to arbitrary non-planar scene points. Recorded and Webcam sources have no implicit desktop mapping; calibration must be explicit and tied to the relevant source/session/frame geometry revision.
+
+Per-frame source geometry, worker IPC transport, authoritative Direct client/window/desktop measurements, transform-chain composition, stale-result rejection, DPI/monitor handling, and source-specific calibration remain unimplemented. HWND identity or frame dimensions alone are not a geometry transform. See document 10 Section 26.77, document 17 Section 18.31, and ENG-R28 in the central backlog.
 
 
 ### AlgorithmConnector

@@ -647,3 +647,16 @@ The Project Owner completed the focused regression procedure on the local Window
 Only the named target was built and run; this is not a full-project CTest result. This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, GUI/device testing, or independent QA review.
 
 **Disposition:** the pending-Seek-after-in-flight-EOF pipeline correction and its injected-session regression gate are owner-validated in Debug and Release. The test does not launch InputSourceWorker or exercise physical capture/decoder devices. ENG-R22 remains open for real Direct WGC, Recorded OpenCV, and Media Foundation Open/Read/Seek/Close/Flush cancellation, maximum observed blocking, teardown, and resource-lifetime qualification. Worker termination remains containment/escalation rather than proof of cooperative cancellation; no hard-real-time or numeric shutdown guarantee is claimed.
+
+
+### 18.31 ENG-R28 Option C approval and projective camera geometry foundation — 2026-12-04
+
+The Project Owner approved the general Option C architecture across Direct, Recorded, and Webcam. The owner explicitly noted that an oblique camera can make a planar rectangular target appear as a trapezoid or other quadrilateral in the captured image.
+
+The Adaptor now contains a separate CoordinateTransformV2 primitive for 3×3 homographies. Its validity domain is a convex quadrilateral; rectangle mapping returns all four mapped corners rather than a bounding box. The primitive includes inverse mapping, optional source-geometry revision, and calibration ID/revision provenance. Existing affine V1 remains unchanged. A dedicated CTest target is registered but has not been built or executed.
+
+This does not yet create a live source-geometry path. RawFrame/StandardFrame do not carry a per-frame geometry snapshot, the worker FrameDescriptor/IPC does not transport geometry, and Direct source client/window/desktop coordinates are not yet measured and composed. Recorded/Webcam calibration, transform-chain composition, DPI/monitor/window movement revisions, and stale-result rejection remain open.
+
+A homography applies to a calibrated planar region only; it is not lens-distortion correction or a general mapping for non-planar scenes. No source-to-desktop mapping may be inferred from HWND identity or frame dimensions alone.
+
+No Configure, Build, CTest, GUI, physical camera/window, package, Page Heap, or hosted CI validation was performed for this checkpoint. The next implementation phase is the per-frame geometry snapshot contract and its preservation through FrameCore and worker IPC, followed by authoritative Direct geometry and calibrated Webcam/Recorded stages.
