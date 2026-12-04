@@ -35,7 +35,7 @@
 - Repository: `ehsramezani-creator/Rod-of-Moses`; authorized write branch: `develop`; reviewed HEAD: `45df53b95b33b35ed9245ac5c1886a00f69936ed`.
 - The Git tree contained 219 tracked files and was not truncated. All 26 repository instruction, engineering, automation, roadmap, analysis, and registry documents surfaced by the tree were retrieved and reviewed, including `AGENTS.md`, `ROLES-CATALOG.txt`, documents 01–17, the project-analysis reports/template, and the CSV registry. The source-code review in this pass was focused on the automation entry points, workflow, dependency manifest, CMake graph, image loader, and the source/lifecycle areas referenced by the open engineering tasks; it was not a line-by-line audit of every C++ source file.
 - The Project Owner reported a full local Configure + Debug Build/CTest + Release Build/CTest pass on code commit `2260e972ebf46a06861fb9168ba32dc09a00b24f`: 82/82 tests passed, zero failures, report `20261204-115440-a65df0682d034cf08107aefd59403455`. The current HEAD adds documentation-only commits after that code commit. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI.
-- The unchanged-source second Configure required by AUTO-R17 has not been reported.
+- AUTO-R17 repeat-Configure acceptance was subsequently completed by the Project Owner on 2026-12-04: second Configure succeeded and reported 0 changed/new source files; the following Debug Build succeeded without visible C++ source compilation commands. See the AUTO-R17 closeout and doc/07 Section 33.
 - Current `develop` has one Windows workflow, `.github/workflows/windows-ci.yml`, with `workflow_dispatch` only. No run was found for the current HEAD. The latest visible run, `46732123231`, targeted old commit `ee462fdbee7b9fa6e937d96a50c3b952e19184e0`; the two automation fixtures, vcpkg synchronization, and Configure passed, but Debug Build failed at the then-unqualified `MediaFoundationSourceReaderOperations` reference. Debug CTest, Release stages, and package upload were skipped. Its report/log artifact uploaded successfully and was inspected; it did not produce a current Release package.
 - Dependabot configuration is present on the default branch and on `develop`: weekly Monday GitHub Actions and vcpkg updates, targeting `develop`, with a five-PR limit per ecosystem. No open PRs, open issues, or releases were returned by the current GitHub metadata review.
 - GitHub currently reports `develop` as unprotected and no repository rulesets. This is a governance observation, not permission to change repository settings. Live Dependabot/code-scanning/secret-scanning alert state could not be read through the available GitHub connection; record it as UNKNOWN, not as zero alerts.
@@ -131,11 +131,6 @@
 
 ### Group 3 — tasks that require the owner’s Windows computer or physical environment
 
-**G3-01 / P0 — AUTO-R17: unchanged-source repeat Configure acceptance**
-
-- After AUTO-R18 is implemented and its local-root behavior is reviewed, run the documented Configure action from the exact authorized working copy. Confirm the source manifest reports zero changed/new files on the unchanged second run. Then verify that the subsequent build does not recompile the full source tree unnecessarily.
-- Use `tools/rod-dev.ps1 configure` and the existing persistent LDM workspace; preserve the build tree, source-snapshot backups, reports, and unrelated files. Do not delete the cache to make the check pass.
-
 **G3-02 / P1 — ENG-R22: qualify real backend lifecycle and cancellation**
 
 - Direct: test actual selected-HWND/WGC acquisition, Map/readback misses, close, resize, source switch, and device/window destruction.
@@ -181,7 +176,7 @@
 
 - AUTO-R10: AI-tool adoption is deferred by the owner. No OpenCode/Ollama/agentic-workflow installation, API key, secret, or model selection until an explicit new adoption decision.
 - AUTO-R14: shared settings integration is deferred pending Windows validation and explicit reopening.
-- AUTO-R17: remains open until the unchanged-source repeat Configure/build behavior is observed.
+- AUTO-R17: COMPLETED 2026-12-04 after the unchanged-source Configure reported 0 changed/new files and the subsequent Debug Build passed without visible C++ source compilation commands; see Section 5 closeout and doc/07 Section 33.
 - AUTO-R07: no new hosted Actions run until explicit owner authorization; no larger runner, quota change, paid fallback, or additional cloud spend.
 - ENG-R19 / ALG-2B Phase 2: no implementation until the owner confirms Input Sources and Adaptor are complete.
 - ENG-R28: no public geometry-contract change until the missing source/window geometry requirements are agreed.
@@ -193,7 +188,7 @@
 
 1. AUTO-R18 — make local automation enforce the one permitted working-copy root and keep generated snapshots limited to Git-tracked source.
 2. AUTO-R19 — harden workflow action references and checkout credentials before the next CI run.
-3. AUTO-R17 — complete the unchanged-source Configure acceptance on the owner’s Windows machine.
+3. AUTO-R17 — COMPLETED 2026-12-04: unchanged-source Configure and incremental Debug Build acceptance recorded.
 4. ENG-R22 — complete source/backend lifecycle qualification; implement only evidence-backed source fixes.
 5. ENG-R28 — complete geometry provenance and real-coordinate validation.
 6. ENG-R27 — execute rate-policy and GUI-label acceptance.
@@ -319,15 +314,18 @@
 
 ### AUTO-R17 — Persistent source-snapshot dependency invalidation
 
-- **Status:** IMPLEMENTED — INITIAL OWNER WINDOWS VALIDATION PASS (82/82); REPEAT-CONFIGURE ACCEPTANCE PENDING
-- **Source:** tools/rod-dev.ps1; doc/07 Section 32; doc/09 Section 27.24; doc/10 Section 26.73; dated evidence in doc/01 Section 79 and doc/12 Section 32.
+- **Status:** COMPLETED — IMPLEMENTED AND OWNER-VALIDATED (2026-12-04)
+- **Source:** tools/rod-dev.ps1; doc/07 Sections 32–33; doc/09 Sections 27.24 and 27.27; doc/10 Sections 26.73–26.74; dated evidence in doc/01 Sections 79 and 81 and doc/12 Sections 32–33.
 - **Task:** Keep the stable source-snapshot / persistent CMake build-tree design while ensuring changed or newly added source/header files invalidate all dependent incremental-build objects.
 - **Diagnosis:** the 2026-12-03 Debug failure pattern is strongly consistent with stale test translation units compiled against the previous CapturePipeline::Event layout. The build log showed the library rebuilt and four unchanged integration-test sources linked without visible recompilation, while the changed Lifecycle test source was recompiled. Earlier LNK2005 duplicate-constructor failures independently demonstrated stale object retention. This is the best-supported diagnosis, not a controlled reproduction of the historical failure.
 - **Implementation:** rod-dev.ps1 stores a SHA-256 manifest in each selected build directory. Configure compares the new snapshot with the last successfully configured manifest and advances timestamps for changed/new files. A missing or unreadable manifest invalidates every source file once, forcing a full dependency rebuild without deleting existing objects or build outputs. The manifest is replaced only after successful Configure.
-- **Owner validation (2026-12-04; develop commit 2260e972ebf46a06861fb9168ba32dc09a00b24f):** the Project Owner reports the consolidated validation passed: CMake Configure; all-target Debug Build and Debug CTest; all-target Release Build and Release CTest. The schema-v2 report records SUCCESS, exit code 0, 82/82 test executions passed, 0 failures, 0 disabled, and 0 skipped. Report ID: `20261204-115440-a65df0682d034cf08107aefd59403455`; report files are under `%LOCALAPPDATA%\\RodOfMoses-LDM\\build\\automation-reports\\20261204-115440-a65df0682d034cf08107aefd59403455-summary.{json,txt}`. This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review.
-- **Remaining acceptance:** run a second Configure with unchanged source and confirm that it does not invalidate all files or trigger another full rebuild. Until this incremental-behavior check is recorded, keep AUTO-R17 open for acceptance rather than closing it.
-- **Validation boundary:** the initial full Configure/Debug/Release validation is owner-reported PASS; the repeat-Configure check, PowerShell fixture, Page Heap, GUI, hardware, package, hosted CI, and cloud validation are not established by this report. Preserve the existing build tree and source-snapshot backups. No further Actions run or cloud spend is authorized.
-- **Return to:** doc/07 Section 32, doc/09 Section 27.24, doc/10 Section 26.73, doc/01 Section 79, and doc/12 Section 32.
+- **Initial owner validation (2026-12-04; develop code commit 2260e972ebf46a06861fb9168ba32dc09a00b24f):** consolidated Configure, all-target Debug Build/CTest, and all-target Release Build/CTest passed. The Schema v2 report recorded SUCCESS, exit code 0, and 82/82 test executions passed (0 failures, 0 disabled, 0 skipped). Report ID: `20261204-115440-a65df0682d034cf08107aefd59403455`. This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review.
+- **Repeat-Configure acceptance (2026-12-04; develop commit f00f4e6e45f3d0828cf1866b6788e26f21d057fe):** the Project Owner ran a second `rod-dev.ps1 configure` against the same persistent build directory and source-snapshot path. Configure passed in 11.58 s (Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2`, exit code 0). Its log explicitly recorded `Incremental dependency invalidation: 0 changed/new source file(s).`
+- **Incremental Debug Build acceptance (same local source commit):** the subsequent `rod-dev.ps1 build -Configuration Debug` passed in 17.5 s (Schema v2 report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`, exit code 0). The Project Owner supplied the complete captured build, stdout, and stderr logs. No C++ source compilation commands or source-file compile lines were visible in the build/stdout logs; observed work included Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment. Thus the evidence supports that the unchanged source tree did not trigger a full C++ source rebuild. It does not claim zero build activity, zero linking, or zero generated-code/deployment work.
+- **Acceptance:** satisfied. The unchanged second Configure reported zero changed/new source files, and the following Debug Build passed without visible C++ source compilation. No build tree, cache, source snapshot, backup, or report was deleted or cleaned.
+- **Validation boundary:** the initial full Debug/Release validation and 82/82 CTest result are owner-reported. The repeat Configure and incremental Debug Build are also owner-reported local Windows evidence. No CTest was run as part of the second Configure/Build pair; no assistant-executed PowerShell fixture, Configure, Build, CTest, Page Heap, GUI, hardware, package acceptance, hosted CI, or cloud validation is claimed. The exact historical stale-object failure mechanism remains a best-supported diagnosis rather than a controlled reproduction.
+- **Return to:** doc/07 Sections 32–33, doc/09 Sections 27.24 and 27.27, doc/10 Sections 26.73–26.74, doc/01 Sections 79 and 81, and doc/12 Sections 32–33.
+
 ### AUTO-MAINT — Recurring automation/security maintenance
 
 - **Status:** OPEN — READ-ONLY REVIEW REFRESHED 2026-12-01; QT NETWORK SECURITY FOLLOW-UP IDENTIFIED; LIVE GITHUB ALERT STATE UNKNOWN
@@ -413,6 +411,8 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 - **Gate:** Requires explicit request to run the application/package on the user's machine. Clean-machine Release verification is tracked only under AUTO-R07 and must not be duplicated here.
 
 ## 5. Closed / resolved disposition and provenance notes
+
+- **AUTO-R17 — COMPLETED (2026-12-04):** the Project Owner's unchanged-source second Configure passed (11.58 s, Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2`) and its log reported `0 changed/new source file(s)`. The subsequent Debug Build passed (17.5 s, report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`); the supplied build/stdout logs showed no C++ source compilation commands, while Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone deployment still ran. This supports incremental no-full-source-rebuild behavior; it does not claim zero build activity or a CTest run in this second cycle. Combined with the earlier owner-reported full Debug/Release validation and 82/82 CTest pass, this satisfies AUTO-R17. Evidence is owner-reported local Windows validation, not assistant-executed validation, hosted CI, or independent QA review. See doc/07 Section 33, doc/09 Section 27.27, doc/10 Section 26.74, doc/01 Section 81, and doc/12 Section 33.
 
 - **AUTO-R18 — CLOSED (2026-12-04):** Both `rod-dev.ps1` and `rod-build.ps1` enforce the exact authorized local root by default; GitHub Actions and disposable fixture execution require explicit scoped modes; LDM snapshots use only Git-tracked source files; no-delete/no-clean behavior is preserved. Implementation commits on `develop`: `78976d65b7def238cf9145b2401eb8ea35b9162d`, `5a33fb2698600e96c2ffb8fb93b73a882dcdbed7`, and `358907347499330dcf26c40cbcca880372033efe`. The Project Owner then ran `tools/tests/automation-all.tests.ps1` on the authorized Windows working copy: 2/2 suites passed, 46/46 assertions passed, 0 failed, exit code 0. Expected error output from negative-path cases was correctly handled by passing assertions. This is owner-run local fixture evidence, not assistant-run validation, hosted CI, or independent QA sign-off. No Build/CTest/GUI/hardware/package/Page Heap/Actions run is implied; AUTO-R07 hosted validation remains separately gated. Evidence returned to doc/09 Section 27.25 and doc/01 Section 80.
 

@@ -1684,3 +1684,14 @@ All manual project work, source edits, repository-local documentation edits, Git
 This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
 
 Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 26.74 AUTO-R17 unchanged-source incremental-build acceptance — 2026-12-04
+
+The Project Owner completed the repeat-Configure acceptance following the source-snapshot manifest correction in Section 26.73.
+
+The unchanged-source second Configure passed in 11.58 s (Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2`, exit code 0) and its log explicitly recorded `Incremental dependency invalidation: 0 changed/new source file(s).`
+
+The subsequent Debug Build passed in 17.5 s (report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`, exit code 0). The supplied build/stdout logs showed no C++ source compilation commands or source-file compile lines. Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment remained active. This supports incremental behavior without a full C++ source rebuild; it is not evidence of zero build activity. No CTest ran in this second cycle.
+
+Combined with the initial owner-reported full Debug/Release validation and 82/82 CTest pass in Section 26.73, AUTO-R17 acceptance is satisfied. The historical stale-object ABI/ODR diagnosis remains the best-supported explanation, not a controlled reproduction. All results are owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review.

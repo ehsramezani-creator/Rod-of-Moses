@@ -639,3 +639,15 @@ All manual project work, source edits, repository-local documentation edits, Git
 This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
 
 Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 33. AUTO-R17 repeat-Configure and incremental Debug Build acceptance — 2026-12-04
+
+Following the initial full validation in Section 32, the Project Owner performed the unchanged-source acceptance check in the same persistent LDM workspace:
+
+- Second `tools/rod-dev.ps1 configure`: PASS, 11.58 s, Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2`, exit code 0. Its Configure log recorded `Incremental dependency invalidation: 0 changed/new source file(s).`
+- Subsequent `tools/rod-dev.ps1 build -Configuration Debug`: PASS, 17.5 s, Schema v2 report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`, exit code 0. The supplied build/stdout logs contained no visible C++ source compilation commands or source-file compile lines. They did show Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment.
+
+The evidence supports that the unchanged snapshot did not trigger a full C++ source rebuild. It does not claim zero build activity, zero linking, or zero generated-code/deployment work. No CTest was run in this repeat Configure/Build pair; the earlier 82/82 full Debug/Release CTest evidence remains the initial validation recorded in Section 32.
+
+This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The persistent build tree, cache, source snapshot, backups, and reports were preserved. AUTO-R17 is complete; no hosted CI, GUI, hardware, Page Heap, or clean-machine package acceptance is implied.

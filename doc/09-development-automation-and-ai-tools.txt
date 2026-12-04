@@ -1057,3 +1057,14 @@ The LDM source snapshot now comes from `git ls-files --cached --full-name` for `
 **Lockfile decision:** GitHub's workflow dependency lockfile documentation lists GitHub Enterprise Cloud as the eligible product. This user-owned repository instead uses full verified commit SHA pins; no lockfile or account/repository setting change was made. See [workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) and [secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
 
 **Validation boundary:** static GitHub inspection/readback only. No workflow dispatch, CI run, artifact upload, Build, CTest, GUI, hardware, or package validation was performed. AUTO-R07's previous hosted authorization remains consumed; any new run requires a separate explicit owner request.
+
+
+## 27.27 AUTO-R17 unchanged-source repeat Configure acceptance — 2026-12-04
+
+The Project Owner completed the repeat-Configure acceptance in the existing persistent LDM workspace after the initial full validation in Section 27.24.
+
+The second `rod-dev.ps1 configure` passed in 11.58 s with Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2` (exit code 0). Its log explicitly reported `Incremental dependency invalidation: 0 changed/new source file(s).`
+
+The following `rod-dev.ps1 build -Configuration Debug` passed in 17.5 s with report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd` (exit code 0). The supplied build/stdout logs contained no visible C++ source compilation commands or source-file compile lines. Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment did run. This supports that the unchanged snapshot did not cause a full C++ source rebuild; it does not mean that no build work occurred.
+
+Together with the initial owner-reported full Debug/Release validation and 82/82 CTest pass, these results satisfy AUTO-R17. The repeat Configure/Build pair did not run CTest. This is owner-run local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The persistent build tree, cache, source snapshot, backups, and reports were preserved. No cleanup, deletion, GUI, hardware, Page Heap, package acceptance, or hosted workflow run is claimed.

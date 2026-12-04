@@ -1360,3 +1360,16 @@ Tool-managed build directories, caches, logs, reports, and generated source snap
 The Project Owner ran `tools/tests/automation-all.tests.ps1` from the exact authorized Windows working copy after synchronizing `develop` to implementation commit `358907347499330dcf26c40cbcca880372033efe`. Both fixture suites passed: `automation-report.tests.ps1` completed 11 assertions and `automation-runner.e2e.tests.ps1` completed 35. The combined summary reported 46 passing assertions, 2 fixture suites passed, 0 failed, and exit code 0. The negative-path rejection messages printed during the E2E suite were expected test stimuli; the corresponding assertions passed.
 
 This owner-run result satisfies AUTO-R18's local PowerShell fixture acceptance. It is not assistant-executed validation, hosted CI, or independent QA review. No Build, CTest, GUI, hardware, package, Page Heap, or GitHub Actions run is claimed. AUTO-R07's separate hosted-run authorization remains consumed and unchanged.
+
+
+## 81. 2026-12-04 — AUTO-R17 unchanged-source Configure and incremental Debug Build acceptance
+
+After the initial full owner-reported validation recorded in Section 79, the Project Owner performed the required repeat check from the exact authorized Windows working copy, using the existing persistent LDM build directory and source-snapshot path.
+
+- **Second Configure:** PASS in 11.58 s, exit code 0, Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2`. The Configure log explicitly recorded: `Incremental dependency invalidation: 0 changed/new source file(s).`
+- **Subsequent Debug Build:** PASS in 17.5 s, exit code 0, Schema v2 report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`. The Project Owner supplied the captured Debug build log, stdout, and stderr. No C++ source compilation commands/source-file compile lines were visible in the build/stdout logs. The logs did show Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment.
+
+This is sufficient owner-reported evidence that an unchanged source snapshot is not fully invalidated and the subsequent Debug Build does not recompile the entire C++ source tree. It does not mean that no build work occurred, nor does the second cycle include CTest. Combined with the earlier 82/82 full Debug/Release validation in Section 79, AUTO-R17 repeat-Configure acceptance is complete.
+
+This is owner-run local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The build tree, CMake cache, source snapshot, backups, and reports were preserved; no cleanup or deletion was performed.
+
