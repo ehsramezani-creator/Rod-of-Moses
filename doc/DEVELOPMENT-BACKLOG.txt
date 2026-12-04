@@ -49,17 +49,6 @@
 
 ### Group 1 — Direct Git work by the assistant
 
-**G1-01 / P0 — AUTO-R18: enforce the single local root and Git-tracked source snapshot — COMPLETED 2026-12-04**
-
-- Implementation committed on `develop`; owner-run Windows fixture acceptance passed: 2/2 suites, 46/46 assertions, exit code 0. See Section 5 closeout and doc/09 Section 27.25.
-
-**G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust — IMPLEMENTED (static; hosted verification gated)**
-
-- Implemented on `develop`: `actions/checkout` v7.0.1 and `actions/upload-artifact` v7.0.2 are pinned to immutable commit SHAs; checkout sets `persist-credentials: false`; workflow permissions remain `contents: read`; the automation fixture has one entry point; and `actions/cache` v5 is pinned to full commit SHA `caa296126883cff596d87d8935842f9db880ef25` for the separated vcpkg cache workflows.
-- Artifact review: reports/logs and the standalone Release package are downloadable repository artifacts. The Project Owner selected a 14-day retention period for both classes; each upload step now sets `retention-days: 14`.
-- Tools: GitHub direct edits/readback, official GitHub Actions secure-use and artifact-retention documentation. Static implementation is eligible for direct Git review; workflow execution remains Group 2 and separately gated.
-- Done when: immutable action pins, non-persisted checkout credentials, least-privilege permissions, one fixture entry point, and explicit 14-day retention for both artifact classes are present; workflow behavior is verified only under a new owner-authorized run.
-
 **G1-03 / P1 — AUTO-MAINT: source and dependency security triage**
 
 - Re-check the current `TemplateImageLoader.h`: it reads the selected file with `QFile::readAll()`, then decodes it with `cv::imdecode`; the current check only rejects empty data or a byte count above `int` maximum. There is no practical file-byte or decoded-dimension/pixel budget. Define safe limits and a pre-decode strategy before implementing a cap; the exact limits require owner agreement because they affect supported template sizes.
@@ -74,14 +63,6 @@
 - Reconcile historical automation sections that still say AUTO-R15/AUTO-R16/AUTO-R11 are open against the current central register and later dated closeouts. Historical entries may remain as history, but must be clearly superseded and must not be presented as current work.
 - The project-analysis registry has blank Persian-analysis-file fields for the two existing English reports (wow-bot.txt and wow_bot.txt). Decide whether Persian translations are wanted; create them only from the reviewed English reports and keep the registry fields accurate. Do not describe the blank fields as broken file references.
 - Tools: GitHub file search/read, commit history, and direct Git edits to the central register and the exact owning documentation only.
-
-**G1-05 / P2 — ENG-R22: complete source/backend contract work that can be proven statically — COMPLETED AND OWNER-VALIDATED 2026-12-04 (focused pipeline regression only)**
-
-- Reviewed the current CapturePipeline, ProcessIsolation, DirectCapture, RecordedCapture, WebcamCapture, FrameCore, and Adaptor boundaries against the accepted architecture and current tests. The review found a deterministic pipeline scheduling defect: when a Seek is queued during an in-flight Read and that Read completes with EndOfStream, the completion path previously dispatched the pending Seek only for successful/non-EOF outcomes. Because EOF is represented as a distinct non-success outcome, the pending Seek was stranded after the playback timer stopped.
-- Corrected the dispatch condition to execute the coalesced pending Seek after either a successful Read or EndOfStream, while preserving the SourceLost and error paths. Added and registered a deterministic CapturePipeline integration regression target that forces this exact ordering and checks that Seek completes before EOF is published.
-- The Group 1 source/test-definition and static review work is complete. The Project Owner completed Configure and target-filtered Debug/Release Build plus CTest on 2026-12-04 at develop commit `1e538a9653b7e2a13609a582b6e8d26e9d1c51bf`: Configure PASS (11.01 s); Debug Build PASS and CTest 1/1 PASS (0.09 s); Release Build PASS and CTest 1/1 PASS (0.08 s). This closes the focused pipeline regression gate only; real backend cancellation and maximum-blocking qualification remain open in G3-02.
-- Keep the distinction explicit: process isolation and worker termination are containment/escalation, not proof that Direct WGC, OpenCV Recorded, or real Media Foundation operations cooperatively cancel or return within a finite bound. No hard real-time behavior or numeric shutdown guarantee is claimed.
-- Tools: GitHub source tree, code search/read, CMake/test-definition review, Git Data API edits and readback. Windows Build/CTest and real backend behavior are Group 3.
 
 **G1-06 / P2 — ENG-R28: complete source geometry, provenance, and Webcam-only perspective rectification — IN PROGRESS (Option C and rectification requirements owner-approved 2026-12-04)**
 
@@ -113,12 +94,6 @@
 
 - REL-VER: add executable ProductName/FileVersion/ProductVersion metadata only if the owner elects to prioritize it. Use Git edits to CMake/resource metadata; inspect the resulting executable on Windows in Group 3.
 - REL-DBG remains an optional owner-run Debug package launch check, not a blocker for the main engineering sequence.
-
-**G1-07 / P1 — AUTO-R20: separate Windows automation, dependency preparation, and application validation — IMPLEMENTED (static; workflow acceptance gated)**
-
-- Added `.github/workflows/automation-ci.yml` for PowerShell automation fixtures only; added `.github/workflows/windows-dependencies.yml` to seed vcpkg binary/download caches from the pinned manifest; refactored `.github/workflows/windows-ci.yml` to restore caches and retain the full application Configure/Debug/Release Build/Test/report/package job.
-- All workflows remain `workflow_dispatch`-only and their jobs are restricted to `refs/heads/develop`. No trigger, secret, PAT, paid runner, or repository setting was added. The application CMake/MSBuild build tree remains inside one job; only cache data crosses workflow runs.
-- Static source review only. YAML execution, cache restore/save, vcpkg manifest install, Build, CTest, and artifact behavior remain unverified until separately authorized owner-run workflows.
 
 ### Group 2 — work through project automation and GitHub
 
@@ -161,7 +136,6 @@
 - Recorded: test real OpenCV decoder read/seek/close behavior on representative media, including large or damaged files and a close/seek while the worker is busy.
 - Webcam: test a real `IMFSourceReader`, physical disconnect/reconnect, device removal/preemption, Flush/callback ordering, and COM/Media Foundation teardown.
 - Record per-operation maximum observed blocking, cancellation result, worker termination/reap, and resource lifetime. A worker kill is containment, not cooperative cancellation; do not claim a hard bound from a fake reader or generated-video fixture.
-- **First owner-run gate — COMPLETED 2026-12-04:** after syncing develop and refreshing the existing source snapshot, the Project Owner built and ran CapturePipelinePendingSeekEofIntegrationTests in Debug and Release. Configure passed in 11.01 s; each configuration's target Build succeeded and its focused CTest passed 1/1. Exact commands and evidence boundaries are in doc/07 Section 34. This validates pipeline scheduling only, not backend cancellation.
 - Use the existing LDM validation and focused CTest targets first; then the real GUI/device workflows. No Page Heap, stress, or long-running test without a separate explicit request.
 
 **G3-03 / P1 — ENG-R27: execute rate-policy and GUI acceptance**
@@ -203,7 +177,6 @@
 
 - AUTO-R10: AI-tool adoption is deferred by the owner. No OpenCode/Ollama/agentic-workflow installation, API key, secret, or model selection until an explicit new adoption decision.
 - AUTO-R14: shared settings integration is deferred pending Windows validation and explicit reopening.
-- AUTO-R17: COMPLETED 2026-12-04 after the unchanged-source Configure reported 0 changed/new files and the subsequent Debug Build passed without visible C++ source compilation commands; see Section 5 closeout and doc/07 Section 33.
 - AUTO-R07: run #696 is currently active; do not dispatch another Actions workflow while it runs. Any later dispatch requires explicit owner authorization; no larger runner, quota change, paid fallback, or additional cloud spend.
 - AUTO-R20: workflow source changes are implemented, but no workflow dispatch, cache seed, cache restore, or hosted validation is implied by the implementation request.
 - ENG-R19 / ALG-2B Phase 2: no implementation until the owner confirms Input Sources and Adaptor are complete.
@@ -214,22 +187,17 @@
 
 ### Overall cross-group execution order
 
-1. AUTO-R17 — COMPLETED 2026-12-04: unchanged-source Configure and incremental Debug Build acceptance recorded.
-2. AUTO-R18 — COMPLETED 2026-12-04: single local root and Git-tracked source-snapshot safeguards implemented and owner-validated.
-3. AUTO-R19 — workflow action pins, checkout credential handling, least privilege, and 14-day artifact retention implemented; hosted verification remains under AUTO-R07.
-4. AUTO-R20 — workflow split and vcpkg cache architecture implemented; current application run #696 is in progress, while separate automation/dependency workflow acceptance remains.
-5. AUTO-R07 — inspect the current-head run #696 result, report/artifacts, and Release package; then obtain clean-machine package evidence. Any additional dispatch requires explicit owner authorization.
-6. ENG-R22 — complete real Direct/Recorded/Webcam backend lifecycle and cancellation/maximum-blocking qualification; implement only evidence-backed source fixes.
-7. ENG-R28 — implement and validate Webcam manual calibration/pixel rectification, complete per-frame geometry provenance and transform composition, and validate real Direct window/client/desktop mapping and stale-result rejection.
-8. ENG-R27 — execute rate-policy tests and GUI FPS-label acceptance.
-9. ENG-R21 — obtain workload/overload priorities, measure performance/memory, and then set evidence-backed budgets.
-10. AUTO-MAINT / G1-03 — continue read-only Dependabot, Qt/security, and repository-governance triage; owner decisions are required before dependency or settings changes.
-11. G1-04 — reconcile remaining stale documentation and obtain the owner's decision on whether Persian project-analysis translations are wanted.
-12. ENG-R19 / ALG-2B Phase 2 — only after the owner confirms Input Sources and Adaptor are complete.
-13. CV-EVAL — only after the owner approves target scenarios, evaluation scope, licenses, and data/model provenance.
-14. Game Agent and VADE remain future product work: World State, perception-to-state fusion, planning, action control, memory, learning, and the proposed visual algorithm graph/runtime are not implemented and are not part of the immediate acceptance sequence.
+1. AUTO-R07 — inspect the current-head run #696 result, report/artifacts, and Release package; then obtain clean-machine package evidence. Any additional dispatch requires explicit owner authorization. The AUTO-R19 security-hardening and AUTO-R20 workflow-separation source implementations are complete; only their hosted verification remains within this gate.
+2. ENG-R22 — complete real Direct/Recorded/Webcam backend lifecycle and cancellation/maximum-blocking qualification; implement only evidence-backed source fixes.
+3. ENG-R28 — implement and validate Webcam manual calibration/pixel rectification, complete per-frame geometry provenance and transform composition, and validate real Direct window/client/desktop mapping and stale-result rejection.
+4. ENG-R27 — execute rate-policy tests and GUI FPS-label acceptance.
+5. ENG-R21 — obtain workload/overload priorities, measure performance/memory, and then set evidence-backed budgets.
+6. AUTO-MAINT / G1-03 — continue read-only Dependabot, Qt/security, and repository-governance triage; owner decisions are required before dependency or settings changes.
+7. G1-04 — reconcile remaining stale documentation and obtain the owner's decision on whether Persian project-analysis translations are wanted.
+8. ENG-R19 / ALG-2B Phase 2 — only after the owner confirms Input Sources and Adaptor are complete.
+9. CV-EVAL — only after the owner approves target scenarios, evaluation scope, licenses, and data/model provenance.
+10. Game Agent and VADE remain future product work: World State, perception-to-state fusion, planning, action control, memory, learning, and the proposed visual algorithm graph/runtime are not implemented and are not part of the immediate acceptance sequence.
 
-**Closed work not to reopen by default:** ENG-R18 GUI lifecycle acceptance; ENG-R26-PI process-isolation implementation/closeout; AUTO-R15 and AUTO-R16; R-20, R-23, R-24, R-25, R-29, and R-30. Their adjacent open acceptance work remains separately listed above.
 
 **Execution policy:** all Git writes stay on `develop`; other branches are read-only. Local work must use exactly `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. The assistant may author source/tests/docs/workflows directly in Git but must not claim local validation. The owner runs Group 3 steps. No additional Actions/cloud run or spend without explicit authorization.
 
@@ -455,28 +423,9 @@ These are approval-gated algorithm objectives and optional release follow-ups. T
 - **Return to:** Deployment evidence in document 07 and dated validation history in document 01.
 - **Gate:** Requires explicit request to run the application/package on the user's machine. Clean-machine Release verification is tracked only under AUTO-R07 and must not be duplicated here.
 
-## 5. Closed / resolved disposition and provenance notes
+## 5. Completed-work record policy
 
-- **AUTO-R17 — COMPLETED (2026-12-04):** the Project Owner's unchanged-source second Configure passed (11.58 s, Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2`) and its log reported `0 changed/new source file(s)`. The subsequent Debug Build passed (17.5 s, report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`); the supplied build/stdout logs showed no C++ source compilation commands, while Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone deployment still ran. This supports incremental no-full-source-rebuild behavior; it does not claim zero build activity or a CTest run in this second cycle. Combined with the earlier owner-reported full Debug/Release validation and 82/82 CTest pass, this satisfies AUTO-R17. Evidence is owner-reported local Windows validation, not assistant-executed validation, hosted CI, or independent QA review. See doc/07 Section 33, doc/09 Section 27.27, doc/10 Section 26.74, doc/01 Section 81, and doc/12 Section 33.
-
-- **AUTO-R18 — CLOSED (2026-12-04):** Both `rod-dev.ps1` and `rod-build.ps1` enforce the exact authorized local root by default; GitHub Actions and disposable fixture execution require explicit scoped modes; LDM snapshots use only Git-tracked source files; no-delete/no-clean behavior is preserved. Implementation commits on `develop`: `78976d65b7def238cf9145b2401eb8ea35b9162d`, `5a33fb2698600e96c2ffb8fb93b73a882dcdbed7`, and `358907347499330dcf26c40cbcca880372033efe`. The Project Owner then ran `tools/tests/automation-all.tests.ps1` on the authorized Windows working copy: 2/2 suites passed, 46/46 assertions passed, 0 failed, exit code 0. Expected error output from negative-path cases was correctly handled by passing assertions. This is owner-run local fixture evidence, not assistant-run validation, hosted CI, or independent QA sign-off. No Build/CTest/GUI/hardware/package/Page Heap/Actions run is implied; AUTO-R07 hosted validation remains separately gated. Evidence returned to doc/09 Section 27.25 and doc/01 Section 80.
-
-- **ENG-R26-PI — CLOSED (2026-12-03; CP-15):** Supervised process isolation for Direct, Recorded, and Webcam, including PID-level old-worker-retirement ordering and named-pipe pending-I/O final-wait lifetime hardening. The Project Owner reports all-target Debug and Release Builds PASS and the focused lifecycle/process-worker/process-supervisor CTest set PASS 3/3 in each configuration on source commit `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97`. This is owner-reported local Windows evidence, not assistant-executed validation, full-suite CTest on that commit, hosted CI, or independent QA sign-off. A permanently unconfirmed I/O completion remains quarantined until parent-process exit. ENG-R22 backend cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R28 geometry/transform, and clean-machine package acceptance remain separate open work. See docs 01 Section 77, 02 Section 31, 07 Section 30, 10 Section 26.71, 12 Section 31, 14 Section 24, and 17 Section 18.28.
-
-- **ENG-R18 — CLOSED (2026-12-03):** The Project Owner reports PASS for the complete standalone Release GUI lifecycle matrix: Recorded↔Webcam↔Direct switching, Direct A→B, Stop/Restart, Pause/Resume, Reset, repeated Adaptor activation/deactivation, responsiveness, and normal shutdown. This is manual owner-reported evidence on the local Windows environment, not assistant-run GUI validation or independent QA sign-off. The package corresponds to application source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`. The serialized confirmed-reap source path and A→B integration test provide separate implementation/test evidence; the deterministic PID-level old-worker-exit-before-new-worker-start assertion was subsequently implemented and owner-validated under ENG-R26-PI. Returned to doc/10 Section 26.69, doc/01 Section 75, doc/07 Section 28, doc/11 Section 17, and doc/17 Section 18.26.
-
-
-- **ENG-R29 — CLOSED / SUPERSEDED BY ENG-R26-PI (2026-12-02):** The Recorded worker integration is now tracked as the validated Phase 2B milestone within ENG-R26-PI. The old ENG-R29 entry duplicated the same worker/session scope and carried obsolete protocol-v2/fallback wording. The Project Owner reported Configure, Debug/Release Build, full Debug/Release CTest 36/36, Release GUI launch, and Recorded Open/Play/Pause/Seek/EOF/Replay acceptance on `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`. This closeout does not imply Webcam/Direct migration or dedicated pipeline-thread completion.
-
-- **AUTO-R15 — CLOSED (2026-11-29):** Stable source/build identity, cache mismatch rejection, exclusive process lock/contention, persistent LDM Configure/Debug/Release Build/CTest, and repeat Configure against the same persistent build tree are validated. The full validation produced 58/58 passing tests; the subsequent Configure completed successfully in 7.82 s with Schema v2 report SUCCESS/exit 0. No GUI/hardware, clean-machine package, hosted CI, or cloud acceptance is implied. Evidence: document 09, Section 27.9; document 10, Section 23.
-
-- **AUTO-R16 — CLOSED (2026-11-29):** CTest JUnit parser compatibility is implemented and validated by 35/35 local fixture assertions plus a real MSVC Debug/Release run producing both JUnit XML files. The integrated Schema v2 report parsed/aggregated 58/58 tests with 0 failures, Errors unreported (blank/null), Disabled 0, and Skipped 0. Evidence and limitations: document 09, Section 27.9; document 10, Section 23.
-
-- **R-11 — CURRENT OWNER-DIRECTED BRANCH:** `develop` is the sole authorized write branch. Task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only. The remote `auto` branch is no longer listed; do not recreate it or alter any residual local ref without owner direction. No branch promotion, synchronization, deletion, or history rewrite is implied. See document 10, Sections 20 and 22, and document 08.
-- The former branch-promotion item is therefore not an active development task. Any future promotion remains a separately authorized Git operation.
-- The former live PreparedFrame connector migration is represented under ENG-R19; it must not be tracked as a second independent copy.
-- The former clean-machine Release package follow-up is represented only under AUTO-R07.
-- Broad target architectures, research topics, and conceptual features in documents 03–05 are not automatically executable backlog items. Register them only when a concrete owner-approved development objective, source section, and acceptance boundary exist.
+Completed implementation and acceptance items are intentionally excluded from this active backlog. Preserve their dated evidence, validation scope, and limitations in the owning canonical documents: project history (doc/01), architecture/contracts (docs/02 and 17), build/test evidence (doc/07), automation evidence (doc/09), and technical decisions (doc/10). Do not reopen a completed item merely because its former backlog entry is absent. Any genuinely remaining acceptance work must be represented by its own active task below or under the relevant open parent task.
 
 ## 6. Adding, transferring, and returning work
 
