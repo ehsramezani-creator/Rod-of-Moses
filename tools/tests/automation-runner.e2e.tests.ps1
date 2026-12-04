@@ -312,9 +312,18 @@ exit /b %ROM_MOCK_EXIT%
         $lockProcess.Refresh()
     }
     $lockProcess.Refresh()
-    $lockStdoutAtStart = if (Test-Path -LiteralPath $lockStdout -PathType Leaf) { [System.IO.File]::ReadAllText($lockStdout).Trim() } else { '<stdout not created>' }
-    $lockStderrAtStart = if (Test-Path -LiteralPath $lockStderr -PathType Leaf) { [System.IO.File]::ReadAllText($lockStderr).Trim() } else { '<stderr not created>' }
-    $lockExitAtStart = if (Test-Path -LiteralPath $lockExitCodeFile -PathType Leaf) { [System.IO.File]::ReadAllText($lockExitCodeFile).Trim() } else { '<exit code not written>' }
+    # The wrapper owns the redirected output handles until its child exits.
+    # Do not read those files while the lock-holder is still running.
+    if ($lockProcess.HasExited) {
+        $lockStdoutAtStart = if (Test-Path -LiteralPath $lockStdout -PathType Leaf) { [System.IO.File]::ReadAllText($lockStdout).Trim() } else { '<stdout not created>' }
+        $lockStderrAtStart = if (Test-Path -LiteralPath $lockStderr -PathType Leaf) { [System.IO.File]::ReadAllText($lockStderr).Trim() } else { '<stderr not created>' }
+        $lockExitAtStart = if (Test-Path -LiteralPath $lockExitCodeFile -PathType Leaf) { [System.IO.File]::ReadAllText($lockExitCodeFile).Trim() } else { '<exit code not written>' }
+    }
+    else {
+        $lockStdoutAtStart = '<process still running; output not read>'
+        $lockStderrAtStart = '<process still running; output not read>'
+        $lockExitAtStart = '<process still running; exit code not written>'
+    }
     $lockStarted = Test-Path -LiteralPath $lockStartedFile -PathType Leaf
     $lockDiagnostic = "rod-dev holds its exclusive workspace lock during native Configure (started=$lockStarted; processExited=$($lockProcess.HasExited); wrapperExit=$($lockProcess.ExitCode); childExit=$lockExitAtStart; stdout=$lockStdoutAtStart; stderr=$lockStderrAtStart)"
     Assert-RunnerTest ($lockStarted -and -not $lockProcess.HasExited) $lockDiagnostic
