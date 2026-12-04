@@ -299,6 +299,8 @@ exit /b %ROM_MOCK_EXIT%
     $lockArguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" configure -ExecutionMode TestFixture -RepoRoot "{1}" -BuildDirectory "{2}" -ReportDirectory "{3}"' -f $rodDev, $repoRoot, $lockBuild, $lockReports
     @(
         '@echo off'
+        'setlocal'
+        'set "PSModulePath="'
         "powershell.exe $lockArguments 1> `"$lockStdout`" 2> `"$lockStderr`""
         "> `"$lockExitCodeFile`" echo %ERRORLEVEL%"
     ) | Set-Content -LiteralPath $lockWrapper -Encoding ASCII
