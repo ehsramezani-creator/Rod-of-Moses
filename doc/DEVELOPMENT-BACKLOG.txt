@@ -51,11 +51,7 @@
 
 **G1-01 / P0 — AUTO-R18: enforce the single local root and Git-tracked source snapshot — COMPLETED 2026-12-04**
 
-- Finding: `rod-dev.ps1` accepts an arbitrary `-RepoRoot` and only checks for a Git repository and `InputSource/CMakeLists.txt`; `rod-build.ps1` accepts an arbitrary `SourceDirectory`. Neither local entry point enforces the exact owner-authorized working-copy root. `Copy-SourceTree` recursively copies all files under InputSource, Adaptor, and Algorithms rather than using Git’s tracked-file list, so ignored/untracked files can enter the generated source snapshot.
-- Work: add a fail-closed local-root check to both local entry points; distinguish an explicitly identified GitHub-hosted runner from local execution; permit temporary fixture roots only through a narrow test-only opt-in; construct source snapshots from the Git-tracked file manifest (for example, `git ls-files -z`) rather than arbitrary recursive contents; preserve the existing no-delete/no-clean build-tree policy.
-- Tests: add fixtures for exact local root acceptance, wrong-root rejection, explicit hosted-runner mode, test-fixture mode, and exclusion of ignored/untracked files. Do not introduce any silent bypass.
-- Tools: direct Git edits to `tools/rod-dev.ps1`, `tools/rod-build.ps1`, and `tools/tests/automation-runner.e2e.tests.ps1`; use `automation-all.tests.ps1` as the single fixture entry point where practical; GitHub readback/diff. Windows execution remains Group 3.
-- Done when: all local invocations fail closed outside the exact path; CI and isolated fixtures work only through explicit scoped modes; source snapshot contains only the intended tracked source inputs; Windows PowerShell fixtures pass. Do not run those fixtures on the owner’s computer without explicit request.
+- Implementation committed on `develop`; owner-run Windows fixture acceptance passed: 2/2 suites, 46/46 assertions, exit code 0. See Section 5 closeout and doc/09 Section 27.25.
 
 **G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust**
 
