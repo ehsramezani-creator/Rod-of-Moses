@@ -312,11 +312,6 @@
 - **Gate:** No settings changes, dependency merges, automatic merges, or Windows compatibility tests under the current authorization.
 
 
-### AUTO-R19 / AUTO-R20 — implementation closeout
-
-- **Status:** IMPLEMENTATION COMPLETED; no separate active task. Remaining hosted workflow execution, cache lifecycle verification, reports/artifacts, and package acceptance are consolidated under AUTO-R07 (G2-01 / G3-06).
-- **Return to:** doc/09 Section 27.29 for the completed implementation boundary; doc/01 Section 88 for dated status.
-
 ## 4. Approval-gated algorithm and release follow-ups
 
 These are approval-gated algorithm objectives and optional release follow-ups. They are distinct from the engineering acceptance backlog above. No research execution, candidate selection, dependency/model acquisition, application-source change, or package validation is authorized by registration alone.
