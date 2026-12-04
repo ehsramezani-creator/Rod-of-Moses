@@ -32,45 +32,45 @@
 
 **Review baseline and evidence boundary**
 
-- Repository: \`ehsramezani-creator/Rod-of-Moses\`; authorized write branch: \`develop\`; reviewed HEAD: \`45df53b95b33b35ed9245ac5c1886a00f69936ed\`.
-- The Git tree contained 219 tracked files and was not truncated. All 26 repository instruction, engineering, automation, roadmap, analysis, and registry documents surfaced by the tree were retrieved and reviewed, including \`AGENTS.md\`, \`ROLES-CATALOG.txt\`, documents 01–17, the project-analysis reports/template, and the CSV registry. The source-code review in this pass was focused on the automation entry points, workflow, dependency manifest, CMake graph, image loader, and the source/lifecycle areas referenced by the open engineering tasks; it was not a line-by-line audit of every C++ source file.
-- The Project Owner reported a full local Configure + Debug Build/CTest + Release Build/CTest pass on code commit \`2260e972ebf46a06861fb9168ba32dc09a00b24f\`: 82/82 tests passed, zero failures, report \`20261204-115440-a65df0682d034cf08107aefd59403455\`. The current HEAD adds documentation-only commits after that code commit. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI.
+- Repository: `ehsramezani-creator/Rod-of-Moses`; authorized write branch: `develop`; reviewed HEAD: `45df53b95b33b35ed9245ac5c1886a00f69936ed`.
+- The Git tree contained 219 tracked files and was not truncated. All 26 repository instruction, engineering, automation, roadmap, analysis, and registry documents surfaced by the tree were retrieved and reviewed, including `AGENTS.md`, `ROLES-CATALOG.txt`, documents 01–17, the project-analysis reports/template, and the CSV registry. The source-code review in this pass was focused on the automation entry points, workflow, dependency manifest, CMake graph, image loader, and the source/lifecycle areas referenced by the open engineering tasks; it was not a line-by-line audit of every C++ source file.
+- The Project Owner reported a full local Configure + Debug Build/CTest + Release Build/CTest pass on code commit `2260e972ebf46a06861fb9168ba32dc09a00b24f`: 82/82 tests passed, zero failures, report `20261204-115440-a65df0682d034cf08107aefd59403455`. The current HEAD adds documentation-only commits after that code commit. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI.
 - The unchanged-source second Configure required by AUTO-R17 has not been reported.
-- Current \`develop\` has one Windows workflow, \`.github/workflows/windows-ci.yml\`, with \`workflow_dispatch\` only. No run was found for the current HEAD. The latest visible run, \`46732123231\`, targeted old commit \`ee462fdbee7b9fa6e937d96a50c3b952e19184e0\`; the two automation fixtures, vcpkg synchronization, and Configure passed, but Debug Build failed at the then-unqualified \`MediaFoundationSourceReaderOperations\` reference. Debug CTest, Release stages, and package upload were skipped. Its report/log artifact uploaded successfully and was inspected; it did not produce a current Release package.
-- Dependabot configuration is present on the default branch and on \`develop\`: weekly Monday GitHub Actions and vcpkg updates, targeting \`develop\`, with a five-PR limit per ecosystem. No open PRs, open issues, or releases were returned by the current GitHub metadata review.
-- GitHub currently reports \`develop\` as unprotected and no repository rulesets. This is a governance observation, not permission to change repository settings. Live Dependabot/code-scanning/secret-scanning alert state could not be read through the available GitHub connection; record it as UNKNOWN, not as zero alerts.
-- Current vcpkg baseline \`a4f7741c53c97354fc43222fea17955c657dd549\` resolves QtBase to 6.11.3. The Qt advisory for CVE-2026-116337 identifies an HTTP-response resource-consumption issue in Qt Network and publishes 6.11-branch patches. The project’s reachable use of the vulnerable path is not established; no dependency update or patch is authorized by this finding alone.
+- Current `develop` has one Windows workflow, `.github/workflows/windows-ci.yml`, with `workflow_dispatch` only. No run was found for the current HEAD. The latest visible run, `46732123231`, targeted old commit `ee462fdbee7b9fa6e937d96a50c3b952e19184e0`; the two automation fixtures, vcpkg synchronization, and Configure passed, but Debug Build failed at the then-unqualified `MediaFoundationSourceReaderOperations` reference. Debug CTest, Release stages, and package upload were skipped. Its report/log artifact uploaded successfully and was inspected; it did not produce a current Release package.
+- Dependabot configuration is present on the default branch and on `develop`: weekly Monday GitHub Actions and vcpkg updates, targeting `develop`, with a five-PR limit per ecosystem. No open PRs, open issues, or releases were returned by the current GitHub metadata review.
+- GitHub currently reports `develop` as unprotected and no repository rulesets. This is a governance observation, not permission to change repository settings. Live Dependabot/code-scanning/secret-scanning alert state could not be read through the available GitHub connection; record it as UNKNOWN, not as zero alerts.
+- Current vcpkg baseline `a4f7741c53c97354fc43222fea17955c657dd549` resolves QtBase to 6.11.3. The Qt advisory for CVE-2026-116337 identifies an HTTP-response resource-consumption issue in Qt Network and publishes 6.11-branch patches. The project’s reachable use of the vulnerable path is not established; no dependency update or patch is authorized by this finding alone.
 
 **Execution-group definitions**
 
-1. **Group 1 — Assistant can work directly in Git:** static source/documentation review, bounded source/test/workflow edits, Git history and diff inspection, and commit/readback on \`develop\`. Tools: GitHub repository/file search and read, GitHub Contents/Git Data operations (blob/tree/commit/ref), commit comparison/readback, and web research against official Qt, Microsoft, vcpkg, and GitHub documentation. I cannot compile or execute the changed code through these Git operations.
-2. **Group 2 — Assistant can prepare/use GitHub automation with Git:** workflow definitions, Dependabot configuration review, report schemas, Actions run/job/log/artifact inspection, and deterministic automation design. Tools: GitHub Actions, \`windows-ci.yml\`, GitHub Actions run/job/log/artifact APIs, Dependabot, and the existing LDM/report fixtures. Important limitation: the connected GitHub operations available for this project can inspect runs and artifacts but do not expose a workflow-dispatch operation. A new \`workflow_dispatch\` run must be started by the Project Owner in GitHub Actions or with GitHub CLI. No run may be started until the owner gives new explicit authorization.
-3. **Group 3 — Owner’s computer or physical environment is required:** Windows PowerShell, CMake, MSBuild, CTest, GUI interaction, physical Webcam/DirectCapture devices, real driver behavior, performance/memory profiling, and clean-machine package launch. Tools: the exact authorized working copy, \`tools/rod-dev.ps1\`, \`tools/rod-build.ps1\`, CMake/MSBuild/CTest, Windows diagnostics, the actual application, and the target devices. The only permitted local working-copy root is \`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`; never create or use an alternate clone/worktree.
+1. **Group 1 — Assistant can work directly in Git:** static source/documentation review, bounded source/test/workflow edits, Git history and diff inspection, and commit/readback on `develop`. Tools: GitHub repository/file search and read, GitHub Contents/Git Data operations (blob/tree/commit/ref), commit comparison/readback, and web research against official Qt, Microsoft, vcpkg, and GitHub documentation. I cannot compile or execute the changed code through these Git operations.
+2. **Group 2 — Assistant can prepare/use GitHub automation with Git:** workflow definitions, Dependabot configuration review, report schemas, Actions run/job/log/artifact inspection, and deterministic automation design. Tools: GitHub Actions, `windows-ci.yml`, GitHub Actions run/job/log/artifact APIs, Dependabot, and the existing LDM/report fixtures. Important limitation: the connected GitHub operations available for this project can inspect runs and artifacts but do not expose a workflow-dispatch operation. A new `workflow_dispatch` run must be started by the Project Owner in GitHub Actions or with GitHub CLI. No run may be started until the owner gives new explicit authorization.
+3. **Group 3 — Owner’s computer or physical environment is required:** Windows PowerShell, CMake, MSBuild, CTest, GUI interaction, physical Webcam/DirectCapture devices, real driver behavior, performance/memory profiling, and clean-machine package launch. Tools: the exact authorized working copy, `tools/rod-dev.ps1`, `tools/rod-build.ps1`, CMake/MSBuild/CTest, Windows diagnostics, the actual application, and the target devices. The only permitted local working-copy root is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`; never create or use an alternate clone/worktree.
 
 ### Group 1 — Direct Git work by the assistant
 
 **G1-01 / P0 — AUTO-R18: enforce the single local root and Git-tracked source snapshot**
 
-- Finding: \`rod-dev.ps1\` accepts an arbitrary \`-RepoRoot\` and only checks for a Git repository and \`InputSource/CMakeLists.txt\`; \`rod-build.ps1\` accepts an arbitrary \`SourceDirectory\`. Neither local entry point enforces the exact owner-authorized working-copy root. \`Copy-SourceTree\` recursively copies all files under InputSource, Adaptor, and Algorithms rather than using Git’s tracked-file list, so ignored/untracked files can enter the generated source snapshot.
-- Work: add a fail-closed local-root check to both local entry points; distinguish an explicitly identified GitHub-hosted runner from local execution; permit temporary fixture roots only through a narrow test-only opt-in; construct source snapshots from the Git-tracked file manifest (for example, \`git ls-files -z\`) rather than arbitrary recursive contents; preserve the existing no-delete/no-clean build-tree policy.
+- Finding: `rod-dev.ps1` accepts an arbitrary `-RepoRoot` and only checks for a Git repository and `InputSource/CMakeLists.txt`; `rod-build.ps1` accepts an arbitrary `SourceDirectory`. Neither local entry point enforces the exact owner-authorized working-copy root. `Copy-SourceTree` recursively copies all files under InputSource, Adaptor, and Algorithms rather than using Git’s tracked-file list, so ignored/untracked files can enter the generated source snapshot.
+- Work: add a fail-closed local-root check to both local entry points; distinguish an explicitly identified GitHub-hosted runner from local execution; permit temporary fixture roots only through a narrow test-only opt-in; construct source snapshots from the Git-tracked file manifest (for example, `git ls-files -z`) rather than arbitrary recursive contents; preserve the existing no-delete/no-clean build-tree policy.
 - Tests: add fixtures for exact local root acceptance, wrong-root rejection, explicit hosted-runner mode, test-fixture mode, and exclusion of ignored/untracked files. Do not introduce any silent bypass.
-- Tools: direct Git edits to \`tools/rod-dev.ps1\`, \`tools/rod-build.ps1\`, and \`tools/tests/automation-runner.e2e.tests.ps1\`; use \`automation-all.tests.ps1\` as the single fixture entry point where practical; GitHub readback/diff. Windows execution remains Group 3.
+- Tools: direct Git edits to `tools/rod-dev.ps1`, `tools/rod-build.ps1`, and `tools/tests/automation-runner.e2e.tests.ps1`; use `automation-all.tests.ps1` as the single fixture entry point where practical; GitHub readback/diff. Windows execution remains Group 3.
 - Done when: all local invocations fail closed outside the exact path; CI and isolated fixtures work only through explicit scoped modes; source snapshot contains only the intended tracked source inputs; Windows PowerShell fixtures pass. Do not run those fixtures on the owner’s computer without explicit request.
 
 **G1-02 / P1 — AUTO-R19: harden the Windows workflow’s action and credential trust**
 
-- Finding: the \`develop\` workflow references \`actions/checkout@v7\` and \`actions/upload-artifact@v7\` by mutable tags. Checkout does not explicitly disable persisted credentials although the workflow only needs read access. Workflow permissions are already restricted to \`contents: read\`, which should remain.
-- Work: verify current upstream action releases and pin each third-party Action to a full immutable commit SHA, or adopt GitHub’s workflow dependency lockfile if supported by the repository’s chosen workflow model. Set \`persist-credentials: false\` for checkout unless a documented step requires Git credentials. Keep permissions least-privilege. Review report/log artifact contents and retention before public upload. The SHAs observed in the historical run log are evidence of what that run resolved, not automatically approved pins; re-verify before use.
-- Optional cleanup: the repository already has \`automation-all.tests.ps1\`, which invokes both fixture suites, while the workflow lists the two child scripts separately. Decide whether to use the aggregator as the single workflow entry point to reduce drift.
-- Tools: GitHub direct edits to \`.github/workflows/windows-ci.yml\` and fixture scripts; official GitHub Actions secure-use documentation; Dependabot for future action-version PRs; GitHub readback. Static validation can be prepared in Git; actual workflow execution is Group 2 and separately gated.
+- Finding: the `develop` workflow references `actions/checkout@v7` and `actions/upload-artifact@v7` by mutable tags. Checkout does not explicitly disable persisted credentials although the workflow only needs read access. Workflow permissions are already restricted to `contents: read`, which should remain.
+- Work: verify current upstream action releases and pin each third-party Action to a full immutable commit SHA, or adopt GitHub’s workflow dependency lockfile if supported by the repository’s chosen workflow model. Set `persist-credentials: false` for checkout unless a documented step requires Git credentials. Keep permissions least-privilege. Review report/log artifact contents and retention before public upload. The SHAs observed in the historical run log are evidence of what that run resolved, not automatically approved pins; re-verify before use.
+- Optional cleanup: the repository already has `automation-all.tests.ps1`, which invokes both fixture suites, while the workflow lists the two child scripts separately. Decide whether to use the aggregator as the single workflow entry point to reduce drift.
+- Tools: GitHub direct edits to `.github/workflows/windows-ci.yml` and fixture scripts; official GitHub Actions secure-use documentation; Dependabot for future action-version PRs; GitHub readback. Static validation can be prepared in Git; actual workflow execution is Group 2 and separately gated.
 - Done when: action references are immutable/locked, checkout credentials are not persisted unnecessarily, permissions remain minimal, fixture invocation has one clear source of truth, and workflow behavior is verified only under a new owner-authorized run.
 
 **G1-03 / P1 — AUTO-MAINT: source and dependency security triage**
 
-- Re-check the current \`TemplateImageLoader.h\`: it reads the selected file with \`QFile::readAll()\`, then decodes it with \`cv::imdecode\`; the current check only rejects empty data or a byte count above \`int\` maximum. There is no practical file-byte or decoded-dimension/pixel budget. Define safe limits and a pre-decode strategy before implementing a cap; the exact limits require owner agreement because they affect supported template sizes.
+- Re-check the current `TemplateImageLoader.h`: it reads the selected file with `QFile::readAll()`, then decodes it with `cv::imdecode`; the current check only rejects empty data or a byte count above `int` maximum. There is no practical file-byte or decoded-dimension/pixel budget. Define safe limits and a pre-decode strategy before implementing a cap; the exact limits require owner agreement because they affect supported template sizes.
 - Verify the vcpkg QtBase 6.11.3 port at the pinned baseline against the official CVE-2026-116337 6.11 patches; re-check current source/dependency reachability for Qt Network. The CVE is a triage item, not a confirmed exploitable application defect. Do not change the vcpkg baseline or apply an upstream patch without owner approval and Windows validation.
 - Read current GitHub Security/Dependabot alerts in the owner’s GitHub UI because the available connection did not expose those alert endpoints. Continue manual Dependabot PR review; never auto-merge.
-- Record the current branch-governance observation (\`develop\` unprotected, no rulesets) and ask the owner whether to configure protection. No repository/account/security settings are changed by this plan.
+- Record the current branch-governance observation (`develop` unprotected, no rulesets) and ask the owner whether to configure protection. No repository/account/security settings are changed by this plan.
 - Tools: GitHub source/dependency inspection, official Qt advisory and vcpkg baseline/port files, web research, and GitHub Security/Dependabot UI for data unavailable to the connection.
 
 **G1-04 / P1 — reconcile stale status text without reopening completed tasks**
@@ -95,7 +95,7 @@
 **G1-07 / P3 — ENG-R19 and ALG-2B Phase 2: prepare the manager integration, but respect the deferral**
 
 - The accepted AlgorithmManager boundary and ALG-2B Phase 1 structural separation are present and owner-validated. Phase 2 remains deferred until the Project Owner declares Input Sources and Adaptor complete.
-- After that explicit gate, implement application-level AlgorithmManager ownership, register TemplateMatching as an ordinary \`IAlgorithmModule\`, provide generic/module-specific management UI, and route normalized frames through the manager. Keep MainWindow limited to input sources and Adaptor.
+- After that explicit gate, implement application-level AlgorithmManager ownership, register TemplateMatching as an ordinary `IAlgorithmModule`, provide generic/module-specific management UI, and route normalized frames through the manager. Keep MainWindow limited to input sources and Adaptor.
 - Tools: GitHub direct source/CMake/test/document edits; local Debug/Release and GUI acceptance are Group 3. No Phase 2 implementation before the owner gate.
 
 **G1-08 / P3 — CV-EVAL: prepare an evidence-backed CV candidate comparison after scope approval**
@@ -112,26 +112,26 @@
 
 **G2-01 / P2 — AUTO-R07: complete the authorized Windows CI and report/package evidence**
 
-- Existing toolchain: \`.github/workflows/windows-ci.yml\` on standard \`windows-latest\`, \`tools/rod-dev.ps1 validate\`, Schema v2 reports, fixture scripts, and GitHub Actions artifact/log APIs.
-- The workflow is manual-only on \`develop\`. The previous bounded hosted authorization was consumed by run \`46732123231\`; no new run is authorized until the Project Owner explicitly asks. The connected GitHub tool can inspect runs, jobs, logs, and artifacts, but cannot dispatch a new workflow. The owner must start it in Actions UI or with GitHub CLI after the workflow hardening and local validation steps are ready.
+- Existing toolchain: `.github/workflows/windows-ci.yml` on standard `windows-latest`, `tools/rod-dev.ps1 validate`, Schema v2 reports, fixture scripts, and GitHub Actions artifact/log APIs.
+- The workflow is manual-only on `develop`. The previous bounded hosted authorization was consumed by run `46732123231`; no new run is authorized until the Project Owner explicitly asks. The connected GitHub tool can inspect runs, jobs, logs, and artifacts, but cannot dispatch a new workflow. The owner must start it in Actions UI or with GitHub CLI after the workflow hardening and local validation steps are ready.
 - Acceptance: one current-HEAD run completes automation fixtures, Configure, Debug Build/CTest, Release Build/CTest, report validation and package collection; retrieve and inspect the artifacts. The owner must separately launch the package on a clean Windows machine (Group 3).
 - Cost: standard GitHub-hosted runners in public repositories are documented as free; do not use larger runners or paid fallback. Preserve the project’s $0 additional-spend rule and explicit run authorization.
 
 **G2-02 / P3 — AUTO-MAINT: recurring Dependabot and GitHub maintenance**
 
-- Use existing weekly Dependabot updates for GitHub Actions and vcpkg, targeting \`develop\`. I can inspect PR metadata/diffs and advise; the owner reviews/accepts dependency changes. Never auto-merge.
+- Use existing weekly Dependabot updates for GitHub Actions and vcpkg, targeting `develop`. I can inspect PR metadata/diffs and advise; the owner reviews/accepts dependency changes. Never auto-merge.
 - I can inspect public repository metadata and Actions logs/artifacts through GitHub. The owner must inspect Security alerts in GitHub UI because the current connection could not read them. Record unknown alert state as unknown.
 
 **G2-03 / P4 — optional agentic repository automation; AUTO-R10 remains deferred**
 
-- GitHub Agentic Workflows (\`gh-aw\`) are a public-preview option for interpretive tasks such as CI-failure investigation, documentation drift, dependency research, and repository reports. They compile Markdown workflow sources into locked GitHub Actions workflows and support Copilot, Claude, OpenAI Codex, Gemini, and Pi engines.
-- This is not currently installed or configured in Rod-of-Moses. It requires GitHub CLI plus the \`gh-aw\` extension and an approved engine authentication path. The Codex engine documentation says ChatGPT subscription login is not supported; it requires an API key, workload identity, or an eligible Copilot inference path. Do not create secrets, enable a paid service, or install the extension without the owner reopening AUTO-R10.
+- GitHub Agentic Workflows (`gh-aw`) are a public-preview option for interpretive tasks such as CI-failure investigation, documentation drift, dependency research, and repository reports. They compile Markdown workflow sources into locked GitHub Actions workflows and support Copilot, Claude, OpenAI Codex, Gemini, and Pi engines.
+- This is not currently installed or configured in Rod-of-Moses. It requires GitHub CLI plus the `gh-aw` extension and an approved engine authentication path. The Codex engine documentation says ChatGPT subscription login is not supported; it requires an API key, workload identity, or an eligible Copilot inference path. Do not create secrets, enable a paid service, or install the extension without the owner reopening AUTO-R10.
 - GitHub Copilot Automations are not an option for the current repository visibility: GitHub documents that they are available only in private/internal repositories, while Rod-of-Moses is public. Do not recommend converting repository visibility merely to obtain this feature.
 - Deterministic Actions remain the correct tool for reproducible Build/CTest; an agentic workflow would be supplemental and must use narrow permissions and safe outputs.
 
 **G2-04 / P4 — AUTO-R14 shared automation settings, only if reopened**
 
-- \`automation-settings.ps1\` and \`automation.settings.json\` exist, but the Native \`rod-dev.ps1\` and \`rod-build.ps1\` entry points do not consume them. The owner deferred integration pending Windows validation and an explicit resume decision.
+- `automation-settings.ps1` and `automation.settings.json` exist, but the Native `rod-dev.ps1` and `rod-build.ps1` entry points do not consume them. The owner deferred integration pending Windows validation and an explicit resume decision.
 - If reopened, use the existing PowerShell helper/config, both Native entry points, and Windows fixtures to reconcile Vcpkg-root precedence, configuration, parallelism, triplet, and local/CI distinctions. Do not modify the pair before the owner reopens the task.
 
 ### Group 3 — tasks that require the owner’s Windows computer or physical environment
@@ -139,13 +139,13 @@
 **G3-01 / P0 — AUTO-R17: unchanged-source repeat Configure acceptance**
 
 - After AUTO-R18 is implemented and its local-root behavior is reviewed, run the documented Configure action from the exact authorized working copy. Confirm the source manifest reports zero changed/new files on the unchanged second run. Then verify that the subsequent build does not recompile the full source tree unnecessarily.
-- Use \`tools/rod-dev.ps1 configure\` and the existing persistent LDM workspace; preserve the build tree, source-snapshot backups, reports, and unrelated files. Do not delete the cache to make the check pass.
+- Use `tools/rod-dev.ps1 configure` and the existing persistent LDM workspace; preserve the build tree, source-snapshot backups, reports, and unrelated files. Do not delete the cache to make the check pass.
 
 **G3-02 / P1 — ENG-R22: qualify real backend lifecycle and cancellation**
 
 - Direct: test actual selected-HWND/WGC acquisition, Map/readback misses, close, resize, source switch, and device/window destruction.
 - Recorded: test real OpenCV decoder read/seek/close behavior on representative media, including large or damaged files and a close/seek while the worker is busy.
-- Webcam: test a real \`IMFSourceReader\`, physical disconnect/reconnect, device removal/preemption, Flush/callback ordering, and COM/Media Foundation teardown.
+- Webcam: test a real `IMFSourceReader`, physical disconnect/reconnect, device removal/preemption, Flush/callback ordering, and COM/Media Foundation teardown.
 - Record per-operation maximum observed blocking, cancellation result, worker termination/reap, and resource lifetime. A worker kill is containment, not cooperative cancellation; do not claim a hard bound from a fake reader or generated-video fixture.
 - Use the existing LDM validation and focused CTest targets first; then the real GUI/device workflows. No Page Heap, stress, or long-running test without a separate explicit request.
 
@@ -211,7 +211,7 @@
 
 **Closed work not to reopen by default:** ENG-R18 GUI lifecycle acceptance; ENG-R26-PI process-isolation implementation/closeout; AUTO-R15 and AUTO-R16; R-20, R-23, R-24, R-25, R-29, and R-30. Their adjacent open acceptance work remains separately listed above.
 
-**Execution policy:** all Git writes stay on \`develop\`; other branches are read-only. Local work must use exactly \`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`. The assistant may author source/tests/docs/workflows directly in Git but must not claim local validation. The owner runs Group 3 steps. No additional Actions/cloud run or spend without explicit authorization.
+**Execution policy:** all Git writes stay on `develop`; other branches are read-only. Local work must use exactly `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. The assistant may author source/tests/docs/workflows directly in Git but must not claim local validation. The owner runs Group 3 steps. No additional Actions/cloud run or spend without explicit authorization.
 
 ## 2. Active engineering and acceptance backlog
 
@@ -688,7 +688,7 @@ Review boundary: this was the implementer's static source/documentation review o
 
 The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
 
-\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`
 
 All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
 
