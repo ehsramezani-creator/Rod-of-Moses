@@ -1915,7 +1915,7 @@ ENG-R22 remains open only for the separate real-backend lifecycle/cancellation a
 
 ## 33. DS-01 implementation decision and evidence boundary (2026-12-05)
 
-The Project Owner approved the typed FrameCore diagnostics contract, Worker protocol 1.3, matched app/worker compatibility policy, and dependent implementation/tests/docs. Implementation code and focused test definitions are prepared on `develop`.
+The Project Owner approved the typed FrameCore diagnostics contract, Worker protocol 1.3, matched app/worker compatibility policy, and dependent implementation/tests/docs. Implementation code and focused test definitions are committed on `develop` as `35b95ae08339c01e186608e4a608ef7f1a6afe36`; all 34 changed files were read back.
 
 The collector is bounded (256 lifecycle records, operation/stage aggregates, cursor snapshots, explicit dropped-record incompleteness). High-frequency Read and Media Foundation callback stages aggregate without per-frame ring writes. Protocol 1.3 carries bounded DiagnosticsSnapshot and final ShutdownResult messages. Parent and CapturePipeline telemetry are opt-in and are included as separate report sections. Local JSON output is atomic, capped at 160 KiB, and excludes sensitive source/device/window/process identifiers.
 

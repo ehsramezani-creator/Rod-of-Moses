@@ -359,7 +359,7 @@ The Project Owner explicitly approved the typed FrameCore diagnostics contract, 
 
 Next validation sequence:
 
-1. Commit the reviewed implementation on `develop`.
+1. Implementation committed on `develop`: `35b95ae08339c01e186608e4a608ef7f1a6afe36` (parent `498353fe66886fc23bc72993b30374a8bea7bb44`); all 34 changed files were read back from Git.
 2. The Project Owner manually dispatches the existing Windows Build and Test workflow on `develop`: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/workflows/windows-ci.yml (no inputs; this assistant does not dispatch it).
 3. Fast-forward the owner's existing Windows working copy without deleting or replacing unrelated/untracked files, then run the repository's full Debug/Release validation entry point.
 4. Launch the Release package with `ROD_CAPTURE_DIAGNOSTICS=1`, perform WGC, representative Recorded/OpenCV, and both physical Media Foundation camera scenarios, and inspect the generated JSON report. Measure diagnostics-off/on overhead on the same workload.

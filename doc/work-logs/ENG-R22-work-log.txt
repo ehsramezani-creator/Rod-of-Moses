@@ -903,3 +903,12 @@ End of ENG-R22 Work Log.
 - After the implementation commit, the owner manually dispatches the existing Windows Build and Test workflow on `develop`: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/workflows/windows-ci.yml. The assistant does not dispatch it.
 - After hosted validation, the owner fast-forwards the existing Windows working copy without deleting unrelated/untracked files, runs `tools/rod-dev.ps1 validate`, and performs real WGC, Recorded/OpenCV, and physical Media Foundation scenarios with diagnostics enabled. The owner also compares diagnostics-off/on overhead on the same workload.
 - All active backends remain Containment-only / not Bounded-qualified. Instrumentation does not establish cooperative cancellation or a maximum Stop-to-return contract. OpenCV Webcam fallback support remains a separate decision. WL-06 is not triggered; WL-07/WL-08 remain open.
+
+
+### Commit and readback checkpoint
+
+- Implementation commit: `35b95ae08339c01e186608e4a608ef7f1a6afe36`; parent: `498353fe66886fc23bc72993b30374a8bea7bb44`.
+- Branch: `develop`; branch HEAD was read back as the implementation commit.
+- Commit contains 34 modified files, no added/deleted paths, no workflow or CMake changes. All 34 changed files were fetched again from the exact commit and their Git blob SHAs/content lengths verified.
+- No Build, CTest, GUI, hardware, profiling, package, or Actions run was performed. Compile/test status remains UNKNOWN.
+- Next owner action: manually dispatch Windows Build and Test workflow on `develop`, then perform owner-computer Debug/Release, GUI/device, and overhead validation. The workflow was not dispatched by the assistant.
