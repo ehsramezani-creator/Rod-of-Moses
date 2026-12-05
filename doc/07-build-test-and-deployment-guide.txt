@@ -766,3 +766,19 @@ Run #696 (`47437809847`) targets `develop` commit `0fc66e7799068cf20ce24fed51df1
 - The prior run #695 (`47415772710`) failed Debug CTest 42/43 at the DirectCapture rapid-resize assertion on `8efef236`; the timer-driven repaint fixture change is in `689c694`. Run #696 is the current-head attempt after that change and after workflow separation.
 
 **Evidence status:** live GitHub Actions status observed on 2026-12-05; run still active. No Configure/Build/CTest result, report artifact, package artifact, or clean-machine launch result is claimed until the run completes and its logs/artifacts are inspected. Do not dispatch another workflow while this run is active; any subsequent run needs explicit owner authorization.
+
+
+## 23. GitHub Actions validation handoff and evidence recording — 2026-12-05
+
+For each completed development work item, evaluate whether a current GitHub Actions workflow validates the changed scope. This is a workflow-selection and owner-handoff step, not an instruction to run CI automatically.
+
+- Inspect the workflow file on the current branch; verify its trigger, branch guard, required inputs, jobs, test commands, timeout, and artifact/report steps. Choose the narrowest suitable workflow that provides meaningful validation.
+- When applicable, give the Project Owner the direct workflow page URL and the intended branch/input values. For `workflow_dispatch`, the owner opens the link and starts the run in GitHub. Do not dispatch, rerun, cancel, or change workflow configuration without separate explicit authorization.
+- If no workflow covers the changed scope, or the work is documentation-only and no meaningful automated validation is available, state that no suitable CI run applies. Never send an unrelated workflow link merely to satisfy the handoff.
+- After the owner provides a run URL, inspect the run metadata, job steps, logs, generated reports, and artifacts as needed. Record the workflow/run URL, run number, branch, exact source commit, conclusion, test counts, cache classification, and artifact outcomes only when actually verified.
+- Keep hosted CI separate from local Build/CTest, GUI, physical hardware/device, and clean-machine package evidence. A successful CI run proves only the checks actually executed by that workflow on that commit and runner.
+- Check for an already active matching run before recommending another dispatch. Respect manual approval, branch restrictions, timeout/cost controls, and all repository instructions.
+
+The current manual Windows workflows have distinct scopes: `automation-ci.yml` for PowerShell automation fixtures, `windows-dependencies.yml` for vcpkg dependency/cache preparation, and `windows-ci.yml` for Windows application Configure, Debug/Release Build/CTest, reports, and Release package. Select among them based on the work actually changed; do not assume one workflow validates all three scopes.
+
+See also Section 17 of `doc/08-development-and-git-workflow.txt` for the repository-wide development handoff rule.

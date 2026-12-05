@@ -69,6 +69,12 @@ This rule governs the Project Owner's local computer. It does not imply that the
 13. Report changed paths, commit SHA, exact verification performed, checks not run, evidence class, and unresolved risks.
 14. Do not treat a commit, static inspection, test definition, or role assignment as owner acceptance.
 
+### After implementation: GitHub Actions handoff
+15. At the end of each bounded development task, determine whether an enabled GitHub Actions workflow actually validates the changed scope. If so, prepare and provide its direct workflow page/dispatch link, with the intended branch (normally `develop`) and any required inputs. If no suitable workflow exists or the change is not meaningfully covered by CI, state that explicitly instead of presenting an unrelated workflow.
+16. The Project Owner starts manually dispatched workflows from the supplied link. Preparing a link is not permission to dispatch, rerun, cancel, or otherwise operate a workflow. Never claim that a run has started until GitHub reports it.
+17. After the owner starts the workflow, use the supplied run URL (or identify the exact run from GitHub) to inspect its status, job steps, logs, reports, and artifacts as relevant. Report the exact commit, branch, conclusion, test counts, cache/artifact facts, and failures; distinguish CI evidence from owner-run local, GUI, hardware, and clean-machine validation. Record results in the owning canonical document and update the backlog only when task status or acceptance changes.
+18. Do not start a new run while an applicable run is already active unless the owner explicitly requests another run and its purpose is clear. Respect workflow scope, manual dispatch requirements, approval gates, and the repository's cloud-spend/security limits.
+
 ## 4. Role assignment and this agent's operating role
 
 Start with `ROLES-CATALOG.txt`, select the smallest role set that covers the task, and read the corresponding role sections.

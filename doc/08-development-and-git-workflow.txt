@@ -185,3 +185,18 @@ All manual project work, source edits, repository-local documentation edits, Git
 This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
 
 Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 17. End-of-task GitHub Actions handoff — 2026-12-05
+
+Use this as the standard closeout step for every bounded development task, not only application-code changes:
+
+1. After the implementation/documentation work and its applicable static review are complete, inspect the current `develop` state and the available workflow definitions. Select a workflow only when its actual trigger, branch condition, inputs, and job steps cover the changed scope. Do not select a workflow merely because it exists.
+2. If a suitable workflow is manually dispatched, provide its direct GitHub Actions workflow page link, identify the intended branch (normally `develop`), and state any required inputs or UI steps. If a suitable push/PR-triggered workflow exists instead, explain its actual trigger and provide the relevant link. If no workflow applies, say so plainly and do not invent a link.
+3. Link preparation is a handoff, not execution authorization. The Project Owner starts a manual run. Do not dispatch, rerun, cancel, or change workflow settings unless the owner separately gives the relevant explicit instruction.
+4. Once the Project Owner supplies the run URL, inspect the exact run and job steps/logs; collect reports/artifacts where relevant. Verify branch, commit SHA, workflow identity, conclusion, test inventory/counts, and failure details before describing the result.
+5. Keep evidence classes separate: hosted CI does not prove physical-device, interactive GUI, clean-machine installation, or other owner-only acceptance unless those checks are explicitly performed by that run. Do not call a task complete solely because the workflow link was supplied or a run started.
+6. Record the run URL and exact evidence in the owning canonical document; update the central backlog only if the validation changes task status, acceptance, or blockers. Avoid duplicate history entries and do not overwrite a newer active run.
+7. Before handing over a new link, check whether a relevant run is already active. Do not create overlapping or redundant runs without an explicit owner request.
+
+This handoff applies across development tasks where relevant CI exists. It does not require CI for changes that no available workflow can meaningfully validate, and it does not override explicit validation, approval, branch, or cloud-spend restrictions in root `AGENTS.md`.
