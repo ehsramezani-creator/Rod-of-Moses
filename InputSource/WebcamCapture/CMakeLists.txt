@@ -26,6 +26,7 @@ endif()
 
 # Reusable webcam capture library
 add_library(WebcamCapture STATIC
+    include/WebcamPerspectiveRectifier.h
     src/AsyncSourceReaderSession.cpp
     src/WebcamCapture.cpp
     src/WebcamFrameSource.cpp

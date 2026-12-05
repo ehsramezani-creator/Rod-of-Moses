@@ -1,5 +1,6 @@
 #include "WebcamCapture.h"
 #include "WebcamFrameSource.h"
+#include "WebcamPerspectiveRectifier.h"
 #include "detail/AsyncFrameState.h"
 #include "detail/AsyncSourceReaderCallback.h"
 #include "detail/AsyncSourceReaderSession.h"
@@ -8,6 +9,7 @@
 #include <opencv2/core/mat.hpp>
 
 #include <iostream>
+#include <cmath>
 #include <chrono>
 #include <string>
 #include <memory>
@@ -37,6 +39,78 @@ namespace
             std::cerr << "[FAIL] " << description << '\n';
             ++failures;
         }
+    }
+
+    void testWebcamPerspectiveRectifier()
+    {
+        constexpr std::uint32_t width = 320;
+        constexpr std::uint32_t height = 240;
+        cv::Mat source(static_cast<int>(height), static_cast<int>(width), CV_8UC3);
+        for (int y = 0; y < source.rows; ++y)
+            for (int x = 0; x < source.cols; ++x)
+                source.at<cv::Vec3b>(y, x) = cv::Vec3b(
+                    static_cast<unsigned char>(x % 251),
+                    static_cast<unsigned char>(y % 251),
+                    static_cast<unsigned char>((x + y) % 251));
+
+        framecore::WebcamPerspectiveCalibrationV1 identity;
+        identity.sourceWidth = width;
+        identity.sourceHeight = height;
+        identity.revision = 1;
+        identity.corners = {0.0, 0.0, static_cast<double>(width), 0.0,
+                            static_cast<double>(width), static_cast<double>(height),
+                            0.0, static_cast<double>(height)};
+        framecore::WebcamPerspectiveRectifier identityRectifier(identity);
+        check(identityRectifier.prepare(width, height),
+              "Full-frame four-corner calibration prepares an identity rectifier");
+        cv::Mat identityOutput;
+        check(identityRectifier.rectify(source, identityOutput),
+              "Identity perspective rectifier produces an output frame");
+        check(identityOutput.size() == source.size() &&
+              cv::norm(identityOutput, source, cv::NORM_INF) == 0.0,
+              "Identity calibration preserves every source pixel");
+
+        framecore::WebcamPerspectiveCalibrationV1 skewed;
+        skewed.sourceWidth = width;
+        skewed.sourceHeight = height;
+        skewed.revision = 2;
+        skewed.corners = {40.0, 30.0, 280.0, 20.0,
+                          300.0, 210.0, 20.0, 220.0};
+        framecore::WebcamPerspectiveRectifier rectifier(skewed);
+        check(rectifier.prepare(width, height),
+              "Skewed convex four-corner calibration prepares a perspective transform");
+        cv::Mat rectified;
+        check(rectifier.rectify(source, rectified) &&
+              rectified.size() == source.size() && rectified.type() == source.type(),
+              "Perspective correction returns a same-sized image");
+
+        const auto& matrix = rectifier.rectifiedToSource();
+        const double outputCorners[4][2] = {
+            {0.0, 0.0}, {static_cast<double>(width), 0.0},
+            {static_cast<double>(width), static_cast<double>(height)},
+            {0.0, static_cast<double>(height)}
+        };
+        bool cornersMapBack = true;
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            const double x = outputCorners[i][0];
+            const double y = outputCorners[i][1];
+            const double denominator = matrix[6] * x + matrix[7] * y + matrix[8];
+            const double mappedX = (matrix[0] * x + matrix[1] * y + matrix[2]) / denominator;
+            const double mappedY = (matrix[3] * x + matrix[4] * y + matrix[5]) / denominator;
+            cornersMapBack = cornersMapBack &&
+                std::abs(mappedX - skewed.corners[i * 2]) < 1.0e-4 &&
+                std::abs(mappedY - skewed.corners[i * 2 + 1]) < 1.0e-4;
+        }
+        check(cornersMapBack,
+              "Rectified-frame pixel-edge corners map back to the selected camera quadrilateral");
+
+        auto invalid = skewed;
+        invalid.corners = {40.0, 30.0, 300.0, 210.0,
+                           280.0, 20.0, 20.0, 220.0};
+        framecore::WebcamPerspectiveRectifier invalidRectifier(invalid);
+        check(!invalidRectifier.prepare(width, height),
+              "Crossed four-corner calibration is rejected");
     }
 
     void testAsyncFrameState()
@@ -662,6 +736,7 @@ namespace
 int main()
 {
     std::cout << "=== WebcamCapture Unit Tests ===\n\n";
+    testWebcamPerspectiveRectifier();
     testAsyncFrameState();
     testAsyncMediaEventFailure();
     testInjectableSourceReaderSession();

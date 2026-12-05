@@ -2,6 +2,7 @@
 
 #include "FrameSource.h"
 #include "WebcamCapture.h"
+#include "WebcamPerspectiveRectifier.h"
 
 namespace framecore
 {
@@ -32,10 +33,7 @@ private:
     std::uint64_t geometryCalibrationRevision_ = 0;
     bool geometryRectified_ = false;
     std::optional<WebcamPerspectiveCalibrationV1> calibration_;
-    bool calibrationPrepared_ = false;
-    cv::Mat sourceToRectified_;
-    std::array<double, 9> rectifiedToSource_{};
-    bool prepareCalibration(std::uint32_t width, std::uint32_t height);
+    std::unique_ptr<WebcamPerspectiveRectifier> rectifier_;
     WebcamCapture capture_;
 };
 
