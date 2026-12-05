@@ -803,3 +803,17 @@ Establish a rolling baseline from at least 3–5 comparable successful applicati
 - vcpkg manifest mode and per-manifest installed trees: https://learn.microsoft.com/en-us/vcpkg/consume/manifest-mode
 - CMake profiling options (--profiling-format, --profiling-output): https://cmake.org/cmake/help/latest/manual/cmake.1.html
 - GitHub-hosted runner image definitions and image-change history: https://github.com/actions/runner-images
+### 15.6 Run #698 log-level timing review — 2026-12-05
+
+A read-only review of the complete Run #698 job log adds useful detail to the baseline:
+- The Configure stage began at 09:46:22.406 UTC. The source snapshot copied 182 tracked files; the copy completion was logged at 09:46:23.218 and the CMake process was invoked at 09:46:23.407. Snapshot preparation therefore took about one second in this run, not tens of minutes.
+- CMake reported `Configuring done (56.8s)` and `Generating done (1.5s)`; the enclosing rod-dev Configure stage reported 59.71 s.
+- During the vcpkg manifest operation, the log reports 24 packages restored from the binary cache in 25 s, followed by `All requested installations completed successfully in: 2.7 s`. Per-package ABI hashes and handling times are present. No long source-build operation is evident in this successful run.
+- The GitHub cache action reported `cache-hit: false`, but its log explicitly says it restored the prior preparation key `...-prepare-47459426022-1`. This is a prefix restore, not a complete cache miss and not an exact-key hit. These three states must remain distinct in future reports.
+- The first CMake stdout line appears about 58.5 s after the command line in the timestamped log. However, the vcpkg restore summary itself reports 25 s and output may be buffered; the timestamp gap cannot be assigned to CMake startup or any single phase. It is an unresolved timing boundary, not a root-cause diagnosis.
+
+**Updated diagnostic priority:** source-snapshot preparation was about one second and vcpkg manifest work is materially faster than the historical multi-hour configure, but CMake's 56.8-second configure still needs phase-level explanation. The next instrumentation should separately time (a) snapshot preparation, (b) the external CMake process wall time, (c) vcpkg binary restore and manifest install where independently observable, and (d) CMake configure-script execution via an opt-in Google Trace profile. Compare trace event duration with process wall time; do not assume the trace covers external processes or all generator/toolchain startup work.
+
+Also improve run metadata capture in the same bounded instrumentation proposal: record `ImageOS`/`ImageVersion` when present, PowerShell and Git versions, CMake and vcpkg versions/revision, selected Visual Studio/MSVC compiler path/version, manifest SHA-256, cache primary/matched key and exact-hit state, package restore count, and source-snapshot file count. Do not infer prefix restore solely from `cache-hit: false`; preserve the actual matched key or action log evidence.
+
+**No code/workflow change is included in this section.** This is a log-analysis result and a refined instrumentation specification only.

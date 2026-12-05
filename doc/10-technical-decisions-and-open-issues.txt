@@ -1852,3 +1852,15 @@ The uploaded Release ZIP (artifact ID `15927455179`, 15,113,315 bytes) was downl
 7. Do not switch runner labels, alter cache behavior, add scheduled cache warming, increase runner size or parallelize builds without measurements and owner approval.
 
 This is a documentation/research decision only. No workflow, source, cache setting, runner setting, dispatch, or hosted execution was changed. The detailed prevention plan and official references are in document 11 Section 15. A new tracked follow-up, AUTO-R08, is registered in the central backlog.
+## 26.84 Run #698 timing decomposition and next diagnostic target — 2026-12-05
+
+Read-only inspection of the complete Run #698 job log found:
+- Source snapshot copied 182 tracked files in about one second before CMake invocation.
+- CMake reported configure 56.8 s and generate 1.5 s; rod-dev's enclosing Configure stage was 59.71 s.
+- vcpkg restored 24 binary packages in 25 s and completed package installation in 2.7 s, with package ABI hashes logged.
+- GitHub cache `cache-hit` was false, but the action restored the prior preparation cache key. This was a prefix restore, not a complete miss or exact-key hit.
+- The first CMake stdout line is timestamped about 58.5 s after invocation, but the log also shows buffered vcpkg restore output; that gap cannot be assigned to CMake startup. No root cause is established.
+
+**Decision:** do not change cache strategy or source-snapshot logic based on this evidence. The next bounded technical task is instrumentation-only: independently time snapshot preparation and the CMake process; expose the actual cache matched key and package-level restore outcomes; add opt-in CMake Google Trace output to an artifact and compare its event timeline against process wall time. Record runner image, PowerShell/Git/CMake/vcpkg, Visual Studio/MSVC and manifest identity. Keep external vcpkg work separate from CMake script profiling.
+
+This finding refines AUTO-R08. Implementation still requires separate owner approval; no workflow dispatch or source/workflow change is authorized by this decision.

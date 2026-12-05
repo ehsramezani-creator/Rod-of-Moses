@@ -1526,3 +1526,14 @@ The research confirmed that vcpkg binary package reuse depends on ABI compatibil
 - Do not add scheduled cache warming, alter runner/cache settings, or dispatch workflows without separate explicit owner approval.
 
 The full research references and operational safeguards are in document 11 Section 15; the technical decision is document 10 Section 26.83. AUTO-R08 was added to the central backlog for measured instrumentation and prevention work. This update changes documentation only: no workflow/source/cache/runner settings were changed, no workflow was dispatched, and no new hosted execution was performed.
+## 92. 2026-12-05 — Run #698 log-level performance decomposition
+
+A read-only review of the full Run #698 job log refined AUTO-R08. The Configure step copied 182 tracked source files in about one second before invoking CMake. CMake reported 56.8 seconds for configure and 1.5 seconds for generate. During manifest processing, vcpkg reported 24 binary packages restored in 25 seconds and all package installation handling completed in 2.7 seconds; package ABI hashes were emitted.
+
+The GitHub cache action's `cache-hit` output was false, but the log explicitly recorded restoration from the previous preparation cache key. This was a prefix restore, not a full cache miss and not an exact-key hit. Future telemetry must preserve the matched key to distinguish these cases accurately.
+
+The first CMake stdout line was timestamped about 58.5 seconds after invocation, but vcpkg's 25-second restore report appears in the same buffered output burst. The gap cannot be assigned to CMake startup or any specific phase. No root cause has been established for the remaining CMake configure time.
+
+**Next bounded diagnostic target:** instrumentation-only timing for source snapshot preparation and external CMake process wall time; explicit cache matched-key and package-level ABI/restore outcomes; optional CMake Google Trace artifact to inspect script execution separately from external vcpkg and generator/toolchain work. Capture runner image, PowerShell/Git/CMake/vcpkg and Visual Studio/MSVC versions, plus manifest hash. Review 3–5 comparable successful runs before defining alerts.
+
+No workflow or source code was changed, and no workflow was dispatched as part of this log review.
