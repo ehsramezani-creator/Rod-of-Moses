@@ -549,3 +549,17 @@ Later owner-reported validation records the WebcamCaptureUnitTests target passin
 
 The current Windows MainWindow routes Recorded, Webcam, and Direct source operations through the dedicated worker-backed CapturePipeline thread; the earlier GUI-timer capture path is historical and superseded by the Phase 2C implementation. This migration and process containment do not qualify any backend for bounded lifecycle. ENG-R22 remains open for real Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation/fallback cancellation, teardown, and maximum-blocking evidence.
 
+
+## 36. ENG-R22 / DS-01 proposed common worker diagnostics boundary — 2026-12-05
+
+The Project Owner reopened DS-01 and authorized preparation of a common diagnostics design. The detailed proposal is in \`doc/18-worker-diagnostics-design-EN.md\`.
+
+**Proposed, not implemented:** add an optional typed source-diagnostics provider, a bounded worker-side collector, parent-side lifecycle telemetry, and a versioned diagnostics snapshot transport. The parent plane records CapturePipeline Stop/retirement, controller request/completion, supervisor send/receive/deadline, worker termination/reap, and named-pipe completion. The worker plane records Open/Read/Seek/Close and backend-specific sub-operations, correlated by worker instance, request ID, source generation, and operation ID.
+
+The current worker is sequential. A diagnostics request can be serviced only between backend commands; it cannot obtain a child snapshot while a synchronous backend call is blocked. Parent-side timing and process/pipe evidence must therefore remain independently available. Graceful shutdown needs a final worker snapshot after source Close and before exit; a forced termination may legitimately have no final child snapshot.
+
+The proposed diagnostics provider is optional and separate from the mandatory \`IFrameSource\` behavior. Absence of provider data is NOT_AVAILABLE, not zero. The design is opt-in, bounded, privacy-safe, and must not perform file I/O or wait on callback threads. It does not add cancellation, alter source ownership, wire the bounded-admission predicate, or qualify a backend.
+
+**Protocol status:** current protocol remains 1.2. A 1.3 diagnostics extension and explicit matched app/worker handshake are proposed, not accepted or implemented. The app and worker are currently colocated; mixed-version behavior must be explicitly tested and may not silently degrade into false diagnostic success.
+
+**Evidence boundary:** this section records a design proposal only. No source, interface, CMake, test, or protocol implementation changed; no build/test/GUI/hardware/Actions validation ran. All three active backends remain Containment-only / not Bounded-qualified. See the central backlog and ENG-R22 Work Log Section 5.13.
