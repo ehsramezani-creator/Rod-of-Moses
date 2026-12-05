@@ -721,3 +721,18 @@ This note reconciles the historical status in Sections 18.16, 18.23, and 18.24; 
 
 **Disposition:** normal Batch A GUI/device scenarios pass. This does not change the process-isolation architecture or qualify any backend for bounded lifecycle. Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation remain Containment-only and not Bounded-qualified. Webcam OpenCV fallback remains a separate unresolved support/qualification question. ENG-R22 remains open under the central backlog.
 
+
+### 18.37 ENG-R22 / DS-01 common worker diagnostics design — 2026-12-05
+
+The Project Owner reopened DS-01 and authorized preparation of the common diagnostics design. The full proposal, including data schema, protocol compatibility, bounded storage, timing semantics, tests, and owner validation, is in \`doc/18-worker-diagnostics-design-EN.md\`.
+
+**Proposed evidence architecture:**
+- Parent telemetry remains authoritative for request start/completion, Stop intent, pipe send/receive, request timeout, termination request, process signal/reap, pipe-I/O completion, pipeline retirement, and GUI completion.
+- Worker telemetry records source Open/Read/Seek/Close and backend sub-operations. It is correlated by worker instance, request ID, source generation, and worker-local operation ID.
+- A bounded, opt-in snapshot request/response retrieves records between source commands. The worker retains Close data before source destruction and returns a final snapshot with graceful Shutdown. If a backend call blocks and the worker is terminated, the child snapshot may be unavailable; parent containment telemetry must still be retained.
+- QPC raw ticks/frequency and explicit clock-domain identity are used for durations. A sampled maximum is never represented as a contractual upper bound.
+- Direct preserves its existing internal counters; Recorded exposes synchronous OpenCV operation timing; Webcam/MF exposes ReadSample, Flush/OnFlush, pending-read, callback-quiescence, and COM/MF release milestones. Webcam OpenCV fallback remains a separate support/qualification case.
+
+**Current architecture is unchanged:** protocol 1.2 remains in place; no diagnostics interface, wire message, source instrumentation, cancellation behavior, or admission behavior was implemented. The proposed protocol 1.3 extension and FrameCore optional provider are material cross-module contracts and remain subject to explicit Project Owner approval.
+
+**Validation:** design/source inspection only. No Build, CTest, Actions, GUI, physical-device, or profiling run was performed. ENG-R22 remains open and no backend is Bounded-qualified.
