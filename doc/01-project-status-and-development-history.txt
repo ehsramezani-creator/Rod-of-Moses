@@ -1538,3 +1538,17 @@ The first CMake stdout line was timestamped about 58.5 seconds after invocation,
 **Next bounded diagnostic target:** instrumentation-only timing for source snapshot preparation and external CMake process wall time; explicit cache matched-key and package-level ABI/restore outcomes; optional CMake Google Trace artifact to inspect script execution separately from external vcpkg and generator/toolchain work. Capture runner image, PowerShell/Git/CMake/vcpkg and Visual Studio/MSVC versions, plus manifest hash. Review 3–5 comparable successful runs before defining alerts.
 
 No workflow or source code was changed, and no workflow was dispatched as part of this log review.
+
+## 93. 2026-12-05 — Run #699 instrumented Windows CI validation and stabilization
+
+The Project Owner manually ran Windows Build and Test workflow #699 after approving performance instrumentation limited to `tools/rod-dev.ps1` and `.github/workflows/windows-ci.yml`. Instrumentation commits: `83a6890d9443b5b0af8f28d2f05e1e99e7c19b5f` and `1710e00d925417b4b0fef566fedff63ed1c4112f`.
+
+- Run `47508683661`, job `145638717358`, branch `develop`, tested commit `1710e00d925417b4b0fef566fedff63ed1c4112f`.
+- Hosted job completed successfully. Debug CTest 43/43 and Release CTest 43/43; 86/86 total, zero failures.
+- Configure 48.66 s; Debug Build 72.48 s; Debug CTest 6.89 s; Release Build 94.24 s; Release CTest 5.08 s. Sum of these five stages: 227.35 s. Full workflow duration approximately 4m47s.
+- Source snapshot 0.513 s for 182 files; CMake process wall time 47.819 s; CMake-reported configure/generate 46.1/1.6 s.
+- vcpkg restored 24 packages in 16 s; manifest install 6.3 s. Cache classification: PREFIX_RESTORE from the preparation key ending `prepare-47459426022-1`, not an exact hit.
+- Runner image `windows-2025-vs2026`, ImageVersion `20261129.326.1`; PowerShell 7.6.10; MSVC 19.52.37029.0.
+- CMake Google Trace generated; Diagnostics and Release artifacts uploaded. Diagnostic JSON compiler identity fields `CxxCompiler`, `CxxCompilerFileVersion`, and `PlatformToolset` were empty; the job log itself contains compiler information.
+
+**Disposition:** CI is frozen at this working baseline; no further optimization is planned absent a concrete regression/failure. One successful instrumented run does not establish a statistical timing guarantee. Approximately 4m47s is a reference, not a promise. AUTO-R07 remains partially complete pending the separate post-split Windows Automation Tests workflow and the Project Owner's clean-machine Release launch. Neither was performed by Run #699. These gates do not block returning to the main application work. See document 11 Section 15.7, document 10 Section 26.85, and the central backlog.
