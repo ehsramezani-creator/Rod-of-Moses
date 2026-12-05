@@ -403,7 +403,7 @@ The Project Owner instructed that suggestions arising during development are not
 
 | ID | Deferred suggestion | Why deferred | Revisit gate | Current implementation status |
 |---|---|---|---|---|
-| DS-01 | Design and potentially implement a common worker diagnostics snapshot/reporting mechanism for Direct, Recorded, and Webcam, including any required protocol-versioning or compatibility changes. | This is an observability/protocol enhancement, not a demonstrated backend defect and not required to perform the currently defined owner-side qualification using evidence that is already observable. It changes a worker protocol contract and must not be introduced mid-stream. | After WL-03 through WL-08 main work is complete; review whether remaining evidence gaps justify the change and obtain the required owner approval before any contract change. | DEFERRED — no source interface, protocol, logging, instrumentation, or workflow change authorized or made. |
+| DS-01 | Design and potentially implement a common worker diagnostics snapshot/reporting mechanism for Direct, Recorded, and Webcam, including parent lifecycle timing, backend sub-operations, shutdown snapshots, and any required protocol-versioning/compatibility changes. | Owner Batch A established that existing GUI evidence cannot expose the backend timing, pending ReadSample/Flush, callback-quiescence, teardown, worker-reap, or Stop-to-return evidence needed by WL-07. The design is an observability prerequisite, not a backend defect fix or cancellation implementation. | Design prepared in `doc/18-worker-diagnostics-design-EN.md`; obtain explicit owner approval of the typed cross-module contract and matched app/worker protocol policy before any source, test, or protocol change. Then implement the complete dependent stack and validate it. | ACTIVE — DESIGN PREPARED; IMPLEMENTATION WAITING FOR OWNER APPROVAL. No source/interface/protocol/test/workflow code changed. |
 
 No other implementation proposal is opened by this register. If another suggestion becomes relevant, append it here with its rationale and revisit gate; do not mix it into the active qualification batch.
 
@@ -647,6 +647,39 @@ No monotonic timestamps, backend sub-operation durations, stop-to-return measure
 **Validation boundary:** no assistant-side Build, CTest, GUI, hardware, profiling, Page Heap, or GitHub Actions run was performed for this checkpoint. The previously reported owner local `rod-dev.ps1 validate` on the same source commit is recorded separately; it is not repeated or reclassified here.
 
 ---
+## 5.13 — DS-01 reopened: common worker diagnostics design prepared — 2026-12-05
+
+**Owner instruction:** The Project Owner explicitly removed DS-01 from deferral and authorized preparation of the common diagnostics design as a prerequisite to WL-07. The owner then requested that all Git-side work be completed, Actions validation be prepared but left for manual dispatch, and owner-computer work be identified without claiming remote execution.
+
+**Current baseline:** live `develop` at `1bb628aaa2cea5e593401b0d8e5c14d3c74ad12a`. `AGENTS.md` and the relevant role definitions were re-read. The source inspection covered the protocol, worker loop, supervisor/controller, named-pipe transport, Direct timing, Recorded OpenCV operations, and Webcam Source Reader session.
+
+### Design delivered
+
+The complete design proposal is `doc/18-worker-diagnostics-design-EN.md`. It defines:
+
+- Two evidence planes: parent-owned Stop/request/transport/process/pipe/pipeline milestones, and worker-owned source/backend metrics.
+- An optional typed diagnostics-provider boundary rather than making diagnostics mandatory on every `IFrameSource`.
+- A bounded, opt-in collector with fixed-capacity lifecycle ring, high-frequency Read aggregates, cursors, dropped-record count, and a 64 KiB snapshot ceiling.
+- Worker/request/source-generation/operation correlation and typed outcomes separate from cancellation disposition.
+- QPC tick/frequency/clock-domain semantics; sample maxima are explicitly not contractual bounds.
+- A versioned DiagnosticsSnapshot request/response and final ShutdownResult proposal; current protocol 1.2 remains unchanged until approval.
+- Source-specific Direct/WGC stages, Recorded/OpenCV calls, Webcam/MF ReadSample/Flush/OnFlush/pending-read/callback-quiescence/COM release, and a separate Webcam OpenCV-fallback disposition.
+- Privacy constraints, failure isolation, focused tests, Windows acceptance, and the post-implementation Actions handoff.
+
+### Implementation and permission boundary
+
+The design is ready for review, but its typed FrameCore diagnostics interface, worker protocol extension, and source instrumentation are material cross-module/public-contract changes. The owner's approval in this checkpoint was to reopen DS-01 and prepare the design; it did not approve those code/contract changes. Therefore no source, test, CMake, protocol, or workflow file was changed. Current protocol remains 1.2, current worker behavior remains sequential, and the existing containment-only policy/admission behavior is unchanged.
+
+### Validation and execution handoff
+
+- **Git:** design and synchronized owning-document updates are committed/read back on `develop`.
+- **GitHub Actions:** no workflow is appropriate for validating a documentation-only design. After implementation and focused tests are committed, use the existing manual `Windows Build and Test` workflow on `develop`; it has no inputs. Do not run it for this design-only commit. No dispatch was performed.
+- **Owner Windows computer:** no build, CTest, GUI, hardware, profiling, package, or local filesystem action was performed by the assistant. After implementation, the owner must run the full local validation and the real WGC/Recorded/MF scenarios with diagnostics enabled, preserving the existing authorized working copy, build/cache, and untracked files. The exact acceptance matrix is in design Sections 10–11.
+
+**Disposition:** DS-01 design preparation is complete. DS-01 implementation is pending explicit approval of the diagnostics contract and matched app/worker protocol compatibility policy. WL-03/WL-04/WL-05 remain PARTIAL; all three active backends remain Containment-only / not Bounded-qualified; ENG-R22 remains IN PROGRESS.
+
+---
+
 ## 6. Execution plan and checkpoint ledger
 
 The following sequence is a work-log execution plan. The central backlog remains the sole priority/status register.
@@ -706,7 +739,7 @@ Flush is treated as a mandatory sub-operation of Webcam Close, per the Owner dec
 | WL-02 | 2026-12-05 | `caf0627e62e4e20124231e332c0b0e2fdb60c433` | Trace request timeout through worker termination, CapturePipeline retirement, and fault-injection test coverage. | Current failure transitions and test-evidence limits recorded in Section 5.3. Backend-specific qualification protocol and Flush-as-Close classification recorded in Sections 5.4 and 8; static lifecycle/fault-test review complete. Real backend/device qualification remains open. | COMPLETE |
 | WL-02B | Pending | To be recorded | Define operation-specific timing/cancellation test protocol and safe failure cleanup. | Protocol reviewed against current source and owner constraints. | COMPLETE — STATIC PROTOCOL ONLY |
 | WL-03A | 2026-12-05 | `1c2c5be7c913ca17ff01b550699e7f1e83f6fe3c` | Targeted Direct/WGC, Recorded/OpenCV, Webcam/MF and OpenCV-fallback preflight; verify admission wiring and diagnostics visibility. | Current source blob SHAs and exact backend limitations recorded in Section 5.5; no safe source fix justified without real backend evidence. | COMPLETE — STATIC PREFLIGHT ONLY; REAL QUALIFICATION STILL OPEN |
-| WL-03B | 2026-12-05 | `c307e0f9c00441ac5e6d263d2381d049030335ff` | Audit availability and retention of backend operation diagnostics through the worker protocol. | Direct per-operation counters are concrete-source-local and lost at destruction; no common diagnostics API or worker protocol report exists; Recorded/Webcam lack equivalent retained timing evidence. The owner-side measurement limitation is explicit in Sections 5.6–5.7; the possible common diagnostics transport is separately recorded as DS-01. | COMPLETE — STATIC OBSERVABILITY AUDIT; DS-01 DEFERRED BY OWNER INSTRUCTION |
+| WL-03B | 2026-12-05 | `c307e0f9c00441ac5e6d263d2381d049030335ff` | Audit availability and retention of backend operation diagnostics through the worker protocol. | Direct per-operation counters are concrete-source-local and lost at destruction; no common diagnostics API or worker protocol report exists; Recorded/Webcam lack equivalent retained timing evidence. Section 5.6 remains the completed static audit; the later owner decision reopened DS-01 and the design is recorded in Section 5.13. | COMPLETE — STATIC OBSERVABILITY AUDIT; DS-01 REOPENED FOR DESIGN |
 | WL-03C | 2026-12-05 | `477c9dc51045e3b235222225af438c9a5c925c12` | Reconcile the current Windows MainWindow → CapturePipeline → worker → concrete backend path and focused test coverage against live develop source. | Current Windows routing, synchronous worker call boundary, backend-specific teardown behavior, focused test scopes, and exact evidence gaps recorded in Section 5.9. | COMPLETE — STATIC CURRENT-PATH REFRESH; REAL QUALIFICATION STILL OPEN |
 | WL-03 | 2026-12-05 | `d752b628a65ab90187b5c3790cf92d2b0399d5c3` | Owner Batch A: Direct/WGC real GUI lifecycle — ordinary resize (including app-initiated), minimize/restore, target close, Stop/Restart and source switching reported PASS. | Owner-reported normal-path GUI evidence; no operation timings, WGC cancellation, worker-reap or maximum-blocking evidence. | PARTIAL — BOUNDED QUALIFICATION OPEN |
 | WL-04 | 2026-12-05 | `d752b628a65ab90187b5c3790cf92d2b0399d5c3` | Owner Batch A: real-file playback/read, forward/backward Seek, EOF, replay and Stop during playback reported PASS. | Owner-reported normal decoder workflow; media identity/codec metadata, blocked-call cancellation, operation timings and maximum blocking not recorded. | PARTIAL — BOUNDED QUALIFICATION OPEN |
@@ -714,6 +747,7 @@ Flush is treated as a mandatory sub-operation of Webcam Close, per the Owner dec
 | WL-06 | 2026-12-05 | `d752b628a65ab90187b5c3790cf92d2b0399d5c3` | Remediation only if Batch A exposes a reproducible defect with evidence and root-cause confidence. | No reproducible defect was reported in the normal GUI/device Batch A scenarios; no correction is justified or authorized by these results. | NOT TRIGGERED — NO REPRODUCIBLE DEFECT REPORTED |
 | WL-07 | Pending | To be recorded | Final owner-run acceptance and qualification decision after any evidence-backed WL-06 correction, or directly if none is needed. | All acceptance criteria satisfied or explicitly narrowed by the Project Owner; exact per-operation evidence and backend disposition. | WAITING FOR BACKEND QUALIFICATION / OWNER ACCEPTANCE |
 | WL-08 | Pending | To be recorded | Backlog-first canonical documentation return and final closeout after acceptance. | Central register closed first; source documents reconciled; final references verified. | WAITING FOR WL-07 |
+| WL-09 | 2026-12-05 | `3394f6f3731b50fa356813ea5f93ec8f8e90005b` | Prepare the reopened DS-01 common diagnostics design from current source/protocol truth and define implementation, Actions, and owner-Windows validation gates. | Design in `doc/18-worker-diagnostics-design-EN.md`; current 1.2 protocol, sequential worker behavior, parent containment telemetry, per-backend metrics, bounded schema, QPC semantics, privacy, compatibility, tests, and acceptance documented. No source/test/protocol/workflow changes or Windows/Actions runs. | DESIGN COMPLETE — OWNER APPROVAL REQUIRED BEFORE IMPLEMENTATION |
 
 ---
 
