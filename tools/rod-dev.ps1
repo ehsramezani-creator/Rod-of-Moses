@@ -120,13 +120,14 @@ $script:SourceSnapshotFileCount = 0
 $script:SourceSnapshotInvalidatedFiles = 0
 $script:LastNativeProcessDurationSeconds = $null
 $script:LastNativeStdoutPath = $null
+$script:LastNativeStderrPath = $null
 $script:PerformanceDiagnostics = [ordered]@{
     Runner = [ordered]@{ OS = $env:RUNNER_OS; Architecture = $env:RUNNER_ARCH; ImageOS = $env:ImageOS; ImageVersion = $env:ImageVersion }
     Toolchain = [ordered]@{ PowerShellVersion = $PSVersionTable.PSVersion.ToString(); GitVersion = $null; VcpkgRevision = $null; VcpkgBaseline = $null; ManifestSha256 = $null }
     Cache = [ordered]@{ Classification = 'UNAVAILABLE'; ExactHit = $null; PrimaryKey = $null; MatchedKey = $null }
     SourceSnapshot = [ordered]@{ DurationSeconds = $null; FileCount = 0; InvalidatedFiles = $null }
-    Vcpkg = [ordered]@{ RestoredPackageCount = $null; BinaryRestoreSeconds = $null; ManifestInstallSeconds = $null; OutputLogPath = $null }
-    CMake = [ordered]@{ Version = $null; ProcessWallSeconds = $null; ConfigureReportedSeconds = $null; GenerateReportedSeconds = $null; Generator = $null; VisualStudioInstance = $null; PlatformToolset = $null; CxxCompiler = $null; TraceStatus = 'NOT_REQUESTED'; TracePath = $null; TraceSizeBytes = $null; OutputLogPath = $null }
+    Vcpkg = [ordered]@{ RestoredPackageCount = $null; BinaryRestoreSeconds = $null; ManifestInstallSeconds = $null; OutputLogPath = $null; OutputErrorLogPath = $null }
+    CMake = [ordered]@{ Version = $null; ProcessWallSeconds = $null; ConfigureReportedSeconds = $null; GenerateReportedSeconds = $null; Generator = $null; VisualStudioInstance = $null; PlatformToolset = $null; CxxCompiler = $null; TraceStatus = 'NOT_REQUESTED'; TracePath = $null; TraceSizeBytes = $null; OutputLogPath = $null; OutputErrorLogPath = $null; CxxCompilerFileVersion = $null }
 }
 New-Item -ItemType Directory -Force -Path $script:ReportPath | Out-Null
 
@@ -176,6 +177,7 @@ function Invoke-Native {
         $nativeWatch.Stop()
         $script:LastNativeProcessDurationSeconds = [math]::Round($nativeWatch.Elapsed.TotalSeconds, 3)
         $script:LastNativeStdoutPath = $stdoutPath
+        $script:LastNativeStderrPath = $stderrPath
         $ErrorActionPreference = $previousPreference
     }
 
@@ -496,15 +498,19 @@ function Invoke-Configure {
         $script:PerformanceDiagnostics.CMake.ProcessWallSeconds = $script:LastNativeProcessDurationSeconds
         $script:PerformanceDiagnostics.CMake.OutputLogPath = $script:LastNativeStdoutPath
         $script:PerformanceDiagnostics.Vcpkg.OutputLogPath = $script:LastNativeStdoutPath
+        $script:PerformanceDiagnostics.CMake.OutputErrorLogPath = $script:LastNativeStderrPath
+        $script:PerformanceDiagnostics.Vcpkg.OutputErrorLogPath = $script:LastNativeStderrPath
         $cmakeLog = ''
-        if (-not [string]::IsNullOrWhiteSpace($script:LastNativeStdoutPath) -and (Test-Path -LiteralPath $script:LastNativeStdoutPath -PathType Leaf)) {
-            $cmakeLog = [System.IO.File]::ReadAllText($script:LastNativeStdoutPath)
+        foreach ($logPath in @($script:LastNativeStdoutPath, $script:LastNativeStderrPath)) {
+            if (-not [string]::IsNullOrWhiteSpace($logPath) -and (Test-Path -LiteralPath $logPath -PathType Leaf)) {
+                $cmakeLog += [System.IO.File]::ReadAllText($logPath) + [Environment]::NewLine
+            }
         }
         $configureMatch = [regex]::Match($cmakeLog, 'Configuring done \(([\d.]+)s\)')
         if ($configureMatch.Success) { $script:PerformanceDiagnostics.CMake.ConfigureReportedSeconds = [double]$configureMatch.Groups[1].Value }
         $generateMatch = [regex]::Match($cmakeLog, 'Generating done \(([\d.]+)s\)')
         if ($generateMatch.Success) { $script:PerformanceDiagnostics.CMake.GenerateReportedSeconds = [double]$generateMatch.Groups[1].Value }
-        $restoreMatch = [regex]::Match($cmakeLog, '(?i)Restored\s+(\d+)\s+packages?\s+from\s+cache\s+in\s+([\d.]+)\s+seconds?')
+        $restoreMatch = [regex]::Match($cmakeLog, '(?i)Restored\s+(\d+)\s+package(?:\(s\)|s)?\s+from\s+.+?\s+in\s+([\d.]+)\s*s')
         if ($restoreMatch.Success) {
             $script:PerformanceDiagnostics.Vcpkg.RestoredPackageCount = [int]$restoreMatch.Groups[1].Value
             $script:PerformanceDiagnostics.Vcpkg.BinaryRestoreSeconds = [double]$restoreMatch.Groups[2].Value
@@ -516,6 +522,10 @@ function Invoke-Configure {
         $script:PerformanceDiagnostics.CMake.VisualStudioInstance = Get-CMakeCacheValue -CachePath $cachePath -Name 'CMAKE_GENERATOR_INSTANCE'
         $script:PerformanceDiagnostics.CMake.PlatformToolset = Get-CMakeCacheValue -CachePath $cachePath -Name 'CMAKE_VS_PLATFORM_TOOLSET'
         $script:PerformanceDiagnostics.CMake.CxxCompiler = Get-CMakeCacheValue -CachePath $cachePath -Name 'CMAKE_CXX_COMPILER'
+        $compilerPath = $script:PerformanceDiagnostics.CMake.CxxCompiler
+        if (-not [string]::IsNullOrWhiteSpace($compilerPath) -and (Test-Path -LiteralPath $compilerPath -PathType Leaf)) {
+            $script:PerformanceDiagnostics.CMake.CxxCompilerFileVersion = (Get-Item -LiteralPath $compilerPath).VersionInfo.FileVersion
+        }
 
         if ($script:PerformanceDiagnostics.CMake.TraceStatus -eq 'REQUESTED') {
             if (Test-Path -LiteralPath $script:PerformanceDiagnostics.CMake.TracePath -PathType Leaf) {
