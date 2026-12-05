@@ -453,6 +453,140 @@ The current Windows UI path and the three backend call paths are now reconciled 
 
 ---
 
+## 5.10 — Owner execution worksheet for consolidated Batch A (WL-03/WL-04/WL-05)
+
+**Status:** PREPARED — NOT EXECUTED. This worksheet is the single execution record for the three real-backend qualifications. It is intentionally documentation-only: no new diagnostic implementation, protocol change, test target, workflow, source behavior, or admission policy is introduced.
+
+### A. Session identity and preflight
+
+Record before opening the application:
+
+| Field | Owner entry |
+|---|---|
+| Repository / branch | `ehsramezani-creator/Rod-of-Moses` / `develop` |
+| Exact source commit | |
+| Working tree clean? | |
+| Windows edition / version / build | |
+| CPU / RAM | |
+| GPU model / driver version | |
+| Capture device model / driver version | |
+| Application executable path / SHA-256 | |
+| Debug or Release build | |
+| Worker executable path / SHA-256 | |
+| Configured startup / request / graceful-shutdown / terminate-reap timeouts | 5,000 / 10,000 / 5,000 / 5,000 ms (confirm against the tested binary/source revision) |
+| Display topology / scaling / resolution | |
+| Test start / end (local time and timezone) | |
+| Evidence folder | |
+
+Read-only PowerShell identity commands (run from the project checkout):
+
+```powershell
+git branch --show-current
+git rev-parse HEAD
+git status --short
+Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber, OSArchitecture
+Get-CimInstance Win32_Processor | Select-Object -First 1 Name
+Get-CimInstance Win32_PhysicalMemory | Measure-Object -Property Capacity -Sum
+Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, DriverDate
+Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceClass -in @('Camera','Image') } | Select-Object DeviceName, DriverVersion, DriverDate, Manufacturer
+```
+
+Record the exact media fixture paths and SHA-256 values before testing Recorded. Do not use private or sensitive media in shared issue attachments.
+
+### B. Common evidence rules
+
+For every operation, capture: backend actually selected; source/session identifier if exposed; action start and end timestamps from one monotonic clock where the owner can observe them; UI response; worker request completion; worker process exit/reap status; pipeline retirement/replacement status; application log excerpt; and whether the observation is directly measured, inferred, or unavailable.
+
+Use only these outcome labels: `Normal`, `BackendError`, `CooperativeCancel`, `RequestTimeout`, `ForcedProcessTermination`, `Unreaped`, `TestHarnessFailure`. Do not describe a forced process termination as backend cancellation. Do not report a measured hard bound from a single observed duration. If an internal sub-operation duration is not exposed by the current build, record `NOT OBSERVABLE`; do not estimate it.
+
+If the worker is `Unreaped`, pipe I/O completion is unconfirmed, or the application reports retained/locked source state, stop the relevant replacement/reconnect sequence and preserve logs. Do not kill unrelated processes, delete files, or force cleanup to make the test pass.
+
+### C. WL-03 — Direct / Windows Graphics Capture
+
+**Environment:** use the actual Windows application and a selected, valid HWND. Record the target process/window identity without exposing unrelated private window contents in shared evidence.
+
+| Case | Action sequence | Required observations |
+|---|---|---|
+| D-01 Open | Select Direct source and open the chosen HWND | Selected HWND accepted/rejected; Open result; worker request completion; first-frame result |
+| D-02 Steady Read | Acquire a sustained sequence of frames under ordinary load | Read/frame cadence if exposed; errors; UI responsiveness; no overlapping request assumption |
+| D-03 Window state | Resize, minimize, restore, and resize rapidly where supported | Frame delivery/recovery; backend errors; UI behavior; Close result |
+| D-04 Stop during capture | Request Stop while frames are being acquired | Stop request completion; backend Close outcome if visible; worker signaled/reaped; pipeline retirement |
+| D-05 Source replacement | After confirmed retirement, open a different valid HWND | Replacement begins only after confirmed retirement; new worker/session identity |
+| D-06 Target destruction | Destroy/close the target window while capture is active, then observe failure and teardown | Read/SourceLost behavior; Close; worker exit/reap; no false claim that HWND destruction tests GPU/driver failure |
+
+The hosted controlled-HWND WGC integration test is supporting evidence, not a substitute for these owner-environment cases.
+
+### D. WL-04 — Recorded / OpenCV
+
+Before testing, record container, codec, duration, resolution, frame rate, file size, and SHA-256 for each input. Include representative supported media and, if available, one long-GOP/large file and one truncated/damaged file. A generated MJPEG fixture alone is insufficient for backend qualification.
+
+| Case | Action sequence | Required observations |
+|---|---|---|
+| R-01 Open | Open each identified file | Actual OpenCV backend/decoder if exposed; Open result; time to first frame |
+| R-02 Read | Read through representative sections | Read errors; timestamps/frame progression; UI responsiveness |
+| R-03 Seek | Seek forward and backward repeatedly, including near beginning/end | Requested vs actual frame/time; completion/error; no fabricated precision |
+| R-04 EOF/replay | Reach EOF, then replay/reopen using normal UI flow | EOF classification; replay behavior; worker/session identity |
+| R-05 Stop while busy | Request Stop/source switch during active reading or seeking when reproducible | Request completion; worker retirement/reap; whether operation returned or was externally contained |
+| R-06 Close/error | Close after normal playback, failed open, seek error, and damaged input | Close outcome; process retirement; retained/unreaped state |
+
+Do not deliberately corrupt the only copy of a media file. Use a disposable test copy for truncation tests.
+
+### E. WL-05 — Webcam / Media Foundation and fallback
+
+**MF selection proof is mandatory:** record the selected device symbolic link and evidence that the MF path was actually selected. A successful webcam preview alone does not prove which backend ran.
+
+| Case | Action sequence | Required observations |
+|---|---|---|
+| W-01 MF Open | Select a device known to have a symbolic link and open it | Symbolic-link identity; MF path selected; Open result; first sample |
+| W-02 MF steady Read | Receive a sustained frame sequence | Sample delivery; errors; UI responsiveness |
+| W-03 Stop with read outstanding | Request Stop while a Source Reader read is pending, where reproducible | Flush initiated/result if exposed; outstanding read completion; callback quiescence; Close result |
+| W-04 Device interruption | Safely disconnect/reconnect or remove/re-add device during capture | SourceLost/error; pending callback result; recovery behavior; worker retirement |
+| W-05 MF Close | Close after normal and interrupted capture | Flush acknowledgement; read/callback quiescence; resource release if observable; worker exit/reap |
+| W-06 OpenCV fallback | Establish whether fallback is a supported deployment path and whether it can be selected; if yes, repeat Open/Read/Stop/Close as a separate case | Explicit proof of OpenCV fallback selection; do not reuse MF results |
+
+If the fallback cannot be selected or its supported status cannot be established, record `NOT ESTABLISHED`; do not count it as qualified. Never disconnect hardware in a way that risks filesystem or system stability.
+
+### F. Shared Stop / worker retirement evidence
+
+For each D-04/D-05, R-05/R-06, W-03/W-04/W-05 case, fill one row:
+
+| Case ID | Stop/source-switch requested | Backend operation returned? | Worker signaled? | Process exit confirmed? | Pipe I/O completion confirmed? | Pipeline retired? | Replacement opened? | Outcome |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
+
+Do not collapse these into one generic "Stop succeeded" field. A parent timeout followed by process termination is containment evidence, not proof of bounded internal backend cancellation.
+
+### G. Per-backend disposition and sign-off
+
+| Backend | Environment-specific cases completed | Failures / timeouts / Unreaped | Unobservable internal steps | Qualification decision |
+|---|---|---|---|---|
+| Direct / WGC | | | | |
+| Recorded / OpenCV | | | | |
+| Webcam / Media Foundation | | | | |
+| Webcam / OpenCV fallback (if supported) | | | | |
+
+Owner conclusion must distinguish:
+- **Qualified for the exact tested environment/workload** — only if the required cases and teardown evidence are complete.
+- **Containment-only / not bounded-qualified** — backend operations can still block internally and only process-level containment is evidenced.
+- **Not qualified / incomplete** — missing cases, unavailable proof, unresolved Unreaped state, or test harness failure.
+
+Owner name/sign-off:  
+Execution date:  
+Exact tested commit:  
+Evidence archive location:  
+
+### H. Follow-up gates
+
+After the owner returns the completed worksheet and raw logs:
+1. Reconcile results separately for WL-03, WL-04, WL-05.
+2. Open WL-06 only for a reproduced defect with sufficient evidence; do not introduce DS-01 while main work remains active.
+3. Perform the owner-run final acceptance required by WL-07 on the exact corrected commit.
+4. Only then update the backlog first and complete WL-08 canonical documentation closeout.
+
+**Current status:** all worksheet sections are prepared; no owner-side Windows execution evidence has been supplied in this session. WL-03/WL-04/WL-05 remain open and unqualified.
+
+---
+
 ## 6. Execution plan and checkpoint ledger
 
 The following sequence is a work-log execution plan. The central backlog remains the sole priority/status register.
