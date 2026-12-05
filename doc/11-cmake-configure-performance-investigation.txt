@@ -818,3 +818,35 @@ A read-only review of the complete Run #698 job log adds useful detail to the ba
 Also improve run metadata capture in the same bounded instrumentation proposal: record `ImageOS`/`ImageVersion` when present, PowerShell and Git versions, CMake and vcpkg versions/revision, selected Visual Studio/MSVC compiler path/version, manifest SHA-256, cache primary/matched key and exact-hit state, package restore count, and source-snapshot file count. Do not infer prefix restore solely from `cache-hit: false`; preserve the actual matched key or action log evidence.
 
 **No code/workflow change is included in this section.** This is a log-analysis result and a refined instrumentation specification only.
+
+### 15.7 Run #699 instrumentation validation and CI stabilization decision — 2026-12-05
+
+The Project Owner authorized an instrumentation-only change on `develop`, limited to `tools/rod-dev.ps1` and `.github/workflows/windows-ci.yml`. It was committed as:
+- `83a6890d9443b5b0af8f28d2f05e1e99e7c19b5f` — initial Windows CI performance diagnostics.
+- `1710e00d925417b4b0fef566fedff63ed1c4112f` — refine vcpkg timing and compiler diagnostics.
+
+The Project Owner manually dispatched Run #699 after the changes. No workflow was dispatched by the assistant.
+
+**Hosted evidence — PASS**
+- Run: `47508683661`; job: `145638717358`; branch: `develop`; tested commit: `1710e00d925417b4b0fef566fedff63ed1c4112f`.
+- The job completed successfully. Debug CTest passed 43/43; Release CTest passed 43/43; total 86/86, with zero test failures.
+- Configure passed in 48.66 s; CMake process wall time was 47.819 s; CMake reported 46.1 s configure and 1.6 s generate.
+- Source snapshot preparation took 0.513 s for 182 files (182 invalidated).
+- Debug Build: 72.48 s; Debug CTest: 6.89 s; Release Build: 94.24 s; Release CTest: 5.08 s. The sum of these five reported stages (Configure + both Builds + both CTest stages) is 227.35 s. The complete workflow elapsed about 4 min 47 s; this includes setup, cache/dependency, report and artifact steps.
+- vcpkg restored 24 binary packages in 16 s; manifest install was reported as 6.3 s.
+- Cache classification was **PREFIX_RESTORE**, not exact hit and not miss. The matched key was the preparation key ending `prepare-47459426022-1`; the primary key was the build key ending `build-47508683661-1`.
+- Runner image: `windows-2025-vs2026`, ImageVersion `20261129.326.1`; PowerShell 7.6.10; MSVC 19.52.37029.0; selected compiler path under Visual Studio 18 Enterprise / toolset 14.52.37025.
+- CMake Google Trace was generated and included in the Diagnostics artifact. Both Diagnostics and standalone Release artifacts uploaded successfully. The Release artifact's successful upload is not a clean-machine launch test.
+- The diagnostic JSON still has empty values for `CxxCompiler`, `CxxCompilerFileVersion`, and `PlatformToolset` although compiler information is visible in the log. This is a reporting-quality gap only; it did not affect Build, tests, or packaging.
+
+**Decision — FREEZE THE CURRENT CI DESIGN AND RETURN TO PRODUCT DEVELOPMENT.**
+
+The current workflow split, vcpkg cache design, runner choice, build parallelism, manifest behavior, and instrumentation are accepted as the working baseline. Do not pursue further timing optimization or modify cache/runner/workflow settings merely to shave seconds. Preserve the diagnostics and use them if a concrete regression or failure appears. Reopen CI investigation only for a cache restore failure, unexplained material timing regression, Build/CTest failure, report/artifact failure, or packaging defect.
+
+Run #699 is one successful instrumented run, not a statistical guarantee. The project has not yet collected 3–5 comparable instrumented successes, so no stable timing distribution or enforced alert threshold is claimed. The observed approximately 4m47s is a useful reference point, not a promise that future runs will take the same time. Cache eviction, runner-image updates, queueing, and hosted-runner load can change elapsed time.
+
+**Remaining release-validation gates (not blockers to routine product development):**
+1. Manually run the separate Windows Automation Tests workflow after the workflow split; no such post-split run is evidenced by Run #699.
+2. The Project Owner must launch the Release package on a clean Windows machine and report the result. Artifact upload/content inspection does not prove clean-machine execution.
+
+No further CI tuning, workflow dispatch, cache preparation, settings change, paid runner use, or clean-machine execution is authorized by this decision. The next development work should follow the central backlog's current priority order.
