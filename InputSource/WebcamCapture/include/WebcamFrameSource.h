@@ -24,6 +24,9 @@ public:
 
 private:
     WebcamCapture::CameraInfo cameraInfo_;
+    std::uint32_t geometryWidth_ = 0;
+    std::uint32_t geometryHeight_ = 0;
+    std::uint64_t geometryRevision_ = 0;
     WebcamCapture capture_;
 };
 

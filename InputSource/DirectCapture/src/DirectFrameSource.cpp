@@ -17,6 +17,7 @@
 
 #include <chrono>
 #include <algorithm>
+#include <limits>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -173,6 +174,7 @@ bool DirectFrameSource::read(RawFrame& frame)
 {
     detail::ScopedOperationTimer operationTimer(diagnostics_->read);
     frame.mediaTimestamp.reset();
+    frame.geometry.reset();
     if (!opened_ || !IsWindow(window_))
         return false;
 
@@ -223,6 +225,25 @@ bool DirectFrameSource::read(RawFrame& frame)
                         return false;
 
                     frame.image = std::move(ownedBgra);
+                    const auto width = static_cast<std::uint32_t>(frame.image.cols);
+                    const auto height = static_cast<std::uint32_t>(frame.image.rows);
+                    if (width != geometryWidth_ || height != geometryHeight_)
+                    {
+                        if (geometryRevision_ == std::numeric_limits<std::uint64_t>::max())
+                        {
+                            frame.image.release();
+                            return false;
+                        }
+                        ++geometryRevision_;
+                        geometryWidth_ = width;
+                        geometryHeight_ = height;
+                    }
+                    SourceGeometryV1 geometry;
+                    geometry.revision = geometryRevision_;
+                    geometry.sourceWidth = width;
+                    geometry.sourceHeight = height;
+                    geometry.space = SourceGeometrySpace::SourceFramePixels;
+                    frame.geometry = geometry;
                     frame.capturedAt = std::chrono::steady_clock::now();
                     return true;
                 },

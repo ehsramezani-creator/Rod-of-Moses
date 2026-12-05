@@ -1,6 +1,7 @@
 #include "WebcamFrameSource.h"
 
 #include <chrono>
+#include <limits>
 #include <utility>
 
 namespace framecore
@@ -25,6 +26,7 @@ bool WebcamFrameSource::open()
 bool WebcamFrameSource::read(RawFrame& frame)
 {
     frame.mediaTimestamp.reset();
+    frame.geometry.reset();
     cv::Mat capturedImage;
 
     if (!capture_.read(capturedImage) || capturedImage.empty())
@@ -37,6 +39,25 @@ bool WebcamFrameSource::read(RawFrame& frame)
     if (frame.image.empty())
         return false;
 
+    const auto width = static_cast<std::uint32_t>(frame.image.cols);
+    const auto height = static_cast<std::uint32_t>(frame.image.rows);
+    if (width != geometryWidth_ || height != geometryHeight_)
+    {
+        if (geometryRevision_ == std::numeric_limits<std::uint64_t>::max())
+        {
+            frame.image.release();
+            return false;
+        }
+        ++geometryRevision_;
+        geometryWidth_ = width;
+        geometryHeight_ = height;
+    }
+    SourceGeometryV1 geometry;
+    geometry.revision = geometryRevision_;
+    geometry.sourceWidth = width;
+    geometry.sourceHeight = height;
+    geometry.space = SourceGeometrySpace::CameraSensorPixels;
+    frame.geometry = geometry;
     frame.capturedAt = capture_.getLastFrameCapturedAt();
     return true;
 }

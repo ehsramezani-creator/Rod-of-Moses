@@ -1,0 +1,12 @@
+# ENG-R28 Work Log
+
+## 1. 2026-12-05 — Versioned source geometry foundation
+
+- **Branch baseline:** develop `65da77a6575639fe8870255c9cc0201c04fb086f`.
+- **Changed source contracts:** `framecore::SourceGeometryV1` added to FrameSource.h with version, monotonically changing revision, source dimensions, coordinate-space identity, and an optional validated affine source-to-desktop map. No map is fabricated by the initial providers.
+- **Propagation:** RawFrame → FrameManager → StandardFrame → FrameNormalizer → NormalizedFrame. The affine CoordinateTransformV1 records the exact source-geometry revision; NormalizedFrame rejects missing/mismatched geometry provenance.
+- **Provider emission:** WebcamFrameSource emits CameraSensorPixels; RecordedFrameSource emits SourceFramePixels; DirectFrameSource emits SourceFramePixels. Each increments its revision when delivered frame dimensions change. Desktop/window geometry remains unavailable.
+- **Tests added:** FrameCore tests for source geometry propagation, copying, and dimension mismatch rejection; FrameNormalizer tests for geometry revision propagation and stale/mismatched provenance rejection.
+- **Documentation:** central backlog, current architecture, and screen-region model updated.
+- **Execution evidence:** static source edits only. No compiler, CTest, GUI, Windows, physical Webcam, or Direct geometry run was executed. Tests are added but not yet run.
+- **Remaining ENG-R28:** IPC wire transport; Direct client/window/desktop mapping; Webcam manual four-corner selection and homography raster warp; output-size and calibration lifetime policy; transform composition; stale-result rejection.
