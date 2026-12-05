@@ -46,6 +46,7 @@ public:
         std::optional<OpenInfo> openInfo;
         std::optional<Frame> frame;
         std::optional<captureipc::DiagnosticSnapshot> diagnosticsSnapshot;
+        std::optional<captureipc::DiagnosticSnapshot> parentDiagnosticsSnapshot;
     };
 
     using Completion = std::function<void(Outcome)>;
@@ -86,6 +87,7 @@ private:
     bool closeAttempted_ = false;
     bool diagnosticsEnabled_ = false;
     std::optional<captureipc::DiagnosticSnapshot> shutdownDiagnostics_;
+    std::optional<captureipc::DiagnosticSnapshot> parentShutdownDiagnostics_;
     std::string shutdownError_;
 };
 

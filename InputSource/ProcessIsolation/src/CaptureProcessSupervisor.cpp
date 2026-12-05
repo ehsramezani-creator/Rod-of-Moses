@@ -49,6 +49,53 @@ void appendDiagnostic(std::string& destination, const std::string& detail)
     if (!destination.empty()) destination += " ";
     destination += detail;
 }
+
+std::uint64_t currentQpcTicks() noexcept
+{
+    LARGE_INTEGER value{};
+    return QueryPerformanceCounter(&value) && value.QuadPart >= 0
+        ? static_cast<std::uint64_t>(value.QuadPart) : 0;
+}
+
+class ScopedSupervisorDiagnostic final
+{
+public:
+    ScopedSupervisorDiagnostic(CaptureDiagnosticsCollector* collector,
+        DiagnosticOperation operation, std::uint64_t requestId,
+        std::uint64_t sourceGeneration, std::uint64_t qpcFrequency,
+        bool retainInRing = true) noexcept
+        : collector_(collector), active_(collector_ && collector_->enabled()),
+          retainInRing_(retainInRing)
+    {
+        if (!active_)
+            return;
+        record_.operationId = collector_->nextOperationId();
+        record_.requestId = requestId;
+        record_.sourceGeneration = sourceGeneration;
+        record_.operation = operation;
+        record_.outcome = DiagnosticOutcome::BackendError;
+        record_.qpcFrequency = qpcFrequency;
+        record_.startQpcTicks = currentQpcTicks();
+    }
+
+    ~ScopedSupervisorDiagnostic()
+    {
+        if (!active_)
+            return;
+        record_.endQpcTicks = currentQpcTicks();
+        collector_->record(record_, retainInRing_);
+    }
+
+    void setOutcome(DiagnosticOutcome outcome) noexcept { record_.outcome = outcome; }
+    void setCancellation(DiagnosticCancellation cancellation) noexcept
+    { record_.cancellation = cancellation; }
+
+private:
+    CaptureDiagnosticsCollector* collector_ = nullptr;
+    bool active_ = false;
+    bool retainInRing_ = true;
+    DiagnosticRecord record_{};
+};
 } // namespace
 struct CaptureProcessSupervisor::Impl final
 {
@@ -58,6 +105,9 @@ struct CaptureProcessSupervisor::Impl final
     std::uint64_t nextRequestId = 1;
     std::size_t maximumPayloadBytes = 0;
     bool diagnosticsEnabled = false;
+    std::uint64_t qpcFrequency = 0;
+    std::uint64_t sourceGeneration = 0;
+    std::unique_ptr<CaptureDiagnosticsCollector> diagnostics;
     CaptureProcessSupervisorState state = CaptureProcessSupervisorState::NotStarted;
     bool terminateAndReap(std::chrono::milliseconds timeout, std::string& error)
     {
@@ -86,9 +136,13 @@ struct CaptureProcessSupervisor::Impl final
             state = CaptureProcessSupervisorState::Failed;
             return true;
         }
+        ScopedSupervisorDiagnostic releaseEvent(diagnostics.get(),
+            DiagnosticOperation::ResourceRelease, 0, sourceGeneration, qpcFrequency);
         std::string terminationError;
         if (!process.terminateAndWait(timeout, SupervisorTerminationExitCode, terminationError))
         {
+            releaseEvent.setOutcome(DiagnosticOutcome::Unreaped);
+            releaseEvent.setCancellation(DiagnosticCancellation::Unconfirmed);
             state = CaptureProcessSupervisorState::Unreaped;
             appendDiagnostic(error, "Worker exit could not be confirmed; process and pipe state are retained.");
             appendDiagnostic(error, terminationError);
@@ -101,6 +155,8 @@ struct CaptureProcessSupervisor::Impl final
             appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
             return false;
         }
+        releaseEvent.setOutcome(DiagnosticOutcome::Completed);
+        releaseEvent.setCancellation(DiagnosticCancellation::ForcedTermination);
         state = CaptureProcessSupervisorState::Failed;
         return true;
     }
@@ -139,6 +195,14 @@ bool CaptureProcessSupervisor::start(
     { error = "Capture worker payload bound is zero or exceeds the safe wire-size range."; return false; }
     impl_->maximumPayloadBytes = maximumPayloadBytes;
     impl_->diagnosticsEnabled = diagnosticsEnabled;
+    LARGE_INTEGER qpcFrequency{};
+    QueryPerformanceFrequency(&qpcFrequency);
+    impl_->qpcFrequency = qpcFrequency.QuadPart > 0
+        ? static_cast<std::uint64_t>(qpcFrequency.QuadPart) : 0;
+    impl_->diagnostics = std::make_unique<CaptureDiagnosticsCollector>(impl_->qpcFrequency);
+    impl_->diagnostics->setEnabled(diagnosticsEnabled);
+    ScopedSupervisorDiagnostic startEvent(impl_->diagnostics.get(),
+        DiagnosticOperation::Start, 0, 0, impl_->qpcFrequency);
     impl_->state = CaptureProcessSupervisorState::Starting;
     std::wstring pipeName;
     if (!WindowsNamedPipe::makeUniquePipeName(pipeName, error) ||
@@ -205,6 +269,7 @@ bool CaptureProcessSupervisor::start(
         return false;
     }
     impl_->state = CaptureProcessSupervisorState::Running;
+    startEvent.setOutcome(DiagnosticOutcome::Completed);
     return true;
 }
 bool CaptureProcessSupervisor::request(
@@ -228,24 +293,73 @@ bool CaptureProcessSupervisor::request(
     requestMessage.requestId = impl_->nextRequestId++;
     requestMessage.sessionNonce = impl_->nonce;
     requestMessage.payload = std::move(payload);
+    DiagnosticOperation diagnosticOperation = DiagnosticOperation::ResourceRelease;
+    bool retainDiagnostic = true;
+    switch (type)
+    {
+    case MessageType::Open: diagnosticOperation = DiagnosticOperation::Open; break;
+    case MessageType::Read: diagnosticOperation = DiagnosticOperation::Read; retainDiagnostic = false; break;
+    case MessageType::Seek: diagnosticOperation = DiagnosticOperation::Seek; break;
+    case MessageType::Close: diagnosticOperation = DiagnosticOperation::Close; break;
+    default: break;
+    }
+    ScopedSupervisorDiagnostic operationEvent(
+        type == MessageType::DiagnosticsSnapshot ? nullptr : impl_->diagnostics.get(),
+        diagnosticOperation, requestMessage.requestId, impl_->sourceGeneration,
+        impl_->qpcFrequency, retainDiagnostic);
     const auto deadline = Clock::now() + requestTimeout;
     if (!impl_->pipe.send(requestMessage, impl_->maximumPayloadBytes, remainingUntil(deadline), error))
     {
+        operationEvent.setOutcome(DiagnosticOutcome::TransportError);
         impl_->failAndReap(terminationTimeout, error, "Capture worker request transmission failed.");
         return false;
     }
     if (!impl_->pipe.receive(response, impl_->maximumPayloadBytes, remainingUntil(deadline), error))
     {
+        operationEvent.setOutcome(DiagnosticOutcome::RequestTimeout);
+        operationEvent.setCancellation(DiagnosticCancellation::SupervisorTimeout);
         impl_->failAndReap(terminationTimeout, error, "Capture worker response missed its request deadline.");
         return false;
     }
     if (response.requestId != requestMessage.requestId ||
         response.sessionNonce != impl_->nonce || !isExpectedResponse(type, response))
     {
+        operationEvent.setOutcome(DiagnosticOutcome::TransportError);
         response = {};
         error = "Capture worker returned a stale, uncorrelated, or invalid response.";
         impl_->failAndReap(terminationTimeout, error, nullptr);
         return false;
+    }
+    if (response.type == MessageType::Error)
+        operationEvent.setOutcome(DiagnosticOutcome::BackendError);
+    else if (response.type == MessageType::NoFrameYet)
+        operationEvent.setOutcome(DiagnosticOutcome::NoFrameYet);
+    else if (response.type == MessageType::EndOfStream)
+        operationEvent.setOutcome(DiagnosticOutcome::EndOfStream);
+    else if (response.type == MessageType::SourceLost)
+        operationEvent.setOutcome(DiagnosticOutcome::SourceLost);
+    else
+        operationEvent.setOutcome(DiagnosticOutcome::Completed);
+
+    if (type == MessageType::Open && response.type == MessageType::OpenResult)
+    {
+        SourceConfiguration configuration;
+        SourceMetadata metadata;
+        if (decodeSourceConfiguration(requestMessage.payload, configuration) == ProtocolError::None &&
+            decodeSourceMetadata(response.payload, metadata) == ProtocolError::None)
+        {
+            impl_->sourceGeneration = metadata.sourceGeneration;
+            DiagnosticBackend backend = DiagnosticBackend::Unknown;
+            if (configuration.type == WorkerSourceType::DirectWindow)
+                backend = DiagnosticBackend::DirectWgc;
+            else if (configuration.type == WorkerSourceType::RecordedFile)
+                backend = DiagnosticBackend::RecordedOpenCv;
+            else if (configuration.type == WorkerSourceType::WebcamDevice)
+                backend = DiagnosticBackend::WebcamMediaFoundation;
+            if (impl_->diagnostics)
+                impl_->diagnostics->setContext(static_cast<std::uint16_t>(configuration.type),
+                                               backend, metadata.sourceGeneration);
+        }
     }
     return true;
 }
@@ -290,6 +404,9 @@ bool CaptureProcessSupervisor::shutdown(
         impl_->state = CaptureProcessSupervisorState::Stopped;
         return true;
     }
+    ScopedSupervisorDiagnostic shutdownEvent(impl_->diagnostics.get(),
+        DiagnosticOperation::Shutdown, impl_->nextRequestId, impl_->sourceGeneration,
+        impl_->qpcFrequency);
     WireMessage shutdownMessage;
     shutdownMessage.type = MessageType::Shutdown;
     shutdownMessage.requestId = impl_->nextRequestId++;
@@ -303,12 +420,15 @@ bool CaptureProcessSupervisor::shutdown(
         if (!impl_->pipe.receive(response, impl_->maximumPayloadBytes,
                                  remainingUntil(deadline), error))
         {
+            shutdownEvent.setOutcome(DiagnosticOutcome::RequestTimeout);
+            shutdownEvent.setCancellation(DiagnosticCancellation::SupervisorTimeout);
             sent = false;
         }
         else if (response.type != MessageType::ShutdownResult ||
                  response.requestId != shutdownMessage.requestId ||
                  response.sessionNonce != impl_->nonce)
         {
+            shutdownEvent.setOutcome(DiagnosticOutcome::TransportError);
             error = "Worker shutdown response has an invalid type, request ID, or session nonce.";
             sent = false;
         }
@@ -326,9 +446,12 @@ bool CaptureProcessSupervisor::shutdown(
             appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
             return false;
         }
+        shutdownEvent.setOutcome(DiagnosticOutcome::Completed);
         impl_->state = CaptureProcessSupervisorState::Stopped;
         return true;
     }
+    shutdownEvent.setOutcome(DiagnosticOutcome::ForcedProcessTermination);
+    shutdownEvent.setCancellation(DiagnosticCancellation::ForcedTermination);
     std::string terminationError;
     if (!impl_->process.terminateAndWait(terminationTimeout, SupervisorTerminationExitCode,
                                          terminationError))
@@ -352,5 +475,12 @@ CaptureProcessSupervisorState CaptureProcessSupervisor::state() const noexcept
 { return impl_ ? impl_->state : CaptureProcessSupervisorState::Unreaped; }
 DWORD CaptureProcessSupervisor::workerProcessId() const noexcept
 { return impl_ ? impl_->process.processId() : 0; }
+std::optional<DiagnosticSnapshot> CaptureProcessSupervisor::diagnosticsSnapshot(
+    std::uint64_t afterCursor) const
+{
+    if (!impl_ || !impl_->diagnostics || !impl_->diagnostics->enabled())
+        return std::nullopt;
+    return impl_->diagnostics->snapshot(afterCursor);
+}
 } // namespace captureipc
 #endif // _WIN32

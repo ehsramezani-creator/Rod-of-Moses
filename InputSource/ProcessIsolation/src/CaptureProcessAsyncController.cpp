@@ -234,6 +234,8 @@ bool CaptureProcessAsyncController::start(
                 options.startupTimeout, options.terminationTimeout, result.error,
                 options.diagnosticsEnabled)
                 ? Status::Succeeded : Status::Failed;
+            result.parentDiagnostics = supervisor->diagnosticsSnapshot(0);
+            result.parentDiagnostics = supervisor->diagnosticsSnapshot(0);
             result.workerState = supervisor->state();
             result.hasWorkerState = true;
         }, std::move(completion));
@@ -515,6 +517,7 @@ bool CaptureProcessAsyncController::requestDiagnostics(
                 return;
             }
             result.workerDiagnostics = std::move(snapshot);
+            result.parentDiagnostics = supervisor->diagnosticsSnapshot(0);
             result.status = Status::Succeeded;
         }, std::move(completion));
 }

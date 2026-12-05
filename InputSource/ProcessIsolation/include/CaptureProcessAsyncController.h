@@ -64,6 +64,7 @@ public:
         bool hasWorkerState = false;
         bool protocolViolation = false;
         std::optional<DiagnosticSnapshot> workerDiagnostics;
+        std::optional<DiagnosticSnapshot> parentDiagnostics;
     };
 
     using Completion = std::function<void(Result)>;

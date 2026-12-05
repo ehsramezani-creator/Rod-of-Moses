@@ -362,6 +362,7 @@ void CaptureWorkerSession::continueShutdown()
         if (!controller_->shutdown([this](captureipc::CaptureProcessAsyncController::Result result)
         {
             shutdownDiagnostics_ = std::move(result.workerDiagnostics);
+            parentShutdownDiagnostics_ = std::move(result.parentDiagnostics);
             shutdownError_ = std::move(result.error);
             if (diagnosticsEnabled_ && !shutdownDiagnostics_ && shutdownError_.empty())
                 shutdownError_ = "Worker stopped without returning its final diagnostics snapshot.";
@@ -414,6 +415,7 @@ void CaptureWorkerSession::finishShutdown()
         outcome.succeeded = shutdownError_.empty();
         outcome.error = std::move(shutdownError_);
         outcome.diagnosticsSnapshot = std::move(shutdownDiagnostics_);
+        outcome.parentDiagnosticsSnapshot = std::move(parentShutdownDiagnostics_);
         finish(std::move(completion), std::move(outcome));
     });
 }

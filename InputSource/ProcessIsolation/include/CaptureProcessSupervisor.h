@@ -41,6 +41,7 @@ public:
                   WireMessage* finalResponse = nullptr);
     CaptureProcessSupervisorState state() const noexcept;
     DWORD workerProcessId() const noexcept;
+    std::optional<DiagnosticSnapshot> diagnosticsSnapshot(std::uint64_t afterCursor = 0) const;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
