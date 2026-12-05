@@ -833,3 +833,33 @@ The Project Owner then launched the standalone Release package from the current 
 **Evidence boundary:** all Build/CTest/GUI/physical-device results above are Project Owner-reported local execution, not assistant-executed validation, independent QA, or a new GitHub Actions run. They establish the stated normal workflows only. They do not establish blocked backend-call cancellation, OpenCV decoder interruption under a blocked call, pending Media Foundation ReadSample/Flush ordering, callback quiescence, backend resource teardown timing, worker exit/reap timing, or a maximum stop-to-return bound. ENG-R22 remains IN PROGRESS; all three active backend paths remain Containment-only and not Bounded-qualified. The Webcam OpenCV fallback remains separately unqualified.
 
 **Hosted CI boundary:** the latest separately recorded hosted application workflow is Run #700 in Section 39 on commit `2fc2c2b278bbb2da753e1f800997aa8c0531f049`. It is not a run of the later owner-local source baseline `d752b628...` and does not replace these local GUI/device observations. No additional workflow was dispatched for this checkpoint.
+
+## 41. ENG-R22 DS-01 diagnostics implementation validation handoff — 2026-12-05
+
+This section is a future validation plan for the proposed design in \`doc/18-worker-diagnostics-design-EN.md\`; it is not evidence that diagnostics code exists.
+
+### Hosted Windows workflow
+
+After the diagnostics implementation and focused tests are committed, the applicable workflow is:
+
+- Workflow: **Windows Build and Test**
+- URL: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/workflows/windows-ci.yml
+- Branch: \`develop\`
+- Inputs: none
+- Coverage: CMake Configure, Debug/Release Build, Debug/Release CTest, validation report collection, standalone Release package upload.
+
+The workflow is manual-dispatch only. It was not dispatched for the design-only change. The Automation Tests workflow is unnecessary unless PowerShell fixtures change; the Dependency Cache Preparation workflow is unnecessary unless the vcpkg manifest/cache inputs change. Do not start a hosted run while another applicable run is active or without the Project Owner's explicit dispatch.
+
+### Owner-run local validation after implementation
+
+Use the existing authorized working copy and persistent LDM workspace; do not create another clone/worktree, delete the existing build/cache, or disturb unrelated/untracked files. After fast-forwarding \`develop\` to the exact implementation commit, run the established full-validation entry point:
+
+\`\`\`powershell
+powershell -NoProfile -File .\\tools\\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+\`\`\`
+
+Then run the focused diagnostics/protocol/worker CTest targets introduced by implementation in Debug and Release, followed by the full suite if the focused tests pass and the implementation gate requires it. Record the exact target names and counts; do not guess target names before CMake registration is implemented.
+
+The standalone Release package must then be exercised with diagnostics enabled on the owner's Windows machine. Cover normal Direct/WGC, representative Recorded/OpenCV media, real Webcam/Media Foundation, Stop during in-flight work, Close/Flush/callback quiescence, worker termination/reap, and the fallback only if its support is established. Capture the diagnostics JSON and owner test manifest. Physical devices, real WGC/driver behavior, and backend scheduling cannot be validated by hosted CI alone.
+
+**Current checkpoint:** design only. No local command, build, CTest, GUI, hardware, package, profiling, or Actions run was performed by the assistant.
