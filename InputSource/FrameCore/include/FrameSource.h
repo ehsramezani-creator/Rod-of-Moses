@@ -2,6 +2,7 @@
 
 #include <opencv2/core/mat.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -62,7 +63,65 @@ enum class SourceGeometrySpace : std::uint8_t
     SourceFramePixels,
     CameraSensorPixels,
     ClientPixels,
-    WindowPixels
+    WindowPixels,
+    RectifiedFramePixels
+};
+
+// User-supplied four-corner planar calibration. Points are ordered
+// top-left, top-right, bottom-right, bottom-left in pixel-edge coordinates.
+struct WebcamPerspectiveCalibrationV1 final
+{
+    static constexpr std::uint32_t CurrentVersion = 1;
+    std::uint32_t version = CurrentVersion;
+    std::uint32_t sourceWidth = 0;
+    std::uint32_t sourceHeight = 0;
+    std::uint64_t revision = 0;
+    std::array<double, 8> corners{};
+
+    bool isValid() const noexcept
+    {
+        if (version != CurrentVersion || sourceWidth < 16 || sourceHeight < 16 ||
+            sourceWidth > 8192 || sourceHeight > 8192 || revision == 0 ||
+            static_cast<std::uint64_t>(sourceWidth) * sourceHeight > 40000000ULL)
+            return false;
+        std::array<std::array<double, 2>, 4> points{};
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            const double x = corners[i * 2];
+            const double y = corners[i * 2 + 1];
+            if (!std::isfinite(x) || !std::isfinite(y) ||
+                x < 0.0 || y < 0.0 ||
+                x > static_cast<double>(sourceWidth) ||
+                y > static_cast<double>(sourceHeight))
+                return false;
+            points[i] = {x, y};
+        }
+        double twiceArea = 0.0;
+        double sign = 0.0;
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            const auto& a = points[i];
+            const auto& b = points[(i + 1) % 4];
+            const auto& d = points[(i + 2) % 4];
+            const double edgeX = b[0] - a[0];
+            const double edgeY = b[1] - a[1];
+            const double nextX = d[0] - b[0];
+            const double nextY = d[1] - b[1];
+            const double cross = edgeX * nextY - edgeY * nextX;
+            if (!std::isfinite(cross) || std::abs(cross) < 1.0e-6)
+                return false;
+            const double currentSign = cross > 0.0 ? 1.0 : -1.0;
+            if (sign != 0.0 && sign != currentSign)
+                return false;
+            sign = currentSign;
+            if (std::hypot(edgeX, edgeY) < 8.0)
+                return false;
+            twiceArea += a[0] * b[1] - b[0] * a[1];
+        }
+        return std::isfinite(twiceArea) && twiceArea >= 128.0;
+    }
+
+    bool operator==(const WebcamPerspectiveCalibrationV1&) const = default;
 };
 
 struct SourceGeometryV1 final
@@ -80,6 +139,9 @@ struct SourceGeometryV1 final
     // x' = m[0] * x + m[1] * y + m[2]
     // y' = m[3] * x + m[4] * y + m[5]
     std::array<double, 6> sourceToDesktop{1.0, 0.0, 0.0, 0.0, 1.0, 0.0};
+    bool rectifiedToSourceAvailable = false;
+    std::uint64_t calibrationRevision = 0;
+    std::array<double, 9> rectifiedToSource{};
 
     bool isValid() const noexcept
     {
@@ -88,8 +150,60 @@ struct SourceGeometryV1 final
             (space != SourceGeometrySpace::SourceFramePixels &&
              space != SourceGeometrySpace::CameraSensorPixels &&
              space != SourceGeometrySpace::ClientPixels &&
-             space != SourceGeometrySpace::WindowPixels))
+             space != SourceGeometrySpace::WindowPixels &&
+             space != SourceGeometrySpace::RectifiedFramePixels))
             return false;
+
+        if (space == SourceGeometrySpace::RectifiedFramePixels)
+        {
+            if (!rectifiedToSourceAvailable || calibrationRevision == 0)
+                return false;
+            for (const double value : rectifiedToSource)
+                if (!std::isfinite(value))
+                    return false;
+            const auto& m = rectifiedToSource;
+            const double determinant =
+                m[0] * (m[4] * m[8] - m[5] * m[7]) -
+                m[1] * (m[3] * m[8] - m[5] * m[6]) +
+                m[2] * (m[3] * m[7] - m[4] * m[6]);
+            if (!std::isfinite(determinant) || determinant == 0.0)
+                return false;
+            const double width = static_cast<double>(sourceWidth);
+            const double height = static_cast<double>(sourceHeight);
+            const std::array<std::array<double, 2>, 4> corners{{
+                {{0.0, 0.0}}, {{width, 0.0}},
+                {{width, height}}, {{0.0, height}}
+            }};
+            double denominatorSign = 0.0;
+            for (const auto& point : corners)
+            {
+                const double denominator =
+                    m[6] * point[0] + m[7] * point[1] + m[8];
+                const double denominatorScale = std::max(
+                    {1.0, std::abs(m[6] * point[0]),
+                     std::abs(m[7] * point[1]), std::abs(m[8])});
+                if (!std::isfinite(denominator) ||
+                    std::abs(denominator) <= 1.0e-12 * denominatorScale)
+                    return false;
+                const double sign = denominator > 0.0 ? 1.0 : -1.0;
+                if (denominatorSign != 0.0 && sign != denominatorSign)
+                    return false;
+                denominatorSign = sign;
+                const double x = (m[0] * point[0] + m[1] * point[1] + m[2]) / denominator;
+                const double y = (m[3] * point[0] + m[4] * point[1] + m[5]) / denominator;
+                if (!std::isfinite(x) || !std::isfinite(y) ||
+                    x < 0.0 || y < 0.0 || x > width || y > height)
+                    return false;
+            }
+        }
+        else
+        {
+            if (rectifiedToSourceAvailable || calibrationRevision != 0)
+                return false;
+            for (const double value : rectifiedToSource)
+                if (value != 0.0)
+                    return false;
+        }
 
         if (!sourceToDesktopAvailable)
             return true;

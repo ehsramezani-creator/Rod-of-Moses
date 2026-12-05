@@ -136,6 +136,10 @@ CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCont
             geometry.sourceToDesktopAvailable =
                 descriptor.geometry->sourceToDesktopAvailable;
             geometry.sourceToDesktop = descriptor.geometry->sourceToDesktop;
+            geometry.rectifiedToSourceAvailable =
+                descriptor.geometry->rectifiedToSourceAvailable;
+            geometry.calibrationRevision = descriptor.geometry->calibrationRevision;
+            geometry.rectifiedToSource = descriptor.geometry->rectifiedToSource;
             frame.rawFrame.geometry = geometry;
         }
         LARGE_INTEGER currentQpc{};

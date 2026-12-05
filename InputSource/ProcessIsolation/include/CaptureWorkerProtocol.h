@@ -10,7 +10,7 @@
 namespace captureipc {
 inline constexpr std::uint32_t WireMagic=0x434D4F52U;
 inline constexpr std::uint16_t ProtocolMajor=1, ProtocolMinor=3;
-inline constexpr std::size_t WireHeaderSize=44, FrameDescriptorWireSize=160;
+inline constexpr std::size_t WireHeaderSize=44, FrameDescriptorWireSize=240;
 inline constexpr std::size_t ProtocolVersionPayloadWireSize=8;
 inline constexpr std::size_t DiagnosticsCursorWireSize=8;
 inline constexpr std::size_t MaximumSourcePathBytes=32768, MaximumDeviceIdBytes=8192, MaximumWindowClassBytes=1024;
@@ -22,7 +22,7 @@ enum class ProtocolError { None,Truncated,BadMagic,UnsupportedVersion,InvalidMes
 struct WireMessage final { MessageType type=MessageType::Error; std::uint16_t flags=0; std::uint64_t requestId=0; SessionNonce sessionNonce{}; std::vector<std::byte> payload; };
 enum class PixelFormat:std::uint32_t { Bgr24=1,Bgra32=2,Gray8=3 };
 enum class MediaTimestampDomain:std::uint8_t { Unknown=0,MediaTimeline=1 };
-enum class SourceGeometrySpace : std::uint32_t { SourceFramePixels=0, CameraSensorPixels=1, ClientPixels=2, WindowPixels=3 };
+enum class SourceGeometrySpace : std::uint32_t { SourceFramePixels=0, CameraSensorPixels=1, ClientPixels=2, WindowPixels=3, RectifiedFramePixels=4 };
 struct SourceGeometryDescriptor final {
  std::uint32_t version=1;
  std::uint64_t revision=0;
@@ -30,6 +30,9 @@ struct SourceGeometryDescriptor final {
  SourceGeometrySpace space=SourceGeometrySpace::SourceFramePixels;
  bool sourceToDesktopAvailable=false;
  std::array<double,6> sourceToDesktop{};
+ bool rectifiedToSourceAvailable=false;
+ std::uint64_t calibrationRevision=0;
+ std::array<double,9> rectifiedToSource{};
 };
 struct FrameDescriptor final { std::uint32_t width=0,height=0,rowStride=0; PixelFormat pixelFormat=PixelFormat::Bgr24; std::uint64_t payloadBytes=0,sourceGeneration=0,sequence=0,displayFrameNumber=0; std::int64_t capturedQpcTicks=0,qpcFrequency=0,mediaTimestampNanoseconds=0; MediaTimestampDomain mediaTimestampDomain=MediaTimestampDomain::Unknown; std::optional<SourceGeometryDescriptor> geometry; };
 enum class WorkerSourceType:std::uint16_t { RecordedFile=1,WebcamDevice=2,DirectWindow=3 };

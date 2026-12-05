@@ -145,6 +145,43 @@ void testBgrFramePreservesNativeSize()
     CHECK(copied.mediaTimestamp == output.mediaTimestamp);
 }
 
+void testWebcamPerspectiveCalibrationAndRectifiedGeometry()
+{
+    WebcamPerspectiveCalibrationV1 calibration;
+    calibration.sourceWidth = 640;
+    calibration.sourceHeight = 480;
+    calibration.revision = 2;
+    calibration.corners = {100.0, 50.0, 540.0, 60.0,
+                           520.0, 420.0, 120.0, 410.0};
+    CHECK(calibration.isValid());
+
+    auto crossed = calibration;
+    crossed.corners = {100.0, 50.0, 520.0, 420.0,
+                       540.0, 60.0, 120.0, 410.0};
+    CHECK(!crossed.isValid());
+
+    SourceGeometryV1 geometry;
+    geometry.revision = 8;
+    geometry.sourceWidth = 640;
+    geometry.sourceHeight = 480;
+    geometry.space = SourceGeometrySpace::RectifiedFramePixels;
+    geometry.rectifiedToSourceAvailable = true;
+    geometry.calibrationRevision = calibration.revision;
+    geometry.rectifiedToSource = {1.0, 0.0, 0.0,
+                                   0.0, 1.0, 0.0,
+                                   0.0, 0.0, 1.0};
+    CHECK(geometry.isValidFor(640, 480));
+
+    auto missingRevision = geometry;
+    missingRevision.calibrationRevision = 0;
+    CHECK(!missingRevision.isValid());
+
+    auto invalidHomography = geometry;
+    invalidHomography.rectifiedToSource[0] =
+        std::numeric_limits<double>::quiet_NaN();
+    CHECK(!invalidHomography.isValid());
+}
+
 void testSourceGeometrySurvivesStandardizationAndCopy()
 {
     FrameManager manager;
@@ -319,6 +356,7 @@ int main(int argc, char* argv[])
     testSourceLifecycleContractRequiresEvidenceAndFiniteBounds();
     testDeclaredQualifiedSourcePassesBoundedAdmission();
     testBgrFramePreservesNativeSize();
+    testWebcamPerspectiveCalibrationAndRectifiedGeometry();
     testSourceGeometrySurvivesStandardizationAndCopy();
     testMissingMediaTimestampRemainsUnavailable();
     testFrameManagerOwnsIndependentImageData();

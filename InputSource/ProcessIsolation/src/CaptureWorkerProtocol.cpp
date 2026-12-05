@@ -207,7 +207,8 @@ ProtocolError validateFrameDescriptor(const FrameDescriptor&d,std::uint32_t mw,s
   const auto& g=*d.geometry;
   if(g.version!=1||!g.revision||g.sourceWidth!=d.width||g.sourceHeight!=d.height||
      (g.space!=SourceGeometrySpace::SourceFramePixels&&g.space!=SourceGeometrySpace::CameraSensorPixels&&
-      g.space!=SourceGeometrySpace::ClientPixels&&g.space!=SourceGeometrySpace::WindowPixels))
+      g.space!=SourceGeometrySpace::ClientPixels&&g.space!=SourceGeometrySpace::WindowPixels&&
+      g.space!=SourceGeometrySpace::RectifiedFramePixels))
    return ProtocolError::InvalidFrameMetadata;
   if(g.sourceToDesktopAvailable)
   {
@@ -227,13 +228,41 @@ ProtocolError validateFrameDescriptor(const FrameDescriptor&d,std::uint32_t mw,s
   {
    for(double v:g.sourceToDesktop)if(v!=0.0)return ProtocolError::InvalidFrameMetadata;
   }
+  if(g.rectifiedToSourceAvailable)
+  {
+   if(g.space!=SourceGeometrySpace::RectifiedFramePixels||!g.calibrationRevision)
+    return ProtocolError::InvalidFrameMetadata;
+   for(double v:g.rectifiedToSource)if(!std::isfinite(v))return ProtocolError::InvalidFrameMetadata;
+   const auto& m=g.rectifiedToSource;
+   const double det=m[0]*(m[4]*m[8]-m[5]*m[7])-m[1]*(m[3]*m[8]-m[5]*m[6])+m[2]*(m[3]*m[7]-m[4]*m[6]);
+   if(!std::isfinite(det)||det==0.0)return ProtocolError::InvalidFrameMetadata;
+   const double w=static_cast<double>(g.sourceWidth),hh=static_cast<double>(g.sourceHeight);
+   const double corners[4][2]={{0,0},{w,0},{w,hh},{0,hh}};
+   double sign=0.0;
+   for(const auto& p:corners)
+   {
+    const double den=m[6]*p[0]+m[7]*p[1]+m[8];
+    const double scale=std::max({1.0,std::abs(m[6]*p[0]),std::abs(m[7]*p[1]),std::abs(m[8])});
+    if(!std::isfinite(den)||std::abs(den)<=1.0e-12*scale)return ProtocolError::InvalidFrameMetadata;
+    const double current=den>0.0?1.0:-1.0;if(sign!=0.0&&sign!=current)return ProtocolError::InvalidFrameMetadata;sign=current;
+    const double x=(m[0]*p[0]+m[1]*p[1]+m[2])/den;
+    const double y=(m[3]*p[0]+m[4]*p[1]+m[5])/den;
+    if(!std::isfinite(x)||!std::isfinite(y)||x<0.0||y<0.0||x>w||y>hh)return ProtocolError::InvalidFrameMetadata;
+   }
+  }
+  else
+  {
+   if(g.space==SourceGeometrySpace::RectifiedFramePixels||g.calibrationRevision)
+    return ProtocolError::InvalidFrameMetadata;
+   for(double v:g.rectifiedToSource)if(v!=0.0)return ProtocolError::InvalidFrameMetadata;
+  }
  }
  return ProtocolError::None;
 }
 ProtocolError encodeFrameDescriptor(const FrameDescriptor&d,std::vector<std::byte>&out){
  out.clear();out.reserve(FrameDescriptorWireSize);appendLE(out,d.width);appendLE(out,d.height);appendLE(out,d.rowStride);appendLE(out,static_cast<std::uint32_t>(d.pixelFormat));appendLE(out,d.payloadBytes);appendLE(out,d.sourceGeneration);appendLE(out,d.sequence);appendLE(out,d.displayFrameNumber);appendLE(out,d.capturedQpcTicks);appendLE(out,d.qpcFrequency);appendLE(out,d.mediaTimestampNanoseconds);out.push_back(static_cast<std::byte>(d.mediaTimestampDomain));for(int i=0;i<7;++i)out.push_back(std::byte{0});
- if(d.geometry){const auto&g=*d.geometry;appendLE(out,g.version);appendLE(out,static_cast<std::uint32_t>(g.space));appendLE(out,g.revision);appendLE(out,g.sourceWidth);appendLE(out,g.sourceHeight);appendLE(out,static_cast<std::uint32_t>(g.sourceToDesktopAvailable?1:0));for(double v:g.sourceToDesktop)appendDouble(out,v);}
- else {appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint64_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});for(int i=0;i<6;++i)appendDouble(out,0.0);}
+ if(d.geometry){const auto&g=*d.geometry;const std::uint32_t flags=(g.sourceToDesktopAvailable?1U:0U)|(g.rectifiedToSourceAvailable?2U:0U);appendLE(out,g.version);appendLE(out,static_cast<std::uint32_t>(g.space));appendLE(out,g.revision);appendLE(out,g.sourceWidth);appendLE(out,g.sourceHeight);appendLE(out,flags);for(double v:g.sourceToDesktop)appendDouble(out,v);appendLE(out,g.calibrationRevision);for(double v:g.rectifiedToSource)appendDouble(out,v);}
+ else {appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint64_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});for(int i=0;i<6;++i)appendDouble(out,0.0);appendLE(out,std::uint64_t{0});for(int i=0;i<9;++i)appendDouble(out,0.0);}
  for(int i=0;i<4;++i)out.push_back(std::byte{0});
  return out.size()==FrameDescriptorWireSize?ProtocolError::None:ProtocolError::InvalidFrameMetadata;
 }
@@ -241,12 +270,14 @@ ProtocolError decodeFrameDescriptor(std::span<const std::byte>in,FrameDescriptor
  d={};if(in.size()!=FrameDescriptorWireSize)return ProtocolError::SizeMismatch;std::size_t o=0;std::uint32_t pixel=0;
  if(!readLE(in,o,d.width)||!readLE(in,o,d.height)||!readLE(in,o,d.rowStride)||!readLE(in,o,pixel)||!readLE(in,o,d.payloadBytes)||!readLE(in,o,d.sourceGeneration)||!readLE(in,o,d.sequence)||!readLE(in,o,d.displayFrameNumber)||!readLE(in,o,d.capturedQpcTicks)||!readLE(in,o,d.qpcFrequency)||!readLE(in,o,d.mediaTimestampNanoseconds))return ProtocolError::Truncated;
  d.pixelFormat=static_cast<PixelFormat>(pixel);d.mediaTimestampDomain=static_cast<MediaTimestampDomain>(std::to_integer<std::uint8_t>(in[o++]));for(int i=0;i<7;++i)if(in[o++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
- std::uint32_t version=0,space=0,width=0,height=0,flags=0;std::uint64_t revision=0;std::array<double,6> matrix{};
+ std::uint32_t version=0,space=0,width=0,height=0,flags=0;std::uint64_t revision=0,calibrationRevision=0;std::array<double,6> matrix{};std::array<double,9> rectifiedMatrix{};
  if(!readLE(in,o,version)||!readLE(in,o,space)||!readLE(in,o,revision)||!readLE(in,o,width)||!readLE(in,o,height)||!readLE(in,o,flags))return ProtocolError::Truncated;
  for(double&v:matrix)if(!readDouble(in,o,v))return ProtocolError::Truncated;
+ if(!readLE(in,o,calibrationRevision))return ProtocolError::Truncated;
+ for(double&v:rectifiedMatrix)if(!readDouble(in,o,v))return ProtocolError::Truncated;
  for(int i=0;i<4;++i)if(in[o++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
- if(version==0){if(space||revision||width||height||flags)return ProtocolError::InvalidFrameMetadata;for(double v:matrix)if(v!=0.0)return ProtocolError::InvalidFrameMetadata;}
- else {if(flags>1)return ProtocolError::InvalidFrameMetadata;SourceGeometryDescriptor g;g.version=version;g.space=static_cast<SourceGeometrySpace>(space);g.revision=revision;g.sourceWidth=width;g.sourceHeight=height;g.sourceToDesktopAvailable=flags==1;g.sourceToDesktop=matrix;d.geometry=g;}
+ if(version==0){if(space||revision||width||height||flags||calibrationRevision)return ProtocolError::InvalidFrameMetadata;for(double v:matrix)if(v!=0.0)return ProtocolError::InvalidFrameMetadata;for(double v:rectifiedMatrix)if(v!=0.0)return ProtocolError::InvalidFrameMetadata;}
+ else {if(flags>3)return ProtocolError::InvalidFrameMetadata;SourceGeometryDescriptor g;g.version=version;g.space=static_cast<SourceGeometrySpace>(space);g.revision=revision;g.sourceWidth=width;g.sourceHeight=height;g.sourceToDesktopAvailable=(flags&1U)!=0;g.sourceToDesktop=matrix;g.rectifiedToSourceAvailable=(flags&2U)!=0;g.calibrationRevision=calibrationRevision;g.rectifiedToSource=rectifiedMatrix;d.geometry=g;}
  return ProtocolError::None;
 }
 ProtocolError encodeSourceConfiguration(const SourceConfiguration&c,std::vector<std::byte>&out){
