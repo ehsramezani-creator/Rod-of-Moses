@@ -81,6 +81,21 @@ void frameRoundTripAndBounds(){
  check(captureipc::validateFrameDescriptor(bad,std::numeric_limits<std::uint32_t>::max(),std::numeric_limits<std::uint32_t>::max(),std::numeric_limits<std::uint64_t>::max())==captureipc::ProtocolError::InvalidFrameMetadata,
  "extreme dimensions with inconsistent payload are rejected");
 }
+void geometryWithoutDesktopMapRoundTripsAsUnavailable()
+{
+ auto in=frame();
+ in.geometry->sourceToDesktopAvailable=false;
+ in.geometry->sourceToDesktop={};
+ std::vector<std::byte> wire;
+ check(captureipc::validateFrameDescriptor(in,1920,1080,16U*1024U*1024U)==captureipc::ProtocolError::None,
+       "source geometry without desktop mapping is valid");
+ check(captureipc::encodeFrameDescriptor(in,wire)==captureipc::ProtocolError::None,
+       "source geometry without desktop mapping encodes");
+ captureipc::FrameDescriptor out;
+ check(captureipc::decodeFrameDescriptor(wire,out)==captureipc::ProtocolError::None&&
+       out.geometry.has_value()&&!out.geometry->sourceToDesktopAvailable,
+       "unavailable desktop mapping remains explicitly unavailable after IPC");
+}
 void rejectBadDescriptorEncoding(){
  auto d=frame();std::vector<std::byte> wire;
  check(captureipc::encodeFrameDescriptor(d,wire)==captureipc::ProtocolError::None,"descriptor encodes");
@@ -119,5 +134,5 @@ void sourceConfigurationSchemaThreeRoundTrips(){
  seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
 }
-int main(){protocolVersionPayloadRoundTrips();messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
+int main(){protocolVersionPayloadRoundTrips();messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();geometryWithoutDesktopMapRoundTripsAsUnavailable();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}
