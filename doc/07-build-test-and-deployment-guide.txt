@@ -812,3 +812,24 @@ Aggregate report: **86/86 tests passed, zero failures, zero errors, zero disable
 **Evidence boundary:** this run validates the exact source commit above on the hosted Windows runner, including Configure, all-target Debug/Release builds, all registered Debug/Release CTests, report validation, and successful Release package staging/upload. It does not validate the later documentation-only commit `fdcef44ed945c474acd52dfb5bdffd8fd4181dd9` as a distinct run, nor does it provide local owner-machine GUI/hardware testing, physical Webcam/Media Foundation behavior, real arbitrary-media worst cases, clean-machine package launch, or bounded backend cancellation/maximum-stop guarantees. ENG-R22 therefore remains IN PROGRESS; all three capture backends remain Containment-only and not Bounded-qualified pending backend-specific evidence.
 
 This is hosted CI evidence, not assistant-executed local validation. The owner initiated the manual workflow; the assistant inspected the completed run metadata, job steps, logs, report summary, and artifact records.
+
+## 40. Owner-run local validation and ENG-R22 Batch A GUI/device acceptance — 2026-12-05
+
+**Source baseline:** `develop` commit `d752b628a65ab90187b5c3790cf92d2b0399d5c3`. The Project Owner ran the documented local validation command against this source baseline:
+
+```powershell
+powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+```
+
+**Owner-reported local result:** Configure PASS (46.09 s); Debug Build PASS (61.42 s); Debug CTest PASS (86/86, 33.59 s); Release Build PASS (96.71 s); Release CTest PASS (86/86, 28.17 s). The automation summary reported SUCCESS, exit code 0, with 86 tests passed, zero failures, zero disabled, and zero skipped. The five stages totaled approximately 266 seconds. The vcpkg cache status was `UNAVAILABLE`; this run must not be described as a successful cache restore. The source-snapshot and report paths are recorded in the Project Owner's local output for this run.
+
+The Project Owner then launched the standalone Release package from the current `source-snapshot` and reported no launch error. The same package/source baseline was used for the ENG-R22 normal GUI/device Batch A scenarios recorded below and in Work Log Section 5.12:
+
+- Direct/WGC: selected-window capture, resize (including application-initiated resize), minimize/restore, target close, active-capture Stop/Restart, and source switching PASS.
+- Recorded/OpenCV: real-file playback/read, forward/backward Seek, EOF, replay, and Stop during playback PASS.
+- Webcam: laptop camera and mobile camera both discovered and delivered frames; sustained capture, physical disconnect/reconnect, recovery, Stop/Restart, and source switching PASS.
+- Static source inspection identifies both Windows UI-selected cameras as Media Foundation selections (non-empty symbolic links passed to `WindowsCapture`). The separate OpenCV Webcam fallback was not exercised through this discovery path.
+
+**Evidence boundary:** all Build/CTest/GUI/physical-device results above are Project Owner-reported local execution, not assistant-executed validation, independent QA, or a new GitHub Actions run. They establish the stated normal workflows only. They do not establish blocked backend-call cancellation, OpenCV decoder interruption under a blocked call, pending Media Foundation ReadSample/Flush ordering, callback quiescence, backend resource teardown timing, worker exit/reap timing, or a maximum stop-to-return bound. ENG-R22 remains IN PROGRESS; all three active backend paths remain Containment-only and not Bounded-qualified. The Webcam OpenCV fallback remains separately unqualified.
+
+**Hosted CI boundary:** the latest separately recorded hosted application workflow is Run #700 in Section 39 on commit `2fc2c2b278bbb2da753e1f800997aa8c0531f049`. It is not a run of the later owner-local source baseline `d752b628...` and does not replace these local GUI/device observations. No additional workflow was dispatched for this checkpoint.
