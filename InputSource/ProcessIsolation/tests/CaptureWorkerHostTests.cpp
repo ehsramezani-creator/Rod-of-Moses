@@ -18,24 +18,34 @@ void runWorkerSession(const std::wstring&path){
  captureipc::WindowsNamedPipe pipe;check(pipe.createServer(pipeName,error),"restricted endpoint created");captureipc::WindowsWorkerProcess worker;
  check(worker.launch(path,{L"--pipe",pipeName},L"",error),"worker launched");check(pipe.accept(std::chrono::seconds(5),error),"worker connected");
  captureipc::WireMessage hello;hello.type=captureipc::MessageType::Hello;hello.requestId=1;hello.sessionNonce=nonce;
- check(captureipc::encodeProtocolVersionPayload(hello.payload)==captureipc::ProtocolError::None,"protocol version payload encoded");
+ check(captureipc::encodeProtocolVersionPayload(hello.payload,true)==captureipc::ProtocolError::None,"protocol version payload encoded");
  check(pipe.send(hello,MaximumPayloadBytes,std::chrono::seconds(5),error),"Hello sent");
  captureipc::WireMessage ack;check(pipe.receive(ack,MaximumPayloadBytes,std::chrono::seconds(5),error),"HelloAck received");
  std::uint16_t ackMajor=0,ackMinor=0;bool ackDiagnosticsEnabled=false;
  check(ack.type==captureipc::MessageType::HelloAck&&ack.requestId==1&&ack.sessionNonce==nonce&&
        captureipc::decodeProtocolVersionPayload(ack.payload,ackMajor,ackMinor,ackDiagnosticsEnabled)==captureipc::ProtocolError::None&&
-       ackMajor==captureipc::ProtocolMajor&&ackMinor==captureipc::ProtocolMinor&&!ackDiagnosticsEnabled,
+       ackMajor==captureipc::ProtocolMajor&&ackMinor==captureipc::ProtocolMinor&&ackDiagnosticsEnabled,
        "HelloAck correlates session and confirms exact protocol version");
  captureipc::WireMessage open;open.type=captureipc::MessageType::Open;open.requestId=2;open.sessionNonce=nonce;check(pipe.send(open,MaximumPayloadBytes,std::chrono::seconds(5),error),"malformed Open sent");
  captureipc::WireMessage response;check(pipe.receive(response,MaximumPayloadBytes,std::chrono::seconds(5),error),"invalid-config response received");
  check(response.type==captureipc::MessageType::Error&&response.requestId==2&&response.sessionNonce==nonce,"malformed Open response correlated");
  check(readUint32(response.payload)==static_cast<std::uint32_t>(captureipc::WorkerErrorCode::InvalidSourceConfiguration),"malformed Open reports InvalidSourceConfiguration");
- captureipc::WireMessage stop;stop.type=captureipc::MessageType::Shutdown;stop.requestId=3;stop.sessionNonce=nonce;check(pipe.send(stop,MaximumPayloadBytes,std::chrono::seconds(5),error),"Shutdown sent");
+ captureipc::WireMessage diagnostics;diagnostics.type=captureipc::MessageType::DiagnosticsSnapshot;diagnostics.requestId=3;diagnostics.sessionNonce=nonce;
+ check(captureipc::encodeDiagnosticsCursor(0,diagnostics.payload)==captureipc::ProtocolError::None,"diagnostics cursor encoded");
+ check(pipe.send(diagnostics,MaximumPayloadBytes,std::chrono::seconds(5),error),"diagnostics request sent");
+ captureipc::WireMessage diagnosticsResponse;check(pipe.receive(diagnosticsResponse,MaximumPayloadBytes,std::chrono::seconds(5),error),"diagnostics response received");
+ captureipc::DiagnosticSnapshot liveSnapshot;
+ check(diagnosticsResponse.type==captureipc::MessageType::DiagnosticsSnapshotResult&&diagnosticsResponse.requestId==3&&
+       captureipc::decodeDiagnosticsSnapshot(diagnosticsResponse.payload,liveSnapshot)==captureipc::ProtocolError::None&&
+       liveSnapshot.aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Open)].count==1,
+       "opt-in worker snapshot reports the malformed Open lifecycle event");
+ captureipc::WireMessage stop;stop.type=captureipc::MessageType::Shutdown;stop.requestId=4;stop.sessionNonce=nonce;check(pipe.send(stop,MaximumPayloadBytes,std::chrono::seconds(5),error),"Shutdown sent");
  captureipc::WireMessage shutdownResult;check(pipe.receive(shutdownResult,MaximumPayloadBytes,std::chrono::seconds(5),error),"ShutdownResult received");
  captureipc::DiagnosticSnapshot finalSnapshot;
- check(shutdownResult.type==captureipc::MessageType::ShutdownResult&&shutdownResult.requestId==3&&
-       captureipc::decodeDiagnosticsSnapshot(shutdownResult.payload,finalSnapshot)==captureipc::ProtocolError::None,
-       "ShutdownResult carries a valid bounded final snapshot");
+ check(shutdownResult.type==captureipc::MessageType::ShutdownResult&&shutdownResult.requestId==4&&
+       captureipc::decodeDiagnosticsSnapshot(shutdownResult.payload,finalSnapshot)==captureipc::ProtocolError::None&&
+       finalSnapshot.aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Shutdown)].count==1,
+       "ShutdownResult carries the bounded final shutdown event");
  check(worker.waitForExit(std::chrono::seconds(5),nullptr,error),"worker exited");check(worker.state()==captureipc::WorkerProcessState::Reaped,"worker confirmed reaped");pipe.closeAfterPeerExit();
 }
 void runWrongHandshake(const std::wstring&path){

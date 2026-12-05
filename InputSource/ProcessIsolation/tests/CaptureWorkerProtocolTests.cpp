@@ -12,8 +12,12 @@ void protocolVersionPayloadRoundTrips(){
  check(captureipc::decodeProtocolVersionPayload(payload,major,minor,diagnosticsEnabled)==captureipc::ProtocolError::None&&
        major==captureipc::ProtocolMajor&&minor==captureipc::ProtocolMinor&&!diagnosticsEnabled,
        "protocol version payload confirms exact major/minor");
+ check(captureipc::encodeProtocolVersionPayload(payload,true)==captureipc::ProtocolError::None,"diagnostics opt-in flag encodes");
+ check(captureipc::decodeProtocolVersionPayload(payload,major,minor,diagnosticsEnabled)==captureipc::ProtocolError::None&&diagnosticsEnabled,"diagnostics opt-in flag round-trips");
+ payload[4]=std::byte{2};
+ check(captureipc::decodeProtocolVersionPayload(payload,major,minor,diagnosticsEnabled)==captureipc::ProtocolError::InvalidFlags,"unknown handshake flags rejected");
  payload.pop_back();
- check(captureipc::decodeProtocolVersionPayload(payload,major,minor)==captureipc::ProtocolError::SizeMismatch,
+ check(captureipc::decodeProtocolVersionPayload(payload,major,minor,diagnosticsEnabled)==captureipc::ProtocolError::SizeMismatch,
        "truncated protocol version payload rejected");
 }
 void messageRoundTrip(){

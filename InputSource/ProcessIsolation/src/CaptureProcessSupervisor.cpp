@@ -305,7 +305,8 @@ bool CaptureProcessSupervisor::request(
     }
     ScopedSupervisorDiagnostic operationEvent(
         type == MessageType::DiagnosticsSnapshot ? nullptr : impl_->diagnostics.get(),
-        diagnosticOperation, requestMessage.requestId, impl_->sourceGeneration,
+        diagnosticOperation, requestMessage.requestId,
+        type == MessageType::Open ? impl_->sourceGeneration + 1 : impl_->sourceGeneration,
         impl_->qpcFrequency, retainDiagnostic);
     const auto deadline = Clock::now() + requestTimeout;
     if (!impl_->pipe.send(requestMessage, impl_->maximumPayloadBytes, remainingUntil(deadline), error))
@@ -354,8 +355,7 @@ bool CaptureProcessSupervisor::request(
                 backend = DiagnosticBackend::DirectWgc;
             else if (configuration.type == WorkerSourceType::RecordedFile)
                 backend = DiagnosticBackend::RecordedOpenCv;
-            else if (configuration.type == WorkerSourceType::WebcamDevice)
-                backend = DiagnosticBackend::WebcamMediaFoundation;
+
             if (impl_->diagnostics)
                 impl_->diagnostics->setContext(static_cast<std::uint16_t>(configuration.type),
                                                backend, metadata.sourceGeneration);

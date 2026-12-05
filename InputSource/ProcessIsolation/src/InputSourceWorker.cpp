@@ -132,7 +132,7 @@ int runWorker(const std::wstring&name){
    captureipc::DiagnosticBackend diagnosticBackend=captureipc::DiagnosticBackend::Unknown;
    if(config.type==captureipc::WorkerSourceType::DirectWindow)diagnosticBackend=captureipc::DiagnosticBackend::DirectWgc;
    else if(config.type==captureipc::WorkerSourceType::RecordedFile)diagnosticBackend=captureipc::DiagnosticBackend::RecordedOpenCv;
-   else if(config.type==captureipc::WorkerSourceType::WebcamDevice)diagnosticBackend=captureipc::DiagnosticBackend::WebcamMediaFoundation;
+   
    diagnostics.setContext(static_cast<std::uint16_t>(config.type),diagnosticBackend,sourceGeneration);
    if(auto*recorded=dynamic_cast<recorded::RecordedFrameSource*>(source.get())){
     const double durationMs=recorded->durationSeconds()*1000.0;if(!std::isfinite(durationMs)||durationMs<=0.0||durationMs>static_cast<double>(std::numeric_limits<std::uint64_t>::max())/1.0e6){closeSource();if(!sendError(pipe,req,captureipc::WorkerErrorCode::SourceOpenFailed,"Recorded duration is invalid or unsupported.",error))return 21;continue;}
