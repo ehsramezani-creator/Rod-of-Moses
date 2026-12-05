@@ -1,0 +1,313 @@
+# ENG-R22 Work Log — Capture Pipeline Scheduling and Backend Lifecycle Qualification
+
+**Task ID:** ENG-R22  
+**Task title in central register:** Bounded off-GUI capture/normalization scheduling  
+**Owning branch:** `develop` only  
+**Initial log creation:** 2026-12-05  
+**Initial repository baseline:** `99b2d8e63098ddd62091250e2feaaf0348d96b1c`  
+**Current task status at log creation:** IN PROGRESS — worker-backed CapturePipeline and ordinary Direct/Recorded/Webcam GUI workflows are present/reported; backend-specific cooperative cancellation and maximum-blocking qualification remain open.  
+**Central task register:** `doc/DEVELOPMENT-BACKLOG.txt`, ENG-R22 entry  
+**Primary technical return documents:** `doc/10-technical-decisions-and-open-issues.txt` (R-22, Sections 26.8–26.27, 26.59, 32); `doc/02-current-application-architecture.txt` (Sections 21–22, 29); `doc/17-process-isolation-architecture-EN.md` (Section 18.16). Supporting evidence/procedures: `doc/07-build-test-and-deployment-guide.txt`, `doc/01-project-status-and-development-history.txt` (especially Section 63), and the relevant FrameCore/CapturePipeline source and tests.
+
+---
+
+## 1. Purpose and operating rules
+
+This file is the chronological execution log for ENG-R22. It preserves what was inspected, what was changed, why a decision was made, which evidence supports it, what remains unverified, and what the next action is. It is not a second task register and does not replace the canonical architecture or decision documents.
+
+The central backlog remains authoritative for:
+- task status and priority;
+- execution order and dependencies;
+- acceptance criteria and owner approval gates;
+- blockers and the final completion state.
+
+This Work Log remains authoritative for the detailed chronological record of this particular execution: investigation notes, checkpoint results, hypotheses, rejected approaches, implementation references, test runs, owner-reported observations, and unresolved technical questions.
+
+### Required completion/return sequence
+
+When ENG-R22 satisfies all acceptance criteria:
+
+1. Update `doc/DEVELOPMENT-BACKLOG.txt` first: mark ENG-R22 completed/closed only to the extent justified by evidence, record the final evidence and commit(s), and remove it from active work while retaining an audit entry if useful.
+2. After the central register is accurate, transfer the durable technical outcome into the owning canonical documents: update the R-22 decision/status in document 10, the current architecture/lifecycle contract in document 02, and the relevant process-isolation/implementation record in document 17. Update document 01/07 for dated history and validation procedure/evidence where appropriate.
+3. Reconcile cross-references and status wording. Do not copy the full chronological log into those documents; transfer stable decisions, implementation facts, limitations, and validation evidence.
+4. Keep this Work Log as the detailed historical execution record. Add a final closeout entry with links to the completion commit(s) and the canonical sections receiving the outcome.
+5. Read back the changed files from Git and verify the resulting `develop` HEAD. Never mark completion merely because a patch or commit exists.
+
+### Evidence discipline
+
+Every entry must distinguish:
+- current source inspection from historical source observations;
+- test definitions from tests actually executed;
+- assistant static review from Project Owner-reported local execution;
+- ordinary GUI workflow success from cancellation/maximum-blocking qualification;
+- cooperative cancellation from process-level containment/termination;
+- observed timing from a guaranteed upper bound.
+
+Do not infer a hard-real-time guarantee or a numeric shutdown bound from a fake backend, generated fixture, process timeout, or one successful GUI session. Record exact commit, configuration, target, command/report, result, and party who executed a validation whenever known. Unknown values remain UNKNOWN.
+
+### Permission and environment boundaries
+
+- All Git writes for this task are restricted to `develop`. Never write to `main`, `master`, `hardstone`, or any other branch.
+- Do not delete files or replace the owner’s local working copy.
+- The only authorized local project working-copy root is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. No alternate clone/worktree is permitted.
+- Assistant-side GitHub inspection and edits do not execute Windows builds, CTest, GUI workflows, physical-device tests, profiling, Page Heap, or package launch.
+- Owner-computer and physical-device steps belong to Group 3 and must be run by the Project Owner. Do not run builds/tests/GUI/hardware checks, GitHub Actions, or cloud jobs without the relevant explicit authorization. The existing permission to update documentation does not authorize source-code changes or validation runs.
+- Any implementation change requires an explicit, bounded authorization if it is not already covered by a current task-specific approval. Make only evidence-backed changes; do not weaken lifetime-retention or fail-closed behavior to obtain a passing test.
+
+---
+
+## 2. Objective and scope
+
+### Objective
+
+Complete qualification of the capture and frame-processing lifecycle for the three supported source families—Direct (Windows Graphics Capture), Recorded (OpenCV-backed media), and Webcam (Media Foundation path, with OpenCV fallback where applicable)—with special focus on whether required backend operations can be cancelled and what maximum blocking has actually been observed and can defensibly be promised.
+
+The project already moved capture reads, frame standardization, FrameCore/Adaptor processing, and Recorded playback scheduling onto the dedicated worker-backed CapturePipeline thread. ENG-R22 must establish the remaining backend-specific behavior rather than treating off-GUI scheduling or process isolation as proof of bounded backend operations.
+
+### In scope
+
+1. Reconcile current source contracts and backend operation paths for Direct, Recorded, and Webcam.
+2. For each required operation—Open, Read, Seek, Close, Flush (where applicable)—identify:
+   - calling/owner thread and operation serialization;
+   - cancellation mechanism and whether it is cooperative;
+   - completion/acknowledgement mechanism;
+   - timeout/deadline behavior, if any;
+   - resource ownership and lifetime during pending operations;
+   - behavior when the backend, driver, device, file, or callback does not respond;
+   - observed operation and stop-to-return durations, with measurement method;
+   - whether the operation is qualified, conditionally qualified, or unqualified.
+3. Inspect the existing focused tests and identify exactly what they prove and do not prove.
+4. Complete owner-run Windows and real-device workflows for Direct, Recorded, and Webcam, including relevant lifecycle transitions and fault/recovery cases that are safe and authorized.
+5. Implement only narrowly scoped fixes supported by a reproducible defect or a clear source-contract violation, with corresponding tests and separate owner validation.
+6. Record a defensible admission policy: a source must not be admitted as bounded when any required operation lacks the required cancellation/maximum-blocking evidence.
+
+### Out of scope / separate work items
+
+- ENG-R21 performance, throughput, queue-age, CPU, and memory acceptance.
+- ENG-R27 FPS/rate-policy and four-label GUI acceptance.
+- ENG-R28 geometry, calibration, and pixel rectification.
+- ENG-R19 / ALG-2B AlgorithmManager Phase 2 integration.
+- Repeating ENG-R26-PI process-crash, pipe-loss, PID-ordering, or pending-I/O lifetime work that is already recorded complete, unless a new defect or code change requires regression.
+- Broad Page Heap, stress, soak, long-running, or expensive hosted CI work without separate explicit authorization.
+- Claiming hard real-time behavior on a general-purpose Windows desktop.
+
+---
+
+## 3. Acceptance criteria
+
+ENG-R22 is not complete until the following are satisfied or explicitly split/accepted by the Project Owner as a documented limitation:
+
+1. **Backend operation matrix:** Direct, Recorded, and Webcam have an operation-by-operation matrix for applicable Open/Read/Seek/Close/Flush paths, including thread, cancellation, completion, resource lifetime, failure behavior, and evidence.
+2. **Cancellation evidence:** For every required operation, distinguish actual cooperative backend cancellation from cancellation of a waiting caller, worker shutdown, or process termination. No containment mechanism is mislabeled as backend cancellation.
+3. **Maximum-blocking evidence:** Record measured operation durations and stop-to-return durations under documented test conditions. Any stated maximum must have a defensible contract and supporting repeated/backend-specific evidence. If no defensible maximum exists, mark the operation unqualified and state that plainly.
+4. **Real backend evidence:** Fake operations and generated media may support deterministic scheduling tests but do not substitute for a real OpenCV decoder, real Media Foundation Source Reader/device, or real WGC capture path where the claim concerns those components.
+5. **Resource/lifetime safety:** Pending callbacks, COM references, mapped resources, frame pools, worker processes, pipes, and buffers remain valid until completion is confirmed. On an unconfirmed wait, fail closed and retain/quarantine resources as required; never free live asynchronous state to meet a timeout.
+6. **Owner Windows acceptance:** The Project Owner records the relevant Debug/Release focused builds/tests and real GUI/device workflows on the exact source commit. The validation report identifies what was and was not exercised.
+7. **Admission policy:** Required operations without acceptable evidence are rejected by the bounded-source admission contract. No unsupported source is silently treated as bounded.
+8. **Canonical documentation:** After the backlog is closed first, update the owning architecture/decision/history documents with stable outcomes and evidence limits.
+9. **Git verification:** All authorized changes are committed on `develop`, read back, and verified against the expected branch head. No unapproved validation or workflow run is triggered.
+
+A partial result is valid: one backend may remain unqualified. In that case ENG-R22 remains open unless the Project Owner explicitly approves a narrower task split and the central register is updated accordingly.
+
+---
+
+## 4. Baseline: established facts at log creation
+
+**Baseline commit:** `99b2d8e63098ddd62091250e2feaaf0348d96b1c` on `develop`, checked before creating this log.
+
+### 4.1 Pipeline and scheduling
+
+- The 2026-12-03 Phase 2C source update records all three Windows capture types routed through the dedicated worker-backed CapturePipeline.
+- MainWindow acts as a queued presentation/metadata client. Capture reads, frame standardization, FrameCore/Adaptor processing, and playback scheduling run on the pipeline thread.
+- This is evidence of off-GUI scheduling for the recorded path. It does not by itself prove that backend calls are cancellable or bounded.
+- The current central backlog records cooperative cancellation as the supported in-process model and explicitly notes that a non-cooperative connector/backend can still delay shutdown indefinitely.
+
+### 4.2 Direct — Windows Graphics Capture
+
+Already implemented/reported in the owning task record:
+- DirectCapture has timing/call-count instrumentation and attempts event unregistration, session close, and frame-pool close independently.
+- Staging-texture Map uses an injectable helper with `D3D11_MAP_FLAG_DO_NOT_WAIT`; `DXGI_ERROR_WAS_STILL_DRAWING` is classified as a retryable miss.
+- Focused fake-context/resource tests were previously reported passing.
+- Selected-HWND/WGC acquisition, Map/readback misses, close, resize, source switch, and window/device destruction still require backend-specific real-path qualification.
+- The existing implementation and tests must be re-read at the current source baseline before any conclusion or code change.
+
+### 4.3 Recorded — OpenCV decoder
+
+- Recorded OpenCV calls remain synchronous at the backend boundary.
+- Real decoder read/seek/close interruption and the behavior of close/seek while the worker is busy remain unqualified.
+- Representative media should include ordinary, large, and damaged inputs where safe and available.
+- Generated-video or fake fixtures do not establish the behavior of the real OpenCV decoder or its codec/container stack.
+
+### 4.4 Webcam — Media Foundation and fallback
+
+Already implemented/reported in the owning task record:
+- The Media Foundation path uses an asynchronous Source Reader callback, one outstanding read request, a one-frame mailbox, per-open callback-state isolation, Flush/OnFlush acknowledgement, callback-quiescence waiting, and callback-arrival timestamps.
+- The OpenCV fallback remains synchronous.
+- Media Foundation events `MEError`, `MEVideoCaptureDeviceRemoved`, and `MEVideoCaptureDevicePreempted` are classified as terminal failures; pending frames are discarded, further sample requests stop, and `isOpened()` reports false. `MENonFatalError` is not promoted to terminal failure.
+- `IAsyncSourceReaderOperations` / `AsyncSourceReaderSession` centralizes request/Flush scheduling and retains the reader adapter through pending-read and callback quiescence.
+- Deterministic fake-operation tests and Windows-only tests invoking the actual COM `OnReadSample`, `OnFlush`, and `OnEvent` methods are present in the recorded implementation history.
+- The fake adapter is not a real `IMFSourceReader`; it does not prove actual device-driver scheduling, physical removal behavior, or bounded Flush/COM teardown.
+
+### 4.5 Process isolation and lifecycle safety — already completed separate work
+
+- ENG-R26-PI process-fault, child crash, pipe-loss, termination/reap recovery, worker PID ordering, and pending-I/O lifetime regression work is recorded completed and owner-validated.
+- The worker/process layer provides containment and escalation. It does not prove that the underlying backend cooperatively cancels Open/Read/Seek/Close/Flush.
+- Do not reopen or duplicate ENG-R26-PI merely because ENG-R22 is still open.
+
+### 4.6 Existing owner-reported evidence and its limits
+
+The central backlog contains prior owner-reported checkpoints, including:
+- DirectCapture focused Debug/Release tests repeated five times per configuration on commit `3a82d198138d692fc22e139d1b6cb8e856997a88` (20/20 total).
+- Webcam focused Debug/Release tests on commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`, including Windows-only COM callback tests using an injected fake adapter.
+- Earlier physical-camera/GUI checks reported on commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`.
+- On 2026-12-03, the owner reported ordinary standalone Release GUI workflows for Recorded, Webcam, and Direct, with normal responsiveness and shutdown.
+- On 2026-12-04, the owner reported the pending-Seek-after-in-flight-EOF correction and focused integration test passing in Debug and Release (1/1 each).
+
+These results are useful but do not establish bounded backend cancellation or a numeric maximum blocking time. The exact test reports and source baselines must be retained from their canonical records; do not merge evidence from different commits into one implied test run.
+
+---
+
+## 5. Backend qualification matrix — live working table
+
+This matrix is intentionally conservative. Update a cell only when the exact evidence and source baseline are known. “Implemented” is not equivalent to “qualified.”
+
+| Backend / operation | Current known mechanism | Current qualification | Evidence still required |
+|---|---|---|---|
+| Direct / Open or session start | WGC session/resource acquisition; re-read current source path | UNQUALIFIED | Real selected-HWND acquisition, failure, close and destruction behavior; cancellation and timing |
+| Direct / Read or frame acquisition | WGC frame acquisition and nonblocking staging Map retry path | UNQUALIFIED | Real frame-pool acquisition/readback behavior, repeated misses, stop during pending work, maximum observed blocking |
+| Direct / Seek | Not applicable as a media seek; source/window transition semantics still apply | N/A / define applicable transition | Document why not applicable; test source/window replacement and teardown instead |
+| Direct / Close / teardown | Independent event unregistration, session close, frame-pool close attempts | UNQUALIFIED | Real window/device destruction and close while acquisition is active; resource lifetime and stop-to-return timing |
+| Recorded / Open | OpenCV-backed media open | UNQUALIFIED | Real decoder/container open, malformed/large media behavior, cancellation/return time |
+| Recorded / Read | Synchronous OpenCV decoder call | UNQUALIFIED | Read while busy, stop/close request, decoder return time, resource state |
+| Recorded / Seek | Synchronous OpenCV seek path | UNQUALIFIED | Seek during active read/playback, cancellation semantics, EOF/replay and close interaction |
+| Recorded / Close | OpenCV capture release/close path | UNQUALIFIED | Close during active/busy decode and teardown timing; safe ownership |
+| Webcam MF / Open | Media Foundation Source Reader open and callback registration | UNQUALIFIED | Real IMFSourceReader open and device startup/failure behavior |
+| Webcam MF / Read | Async callback, one outstanding request, bounded mailbox | PARTIALLY TESTED — REAL DEVICE PATH UNQUALIFIED | Real device callback scheduling, read cancellation and disconnect/preemption behavior |
+| Webcam MF / Flush | Flush/OnFlush acknowledgement and callback-quiescence wait | UNQUALIFIED | Real Source Reader Flush ordering, missing/delayed callback behavior, bounded teardown and COM lifetime |
+| Webcam MF / Close | COM reader/callback lifetime retained through quiescence | UNQUALIFIED | Real close during pending read/Flush, physical disconnect, teardown timing |
+| Webcam OpenCV fallback / Open/Read/Close | Synchronous fallback path | UNQUALIFIED | Confirm whether supported/active on target environment; real backend cancellation/timing |
+| All / worker termination | Process supervisor/worker containment and confirmed reap | SEPARATE LAYER — ENG-R26-PI COMPLETE | Do not use this as backend cancellation evidence; record only as containment outcome |
+
+No maximum blocking value is established at log creation. Do not fill the table with estimates or infer a maximum from one observed run.
+
+---
+
+## 6. Execution plan and checkpoint ledger
+
+The following sequence is a work-log execution plan. The central backlog remains the sole priority/status register.
+
+### Phase A — Refresh source and test truth at the live baseline
+
+- Reconfirm `develop` HEAD before each new work session.
+- Read `AGENTS.md`, the current ENG-R22 backlog entry, relevant role guidance, and the exact current Direct/Recorded/Webcam/CapturePipeline source and focused test files.
+- Trace each backend operation from CapturePipeline through the source abstraction to the OS/library call and its cancellation/teardown path.
+- Reconcile historical statements in documents 01/02/07/10/17 with the latest code and owner-reported results; do not repeat already-closed ENG-R26-PI work.
+- Output: a source-referenced operation map and a list of concrete unknowns. No code change is implied by this review.
+
+### Phase B — Define test protocol and evidence capture
+
+For each backend operation:
+- define the initiating action and expected terminal state;
+- define what is being timed (call duration, request-to-callback, cancellation request-to-return, stop-to-worker-exit, or resource release);
+- capture monotonic timestamps and the exact source/build/configuration;
+- distinguish normal completion, cooperative cancellation, timeout, backend failure, process termination, and unconfirmed completion;
+- define safe cleanup if the operation does not return;
+- identify which tests can be deterministic fakes and which require the real backend/device.
+
+Do not start broad stress, Page Heap, soak, or long-running tests without separate authorization.
+
+### Phase C — Backend-specific qualification
+
+1. **Direct/WGC:** selected HWND acquisition; frame acquisition; staging Map/readback miss; close during active work; resize; source switch; window/device destruction; resource lifetime; observed stop-to-return.
+2. **Recorded/OpenCV:** representative real media open/read/seek/close; seek/close while worker is busy; large/damaged file behavior; EOF/replay; observed operation and cancellation durations.
+3. **Webcam/Media Foundation:** real IMFSourceReader open/read/Flush/close; physical disconnect/reconnect; removal/preemption/error events; delayed/missing callback; callback quiescence; COM/MF lifetime; observed stop-to-return.
+4. **Webcam OpenCV fallback:** determine whether this path is in the supported deployment; if yes, qualify it separately rather than inheriting MF results.
+
+### Phase D — Evidence-backed remediation only
+
+- For each reproduced defect, record reproduction, expected behavior, actual behavior, root cause confidence, and smallest safe fix.
+- Confirm that the fix preserves owner-thread rules, pending-operation lifetime, fail-closed behavior, and bounded resource usage.
+- Add focused regression tests at the narrowest appropriate layer.
+- Obtain explicit owner authorization for code changes if the proposed change is outside the already approved scope.
+- Do not claim a fix from a test-only seam if the real backend behavior remains untested.
+
+### Phase E — Owner-run acceptance and closeout
+
+- Provide the Project Owner exact focused build/test commands or the existing documented validation procedure, one step at a time when operating interactively.
+- Record the owner’s output and classify it as owner-reported evidence; do not represent it as assistant-executed.
+- Run only the authorized Debug/Release, GUI, real-device, or profiling scope.
+- Reassess the qualification matrix and admission policy.
+- If any required operation remains unqualified, keep ENG-R22 open or obtain an explicit owner decision to narrow the deliverable.
+- On completion, follow the mandatory completion/return sequence in Section 1.
+
+### Checkpoint ledger
+
+| Checkpoint | Date | Baseline / commit | Activity | Result / evidence | Status |
+|---|---|---|---|---|---|
+| WL-00 | 2026-12-05 | `99b2d8e63098ddd62091250e2feaaf0348d96b1c` | Created this dedicated ENG-R22 Work Log and reconciled the live backlog state. | Current task scope, evidence boundaries, backend matrix, acceptance criteria, and closeout protocol recorded. No source code or workflow changed; no build/test/device/CI operation performed. | COMPLETE |
+| WL-01 | Pending | To be recorded | Refresh current source and test map for Direct, Recorded, Webcam, CapturePipeline, and lifecycle admission. | Record exact paths/symbols and distinguish current implementation from historical notes. | NOT STARTED |
+| WL-02 | Pending | To be recorded | Define operation-specific timing/cancellation test protocol and safe failure cleanup. | Protocol reviewed against current source and owner constraints. | NOT STARTED |
+| WL-03 | Pending | To be recorded | Direct/WGC backend qualification. | Real-path results and operation matrix. | NOT STARTED |
+| WL-04 | Pending | To be recorded | Recorded/OpenCV backend qualification. | Real decoder results and operation matrix. | NOT STARTED |
+| WL-05 | Pending | To be recorded | Webcam/Media Foundation and fallback qualification. | Real reader/device results and operation matrix. | NOT STARTED |
+| WL-06 | Pending | To be recorded | Implement any separately authorized, evidence-backed corrections and focused tests. | Commit(s), diff, readback, and owner validation. | NOT STARTED |
+| WL-07 | Pending | To be recorded | Final owner-run acceptance and qualification decision. | All acceptance criteria satisfied or explicitly narrowed; exact evidence. | NOT STARTED |
+| WL-08 | Pending | To be recorded | Update backlog first, then canonical technical documents; final log closeout. | Central register closed first; source documents reconciled; final references verified. | NOT STARTED |
+
+---
+
+## 7. Session entry template
+
+Append a new dated entry for each meaningful work session. Do not rewrite history; correct an earlier entry only by adding a clearly labeled correction.
+
+### [WL-XX] YYYY-MM-DD — Short title
+
+- **Starting develop HEAD:**
+- **Files/symbols inspected:**
+- **Question being answered:**
+- **Observed source facts:**
+- **Hypotheses (unconfirmed):**
+- **Actions performed:**
+- **Changes authorized / changed paths:**
+- **Tests or commands executed:**
+- **Executor:** Assistant static review / Project Owner local run / GitHub Actions / other explicitly named actor.
+- **Exact commit and configuration:**
+- **Results and timings:**
+- **Evidence classification:**
+- **What this does not prove:**
+- **Decision / disposition:**
+- **Next action:**
+- **Permission or owner decision required:**
+
+---
+
+## 8. Decisions and unresolved questions
+
+Record each decision with date, decision-maker, rationale, affected backend/operation, and the canonical document where it must eventually be recorded.
+
+At creation, the following remain unresolved or require evidence:
+- What exact Direct WGC calls can remain blocked during acquisition or teardown, and what is the real stop-to-return distribution under device/window lifecycle events?
+- Can the synchronous OpenCV Recorded decoder be interrupted safely during read/seek, or is containment the only available response for a non-cooperative call?
+- What behavior does a real Media Foundation Source Reader exhibit when Flush races with an outstanding read, physical removal, preemption, or delayed callback?
+- Is the OpenCV Webcam fallback supported in the target deployment, and if so, what is its cancellation policy?
+- Which operations can be assigned a defensible maximum duration, and which must remain unqualified?
+- What is the correct bounded-source admission behavior when an operation is not qualified? The existing source contract is designed to fail closed; verify the exact current implementation and tests before relying on it.
+
+No numeric timing limit or new backend contract is approved by creating this log.
+
+---
+
+## 9. Final closeout record
+
+**Status:** OPEN — IN PROGRESS  
+**Completion commit(s):** Pending  
+**Backlog completion entry/commit:** Pending  
+**Canonical document return commits:** Pending  
+**Final qualification matrix:** Pending  
+**Owner acceptance evidence:** Pending
+
+This section is to be completed only after the backlog-first closeout sequence in Section 1 has been carried out and verified.
+
+---
+
+End of ENG-R22 Work Log.
