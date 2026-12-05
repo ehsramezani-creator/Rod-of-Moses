@@ -1865,3 +1865,22 @@ Read-only inspection of the complete Run #698 job log found:
 **Decision:** do not change cache strategy or source-snapshot logic based on this evidence. The next bounded technical task is instrumentation-only: independently time snapshot preparation and the CMake process; expose the actual cache matched key and package-level restore outcomes; add opt-in CMake Google Trace output to an artifact and compare its event timeline against process wall time. Record runner image, PowerShell/Git/CMake/vcpkg, Visual Studio/MSVC and manifest identity. Keep external vcpkg work separate from CMake script profiling.
 
 This finding refines AUTO-R08. Implementation still requires separate owner approval; no workflow dispatch or source/workflow change is authorized by this decision.
+
+## 26.85 Windows CI stabilization after Run #699 — 2026-12-05
+
+**Decision: FREEZE THE CURRENT CI DESIGN; resume the main application work.**
+
+The Project Owner approved narrowly scoped performance instrumentation on `develop`. Commits `83a6890d9443b5b0af8f28d2f05e1e99e7c19b5f` and `1710e00d925417b4b0fef566fedff63ed1c4112f` changed only `tools/rod-dev.ps1` and `.github/workflows/windows-ci.yml`. The Project Owner manually ran workflow #699 (`47508683661`, job `145638717358`) on the latter commit.
+
+**Verified result:** hosted job succeeded; Debug and Release each passed 43/43 CTest tests (86/86 total). Configure 48.66 s; Debug Build 72.48 s; Debug CTest 6.89 s; Release Build 94.24 s; Release CTest 5.08 s; total of those five stages 227.35 s. Full workflow elapsed approximately 4m47s. Snapshot preparation was 0.513 s for 182 files. CMake process wall time was 47.819 s; reported configure/generate were 46.1/1.6 s. vcpkg restored 24 packages in 16 s; manifest install was 6.3 s.
+
+The cache result was a prefix restore from the preparation key ending `prepare-47459426022-1`, not an exact-key hit. CMake Google Trace was generated; Diagnostics and Release artifacts uploaded. Runner/toolchain identity was recorded. Three compiler-related fields remain empty in the diagnostic JSON despite log-level compiler evidence; this is a non-blocking reporting gap.
+
+**Consequences and limits:**
+- Keep the current workflow split, cache design, manifest behavior, runner family, and instrumentation unchanged. Do not pursue more optimization absent a concrete regression or failure.
+- Approximately 4m47s is a single-run reference, not a timing guarantee. Three to five comparable successes have not yet been collected; no stable median or active threshold is claimed.
+- Cache retention/eviction and hosted-runner image/load variability remain expected external factors.
+- AUTO-R07 remains open for the post-split Windows Automation Tests workflow and owner-run clean-machine Release launch. Neither is proved by Run #699.
+- These two release-validation gates do not block resuming ordinary application development.
+
+Detailed phase evidence and operating conditions: document 11 Section 15.7. Active tracking and current product priority: `doc/DEVELOPMENT-BACKLOG.txt`.
