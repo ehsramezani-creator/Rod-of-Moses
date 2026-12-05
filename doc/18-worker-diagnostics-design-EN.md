@@ -319,7 +319,7 @@ The existing \`.github/workflows/windows-ci.yml\` is the applicable hosted valid
 ### Project Owner's Windows computer
 
 After implementation is approved and committed, the owner must:
-1. Fast-forward the existing authorized working copy at `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses` to current `develop` HEAD `dda407abf091060c8f09dc2c72110f5aee1414ab` (implementation commit `35b95ae08339c01e186608e4a608ef7f1a6afe36` plus documentation checkpoint). Preserve all untracked files and the existing LDM build/cache.
+1. Fast-forward the existing authorized working copy at `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses` to the latest `develop` HEAD, which contains the DS-01 implementation and current documentation. The implementation commit is `35b95ae08339c01e186608e4a608ef7f1a6afe36`. Preserve all untracked files and the existing LDM build/cache.
 2. Run the existing \`tools/rod-dev.ps1 validate\` full validation entry point; retain its summary/report.
 3. Run focused diagnostics/protocol/worker tests in Debug and Release if the implementation defines focused CTest names; then inspect the full Debug/Release CTest result.
 4. Launch the standalone Release package and run the already-defined normal WGC/Recorded/Webcam scenarios with diagnostics enabled.
