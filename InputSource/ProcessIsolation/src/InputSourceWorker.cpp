@@ -47,12 +47,12 @@ class WinrtApartment final{public:bool initialize()noexcept{try{winrt::init_apar
 int runWorker(const std::wstring&name){
  captureipc::WindowsNamedPipe pipe;std::string error;if(!pipe.connectClient(name,error)){std::cerr<<"worker pipe connect failed: "<<error<<'\n';return 10;}
  captureipc::WireMessage hello;if(!pipe.receive(hello,ControlMax,IoDeadline,error)){std::cerr<<"worker Hello receive failed: "<<error<<'\n';return 11;}
- std::uint16_t peerMajor=0,peerMinor=0;
+ std::uint16_t peerMajor=0,peerMinor=0;bool diagnosticsEnabled=false;
  if(hello.type!=captureipc::MessageType::Hello||!hello.requestId||captureipc::isZeroNonce(hello.sessionNonce)||
-    captureipc::decodeProtocolVersionPayload(hello.payload,peerMajor,peerMinor)!=captureipc::ProtocolError::None||
+    captureipc::decodeProtocolVersionPayload(hello.payload,peerMajor,peerMinor,diagnosticsEnabled)!=captureipc::ProtocolError::None||
     peerMajor!=captureipc::ProtocolMajor||peerMinor!=captureipc::ProtocolMinor)return 12;
  captureipc::WireMessage ack;ack.type=captureipc::MessageType::HelloAck;ack.requestId=hello.requestId;ack.sessionNonce=hello.sessionNonce;
- if(captureipc::encodeProtocolVersionPayload(ack.payload)!=captureipc::ProtocolError::None||
+ if(captureipc::encodeProtocolVersionPayload(ack.payload,diagnosticsEnabled)!=captureipc::ProtocolError::None||
     !pipe.send(ack,ControlMax,IoDeadline,error))return 13;
  std::unique_ptr<framecore::IFrameSource>source;std::uint64_t sequence=0,sourceGeneration=0;captureipc::WorkerSourceType activeType=captureipc::WorkerSourceType::RecordedFile;captureipc::SourceConfiguration activeConfiguration;WinrtApartment winrtApartment;
  auto closeSource=[&](){if(source){source->close();source.reset();}winrtApartment.reset();sequence=0;activeConfiguration={};};

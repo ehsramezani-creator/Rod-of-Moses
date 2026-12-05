@@ -36,19 +36,145 @@ bool validUtf8Path(const std::string& v) noexcept {
  }return true;
 }
 }
-bool isKnownMessageType(MessageType t) noexcept{auto v=static_cast<std::uint16_t>(t);return v>=1&&v<=17;}
+bool isKnownMessageType(MessageType t) noexcept{auto v=static_cast<std::uint16_t>(t);return v>=1&&v<=20;}
 bool isZeroNonce(const SessionNonce& n) noexcept{for(auto b:n)if(b!=0)return false;return true;}
-ProtocolError encodeProtocolVersionPayload(std::vector<std::byte>& out)
+ProtocolError encodeProtocolVersionPayload(std::vector<std::byte>& out,bool diagnosticsEnabled)
 {
  out.clear();appendLE(out,ProtocolMajor);appendLE(out,ProtocolMinor);
+ appendLE(out,static_cast<std::uint32_t>(diagnosticsEnabled?1:0));
  return out.size()==ProtocolVersionPayloadWireSize?ProtocolError::None:ProtocolError::SizeMismatch;
 }
-ProtocolError decodeProtocolVersionPayload(std::span<const std::byte> in,std::uint16_t& major,std::uint16_t& minor)
+ProtocolError decodeProtocolVersionPayload(std::span<const std::byte> in,std::uint16_t& major,std::uint16_t& minor,bool& diagnosticsEnabled)
 {
- major=0;minor=0;if(in.size()!=ProtocolVersionPayloadWireSize)return ProtocolError::SizeMismatch;
- std::size_t offset=0;
- if(!readLE(in,offset,major)||!readLE(in,offset,minor))return ProtocolError::Truncated;
+ major=0;minor=0;diagnosticsEnabled=false;if(in.size()!=ProtocolVersionPayloadWireSize)return ProtocolError::SizeMismatch;
+ std::size_t offset=0;std::uint32_t flags=0;
+ if(!readLE(in,offset,major)||!readLE(in,offset,minor)||!readLE(in,offset,flags))return ProtocolError::Truncated;
+ if(flags>1)return ProtocolError::InvalidFlags;
+ diagnosticsEnabled=flags==1;
  return ProtocolError::None;
+}
+ProtocolError encodeDiagnosticsCursor(std::uint64_t cursor,std::vector<std::byte>& out)
+{
+ out.clear();appendLE(out,cursor);
+ return out.size()==DiagnosticsCursorWireSize?ProtocolError::None:ProtocolError::SizeMismatch;
+}
+ProtocolError decodeDiagnosticsCursor(std::span<const std::byte> in,std::uint64_t& cursor)
+{
+ cursor=0;if(in.size()!=DiagnosticsCursorWireSize)return ProtocolError::SizeMismatch;
+ std::size_t offset=0;
+ return readLE(in,offset,cursor)?ProtocolError::None:ProtocolError::Truncated;
+}
+namespace
+{
+constexpr std::size_t DiagnosticAggregateWireSize=128;
+constexpr std::size_t DiagnosticRecordWireSize=72;
+constexpr std::size_t DiagnosticSnapshotHeaderWireSize=48;
+bool validDiagnosticSnapshot(const DiagnosticSnapshot& snapshot) noexcept
+{
+ if(snapshot.schemaVersion!=DiagnosticsSchemaVersion||snapshot.sourceType>3||
+    snapshot.backend>=DiagnosticBackend::Count||snapshot.flags&~1U||
+    snapshot.recordCount>DiagnosticsRingCapacity)
+  return false;
+ for(const auto& aggregate:snapshot.aggregates)
+ {
+  std::uint64_t total=0;
+  for(const auto count:aggregate.outcomeCounts)
+  {
+   if(count>std::numeric_limits<std::uint64_t>::max()-total)return false;
+   total+=count;
+  }
+  if(total!=aggregate.count)return false;
+ }
+ std::uint64_t previous=0;
+ for(std::uint32_t i=0;i<snapshot.recordCount;++i)
+ {
+  const auto& record=snapshot.records[i];
+  if(record.cursor==0||record.cursor<=previous||record.cursor>snapshot.nextCursor||
+     static_cast<std::size_t>(record.operation)>=DiagnosticsOperationCount||
+     static_cast<std::size_t>(record.outcome)>=DiagnosticsOutcomeCount||
+     static_cast<std::size_t>(record.cancellation)>=DiagnosticsCancellationCount||
+     (record.endQpcTicks&&record.endQpcTicks<record.startQpcTicks))
+   return false;
+  previous=record.cursor;
+ }
+ return true;
+}
+}
+ProtocolError encodeDiagnosticsSnapshot(const DiagnosticSnapshot& snapshot,std::vector<std::byte>& out)
+{
+ out.clear();
+ if(!validDiagnosticSnapshot(snapshot))return ProtocolError::InvalidFrameMetadata;
+ out.reserve(DiagnosticSnapshotHeaderWireSize+
+             DiagnosticsOperationCount*DiagnosticAggregateWireSize+
+             static_cast<std::size_t>(snapshot.recordCount)*DiagnosticRecordWireSize);
+ appendLE(out,snapshot.schemaVersion);appendLE(out,snapshot.sourceType);
+ appendLE(out,static_cast<std::uint16_t>(snapshot.backend));
+ appendLE(out,snapshot.sourceGeneration);appendLE(out,snapshot.nextCursor);
+ appendLE(out,snapshot.droppedRecordCount);appendLE(out,snapshot.qpcFrequency);
+ appendLE(out,snapshot.flags);appendLE(out,snapshot.recordCount);
+ for(const auto& aggregate:snapshot.aggregates)
+ {
+  appendLE(out,aggregate.count);appendLE(out,aggregate.totalDurationNanoseconds);
+  appendLE(out,aggregate.maximumDurationNanoseconds);appendLE(out,aggregate.lastDurationNanoseconds);
+  for(const auto count:aggregate.outcomeCounts)appendLE(out,count);
+ }
+ for(std::uint32_t i=0;i<snapshot.recordCount;++i)
+ {
+  const auto& record=snapshot.records[i];
+  appendLE(out,record.cursor);appendLE(out,record.operationId);appendLE(out,record.requestId);
+  appendLE(out,record.sourceGeneration);appendLE(out,record.startQpcTicks);
+  appendLE(out,record.endQpcTicks);appendLE(out,record.qpcFrequency);
+  appendLE(out,static_cast<std::uint16_t>(record.operation));
+  appendLE(out,static_cast<std::uint16_t>(record.outcome));
+  appendLE(out,static_cast<std::uint16_t>(record.cancellation));
+  appendLE(out,std::uint16_t{0});appendLE(out,record.nativeStatus);appendLE(out,std::uint32_t{0});
+ }
+ if(out.size()>MaximumDiagnosticsPayloadBytes)return ProtocolError::PayloadTooLarge;
+ return ProtocolError::None;
+}
+ProtocolError decodeDiagnosticsSnapshot(std::span<const std::byte> in,DiagnosticSnapshot& snapshot)
+{
+ snapshot={};
+ if(in.size()>MaximumDiagnosticsPayloadBytes)return ProtocolError::PayloadTooLarge;
+ if(in.size()<DiagnosticSnapshotHeaderWireSize+
+              DiagnosticsOperationCount*DiagnosticAggregateWireSize)
+  return ProtocolError::Truncated;
+ std::size_t offset=0;std::uint16_t backend=0;
+ if(!readLE(in,offset,snapshot.schemaVersion)||!readLE(in,offset,snapshot.sourceType)||
+    !readLE(in,offset,backend)||!readLE(in,offset,snapshot.sourceGeneration)||
+    !readLE(in,offset,snapshot.nextCursor)||!readLE(in,offset,snapshot.droppedRecordCount)||
+    !readLE(in,offset,snapshot.qpcFrequency)||!readLE(in,offset,snapshot.flags)||
+    !readLE(in,offset,snapshot.recordCount))return ProtocolError::Truncated;
+ snapshot.backend=static_cast<DiagnosticBackend>(backend);
+ if(snapshot.recordCount>DiagnosticsRingCapacity)return ProtocolError::InvalidFrameMetadata;
+ const std::size_t expected=DiagnosticSnapshotHeaderWireSize+
+     DiagnosticsOperationCount*DiagnosticAggregateWireSize+
+     static_cast<std::size_t>(snapshot.recordCount)*DiagnosticRecordWireSize;
+ if(in.size()!=expected)return ProtocolError::SizeMismatch;
+ for(auto& aggregate:snapshot.aggregates)
+ {
+  if(!readLE(in,offset,aggregate.count)||!readLE(in,offset,aggregate.totalDurationNanoseconds)||
+     !readLE(in,offset,aggregate.maximumDurationNanoseconds)||
+     !readLE(in,offset,aggregate.lastDurationNanoseconds))return ProtocolError::Truncated;
+  for(auto& count:aggregate.outcomeCounts)if(!readLE(in,offset,count))return ProtocolError::Truncated;
+ }
+ for(std::uint32_t i=0;i<snapshot.recordCount;++i)
+ {
+  auto& record=snapshot.records[i];std::uint16_t operation=0,outcome=0,cancellation=0,reserved16=0;
+  std::uint32_t reserved32=0;
+  if(!readLE(in,offset,record.cursor)||!readLE(in,offset,record.operationId)||
+     !readLE(in,offset,record.requestId)||!readLE(in,offset,record.sourceGeneration)||
+     !readLE(in,offset,record.startQpcTicks)||!readLE(in,offset,record.endQpcTicks)||
+     !readLE(in,offset,record.qpcFrequency)||!readLE(in,offset,operation)||
+     !readLE(in,offset,outcome)||!readLE(in,offset,cancellation)||
+     !readLE(in,offset,reserved16)||!readLE(in,offset,record.nativeStatus)||
+     !readLE(in,offset,reserved32))return ProtocolError::Truncated;
+  if(reserved16||reserved32)return ProtocolError::InvalidFrameMetadata;
+  record.operation=static_cast<DiagnosticOperation>(operation);
+  record.outcome=static_cast<DiagnosticOutcome>(outcome);
+  record.cancellation=static_cast<DiagnosticCancellation>(cancellation);
+ }
+ return validDiagnosticSnapshot(snapshot)?ProtocolError::None:ProtocolError::InvalidFrameMetadata;
 }
 ProtocolError encodeMessage(const WireMessage&m,std::size_t max,std::vector<std::byte>&out){
  out.clear();if(!isKnownMessageType(m.type))return ProtocolError::InvalidMessageType;if(m.flags!=0)return ProtocolError::InvalidFlags;

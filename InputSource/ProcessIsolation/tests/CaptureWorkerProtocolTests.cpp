@@ -8,9 +8,9 @@ void check(bool ok,const char* why){if(!ok){std::cerr<<"FAILED: "<<why<<'\n';std
 captureipc::SessionNonce nonce(){captureipc::SessionNonce n{};n[0]=0xA5;n[7]=0x5A;n[15]=0xC3;return n;}
 void protocolVersionPayloadRoundTrips(){
  std::vector<std::byte> payload;check(captureipc::encodeProtocolVersionPayload(payload)==captureipc::ProtocolError::None,"protocol version payload encodes");
- std::uint16_t major=0,minor=0;
- check(captureipc::decodeProtocolVersionPayload(payload,major,minor)==captureipc::ProtocolError::None&&
-       major==captureipc::ProtocolMajor&&minor==captureipc::ProtocolMinor,
+ std::uint16_t major=0,minor=0;bool diagnosticsEnabled=false;
+ check(captureipc::decodeProtocolVersionPayload(payload,major,minor,diagnosticsEnabled)==captureipc::ProtocolError::None&&
+       major==captureipc::ProtocolMajor&&minor==captureipc::ProtocolMinor&&!diagnosticsEnabled,
        "protocol version payload confirms exact major/minor");
  payload.pop_back();
  check(captureipc::decodeProtocolVersionPayload(payload,major,minor)==captureipc::ProtocolError::SizeMismatch,
@@ -134,5 +134,5 @@ void sourceConfigurationSchemaThreeRoundTrips(){
  seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
 }
-int main(){protocolVersionPayloadRoundTrips();messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();geometryWithoutDesktopMapRoundTripsAsUnavailable();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
+int main(){protocolVersionPayloadRoundTrips();diagnosticsCursorAndSnapshotCodecRoundTrip();messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();geometryWithoutDesktopMapRoundTripsAsUnavailable();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}

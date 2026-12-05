@@ -56,6 +56,7 @@ struct CaptureProcessSupervisor::Impl final
     SessionNonce nonce{};
     std::uint64_t nextRequestId = 1;
     std::size_t maximumPayloadBytes = 0;
+    bool diagnosticsEnabled = false;
     CaptureProcessSupervisorState state = CaptureProcessSupervisorState::NotStarted;
     bool terminateAndReap(std::chrono::milliseconds timeout, std::string& error)
     {
@@ -126,7 +127,8 @@ CaptureProcessSupervisor::~CaptureProcessSupervisor()
 bool CaptureProcessSupervisor::start(
     const std::wstring& workerExecutablePath, const std::wstring& workingDirectory,
     std::size_t maximumPayloadBytes, std::chrono::milliseconds startupTimeout,
-    std::chrono::milliseconds terminationTimeout, std::string& error)
+    std::chrono::milliseconds terminationTimeout, std::string& error,
+    bool diagnosticsEnabled)
 {
     error.clear();
     if (!impl_ || impl_->state != CaptureProcessSupervisorState::NotStarted)
@@ -135,6 +137,7 @@ bool CaptureProcessSupervisor::start(
         maximumPayloadBytes > std::numeric_limits<std::size_t>::max() - WireHeaderSize)
     { error = "Capture worker payload bound is zero or exceeds the safe wire-size range."; return false; }
     impl_->maximumPayloadBytes = maximumPayloadBytes;
+    impl_->diagnosticsEnabled = diagnosticsEnabled;
     impl_->state = CaptureProcessSupervisorState::Starting;
     std::wstring pipeName;
     if (!WindowsNamedPipe::makeUniquePipeName(pipeName, error) ||
@@ -169,7 +172,7 @@ bool CaptureProcessSupervisor::start(
     hello.type = MessageType::Hello;
     hello.requestId = impl_->nextRequestId++;
     hello.sessionNonce = impl_->nonce;
-    if (encodeProtocolVersionPayload(hello.payload) != ProtocolError::None)
+    if (encodeProtocolVersionPayload(hello.payload, impl_->diagnosticsEnabled) != ProtocolError::None)
     {
         error = "Could not encode the capture-worker protocol version handshake.";
         impl_->failAndReap(terminationTimeout, error, nullptr);
@@ -188,11 +191,13 @@ bool CaptureProcessSupervisor::start(
         return false;
     }
     std::uint16_t peerMajor = 0, peerMinor = 0;
+    bool peerDiagnosticsEnabled = false;
     if (acknowledgement.type != MessageType::HelloAck ||
         acknowledgement.requestId != hello.requestId ||
         acknowledgement.sessionNonce != impl_->nonce ||
-        decodeProtocolVersionPayload(acknowledgement.payload, peerMajor, peerMinor) != ProtocolError::None ||
-        peerMajor != ProtocolMajor || peerMinor != ProtocolMinor)
+        decodeProtocolVersionPayload(acknowledgement.payload, peerMajor, peerMinor, peerDiagnosticsEnabled) != ProtocolError::None ||
+        peerMajor != ProtocolMajor || peerMinor != ProtocolMinor ||
+        peerDiagnosticsEnabled != impl_->diagnosticsEnabled)
     {
         error = "Worker handshake response has an invalid type, request ID, session nonce, or payload.";
         impl_->failAndReap(terminationTimeout, error, nullptr);

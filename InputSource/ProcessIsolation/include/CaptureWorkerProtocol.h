@@ -1,4 +1,5 @@
 #pragma once
+#include "CaptureDiagnostics.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -10,11 +11,12 @@ namespace captureipc {
 inline constexpr std::uint32_t WireMagic=0x434D4F52U;
 inline constexpr std::uint16_t ProtocolMajor=1, ProtocolMinor=3;
 inline constexpr std::size_t WireHeaderSize=44, FrameDescriptorWireSize=160;
-inline constexpr std::size_t ProtocolVersionPayloadWireSize=4;
+inline constexpr std::size_t ProtocolVersionPayloadWireSize=8;
+inline constexpr std::size_t DiagnosticsCursorWireSize=8;
 inline constexpr std::size_t MaximumSourcePathBytes=32768, MaximumDeviceIdBytes=8192, MaximumWindowClassBytes=1024;
 inline constexpr std::size_t SourceConfigurationHeaderWireSize=60, SourceMetadataWireSize=40, SeekRequestWireSize=24;
 using SessionNonce=std::array<std::uint8_t,16>;
-enum class MessageType:std::uint16_t { Hello=1,HelloAck=2,Open=3,OpenResult=4,Read=5,Frame=6,NoFrameYet=7,Seek=8,SeekResult=9,Pause=10,Resume=11,Close=12,Shutdown=13,Status=14,Error=15,EndOfStream=16,SourceLost=17 };
+enum class MessageType:std::uint16_t { Hello=1,HelloAck=2,Open=3,OpenResult=4,Read=5,Frame=6,NoFrameYet=7,Seek=8,SeekResult=9,Pause=10,Resume=11,Close=12,Shutdown=13,Status=14,Error=15,EndOfStream=16,SourceLost=17,DiagnosticsSnapshot=18,DiagnosticsSnapshotResult=19,ShutdownResult=20 };
 enum class WorkerErrorCode:std::uint32_t { BackendNotAvailable=1,InvalidCommand=2,SessionMismatch=3,InvalidSourceConfiguration=4,SourceOpenFailed=5,SourceReadFailed=6,InvalidFrame=7 };
 enum class ProtocolError { None,Truncated,BadMagic,UnsupportedVersion,InvalidMessageType,InvalidFlags,InvalidRequestId,PayloadTooLarge,SizeMismatch,InvalidFrameMetadata,InvalidSourceConfiguration };
 struct WireMessage final { MessageType type=MessageType::Error; std::uint16_t flags=0; std::uint64_t requestId=0; SessionNonce sessionNonce{}; std::vector<std::byte> payload; };
@@ -44,8 +46,12 @@ struct SourceConfiguration final {
 };
 struct SourceMetadata final { std::uint32_t width=0,height=0; std::uint64_t frameCount=0,fpsMicro=0,durationNanoseconds=0,sourceGeneration=0; };
 struct SeekRequest final { std::uint64_t targetNanoseconds=0,rangeStartNanoseconds=0,rangeEndNanoseconds=0; };
-ProtocolError encodeProtocolVersionPayload(std::vector<std::byte>&);
-ProtocolError decodeProtocolVersionPayload(std::span<const std::byte>,std::uint16_t&,std::uint16_t&);
+ProtocolError encodeProtocolVersionPayload(std::vector<std::byte>&,bool diagnosticsEnabled=false);
+ProtocolError decodeProtocolVersionPayload(std::span<const std::byte>,std::uint16_t&,std::uint16_t&,bool& diagnosticsEnabled);
+ProtocolError encodeDiagnosticsCursor(std::uint64_t,std::vector<std::byte>&);
+ProtocolError decodeDiagnosticsCursor(std::span<const std::byte>,std::uint64_t&);
+ProtocolError encodeDiagnosticsSnapshot(const DiagnosticSnapshot&,std::vector<std::byte>&);
+ProtocolError decodeDiagnosticsSnapshot(std::span<const std::byte>,DiagnosticSnapshot&);
 ProtocolError encodeMessage(const WireMessage&,std::size_t,std::vector<std::byte>&);
 ProtocolError decodeMessage(std::span<const std::byte>,std::size_t,WireMessage&);
 ProtocolError validateFrameDescriptor(const FrameDescriptor&,std::uint32_t,std::uint32_t,std::uint64_t);

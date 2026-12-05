@@ -30,7 +30,8 @@ public:
     bool start(const std::wstring& workerExecutablePath, const std::wstring& workingDirectory,
                std::size_t maximumPayloadBytes,
                std::chrono::milliseconds startupTimeout,
-               std::chrono::milliseconds terminationTimeout, std::string& error);
+               std::chrono::milliseconds terminationTimeout, std::string& error,
+               bool diagnosticsEnabled = false);
     bool request(MessageType type, std::vector<std::byte> payload,
                  std::chrono::milliseconds requestTimeout,
                  std::chrono::milliseconds terminationTimeout,
