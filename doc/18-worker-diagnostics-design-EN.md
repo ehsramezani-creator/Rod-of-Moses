@@ -1,6 +1,6 @@
 # ENG-R22 / DS-01 — Common Capture-Worker Diagnostics Design
 
-**Status:** Design proposal prepared on 2026-12-05; implementation and protocol changes are NOT AUTHORIZED by this design record alone  
+**Status:** Design proposal prepared on 2026-12-05; Group 1 implementation explicitly authorized by the Project Owner on 2026-12-05. Collector foundation added; remaining DS-01 implementation is in progress.  
 **Branch:** develop  
 **Design baseline:** \`1bb628aaa2cea5e593401b0d8e5c14d3c74ad12a\`  
 **Owning task:** ENG-R22 — Bounded off-GUI capture/normalization scheduling  
@@ -97,9 +97,7 @@ The ordinary Frame payload remains unchanged. Do not append telemetry to every f
 
 The current app and \`InputSourceWorker.exe\` are deployed as a colocated pair. The current 1.2 Hello/HelloAck exchange has empty payloads and does not negotiate diagnostic capabilities.
 
-The implementation proposal is to bump the worker protocol minor version to 1.3 and add the diagnostic message types, snapshot schema, and explicit matched-version handshake. The app and worker must be built and packaged together. A mismatched pair must fail startup with a clear protocol-version diagnostic; it must not silently pretend diagnostics are available. Backward compatibility with independently deployed 1.2 binaries is not currently a product requirement established by the repository. If that requirement is later introduced, capability negotiation must be designed and tested explicitly rather than inferred from the current permissive minor-version decoder.
-
-The protocol change is a material cross-process contract change and therefore remains behind Project Owner approval. Keep the existing 1.2 protocol unchanged until that approval.
+Protocol minor 1.3 is now in use for versioned geometry transport and exact matched-version handshake. The authorized DS-01 implementation must add diagnostic snapshot request/response messages and final ShutdownResult to this same minor version before release. The app and worker must be built and packaged together. A mismatched pair must fail startup with a clear protocol-version diagnostic; it must not silently pretend diagnostics are available. Backward compatibility with independently deployed 1.2 binaries is not a product requirement established by the repository.
 
 ## 5. Common diagnostic data model
 
@@ -330,11 +328,6 @@ No owner-computer command, build, CTest, GUI, hardware, profiling, package, or A
 
 ## 12. Approval and change boundary
 
-This document is a design proposal prepared under the Project Owner's instruction to reopen DS-01 and prepare the common diagnostics design. It does not approve implementation of the FrameCore diagnostics interface, worker protocol 1.3, new wire messages, source instrumentation, workflow changes, or any change to cancellation/admission behavior.
+The Project Owner explicitly authorized all Group 1 work on 2026-12-05, including the DS-01 cross-module diagnostics interface, protocol snapshot messages, source instrumentation, tests, and synchronized documentation. The collector foundation is now present, but worker/parent integration and backend providers remain incomplete. This authorization does not authorize Group 2 Actions dispatch or Group 3 local/device validation and does not change cancellation/admission behavior.
 
-Before code work, the Project Owner must approve the cross-module diagnostics contract and the protocol compatibility policy. Until then:
-- current protocol remains 1.2;
-- all source and worker behavior remains unchanged;
-- all three active backends remain Containment-only / not Bounded-qualified;
-- the OpenCV Webcam fallback remains separately unqualified;
-- ENG-R22 remains IN PROGRESS.
+Current protocol is 1.3 for geometry transport and exact version handshake. DS-01 diagnostic messages are not yet present. All three active backends remain Containment-only / not Bounded-qualified; the OpenCV Webcam fallback remains separately unqualified; ENG-R22 remains IN PROGRESS.

@@ -890,3 +890,13 @@ End of ENG-R22 Work Log.
 - **Assessment:** no source/config evidence of an application-reachable Qt Network HTTP-response path in the current configured dependency graph. This is a reachability assessment, not a claim that the QtBase package is universally patched or that the installed binary feature graph has been independently inspected.
 - **Decision:** retain the pinned baseline; do not add a Qt patch or version migration solely for this currently unreferenced path. Confirm installed feature selection in the next Windows dependency validation. No Windows build or package inspection was run in this pass.
 - Sources: Qt Security Advisory CVE-2026-116337 (published 2026-11-09, updated 2026-11-11); vcpkg port/manifest at the repository's pinned baseline; repository source search.
+
+
+## 5.17 2026-12-05 — DS-01 bounded diagnostics collector foundation
+
+- **Changed:** `InputSource/ProcessIsolation/include/CaptureDiagnostics.h`, `InputSource/ProcessIsolation/tests/CaptureDiagnosticsTests.cpp`, and the ProcessIsolation CMake test registration.
+- **Schema:** fixed enums for operation/outcome/cancellation/backend; fixed-width records with operation/request/source-generation correlation and QPC ticks/frequency; fixed per-operation aggregate counters; 256-entry lifecycle ring; cursor and dropped-record accounting; 64 KiB maximum snapshot budget constant.
+- **Concurrency/resource policy:** diagnostics disabled by default; high-frequency Read aggregates do not allocate ring entries; callback/event writers use non-blocking `try_lock` and increment the dropped count rather than wait; snapshots copy bounded fixed arrays.
+- **Tests added:** disabled-by-default behavior, aggregate timing, incremental cursor, bounded ring overflow, and concurrent callback recording.
+- **Not yet integrated:** parent/worker QPC event wrappers, diagnostics opt-in handshake flag, snapshot request/response codec/messages, final ShutdownResult, backend-specific providers, and report persistence.
+- **Execution evidence:** source and CMake edits only. No Build or CTest was run; Group 2 validation remains separate.
