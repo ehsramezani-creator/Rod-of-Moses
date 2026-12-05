@@ -677,54 +677,76 @@ The original configure-time problem has been solved and verified through an end-
 
 The durable operational recommendation is to configure the public repository's cache retention to 90 days (if the account exposes that setting), monitor the 10 GB default cache-size limit, and retain the current cache-key/restore design. Do not describe the cache as permanent: GitHub supports a maximum 90-day retention for this public repository, plus eviction under storage pressure.
 
-## 14. MSVC Release CRT discovery correction — 2026-12-05
+## 14. MSVC Release CRT discovery — hosted validation passed (2026-12-05)
 
-The Project Owner approved the proposed source correction for the remaining Release deployment failure observed in Run #697.
+The Project Owner approved the deterministic CRT-discovery correction after Run #697 exposed that the hosted Release deployment process did not inherit `VCToolsRedistDir`. The implementation commits are:
 
-### 14.1 Root cause and implementation
+- `246ede0553b29dfac8c5321fca3f016aefd63beb` — forward the selected Visual Studio installation and platform toolset from `InputSource/CMakeLists.txt`.
+- `2ba669492724d5ada9f9a139557dd11a15c069af` — prefer a valid `VCToolsRedistDir`; otherwise search the exact selected Visual Studio installation for the x64 CRT directory matching the selected toolset. Require exactly one match, log the chosen path, and fail explicitly for missing/ambiguous results. Preserve checks/copy of all seven required CRT DLLs.
 
-The previous post-build script required the process environment variable `VCToolsRedistDir`. The GitHub Actions CMake/MSBuild invocation did not provide that variable, even though CMake had selected a Visual Studio installation and MSVC platform toolset.
+### 14.1 Hosted acceptance — Run #698
 
-The implementation now passes the selected Visual Studio installation and platform toolset from CMake configure into the separate `cmake -P DeployWindows.cmake` process:
+Windows Build and Test run #698 provides the first post-fix hosted verification:
 
-- `CMAKE_GENERATOR_INSTANCE` is forwarded as `VS_INSTALLATION_DIR` (the installation path portion is used).
-- `CMAKE_VS_PLATFORM_TOOLSET` is forwarded as `VS_PLATFORM_TOOLSET`.
+- **Run:** `47505867605`
+- **Job:** `145629880022`
+- **Branch / commit:** `develop` / `1a2106f65cd0759defb9beb556ff047972464107`
+- **Conclusion:** SUCCESS
+- **Workflow:** Windows Build and Test; manual dispatch on `develop`.
 
-The Release deployment script now follows this deterministic discovery order:
+All five application stages completed successfully:
 
-1. Prefer `VCToolsRedistDir` when it is present and contains the x64 CRT directory.
-2. Otherwise, use the exact Visual Studio installation selected by CMake and the selected toolset (for example, `v143`) to search under `VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT`.
-3. Require exactly one matching CRT directory. Zero or multiple matches stop deployment with a diagnostic identifying the selected installation/toolset and discovered paths; the script does not silently select an arbitrary version.
-4. Print the chosen CRT source directory in the deployment log.
-5. Retain the existing explicit check and copy of all seven required MSVC Release runtime DLLs.
+| Stage | Result | Elapsed |
+|---|---|---:|
+| CMake Configure | PASS | 59.71 s |
+| Debug Build | PASS | 129.95 s |
+| Debug CTest | PASS — 43/43 | 8.27 s |
+| Release Build | PASS | 154.90 s |
+| Release CTest | PASS — 43/43 | 6.04 s |
 
-The Debug path remains unchanged and does not perform Release CRT deployment.
+Combined test result: **86/86 passed; 0 failures, 0 errors, 0 disabled, 0 skipped**.
 
-### 14.2 Source commits
+The deployment log identifies the actual selected runtime source:
 
-Both changes are committed on `develop`:
+`C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT`
 
-- `246ede0553b29dfac8c5321fca3f016aefd63beb` — pass selected Visual Studio details from `InputSource/CMakeLists.txt`.
-- `2ba669492724d5ada9f9a139557dd11a15c069af` — implement selected-instance/toolset CRT discovery in `InputSource/cmake/DeployWindows.cmake`.
+This confirms selection of Visual Studio 18 Enterprise, platform toolset `v145`, CRT version `14.52.37025`. The log also confirms copying these seven runtime DLLs:
 
-The verified `develop` HEAD at this update is `2ba669492724d5ada9f9a139557dd11a15c069af`.
+- `msvcp140.dll`
+- `msvcp140_1.dll`
+- `msvcp140_2.dll`
+- `msvcp140_atomic_wait.dll`
+- `msvcp140_codecvt_ids.dll`
+- `vcruntime140.dll`
+- `vcruntime140_1.dll`
 
-### 14.3 Validation boundary and next step
+### 14.2 Release artifact inspection
 
-This is a static source implementation and GitHub readback only. No local CMake configure, Build, CTest, workflow dispatch, hosted Build, Release package inspection, or clean-machine launch has been performed for these commits. Therefore the fix is **implemented but not yet verified**.
+The Release package artifact was retrieved and inspected, not merely inferred from a successful Build:
 
-The next validation must use the Windows Build and Test workflow on `develop`, then confirm all of the following from the run log/report:
+- Artifact ID: `15927455179`
+- ZIP size: 15,113,315 bytes (about 14.4 MiB)
+- The archive contains `InputSourceApp.exe`, `InputSourceWorker.exe`, `qt.conf`, `platforms/qwindows.dll`, the seven CRT DLLs listed above, Qt 6 DLLs, OpenCV DLLs, and other runtime dependencies.
+- Reported artifact expiry: 2026-12-19.
 
-- The deployment log identifies the selected Visual Studio instance/toolset CRT source.
-- The seven expected MSVC DLLs are copied into the Release package.
-- Release Build completes successfully.
-- Release CTest executes and passes.
-- The report and Release package artifacts are collected and inspected.
+This proves the listed files are present in the uploaded archive. It does **not** prove the application launches on a clean machine; that remains a separate owner-run acceptance.
 
-The workflow is manual-dispatch-only. This implementation approval does not itself authorize a hosted workflow run; dispatch still requires the Project Owner's explicit request.
+### 14.3 Cache and performance observations
 
-### 14.4 Technical references
+The existing vcpkg binary cache restored successfully in Run #698. The restore supplied 24 packages in approximately 25 seconds. This is consistent with the earlier successful cache restoration and is not a reason to reopen cache design or retention work.
 
-- CMake documents that `CMAKE_GENERATOR_INSTANCE` contains the selected Visual Studio installation location: https://cmake.org/cmake/help/latest/variable/CMAKE_GENERATOR_INSTANCE.html
-- CMake documents the selected Visual Studio platform toolset in `CMAKE_VS_PLATFORM_TOOLSET`: https://cmake.org/cmake/help/latest/variable/CMAKE_GENERATOR_TOOLSET.html
-- Microsoft documents the Visual Studio MSVC Redistributable locations and the developer-environment variables: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170
+Observed stage timings are recorded above. The full run took approximately 7 minutes 11 seconds. These timings are measurements for this run/runner, not guaranteed future durations. The cache restore result confirms reuse of the prepared binary cache; it does not mean the CMake/MSBuild build tree itself was reused.
+
+### 14.4 Disposition and remaining boundary
+
+**CLOSED:** the specific `VCToolsRedistDir` Release deployment defect is implemented and hosted-validated. The selected-instance/toolset fallback found the correct CRT, Release Build passed, Release CTest passed, and the uploaded package contains the seven expected CRT DLLs. Do not reopen this defect without contrary evidence.
+
+**CLOSED:** vcpkg cache restoration for the application workflow is confirmed; do not reopen cache optimization or retention as part of this issue absent new evidence.
+
+**Still separate / not claimed:** the dedicated Windows Automation Tests workflow has not yet been accepted by a post-split run, and the Release package has not been launched on a clean machine. These remain under AUTO-R07 in the central backlog. Run #698 did not dispatch another workflow or perform a clean-machine test.
+
+### 14.5 Technical references
+
+- CMake `CMAKE_GENERATOR_INSTANCE`: https://cmake.org/cmake/help/latest/variable/CMAKE_GENERATOR_INSTANCE.html
+- CMake `CMAKE_VS_PLATFORM_TOOLSET`: https://cmake.org/cmake/help/latest/variable/CMAKE_GENERATOR_TOOLSET.html
+- Microsoft Visual C++ Redistributable deployment: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170

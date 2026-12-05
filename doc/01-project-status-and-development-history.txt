@@ -1471,3 +1471,40 @@ The current `develop` HEAD at this record is `2ba669492724d5ada9f9a139557dd11a15
 **Validation status:** static source and GitHub readback only. No local CMake configure, Build, CTest, GitHub Actions dispatch, Release package inspection, or clean-machine launch has been performed after the fix. Run #697 remains the latest pre-fix hosted evidence: cache restore and Configure succeeded, Debug Build and 43/43 Debug tests passed, and Release Build failed because the prior deployment script required an unavailable `VCToolsRedistDir`. The cache optimization remains verified and closed.
 
 The next acceptance step is a new Windows Build and Test run on this post-fix `develop` HEAD, explicitly authorized by the Project Owner, verifying CRT discovery, all seven copied DLLs, Release Build, Release CTest, reports, and artifacts. The source-implementation approval in this task does not itself authorize workflow dispatch. See document 11 Section 14, document 10 Section 26.82, and AUTO-R07 in the central backlog.
+
+
+## 90. 2026-12-05 — Run #698 post-fix Windows application CI acceptance
+
+Windows Build and Test run #698 provides successful hosted validation of the MSVC Release CRT discovery correction and the separated application Build/Test workflow.
+
+- **Run ID:** `47505867605`; **Job ID:** `145629880022`.
+- **Branch:** `develop`; **commit:** `1a2106f65cd0759defb9beb556ff047972464107`.
+- **Workflow conclusion:** SUCCESS; total elapsed time approximately 7 minutes 11 seconds.
+- **Configure:** PASS, 59.71 seconds.
+- **Debug Build:** PASS, 129.95 seconds.
+- **Debug CTest:** PASS, 43/43, 8.27 seconds.
+- **Release Build:** PASS, 154.90 seconds.
+- **Release CTest:** PASS, 43/43, 6.04 seconds.
+- **Combined tests:** 86 passed; 0 failed, 0 errors, 0 disabled, 0 skipped.
+
+### Release CRT discovery and package
+
+The deployment log selected the CRT directory from the CMake-selected Visual Studio installation:
+`C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT`.
+This identifies Visual Studio 18 Enterprise, toolset `v145`, and CRT version `14.52.37025`.
+
+The log confirmed copying all seven required DLLs: `msvcp140.dll`, `msvcp140_1.dll`, `msvcp140_2.dll`, `msvcp140_atomic_wait.dll`, `msvcp140_codecvt_ids.dll`, `vcruntime140.dll`, and `vcruntime140_1.dll`.
+
+Release artifact ID `15927455179` was downloaded and inspected. Its ZIP size is 15,113,315 bytes (about 14.4 MiB). It contains `InputSourceApp.exe`, `InputSourceWorker.exe`, `qt.conf`, `platforms/qwindows.dll`, all seven MSVC CRT DLLs, Qt 6 DLLs, OpenCV DLLs, and other runtime dependencies. The artifact was reported to expire on 2026-12-19.
+
+This verifies archive contents, not a clean-machine application launch. No clean-machine execution is claimed.
+
+### Cache and remaining AUTO-R07 scope
+
+The vcpkg cache restore succeeded and supplied 24 packages in approximately 25 seconds. Cache restoration is confirmed and the cache optimization remains closed; this run provides no reason to reopen cache work.
+
+The missing-`VCToolsRedistDir` defect is CLOSED: the selected-instance/toolset fallback was exercised by hosted Release Build, Release CTest passed, and the resulting archive contains the required CRT DLLs.
+
+AUTO-R07 is **partially complete, not fully closed**. The dedicated Windows Automation Tests workflow still needs a post-split acceptance run, and the Project Owner must perform and report the clean-machine Release launch. Run #698 did not dispatch the automation workflow and did not perform a clean-machine launch. Any further workflow dispatch remains subject to explicit owner authorization.
+
+Detailed technical evidence: document 11 Section 14 and document 10 Section 26.82. Remaining actions: central backlog AUTO-R07.

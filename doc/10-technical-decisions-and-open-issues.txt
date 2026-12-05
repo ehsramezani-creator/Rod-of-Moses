@@ -1818,12 +1818,20 @@ The active backlog G3-02 now tracks only this remaining backend/device qualifica
 
 ## 26.82 MSVC Release CRT discovery without inherited developer environment — 2026-12-05
 
-**Problem confirmed by hosted evidence:** Run #697 passed CMake Configure, Debug Build, and all 43 Debug tests, but Release Build failed in the post-build deployment script because `VCToolsRedistDir` was absent from the process environment. The failure is independent of the now-verified vcpkg binary cache.
+**Original failure:** Run #697 passed Configure, Debug Build, and 43/43 Debug tests, then failed Release deployment because `VCToolsRedistDir` was absent from the process environment.
 
-**Owner-approved implementation on `develop`:** `InputSource/CMakeLists.txt` forwards CMake's selected Visual Studio instance (`CMAKE_GENERATOR_INSTANCE`) and platform toolset (`CMAKE_VS_PLATFORM_TOOLSET`) to the separate deployment script. `InputSource/cmake/DeployWindows.cmake` prefers a valid `VCToolsRedistDir`, then falls back to the selected Visual Studio installation's `VC/Redist/MSVC/*/x64/Microsoft.VC<toolset>.CRT` directory. The script requires exactly one match, logs the chosen source, and preserves explicit checks for all seven required x64 Release CRT DLLs. It does not choose an arbitrary directory when discovery is ambiguous.
+**Owner-approved implementation:** `InputSource/CMakeLists.txt` forwards CMake's selected Visual Studio instance and platform toolset to `DeployWindows.cmake`. The script prefers a valid `VCToolsRedistDir`, otherwise searches the selected Visual Studio installation for the x64 CRT directory matching the selected toolset. It requires exactly one match, logs the chosen source, and checks/copies all seven required x64 Release CRT DLLs.
 
-**Commits:** `246ede0553b29dfac8c5321fca3f016aefd63beb` and `2ba669492724d5ada9f9a139557dd11a15c069af`; current `develop` HEAD at this record is `2ba669492724d5ada9f9a139557dd11a15c069af`.
+**Implementation commits:** `246ede0553b29dfac8c5321fca3f016aefd63beb` and `2ba669492724d5ada9f9a139557dd11a15c069af`.
 
-**Disposition:** implementation committed; runtime verification OPEN. Static Git readback was performed, but no CMake configure, Build, CTest, workflow dispatch, package inspection, or clean-machine launch was performed after the change. The next hosted run must verify the discovered CRT path, all seven copied DLLs, successful Release Build, Release CTest, and report/package artifacts. Because the workflow is manual-only and prior hosted authorization is consumed, this source approval does not authorize dispatch; a new explicit owner request is required. The vcpkg cache remediation remains CLOSED and must not be reopened without contrary evidence.
+**Hosted validation — PASS, Run #698:** Run `47505867605`, job `145629880022`, on `develop` commit `1a2106f65cd0759defb9beb556ff047972464107`, concluded successfully. Configure passed in 59.71 s; Debug Build in 129.95 s; Debug CTest passed 43/43 in 8.27 s; Release Build passed in 154.90 s; Release CTest passed 43/43 in 6.04 s. Total: 86/86 tests passed, zero failures/errors/disabled/skipped.
 
-See document 11 Section 14 and AUTO-R07 in the central backlog.
+The deployment log confirmed the selected source:
+`C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT`
+(Visual Studio 18 Enterprise, toolset `v145`, CRT `14.52.37025`). It confirmed copying `msvcp140.dll`, `msvcp140_1.dll`, `msvcp140_2.dll`, `msvcp140_atomic_wait.dll`, `msvcp140_codecvt_ids.dll`, `vcruntime140.dll`, and `vcruntime140_1.dll`.
+
+The uploaded Release ZIP (artifact ID `15927455179`, 15,113,315 bytes) was downloaded and inspected. It contains both application executables, `qt.conf`, Qt's `qwindows.dll`, all seven CRT DLLs, Qt 6/OpenCV DLLs, and other runtime dependencies. The artifact was reported to expire on 2026-12-19.
+
+**Disposition: CLOSED for the missing-`VCToolsRedistDir` defect.** The fallback is no longer merely statically implemented; it has passed hosted Release Build/CTest and package-content inspection. Do not reopen without contrary evidence. The vcpkg cache restoration is also confirmed (24 packages restored in about 25 seconds) and remains CLOSED.
+
+**Boundary:** this does not establish a successful launch on a clean machine. That and post-split execution of the dedicated Windows Automation Tests workflow remain separate AUTO-R07 acceptance items. Run #698 did not perform either. See document 11 Section 14 and AUTO-R07 in the central backlog.
