@@ -6,7 +6,7 @@
 **Documentation baseline before this audit:** fdbc06c8b4c94f0bd9797b28dc2be221617543ac  
 **Historical application source baseline:** hardstone c71a3a0ea2c08f0c136bf80ed1b437a38753ab30
 **Pre-renaming develop baseline:** `a9a175c1d5c60ba754e963e6d36e91812a01e0a6`  
-**Scope:** Ten canonical topic documents (01–10), one supporting remediation plan (11), and four supporting records (12–15), plus the external project-analysis workspace under doc/. The supplemental cross-document synthesis is retained in this folder as document 14.
+**Scope:** Ten canonical topic documents (01–10), supporting remediation/AI-agent/process-isolation/diagnostics designs (11, 13, 16–18), and historical/supplemental records (12, 14–15), plus the external project-analysis workspace under doc/.
 
 ## Purpose
 
@@ -49,6 +49,7 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 
 - [Central development backlog](DEVELOPMENT-BACKLOG.txt) — sole active register for unfinished development work, source-document backlinks, approval gates, and completion/return lifecycle.
 - [Prioritized remediation and verification plan](11-prioritized-remediation-and-verification-plan-EN.txt) — supporting plan for findings R-18 through R-30; planning artifact, not independent implementation authorization.\n- [Visual Algorithm Development Environment (VADE)](16-visual-algorithm-development-environment-EN.md) — proposed visual algorithm graph/editor architecture; planning reference only.\n- [Process Isolation Architecture](17-process-isolation-architecture-EN.md) — owner-approved phased design for supervised capture-source worker processes; implementation and validation status are tracked in the central backlog.
+- [Worker Diagnostics Design](18-worker-diagnostics-design-EN.md) — proposed common parent/worker diagnostics contract for ENG-R22 DS-01; design prepared, source/protocol implementation requires explicit owner approval.
 - [AI-assisted development agent roadmap](13-ai-agent-roadmap-EN.txt) — planning-only operating model for possible future AI-assisted development.
 
 - [Consolidated documentation review](14-documentation-review-consolidated.txt) — supplemental synthesis, subordinate to canonical documents.
@@ -88,6 +89,7 @@ R-20, R-23, R-24, R-25, R-29, and R-30 are recorded as implemented/closed at the
 - `doc/13-ai-agent-roadmap-EN.txt` (planning-only AI-agent roadmap)
 - `doc/14-documentation-review-consolidated.txt` (supplemental synthesis)
 - `doc/15-historical-repository-tree-map.txt` (historical directory map)\n- `doc/16-visual-algorithm-development-environment-EN.md` (proposed visual algorithm development environment)\n- `doc/17-process-isolation-architecture-EN.md` (owner-approved capture worker process architecture)
+- `doc/18-worker-diagnostics-design-EN.md` (ENG-R22 DS-01 common worker diagnostics proposal; implementation approval pending)
 
 ### Supplemental cross-document synthesis
 - `doc/14-documentation-review-consolidated.txt` — non-canonical synthesis of the topic documents. It is subordinate to the owning documents and must be reconciled after changes to canonical sources.
