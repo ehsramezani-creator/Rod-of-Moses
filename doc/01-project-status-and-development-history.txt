@@ -1458,3 +1458,16 @@ The ENG-R22 pending-Seek-after-in-flight-EOF regression is closed after the owne
 AUTO-R19 workflow hardening and AUTO-R20 workflow separation are complete as source implementations. Their hosted verification, cache lifecycle evidence, report/artifact inspection, and clean-machine package acceptance are consolidated under AUTO-R07; they are not separate active execution tasks. Run #696 (`47437809847`) was still in progress at the latest job inspection on 2026-12-05: steps 1–7 succeeded, step 8 remained in progress, and report/artifact/package steps were pending. This is not a completion claim.
 
 The backlog now has one AUTO-MAINT activity for recurring Dependabot/security/governance review and one AUTO-R07 hosted-validation gate. Historical AUTO-R15/AUTO-R16/AUTO-R11 closeouts remain historical evidence and are not active work. No build, test, workflow dispatch, or additional cloud execution was performed as part of this documentation reconciliation.
+
+## 89. 2026-12-05 — MSVC Release CRT discovery correction committed
+
+The Project Owner approved the proposed correction for the remaining Release deployment failure. The source change is committed on `develop`:
+
+- `246ede0553b29dfac8c5321fca3f016aefd63beb`: pass the selected Visual Studio installation and platform toolset from CMake into the post-build deployment script.
+- `2ba669492724d5ada9f9a139557dd11a15c069af`: prefer a valid `VCToolsRedistDir`, otherwise discover the x64 CRT directory under the exact Visual Studio instance and platform toolset selected by CMake. Ambiguous or missing matches fail with explicit diagnostics; the selected CRT source is logged.
+
+The current `develop` HEAD at this record is `2ba669492724d5ada9f9a139557dd11a15c069af`. The two source commits were read back from GitHub and their diffs confirmed.
+
+**Validation status:** static source and GitHub readback only. No local CMake configure, Build, CTest, GitHub Actions dispatch, Release package inspection, or clean-machine launch has been performed after the fix. Run #697 remains the latest pre-fix hosted evidence: cache restore and Configure succeeded, Debug Build and 43/43 Debug tests passed, and Release Build failed because the prior deployment script required an unavailable `VCToolsRedistDir`. The cache optimization remains verified and closed.
+
+The next acceptance step is a new Windows Build and Test run on this post-fix `develop` HEAD, explicitly authorized by the Project Owner, verifying CRT discovery, all seven copied DLLs, Release Build, Release CTest, reports, and artifacts. The source-implementation approval in this task does not itself authorize workflow dispatch. See document 11 Section 14, document 10 Section 26.82, and AUTO-R07 in the central backlog.
