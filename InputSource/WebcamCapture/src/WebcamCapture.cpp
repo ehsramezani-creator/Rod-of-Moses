@@ -1,5 +1,4 @@
 #include "WebcamCapture.h"
-#include "Diagnostics.h"
 #include "WindowsCameraDeviceProvider.h"
 #include "detail/AsyncFrameState.h"
 #include "detail/AsyncSourceReaderCallback.h"
@@ -192,25 +191,6 @@ namespace
             IMFSample* sample) override
         {
             state_->beginCallback();
-            const auto pendingRequestId = state_->pendingDiagnosticsRequest();
-            const auto pendingTicks = state_->pendingReadTicks();
-            const auto pendingFrequency = state_->pendingReadFrequency();
-            const auto pendingDomain = state_->pendingReadDomain();
-            const auto callbackEntry = framecore::diagnostics::sampleClock();
-            if (pendingDomain != 0 && pendingDomain == callbackEntry.domain && pendingFrequency == callbackEntry.frequency && callbackEntry.ticks >= pendingTicks)
-            {
-                framecore::diagnostics::LifecycleRecord delay;
-                delay.backend = framecore::diagnostics::Backend::MediaFoundationSourceReader;
-                delay.operation = framecore::diagnostics::Operation::Read;
-                delay.stage = framecore::diagnostics::Stage::ReadSampleCallbackDelay;
-                delay.requestId = pendingRequestId;
-                delay.sourceGeneration = state_->diagnosticsGeneration();
-                delay.startTicks = pendingTicks; delay.endTicks = callbackEntry.ticks;
-                delay.qpcFrequency = pendingFrequency; delay.clockDomain = pendingDomain;
-                delay.outcome = framecore::diagnostics::Outcome::Completed;
-                if (auto* collector = state_->diagnosticsCollector()) collector->record(delay);
-            }
-            framecore::diagnostics::ScopedStageTimer callbackTimer(state_->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::ReadSampleCallback, framecore::diagnostics::Stage::OnReadSampleEnter, pendingRequestId, state_->diagnosticsGeneration());
             const auto capturedAt = webcam_detail::AsyncFrameState::Clock::now();
             HRESULT sampleStatus = status;
             cv::Mat frame;
@@ -238,15 +218,11 @@ namespace
                 frame.release();
             }
 
-            framecore::diagnostics::ScopedStageTimer completionTimer(state_->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Read, framecore::diagnostics::Stage::PendingReadComplete, pendingRequestId, state_->diagnosticsGeneration());
             state_->completeRead(
                 std::move(frame),
                 static_cast<std::int32_t>(sampleStatus),
                 endOfStream,
                 capturedAt);
-            completionTimer.setOutcome(sampleStatus < 0 ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, sampleStatus);
-            callbackTimer.setOutcome(sampleStatus < 0 ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, sampleStatus);
-            framecore::diagnostics::recordInstant(state_->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::ReadSampleCallback, framecore::diagnostics::Stage::OnReadSampleExit, pendingRequestId, state_->diagnosticsGeneration(), sampleStatus < 0 ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, sampleStatus);
             state_->endCallback();
             return S_OK;
         }
@@ -254,26 +230,7 @@ namespace
         HRESULT STDMETHODCALLTYPE OnFlush(DWORD) override
         {
             state_->beginCallback();
-            const auto flushTicks = state_->flushTicks();
-            const auto flushFrequency = state_->flushFrequency();
-            const auto flushDomain = state_->flushDomain();
-            const auto flushCallbackEntry = framecore::diagnostics::sampleClock();
-            if (flushDomain != 0 && flushDomain == flushCallbackEntry.domain && flushFrequency == flushCallbackEntry.frequency && flushCallbackEntry.ticks >= flushTicks)
-            {
-                framecore::diagnostics::LifecycleRecord delay;
-                delay.backend = framecore::diagnostics::Backend::MediaFoundationSourceReader;
-                delay.operation = framecore::diagnostics::Operation::ReadSampleCallback;
-                delay.stage = framecore::diagnostics::Stage::OnFlushDelay;
-                delay.requestId = state_->diagnosticsRequestId();
-                delay.sourceGeneration = state_->diagnosticsGeneration();
-                delay.startTicks = flushTicks; delay.endTicks = flushCallbackEntry.ticks;
-                delay.qpcFrequency = flushFrequency; delay.clockDomain = flushDomain;
-                delay.outcome = framecore::diagnostics::Outcome::Completed;
-                if (auto* collector = state_->diagnosticsCollector()) collector->record(delay);
-            }
-            framecore::diagnostics::ScopedStageTimer flushCallbackTimer(state_->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::ReadSampleCallback, framecore::diagnostics::Stage::OnFlush, state_->diagnosticsRequestId(), state_->diagnosticsGeneration());
             state_->completeFlush();
-            flushCallbackTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
             state_->endCallback();
             return S_OK;
         }
@@ -282,13 +239,13 @@ namespace
         {
             state_->beginCallback();
             HRESULT eventStatus = S_OK;
-            MediaEventType eventType = MEUnknown;
             if (!event)
             {
                 eventStatus = E_POINTER;
             }
             else
             {
+                MediaEventType eventType = MEUnknown;
                 HRESULT queryResult = event->GetType(&eventType);
                 if (FAILED(queryResult))
                 {
@@ -306,20 +263,6 @@ namespace
                 }
                 // MENonFatalError is intentionally not promoted to a terminal
                 // source failure; Media Foundation distinguishes it from MEError.
-            }
-            if (eventType == MEError || eventType == MEVideoCaptureDeviceRemoved ||
-                eventType == MEVideoCaptureDevicePreempted)
-            {
-                const auto outcome = (eventType == MEVideoCaptureDeviceRemoved ||
-                                      eventType == MEVideoCaptureDevicePreempted)
-                    ? framecore::diagnostics::Outcome::SourceLost
-                    : framecore::diagnostics::Outcome::BackendError;
-                framecore::diagnostics::recordInstant(state_->diagnosticsCollector(),
-                    framecore::diagnostics::Backend::MediaFoundationSourceReader,
-                    framecore::diagnostics::Operation::ReadSampleCallback,
-                    framecore::diagnostics::Stage::DeviceEvent,
-                    state_->diagnosticsRequestId(), state_->diagnosticsGeneration(),
-                    outcome, static_cast<std::int64_t>(eventType));
             }
             state_->completeEventStatus(static_cast<std::int32_t>(eventStatus));
             state_->endCallback();
@@ -354,14 +297,6 @@ struct WebcamCapture::WindowsCapture
     bool mediaFoundationStarted = false;
     int width = 0;
     int height = 0;
-    framecore::diagnostics::Collector* diagnosticsCollector = nullptr;
-    std::uint64_t diagnosticsRequestId = 0;
-    std::uint64_t diagnosticsSourceGeneration = 0;
-
-    void setDiagnosticsContext(framecore::diagnostics::Collector* collector, std::uint64_t requestId, std::uint64_t generation) noexcept
-    {
-        diagnosticsCollector = collector; diagnosticsRequestId = requestId; diagnosticsSourceGeneration = generation;
-    }
 
     ~WindowsCapture()
     {
@@ -383,18 +318,12 @@ struct WebcamCapture::WindowsCapture
             // Open can fail before the injectable session is constructed.
             // Preserve the same conservative callback-lifetime fallback.
             state->beginFlush();
-            const auto flushStarted = framecore::diagnostics::sampleClock();
-            state->setFlushClock(flushStarted.ticks, flushStarted.frequency, flushStarted.domain);
-            framecore::diagnostics::ScopedStageTimer flushTimer(diagnosticsCollector, framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::FlushCall, diagnosticsRequestId, diagnosticsSourceGeneration);
-            const HRESULT flushResult = reader->Flush(MF_SOURCE_READER_ALL_STREAMS);
-            flushTimer.setOutcome(FAILED(flushResult) ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, flushResult);
-            framecore::diagnostics::ScopedStageTimer quiescenceTimer(diagnosticsCollector, framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::CallbackQuiescence, diagnosticsRequestId, diagnosticsSourceGeneration);
+            const HRESULT flushResult =
+                reader->Flush(MF_SOURCE_READER_ALL_STREAMS);
             if (SUCCEEDED(flushResult))
                 state->waitForFlush();
             else
                 state->waitForReadAndCallbacks();
-            quiescenceTimer.setOutcome(framecore::diagnostics::Outcome::Completed, flushResult);
-            state->clearFlushClock();
         }
         else if (state)
         {
@@ -404,19 +333,15 @@ struct WebcamCapture::WindowsCapture
 
         if (reader)
         {
-            framecore::diagnostics::ScopedStageTimer releaseTimer(diagnosticsCollector, framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::ComRelease, diagnosticsRequestId, diagnosticsSourceGeneration);
             reader->Release();
-            releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
             reader = nullptr;
         }
         state.reset();
 
         if (mediaSource)
         {
-            framecore::diagnostics::ScopedStageTimer releaseTimer(diagnosticsCollector, framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::ComRelease, diagnosticsRequestId, diagnosticsSourceGeneration);
             mediaSource->Shutdown();
             mediaSource->Release();
-            releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
             mediaSource = nullptr;
         }
         if (mediaFoundationStarted)
@@ -485,7 +410,6 @@ struct WebcamCapture::WindowsCapture
             attributes->Release();
 
         state = std::make_shared<webcam_detail::AsyncFrameState>();
-        state->setDiagnosticsContext(diagnosticsCollector, diagnosticsRequestId, diagnosticsSourceGeneration);
         auto* callback = webcam_detail::createAsyncSourceReaderCallback(state);
         if (!callback)
             hr = E_OUTOFMEMORY;
@@ -505,9 +429,8 @@ struct WebcamCapture::WindowsCapture
         }
         if (SUCCEEDED(hr))
         {
-            framecore::diagnostics::ScopedStageTimer readerTimer(diagnosticsCollector, framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Open, framecore::diagnostics::Stage::SourceReaderCreate, diagnosticsRequestId, diagnosticsSourceGeneration);
-            hr = MFCreateSourceReaderFromMediaSource(mediaSource, readerAttributes, &reader);
-            readerTimer.setOutcome(FAILED(hr) ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, hr);
+            hr = MFCreateSourceReaderFromMediaSource(
+                mediaSource, readerAttributes, &reader);
         }
         if (readerAttributes)
             readerAttributes->Release();
@@ -525,7 +448,6 @@ struct WebcamCapture::WindowsCapture
             session = std::move(newSession);
         }
 
-        framecore::diagnostics::ScopedStageTimer negotiationTimer(diagnosticsCollector, framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Open, framecore::diagnostics::Stage::MediaTypeNegotiation, diagnosticsRequestId, diagnosticsSourceGeneration);
         IMFMediaType* mediaType = nullptr;
         if (SUCCEEDED(hr))
             hr = MFCreateMediaType(&mediaType);
@@ -556,7 +478,6 @@ struct WebcamCapture::WindowsCapture
         }
         if (currentType)
             currentType->Release();
-        negotiationTimer.setOutcome(FAILED(hr) ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, hr);
 
         if (FAILED(hr) || frameWidth == 0 || frameHeight == 0)
         {
@@ -610,17 +531,6 @@ struct WebcamCapture::WindowsCapture {};
 #endif
 
 WebcamCapture::WebcamCapture() = default;
-
-void WebcamCapture::setDiagnosticsContext(
-    framecore::diagnostics::Collector* collector, std::uint64_t requestId,
-    std::uint64_t sourceGeneration) noexcept
-{
-    diagnosticsCollector_ = collector;
-    diagnosticsRequestId_ = requestId;
-    diagnosticsSourceGeneration_ = sourceGeneration;
-    if (windowsCapture_)
-        windowsCapture_->setDiagnosticsContext(collector, requestId, sourceGeneration);
-}
 
 WebcamCapture::~WebcamCapture()
 {
@@ -699,7 +609,6 @@ bool WebcamCapture::open(const CameraInfo& camera)
     {
         release();
         auto capture = std::make_unique<WindowsCapture>();
-        capture->setDiagnosticsContext(diagnosticsCollector_, diagnosticsRequestId_, diagnosticsSourceGeneration_);
         if (!capture->open(camera.symbolicLink))
             return false;
 
@@ -716,8 +625,6 @@ bool WebcamCapture::open(const CameraInfo& camera)
 
 bool WebcamCapture::open(int index, int backend)
 {
-    framecore::diagnostics::ScopedStageTimer openTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Open, framecore::diagnostics::Stage::OpenCvOpen, diagnosticsRequestId_, diagnosticsSourceGeneration_);
-    openTimer.setOutcome(framecore::diagnostics::Outcome::BackendError);
     release();
     if (index < 0 || !capture_.open(index, backend))
     {
@@ -729,7 +636,6 @@ bool WebcamCapture::open(int index, int backend)
     backend_ = backend;
     width_ = static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_WIDTH));
     height_ = static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_HEIGHT));
-    openTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
     return true;
 }
 
@@ -757,8 +663,6 @@ bool WebcamCapture::read(cv::Mat& frame)
     }
 #endif
 
-    framecore::diagnostics::ScopedStageTimer readTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Read, framecore::diagnostics::Stage::OpenCvRead, diagnosticsRequestId_, diagnosticsSourceGeneration_);
-    readTimer.setOutcome(framecore::diagnostics::Outcome::NoFrameYet);
     if (!capture_.isOpened() || !capture_.read(frame) || frame.empty())
     {
         frame.release();
@@ -767,7 +671,6 @@ bool WebcamCapture::read(cv::Mat& frame)
     }
 
     lastFrameCapturedAt_ = std::chrono::steady_clock::now();
-    readTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
     return true;
 }
 
@@ -806,12 +709,7 @@ std::chrono::steady_clock::time_point WebcamCapture::getLastFrameCapturedAt() co
 
 void WebcamCapture::release()
 {
-    if (capture_.isOpened())
-    {
-        framecore::diagnostics::ScopedStageTimer releaseTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::OpenCvRelease, diagnosticsRequestId_, diagnosticsSourceGeneration_);
-        capture_.release();
-        releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
-    }
+    capture_.release();
     windowsCapture_.reset();
     cameraIndex_ = -1;
     backend_ = cv::CAP_ANY;

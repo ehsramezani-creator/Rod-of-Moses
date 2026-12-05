@@ -26,7 +26,7 @@ bool validUtf8Path(const std::string& v) noexcept {
  }return true;
 }
 }
-bool isKnownMessageType(MessageType t) noexcept{auto v=static_cast<std::uint16_t>(t);return v>=1&&v<=20;}
+bool isKnownMessageType(MessageType t) noexcept{auto v=static_cast<std::uint16_t>(t);return v>=1&&v<=17;}
 bool isZeroNonce(const SessionNonce& n) noexcept{for(auto b:n)if(b!=0)return false;return true;}
 ProtocolError encodeMessage(const WireMessage&m,std::size_t max,std::vector<std::byte>&out){
  out.clear();if(!isKnownMessageType(m.type))return ProtocolError::InvalidMessageType;if(m.flags!=0)return ProtocolError::InvalidFlags;
@@ -41,7 +41,7 @@ ProtocolError decodeMessage(std::span<const std::byte>in,std::size_t max,WireMes
  m={};if(in.size()<WireHeaderSize)return ProtocolError::Truncated;std::size_t o=0;std::uint32_t magic=0;std::uint16_t major=0,minor=0,type=0,flags=0;std::uint64_t req=0,payload=0;
  if(!readLE(in,o,magic)||!readLE(in,o,major)||!readLE(in,o,minor)||!readLE(in,o,type)||!readLE(in,o,flags)||!readLE(in,o,req))return ProtocolError::Truncated;
  SessionNonce nonce{};for(auto&b:nonce)b=std::to_integer<std::uint8_t>(in[o++]);if(!readLE(in,o,payload))return ProtocolError::Truncated;
- if(magic!=WireMagic)return ProtocolError::BadMagic;if(major!=ProtocolMajor||minor!=ProtocolMinor)return ProtocolError::UnsupportedVersion;
+ if(magic!=WireMagic)return ProtocolError::BadMagic;if(major!=ProtocolMajor||minor>ProtocolMinor)return ProtocolError::UnsupportedVersion;
  auto mt=static_cast<MessageType>(type);if(!isKnownMessageType(mt))return ProtocolError::InvalidMessageType;if(flags!=0)return ProtocolError::InvalidFlags;
  if(req==0||isZeroNonce(nonce))return ProtocolError::InvalidRequestId;
  if(payload>max||payload>static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()))return ProtocolError::PayloadTooLarge;
@@ -120,95 +120,6 @@ ProtocolError decodeSeekRequest(std::span<const std::byte>in,SeekRequest&s){
  s={};if(in.size()!=SeekRequestWireSize)return ProtocolError::SizeMismatch;std::size_t o=0;
  if(!readLE(in,o,s.targetNanoseconds)||!readLE(in,o,s.rangeStartNanoseconds)||!readLE(in,o,s.rangeEndNanoseconds))return ProtocolError::Truncated;
  if(!s.rangeEndNanoseconds||s.rangeEndNanoseconds<=s.rangeStartNanoseconds||s.targetNanoseconds<s.rangeStartNanoseconds||s.targetNanoseconds>=s.rangeEndNanoseconds)return ProtocolError::InvalidSourceConfiguration;
- return ProtocolError::None;
-}
-
-ProtocolError encodeHandshakeDescriptor(const HandshakeDescriptor& value,std::vector<std::byte>& out)
-{
- out.clear();
- if(value.diagnosticsSchemaVersion!=framecore::diagnostics::SchemaVersion ||
-    value.maximumSnapshotBytes==0 ||
-    value.maximumSnapshotBytes>framecore::diagnostics::MaximumSnapshotBytes || value.flags>1U)
-  return ProtocolError::InvalidSourceConfiguration;
- appendLE(out,value.diagnosticsSchemaVersion);appendLE(out,value.maximumSnapshotBytes);appendLE(out,value.flags);
- return ProtocolError::None;
-}
-ProtocolError decodeHandshakeDescriptor(std::span<const std::byte> in,HandshakeDescriptor& value)
-{
- value={};if(in.size()!=12)return ProtocolError::SizeMismatch;std::size_t offset=0;
- if(!readLE(in,offset,value.diagnosticsSchemaVersion)||!readLE(in,offset,value.maximumSnapshotBytes)||!readLE(in,offset,value.flags))
-  return ProtocolError::Truncated;
- std::vector<std::byte> validated;
- return encodeHandshakeDescriptor(value,validated);
-}
-ProtocolError encodeDiagnosticsSnapshot(const framecore::diagnostics::Snapshot& snapshot,std::vector<std::byte>& out)
-{
- using namespace framecore::diagnostics;
- out.clear();
- if(snapshot.recordCount>LifecycleCapacity)return ProtocolError::PayloadTooLarge;
- // droppedRecordCount is cumulative for the worker lifetime. complete
- // describes only the requested cursor interval, so both may be true.
- constexpr std::size_t HeaderBytes=28,AggregateBytes=104,RecordBytes=80;
- const auto total=HeaderBytes+50U*AggregateBytes+snapshot.recordCount*RecordBytes;
- if(total>MaximumSnapshotBytes)return ProtocolError::PayloadTooLarge;
- out.reserve(total);appendLE(out,SchemaVersion);appendLE(out,snapshot.nextCursor);
- appendLE(out,snapshot.droppedRecordCount);appendLE(out,static_cast<std::uint32_t>(snapshot.recordCount));
- out.push_back(static_cast<std::byte>(snapshot.complete?1:0));
- for(int i=0;i<3;++i)out.push_back(std::byte{0});
- for(const auto& a:snapshot.aggregates){appendLE(out,a.count);appendLE(out,a.lastDurationTicks);appendLE(out,a.maximumDurationTicks);for(auto n:a.outcomes)appendLE(out,n);}
- for(const auto& a:snapshot.stageAggregates){appendLE(out,a.count);appendLE(out,a.lastDurationTicks);appendLE(out,a.maximumDurationTicks);for(auto n:a.outcomes)appendLE(out,n);}
- std::uint64_t previous=0;
- for(std::size_t i=0;i<snapshot.recordCount;++i){
-  const auto&r=snapshot.records[i];
-  if(!r.cursor||r.cursor<=previous||r.cursor>snapshot.nextCursor||
-     static_cast<unsigned>(r.backend)>3||static_cast<unsigned>(r.operation)>10||
-     static_cast<unsigned>(r.stage)>38||static_cast<unsigned>(r.outcome)>9||
-     static_cast<unsigned>(r.cancellation)>7)return ProtocolError::InvalidFrameMetadata;
-  previous=r.cursor;
-  appendLE(out,r.cursor);appendLE(out,r.operationId);appendLE(out,r.requestId);
-  appendLE(out,r.sourceGeneration);appendLE(out,r.startTicks);appendLE(out,r.endTicks);
-  appendLE(out,r.qpcFrequency);
-  out.push_back(static_cast<std::byte>(r.backend));out.push_back(static_cast<std::byte>(r.operation));
-  out.push_back(static_cast<std::byte>(r.stage));out.push_back(static_cast<std::byte>(r.outcome));
-  out.push_back(static_cast<std::byte>(r.cancellation));appendLE(out,r.nativeStatus);
-  appendLE(out,r.clockDomain);for(int k=0;k<7;++k)out.push_back(std::byte{0});
- }
- return out.size()==total?ProtocolError::None:ProtocolError::SizeMismatch;
-}
-ProtocolError decodeDiagnosticsSnapshot(std::span<const std::byte> in,framecore::diagnostics::Snapshot& snapshot)
-{
- using namespace framecore::diagnostics;
- snapshot={};constexpr std::size_t HeaderBytes=28,AggregateBytes=104,RecordBytes=80;
- if(in.size()<HeaderBytes+50U*AggregateBytes||in.size()>MaximumSnapshotBytes)return ProtocolError::PayloadTooLarge;
- std::size_t offset=0;std::uint32_t schema=0,count=0;
- if(!readLE(in,offset,schema)||!readLE(in,offset,snapshot.nextCursor)||
-    !readLE(in,offset,snapshot.droppedRecordCount)||!readLE(in,offset,count))
-  return ProtocolError::Truncated;
- if(schema!=SchemaVersion||count>LifecycleCapacity||in.size()!=HeaderBytes+50U*AggregateBytes+static_cast<std::size_t>(count)*RecordBytes)
-  return ProtocolError::SizeMismatch;
- const auto complete=std::to_integer<std::uint8_t>(in[offset++]);
- if(complete>1)return ProtocolError::InvalidFrameMetadata;
- snapshot.complete=complete!=0;
- for(int i=0;i<3;++i)if(in[offset++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
- for(auto& a:snapshot.aggregates){if(!readLE(in,offset,a.count)||!readLE(in,offset,a.lastDurationTicks)||!readLE(in,offset,a.maximumDurationTicks))return ProtocolError::Truncated;for(auto& n:a.outcomes)if(!readLE(in,offset,n))return ProtocolError::Truncated;}
- for(auto& a:snapshot.stageAggregates){if(!readLE(in,offset,a.count)||!readLE(in,offset,a.lastDurationTicks)||!readLE(in,offset,a.maximumDurationTicks))return ProtocolError::Truncated;for(auto& n:a.outcomes)if(!readLE(in,offset,n))return ProtocolError::Truncated;}
- snapshot.recordCount=count;std::uint64_t previous=0;
- for(std::size_t i=0;i<count;++i){
-  auto&r=snapshot.records[i];std::uint8_t backend=0,operation=0,stage=0,outcome=0,cancellation=0;
-  if(!readLE(in,offset,r.cursor)||!readLE(in,offset,r.operationId)||!readLE(in,offset,r.requestId)||
-     !readLE(in,offset,r.sourceGeneration)||!readLE(in,offset,r.startTicks)||!readLE(in,offset,r.endTicks)||
-     !readLE(in,offset,r.qpcFrequency))return ProtocolError::Truncated;
-  backend=std::to_integer<std::uint8_t>(in[offset++]);operation=std::to_integer<std::uint8_t>(in[offset++]);
-  stage=std::to_integer<std::uint8_t>(in[offset++]);outcome=std::to_integer<std::uint8_t>(in[offset++]);
-  cancellation=std::to_integer<std::uint8_t>(in[offset++]);
-  if(!readLE(in,offset,r.nativeStatus)||!readLE(in,offset,r.clockDomain))return ProtocolError::Truncated;
-  for(int k=0;k<7;++k)if(in[offset++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
-  if(!r.cursor||r.cursor<=previous||r.cursor>snapshot.nextCursor||backend>3||operation>10||
-     stage>38||outcome>9||cancellation>7)return ProtocolError::InvalidFrameMetadata;
-  previous=r.cursor;r.backend=static_cast<Backend>(backend);r.operation=static_cast<Operation>(operation);
-  r.stage=static_cast<Stage>(stage);r.outcome=static_cast<Outcome>(outcome);
-  r.cancellation=static_cast<Cancellation>(cancellation);
- }
  return ProtocolError::None;
 }
 } // namespace captureipc

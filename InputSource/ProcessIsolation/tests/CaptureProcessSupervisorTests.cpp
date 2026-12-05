@@ -21,7 +21,7 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  const auto video=std::filesystem::temp_directory_path()/("RodOfMoses_WorkerRecorded_"+suffix+".avi");
  {cv::VideoWriter writer(video.string(),cv::CAP_OPENCV_MJPEG,cv::VideoWriter::fourcc('M','J','P','G'),10.0,cv::Size(64,48));check(writer.isOpened(),"MJPEG fixture writer opens");for(int i=0;i<4;++i){cv::Mat image(48,64,CV_8UC3,cv::Scalar(i*35,90,150));writer.write(image);}writer.release();}
  captureipc::CaptureProcessSupervisor supervisor;std::string error;
- check(SetEnvironmentVariableW(L"ROD_CAPTURE_DIAGNOSTICS",L"1")!=0,"diagnostics opt-in set");const bool workerStarted=supervisor.start(workerPath,L"",MaxPayload,std::chrono::seconds(5),std::chrono::seconds(5),error);check(SetEnvironmentVariableW(L"ROD_CAPTURE_DIAGNOSTICS",nullptr)!=0,"diagnostics opt-in cleared");check(workerStarted,"Recorded worker starts and handshakes");
+ check(supervisor.start(workerPath,L"",MaxPayload,std::chrono::seconds(5),std::chrono::seconds(5),error),"Recorded worker starts and handshakes");
  captureipc::SourceConfiguration config;config.type=captureipc::WorkerSourceType::RecordedFile;config.filePathUtf8=video.string();std::vector<std::byte>openPayload;
  check(captureipc::encodeSourceConfiguration(config,openPayload)==captureipc::ProtocolError::None,"Recorded Open payload encoded");
  captureipc::WireMessage response;check(supervisor.request(captureipc::MessageType::Open,std::move(openPayload),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker opens generated video");
@@ -71,44 +71,7 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
 
  check(supervisor.request(captureipc::MessageType::Close,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Recorded source closes");
  check(response.type==captureipc::MessageType::Status&&response.payload.empty(),"Close returns Status");
- std::vector<std::byte> cursor(8, std::byte{0});
- check(supervisor.request(captureipc::MessageType::DiagnosticsSnapshot, std::move(cursor),
-     std::chrono::seconds(5), std::chrono::seconds(5), response, error),
-     "diagnostics snapshot request succeeds");
- framecore::diagnostics::Snapshot observed;
- check(response.type == captureipc::MessageType::DiagnosticsSnapshotResult &&
-       captureipc::decodeDiagnosticsSnapshot(response.payload, observed) == captureipc::ProtocolError::None,
-       "worker diagnostics snapshot decodes");
- check(observed.complete && observed.recordCount > 0, "enabled worker diagnostics retain lifecycle records");
- const auto openAggregate = observed.aggregates[static_cast<std::size_t>(framecore::diagnostics::Operation::Open)].count;
- const auto openCvOpenAggregate = observed.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::OpenCvOpen)].count;
- std::size_t workerOpenRecords = 0;
- for (std::size_t i = 0; i < observed.recordCount; ++i) {
-     const auto& record = observed.records[i];
-     if (record.operation == framecore::diagnostics::Operation::Open && record.stage == framecore::diagnostics::Stage::Unknown) ++workerOpenRecords;
- }
- if (workerOpenRecords != 1 || openAggregate != openCvOpenAggregate + workerOpenRecords) {
-     std::cerr << "Diagnostics Open accounting: records=" << observed.recordCount << " nextCursor=" << observed.nextCursor
-               << " dropped=" << observed.droppedRecordCount << " Open=" << openAggregate
-               << " OpenCvOpen=" << openCvOpenAggregate << " workerOpenRecords=" << workerOpenRecords << '\n';
-     for (std::size_t i = 0; i < observed.recordCount; ++i) {
-         const auto& record = observed.records[i];
-         std::cerr << " record[" << i << "] op=" << static_cast<unsigned>(record.operation)
-                   << " stage=" << static_cast<unsigned>(record.stage) << " outcome=" << static_cast<unsigned>(record.outcome)
-                   << " request=" << record.requestId << " generation=" << record.sourceGeneration << '\n';
-     }
- }
- check(workerOpenRecords == 1, "one worker-level Open lifecycle record is retained");
- check(openAggregate == openCvOpenAggregate + workerOpenRecords, "Open aggregate includes worker Open and backend OpenCV Open stages");
- check(observed.aggregates[static_cast<std::size_t>(framecore::diagnostics::Operation::Read)].count > 0, "Read aggregate recorded");
- check(observed.aggregates[static_cast<std::size_t>(framecore::diagnostics::Operation::Seek)].count == 1, "Seek aggregate recorded");
- check(observed.aggregates[static_cast<std::size_t>(framecore::diagnostics::Operation::Close)].count == 1, "Close aggregate recorded");
- check(openCvOpenAggregate > 0, "OpenCV open stage aggregate recorded");
- check(observed.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::OpenCvRead)].count > 0, "OpenCV read stage aggregate recorded");
- check(observed.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::OpenCvSeek)].count > 0, "OpenCV seek stage aggregate recorded");
- check(observed.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::OpenCvRangeUpdate)].count > 0, "OpenCV range-update stage aggregate recorded");
- check(observed.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::OpenCvRelease)].count > 0, "OpenCV release stage aggregate recorded");
- check(supervisor.shutdown(std::chrono::seconds(5),std::chrono::seconds(5),error),"worker shutdown and confirmed reap");const auto finalSnapshot=supervisor.lastDiagnosticsSnapshot();check(finalSnapshot.has_value()&&finalSnapshot->recordCount>0&&finalSnapshot->complete,"final shutdown snapshot retained by supervisor");const auto parentSnapshot=supervisor.parentDiagnosticsSnapshot();bool sawSend=false,sawReceive=false,sawGraceful=false,sawReap=false,sawPipe=false;for(std::size_t i=0;i<parentSnapshot.recordCount;++i){const auto stage=parentSnapshot.records[i].stage;sawSend=sawSend||stage==framecore::diagnostics::Stage::ParentPipeSend;sawReceive=sawReceive||stage==framecore::diagnostics::Stage::ParentPipeReceive;sawGraceful=sawGraceful||stage==framecore::diagnostics::Stage::GracefulShutdown;sawReap=sawReap||stage==framecore::diagnostics::Stage::WorkerReap;sawPipe=sawPipe||stage==framecore::diagnostics::Stage::PipeCompletion;}check(sawSend&&sawReceive&&sawGraceful&&sawReap&&sawPipe,"parent transport, graceful shutdown, reap and pipe-completion milestones retained");
+ check(supervisor.shutdown(std::chrono::seconds(5),std::chrono::seconds(5),error),"worker shutdown and confirmed reap");
  std::error_code ec;std::filesystem::remove(video,ec);check(!ec,"generated video fixture removed");
 }
 void runFaultCase(const wchar_t*worker,const wchar_t*mode,std::chrono::milliseconds timeout,const char*description,captureipc::MessageType type=captureipc::MessageType::Open,DWORD expectedExitCode=MAXDWORD){
@@ -120,7 +83,7 @@ void runFaultCase(const wchar_t*worker,const wchar_t*mode,std::chrono::milliseco
  check(observedProcess!=nullptr,"fault worker process can be observed independently");
  if(std::wstring(mode)==L"disconnect"||std::wstring(mode)==L"pipe-loss")Sleep(150);captureipc::WireMessage response;
  check(!s.request(type,{},timeout,std::chrono::seconds(5),response,error),description);
- check(s.state()==captureipc::CaptureProcessSupervisorState::Failed,"failed worker confirmed reaped");check(!s.lastDiagnosticsSnapshot().has_value(),"forced worker retirement does not fabricate a final child snapshot");
+ check(s.state()==captureipc::CaptureProcessSupervisorState::Failed,"failed worker confirmed reaped");
  check(WaitForSingleObject(observedProcess,0)==WAIT_OBJECT_0,"OS process handle is signaled after supervisor reports reaped");
  if(expectedExitCode!=MAXDWORD){DWORD actualExitCode=MAXDWORD;check(GetExitCodeProcess(observedProcess,&actualExitCode)!=0,"fault worker exit code is readable");check(actualExitCode==expectedExitCode,"fault worker exited through the expected path");}
  CloseHandle(observedProcess);

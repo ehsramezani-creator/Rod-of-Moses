@@ -17,14 +17,14 @@ void runWorkerSession(const std::wstring&path){
  check(captureipc::WindowsNamedPipe::makeUniquePipeName(pipeName,error),"worker endpoint generated");check(captureipc::WindowsNamedPipe::makeSessionNonce(nonce,error),"session nonce generated");
  captureipc::WindowsNamedPipe pipe;check(pipe.createServer(pipeName,error),"restricted endpoint created");captureipc::WindowsWorkerProcess worker;
  check(worker.launch(path,{L"--pipe",pipeName},L"",error),"worker launched");check(pipe.accept(std::chrono::seconds(5),error),"worker connected");
- captureipc::WireMessage hello;hello.type=captureipc::MessageType::Hello;hello.requestId=1;hello.sessionNonce=nonce;captureipc::HandshakeDescriptor handshake;check(captureipc::encodeHandshakeDescriptor(handshake,hello.payload)==captureipc::ProtocolError::None,"handshake descriptor encoded");check(pipe.send(hello,MaximumPayloadBytes,std::chrono::seconds(5),error),"Hello sent");
+ captureipc::WireMessage hello;hello.type=captureipc::MessageType::Hello;hello.requestId=1;hello.sessionNonce=nonce;check(pipe.send(hello,MaximumPayloadBytes,std::chrono::seconds(5),error),"Hello sent");
  captureipc::WireMessage ack;check(pipe.receive(ack,MaximumPayloadBytes,std::chrono::seconds(5),error),"HelloAck received");
- check(ack.type==captureipc::MessageType::HelloAck&&ack.requestId==1&&ack.sessionNonce==nonce&&ack.payload==hello.payload,"HelloAck correlates request and session");
+ check(ack.type==captureipc::MessageType::HelloAck&&ack.requestId==1&&ack.sessionNonce==nonce&&ack.payload.empty(),"HelloAck correlates request and session");
  captureipc::WireMessage open;open.type=captureipc::MessageType::Open;open.requestId=2;open.sessionNonce=nonce;check(pipe.send(open,MaximumPayloadBytes,std::chrono::seconds(5),error),"malformed Open sent");
  captureipc::WireMessage response;check(pipe.receive(response,MaximumPayloadBytes,std::chrono::seconds(5),error),"invalid-config response received");
  check(response.type==captureipc::MessageType::Error&&response.requestId==2&&response.sessionNonce==nonce,"malformed Open response correlated");
  check(readUint32(response.payload)==static_cast<std::uint32_t>(captureipc::WorkerErrorCode::InvalidSourceConfiguration),"malformed Open reports InvalidSourceConfiguration");
- captureipc::WireMessage stop;stop.type=captureipc::MessageType::Shutdown;stop.requestId=3;stop.sessionNonce=nonce;check(pipe.send(stop,MaximumPayloadBytes,std::chrono::seconds(5),error),"Shutdown sent");captureipc::WireMessage final;check(pipe.receive(final,MaximumPayloadBytes,std::chrono::seconds(5),error),"final ShutdownResult received");framecore::diagnostics::Snapshot finalSnapshot;check(final.type==captureipc::MessageType::ShutdownResult&&final.requestId==3&&final.sessionNonce==nonce&&captureipc::decodeDiagnosticsSnapshot(final.payload,finalSnapshot)==captureipc::ProtocolError::None,"final shutdown diagnostics response is correlated and valid");check(!finalSnapshot.complete,"diagnostics are explicitly unavailable when opt-in is disabled");
+ captureipc::WireMessage stop;stop.type=captureipc::MessageType::Shutdown;stop.requestId=3;stop.sessionNonce=nonce;check(pipe.send(stop,MaximumPayloadBytes,std::chrono::seconds(5),error),"Shutdown sent");
  check(worker.waitForExit(std::chrono::seconds(5),nullptr,error),"worker exited");check(worker.state()==captureipc::WorkerProcessState::Reaped,"worker confirmed reaped");pipe.closeAfterPeerExit();
 }
 void runWrongHandshake(const std::wstring&path){

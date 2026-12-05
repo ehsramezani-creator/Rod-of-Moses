@@ -24,7 +24,6 @@ void rejectMalformedMessages(){
  bad.resize(12);check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::Truncated,"partial header rejected");
  bad=wire;bad[0]=std::byte{0};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::BadMagic,"bad magic rejected");
  bad=wire;bad[4]=std::byte{2};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::UnsupportedVersion,"unsupported major version rejected");
- bad=wire;bad[6]=std::byte{2};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::UnsupportedVersion,"mismatched minor version rejected");
  bad=wire;bad[8]=std::byte{0xFF};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::InvalidMessageType,"unknown message type rejected");
  bad=wire;bad.pop_back();check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::SizeMismatch,"truncated payload rejected");
  bad=wire;bad[36]=std::byte{9};check(captureipc::decodeMessage(bad,8,out)==captureipc::ProtocolError::PayloadTooLarge,"oversized payload rejected");
@@ -73,35 +72,6 @@ void rejectBadDescriptorEncoding(){
  check(captureipc::validateFrameDescriptor(d,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
  "unknown pixel format rejected");
 }
-
-void diagnosticsSnapshotRoundTripAndBounds(){
- framecore::diagnostics::Snapshot in;in.nextCursor=2;in.droppedRecordCount=3;in.complete=false;in.recordCount=1;
- auto&r=in.records[0];r.cursor=2;r.operationId=7;r.requestId=11;r.sourceGeneration=4;r.startTicks=100;r.endTicks=180;r.qpcFrequency=10000000;
- r.backend=framecore::diagnostics::Backend::MediaFoundationSourceReader;r.operation=framecore::diagnostics::Operation::Flush;
- r.stage=framecore::diagnostics::Stage::FlushCall;r.outcome=framecore::diagnostics::Outcome::Completed;r.cancellation=framecore::diagnostics::Cancellation::NotRequested;r.nativeStatus=0;r.clockDomain=1;
- in.aggregates[static_cast<std::size_t>(r.operation)].count=1;in.aggregates[static_cast<std::size_t>(r.operation)].maximumDurationTicks=80;
- in.stageAggregates[static_cast<std::size_t>(r.stage)].count=1;in.stageAggregates[static_cast<std::size_t>(r.stage)].maximumDurationTicks=80;
- std::vector<std::byte> wire;check(captureipc::encodeDiagnosticsSnapshot(in,wire)==captureipc::ProtocolError::None,"diagnostics snapshot encodes");
- framecore::diagnostics::Snapshot out;check(captureipc::decodeDiagnosticsSnapshot(wire,out)==captureipc::ProtocolError::None,"diagnostics snapshot decodes");
- check(out.nextCursor==2&&out.droppedRecordCount==3&&!out.complete&&out.recordCount==1,"snapshot envelope round-trips");
- // Historical drops do not make a newer incremental cursor interval incomplete.
- auto incremental=in;incremental.complete=true;std::vector<std::byte>incrementalWire;
- check(captureipc::encodeDiagnosticsSnapshot(incremental,incrementalWire)==captureipc::ProtocolError::None,"complete incremental snapshot permits cumulative historical drops");
- framecore::diagnostics::Snapshot incrementalDecoded;
- check(captureipc::decodeDiagnosticsSnapshot(incrementalWire,incrementalDecoded)==captureipc::ProtocolError::None&&incrementalDecoded.complete&&incrementalDecoded.droppedRecordCount==3,"incremental completeness and cumulative drop count round-trip independently");
- check(out.records[0].operation==r.operation&&out.records[0].stage==r.stage&&out.records[0].endTicks==180,"snapshot record round-trips");
- check(out.stageAggregates[static_cast<std::size_t>(r.stage)].count==1&&out.stageAggregates[static_cast<std::size_t>(r.stage)].maximumDurationTicks==80,"stage aggregates round-trip");
- check(out.aggregates[static_cast<std::size_t>(r.operation)].count==1&&out.aggregates[static_cast<std::size_t>(r.operation)].maximumDurationTicks==80,"operation aggregates round-trip");
- auto bad=wire;bad.back()=std::byte{1};check(captureipc::decodeDiagnosticsSnapshot(bad,out)==captureipc::ProtocolError::InvalidFrameMetadata,"nonzero reserved bytes rejected");
- bad=wire;bad.resize(10);check(captureipc::decodeDiagnosticsSnapshot(bad,out)==captureipc::ProtocolError::PayloadTooLarge,"truncated snapshot rejected");
-}
-void handshakeDescriptorIsStrict(){
- captureipc::HandshakeDescriptor in;in.flags=1;std::vector<std::byte> wire;
- check(captureipc::encodeHandshakeDescriptor(in,wire)==captureipc::ProtocolError::None,"handshake descriptor encodes");
- captureipc::HandshakeDescriptor out;check(captureipc::decodeHandshakeDescriptor(wire,out)==captureipc::ProtocolError::None,"handshake descriptor decodes");
- check(out.diagnosticsSchemaVersion==in.diagnosticsSchemaVersion&&out.maximumSnapshotBytes==in.maximumSnapshotBytes&&out.flags==1,"handshake capability fields round-trip");
- in.flags=2;check(captureipc::encodeHandshakeDescriptor(in,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"unknown handshake flags rejected");
-}
 void sourceConfigurationSchemaThreeRoundTrips(){
  captureipc::SourceConfiguration decoded;std::vector<std::byte>wire;
  captureipc::SourceConfiguration recorded;recorded.type=captureipc::WorkerSourceType::RecordedFile;recorded.filePathUtf8="fixture.avi";recorded.rangeStartNanoseconds=1000000;recorded.rangeEndNanoseconds=9000000;
@@ -130,5 +100,5 @@ void sourceConfigurationSchemaThreeRoundTrips(){
  seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
 }
-int main(){messageRoundTrip();rejectMalformedMessages();diagnosticsSnapshotRoundTripAndBounds();handshakeDescriptorIsStrict();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
+int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}

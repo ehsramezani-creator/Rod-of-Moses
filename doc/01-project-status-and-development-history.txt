@@ -1578,67 +1578,10 @@ The Project Owner completed the ordinary Windows GUI/device scenarios prepared i
 **Disposition:** the ordinary GUI/device scenarios in Batch A are complete and passed by owner report. ENG-R22 remains open for real backend cancellation, teardown/resource lifetime, and defensible maximum-blocking qualification. Direct, Recorded, and Webcam remain Containment-only and not Bounded-qualified; the Webcam OpenCV fallback's supported deployment status is not established. See `doc/work-logs/ENG-R22-work-log.txt`, Section 5.12, and the sole active status register, `doc/DEVELOPMENT-BACKLOG.txt`.
 
 
-## 96. 2026-12-05 — ENG-R22 DS-01 common diagnostics design prepared (historical checkpoint; superseded by Section 97)
+## 96. 2026-12-05 — ENG-R22 DS-01 common diagnostics design prepared
 
 The Project Owner removed DS-01 from deferral and authorized preparation of a common worker diagnostics design as a prerequisite to WL-07. The design is recorded in \`doc/18-worker-diagnostics-design-EN.md\`.
 
 The proposal separates parent-side request/Stop/transport/termination/reap/pipe/pipeline telemetry from worker-side source/backend metrics. It defines operation correlation, typed outcome/cancellation classifications, QPC timing semantics, bounded snapshots, privacy constraints, protocol compatibility, Direct/WGC stage timings, Recorded/OpenCV operation timings, and Webcam/MF ReadSample/Flush/callback-quiescence/COM release evidence. Webcam OpenCV fallback remains a separate support and qualification case.
 
 This is design preparation only. The current worker protocol remains 1.2; no source, test, CMake, protocol, or workflow implementation was made. The proposed optional FrameCore diagnostics provider and protocol 1.3 extension are material cross-module contracts and require explicit Project Owner approval before implementation. No Build, CTest, GitHub Actions, GUI, physical-device, profiling, or package validation was performed for this checkpoint. ENG-R22 remains IN PROGRESS; all active backends remain Containment-only and not Bounded-qualified.
-
-## 97. 2026-12-05 — ENG-R22 DS-01 owner approval and first implementation slice
-
-The Project Owner explicitly approved the shared typed FrameCore diagnostics contract, worker protocol 1.3, strict matched app/worker compatibility policy, and dependent implementation/tests/docs on develop. This approval is limited to DS-01; it does not authorize cancellation/admission changes, workflow dispatch, or additional cloud spend.
-
-The first Git implementation slice adds:
-- A shared FrameCore diagnostics header with QPC samples, typed backend/operation/stage/outcome/cancellation fields, a 256-entry bounded ring, non-waiting recording, dropped-record accounting, per-operation count/last/max/outcome aggregates, and cursor snapshots.
-- Worker protocol 1.3 with exact major/minor matching, matched Hello/HelloAck diagnostics descriptor, bounded DiagnosticsSnapshot request/response, and final ShutdownResult.
-- Opt-in worker top-level Open/Read/Seek/Close telemetry and separate backend identity for Media Foundation versus Webcam OpenCV fallback. Opt-in is controlled by ROD_CAPTURE_DIAGNOSTICS=1 in the parent environment; default sessions report diagnostics unavailable/incomplete.
-- Parent pipe send/receive, graceful shutdown, forced termination/reap, and pipe-completion observations; async controller snapshot retrieval and result retention.
-- Focused collector/protocol/worker-host/supervisor test definitions and synchronized backlog, design, architecture, process-isolation, work-log, and build-guide updates.
-
-**Still incomplete:** Direct/WGC internal counter export; Recorded/OpenCV backend-specific stages; Media Foundation ReadSample/Flush/OnFlush/pending-read/callback-quiescence/COM release; complete parent pipeline/GUI lifecycle and JSON report artifact; full focused test coverage and execution. No backend cancellation or admission behavior changed.
-
-**Validation boundary:** Git-only implementation and static inspection. No Build, CTest, GitHub Actions, GUI, hardware, package, or profiling run has been performed for this slice. The existing Windows Build and Test workflow is the appropriate manual validator after the implementation/test stack is complete; the owner starts it.
-
-**Disposition:** DS-01 IN PROGRESS; ENG-R22 IN PROGRESS. Direct/WGC, Recorded/OpenCV, and Webcam/MF remain Containment-only / not Bounded-qualified. The Webcam OpenCV fallback remains a separate support/qualification case.
-
-
-
-## 98. 2026-12-05 — ENG-R22 DS-01 diagnostics implementation committed
-
-The Project Owner explicitly approved the FrameCore typed diagnostics contract, Worker protocol 1.3, and dependent implementation/tests/docs. The implementation and focused test definitions are committed on `develop` as `35b95ae08339c01e186608e4a608ef7f1a6afe36` (documentation reconciliation: `dda407abf091060c8f09dc2c72110f5aee1414ab`):
-
-- bounded QPC collector with operation/stage aggregates and cursor snapshots;
-- protocol 1.3 DiagnosticsSnapshot and final ShutdownResult;
-- Direct/WGC, Recorded/OpenCV, Webcam/MF, and separate Webcam/OpenCV fallback stage instrumentation;
-- parent pipe/process and CapturePipeline Stop/retirement/GUI milestones;
-- opt-in local JSON report with privacy exclusions and bounded size;
-- focused FrameCore, protocol, Recorded worker, Webcam session, and Direct integration test assertions.
-
-No build, test, GUI, hardware, performance, package, or Actions execution was performed. Validation is pending. The existing Windows Build and Test workflow is the required hosted validator; the Project Owner dispatches it manually. All three active backends remain Containment-only / not Bounded-qualified; WL-06 is not triggered and WL-07/WL-08 remain open.
-
-
-### Commit evidence for Section 98
-
-The DS-01 implementation and focused test definitions were committed to `develop` as `35b95ae08339c01e186608e4a608ef7f1a6afe36` (parent `498353fe66886fc23bc72993b30374a8bea7bb44`). The commit modifies 34 files and contains no file additions/deletions, CMake changes, or workflow changes. All 34 changed files were read back from that exact commit. No validation command or Actions run was executed; compile/test status remains UNKNOWN.
-
-
-## 99. 2026-12-05 — ENG-R22 DS-01 Run #702 compile failure and source correction
-
-The Project Owner manually dispatched Windows Build and Test Run #702 on `develop` commit `4c0cf1ba7922c5ff6ce4a242e4a2cc38da332f6e`. CMake Configure passed (70.9 s), but Debug Build failed after 114.4 s. MSVC C2039 identified calls to the nonexistent public API `cv::VideoCapture::getBackend()` in Recorded and Webcam OpenCV instrumentation; C2737 errors were secondary. CTest, Release Build/CTest, and standalone package upload were not reached. The diagnostics artifact uploaded successfully as artifact `15945005103`.
-
-The root cause was an unnecessary assumption that OpenCV exposes a numeric backend getter. The typed diagnostics backend field already identifies these operations as `OpenCvVideoCapture`; the follow-up source correction removes the invalid `capture_.getBackend()` calls while preserving outcome recording and typed backend identity; a separate supported `probe.open(index, backendId)` camera-enumeration call remains intact. The correction is committed on `develop`, but has not been built or tested. Run #702's vcpkg cache classification was `PREFIX_RESTORE` (24 packages; 24 s restore; 4.2 s manifest install), not an exact hit.
-
-**Disposition:** DS-01 implementation validation remains pending. No CTest ran; no Release package was produced. ENG-R22 remains IN PROGRESS and all active backends remain Containment-only / not Bounded-qualified. No new validation run was started.
-
-
-## 100. 2026-12-05 — Run #706 diagnostics assertion diagnosis and remaining Recorded session crash
-
-The Project Owner manually dispatched Windows Build and Test Run #706 (47552134445, job 145774007176) on develop commit 04b0b9e894b6b329c63c4d692852923818192ed9. Configure and Debug Build passed. Debug CTest completed with 41/43 tests passing and two failures: CaptureProcessSupervisorUnitTests failed at Open aggregate recorded; RecordedWorkerSessionIntegrationTests terminated with SegFault.
-
-The first failure is explained by current source semantics. Collector::record increments the operation aggregate for every lifecycle record carrying that operation. The worker emits one top-level Operation::Open record, while RecordedFrameSource::open and the EOF/Seek decoder-reopen path emit two ScopedStageTimer records with Operation::Open and Stage::OpenCvOpen. The observed Open=3, OpenCvOpen=2, one worker-level Open record, 13 retained records, and zero dropped records are consistent. The previous test assertion Open==1 was incorrect; the test now validates the worker-level record separately and checks Open == OpenCvOpen + workerOpenRecords.
-
-The second failure remains unresolved. Static inspection covered the integration test, CaptureWorkerSession, CaptureProcessAsyncController, LifecycleTaskRunner, CMake registration, and worker path. The available hosted log reports SegFault but provides no exception address, stack trace, or dump. No production lifetime/concurrency change is justified without a reproducible fault location. The correction to the supervisor assertion does not claim to fix this separate crash.
-
-Evidence boundary: CI-verified build and CTest failure for the exact run/commit above; source-level diagnosis of aggregate semantics; no assistant-executed build/test; no independent QA review; no Release Build/CTest or package upload because Debug CTest failed. All active backends remain Containment-only / not Bounded-qualified.

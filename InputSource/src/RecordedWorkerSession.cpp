@@ -74,8 +74,6 @@ CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCont
     outcome.endOfStream = result.status == captureipc::CaptureProcessAsyncController::Status::EndOfStream;
     outcome.sourceLost = result.status == captureipc::CaptureProcessAsyncController::Status::SourceLost;
     outcome.error = std::move(result.error);
-    outcome.workerDiagnosticsSnapshot = std::move(result.diagnosticsSnapshot);
-    outcome.parentDiagnosticsSnapshot = std::move(result.parentDiagnosticsSnapshot);
 
     if (result.sourceMetadata)
     {
@@ -97,13 +95,13 @@ CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCont
             descriptor.rowStride != descriptor.width * 3U ||
             descriptor.payloadBytes != static_cast<std::uint64_t>(descriptor.rowStride) *
                 descriptor.height)
-            { outcome.succeeded = false; outcome.error = "Capture worker returned an unsupported BGR24 frame layout."; return outcome; }
+            return failed("Capture worker returned an unsupported BGR24 frame layout.");
 
         const auto pixels = result.frame->pixelBytes();
         if (pixels.size() != descriptor.payloadBytes ||
             descriptor.payloadBytes > static_cast<std::uint64_t>(
                 std::numeric_limits<std::size_t>::max()))
-            { outcome.succeeded = false; outcome.error = "Capture worker frame payload length is inconsistent."; return outcome; }
+            return failed("Capture worker frame payload length is inconsistent.");
 
         CaptureWorkerSession::Frame frame;
         frame.descriptor = descriptor;
@@ -177,8 +175,6 @@ bool CaptureWorkerSession::startAndOpen(captureipc::SourceConfiguration configur
 {
     if (controller_ || shutdownRequested_)
         return false;
-    workerDiagnosticsSnapshot_.reset();
-    parentDiagnosticsSnapshot_.reset();
     std::vector<std::byte> validated;
     if (captureipc::encodeSourceConfiguration(configuration, validated) != captureipc::ProtocolError::None)
     {
@@ -259,19 +255,6 @@ bool CaptureWorkerSession::read(Completion completion)
         });
 }
 
-bool CaptureWorkerSession::diagnosticsSnapshot(std::uint64_t afterCursor, Completion completion)
-{
-    if (!controller_ || shutdownRequested_)
-        return false;
-    return controller_->diagnosticsSnapshot(afterCursor,
-        [this, completion = std::move(completion)](captureipc::CaptureProcessAsyncController::Result result) mutable
-        {
-            Outcome outcome = fromController(std::move(result),
-                configuration_.value_or(captureipc::SourceConfiguration{}));
-            finish(std::move(completion), std::move(outcome));
-        });
-}
-
 bool CaptureWorkerSession::seek(
     std::uint64_t targetNanoseconds,
     std::uint64_t rangeStartNanoseconds,
@@ -310,8 +293,6 @@ bool CaptureWorkerSession::shutdown(Completion completion)
         return true;
     }
 
-    // The final worker snapshot must come from this ShutdownResult, not an earlier cursor read.
-    workerDiagnosticsSnapshot_.reset();
     shutdownRequested_ = true;
     closeAttempted_ = false;
     shutdownCompletion_ = std::move(completion);
@@ -330,10 +311,8 @@ void CaptureWorkerSession::continueShutdown()
         !closeAttempted_)
     {
         closeAttempted_ = true;
-        if (!controller_->close([this](captureipc::CaptureProcessAsyncController::Result result)
+        if (!controller_->close([this](captureipc::CaptureProcessAsyncController::Result)
         {
-            Outcome latest = fromController(std::move(result), configuration_.value_or(captureipc::SourceConfiguration{}));
-            finish({}, std::move(latest));
             continueShutdown();
         }))
         {
@@ -348,20 +327,16 @@ void CaptureWorkerSession::continueShutdown()
     {
         if (!controller_->shutdown([this](captureipc::CaptureProcessAsyncController::Result result)
         {
-            const bool stopped = result.hasWorkerState &&
-                result.workerState == captureipc::CaptureProcessSupervisorState::Stopped;
-            const std::string shutdownError = result.error;
-            Outcome latest = fromController(std::move(result), configuration_.value_or(captureipc::SourceConfiguration{}));
-            finish({}, std::move(latest));
-            if (stopped)
+            if (result.hasWorkerState &&
+                result.workerState == captureipc::CaptureProcessSupervisorState::Stopped)
             {
                 finishShutdown();
                 return;
             }
 
-            Outcome outcome = failed(shutdownError.empty()
+            Outcome outcome = failed(result.error.empty()
                 ? "Worker shutdown did not confirm process termination."
-                : shutdownError);
+                : result.error);
             finish(std::move(shutdownCompletion_), std::move(outcome));
             // Retain the controller and all process state when termination is unconfirmed.
         }))
@@ -397,23 +372,12 @@ void CaptureWorkerSession::finishShutdown()
         shutdownRequested_ = false;
         closeAttempted_ = false;
         Completion completion = std::move(shutdownCompletion_);
-        Outcome outcome{true};
-        outcome.workerDiagnosticsSnapshot = std::move(workerDiagnosticsSnapshot_);
-        outcome.parentDiagnosticsSnapshot = std::move(parentDiagnosticsSnapshot_);
-        finish(std::move(completion), std::move(outcome));
+        finish(std::move(completion), Outcome{true});
     });
 }
 
 void CaptureWorkerSession::finish(Completion completion, Outcome outcome)
 {
-    if (outcome.workerDiagnosticsSnapshot)
-        workerDiagnosticsSnapshot_ = outcome.workerDiagnosticsSnapshot;
-    else if (workerDiagnosticsSnapshot_)
-        outcome.workerDiagnosticsSnapshot = workerDiagnosticsSnapshot_;
-    if (outcome.parentDiagnosticsSnapshot)
-        parentDiagnosticsSnapshot_ = outcome.parentDiagnosticsSnapshot;
-    else if (parentDiagnosticsSnapshot_)
-        outcome.parentDiagnosticsSnapshot = parentDiagnosticsSnapshot_;
     if (completion)
         completion(std::move(outcome));
 }

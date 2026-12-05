@@ -17,13 +17,6 @@ WebcamFrameSource::~WebcamFrameSource()
     close();
 }
 
-void WebcamFrameSource::setDiagnosticsContext(
-    diagnostics::Collector* collector, std::uint64_t requestId,
-    std::uint64_t sourceGeneration) noexcept
-{
-    capture_.setDiagnosticsContext(collector, requestId, sourceGeneration);
-}
-
 bool WebcamFrameSource::open()
 {
     return capture_.open(cameraInfo_);

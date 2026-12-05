@@ -1,5 +1,4 @@
 #include "detail/AsyncSourceReaderSession.h"
-#include "Diagnostics.h"
 
 #include <utility>
 
@@ -24,12 +23,7 @@ bool AsyncSourceReaderSession::scheduleReadLocked() noexcept
     if (!state_ || !operations_ || !state_->beginRead())
         return false;
 
-    state_->setPendingDiagnosticsRequest(state_->diagnosticsRequestId());
-    const auto submittedAt = framecore::diagnostics::sampleClock();
-    state_->setPendingReadClock(submittedAt.ticks, submittedAt.frequency, submittedAt.domain);
-    framecore::diagnostics::ScopedStageTimer timer(state_->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Read, framecore::diagnostics::Stage::ReadSampleSubmit, state_->diagnosticsRequestId(), state_->diagnosticsGeneration());
     const std::int32_t status = operations_->readSample();
-    timer.setOutcome(status < 0 ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, status);
     if (status < 0)
     {
         state_->failRead(status);
@@ -64,12 +58,7 @@ bool AsyncSourceReaderSession::read(
     // completion is still in progress, a later consumer poll may retry.
     if (state_->beginRead())
     {
-        state_->setPendingDiagnosticsRequest(state_->diagnosticsRequestId());
-        const auto submittedAt = framecore::diagnostics::sampleClock();
-        state_->setPendingReadClock(submittedAt.ticks, submittedAt.frequency, submittedAt.domain);
-        framecore::diagnostics::ScopedStageTimer timer(state_->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Read, framecore::diagnostics::Stage::ReadSampleSubmit, state_->diagnosticsRequestId(), state_->diagnosticsGeneration());
         const std::int32_t status = operations_->readSample();
-        timer.setOutcome(status < 0 ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, status);
         if (status < 0)
             state_->failRead(status);
     }
@@ -102,31 +91,22 @@ void AsyncSourceReaderSession::close() noexcept
     if (state && operations)
     {
         state->beginFlush();
-        const auto flushStarted = framecore::diagnostics::sampleClock();
-        state->setFlushClock(flushStarted.ticks, flushStarted.frequency, flushStarted.domain);
-        framecore::diagnostics::ScopedStageTimer flushTimer(state->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::FlushCall, state->diagnosticsRequestId(), state->diagnosticsGeneration());
         const std::int32_t flushStatus = operations->flush();
-        flushTimer.setOutcome(flushStatus < 0 ? framecore::diagnostics::Outcome::BackendError : framecore::diagnostics::Outcome::Completed, flushStatus);
 
         // The adapter and state stay alive while the reader may still own or
         // be executing a callback. Flush failure cannot justify early release.
         lock.unlock();
-        framecore::diagnostics::ScopedStageTimer quiescenceTimer(state->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::CallbackQuiescence, state->diagnosticsRequestId(), state->diagnosticsGeneration());
         if (flushStatus >= 0)
             state->waitForFlush();
         else
             state->waitForReadAndCallbacks();
-        quiescenceTimer.setOutcome(framecore::diagnostics::Outcome::Completed, flushStatus);
-        state->clearFlushClock();
         lock.lock();
     }
     else if (state)
     {
         state->stopWithoutFlush();
         lock.unlock();
-        framecore::diagnostics::ScopedStageTimer quiescenceTimer(state->diagnosticsCollector(), framecore::diagnostics::Backend::MediaFoundationSourceReader, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::CallbackQuiescence, state->diagnosticsRequestId(), state->diagnosticsGeneration());
         state->waitForReadAndCallbacks();
-        quiescenceTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
         lock.lock();
     }
 

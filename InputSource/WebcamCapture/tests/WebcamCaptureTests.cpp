@@ -3,7 +3,6 @@
 #include "detail/AsyncFrameState.h"
 #include "detail/AsyncSourceReaderCallback.h"
 #include "detail/AsyncSourceReaderSession.h"
-#include "Diagnostics.h"
 
 #include <opencv2/core.hpp>
 #include <opencv2/core/mat.hpp>
@@ -215,9 +214,7 @@ namespace
         using webcam_detail::AsyncFrameState;
         using webcam_detail::AsyncSourceReaderSession;
 
-        framecore::diagnostics::Collector diagnostics;
         auto state = std::make_shared<AsyncFrameState>();
-        state->setDiagnosticsContext(&diagnostics, 42, 7);
         auto destroyed = std::make_shared<std::atomic<bool>>(false);
         auto operations = std::make_unique<FakeSourceReaderOperations>(
             state, destroyed, 0, 0, true);
@@ -252,13 +249,6 @@ namespace
         check(destroyed->load(std::memory_order_acquire),
               "Session releases its reader adapter after callback quiescence");
         check(!session.isOpened(), "Closed Source Reader session rejects further use");
-        const auto snapshot = diagnostics.snapshot();
-        check(snapshot.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::ReadSampleSubmit)].count == 2,
-              "Media Foundation ReadSample submissions are aggregated");
-        check(snapshot.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::FlushCall)].count == 1,
-              "Media Foundation Flush call is measured");
-        check(snapshot.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::CallbackQuiescence)].count == 1,
-              "Media Foundation callback-quiescence wait is measured");
     }
 
     void testSourceReaderFlushFailureKeepsCallbackOwnerAlive()

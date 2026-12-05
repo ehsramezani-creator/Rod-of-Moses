@@ -397,13 +397,13 @@ The remaining work is organized into two dependent batches rather than repeatedl
 
 ---
 
-## 5.8 — Historical deferred suggestions register (DS-01 reopened 2026-12-05)
+## 5.8 — Deferred suggestions register (review after main ENG-R22 work)
 
-This section preserves the original deferral history. DS-01 was subsequently removed from deferral by the Project Owner's explicit approval and is now active; its current implementation status is recorded in Section 5.14 and the central backlog. Other suggestions remain deferred until their stated revisit gates.
+The Project Owner instructed that suggestions arising during development are not to be folded into the active implementation while the main work is underway. Record them here without implementation; review them only after the main qualification, evidence-backed correction, owner acceptance, and closeout sequence has been completed.
 
 | ID | Deferred suggestion | Why deferred | Revisit gate | Current implementation status |
 |---|---|---|---|---|
-| DS-01 | Implement the common worker diagnostics snapshot/reporting mechanism for Direct, Recorded, and Webcam, including parent lifecycle timing, backend sub-operations, shutdown snapshots, and protocol 1.3 compatibility. | Owner Batch A established that ordinary GUI evidence cannot expose operation timing, pending ReadSample/Flush, callback quiescence, teardown, worker-reap, or Stop-to-return evidence. The owner explicitly approved the cross-module contract and matched app/worker protocol policy on 2026-12-05. | doc/18-worker-diagnostics-design-EN.md; implementation proceeds in dependency order on develop. | IN PROGRESS — first shared collector/protocol/worker/parent telemetry slice prepared; backend-specific providers, complete parent lifecycle/reporting, focused tests and validation remain. |
+| DS-01 | Design and potentially implement a common worker diagnostics snapshot/reporting mechanism for Direct, Recorded, and Webcam, including parent lifecycle timing, backend sub-operations, shutdown snapshots, and any required protocol-versioning/compatibility changes. | Owner Batch A established that existing GUI evidence cannot expose the backend timing, pending ReadSample/Flush, callback-quiescence, teardown, worker-reap, or Stop-to-return evidence needed by WL-07. The design is an observability prerequisite, not a backend defect fix or cancellation implementation. | Design prepared in `doc/18-worker-diagnostics-design-EN.md`; obtain explicit owner approval of the typed cross-module contract and matched app/worker protocol policy before any source, test, or protocol change. Then implement the complete dependent stack and validate it. | ACTIVE — DESIGN PREPARED; IMPLEMENTATION WAITING FOR OWNER APPROVAL. No source/interface/protocol/test/workflow code changed. |
 
 No other implementation proposal is opened by this register. If another suggestion becomes relevant, append it here with its rationale and revisit gate; do not mix it into the active qualification batch.
 
@@ -747,7 +747,7 @@ Flush is treated as a mandatory sub-operation of Webcam Close, per the Owner dec
 | WL-06 | 2026-12-05 | `d752b628a65ab90187b5c3790cf92d2b0399d5c3` | Remediation only if Batch A exposes a reproducible defect with evidence and root-cause confidence. | No reproducible defect was reported in the normal GUI/device Batch A scenarios; no correction is justified or authorized by these results. | NOT TRIGGERED — NO REPRODUCIBLE DEFECT REPORTED |
 | WL-07 | Pending | To be recorded | Final owner-run acceptance and qualification decision after any evidence-backed WL-06 correction, or directly if none is needed. | All acceptance criteria satisfied or explicitly narrowed by the Project Owner; exact per-operation evidence and backend disposition. | WAITING FOR BACKEND QUALIFICATION / OWNER ACCEPTANCE |
 | WL-08 | Pending | To be recorded | Backlog-first canonical documentation return and final closeout after acceptance. | Central register closed first; source documents reconciled; final references verified. | WAITING FOR WL-07 |
-| WL-09 | 2026-12-05 | `3394f6f3731b50fa356813ea5f93ec8f8e90005b` | Prepare the reopened DS-01 common diagnostics design from current source/protocol truth and define implementation, Actions, and owner-Windows validation gates. | Design in `doc/18-worker-diagnostics-design-EN.md`; current 1.2 protocol, sequential worker behavior, parent containment telemetry, per-backend metrics, bounded schema, QPC semantics, privacy, compatibility, tests, and acceptance documented. No source/test/protocol/workflow changes or Windows/Actions runs. | DESIGN APPROVED — IMPLEMENTATION IN PROGRESS |
+| WL-09 | 2026-12-05 | `3394f6f3731b50fa356813ea5f93ec8f8e90005b` | Prepare the reopened DS-01 common diagnostics design from current source/protocol truth and define implementation, Actions, and owner-Windows validation gates. | Design in `doc/18-worker-diagnostics-design-EN.md`; current 1.2 protocol, sequential worker behavior, parent containment telemetry, per-backend metrics, bounded schema, QPC semantics, privacy, compatibility, tests, and acceptance documented. No source/test/protocol/workflow changes or Windows/Actions runs. | DESIGN COMPLETE — OWNER APPROVAL REQUIRED BEFORE IMPLEMENTATION |
 
 ---
 
@@ -835,25 +835,6 @@ No numeric timing limit or new backend contract is approved by creating this log
 
 ---
 
-## 5.14 — DS-01 approved implementation checkpoint (Git-only; 2026-12-05)
-
-**Owner approval:** The Project Owner explicitly approved the shared FrameCore diagnostics contract, worker protocol 1.3, matched app/worker compatibility policy, and dependent implementation/tests/docs on develop. This removes the prior approval gate for this scoped task only. Cancellation/admission behavior and workflow dispatch remain outside this approval.
-
-**First implementation slice prepared in Git:**
-- Shared FrameCore/include/Diagnostics.h: QPC clock helper, typed backend/operation/stage/outcome/cancellation enums, fixed-size lifecycle records, 256-slot bounded ring, try-lock recording, dropped-record count, operation aggregates, and cursor snapshots. A snapshot is marked incomplete when records are dropped or overwritten.
-- Protocol 1.3: exact major/minor matching, matched handshake descriptor with diagnostics opt-in flag and snapshot-size contract, DiagnosticsSnapshot/DiagnosticsSnapshotResult/ShutdownResult messages, and bounded binary snapshot serialization including aggregates and lifecycle records.
-- Worker: opt-in top-level Open/Read/Seek/Close timing and outcome records, request/source-generation correlation, snapshot requests between source commands, and final snapshot after graceful Close/Shutdown. Webcam symbolic-link selection is reflected in the backend enum; an index-only Webcam is represented as OpenCV, not MF.
-- Parent: pipe send/receive timing, graceful shutdown result handling, forced termination/reap/pipe-completion evidence, and snapshot retention. The asynchronous controller exposes a diagnostics snapshot request and returns parent/worker snapshots in its operation result.
-- Test definitions updated for collector, schema/handshake round-trip and malformed payloads, strict protocol minor mismatch, worker host handshake/final snapshot, and opt-in Recorded worker snapshot aggregates.
-
-**Implementation limits (not yet complete):** Direct/WGC internal counters are not yet exported; Recorded-specific backend sub-stages are not yet exposed; Media Foundation ReadSample/Flush/OnFlush/pending-read/callback-quiescence/COM release stages are not yet instrumented; complete parent process/pipe/pipeline/GUI milestones and bounded JSON artifact writer remain; Webcam OpenCV fallback support/qualification remains separate. These gaps prevent DS-01 completion and WL-07 acceptance.
-
-**Opt-in:** set ROD_CAPTURE_DIAGNOSTICS=1 in the parent environment before launching the application/test harness. Default sessions do not record diagnostics and return an explicitly incomplete/unavailable snapshot.
-
-**Validation boundary:** source and test definitions only. No Build, CTest, GUI, hardware, package, profiling, or GitHub Actions run was performed. No CI dispatch was made. Existing windows-ci.yml is the appropriate manual validator after the implementation/test stack is committed. The owner must run it and local Windows validation against the exact final commit.
-
-**Disposition:** DS-01 IN PROGRESS; ENG-R22 IN PROGRESS; all active backends remain Containment-only / not Bounded-qualified. No cancellation, admission, or ordinary capture behavior was changed.
-
 ## 9. Final closeout record
 
 **Status:** OPEN — IN PROGRESS  
@@ -869,76 +850,3 @@ This section is to be completed only after the backlog-first closeout sequence i
 
 End of ENG-R22 Work Log.
 
-
-
-## 5.15 — DS-01 implementation code and test definitions committed (2026-12-05)
-
-**Scope:** implement the Project Owner-approved typed diagnostics contract and protocol 1.3 on `develop`, without changing source admission, cancellation behavior, timeout values, worker ownership, or ordinary capture behavior.
-
-### Implementation
-
-- Added operation and stage aggregates to the fixed-capacity FrameCore collector. High-frequency Read and Media Foundation callback observations update atomic aggregates only; they do not produce one ring record per frame/callback.
-- Extended the bounded protocol snapshot codec to carry operation and stage aggregates, with exact schema/enum/cursor/size validation and a 64 KiB snapshot cap.
-- Connected a non-owning diagnostics context to the three worker frame sources. The worker collector is declared before the source so it outlives source destruction; context is refreshed for each request and retained for Close.
-- Direct/WGC now emits typed stage timing for TryGetNextFrame, staging Map/Unmap, CopyResource, frame-pool recreation, FrameArrived unregistration, capture-session Close, and frame-pool Close; the FrameArrived counter is sampled after frame-pool close. The WinRT callback captures no raw collector pointer.
-- Recorded/OpenCV now emits Open/Read/Seek/range-update/Release stage metrics. Seek fallback release/reopen is separately observed; paths and file names are not recorded.
-- Webcam/MF now emits Source Reader creation/media-type negotiation, ReadSample submit, callback entry/exit and request-to-callback delay, pending-read completion, Flush call/OnFlush acknowledgement delay, callback quiescence, device-event classification, and COM/MF release. Pending callback request IDs are captured at submission so delayed callbacks are not misattributed to a later worker command.
-- Webcam/OpenCV fallback is independently instrumented for Open/Read/Release; no MF evidence is reused for this path.
-- Parent telemetry is gated by the same opt-in handshake flag. CapturePipeline records Stop intent, source-retirement request, pipeline-retirement completion, and GUI event delivery.
-- CaptureWorkerSession retains worker/parent snapshots across Close and Shutdown and exposes cursor-based snapshot requests. CapturePipeline writes compact, privacy-safe JSON atomically under AppLocalDataLocation/diagnostics, with a 160 KiB report cap and the report path/error attached to its event.
-- Diagnostics remain opt-in with `ROD_CAPTURE_DIAGNOSTICS=1`; default behavior is unchanged. No source path, media name, camera symbolic link/serial, HWND/title, process command line, frame bytes, or arbitrary exception text is serialized.
-
-### Test definitions
-
-- FrameCore: bounded ring/cursor, operation and stage aggregates, QPC metadata, and callback aggregate-only behavior.
-- Protocol: operation/stage aggregate round-trip and malformed/bounded snapshot validation.
-- Recorded worker integration: live DiagnosticsSnapshot request and OpenCV Open/Read/Seek/RangeUpdate/Release aggregate assertions.
-- Webcam: injectable Source Reader session asserts ReadSample submission, Flush, and callback-quiescence aggregation.
-- Direct/WGC: Windows integration asserts TryGetNextFrame, capture-session Close, and frame-pool Close stage observations when the integration path is available.
-
-### Evidence boundary and next steps
-
-- Implementation and test definitions are prepared; no CMake configure, compilation, CTest, GUI, physical device, performance profile, package validation, or GitHub Actions execution was performed in this pass.
-- Therefore compile/test status is **UNKNOWN**, not PASS.
-- After the implementation commit, the owner manually dispatches the existing Windows Build and Test workflow on `develop`: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/workflows/windows-ci.yml. The assistant does not dispatch it.
-- After hosted validation, the owner fast-forwards the existing Windows working copy without deleting unrelated/untracked files, runs `tools/rod-dev.ps1 validate`, and performs real WGC, Recorded/OpenCV, and physical Media Foundation scenarios with diagnostics enabled. The owner also compares diagnostics-off/on overhead on the same workload.
-- All active backends remain Containment-only / not Bounded-qualified. Instrumentation does not establish cooperative cancellation or a maximum Stop-to-return contract. OpenCV Webcam fallback support remains a separate decision. WL-06 is not triggered; WL-07/WL-08 remain open.
-
-
-### Commit and readback checkpoint
-
-- Implementation commit: `35b95ae08339c01e186608e4a608ef7f1a6afe36`; parent: `498353fe66886fc23bc72993b30374a8bea7bb44`.
-- Documentation reconciliation commit: `dda407abf091060c8f09dc2c72110f5aee1414ab`; it updates the active backlog state and records both commit checkpoints.
-- Branch: `develop`; branch HEAD was read back as the implementation commit.
-- Commit contains 34 modified files, no added/deleted paths, no workflow or CMake changes. All 34 changed files were fetched again from the exact commit and their Git blob SHAs/content lengths verified.
-- No Build, CTest, GUI, hardware, profiling, package, or Actions run was performed. Compile/test status remains UNKNOWN.
-- Next owner action: manually dispatch Windows Build and Test workflow on `develop`, then perform owner-computer Debug/Release, GUI/device, and overhead validation. The workflow was not dispatched by the assistant.
-
-
-## 5.16 — DS-01 cursor completeness and cumulative-drop correction (2026-12-05)
-
-A static consistency review found that the collector treated any historical drop as making every future incremental snapshot incomplete, while the existing FrameCore test explicitly expected a newer cursor interval to be complete. The protocol codec also rejected that valid combination because it conflated cumulative `droppedRecordCount` with interval-scoped `complete`.
-
-- Lifecycle cursors are now allocated before the collector's non-blocking ring lock attempt. A contention drop therefore leaves a cursor gap that a subsequent snapshot can detect rather than silently omitting the event.
-- Snapshot completeness is now evaluated against the requested cursor interval and ring retention window. The cumulative drop count remains available as lifetime evidence.
-- Protocol encode/decode no longer rejects a complete incremental snapshot solely because earlier records were dropped.
-- Protocol tests now verify that interval completeness and cumulative drop count round-trip independently.
-- Updated the DS-01 design's bounded-storage semantics to match the implementation.
-
-This is a static code/test-definition correction only. No Build, CTest, GUI, hardware, profiling, package, or GitHub Actions run was performed; compile/test status remains UNKNOWN. The correction does not change capture behavior, cancellation, admission, or backend qualification.
-
-
-## 5.17 — Run #702 compile failure and OpenCV API correction (2026-12-05)
-
-**Hosted evidence:** The Project Owner dispatched Windows Build and Test Run #702, job `145761479322`, on branch `develop`, commit `4c0cf1ba7922c5ff6ce4a242e4a2cc38da332f6e`. Run URL: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47548165387
-
-- CMake Configure: PASS, 70.9 s.
-- Debug Build: FAIL, 114.4 s; MSVC C2039 at multiple sites in `RecordedFrameSource.cpp` and `WebcamCapture.cpp`: `cv::VideoCapture` has no public member named `getBackend`. Several C2737 errors were secondary consequences of those failed initializers.
-- Debug CTest, Release Build, Release CTest: NOT RUN because the Debug build stage failed.
-- Standalone Release package upload: SKIPPED. Validation report/log artifact upload: PASS (artifact `15945005103`).
-- vcpkg cache: `PREFIX_RESTORE`, matched the preparation run key; 24 packages restored; binary restore 24 s; manifest install 4.2 s. This was not an exact cache hit.
-- Runner: Windows `win25-vs2026`, Visual Studio 18 2026, CMake 4.5.0.
-
-**Root cause and correction prepared:** OpenCV's `cv::VideoCapture` API does not expose `getBackend()`. The typed diagnostics records already identify both source paths as `Backend::OpenCvVideoCapture`, so the unsupported native backend-ID query adds no required information. The correction removes the invalid `capture_.getBackend()` calls and leaves outcome recording and the typed OpenCV backend identity intact. The separate `probe.open(index, backendId)` camera-enumeration overload remains unchanged because it is a supported backend-selection API. No OpenCV backend-name string, path, or device identifier is added to diagnostics.
-
-**Validation boundary:** Run #702 is FAILED; no CTest was executed. The source correction and this log update are committed separately below, but have not been built or tested. No new Actions run, local build, CTest, GUI, hardware, or package action was started. Wait for the Project Owner's explicit next validation instruction before any additional validation run.

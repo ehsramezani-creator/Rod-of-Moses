@@ -40,7 +40,6 @@ int wmain(int argc, wchar_t** argv)
         acknowledgement.type = captureipc::MessageType::HelloAck;
         acknowledgement.requestId = hello.requestId;
         acknowledgement.sessionNonce = hello.sessionNonce;
-        acknowledgement.payload = hello.payload;
         if (!pipe.send(acknowledgement, 256U * 1024U, std::chrono::seconds(5), error))
             return 22;
 

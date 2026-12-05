@@ -1,5 +1,4 @@
 #include "DirectFrameSource.h"
-#include "Diagnostics.h"
 
 #ifdef _WIN32
 
@@ -219,9 +218,7 @@ int main()
         std::string firstDisplayName;
 
         {
-            framecore::diagnostics::Collector diagnostics;
             framecore::DirectFrameSource source(firstWindow);
-            source.setDiagnosticsContext(&diagnostics, 500, 1);
             framecore::RawFrame unavailableFrame;
             logStage("initial unavailable read ENTER");
             unavailableFrame.mediaTimestamp = framecore::MediaTimestamp{
@@ -349,14 +346,6 @@ int main()
                 }
                 logStage("reopened first DirectFrameSource::close ENTER");
                 source.close();
-            const auto diagnosticsSnapshot = diagnostics.snapshot();
-            if (diagnosticsSnapshot.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::TryGetNextFrame)].count == 0 ||
-                diagnosticsSnapshot.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::CaptureSessionClose)].count == 0 ||
-                diagnosticsSnapshot.stageAggregates[static_cast<std::size_t>(framecore::diagnostics::Stage::FramePoolClose)].count == 0)
-            {
-                std::cerr << "FAILED: Direct/WGC internal diagnostics stages were not captured.\\n";
-                exitCode = EXIT_FAILURE;
-            }
                 logStage("reopened first DirectFrameSource::close EXIT");
             }
             std::cout << "DirectCapture timing (first/reopen): "
