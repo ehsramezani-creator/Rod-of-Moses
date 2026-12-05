@@ -1,6 +1,6 @@
 # ENG-R22 / DS-01 — Common Capture-Worker Diagnostics Design
 
-**Status:** Owner-approved implementation IN PROGRESS (2026-12-05); see implementation checkpoint in Section 12  
+**Status:** Owner-approved implementation committed; validation pending (2026-12-05); see implementation checkpoint in Section 12  
 **Branch:** develop  
 **Design baseline:** \`1bb628aaa2cea5e593401b0d8e5c14d3c74ad12a\`  
 **Owning task:** ENG-R22 — Bounded off-GUI capture/normalization scheduling  
@@ -319,7 +319,7 @@ The existing \`.github/workflows/windows-ci.yml\` is the applicable hosted valid
 ### Project Owner's Windows computer
 
 After implementation is approved and committed, the owner must:
-1. Fast-forward the existing authorized working copy at \`C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses\` to the exact implementation commit. Preserve all untracked files and the existing LDM build/cache.
+1. Fast-forward the existing authorized working copy at `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses` to current `develop` HEAD `dda407abf091060c8f09dc2c72110f5aee1414ab` (implementation commit `35b95ae08339c01e186608e4a608ef7f1a6afe36` plus documentation checkpoint). Preserve all untracked files and the existing LDM build/cache.
 2. Run the existing \`tools/rod-dev.ps1 validate\` full validation entry point; retain its summary/report.
 3. Run focused diagnostics/protocol/worker tests in Debug and Release if the implementation defines focused CTest names; then inspect the full Debug/Release CTest result.
 4. Launch the standalone Release package and run the already-defined normal WGC/Recorded/Webcam scenarios with diagnostics enabled.

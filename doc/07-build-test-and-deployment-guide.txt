@@ -878,7 +878,7 @@ No build, CTest, package, GUI, hardware, profiling, or Actions run is recorded f
 
 
 
-## 41. DS-01 diagnostics validation (prepared 2026-12-05)
+## 41. DS-01 diagnostics validation (implementation committed 2026-12-05)
 
 ### Opt-in and report
 

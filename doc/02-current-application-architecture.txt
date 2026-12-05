@@ -565,7 +565,7 @@ Protocol 1.3 requires an exact major/minor match and matched app/worker handshak
 No Build, CTest, GUI, hardware, profiling, package, or Actions validation has been performed for this source slice. The existing Windows Build and Test workflow remains the applicable manual validator after the implementation/test stack is committed. All three active backends remain Containment-only / not Bounded-qualified; ENG-R22 remains open.
 
 
-## 30. DS-01 diagnostics data flow (implementation prepared 2026-12-05)
+## 30. DS-01 diagnostics data flow (implementation committed 2026-12-05)
 
 The worker owns a bounded FrameCore collector whose lifetime exceeds each source and its callback retirement. The worker records top-level Open/Read/Seek/Close and backend-specific stages; the parent supervisor independently records pipe, request-deadline, shutdown, termination/reap, and pipe-completion milestones. CapturePipeline records Stop intent, source-retirement request, retirement completion, and GUI event delivery. Worker, parent, and pipeline snapshots remain separate in the local report.
 

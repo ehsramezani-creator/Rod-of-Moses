@@ -1605,9 +1605,9 @@ The first Git implementation slice adds:
 
 
 
-## 98. 2026-12-05 — ENG-R22 DS-01 diagnostics implementation prepared
+## 98. 2026-12-05 — ENG-R22 DS-01 diagnostics implementation committed
 
-The Project Owner explicitly approved the FrameCore typed diagnostics contract, Worker protocol 1.3, and dependent implementation/tests/docs. The implementation and focused test definitions are now prepared on `develop`:
+The Project Owner explicitly approved the FrameCore typed diagnostics contract, Worker protocol 1.3, and dependent implementation/tests/docs. The implementation and focused test definitions are committed on `develop` as `35b95ae08339c01e186608e4a608ef7f1a6afe36` (documentation reconciliation: `dda407abf091060c8f09dc2c72110f5aee1414ab`):
 
 - bounded QPC collector with operation/stage aggregates and cursor snapshots;
 - protocol 1.3 DiagnosticsSnapshot and final ShutdownResult;

@@ -722,7 +722,7 @@ This note reconciles the historical status in Sections 18.16, 18.23, and 18.24; 
 **Disposition:** normal Batch A GUI/device scenarios pass. This does not change the process-isolation architecture or qualify any backend for bounded lifecycle. Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation remain Containment-only and not Bounded-qualified. Webcam OpenCV fallback remains a separate unresolved support/qualification question. ENG-R22 remains open under the central backlog.
 
 
-### 18.37 ENG-R22 / DS-01 approved diagnostics implementation — 2026-12-05
+### 18.37 ENG-R22 / DS-01 first implementation slice — historical checkpoint, superseded by Section 18.38 (2026-12-05)
 
 The Project Owner explicitly approved the shared FrameCore diagnostics contract and matched worker protocol 1.3 implementation.
 
@@ -735,7 +735,7 @@ This checkpoint is partial. Direct/WGC stage counters are not yet transported; R
 No cancellation/admission behavior changed. No Build, CTest, Actions, GUI, hardware, package, or profiling run has been performed. All active backends remain Containment-only / not Bounded-qualified; ENG-R22 remains open.
 
 
-## 18.37. DS-01 typed diagnostics and protocol 1.3 implementation (2026-12-05)
+## 18.38. DS-01 typed diagnostics and protocol 1.3 implementation (2026-12-05)
 
 The approved implementation adds a bounded FrameCore collector and a protocol 1.3 DiagnosticsSnapshot/ShutdownResult path. The collector keeps a 256-entry lifecycle ring, monotonic cursor, dropped-record count, operation aggregates, and per-stage aggregates. High-frequency Read and MF callback events update atomic aggregates only; they do not create per-frame records.
 
