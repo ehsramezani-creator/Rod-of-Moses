@@ -1552,3 +1552,15 @@ The Project Owner manually ran Windows Build and Test workflow #699 after approv
 - CMake Google Trace generated; Diagnostics and Release artifacts uploaded. Diagnostic JSON compiler identity fields `CxxCompiler`, `CxxCompilerFileVersion`, and `PlatformToolset` were empty; the job log itself contains compiler information.
 
 **Disposition:** CI is frozen at this working baseline; no further optimization is planned absent a concrete regression/failure. One successful instrumented run does not establish a statistical timing guarantee. Approximately 4m47s is a reference, not a promise. AUTO-R07 remains partially complete pending the separate post-split Windows Automation Tests workflow and the Project Owner's clean-machine Release launch. Neither was performed by Run #699. These gates do not block returning to the main application work. See document 11 Section 15.7, document 10 Section 26.85, and the central backlog.
+
+## 94. 2026-12-05 — G1-04 reconciliation of historical process-fault test status
+
+Sections 65 and 72 correctly recorded that the real-process pipe-loss, abrupt-exit, child-only unhandled Access Violation, and process-API failure/recovery tests were defined but not yet executed at those historical checkpoints. Those statements are superseded by later owner-reported validation; the original dated checkpoints are retained as history.
+
+- The owner reported full Release Build and full Release CTest 41/41 on develop commit `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, including the Access Violation and process API failure/recovery scenarios in their registered test targets.
+- The later ENG-R26-PI closeout on `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97` was owner-reported with all-target Debug and Release Builds passing and the focused Lifecycle, WorkerProcess, and ProcessSupervisor CTest targets passing 3/3 in each configuration. The tests cover PID-ordering and pending named-pipe I/O lifetime retention/recovery as well as process-fault scenarios.
+
+**Disposition:** ENG-R26-PI is completed; these process-fault and process-lifetime tests must not be listed as still unexecuted or duplicated under ENG-R22. This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA. It does not prove every OS failure mode or a permanently unreapable process.
+
+ENG-R22 remains open for real Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation/fallback backend cancellation, teardown, resource-lifetime, and maximum-blocking qualification. Successful worker containment and process-fault tests do not establish cooperative cancellation inside a capture backend or a hard-real-time bound.
+

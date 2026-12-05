@@ -540,3 +540,12 @@ Tool-managed build directories, caches, logs, reports, and generated source snap
 The CapturePipeline pending-Seek-after-in-flight-EOF correction is owner-validated in focused Debug and Release CTest (1/1 in each configuration); see document 17 Section 18.30. The ENG-R26-PI process-isolation/PID-ordering/pending-I/O regression set is owner-validated and closed; see document 17 Section 18.28. These are completed regression gates and are not active ENG-R22 tasks.
 
 ENG-R22 remains limited to real backend lifecycle and cancellation qualification for Direct WGC, Recorded OpenCV, and Webcam Media Foundation operations. Moving calls to CapturePipeline and containing them in a worker process does not prove cooperative cancellation or a maximum stop-to-return duration.
+
+## 35. G1-04 reconciliation — historical Webcam/pipeline test status — 2026-12-05
+
+Section 22 is a dated 2026-12-02 implementation snapshot. Its statements that the Webcam fake-operation tests were not yet executed and that MainWindow polled Webcam on the GUI timer describe that earlier state, not the current Windows path.
+
+Later owner-reported validation records the WebcamCaptureUnitTests target passing 1/1 in Debug and 1/1 in Release on develop commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`. Subsequent full Debug/Release CTest evidence and the ENG-R26-PI closeout are recorded in the central backlog and document 17 Sections 18.18, 18.20, 18.25, and 18.28. These results validate the named tests only; the fake Source Reader adapter does not instantiate a real IMFSourceReader or establish physical-device scheduling, disconnect/reconnect, Flush, or teardown bounds.
+
+The current Windows MainWindow routes Recorded, Webcam, and Direct source operations through the dedicated worker-backed CapturePipeline thread; the earlier GUI-timer capture path is historical and superseded by the Phase 2C implementation. This migration and process containment do not qualify any backend for bounded lifecycle. ENG-R22 remains open for real Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation/fallback cancellation, teardown, and maximum-blocking evidence.
+

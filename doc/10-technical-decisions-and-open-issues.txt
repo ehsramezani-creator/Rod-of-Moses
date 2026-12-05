@@ -1884,3 +1884,16 @@ The cache result was a prefix restore from the preparation key ending `prepare-4
 - These two release-validation gates do not block resuming ordinary application development.
 
 Detailed phase evidence and operating conditions: document 11 Section 15.7. Active tracking and current product priority: `doc/DEVELOPMENT-BACKLOG.txt`.
+
+## 26.86 G1-04 — reconcile historical process-fault execution status — 2026-12-05
+
+The "not yet executed" statements in Section 26.59 were accurate at that implementation checkpoint and are retained as historical chronology. They are superseded by the later owner-reported evidence:
+
+- Section 26.65 records the owner-reported Release Build and full Release CTest 41/41 on develop commit `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, including the child-only unhandled Access Violation test and process API failure/recovery tests in their registered parent targets.
+- Section 31 records the final ENG-R26-PI owner-reported validation on `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97`: full all-target Debug and Release Builds passed; focused Lifecycle, WorkerProcess, and ProcessSupervisor CTest targets passed 3/3 in each configuration. PID-ordering and pending-I/O lifetime retention/recovery are included.
+- ENG-R26-PI is therefore completed. Do not describe those process-fault tests as still unexecuted or reopen them under ENG-R22.
+
+Evidence class remains Project Owner-reported local Windows validation; the assistant did not run these commands, and no independent QA or hosted CI claim is implied. The evidence does not establish every OS failure mode or permanent unreapability.
+
+ENG-R22 remains open only for the separate real-backend lifecycle/cancellation and maximum-blocking qualification of Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation/fallback as applicable. Process isolation and process-fault test success do not prove backend-internal cooperative cancellation or a hard-real-time stop bound.
+

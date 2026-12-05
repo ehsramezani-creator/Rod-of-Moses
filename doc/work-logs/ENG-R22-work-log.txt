@@ -755,3 +755,16 @@ This section is to be completed only after the backlog-first closeout sequence i
 ---
 
 End of ENG-R22 Work Log.
+
+## 5.11 — G1-04 historical process-fault status reconciliation — 2026-12-05
+
+**Purpose:** complete the Git-only portion of G1-04 that was explicitly called out in the central backlog. Several older ENG-R22/ENG-R26-PI passages still described process-fault tests as unexecuted even though later owner-reported validation and CP-15 had closed that work.
+
+**Reconciled documents:** `doc/01-project-status-and-development-history.txt`, `doc/02-current-application-architecture.txt`, `doc/10-technical-decisions-and-open-issues.txt`, `doc/17-process-isolation-architecture-EN.md`, and `doc/DEVELOPMENT-BACKLOG.txt`. Historical checkpoints were retained and labeled as superseded rather than erased or rewritten as if later evidence existed at the earlier date.
+
+**Evidence basis:** owner-reported full Release Build/CTest 41/41 on `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, including the worker Access Violation and process API failure/recovery tests; and CP-15 owner-reported all-target Debug/Release Builds plus focused Lifecycle/WorkerProcess/ProcessSupervisor CTest 3/3 in each configuration on `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97`. These remain owner-reported local results, not assistant-run validation, hosted CI, or independent QA.
+
+**Disposition:** the historical process-fault "not executed" status is reconciled; ENG-R26-PI remains COMPLETED. ENG-R22 remains open for real Direct/WGC, Recorded/OpenCV, and Webcam/MF/fallback backend cancellation, teardown, resource-lifetime, and maximum-blocking qualification. The Persian translation decision in G1-04 remains with the Project Owner and was not inferred or acted upon.
+
+**Validation boundary:** Git-only static/documentation work. No source/test changes, Build, CTest, GUI, hardware, package, Page Heap, GitHub Actions, or cloud validation was performed.
+

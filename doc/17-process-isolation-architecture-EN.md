@@ -692,3 +692,18 @@ The pending-Seek-after-in-flight-EOF regression is **owner-validated and closed*
 ENG-R26-PI is also **completed** as recorded in Section 18.28, including owner-reported Debug/Release focused validation of PID-ordering and pending-I/O lifetime regressions. These completed process-isolation and pipeline regression items are not part of the remaining ENG-R22 work list.
 
 ENG-R22 remains open for real Direct, Recorded, and Webcam backend-specific cancellation, maximum observed blocking, teardown, and resource-lifetime qualification. Worker-process containment and injected-session tests do not establish cooperative backend cancellation or a hard-real-time guarantee.
+
+### 18.35 G1-04 reconciliation — historical process-fault test status superseded — 2026-12-05
+
+This note reconciles the historical status in Sections 18.16, 18.23, and 18.24; those sections remain accurate descriptions of what was known at their respective checkpoint dates, but their "not executed" statements are not the current status.
+
+**Later owner-reported execution evidence:**
+- Section 18.18 records the full unfiltered Debug CTest suite passing 41/41 on develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`, including the registered CapturePipeline integration and worker-process/supervisor test targets.
+- Section 18.20 records the full unfiltered Release CTest suite passing 41/41 on the later owner-reported retest, with the earlier Release failures not reproduced.
+- Section 18.25 records owner-reported full Release Build and CTest 41/41 on `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, including the child-only unhandled access-violation scenario and process API termination/wait/exit-code failure-recovery tests.
+- Section 18.28 records the later ENG-R26-PI closeout on `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97`: owner-reported all-target Debug and Release Builds passed, and the focused Lifecycle, WorkerProcess, and ProcessSupervisor CTest targets passed 3/3 in each configuration. This includes PID-ordering, pending named-pipe I/O lifetime recovery, process API failure/recovery, and worker access-violation coverage.
+
+**Current disposition:** ENG-R26-PI is COMPLETED. Do not reopen or duplicate its process-fault, PID-ordering, or pending-I/O lifetime work under ENG-R22. These results remain Project Owner-reported local Windows evidence, not assistant-executed tests, hosted CI, or independent QA. They do not prove every possible OS/kernel failure mode or a permanently unreapable process.
+
+**ENG-R22 remains separate and open:** Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation (plus the fallback if supported) still require real-backend cancellation, teardown, resource-lifetime, and maximum-blocking qualification. Process containment and the completed process-fault tests do not establish cooperative cancellation inside those backends. No hard-real-time or numeric shutdown bound is claimed.
+
