@@ -229,6 +229,22 @@ No maximum blocking value is established at log creation. Do not fill the table 
 
 ---
 
+
+### 5.2 WL-01 bounded-admission contract review — 2026-12-05
+
+A second source pass traced the existing fail-closed admission API into the production worker path.
+
+- `InputSource/FrameCore/include/FrameSource.h` (blob `cdf2d09e3ae7f62e27e09bfceb3259d26536c1e3`) defines `SourceOperationGuarantee` and `SourceLifecycleContract`. Required operations need a recognized cancellation mode, a positive `maxStopToReturn`, a non-empty evidence ID, and a non-empty environment scope. The default `IFrameSource::lifecycleContract()` returns an unqualified contract. `evaluateBoundedLifecycleAdmission()` correctly rejects the first missing required guarantee.
+- `InputSource/RecordedCapture/include/RecordedFrameSource.h` (blob `55e5594f9403bc0a16a6b1d1ec977efad1c8f0b2`) overrides the contract only to make Seek required; it does not qualify Open, Read, Seek, or Close.
+- `InputSource/WebcamCapture/include/WebcamFrameSource.h` (blob `e452085a9f68e7601918cd9646c992b43a08d097`) and `InputSource/DirectCapture/include/DirectFrameSource.h` (blob `d299f14352a4edacd9b20d1229b7e68224b6d71a`) do not override `lifecycleContract()`; they inherit the default unqualified contract.
+- `InputSource/ProcessIsolation/src/CaptureWorkerSourceFactory.cpp` constructs the source without calling `evaluateBoundedLifecycleAdmission()`. `InputSource/ProcessIsolation/src/InputSourceWorker.cpp` then invokes `source->open()` directly. No call to the admission predicate was found in the inspected source creation/open path.
+- `InputSource/FrameCore/tests/FrameCoreTests.cpp` tests that the default contract is rejected, a synthetic fully qualified test source is accepted, and missing evidence/zero bounds/required Seek cause rejection. This proves the predicate logic in isolation, not that production worker creation enforces it.
+- `SourceOperation` currently has Open, Read, Seek, and Close; Flush is not a first-class enum member. The Media Foundation Flush/wait/COM release sequence currently belongs to Webcam Close/teardown. If Flush needs independent admission/evidence, the contract model needs an explicit design decision; otherwise document and test Flush as a mandatory Close sub-operation.
+
+**Finding:** the fail-closed admission predicate exists and its unit-test definitions cover the predicate, but it is not wired into the production CaptureWorkerSourceFactory/InputSourceWorker admission path. The current three source types are therefore process-hosted/contained but are not qualified or rejected by this bounded-lifecycle predicate at runtime. Do not silently describe process hosting as bounded-source admission.
+
+**Decision boundary:** do not wire the predicate into production yet. Because all three current source implementations are unqualified, enforcing it at the current open boundary would reject every existing source and could disable current Direct/Recorded/Webcam workflows. The Project Owner must decide whether the intended product behavior is (a) keep the current process-isolated workflows available under an explicitly non-qualified “containment-only” status while bounded mode remains unavailable, or (b) block source admission until each backend qualifies. This is a product/architecture behavior decision, not a safe unilateral implementation detail.
+
 ## 6. Execution plan and checkpoint ledger
 
 The following sequence is a work-log execution plan. The central backlog remains the sole priority/status register.
@@ -299,7 +315,7 @@ Do not start broad stress, Page Heap, soak, or long-running tests without separa
 - **Starting develop HEAD:** `12a6e3b3f73633e09b99a8c6da9a62213a801e73`
 - **Files/symbols inspected:** `AGENTS.md`; `ROLES-CATALOG.txt`; ENG-R22 backlog entry; `CapturePipeline.cpp`; `RecordedWorkerSession.cpp/.h`; `CaptureWorkerSourceFactory.cpp`; `InputSourceWorker.cpp`; `CaptureProcessAsyncController.cpp/.h`; `CaptureProcessSupervisor.cpp`; `WindowsWorkerProcess.cpp`; `DirectFrameSource.cpp/.h`; `RecordedFrameSource.cpp`; `WebcamCapture.cpp`; `AsyncSourceReaderSession.cpp/.h`; `AsyncFrameState.h`; focused test files and relevant CMake registrations; `automation-ci.yml` and `windows-ci.yml`.
 - **Question being answered:** Which current ENG-R22 activities can be performed through GitHub, and what is the actual current backend lifecycle topology?
-- **Observed source facts:** all three sources use CapturePipeline → CaptureWorkerSession → InputSourceWorker process. Worker source operations are synchronous command-loop calls except the MF Source Reader's asynchronous callback. Default request timeout is 10 seconds; graceful shutdown and termination/reap each default to 5 seconds. Request timeout triggers worker termination/reap. Unconfirmed process exit or pipe I/O completion retains state as Unreaped. MF close waits without an internal timeout for Flush/read/callback quiescence. Direct WGC Read uses nonblocking staging Map, but this does not bound the full Read. Recorded OpenCV operations and Webcam OpenCV fallback remain synchronous.
+- **Observed source facts:** all three sources use CapturePipeline → CaptureWorkerSession → InputSourceWorker process. Worker source operations are synchronous command-loop calls except the MF Source Reader's asynchronous callback. Default request timeout is 10 seconds; graceful shutdown and termination/reap each default to 5 seconds. Request timeout triggers worker termination/reap. Unconfirmed process exit or pipe I/O completion retains state as Unreaped. MF close waits without an internal timeout for Flush/read/callback quiescence. Direct WGC Read uses nonblocking staging Map, but this does not bound the full Read. Recorded OpenCV operations and Webcam OpenCV fallback remain synchronous. The fail-closed SourceLifecycleContract predicate is unit-tested but is not called by the production worker source factory/open path; all three current backends remain unqualified.
 - **Hypotheses (unconfirmed):** whether any current production path can exceed the configured request/termination deadlines under real OS/device failure; whether Direct timing counters are exposed through worker diagnostics; whether current test hooks are sufficient to model all delayed backend cases.
 - **Actions performed:** read-only GitHub source/docs/workflow inspection; updated the ENG-R22 Work Log with source map and interim matrix findings.
 - **Changes authorized / changed paths:** documentation only, `doc/work-logs/ENG-R22-work-log.txt`; no source/workflow change.
@@ -309,9 +325,9 @@ Do not start broad stress, Page Heap, soak, or long-running tests without separa
 - **Results and timings:** configured timeouts recorded above; no runtime backend timing collected.
 - **Evidence classification:** current Git source inspection and test-definition review; historical Run #699 CI result retained separately as evidence on source commit `1710e00d...`.
 - **What this does not prove:** real webcam behavior, real OpenCV worst-case decode/seek, all WGC/device failure modes, backend cooperative cancellation, or hard maximum blocking.
-- **Decision / disposition:** WL-01 remains IN PROGRESS. The worker process gives a containment boundary; it must not be described as backend cooperative cancellation.
-- **Next action:** inspect exact shutdown timeout/failure transitions and current source admission contract; then draft a backend-specific fault-injection/measurement matrix before any code changes.
-- **Permission or owner decision required:** explicit approval is required before dispatching any GitHub Actions workflow or requesting owner-side Build/CTest/GUI/device validation. Existing GitHub source/documentation access does not imply CI dispatch permission.
+- **Decision / disposition:** WL-01 remains IN PROGRESS. The worker process gives a containment boundary; it must not be described as backend cooperative cancellation. The production bounded-admission enforcement gap and its user-visible behavior require an Owner decision before implementation.
+- **Next action:** resolve containment-only versus fail-closed source admission behavior; decide whether Flush is an explicit contract operation or part of Close; then draft a backend-specific fault-injection/measurement matrix.
+- **Permission or owner decision required:** Project Owner decision on containment-only versus rejecting unqualified sources; explicit approval is required before dispatching any GitHub Actions workflow or requesting owner-side Build/CTest/GUI/device validation. Existing GitHub source/documentation access does not imply CI dispatch permission.
 
 ## 7. Session entry template
 
