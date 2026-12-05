@@ -782,3 +782,33 @@ For each completed development work item, evaluate whether a current GitHub Acti
 The current manual Windows workflows have distinct scopes: `automation-ci.yml` for PowerShell automation fixtures, `windows-dependencies.yml` for vcpkg dependency/cache preparation, and `windows-ci.yml` for Windows application Configure, Debug/Release Build/CTest, reports, and Release package. Select among them based on the work actually changed; do not assume one workflow validates all three scopes.
 
 See also Section 17 of `doc/08-development-and-git-workflow.txt` for the repository-wide development handoff rule.
+
+
+## 39. Windows Build and Test run #700 — hosted Debug/Release validation PASS — 2026-12-05
+
+GitHub Actions run [#700](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47514710368) completed successfully. Workflow: `.github/workflows/windows-ci.yml`; event: `workflow_dispatch`; branch: `develop`; exact tested source commit: `2fc2c2b278bbb2da753e1f800997aa8c0531f049`; job: `build-and-test` (ID `145657588491`). The run started at 11:29:23Z and completed at 11:36:47Z (7 min 24 sec). Hosted runner: Windows Server 2025 / windows-2025-vs2026.
+
+**Validation results from the job log and Schema v2 runner report:**
+
+| Stage | Result | Observed duration |
+|---|---:|---:|
+| CMake Configure/Generate | PASS | 68.05 s (64 s configure + 2.5 s generate in process timing) |
+| Debug Build | PASS | 136.37 s |
+| Debug CTest | PASS — 43/43 | 7.84 s |
+| Release Build | PASS | 161.35 s |
+| Release CTest | PASS — 43/43 | 6.30 s |
+| Runner report validation/collection | PASS | Completed |
+| Reports/log artifact upload | PASS | 24 files |
+| Standalone Release package upload | PASS | 31 files |
+
+Aggregate report: **86/86 tests passed, zero failures, zero errors, zero disabled, zero skipped**. Both Debug and Release runs include `DirectCaptureWindowsIntegrationTests`; the controlled-window WGC integration target passed in Debug (1.65 s) and Release (1.63 s). This is hosted integration evidence for the test's controlled HWND scenario, not proof against the Project Owner's selected application/window, physical camera/driver behavior, or all GPU/desktop configurations.
+
+**Cache and performance observations:** vcpkg cache classification was `PREFIX_RESTORE`, not an exact-key hit. The restored key came from dependency-preparation run `47459426022`; 24 packages were restored and vcpkg package installation took 3.3 s. Do not record this as an exact cache hit. The report records source snapshot creation at 0.924 s, CMake process wall time 66.605 s, and a generated CMake Google Trace. These are measurements for this hosted run, not general guarantees.
+
+**Artifacts (both successfully finalized; configured retention 14 days):**
+- [Rod-of-Moses-Automation-Reports](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47514710368/artifacts/15930078580) — 24 files, 1,566,418 bytes; SHA-256 `4e36341d05d87ec0b3b3434090cfc759b80a3ea5f6177d3483d694910acf6412`.
+- [Rod-of-Moses-InputSource-Windows-Release](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47514710368/artifacts/15929624336) — 31 files, 15,113,313 bytes; SHA-256 `bef13847965f610a532815134a584171569e28e12fd0ccc153db0f58520389b5`.
+
+**Evidence boundary:** this run validates the exact source commit above on the hosted Windows runner, including Configure, all-target Debug/Release builds, all registered Debug/Release CTests, report validation, and successful Release package staging/upload. It does not validate the later documentation-only commit `fdcef44ed945c474acd52dfb5bdffd8fd4181dd9` as a distinct run, nor does it provide local owner-machine GUI/hardware testing, physical Webcam/Media Foundation behavior, real arbitrary-media worst cases, clean-machine package launch, or bounded backend cancellation/maximum-stop guarantees. ENG-R22 therefore remains IN PROGRESS; all three capture backends remain Containment-only and not Bounded-qualified pending backend-specific evidence.
+
+This is hosted CI evidence, not assistant-executed local validation. The owner initiated the manual workflow; the assistant inspected the completed run metadata, job steps, logs, report summary, and artifact records.

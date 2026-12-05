@@ -426,6 +426,26 @@ Flush is treated as a mandatory sub-operation of Webcam Close, per the Owner dec
 - **Next action:** trace request-timeout through worker reap and pipeline retirement; decide whether Flush is an explicit contract operation or a mandatory Close sub-operation; draft a backend-specific fault-injection/measurement matrix.
 - **Permission or owner decision required:** The containment-only versus fail-closed admission decision was resolved by the Project Owner on 2026-12-05; see Section 8. Explicit approval is still required before dispatching any GitHub Actions workflow or requesting owner-side Build/CTest/GUI/device validation. Existing GitHub source/documentation access does not imply CI dispatch permission.
 
+
+### [WL-02] 2026-12-05 — Hosted Windows Build/Test run #700 completed successfully
+
+- **Starting develop HEAD:** `fdcef44ed945c474acd52dfb5bdffd8fd4181dd9` at the time of inspection; the run itself tested the earlier source/documentation baseline `2fc2c2b278bbb2da753e1f800997aa8c0531f049`.
+- **Files/symbols inspected:** `.github/workflows/windows-ci.yml`; GitHub Actions run #700 and job `145657588491`; Schema v2 runner summary; Debug/Release CTest logs; report and Release artifact metadata; ENG-R22 Work Log and Build/Test Guide.
+- **Question being answered:** Did the owner-started final Windows Build and Test workflow complete, and what exact validation and cache/artifact evidence did it produce?
+- **Observed source facts:** run #700 used `workflow_dispatch` on `develop`, exact tested SHA `2fc2c2b278bbb2da753e1f800997aa8c0531f049`, Windows Server 2025 / windows-2025-vs2026; run conclusion `success`; all 13 reported job steps including report and artifact uploads completed successfully.
+- **Hypotheses (unconfirmed):** None needed for the hosted result. Hosted test success does not resolve real backend cancellation or device-specific behavior.
+- **Actions performed:** read-only inspection of run metadata, job steps, full job log, Schema v2 report summary, and artifact records; recorded evidence in the Build/Test Guide and this Work Log.
+- **Changes authorized / changed paths:** documentation only: `doc/07-build-test-and-deployment-guide.txt` and `doc/work-logs/ENG-R22-work-log.txt`; no source, test, workflow, or backlog status change.
+- **Tests or commands executed:** no tests or local commands executed by the assistant. The Project Owner initiated the hosted workflow.
+- **Executor:** GitHub-hosted Actions runner for CI; assistant performed read-only post-run inspection and documentation recording.
+- **Exact commit and configuration:** run #700; branch `develop`; tested SHA `2fc2c2b278bbb2da753e1f800997aa8c0531f049`; Debug and Release; Windows Server 2025 hosted runner.
+- **Results and timings:** Configure 68.05 s; Debug Build 136.37 s; Debug CTest 43/43 in 7.84 s; Release Build 161.35 s; Release CTest 43/43 in 6.30 s; aggregate 86/86, 0 failures, 0 skipped. DirectCaptureWindowsIntegrationTests passed in Debug 1.65 s and Release 1.63 s. Run elapsed 7m24s. Cache was `PREFIX_RESTORE` (not exact hit): 24 packages restored, vcpkg install 3.3 s. Report artifact (24 files, 1,566,418 bytes) and Release package artifact (31 files, 15,113,313 bytes) both uploaded successfully; each has a 14-day retention setting.
+- **Evidence classification:** CI verified for the exact tested commit; runner report and artifact uploads verified. This is not owner-local GUI/hardware or clean-machine acceptance.
+- **What this does not prove:** physical Webcam/Media Foundation behavior, user's selected Direct window/GPU/driver behavior, arbitrary media worst cases, clean-machine package launch, cooperative backend cancellation, bounded stop-to-return, or a hard timing maximum.
+- **Decision / disposition:** hosted application validation for run #700 is PASS. ENG-R22 remains OPEN / IN PROGRESS; Direct, Recorded, and Webcam remain Containment-only and not Bounded-qualified until backend-specific cancellation and maximum-stop evidence exists. No backlog completion change is justified.
+- **Next action:** retain run #700 as the current hosted Build/Test evidence. Continue only the remaining owner-side/device/backend qualification and other independent ENG-R22 acceptance items; do not dispatch a redundant application workflow solely to retest the documentation-only follow-up commit.
+- **Permission or owner decision required:** no additional Actions run is requested or dispatched. Physical device/GUI validation remains an owner-side activity.
+
 ## 7. Session entry template
 
 Append a new dated entry for each meaningful work session. Do not rewrite history; correct an earlier entry only by adding a clearly labeled correction.
