@@ -10,3 +10,14 @@
 - **Documentation:** central backlog, current architecture, and screen-region model updated.
 - **Execution evidence:** static source edits only. No compiler, CTest, GUI, Windows, physical Webcam, or Direct geometry run was executed. Tests are added but not yet run.
 - **Remaining ENG-R28:** IPC wire transport; Direct client/window/desktop mapping; Webcam manual four-corner selection and homography raster warp; output-size and calibration lifetime policy; transform composition; stale-result rejection.
+
+
+## 2. 2026-12-05 — Worker protocol 1.3 geometry transport
+
+- **Changed:** `CaptureWorkerProtocol.h/.cpp`, `InputSourceWorker.cpp`, `CaptureProcessSupervisor.cpp`, `RecordedWorkerSession.cpp`, and worker protocol/host/fault-child test sources.
+- **Wire change:** protocol minor advanced from 1.2 to 1.3. FrameDescriptor is now 160 bytes and includes optional source-geometry version/space/revision/dimensions plus an optional affine source-to-desktop matrix. Missing geometry is encoded as an all-zero geometry block and remains explicitly unavailable.
+- **Compatibility:** Hello and HelloAck now exchange the exact protocol major/minor; an app/worker version mismatch is rejected during startup rather than silently decoding a different descriptor layout.
+- **Validation added:** geometry field bounds, revision/dimension checks, finite/invertible desktop matrix, negative desktop origin round-trip, protocol-version payload round-trip, and production/fault-child handshake fixtures.
+- **Integration:** worker serializes RawFrame geometry; parent reconstructs the exact SourceGeometryV1 into RawFrame before FrameManager.
+- **Tests:** source changes only; no compiler or CTest execution. All Windows Debug/Release and hosted checks remain Group 2.
+- **Still absent:** provider-supplied Direct desktop mapping, homography calibration, and transform composition.
