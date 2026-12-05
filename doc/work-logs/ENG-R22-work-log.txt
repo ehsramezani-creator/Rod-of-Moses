@@ -173,22 +173,59 @@ This matrix is intentionally conservative. Update a cell only when the exact evi
 
 | Backend / operation | Current known mechanism | Current qualification | Evidence still required |
 |---|---|---|---|
-| Direct / Open or session start | WGC session/resource acquisition; re-read current source path | UNQUALIFIED | Real selected-HWND acquisition, failure, close and destruction behavior; cancellation and timing |
-| Direct / Read or frame acquisition | WGC frame acquisition and nonblocking staging Map retry path | UNQUALIFIED | Real frame-pool acquisition/readback behavior, repeated misses, stop during pending work, maximum observed blocking |
+| Direct / Open or session start | Synchronous WGC/D3D setup in InputSourceWorker; worker request deadline + process containment | UNQUALIFIED (backend cancellation); containment implemented | Real selected-HWND acquisition/failure timing; distinguish WGC cancellation from worker termination |
+| Direct / Read or frame acquisition | Synchronous worker-side TryGetNextFrame/polling; staging Map uses DO_NOT_WAIT and retries WAS_STILL_DRAWING | UNQUALIFIED (backend cancellation); containment implemented | Real frame-pool behavior, stop during acquisition, operation timings; Map nonblocking does not prove whole Read is nonblocking |
 | Direct / Seek | Not applicable as a media seek; source/window transition semantics still apply | N/A / define applicable transition | Document why not applicable; test source/window replacement and teardown instead |
-| Direct / Close / teardown | Independent event unregistration, session close, frame-pool close attempts | UNQUALIFIED | Real window/device destruction and close while acquisition is active; resource lifetime and stop-to-return timing |
-| Recorded / Open | OpenCV-backed media open | UNQUALIFIED | Real decoder/container open, malformed/large media behavior, cancellation/return time |
-| Recorded / Read | Synchronous OpenCV decoder call | UNQUALIFIED | Read while busy, stop/close request, decoder return time, resource state |
-| Recorded / Seek | Synchronous OpenCV seek path | UNQUALIFIED | Seek during active read/playback, cancellation semantics, EOF/replay and close interaction |
-| Recorded / Close | OpenCV capture release/close path | UNQUALIFIED | Close during active/busy decode and teardown timing; safe ownership |
-| Webcam MF / Open | Media Foundation Source Reader open and callback registration | UNQUALIFIED | Real IMFSourceReader open and device startup/failure behavior |
-| Webcam MF / Read | Async callback, one outstanding request, bounded mailbox | PARTIALLY TESTED — REAL DEVICE PATH UNQUALIFIED | Real device callback scheduling, read cancellation and disconnect/preemption behavior |
-| Webcam MF / Flush | Flush/OnFlush acknowledgement and callback-quiescence wait | UNQUALIFIED | Real Source Reader Flush ordering, missing/delayed callback behavior, bounded teardown and COM lifetime |
-| Webcam MF / Close | COM reader/callback lifetime retained through quiescence | UNQUALIFIED | Real close during pending read/Flush, physical disconnect, teardown timing |
-| Webcam OpenCV fallback / Open/Read/Close | Synchronous fallback path | UNQUALIFIED | Confirm whether supported/active on target environment; real backend cancellation/timing |
+| Direct / Close / teardown | Synchronous event unregistration, GraphicsCaptureSession::Close, frame-pool Close and COM release in worker | UNQUALIFIED (backend cancellation); containment implemented | Real close during acquisition, resource lifetime and stop-to-return timing |
+| Recorded / Open | Synchronous cv::VideoCapture::open in worker command loop | UNQUALIFIED (backend cancellation); containment implemented | Real decoder/container open, malformed/large media behavior, operation timing |
+| Recorded / Read | Synchronous cv::VideoCapture::read in worker command loop | UNQUALIFIED (backend cancellation); containment implemented | Read while busy, stop/close request, decoder return time and resource state |
+| Recorded / Seek | Synchronous set(CAP_PROP_POS_MSEC/POS_FRAMES), with release/reopen fallback | UNQUALIFIED (backend cancellation); containment implemented | Seek during active read/playback, cancellation semantics, EOF/replay and close interaction |
+| Recorded / Close | Synchronous cv::VideoCapture::release via worker closeSource | UNQUALIFIED (backend cancellation); containment implemented | Close during active/busy decode and teardown timing; safe ownership |
+| Webcam MF / Open | Synchronous MF device/source/reader creation in worker; symbolic-link path selects MF | UNQUALIFIED (backend cancellation); containment implemented | Real IMFSourceReader open and device startup/failure timing |
+| Webcam MF / Read | Async ReadSample callback, one outstanding request, one-frame mailbox; worker waits for response | PARTIALLY TESTED — REAL DEVICE PATH UNQUALIFIED | Real device callback scheduling, disconnect/preemption, callback latency and request timeout behavior |
+| Webcam MF / Flush | Flush/OnFlush acknowledgement; waitForFlush has no local timeout | UNQUALIFIED (backend cancellation); process containment is outer fallback | Real Source Reader Flush ordering, missing/delayed callback, callback quiescence and COM lifetime |
+| Webcam MF / Close | Worker close calls Flush and waits for read/callback quiescence before releasing reader/media source | UNQUALIFIED (backend cancellation); containment implemented | Real close during pending read/Flush, physical disconnect and teardown timing |
+| Webcam OpenCV fallback / Open/Read/Close | Synchronous cv::VideoCapture open/read/release when no symbolic link selects MF | UNQUALIFIED (backend cancellation); containment implemented | Confirm supported deployment path; real backend cancellation/timing |
 | All / worker termination | Process supervisor/worker containment and confirmed reap | SEPARATE LAYER — ENG-R26-PI COMPLETE | Do not use this as backend cancellation evidence; record only as containment outcome |
 
 No maximum blocking value is established at log creation. Do not fill the table with estimates or infer a maximum from one observed run.
+
+### 5.1 WL-01 source-path findings — 2026-12-05
+
+**Inspected baseline:** `develop` HEAD `12a6e3b3f73633e09b99a8c6da9a62213a801e73`. This HEAD differs from the last successful application CI source commit `1710e00d925417b4b0fef566fedff63ed1c4112f` only by documentation commits; the source files inspected below are the current Git versions.
+
+**Key correction to the historical picture:** all three source types are currently routed through the Windows `CapturePipeline` → `CaptureWorkerSession` → `CaptureProcessAsyncController` / `CaptureProcessSupervisor` → `InputSourceWorker.exe` path. The earlier in-process MainWindow capture path is superseded for the current Windows application path. Do not use the older in-process architecture statements as the current topology.
+
+#### Shared worker and timeout path
+
+- `InputSource/src/CapturePipeline.cpp` (blob `e6492a0a183ebd1f263f93303c52c6d696325254`): Open, Read, Seek, Stop and source replacement are queued through the pipeline. Source retirement is asynchronous; a replacement source is not opened until the old worker session reports confirmed retirement. An unconfirmed shutdown locks the pipeline and retains the session.
+- `InputSource/src/RecordedWorkerSession.cpp` (blob `13ba4f29560a069cd9cb0a99afd4b4d5b16f4fc8`): the generic session starts the worker executable, sends Open/Read/Seek/Close requests, and on shutdown waits for any controller operation to complete before proceeding. If the controller is busy, shutdown continuation is deferred until the request callback returns.
+- `InputSource/ProcessIsolation/src/CaptureWorkerSourceFactory.cpp` (blob `9e628d4bfad4dcf954abdaee3beab542324a4da6`): constructs RecordedFrameSource, WebcamFrameSource or DirectFrameSource in the child process.
+- `InputSource/ProcessIsolation/src/InputSourceWorker.cpp` (blob `f219add4bd8128a6f89f5f662a119de8bc704940`): executes source `open()`, `read()`, `seekMilliseconds()/setRangeMilliseconds()`, and `close()` synchronously in its command loop. Shutdown calls `closeSource()` before returning from the child process.
+- `InputSource/ProcessIsolation/include/CaptureProcessAsyncController.h` (blob `0abe50a0bd17f1f409702d7281fd5b720cb04fb3`): default configured deadlines are startup 5,000 ms; each source request 10,000 ms; graceful shutdown 5,000 ms; termination/reap wait 5,000 ms.
+- `InputSource/ProcessIsolation/src/CaptureProcessSupervisor.cpp` (blob `90ec001319fa0ee7459297b0fa1db9163a1c666a`): Open/Read/Seek/Close IPC send and receive share one request deadline. On send/response failure or missed deadline, the supervisor attempts worker termination/reaping using the configured termination timeout. Graceful process shutdown has its own deadline and then escalates to termination.
+- `InputSource/ProcessIsolation/src/WindowsWorkerProcess.cpp` (blob `171836eb9bcaa722e9c281e21aa9199d31e7e2aa`): escalation uses Job Object termination and TerminateProcess, then waits for process exit. If exit cannot be confirmed, state becomes Unreaped. Supervisor also retains process/pipe state if overlapped pipe I/O completion remains unconfirmed.
+
+**Interpretation:** this is process-level containment with configured deadlines, not cancellation inside OpenCV, WGC, Media Foundation, a camera driver, or D3D. A nominal request deadline plus termination wait is not a measured or hard upper bound for user-visible shutdown. OS scheduling, IPC cleanup, pipe-I/O completion, and the Unreaped safety path remain relevant. No timing distribution or backend cancellation guarantee has been established by this static review.
+
+#### Backend-specific current source paths
+
+- **Direct/WGC** — `InputSource/DirectCapture/src/DirectFrameSource.cpp` (blob `6bff4b923008d7ee6795ea045a5a2ec30125dd27`): Open synchronously creates the D3D device, WGC item, free-threaded frame pool and capture session. Read polls `TryGetNextFrame()`, copies to staging textures, and uses the existing nonblocking `D3D11_MAP_FLAG_DO_NOT_WAIT` Map helper; `DXGI_ERROR_WAS_STILL_DRAWING` is a retryable miss. Close synchronously unregisters FrameArrived, calls session Close and frame-pool Close, then releases resources. `OperationTiming` records per-process call counts and maximum observed durations for selected operations, but the diagnostic summary is not yet demonstrated as surfaced in the current worker protocol or retained in a validation report. Nonblocking Map does not prove that the entire Read call is bounded.
+- **Recorded/OpenCV** — `InputSource/RecordedCapture/src/RecordedFrameSource.cpp` (blob `101e0b0b040345eb979153ac0119488c5f52531f`): Open, Read, Seek and Close use synchronous OpenCV VideoCapture operations. Seek may call set() or release()/open() fallbacks. No OpenCV backend interrupt callback or in-library cooperative cancellation was found in the inspected source path. Worker process timeout is the current outer containment mechanism.
+- **Webcam/Media Foundation** — `InputSource/WebcamCapture/src/WebcamCapture.cpp` (blob `cb9ecc89d32c42d34d6e85edd4460a9989ad1d53`): a provider symbolic link selects the Media Foundation path; the no-symbolic-link path falls back to synchronous OpenCV VideoCapture. MF Open synchronously creates the media source and asynchronous Source Reader. ReadSample is asynchronous and uses the existing one-request callback/mailbox design. Close calls Flush and waits for Flush/read/callback quiescence before releasing COM/MF resources. `AsyncFrameState::waitForFlush()` and `waitForReadAndCallbacks()` use unbounded condition-variable waits; this preserves callback lifetime but does not itself provide bounded close. The child-process deadline/termination layer is the outer containment mechanism.
+
+#### Existing test evidence and its limits
+
+- `CaptureProcessSupervisorTests` includes a delayed worker request whose short deadline must be enforced, followed by termination/reap. This tests supervisor behavior with a controlled helper, not a real blocked capture backend.
+- `CaptureWorkerProcessTests` includes silent-pipe, wait-timeout, termination and unconfirmed-exit test hooks. These test process/transport lifecycle, not OpenCV/WGC/MF cancellation.
+- `WebcamCaptureTests` exercise AsyncFrameState, injected Source Reader operations, Flush failure/acknowledgement ordering, and the actual COM callback methods through a fake reader adapter. They do not prove physical camera/driver behavior or real Source Reader Flush timing.
+- `DirectCaptureWindowsIntegrationTests` uses a controlled HWND and real WGC path where supported; it has skip code 77 and CTest timeout 60 seconds. It is not a test of a real user-selected application window under every device/driver failure mode.
+- `RecordedFrameSourceTests` and the CapturePipeline integration/lifecycle tests use generated media fixtures. They prove fixture-path behavior, not worst-case behavior of arbitrary real codecs, containers, corrupt files, or storage.
+- The current `windows-ci.yml` is manual `workflow_dispatch` and invokes `tools/rod-dev.ps1 validate`, which performs Configure, Debug/Release Build and CTest, then collects reports and packages Release. `automation-ci.yml` only runs PowerShell automation fixtures; `windows-dependencies.yml` prepares the vcpkg cache. The existing successful Run #699 (source commit `1710e00d...`) passed 86/86 CTest cases, but no new workflow was dispatched for this checkpoint. The current source files are unchanged since that source commit; the two later commits are documentation-only.
+- No current CI workflow can provide a physical webcam/device test in a way established by the reviewed test definitions. Owner-side device tests remain necessary.
+
+**WL-01 interim disposition:** the source topology and first-pass operation map are now established. Backend cancellation and maximum-blocking qualification remain OPEN for all three backends. The most important follow-up is to map exact request timeout/termination outcomes into per-operation timing evidence and identify which existing tests can be extended with backend-level fault injection without duplicating ENG-R26-PI.
+
 
 ---
 
@@ -245,7 +282,7 @@ Do not start broad stress, Page Heap, soak, or long-running tests without separa
 | Checkpoint | Date | Baseline / commit | Activity | Result / evidence | Status |
 |---|---|---|---|---|---|
 | WL-00 | 2026-12-05 | `99b2d8e63098ddd62091250e2feaaf0348d96b1c` | Created this dedicated ENG-R22 Work Log and reconciled the live backlog state. | Current task scope, evidence boundaries, backend matrix, acceptance criteria, and closeout protocol recorded. No source code or workflow changed; no build/test/device/CI operation performed. | COMPLETE |
-| WL-01 | Pending | To be recorded | Refresh current source and test map for Direct, Recorded, Webcam, CapturePipeline, and lifecycle admission. | Record exact paths/symbols and distinguish current implementation from historical notes. | NOT STARTED |
+| WL-01 | 2026-12-05 | `12a6e3b3f73633e09b99a8c6da9a62213a801e73` | First-pass source/test and workflow mapping for the current worker-process topology. | Exact source paths/blob SHAs, configured deadlines, process containment behavior, backend operation paths, test limitations, and GitHub workflow capabilities recorded in Section 5.1. Remaining work: trace request-timeout-to-shutdown outcomes and admission contract; no test/action was executed. | IN PROGRESS |
 | WL-02 | Pending | To be recorded | Define operation-specific timing/cancellation test protocol and safe failure cleanup. | Protocol reviewed against current source and owner constraints. | NOT STARTED |
 | WL-03 | Pending | To be recorded | Direct/WGC backend qualification. | Real-path results and operation matrix. | NOT STARTED |
 | WL-04 | Pending | To be recorded | Recorded/OpenCV backend qualification. | Real decoder results and operation matrix. | NOT STARTED |
@@ -255,6 +292,26 @@ Do not start broad stress, Page Heap, soak, or long-running tests without separa
 | WL-08 | Pending | To be recorded | Update backlog first, then canonical technical documents; final log closeout. | Central register closed first; source documents reconciled; final references verified. | NOT STARTED |
 
 ---
+
+
+### [WL-01] 2026-12-05 — Current source topology, backend paths, and GitHub automation capability
+
+- **Starting develop HEAD:** `12a6e3b3f73633e09b99a8c6da9a62213a801e73`
+- **Files/symbols inspected:** `AGENTS.md`; `ROLES-CATALOG.txt`; ENG-R22 backlog entry; `CapturePipeline.cpp`; `RecordedWorkerSession.cpp/.h`; `CaptureWorkerSourceFactory.cpp`; `InputSourceWorker.cpp`; `CaptureProcessAsyncController.cpp/.h`; `CaptureProcessSupervisor.cpp`; `WindowsWorkerProcess.cpp`; `DirectFrameSource.cpp/.h`; `RecordedFrameSource.cpp`; `WebcamCapture.cpp`; `AsyncSourceReaderSession.cpp/.h`; `AsyncFrameState.h`; focused test files and relevant CMake registrations; `automation-ci.yml` and `windows-ci.yml`.
+- **Question being answered:** Which current ENG-R22 activities can be performed through GitHub, and what is the actual current backend lifecycle topology?
+- **Observed source facts:** all three sources use CapturePipeline → CaptureWorkerSession → InputSourceWorker process. Worker source operations are synchronous command-loop calls except the MF Source Reader's asynchronous callback. Default request timeout is 10 seconds; graceful shutdown and termination/reap each default to 5 seconds. Request timeout triggers worker termination/reap. Unconfirmed process exit or pipe I/O completion retains state as Unreaped. MF close waits without an internal timeout for Flush/read/callback quiescence. Direct WGC Read uses nonblocking staging Map, but this does not bound the full Read. Recorded OpenCV operations and Webcam OpenCV fallback remain synchronous.
+- **Hypotheses (unconfirmed):** whether any current production path can exceed the configured request/termination deadlines under real OS/device failure; whether Direct timing counters are exposed through worker diagnostics; whether current test hooks are sufficient to model all delayed backend cases.
+- **Actions performed:** read-only GitHub source/docs/workflow inspection; updated the ENG-R22 Work Log with source map and interim matrix findings.
+- **Changes authorized / changed paths:** documentation only, `doc/work-logs/ENG-R22-work-log.txt`; no source/workflow change.
+- **Tests or commands executed:** none. No GitHub Actions workflow dispatched.
+- **Executor:** Assistant read-only GitHub source inspection and documentation update.
+- **Exact commit and configuration:** baseline `12a6e3b3f73633e09b99a8c6da9a62213a801e73`, branch `develop`, Windows production source paths.
+- **Results and timings:** configured timeouts recorded above; no runtime backend timing collected.
+- **Evidence classification:** current Git source inspection and test-definition review; historical Run #699 CI result retained separately as evidence on source commit `1710e00d...`.
+- **What this does not prove:** real webcam behavior, real OpenCV worst-case decode/seek, all WGC/device failure modes, backend cooperative cancellation, or hard maximum blocking.
+- **Decision / disposition:** WL-01 remains IN PROGRESS. The worker process gives a containment boundary; it must not be described as backend cooperative cancellation.
+- **Next action:** inspect exact shutdown timeout/failure transitions and current source admission contract; then draft a backend-specific fault-injection/measurement matrix before any code changes.
+- **Permission or owner decision required:** explicit approval is required before dispatching any GitHub Actions workflow or requesting owner-side Build/CTest/GUI/device validation. Existing GitHub source/documentation access does not imply CI dispatch permission.
 
 ## 7. Session entry template
 
