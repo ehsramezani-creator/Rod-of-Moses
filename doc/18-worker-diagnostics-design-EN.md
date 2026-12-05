@@ -1,6 +1,6 @@
 # ENG-R22 / DS-01 — Common Capture-Worker Diagnostics Design
 
-**Status:** Design proposal prepared on 2026-12-05; implementation and protocol changes are NOT AUTHORIZED by this design record alone  
+**Status:** Design proposal prepared on 2026-12-05; implementation explicitly authorized by the Project Owner on 2026-12-05 for Group 1 execution  
 **Branch:** develop  
 **Design baseline:** \`1bb628aaa2cea5e593401b0d8e5c14d3c74ad12a\`  
 **Owning task:** ENG-R22 — Bounded off-GUI capture/normalization scheduling  
@@ -330,11 +330,14 @@ No owner-computer command, build, CTest, GUI, hardware, profiling, package, or A
 
 ## 12. Approval and change boundary
 
-This document is a design proposal prepared under the Project Owner's instruction to reopen DS-01 and prepare the common diagnostics design. It does not approve implementation of the FrameCore diagnostics interface, worker protocol 1.3, new wire messages, source instrumentation, workflow changes, or any change to cancellation/admission behavior.
+This design was prepared under the Project Owner's instruction to reopen DS-01. On 2026-12-05 the Project Owner explicitly authorized full execution of Group 1, including the bounded diagnostics interface, protocol 1.3, new wire messages, source instrumentation, and associated source/test/documentation changes.
 
-Before code work, the Project Owner must approve the cross-module diagnostics contract and the protocol compatibility policy. Until then:
-- current protocol remains 1.2;
-- all source and worker behavior remains unchanged;
-- all three active backends remain Containment-only / not Bounded-qualified;
-- the OpenCV Webcam fallback remains separately unqualified;
-- ENG-R22 remains IN PROGRESS.
+Implementation must stay within the design's stated boundaries:
+- preserve existing source ownership and the sequential worker command model;
+- diagnostics remain opt-in, bounded, privacy-safe, and observational only;
+- do not change cancellation/admission behavior or claim bounded lifecycle;
+- do not add a new external telemetry service or dependency;
+- preserve protocol/session validation and fail closed on mismatched app/worker protocol versions;
+- keep the OpenCV Webcam fallback a separate support/qualification case.
+
+The current implementation checkpoint is still protocol 1.2 with no diagnostics messages. Group 1 implementation is authorized and in progress; Group 2 Build/CTest/Actions and Group 3 owner Windows/device acceptance remain separate validation steps.

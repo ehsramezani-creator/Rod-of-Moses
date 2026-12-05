@@ -1585,3 +1585,10 @@ The Project Owner removed DS-01 from deferral and authorized preparation of a co
 The proposal separates parent-side request/Stop/transport/termination/reap/pipe/pipeline telemetry from worker-side source/backend metrics. It defines operation correlation, typed outcome/cancellation classifications, QPC timing semantics, bounded snapshots, privacy constraints, protocol compatibility, Direct/WGC stage timings, Recorded/OpenCV operation timings, and Webcam/MF ReadSample/Flush/callback-quiescence/COM release evidence. Webcam OpenCV fallback remains a separate support and qualification case.
 
 This is design preparation only. The current worker protocol remains 1.2; no source, test, CMake, protocol, or workflow implementation was made. The proposed optional FrameCore diagnostics provider and protocol 1.3 extension are material cross-module contracts and require explicit Project Owner approval before implementation. No Build, CTest, GitHub Actions, GUI, physical-device, profiling, or package validation was performed for this checkpoint. ENG-R22 remains IN PROGRESS; all active backends remain Containment-only and not Bounded-qualified.
+
+
+## 97. 2026-12-05 — Project Owner authorization for Group 1 execution
+
+The Project Owner explicitly delegated full authority to complete the seven Group 1 items directly in Git on develop, including DS-01 diagnostics implementation, ENG-R28 geometry/provenance and Webcam-only rectification, security/dependency review, and synchronized documentation updates.
+
+This records authorization and start of work, not implementation completion or validation. The exact active status remains in doc/DEVELOPMENT-BACKLOG.txt. No build, CTest, GUI, hardware, package, or GitHub Actions validation is implied by this authorization.

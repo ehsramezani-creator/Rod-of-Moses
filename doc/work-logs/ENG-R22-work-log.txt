@@ -850,3 +850,22 @@ This section is to be completed only after the backlog-first closeout sequence i
 
 End of ENG-R22 Work Log.
 
+
+
+## 5.14 2026-12-05 — Group 1 execution authorization and initial repository audit
+
+- Starting develop HEAD: b206ab1b19e99142a0c14a7f7e1978bc3209c973.
+- Files/symbols inspected: root AGENTS.md; ROLES-CATALOG.txt; central backlog; DS-01 design; current process-isolation protocol and worker command loop; FrameCore source/frame contracts; Adaptor normalization and projective transform foundation; Webcam source and Media Foundation callback implementation; TemplateImageLoader; vcpkg manifest; current ENG-R22 architecture and validation records.
+- Question being answered: establish the exact implementation and evidence boundaries for the seven Group 1 work items after the Project Owner's full delegation.
+- Observed source facts: worker wire protocol is 1.2 with message types 1–17 and an empty Hello/HelloAck payload; the worker command loop is sequential and performs backend operations synchronously. DS-01 remains design-only. CoordinateTransformV2 maps points but does not rectify image pixels; FrameCore/worker frame descriptors do not yet carry the complete versioned source geometry chain. WebcamFrameSource currently forwards frames without a manual calibration/rectification stage. TemplateImageLoader reads the whole selected file before decode and has no practical byte/pixel budget.
+- Actions performed: re-read the live branch instructions and current develop ref; retrieved current file blobs and the exact source tree; performed an initial static review. No source code was changed in this audit checkpoint.
+- Changes authorized / changed paths: Project Owner explicitly delegated full authority for all seven Group 1 tasks on 2026-12-05. Group 2 Actions dispatch and Group 3 local/device validation are not included in this delegation.
+- Tests or commands executed: none.
+- Executor: Assistant static GitHub repository review.
+- Exact commit and configuration: starting commit b206ab1b19e99142a0c14a7f7e1978bc3209c973; no implementation commit yet.
+- Results and timings: initial static audit only; no runtime evidence.
+- Evidence classification: assistant-observed repository source and documentation, plus owner authorization in the current conversation.
+- What this does not prove: no compilation, test execution, GUI, hardware, package, Actions, security-alert UI, or independent review was performed.
+- Decision / disposition: Group 1 execution has started. DS-01 is authorized for implementation; ENG-R28 and image-input security work require further source-level design/implementation. No task is marked complete by this audit.
+- Next action: execute the Group 1 tasks in dependency order, combine coherent changes, commit/read back each completed unit on develop, and synchronize the backlog and canonical records.
+- Permission or owner decision required: none for the already delegated Group 1 source/document changes. Group 2/3 validation remains outside the current authorization.
