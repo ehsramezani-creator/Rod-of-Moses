@@ -25,7 +25,7 @@ bool isRequestTypeSupported(MessageType type) noexcept
     {
     case MessageType::Open: case MessageType::Read: case MessageType::Seek:
     case MessageType::Pause: case MessageType::Resume: case MessageType::Close:
-    case MessageType::Status: return true;
+    case MessageType::Status: case MessageType::DiagnosticsSnapshot: return true;
     default: return false;
     }
 }
@@ -39,6 +39,7 @@ bool isExpectedResponse(MessageType request, const WireMessage& response) noexce
     case MessageType::Seek: return response.type == MessageType::SeekResult;
     case MessageType::Pause: case MessageType::Resume: case MessageType::Close:
     case MessageType::Status: return response.type == MessageType::Status;
+    case MessageType::DiagnosticsSnapshot: return response.type == MessageType::DiagnosticsSnapshotResult;
     default: return false;
     }
 }
