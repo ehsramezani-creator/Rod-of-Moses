@@ -109,7 +109,14 @@ int runWorker(const std::wstring&name){
  for(;;){
   captureipc::WireMessage req;if(!pipe.receive(req,ControlMax,IoDeadline,error)){std::cerr<<"worker receive failed: "<<error<<'\n';return 14;}
   if(req.sessionNonce!=hello.sessionNonce){if(!sendError(pipe,req,captureipc::WorkerErrorCode::SessionMismatch,"Session nonce mismatch.",error))return 15;return 16;}
-  if(req.type==captureipc::MessageType::Shutdown){if(!req.payload.empty())return 17;ScopedWorkerDiagnostic shutdownOperation(diagnostics,captureipc::DiagnosticOperation::Shutdown,req.requestId,sourceGeneration,qpcFrequency);closeSource(req.requestId);shutdownOperation.setOutcome(captureipc::DiagnosticOutcome::Completed);return 0;}
+  if(req.type==captureipc::MessageType::Shutdown){
+   if(!req.payload.empty())return 17;
+   {ScopedWorkerDiagnostic shutdownOperation(diagnostics,captureipc::DiagnosticOperation::Shutdown,req.requestId,sourceGeneration,qpcFrequency);closeSource(req.requestId);shutdownOperation.setOutcome(captureipc::DiagnosticOutcome::Completed);}
+   const auto snapshot=diagnostics.snapshot(0);std::vector<std::byte>payload;
+   if(captureipc::encodeDiagnosticsSnapshot(snapshot,payload)!=captureipc::ProtocolError::None)return 171;
+   if(!sendResponse(pipe,req,captureipc::MessageType::ShutdownResult,std::move(payload),ControlMax,error))return 172;
+   return 0;
+  }
   if(req.type==captureipc::MessageType::Hello||req.type==captureipc::MessageType::HelloAck)return 18;
   if(req.type==captureipc::MessageType::DiagnosticsSnapshot){std::uint64_t cursor=0;if(!diagnosticsEnabled||captureipc::decodeDiagnosticsCursor(req.payload,cursor)!=captureipc::ProtocolError::None){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Diagnostics snapshot is disabled or its cursor is malformed.",error))return 181;continue;}const auto snapshot=diagnostics.snapshot(cursor);std::vector<std::byte>payload;if(captureipc::encodeDiagnosticsSnapshot(snapshot,payload)!=captureipc::ProtocolError::None){if(!sendError(pipe,req,captureipc::WorkerErrorCode::InvalidCommand,"Diagnostics snapshot could not be encoded within its fixed bound.",error))return 182;continue;}if(!sendResponse(pipe,req,captureipc::MessageType::DiagnosticsSnapshotResult,std::move(payload),ControlMax,error))return 183;continue;}
   if(req.type==captureipc::MessageType::Open){

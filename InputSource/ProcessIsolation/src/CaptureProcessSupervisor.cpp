@@ -251,7 +251,7 @@ bool CaptureProcessSupervisor::request(
 }
 bool CaptureProcessSupervisor::shutdown(
     std::chrono::milliseconds gracefulTimeout, std::chrono::milliseconds terminationTimeout,
-    std::string& error)
+    std::string& error, WireMessage* finalResponse)
 {
     error.clear();
     if (!impl_) { error = "Capture process supervisor has no active state."; return false; }
@@ -295,8 +295,28 @@ bool CaptureProcessSupervisor::shutdown(
     shutdownMessage.requestId = impl_->nextRequestId++;
     shutdownMessage.sessionNonce = impl_->nonce;
     const auto deadline = Clock::now() + gracefulTimeout;
-    const bool sent = impl_->pipe.send(shutdownMessage, impl_->maximumPayloadBytes,
-                                       remainingUntil(deadline), error);
+    bool sent = impl_->pipe.send(shutdownMessage, impl_->maximumPayloadBytes,
+                                  remainingUntil(deadline), error);
+    if (sent)
+    {
+        WireMessage response;
+        if (!impl_->pipe.receive(response, impl_->maximumPayloadBytes,
+                                 remainingUntil(deadline), error))
+        {
+            sent = false;
+        }
+        else if (response.type != MessageType::ShutdownResult ||
+                 response.requestId != shutdownMessage.requestId ||
+                 response.sessionNonce != impl_->nonce)
+        {
+            error = "Worker shutdown response has an invalid type, request ID, or session nonce.";
+            sent = false;
+        }
+        else if (finalResponse)
+        {
+            *finalResponse = std::move(response);
+        }
+    }
     if (sent && impl_->process.waitForExit(remainingUntil(deadline), nullptr, error))
     {
         impl_->pipe.closeAfterPeerExit();

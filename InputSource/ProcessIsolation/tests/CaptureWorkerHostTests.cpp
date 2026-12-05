@@ -31,6 +31,11 @@ void runWorkerSession(const std::wstring&path){
  check(response.type==captureipc::MessageType::Error&&response.requestId==2&&response.sessionNonce==nonce,"malformed Open response correlated");
  check(readUint32(response.payload)==static_cast<std::uint32_t>(captureipc::WorkerErrorCode::InvalidSourceConfiguration),"malformed Open reports InvalidSourceConfiguration");
  captureipc::WireMessage stop;stop.type=captureipc::MessageType::Shutdown;stop.requestId=3;stop.sessionNonce=nonce;check(pipe.send(stop,MaximumPayloadBytes,std::chrono::seconds(5),error),"Shutdown sent");
+ captureipc::WireMessage shutdownResult;check(pipe.receive(shutdownResult,MaximumPayloadBytes,std::chrono::seconds(5),error),"ShutdownResult received");
+ captureipc::DiagnosticSnapshot finalSnapshot;
+ check(shutdownResult.type==captureipc::MessageType::ShutdownResult&&shutdownResult.requestId==3&&
+       captureipc::decodeDiagnosticsSnapshot(shutdownResult.payload,finalSnapshot)==captureipc::ProtocolError::None,
+       "ShutdownResult carries a valid bounded final snapshot");
  check(worker.waitForExit(std::chrono::seconds(5),nullptr,error),"worker exited");check(worker.state()==captureipc::WorkerProcessState::Reaped,"worker confirmed reaped");pipe.closeAfterPeerExit();
 }
 void runWrongHandshake(const std::wstring&path){

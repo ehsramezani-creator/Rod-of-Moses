@@ -37,7 +37,8 @@ public:
                  std::chrono::milliseconds terminationTimeout,
                  WireMessage& response, std::string& error);
     bool shutdown(std::chrono::milliseconds gracefulTimeout,
-                  std::chrono::milliseconds terminationTimeout, std::string& error);
+                  std::chrono::milliseconds terminationTimeout, std::string& error,
+                  WireMessage* finalResponse = nullptr);
     CaptureProcessSupervisorState state() const noexcept;
     DWORD workerProcessId() const noexcept;
 private:
