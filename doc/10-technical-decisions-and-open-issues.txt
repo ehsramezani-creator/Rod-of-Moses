@@ -1911,3 +1911,10 @@ ENG-R22 remains open only for the separate real-backend lifecycle/cancellation a
 **Validation boundary:** documentation and current-source inspection only. No Build, CTest, GUI, hardware, profiling, package, or GitHub Actions run was performed. The existing \`windows-ci.yml\` is the appropriate manual hosted validator after implementation, on \`develop\`, with no inputs; do not dispatch it for this design-only commit. Real backend and physical-device acceptance remains owner-computer work.
 
 **Disposition:** DS-01 design preparation complete; implementation approval pending. ENG-R22 remains IN PROGRESS; Direct/WGC, Recorded/OpenCV, and Webcam/MF remain Containment-only / not Bounded-qualified. No hard-real-time or numeric stop bound is established.
+
+
+## 52. CVE-2026-116337 — Qt Network reachability assessment (2026-12-05)
+
+The pinned dependency baseline selects QtBase 6.11.3. The Qt advisory identifies 6.11.3 as within the affected range for CVE-2026-116337 when the vulnerable Qt Network HTTP response functionality is present and used. The repository's vcpkg manifest disables default features and explicitly selects only `widgets` and `windeployqt`; the pinned QtBase port models `network` as a separate feature. Application source search found no Qt Network API or `Qt6::Network` linkage references.
+
+Current assessment: no evidence that the affected HTTP response path is selected or reachable in the configured application. Do not claim the entire QtBase package is patched. Confirm installed package feature selection on Windows. The baseline was intentionally not changed because the source/config reachability review did not justify adding a dependency patch or migration without binary evidence.

@@ -880,3 +880,13 @@ End of ENG-R22 Work Log.
 - **Documentation:** synchronized `doc/DEVELOPMENT-BACKLOG.txt`; this record is the implementation log.
 - **Tests:** none executed. Build/CTest are reserved for Group 2. This is a source-level resource guard, not a proof against all decoder vulnerabilities or every malformed file.
 - **Commit baseline:** 7d6752d7347075ebf4fea742237c5edd3e550600.
+
+
+## 5.16 2026-12-05 — Qt Network CVE-2026-116337 reachability triage
+
+- Official Qt advisory states that CVE-2026-116337 affects Qt Network HTTP response handling in Qt versions through 6.8.10 and 6.12.1, with explicit 6.11 patch files available; Qt 6.11.3 is within the stated affected range if the affected functionality is present and used.
+- Repository dependency manifest: `InputSource/vcpkg.json`, pinned baseline `a4f7741c53c97354fc43222fea17955c657dd549`, requests QtBase with `default-features: false` and only `widgets`, `windeployqt`.
+- The matching pinned vcpkg QtBase port defines Network as a separate feature; the project manifest does not request it. Static source search found no QNetworkAccessManager, QNetworkRequest, QNetworkReply, or Qt6::Network references in application source.
+- **Assessment:** no source/config evidence of an application-reachable Qt Network HTTP-response path in the current configured dependency graph. This is a reachability assessment, not a claim that the QtBase package is universally patched or that the installed binary feature graph has been independently inspected.
+- **Decision:** retain the pinned baseline; do not add a Qt patch or version migration solely for this currently unreferenced path. Confirm installed feature selection in the next Windows dependency validation. No Windows build or package inspection was run in this pass.
+- Sources: Qt Security Advisory CVE-2026-116337 (published 2026-11-09, updated 2026-11-11); vcpkg port/manifest at the repository's pinned baseline; repository source search.
