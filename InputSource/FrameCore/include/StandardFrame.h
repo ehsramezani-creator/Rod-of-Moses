@@ -25,6 +25,7 @@ struct StandardFrame
 {
     cv::Mat image;
     std::optional<MediaTimestamp> mediaTimestamp;
+    std::optional<SourceGeometryV1> geometry;
     // Both timestamps below remain in the monotonic steady_clock domain.
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point standardizedAt{};
@@ -38,6 +39,7 @@ struct StandardFrame
     StandardFrame(const StandardFrame& other)
         : image(other.image.clone()),
           mediaTimestamp(other.mediaTimestamp),
+          geometry(other.geometry),
           capturedAt(other.capturedAt),
           standardizedAt(other.standardizedAt),
           sourceName(other.sourceName),
@@ -54,6 +56,7 @@ struct StandardFrame
 
             image = std::move(independentImage);
             mediaTimestamp = other.mediaTimestamp;
+            geometry = other.geometry;
             capturedAt = other.capturedAt;
             standardizedAt = other.standardizedAt;
             sourceName = other.sourceName;
@@ -71,7 +74,10 @@ struct StandardFrame
     {
         return !image.empty()
             && image.type() == CV_8UC3
-            && !sourceName.empty();
+            && !sourceName.empty()
+            && (!geometry || geometry->isValidFor(
+                static_cast<std::uint32_t>(image.cols),
+                static_cast<std::uint32_t>(image.rows)));
     }
 };
 

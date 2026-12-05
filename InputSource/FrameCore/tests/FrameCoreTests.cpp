@@ -144,6 +144,39 @@ void testBgrFramePreservesNativeSize()
     CHECK(copied.mediaTimestamp == output.mediaTimestamp);
 }
 
+void testSourceGeometrySurvivesStandardizationAndCopy()
+{
+    FrameManager manager;
+    RawFrame input;
+    input.image = cv::Mat(48, 64, CV_8UC3, cv::Scalar(1, 2, 3));
+    SourceGeometryV1 geometry;
+    geometry.revision = 7;
+    geometry.sourceWidth = 64;
+    geometry.sourceHeight = 48;
+    geometry.space = SourceGeometrySpace::CameraSensorPixels;
+    input.geometry = geometry;
+
+    const auto frame = manager.process(input, "geometry-source", 4);
+    CHECK(frame.geometry.has_value());
+    CHECK(frame.geometry->revision == 7);
+    CHECK(frame.geometry->isValidFor(64, 48));
+
+    StandardFrame copied = frame;
+    CHECK(copied.geometry == frame.geometry);
+
+    input.geometry->sourceWidth = 32;
+    bool rejected = false;
+    try
+    {
+        (void)manager.process(input, "geometry-source", 5);
+    }
+    catch (const std::invalid_argument&)
+    {
+        rejected = true;
+    }
+    CHECK(rejected);
+}
+
 void testMissingMediaTimestampRemainsUnavailable()
 {
     MediaTimestamp unknownTimestamp;
@@ -277,6 +310,7 @@ int main(int argc, char* argv[])
     testSourceLifecycleContractRequiresEvidenceAndFiniteBounds();
     testDeclaredQualifiedSourcePassesBoundedAdmission();
     testBgrFramePreservesNativeSize();
+    testSourceGeometrySurvivesStandardizationAndCopy();
     testMissingMediaTimestampRemainsUnavailable();
     testFrameManagerOwnsIndependentImageData();
     testGrayFrameConvertsToBgr();

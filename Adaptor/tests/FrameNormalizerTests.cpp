@@ -288,6 +288,37 @@ void testNormalizedFrameRejectsMismatchedCoordinateProvenance()
            "NormalizedFrame rejects source-session identity mismatch");
 }
 
+void testSourceGeometryRevisionFlowsIntoAdaptorProvenance()
+{
+    auto source = makeSource();
+    framecore::SourceGeometryV1 geometry;
+    geometry.revision = 29;
+    geometry.sourceWidth = static_cast<std::uint32_t>(source.image.cols);
+    geometry.sourceHeight = static_cast<std::uint32_t>(source.image.rows);
+    geometry.space = framecore::SourceGeometrySpace::CameraSensorPixels;
+    source.geometry = geometry;
+
+    const auto result = adaptor::FrameNormalizer::normalize(
+        source, adaptor::ProcessingProfile{});
+    expect(result.succeeded(), "source geometry is accepted by normalization");
+    expect(result.frame.sourceGeometry == source.geometry,
+           "NormalizedFrame retains the immutable source geometry snapshot");
+    expect(result.frame.coordinateTransform->sourceGeometryRevision == 29,
+           "coordinate transform is tied to the exact source geometry revision");
+
+    auto stale = result.frame;
+    stale.sourceGeometry->revision = 30;
+    expect(!stale.isValid(),
+           "NormalizedFrame rejects geometry changed after the transform was generated");
+
+    auto invalid = source;
+    invalid.geometry->sourceWidth += 1;
+    const auto rejected = adaptor::FrameNormalizer::normalize(
+        invalid, adaptor::ProcessingProfile{});
+    expect(!rejected.succeeded(),
+           "normalization rejects source geometry whose dimensions do not match the source frame");
+}
+
 void testInvalidSourceIsRejected()
 {
     framecore::StandardFrame invalid;
@@ -322,6 +353,7 @@ int main()
     testAffineInverseRoundTrip();
     testRectangleMapsAllCornersAndRejectsInvalidInput();
     testNormalizedFrameRejectsMismatchedCoordinateProvenance();
+    testSourceGeometryRevisionFlowsIntoAdaptorProvenance();
     testInvalidSourceIsRejected();
     testNormalizedFrameCopyOwnsIndependentPixels();
 

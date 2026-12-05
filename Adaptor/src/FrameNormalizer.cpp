@@ -89,6 +89,8 @@ CoordinateTransformV1 makeCoordinateTransform(
     transform.frameSequence = source.sequence;
     transform.sourceGeneration = descriptor.sourceGeneration;
     transform.sourceSessionId = descriptor.sourceSessionId;
+    if (source.geometry)
+        transform.sourceGeometryRevision = source.geometry->revision;
 
     if (source.image.cols == targetWidth && source.image.rows == targetHeight)
     {
@@ -214,6 +216,7 @@ FrameNormalizationResult FrameNormalizer::normalize(
         result.frame.pixelFormat = profile.pixelFormat();
         result.frame.colorSpace = profile.colorSpace();
         result.frame.mediaTimestamp = source.mediaTimestamp;
+        result.frame.sourceGeometry = source.geometry;
         result.frame.capturedAt = source.capturedAt;
         result.frame.normalizedAt = std::chrono::steady_clock::now();
         result.frame.sourceName = source.sourceName;

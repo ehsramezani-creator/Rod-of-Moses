@@ -24,6 +24,7 @@ struct NormalizedFrame final
     ColorSpace colorSpace = ColorSpace::BGR;
     // Optional media timeline; capturedAt/normalizedAt remain steady_clock.
     std::optional<framecore::MediaTimestamp> mediaTimestamp;
+    std::optional<framecore::SourceGeometryV1> sourceGeometry;
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point normalizedAt{};
     std::string sourceName;
@@ -41,6 +42,7 @@ struct NormalizedFrame final
           pixelFormat(other.pixelFormat),
           colorSpace(other.colorSpace),
           mediaTimestamp(other.mediaTimestamp),
+          sourceGeometry(other.sourceGeometry),
           capturedAt(other.capturedAt),
           normalizedAt(other.normalizedAt),
           sourceName(other.sourceName),
@@ -59,6 +61,7 @@ struct NormalizedFrame final
             pixelFormat = other.pixelFormat;
             colorSpace = other.colorSpace;
             mediaTimestamp = other.mediaTimestamp;
+            sourceGeometry = other.sourceGeometry;
             capturedAt = other.capturedAt;
             normalizedAt = other.normalizedAt;
             sourceName = other.sourceName;
@@ -91,6 +94,19 @@ struct NormalizedFrame final
                 transform.sourceGeneration != sourceDescriptor.sourceGeneration ||
                 transform.sourceSessionId != sourceDescriptor.sourceSessionId)
                 return false;
+
+            if (sourceGeometry)
+            {
+                if (!sourceGeometry->isValidFor(
+                        static_cast<std::uint32_t>(transform.outputWidth),
+                        static_cast<std::uint32_t>(transform.outputHeight)) ||
+                    transform.sourceGeometryRevision != sourceGeometry->revision)
+                    return false;
+            }
+            else if (transform.sourceGeometryRevision)
+            {
+                return false;
+            }
         }
 
         const bool validFormatColorPair =

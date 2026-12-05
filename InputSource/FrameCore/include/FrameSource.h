@@ -2,7 +2,9 @@
 
 #include <opencv2/core/mat.hpp>
 
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -52,6 +54,84 @@ struct SourceDescriptor
     std::string sourceSessionId;
 };
 
+// Per-frame source geometry. The revision changes whenever the source-space
+// dimensions or the mapping to desktop coordinates changes. Pixel-edge
+// coordinates use a top-left origin, +X right, +Y down.
+enum class SourceGeometrySpace : std::uint8_t
+{
+    SourceFramePixels,
+    CameraSensorPixels,
+    ClientPixels,
+    WindowPixels
+};
+
+struct SourceGeometryV1 final
+{
+    static constexpr std::uint32_t CurrentVersion = 1;
+
+    std::uint32_t version = CurrentVersion;
+    std::uint64_t revision = 0;
+    std::uint32_t sourceWidth = 0;
+    std::uint32_t sourceHeight = 0;
+    SourceGeometrySpace space = SourceGeometrySpace::SourceFramePixels;
+    bool sourceToDesktopAvailable = false;
+
+    // Optional affine source-pixel-edge -> virtual-desktop-pixel-edge map:
+    // x' = m[0] * x + m[1] * y + m[2]
+    // y' = m[3] * x + m[4] * y + m[5]
+    std::array<double, 6> sourceToDesktop{1.0, 0.0, 0.0, 0.0, 1.0, 0.0};
+
+    bool isValid() const noexcept
+    {
+        if (version != CurrentVersion || revision == 0 ||
+            sourceWidth == 0 || sourceHeight == 0 ||
+            (space != SourceGeometrySpace::SourceFramePixels &&
+             space != SourceGeometrySpace::CameraSensorPixels &&
+             space != SourceGeometrySpace::ClientPixels &&
+             space != SourceGeometrySpace::WindowPixels))
+            return false;
+
+        if (!sourceToDesktopAvailable)
+            return true;
+
+        for (const double value : sourceToDesktop)
+        {
+            if (!std::isfinite(value))
+                return false;
+        }
+
+        const double determinant =
+            sourceToDesktop[0] * sourceToDesktop[4] -
+            sourceToDesktop[1] * sourceToDesktop[3];
+        if (!std::isfinite(determinant) || determinant == 0.0)
+            return false;
+
+        const double width = static_cast<double>(sourceWidth);
+        const double height = static_cast<double>(sourceHeight);
+        const std::array<std::array<double, 2>, 4> corners{{
+            {{0.0, 0.0}}, {{width, 0.0}},
+            {{width, height}}, {{0.0, height}}
+        }};
+        for (const auto& point : corners)
+        {
+            const double x = sourceToDesktop[0] * point[0] +
+                sourceToDesktop[1] * point[1] + sourceToDesktop[2];
+            const double y = sourceToDesktop[3] * point[0] +
+                sourceToDesktop[4] * point[1] + sourceToDesktop[5];
+            if (!std::isfinite(x) || !std::isfinite(y))
+                return false;
+        }
+        return true;
+    }
+
+    bool isValidFor(std::uint32_t width, std::uint32_t height) const noexcept
+    {
+        return isValid() && sourceWidth == width && sourceHeight == height;
+    }
+
+    bool operator==(const SourceGeometryV1&) const = default;
+};
+
 // Clock domain for an optional source/media timestamp. Presence is the validity
 // signal; Unknown must never be treated as a usable timestamp.
 enum class MediaTimestampClockDomain : std::uint8_t
@@ -84,6 +164,7 @@ struct RawFrame
     // Source/media timeline time, independent of monotonic decode-arrival time.
     // Empty for live sources or when the provider cannot report a valid value.
     std::optional<MediaTimestamp> mediaTimestamp;
+    std::optional<SourceGeometryV1> geometry;
     // Monotonic source-read/decode-arrival time; never substitute media time.
     std::chrono::steady_clock::time_point capturedAt{
         std::chrono::steady_clock::now()

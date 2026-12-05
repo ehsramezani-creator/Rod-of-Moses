@@ -25,11 +25,20 @@ StandardFrame FrameManager::process(
         throw std::invalid_argument("Frame source name cannot be empty.");
     }
 
+    if (input.geometry &&
+        !input.geometry->isValidFor(
+            static_cast<std::uint32_t>(input.image.cols),
+            static_cast<std::uint32_t>(input.image.rows)))
+    {
+        throw std::invalid_argument("Raw-frame source geometry is invalid or does not match the pixel dimensions.");
+    }
+
     cv::Mat bgr = toBgr8(input.image);
 
     StandardFrame output;
     output.image = std::move(bgr);
     output.mediaTimestamp = input.mediaTimestamp;
+    output.geometry = input.geometry;
     output.capturedAt = input.capturedAt;
     output.standardizedAt = std::chrono::steady_clock::now();
     output.sourceName = sourceName;
