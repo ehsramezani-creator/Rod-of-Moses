@@ -455,7 +455,7 @@ The current Windows UI path and the three backend call paths are now reconciled 
 
 ## 5.10 — Owner execution worksheet for consolidated Batch A (WL-03/WL-04/WL-05)
 
-**Status:** PREPARED — NOT EXECUTED. This worksheet is the single execution record for the three real-backend qualifications. It is intentionally documentation-only: no new diagnostic implementation, protocol change, test target, workflow, source behavior, or admission policy is introduced.
+**Status:** PARTIALLY EXECUTED — owner-reported normal GUI/device cases are recorded in Section 5.12; backend operation timing, pending-operation cancellation, teardown, and maximum-blocking qualification remain incomplete. This worksheet is the single execution record for the three real-backend qualifications. It is intentionally documentation-only: no new diagnostic implementation, protocol change, test target, workflow, source behavior, or admission policy is introduced.
 
 ### A. Session identity and preflight
 
@@ -600,6 +600,53 @@ After the owner returns the completed worksheet and raw logs:
 **Validation boundary:** Git-only static/documentation work. No source/test changes, Build, CTest, GUI, hardware, package, Page Heap, GitHub Actions, or cloud validation was performed.
 
 
+## 5.12 — Owner-run Windows GUI and physical-device Batch A results — 2026-12-05
+
+**Tested source/package baseline:** `develop` commit `d752b628a65ab90187b5c3790cf92d2b0399d5c3`; the owner ran the standalone Release package produced by the local validation/source-snapshot workflow. The Project Owner performed the GUI and physical-device checks. These are owner-reported observations, not assistant-executed tests or independent QA.
+
+### Direct / Windows Graphics Capture
+
+- The selected Direct target operated normally.
+- Resizing the target window passed, including a resize initiated by the application itself.
+- Minimize and Restore passed.
+- Closing the target window did not disrupt application responsiveness.
+- Stop during active capture, Restart, and subsequent source switching had also been reported successful earlier in this session.
+- **Disposition:** ordinary selected-window lifecycle and GUI responsiveness cases PASS. This does not measure WGC Open/Read/Close duration or prove cancellation while a WGC/driver call is blocked; worker PID/reap and internal resource-release evidence were not reported.
+
+### Recorded / OpenCV
+
+- A real video file was opened and frames were received.
+- Forward and backward Seek passed.
+- EOF and replay passed.
+- Stop during active playback passed.
+- **Disposition:** ordinary real-media workflow cases PASS. Container/codec/hash details, long-GOP/damaged-media behavior, operation durations, and cancellation of a blocked OpenCV decoder call were not recorded.
+
+### Webcam / Media Foundation
+
+- The owner tested two devices separately: the laptop's built-in camera and a mobile camera. Both were discovered by the application and delivered frames.
+- Sustained capture passed.
+- Physical device disconnect during capture and reconnect passed; the application remained usable and capture resumed.
+- Stop/Restart and subsequent source switching had also been reported successful earlier in this session.
+- **Backend identification — static source confirmation on the tested source revision:** `WebcamCapture::discover()` on Windows uses `WindowsCameraDeviceProvider::enumerate()`. That provider enumerates Media Foundation video devices and only returns devices with a non-empty `MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK`. The selected symbolic link is passed in `SourceConfiguration::webcamSymbolicLinkUtf8` to the worker. `WebcamCapture::open(const CameraInfo&)` selects `WindowsCapture::open(symbolicLink)` whenever the link is non-empty; it returns failure directly and does not silently fall back to OpenCV. Therefore, for the two devices discovered and selected through this Windows UI path, the owner exercised the Media Foundation path, not the OpenCV fallback.
+- The separate OpenCV fallback is present in source for a `CameraInfo` without a symbolic link, but the current Windows discovery/UI path does not expose that case. Its supported deployment status and real-path qualification remain NOT ESTABLISHED; do not infer fallback success from these two devices.
+- **Disposition:** real-device Media Foundation normal read/disconnect/reconnect workflow PASS. The GUI did not expose whether Stop raced with a pending `ReadSample`, the `Flush` initiation/result, outstanding-read completion, callback quiescence, or internal COM/MF release timing. Those remain NOT OBSERVABLE from the reported GUI result.
+
+### Consolidated evidence boundary
+
+| Area | Owner-reported result | Still not established |
+|---|---|---|
+| Direct/WGC | Resize, app-initiated resize, minimize/restore, target close, ordinary Stop/Restart/switch PASS | Blocked backend call cancellation; Open/Read/Close timings; WGC teardown bound |
+| Recorded/OpenCV | Real-file Read/playback, forward/backward Seek, EOF/replay, Stop PASS | Media metadata/hash; blocked decoder cancellation; worst-case Read/Seek/Close timing |
+| Webcam/MF | Two MF-discovered physical devices, steady Read, disconnect/reconnect, recovery, ordinary Stop/Restart PASS | Pending-read/Flush ordering and acknowledgement; callback quiescence; COM/MF teardown timing |
+| Webcam/OpenCV fallback | Not exercised through current Windows UI discovery path | Supported deployment status and real fallback behavior |
+
+No monotonic timestamps, backend sub-operation durations, stop-to-return measurements, worker exit/reap records, pipe-I/O completion records, or evidence-folder artifacts were supplied for these GUI runs. Record those fields as NOT REPORTED / NOT OBSERVABLE, not as zero or as successful bounded completion.
+
+**Overall Batch A disposition:** the ordinary real GUI/device workflows requested in this session have passed by owner report. This closes only those normal-path scenarios. It does **not** satisfy ENG-R22 acceptance criteria for backend cancellation, Flush/callback teardown, operation-by-operation timing, or defensible maximum blocking. Direct, Recorded, and Webcam therefore remain Containment-only and not Bounded-qualified. WL-03/WL-04/WL-05 are PARTIAL, not complete. WL-06 is not triggered because no reproducible defect was reported; WL-07 and WL-08 remain gated by the unresolved qualification/owner decision.
+
+**Validation boundary:** no assistant-side Build, CTest, GUI, hardware, profiling, Page Heap, or GitHub Actions run was performed for this checkpoint. The previously reported owner local `rod-dev.ps1 validate` on the same source commit is recorded separately; it is not repeated or reclassified here.
+
+---
 ## 6. Execution plan and checkpoint ledger
 
 The following sequence is a work-log execution plan. The central backlog remains the sole priority/status register.
@@ -661,9 +708,9 @@ Flush is treated as a mandatory sub-operation of Webcam Close, per the Owner dec
 | WL-03A | 2026-12-05 | `1c2c5be7c913ca17ff01b550699e7f1e83f6fe3c` | Targeted Direct/WGC, Recorded/OpenCV, Webcam/MF and OpenCV-fallback preflight; verify admission wiring and diagnostics visibility. | Current source blob SHAs and exact backend limitations recorded in Section 5.5; no safe source fix justified without real backend evidence. | COMPLETE — STATIC PREFLIGHT ONLY; REAL QUALIFICATION STILL OPEN |
 | WL-03B | 2026-12-05 | `c307e0f9c00441ac5e6d263d2381d049030335ff` | Audit availability and retention of backend operation diagnostics through the worker protocol. | Direct per-operation counters are concrete-source-local and lost at destruction; no common diagnostics API or worker protocol report exists; Recorded/Webcam lack equivalent retained timing evidence. The owner-side measurement limitation is explicit in Sections 5.6–5.7; the possible common diagnostics transport is separately recorded as DS-01. | COMPLETE — STATIC OBSERVABILITY AUDIT; DS-01 DEFERRED BY OWNER INSTRUCTION |
 | WL-03C | 2026-12-05 | `477c9dc51045e3b235222225af438c9a5c925c12` | Reconcile the current Windows MainWindow → CapturePipeline → worker → concrete backend path and focused test coverage against live develop source. | Current Windows routing, synchronous worker call boundary, backend-specific teardown behavior, focused test scopes, and exact evidence gaps recorded in Section 5.9. | COMPLETE — STATIC CURRENT-PATH REFRESH; REAL QUALIFICATION STILL OPEN |
-| WL-03 | Pending | To be recorded | Direct/WGC backend qualification, grouped in owner-side Batch A with WL-04/WL-05. | Real-path results and operation matrix; no result claimed yet. | NOT STARTED — OWNER WINDOWS REQUIRED |
-| WL-04 | Pending | To be recorded | Recorded/OpenCV backend qualification, grouped in owner-side Batch A with WL-03/WL-05. | Real decoder results and operation matrix; no result claimed yet. | NOT STARTED — OWNER WINDOWS REQUIRED |
-| WL-05 | Pending | To be recorded | Webcam/Media Foundation and, only if supported, OpenCV fallback qualification; grouped in owner-side Batch A with WL-03/WL-04. | Real reader/device results and operation matrix; no result claimed yet. | NOT STARTED — OWNER WINDOWS REQUIRED |
+| WL-03 | 2026-12-05 | `d752b628a65ab90187b5c3790cf92d2b0399d5c3` | Owner Batch A: Direct/WGC real GUI lifecycle — ordinary resize (including app-initiated), minimize/restore, target close, Stop/Restart and source switching reported PASS. | Owner-reported normal-path GUI evidence; no operation timings, WGC cancellation, worker-reap or maximum-blocking evidence. | PARTIAL — BOUNDED QUALIFICATION OPEN |
+| WL-04 | 2026-12-05 | `d752b628a65ab90187b5c3790cf92d2b0399d5c3` | Owner Batch A: real-file playback/read, forward/backward Seek, EOF, replay and Stop during playback reported PASS. | Owner-reported normal decoder workflow; media identity/codec metadata, blocked-call cancellation, operation timings and maximum blocking not recorded. | PARTIAL — BOUNDED QUALIFICATION OPEN |
+| WL-05 | 2026-12-05 | `d752b628a65ab90187b5c3790cf92d2b0399d5c3` | Owner Batch A: laptop and mobile cameras both discovered and tested; sustained frames, physical disconnect/reconnect, Stop/Restart and recovery reported PASS. Static source confirms Windows discovery supplies non-empty MF symbolic links and open selects Media Foundation for those links. | Owner-reported two-device MF normal-path evidence; pending-read/Flush acknowledgement, callback quiescence, teardown timing and maximum blocking not measured. Current Windows UI did not exercise OpenCV fallback. | PARTIAL — MF NORMAL PATH PASS; BOUNDED QUALIFICATION AND FALLBACK DISPOSITION OPEN |
 | WL-06 | Pending | To be recorded | Implement only reproduced-defect corrections and focused tests after Batch A. | Commit(s), diff, readback, and owner validation. | WAITING FOR WL-03/WL-05 EVIDENCE |
 | WL-07 | Pending | To be recorded | Final owner-run acceptance and qualification decision after any WL-06 corrections. | All acceptance criteria satisfied or explicitly narrowed; exact evidence. | WAITING FOR WL-06 / OWNER WINDOWS |
 | WL-08 | Pending | To be recorded | Backlog-first canonical documentation return and final closeout after acceptance. | Central register closed first; source documents reconciled; final references verified. | WAITING FOR WL-07 |
