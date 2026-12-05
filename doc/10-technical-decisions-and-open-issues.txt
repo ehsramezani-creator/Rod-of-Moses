@@ -1922,3 +1922,14 @@ The collector is bounded (256 lifecycle records, operation/stage aggregates, cur
 Backend instrumentation covers Direct/WGC stages, Recorded/OpenCV operations, Webcam/MF Source Reader/ReadSample/Flush/callback/quiescence/COM stages, and the separately identified Webcam/OpenCV fallback. The fallback's supported-UI exposure remains unestablished.
 
 **No cancellation or qualification decision changes:** all active backends remain Containment-only; no new source-admission gate, cooperative cancellation, timeout change, or hard stop bound is claimed. Build/CTest/GUI/device/performance validation remains pending. The owner manually dispatches the existing Windows Build and Test workflow after the implementation commit; no Actions run has been launched for this implementation.
+
+
+## 26.88 ENG-R22 / DS-01 — Run #706 test failure analysis (2026-12-05)
+
+The Project Owner manually dispatched Windows Build and Test Run #706 (47552134445, job 145774007176) on develop commit 04b0b9e894b6b329c63c4d692852923818192ed9. Configure and Debug Build passed; Debug CTest failed 41/43.
+
+Finding 1 — incorrect aggregate expectation (corrected in test source): Collector::record increments OperationAggregate for every record carrying that operation, including backend ScopedStageTimer entries. The Recorded fixture produces one worker-level Operation::Open / Stage::Unknown record and two Operation::Open / Stage::OpenCvOpen records: initial decoder open plus reopen when Seek follows EOF. Thus Open=3 and OpenCvOpen=2 are correct; the former assertion Open==1 incorrectly conflated the operation aggregate with the worker-level lifecycle record. The test now counts the worker-level record separately and checks Open == OpenCvOpen + workerOpenRecords.
+
+Finding 2 — unresolved Recorded session SegFault: RecordedWorkerSessionIntegrationTests terminated with SegFault in the same Debug CTest run. Static inspection of the test, session wrapper, async controller, LifecycleTaskRunner, CMake registration, and worker placement did not identify a proven defect. The hosted log has no exception address, call stack, or dump. No speculative production change is made; a reproducible Windows debugger/Page Heap or crash-dump trace is required before altering lifecycle/concurrency code.
+
+Validation boundary: this is hosted CI evidence for Run #706 only. The test correction is source-level and awaits another owner-dispatched run. Release Build/CTest and package upload were skipped after Debug CTest failed. DS-01 remains in validation; ENG-R22 backend cancellation and maximum-blocking qualification remains open; no backend is Bounded-qualified.

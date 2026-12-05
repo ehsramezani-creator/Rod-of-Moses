@@ -926,3 +926,21 @@ MSVC C2039 identified invalid calls to `cv::VideoCapture::getBackend()` in `Reco
 The report artifact (`15945005103`) confirms vcpkg `PREFIX_RESTORE` from preparation run `47459426022`, 24 restored packages, 24 s binary restore and 4.2 s manifest installation. This was not an exact cache hit. The hosted runner was `win25-vs2026`, Visual Studio 18 2026, CMake 4.5.0.
 
 **Current evidence:** Run #702 failed at Debug Build; no test stage ran. The source correction is committed as a follow-up but has not been validated. Do not infer DS-01 build/test success or package readiness. No additional Actions run or local Build/CTest is authorized by this result alone; wait for the Project Owner's next explicit validation instruction.
+
+
+## 43. Run #706 — DS-01 diagnostics tests and remaining integration SegFault (2026-12-05)
+
+The Project Owner manually dispatched Windows Build and Test Run #706 (47552134445) on develop commit 04b0b9e894b6b329c63c4d692852923818192ed9.
+
+| Stage | Result |
+|---|---:|
+| CMake Configure | PASS |
+| Debug Build | PASS |
+| Debug CTest | FAIL — 41/43 passed |
+| Release Build / CTest | NOT RUN — Debug CTest gate failed |
+| Release package upload | SKIPPED |
+| Runner report/log artifact upload | PASS |
+
+CaptureProcessSupervisorUnitTests failed because its old exact-count assertion treated the Operation::Open aggregate as a worker-only counter. The collector also counts backend OpenCV ScopedStageTimer records in that same operation aggregate. For this fixture the expected accounting is one worker-level Open record plus two OpenCV Open stages (initial decoder open and reopen after EOF/Seek): Open=3, OpenCvOpen=2, workerOpenRecords=1. The assertion has been corrected to check those separate components.
+
+RecordedWorkerSessionIntegrationTests independently terminated with SegFault. The job log does not include a crash dump or stack trace, and static source inspection has not established a root cause. No production lifecycle change has been made speculatively. The next hosted run should determine whether the assertion correction removes the first failure; the session crash must be diagnosed separately if it reproduces. This run does not establish Release or package readiness.

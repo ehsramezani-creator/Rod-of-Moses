@@ -1631,3 +1631,14 @@ The Project Owner manually dispatched Windows Build and Test Run #702 on `develo
 The root cause was an unnecessary assumption that OpenCV exposes a numeric backend getter. The typed diagnostics backend field already identifies these operations as `OpenCvVideoCapture`; the follow-up source correction removes the invalid `capture_.getBackend()` calls while preserving outcome recording and typed backend identity; a separate supported `probe.open(index, backendId)` camera-enumeration call remains intact. The correction is committed on `develop`, but has not been built or tested. Run #702's vcpkg cache classification was `PREFIX_RESTORE` (24 packages; 24 s restore; 4.2 s manifest install), not an exact hit.
 
 **Disposition:** DS-01 implementation validation remains pending. No CTest ran; no Release package was produced. ENG-R22 remains IN PROGRESS and all active backends remain Containment-only / not Bounded-qualified. No new validation run was started.
+
+
+## 100. 2026-12-05 — Run #706 diagnostics assertion diagnosis and remaining Recorded session crash
+
+The Project Owner manually dispatched Windows Build and Test Run #706 (47552134445, job 145774007176) on develop commit 04b0b9e894b6b329c63c4d692852923818192ed9. Configure and Debug Build passed. Debug CTest completed with 41/43 tests passing and two failures: CaptureProcessSupervisorUnitTests failed at Open aggregate recorded; RecordedWorkerSessionIntegrationTests terminated with SegFault.
+
+The first failure is explained by current source semantics. Collector::record increments the operation aggregate for every lifecycle record carrying that operation. The worker emits one top-level Operation::Open record, while RecordedFrameSource::open and the EOF/Seek decoder-reopen path emit two ScopedStageTimer records with Operation::Open and Stage::OpenCvOpen. The observed Open=3, OpenCvOpen=2, one worker-level Open record, 13 retained records, and zero dropped records are consistent. The previous test assertion Open==1 was incorrect; the test now validates the worker-level record separately and checks Open == OpenCvOpen + workerOpenRecords.
+
+The second failure remains unresolved. Static inspection covered the integration test, CaptureWorkerSession, CaptureProcessAsyncController, LifecycleTaskRunner, CMake registration, and worker path. The available hosted log reports SegFault but provides no exception address, stack trace, or dump. No production lifetime/concurrency change is justified without a reproducible fault location. The correction to the supervisor assertion does not claim to fix this separate crash.
+
+Evidence boundary: CI-verified build and CTest failure for the exact run/commit above; source-level diagnosis of aggregate semantics; no assistant-executed build/test; no independent QA review; no Release Build/CTest or package upload because Debug CTest failed. All active backends remain Containment-only / not Bounded-qualified.

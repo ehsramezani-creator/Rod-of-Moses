@@ -366,3 +366,22 @@ Next validation sequence:
 4. Launch the Release package with `ROD_CAPTURE_DIAGNOSTICS=1`, perform WGC, representative Recorded/OpenCV, and both physical Media Foundation camera scenarios, and inspect the generated JSON report. Measure diagnostics-off/on overhead on the same workload.
 
 All three active backends remain **Containment-only / not Bounded-qualified**. Instrumentation is observational; it does not add cooperative cancellation, change the existing timeout values, alter source admission, or prove an end-to-end Stop bound. The Webcam OpenCV fallback remains a separate support/qualification decision. WL-06 remains untriggered absent a reproducible defect; WL-07/WL-08 remain open.
+
+
+## 13. Run #706 — Open aggregate semantics and Recorded session SegFault (2026-12-05)
+
+Run #706 (47552134445, job 145774007176) on develop commit 04b0b9e894b6b329c63c4d692852923818192ed9 passed Configure and Debug Build but failed Debug CTest (41/43).
+
+### 13.1 Open aggregate interpretation
+
+The collector's OperationAggregate is a cross-layer aggregate, not a worker-request-only counter: every Collector::record call increments the aggregate for the record's operation. Therefore both the worker's top-level Open timing and backend ScopedStageTimer records contribute to Operation::Open.
+
+The Recorded supervisor fixture performs one worker-level Open. Its decoder performs one initial RecordedFrameSource::open(), then reopens after the test reaches EOF and seeks back to the beginning. Those two backend timers are Operation::Open / Stage::OpenCvOpen. The observed snapshot is internally consistent: 13 lifecycle records, next cursor 13, zero dropped records, Operation::Open aggregate 3, Stage::OpenCvOpen aggregate 2, and one worker-level Open lifecycle record (Stage::Unknown).
+
+The supervisor test's old Open==1 assertion was invalid. It has been replaced with separate worker-level record counting and the accounting invariant Open == OpenCvOpen + workerOpenRecords. No production collector or backend behavior changed.
+
+### 13.2 RecordedWorkerSessionIntegrationTests SegFault
+
+The same run reports RecordedWorkerSessionIntegrationTests as SegFault. Static inspection covered the test, CaptureWorkerSession, CaptureProcessAsyncController, LifecycleTaskRunner, CMake registration, and worker executable placement. The job log does not contain a Windows exception address, stack trace, or crash dump. The root cause is not established; no speculative production lifecycle change is justified.
+
+The owner should rerun the existing Windows Build and Test workflow after this test-only correction. If the session SegFault reproduces, capture a Windows debugger/Page Heap or crash-dump trace for that exact executable before changing concurrency or lifetime code. This document does not claim the session crash is fixed, nor that the aggregate correction has passed a subsequent run.
