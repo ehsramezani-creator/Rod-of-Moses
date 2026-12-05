@@ -100,6 +100,25 @@ void geometryWithoutDesktopMapRoundTripsAsUnavailable()
        out.geometry.has_value()&&!out.geometry->sourceToDesktopAvailable,
        "unavailable desktop mapping remains explicitly unavailable after IPC");
 }
+void rectifiedFrameGeometryRoundTrips()
+{
+ auto in=frame();
+ auto& geometry=*in.geometry;
+ geometry.space=captureipc::SourceGeometrySpace::RectifiedFramePixels;
+ geometry.rectifiedToSourceAvailable=true;
+ geometry.calibrationRevision=4;
+ geometry.rectifiedToSource={1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0};
+ check(captureipc::validateFrameDescriptor(in,1920,1080,16U*1024U*1024U)==captureipc::ProtocolError::None,
+       "rectified source geometry validates");
+ std::vector<std::byte> wire;
+ check(captureipc::encodeFrameDescriptor(in,wire)==captureipc::ProtocolError::None,
+       "rectified source geometry encodes");
+ captureipc::FrameDescriptor out;
+ check(captureipc::decodeFrameDescriptor(wire,out)==captureipc::ProtocolError::None&&
+       out.geometry.has_value()&&out.geometry->rectifiedToSourceAvailable&&
+       out.geometry->calibrationRevision==4&&out.geometry->rectifiedToSource[0]==1.0,
+       "rectified source-to-camera homography round-trips through IPC");
+}
 void rejectBadDescriptorEncoding(){
  auto d=frame();std::vector<std::byte> wire;
  check(captureipc::encodeFrameDescriptor(d,wire)==captureipc::ProtocolError::None,"descriptor encodes");

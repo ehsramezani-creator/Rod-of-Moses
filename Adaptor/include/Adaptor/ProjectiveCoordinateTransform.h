@@ -401,6 +401,8 @@ private:
         case CoordinateSpace::NormalizedFramePixels:
         case CoordinateSpace::StandardFramePixels:
         case CoordinateSpace::SourceClientPixels:
+        case CoordinateSpace::CameraSensorPixels:
+        case CoordinateSpace::RectifiedFramePixels:
         case CoordinateSpace::WindowPixels:
         case CoordinateSpace::DesktopPixels:
             return true;

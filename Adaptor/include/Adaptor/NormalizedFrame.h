@@ -80,6 +80,11 @@ struct NormalizedFrame final
         if (image.empty() || sourceName.empty())
             return false;
 
+        const bool rectifiedGeometry = sourceGeometry &&
+            sourceGeometry->space == framecore::SourceGeometrySpace::RectifiedFramePixels;
+        if (rectifiedGeometry != projectiveTransform.has_value())
+            return false;
+
         if (coordinateTransform)
         {
             const auto& transform = *coordinateTransform;

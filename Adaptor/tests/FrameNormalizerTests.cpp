@@ -319,6 +319,56 @@ void testSourceGeometryRevisionFlowsIntoAdaptorProvenance()
            "normalization rejects source geometry whose dimensions do not match the source frame");
 }
 
+void testRectifiedWebcamFrameRetainsProjectiveSourceMapping()
+{
+    auto source = makeSource();
+    framecore::SourceGeometryV1 geometry;
+    geometry.revision = 31;
+    geometry.sourceWidth = static_cast<std::uint32_t>(source.image.cols);
+    geometry.sourceHeight = static_cast<std::uint32_t>(source.image.rows);
+    geometry.space = framecore::SourceGeometrySpace::RectifiedFramePixels;
+    geometry.rectifiedToSourceAvailable = true;
+    geometry.calibrationRevision = 7;
+    geometry.rectifiedToSource = {1.0, 0.0, 0.0,
+                                  0.0, 1.0, 0.0,
+                                  0.0, 0.0, 1.0};
+    source.geometry = geometry;
+
+    framecore::SourceDescriptor descriptor;
+    descriptor.sourceId = "camera://calibrated-device";
+    descriptor.sourceGeneration = 17;
+    descriptor.sourceSessionId = "capture-pipeline:17";
+
+    const auto result = adaptor::FrameNormalizer::normalize(
+        source, adaptor::ProcessingProfile{}, descriptor);
+    expect(result.succeeded(), "rectified webcam frame normalizes with its projective stage");
+    expect(result.frame.coordinateTransform->toSpace ==
+               adaptor::CoordinateSpace::RectifiedFramePixels,
+           "affine normalization terminates in the rectified frame coordinate space");
+    expect(result.frame.projectiveTransform.has_value() &&
+           result.frame.projectiveTransform->isValid() &&
+           result.frame.projectiveTransform->fromSpace ==
+               adaptor::CoordinateSpace::RectifiedFramePixels &&
+           result.frame.projectiveTransform->toSpace ==
+               adaptor::CoordinateSpace::CameraSensorPixels,
+           "projective stage maps rectified pixels back to camera sensor pixels");
+    expect(result.frame.projectiveTransform->calibrationId == descriptor.sourceId &&
+           result.frame.projectiveTransform->calibrationRevision == 7 &&
+           result.frame.projectiveTransform->sourceGeometryRevision == 31,
+           "projective mapping retains calibration and geometry provenance");
+
+    auto stale = result.frame;
+    stale.sourceGeometry->calibrationRevision = 8;
+    expect(!stale.isValid(),
+           "NormalizedFrame rejects a projective mapping from an older calibration revision");
+
+    auto copied = result.frame;
+    expect(copied.projectiveTransform.has_value() &&
+           copied.projectiveTransform->matrix == result.frame.projectiveTransform->matrix &&
+           copied.projectiveTransform->calibrationRevision == 7,
+           "copying NormalizedFrame preserves the projective transform");
+}
+
 void testInvalidSourceIsRejected()
 {
     framecore::StandardFrame invalid;
@@ -354,6 +404,7 @@ int main()
     testRectangleMapsAllCornersAndRejectsInvalidInput();
     testNormalizedFrameRejectsMismatchedCoordinateProvenance();
     testSourceGeometryRevisionFlowsIntoAdaptorProvenance();
+    testRectifiedWebcamFrameRetainsProjectiveSourceMapping();
     testInvalidSourceIsRejected();
     testNormalizedFrameCopyOwnsIndependentPixels();
 

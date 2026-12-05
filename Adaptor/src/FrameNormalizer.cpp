@@ -81,6 +81,9 @@ CoordinateTransformV1 makeCoordinateTransform(
 {
     CoordinateTransformV1 transform;
     transform.inputWidth = targetWidth;
+    transform.toSpace = source.geometry && source.geometry->space ==
+        framecore::SourceGeometrySpace::RectifiedFramePixels
+        ? CoordinateSpace::RectifiedFramePixels : CoordinateSpace::StandardFramePixels;
     transform.inputHeight = targetHeight;
     transform.outputWidth = source.image.cols;
     transform.outputHeight = source.image.rows;
@@ -225,6 +228,32 @@ FrameNormalizationResult FrameNormalizer::normalize(
         result.frame.coordinateTransform = makeCoordinateTransform(
             source, sourceDescriptor, targetWidth, targetHeight,
             profile.aspectRatioPolicy());
+
+        if (source.geometry &&
+            source.geometry->space == framecore::SourceGeometrySpace::RectifiedFramePixels)
+        {
+            const double width = static_cast<double>(source.geometry->sourceWidth);
+            const double height = static_cast<double>(source.geometry->sourceHeight);
+            CoordinateTransformV2 projective;
+            projective.fromSpace = CoordinateSpace::RectifiedFramePixels;
+            projective.toSpace = CoordinateSpace::CameraSensorPixels;
+            projective.inputBounds = {0.0, 0.0, width, height};
+            projective.outputBounds = {0.0, 0.0, width, height};
+            projective.matrix = source.geometry->rectifiedToSource;
+            projective.validInputRegion.points = {
+                CoordinatePoint{0.0, 0.0}, CoordinatePoint{width, 0.0},
+                CoordinatePoint{width, height}, CoordinatePoint{0.0, height}
+            };
+            projective.sourceId = sourceDescriptor.sourceId;
+            projective.sourceSessionId = sourceDescriptor.sourceSessionId;
+            projective.sourceGeneration = sourceDescriptor.sourceGeneration.value_or(0);
+            projective.frameSequence = source.sequence;
+            projective.sourceGeometryRevision = source.geometry->revision;
+            projective.calibrationId = sourceDescriptor.sourceId;
+            projective.calibrationRevision = source.geometry->calibrationRevision;
+            projective.provenance = CoordinateTransformProvenance::UserCalibrated;
+            result.frame.projectiveTransform = std::move(projective);
+        }
 
         if (!result.frame.isValid() ||
             !result.frame.coordinateTransform->isValid())
