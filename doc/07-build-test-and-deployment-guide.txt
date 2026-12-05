@@ -906,3 +906,23 @@ powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location
 Launch the standalone Release package from the existing package location and run WGC, Recorded/OpenCV, and both physical Media Foundation camera scenarios. Retain the generated JSON report. Exercise Stop during Read, source replacement, Direct target destruction, Recorded seek/EOF, Webcam pending ReadSample/Flush, physical disconnect/preemption where safe, and graceful/forced worker retirement. Record absent child snapshots and unreaped/pipe states explicitly; do not infer cancellation from a worker kill.
 
 Compare diagnostics disabled/enabled on the same workload for CPU, memory, frame rate, latency, allocation count, and report size. No such measurements have been run yet. Diagnostics implementation is committed as `35b95ae08339c01e186608e4a608ef7f1a6afe36` / validation pending; all active backends remain Containment-only.
+
+
+## 42. Run #702 — DS-01 first hosted compile attempt and correction (2026-12-05)
+
+The Project Owner manually ran Windows Build and Test Run #702 on `develop` commit `4c0cf1ba7922c5ff6ce4a242e4a2cc38da332f6e`: [run #702](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47548165387).
+
+| Stage | Result | Duration |
+|---|---:|---:|
+| CMake Configure | PASS | 70.9 s |
+| Debug Build | FAIL | 114.4 s |
+| Debug CTest | NOT RUN | — |
+| Release Build / CTest | NOT RUN | — |
+| Release package upload | SKIPPED | — |
+| Runner report/log artifact upload | PASS | — |
+
+MSVC C2039 identified invalid calls to `cv::VideoCapture::getBackend()` in `RecordedFrameSource.cpp` and `WebcamCapture.cpp`; C2737 diagnostics were secondary. The public OpenCV capture API does not provide this member. The diagnostics records already carry the typed `Backend::OpenCvVideoCapture` identity, so the numeric backend ID was redundant. A source correction removes the invalid calls while retaining operation outcomes and the typed backend identity.
+
+The report artifact (`15945005103`) confirms vcpkg `PREFIX_RESTORE` from preparation run `47459426022`, 24 restored packages, 24 s binary restore and 4.2 s manifest installation. This was not an exact cache hit. The hosted runner was `win25-vs2026`, Visual Studio 18 2026, CMake 4.5.0.
+
+**Current evidence:** Run #702 failed at Debug Build; no test stage ran. The source correction is committed as a follow-up but has not been validated. Do not infer DS-01 build/test success or package readiness. No additional Actions run or local Build/CTest is authorized by this result alone; wait for the Project Owner's next explicit validation instruction.

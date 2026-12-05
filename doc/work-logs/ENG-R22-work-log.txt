@@ -926,3 +926,19 @@ A static consistency review found that the collector treated any historical drop
 - Updated the DS-01 design's bounded-storage semantics to match the implementation.
 
 This is a static code/test-definition correction only. No Build, CTest, GUI, hardware, profiling, package, or GitHub Actions run was performed; compile/test status remains UNKNOWN. The correction does not change capture behavior, cancellation, admission, or backend qualification.
+
+
+## 5.17 — Run #702 compile failure and OpenCV API correction (2026-12-05)
+
+**Hosted evidence:** The Project Owner dispatched Windows Build and Test Run #702, job `145761479322`, on branch `develop`, commit `4c0cf1ba7922c5ff6ce4a242e4a2cc38da332f6e`. Run URL: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47548165387
+
+- CMake Configure: PASS, 70.9 s.
+- Debug Build: FAIL, 114.4 s; MSVC C2039 at multiple sites in `RecordedFrameSource.cpp` and `WebcamCapture.cpp`: `cv::VideoCapture` has no public member named `getBackend`. Several C2737 errors were secondary consequences of those failed initializers.
+- Debug CTest, Release Build, Release CTest: NOT RUN because the Debug build stage failed.
+- Standalone Release package upload: SKIPPED. Validation report/log artifact upload: PASS (artifact `15945005103`).
+- vcpkg cache: `PREFIX_RESTORE`, matched the preparation run key; 24 packages restored; binary restore 24 s; manifest install 4.2 s. This was not an exact cache hit.
+- Runner: Windows `win25-vs2026`, Visual Studio 18 2026, CMake 4.5.0.
+
+**Root cause and correction prepared:** OpenCV's `cv::VideoCapture` API does not expose `getBackend()`. The typed diagnostics records already identify both source paths as `Backend::OpenCvVideoCapture`, so the unsupported native backend-ID query adds no required information. The correction removes the invalid calls and leaves outcome recording and the typed OpenCV backend identity intact. No OpenCV backend-name string, path, or device identifier is added to diagnostics.
+
+**Validation boundary:** Run #702 is FAILED; no CTest was executed. The source correction and this log update are committed separately below, but have not been built or tested. No new Actions run, local build, CTest, GUI, hardware, or package action was started. Wait for the Project Owner's explicit next validation instruction before any additional validation run.

@@ -669,7 +669,7 @@ WebcamCapture::discover(int maxIndex)
                 continue;
 
             cv::VideoCapture probe;
-            if (!probe.open(index, backendId))
+            if (!probe.open(index))
                 continue;
 
             cv::Mat frame;
@@ -729,7 +729,7 @@ bool WebcamCapture::open(int index, int backend)
     backend_ = backend;
     width_ = static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_WIDTH));
     height_ = static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_HEIGHT));
-    openTimer.setOutcome(framecore::diagnostics::Outcome::Completed, capture_.getBackend());
+    openTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
     return true;
 }
 
@@ -758,7 +758,7 @@ bool WebcamCapture::read(cv::Mat& frame)
 #endif
 
     framecore::diagnostics::ScopedStageTimer readTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Read, framecore::diagnostics::Stage::OpenCvRead, diagnosticsRequestId_, diagnosticsSourceGeneration_);
-    readTimer.setOutcome(framecore::diagnostics::Outcome::NoFrameYet, capture_.getBackend());
+    readTimer.setOutcome(framecore::diagnostics::Outcome::NoFrameYet);
     if (!capture_.isOpened() || !capture_.read(frame) || frame.empty())
     {
         frame.release();
@@ -767,7 +767,7 @@ bool WebcamCapture::read(cv::Mat& frame)
     }
 
     lastFrameCapturedAt_ = std::chrono::steady_clock::now();
-    readTimer.setOutcome(framecore::diagnostics::Outcome::Completed, capture_.getBackend());
+    readTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
     return true;
 }
 
@@ -808,10 +808,10 @@ void WebcamCapture::release()
 {
     if (capture_.isOpened())
     {
-        const int backendId = capture_.getBackend();
+        
         framecore::diagnostics::ScopedStageTimer releaseTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::OpenCvRelease, diagnosticsRequestId_, diagnosticsSourceGeneration_);
         capture_.release();
-        releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed, backendId);
+        releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed);
     }
     windowsCapture_.reset();
     cameraIndex_ = -1;

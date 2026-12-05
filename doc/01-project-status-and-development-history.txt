@@ -1622,3 +1622,12 @@ No build, test, GUI, hardware, performance, package, or Actions execution was pe
 ### Commit evidence for Section 98
 
 The DS-01 implementation and focused test definitions were committed to `develop` as `35b95ae08339c01e186608e4a608ef7f1a6afe36` (parent `498353fe66886fc23bc72993b30374a8bea7bb44`). The commit modifies 34 files and contains no file additions/deletions, CMake changes, or workflow changes. All 34 changed files were read back from that exact commit. No validation command or Actions run was executed; compile/test status remains UNKNOWN.
+
+
+## 99. 2026-12-05 — ENG-R22 DS-01 Run #702 compile failure and source correction
+
+The Project Owner manually dispatched Windows Build and Test Run #702 on `develop` commit `4c0cf1ba7922c5ff6ce4a242e4a2cc38da332f6e`. CMake Configure passed (70.9 s), but Debug Build failed after 114.4 s. MSVC C2039 identified calls to the nonexistent public API `cv::VideoCapture::getBackend()` in Recorded and Webcam OpenCV instrumentation; C2737 errors were secondary. CTest, Release Build/CTest, and standalone package upload were not reached. The diagnostics artifact uploaded successfully as artifact `15945005103`.
+
+The root cause was an unnecessary assumption that OpenCV exposes a numeric backend getter. The typed diagnostics backend field already identifies these operations as `OpenCvVideoCapture`; the follow-up source correction removes the invalid calls while preserving outcome recording and typed backend identity. The correction is committed on `develop`, but has not been built or tested. Run #702's vcpkg cache classification was `PREFIX_RESTORE` (24 packages; 24 s restore; 4.2 s manifest install), not an exact hit.
+
+**Disposition:** DS-01 implementation validation remains pending. No CTest ran; no Release package was produced. ENG-R22 remains IN PROGRESS and all active backends remain Containment-only / not Bounded-qualified. No new validation run was started.
