@@ -17,7 +17,9 @@ void runWorkerSession(const std::wstring&path){
  check(captureipc::WindowsNamedPipe::makeUniquePipeName(pipeName,error),"worker endpoint generated");check(captureipc::WindowsNamedPipe::makeSessionNonce(nonce,error),"session nonce generated");
  captureipc::WindowsNamedPipe pipe;check(pipe.createServer(pipeName,error),"restricted endpoint created");captureipc::WindowsWorkerProcess worker;
  check(worker.launch(path,{L"--pipe",pipeName},L"",error),"worker launched");check(pipe.accept(std::chrono::seconds(5),error),"worker connected");
- captureipc::WireMessage hello;hello.type=captureipc::MessageType::Hello;hello.requestId=1;hello.sessionNonce=nonce;check(pipe.send(hello,MaximumPayloadBytes,std::chrono::seconds(5),error),"Hello sent");
+ captureipc::WireMessage hello;hello.type=captureipc::MessageType::Hello;hello.requestId=1;hello.sessionNonce=nonce;
+ check(captureipc::encodeProtocolVersionPayload(hello.payload)==captureipc::ProtocolError::None,"protocol version payload encoded");
+ check(pipe.send(hello,MaximumPayloadBytes,std::chrono::seconds(5),error),"Hello sent");
  captureipc::WireMessage ack;check(pipe.receive(ack,MaximumPayloadBytes,std::chrono::seconds(5),error),"HelloAck received");
  std::uint16_t ackMajor=0,ackMinor=0;
  check(ack.type==captureipc::MessageType::HelloAck&&ack.requestId==1&&ack.sessionNonce==nonce&&

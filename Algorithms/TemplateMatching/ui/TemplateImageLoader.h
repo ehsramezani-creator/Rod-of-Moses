@@ -80,7 +80,7 @@ public:
 
         try
         {
-            cv::Mat encoded(1, bytes.size(), CV_8UC1,
+            cv::Mat encoded(1, static_cast<int>(bytes.size()), CV_8UC1,
                             const_cast<char*>(bytes.constData()));
             image = cv::imdecode(encoded, cv::IMREAD_COLOR);
         }
