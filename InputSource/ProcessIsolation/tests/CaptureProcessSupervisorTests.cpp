@@ -21,7 +21,7 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
  const auto video=std::filesystem::temp_directory_path()/("RodOfMoses_WorkerRecorded_"+suffix+".avi");
  {cv::VideoWriter writer(video.string(),cv::CAP_OPENCV_MJPEG,cv::VideoWriter::fourcc('M','J','P','G'),10.0,cv::Size(64,48));check(writer.isOpened(),"MJPEG fixture writer opens");for(int i=0;i<4;++i){cv::Mat image(48,64,CV_8UC3,cv::Scalar(i*35,90,150));writer.write(image);}writer.release();}
  captureipc::CaptureProcessSupervisor supervisor;std::string error;
- check(supervisor.start(workerPath,L"",MaxPayload,std::chrono::seconds(5),std::chrono::seconds(5),error),"Recorded worker starts and handshakes");
+ check(supervisor.start(workerPath,L"",MaxPayload,std::chrono::seconds(5),std::chrono::seconds(5),error,true),"Recorded worker starts with opt-in diagnostics and handshakes");
  captureipc::SourceConfiguration config;config.type=captureipc::WorkerSourceType::RecordedFile;config.filePathUtf8=video.string();std::vector<std::byte>openPayload;
  check(captureipc::encodeSourceConfiguration(config,openPayload)==captureipc::ProtocolError::None,"Recorded Open payload encoded");
  captureipc::WireMessage response;check(supervisor.request(captureipc::MessageType::Open,std::move(openPayload),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker opens generated video");
@@ -71,7 +71,42 @@ void runRecordedWorkerIntegration(const wchar_t*workerPath){
 
  check(supervisor.request(captureipc::MessageType::Close,{},std::chrono::seconds(5),std::chrono::seconds(5),response,error),"Recorded source closes");
  check(response.type==captureipc::MessageType::Status&&response.payload.empty(),"Close returns Status");
- check(supervisor.shutdown(std::chrono::seconds(5),std::chrono::seconds(5),error),"worker shutdown and confirmed reap");
+
+ std::vector<std::byte> diagnosticsCursor;
+ check(captureipc::encodeDiagnosticsCursor(0,diagnosticsCursor)==captureipc::ProtocolError::None,"diagnostics cursor encodes");
+ check(supervisor.request(captureipc::MessageType::DiagnosticsSnapshot,std::move(diagnosticsCursor),std::chrono::seconds(5),std::chrono::seconds(5),response,error),"worker diagnostics snapshot requested");
+ captureipc::DiagnosticSnapshot workerSnapshot;
+ check(response.type==captureipc::MessageType::DiagnosticsSnapshotResult&&
+       captureipc::decodeDiagnosticsSnapshot(response.payload,workerSnapshot)==captureipc::ProtocolError::None,
+       "worker diagnostics snapshot decodes");
+ check(workerSnapshot.backend==captureipc::DiagnosticBackend::RecordedOpenCv&&workerSnapshot.sourceGeneration==1,
+       "worker snapshot identifies the active Recorded backend and generation");
+ check(workerSnapshot.aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Open)].count==1&&
+       workerSnapshot.aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Read)].count==8&&
+       workerSnapshot.aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Seek)].count==1&&
+       workerSnapshot.aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Close)].count==1,
+       "worker snapshot aggregates Open, Read, Seek, and Close operations");
+
+ const auto parentSnapshot=supervisor.diagnosticsSnapshot();
+ check(parentSnapshot.has_value(),"parent lifecycle snapshot is available");
+ check(parentSnapshot->aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Start)].count==1&&
+       parentSnapshot->aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Open)].count==1&&
+       parentSnapshot->aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Read)].count==8&&
+       parentSnapshot->aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Seek)].count==1&&
+       parentSnapshot->aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Close)].count==1,
+       "parent snapshot correlates the complete source lifecycle");
+
+ captureipc::WireMessage finalResponse;
+ check(supervisor.shutdown(std::chrono::seconds(5),std::chrono::seconds(5),error,&finalResponse),"worker shutdown and confirmed reap");
+ captureipc::DiagnosticSnapshot finalWorkerSnapshot;
+ check(finalResponse.type==captureipc::MessageType::ShutdownResult&&
+       captureipc::decodeDiagnosticsSnapshot(finalResponse.payload,finalWorkerSnapshot)==captureipc::ProtocolError::None&&
+       finalWorkerSnapshot.aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Shutdown)].count==1,
+       "final worker snapshot includes the graceful Shutdown operation");
+ const auto finalParentSnapshot=supervisor.diagnosticsSnapshot();
+ check(finalParentSnapshot&&
+       finalParentSnapshot->aggregates[static_cast<std::size_t>(captureipc::DiagnosticOperation::Shutdown)].count==1,
+       "final parent snapshot includes graceful Shutdown");
  std::error_code ec;std::filesystem::remove(video,ec);check(!ec,"generated video fixture removed");
 }
 void runFaultCase(const wchar_t*worker,const wchar_t*mode,std::chrono::milliseconds timeout,const char*description,captureipc::MessageType type=captureipc::MessageType::Open,DWORD expectedExitCode=MAXDWORD){
