@@ -669,7 +669,7 @@ WebcamCapture::discover(int maxIndex)
                 continue;
 
             cv::VideoCapture probe;
-            if (!probe.open(index))
+            if (!probe.open(index, backendId))
                 continue;
 
             cv::Mat frame;
@@ -808,7 +808,6 @@ void WebcamCapture::release()
 {
     if (capture_.isOpened())
     {
-        
         framecore::diagnostics::ScopedStageTimer releaseTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::OpenCvRelease, diagnosticsRequestId_, diagnosticsSourceGeneration_);
         capture_.release();
         releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed);

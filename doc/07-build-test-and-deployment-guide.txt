@@ -921,7 +921,7 @@ The Project Owner manually ran Windows Build and Test Run #702 on `develop` comm
 | Release package upload | SKIPPED | — |
 | Runner report/log artifact upload | PASS | — |
 
-MSVC C2039 identified invalid calls to `cv::VideoCapture::getBackend()` in `RecordedFrameSource.cpp` and `WebcamCapture.cpp`; C2737 diagnostics were secondary. The public OpenCV capture API does not provide this member. The diagnostics records already carry the typed `Backend::OpenCvVideoCapture` identity, so the numeric backend ID was redundant. A source correction removes the invalid calls while retaining operation outcomes and the typed backend identity.
+MSVC C2039 identified invalid calls to `cv::VideoCapture::getBackend()` in `RecordedFrameSource.cpp` and `WebcamCapture.cpp`; C2737 diagnostics were secondary. The public OpenCV capture API does not provide this member. The diagnostics records already carry the typed `Backend::OpenCvVideoCapture` identity, so the numeric backend ID was redundant. A source correction removes the invalid `capture_.getBackend()` calls while retaining operation outcomes and the typed backend identity. The separate supported `probe.open(index, backendId)` camera-enumeration call is preserved.
 
 The report artifact (`15945005103`) confirms vcpkg `PREFIX_RESTORE` from preparation run `47459426022`, 24 restored packages, 24 s binary restore and 4.2 s manifest installation. This was not an exact cache hit. The hosted runner was `win25-vs2026`, Visual Studio 18 2026, CMake 4.5.0.
 

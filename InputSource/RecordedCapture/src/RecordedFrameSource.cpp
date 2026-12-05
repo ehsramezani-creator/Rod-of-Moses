@@ -122,7 +122,6 @@ bool RecordedFrameSource::isOpened() const
 
 void RecordedFrameSource::close() noexcept
 {
-    
     framecore::diagnostics::ScopedStageTimer timer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::OpenCvRelease, diagnosticsRequestId_, diagnosticsSourceGeneration_);
     timer.setOutcome(framecore::diagnostics::Outcome::Completed);
     if (capture_.isOpened())
