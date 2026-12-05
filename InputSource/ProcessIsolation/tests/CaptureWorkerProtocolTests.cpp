@@ -6,6 +6,16 @@
 namespace {
 void check(bool ok,const char* why){if(!ok){std::cerr<<"FAILED: "<<why<<'\n';std::exit(EXIT_FAILURE);}}
 captureipc::SessionNonce nonce(){captureipc::SessionNonce n{};n[0]=0xA5;n[7]=0x5A;n[15]=0xC3;return n;}
+void protocolVersionPayloadRoundTrips(){
+ std::vector<std::byte> payload;check(captureipc::encodeProtocolVersionPayload(payload)==captureipc::ProtocolError::None,"protocol version payload encodes");
+ std::uint16_t major=0,minor=0;
+ check(captureipc::decodeProtocolVersionPayload(payload,major,minor)==captureipc::ProtocolError::None&&
+       major==captureipc::ProtocolMajor&&minor==captureipc::ProtocolMinor,
+       "protocol version payload confirms exact major/minor");
+ payload.pop_back();
+ check(captureipc::decodeProtocolVersionPayload(payload,major,minor)==captureipc::ProtocolError::SizeMismatch,
+       "truncated protocol version payload rejected");
+}
 void messageRoundTrip(){
  captureipc::WireMessage in;in.type=captureipc::MessageType::Read;in.requestId=42;in.sessionNonce=nonce();
  in.payload={std::byte{1},std::byte{2},std::byte{0xFE}};
@@ -39,6 +49,9 @@ captureipc::FrameDescriptor frame(){
  captureipc::FrameDescriptor d;d.width=640;d.height=480;d.rowStride=1920;
  d.pixelFormat=captureipc::PixelFormat::Bgr24;d.payloadBytes=static_cast<std::uint64_t>(d.rowStride)*d.height;
  d.sourceGeneration=9;d.sequence=17;d.displayFrameNumber=21;d.capturedQpcTicks=123456;d.qpcFrequency=10000000;
+ captureipc::SourceGeometryDescriptor geometry;geometry.revision=11;geometry.sourceWidth=640;geometry.sourceHeight=480;
+ geometry.space=captureipc::SourceGeometrySpace::ClientPixels;geometry.sourceToDesktopAvailable=true;
+ geometry.sourceToDesktop={1.0,0.0,-1920.0,0.0,1.0,0.0};d.geometry=geometry;
  return d;
 }
 void frameRoundTripAndBounds(){
@@ -50,12 +63,18 @@ void frameRoundTripAndBounds(){
  check(out.width==in.width&&out.height==in.height&&out.rowStride==in.rowStride&&out.payloadBytes==in.payloadBytes,
  "frame dimensions round-trip");
  check(out.sequence==in.sequence&&out.sourceGeneration==in.sourceGeneration,"sequence/generation round-trip");
+ check(out.geometry.has_value()&&in.geometry.has_value()&&out.geometry->revision==in.geometry->revision&&
+       out.geometry->sourceToDesktop==in.geometry->sourceToDesktop,
+       "source geometry revision and desktop transform round-trip");
  check(out.capturedQpcTicks==in.capturedQpcTicks&&out.qpcFrequency==in.qpcFrequency,"QPC fields round-trip");
  check(captureipc::validateFrameDescriptor(in,320,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
  "width limit enforced");
  check(captureipc::validateFrameDescriptor(in,1920,1080,1024)==captureipc::ProtocolError::InvalidFrameMetadata,
  "frame byte limit enforced");
- auto bad=in;bad.rowStride=1;check(captureipc::validateFrameDescriptor(bad,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
+ auto bad=in;bad.geometry->revision=0;check(captureipc::validateFrameDescriptor(bad,1920,1080,16U*1024U*1024U)==captureipc::ProtocolError::InvalidFrameMetadata,"zero source geometry revision rejected");
+ bad=in;bad.geometry->sourceWidth=320;check(captureipc::validateFrameDescriptor(bad,1920,1080,16U*1024U*1024U)==captureipc::ProtocolError::InvalidFrameMetadata,"source geometry dimensions must match frame pixels");
+ bad=in;bad.geometry->sourceToDesktop[0]=std::numeric_limits<double>::infinity();check(captureipc::validateFrameDescriptor(bad,1920,1080,16U*1024U*1024U)==captureipc::ProtocolError::InvalidFrameMetadata,"non-finite source-to-desktop map rejected");
+ bad=in;bad.rowStride=1;check(captureipc::validateFrameDescriptor(bad,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
  "short stride rejected");
  bad=in;bad.rowStride=std::numeric_limits<std::uint32_t>::max();bad.height=std::numeric_limits<std::uint32_t>::max();
  bad.payloadBytes=std::numeric_limits<std::uint64_t>::max();
@@ -100,5 +119,5 @@ void sourceConfigurationSchemaThreeRoundTrips(){
  seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
 }
-int main(){messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
+int main(){protocolVersionPayloadRoundTrips();messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}

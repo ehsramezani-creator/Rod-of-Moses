@@ -1,5 +1,6 @@
 #include "CaptureWorkerProtocol.h"
 #include <bit>
+#include <cmath>
 #include <limits>
 #include <type_traits>
 namespace captureipc {
@@ -15,6 +16,15 @@ template<class T> bool readLE(std::span<const std::byte> in,std::size_t& off,T& 
  for(std::size_t i=0;i<sizeof(T);++i)bits|=static_cast<U>(std::to_integer<U>(in[off+i])<<static_cast<unsigned>(i*8U));
  off+=sizeof(T); if constexpr(std::is_signed_v<T>)value=std::bit_cast<T>(bits);else value=bits; return true;
 }
+void appendDouble(std::vector<std::byte>& out,double value)
+{
+ appendLE(out,std::bit_cast<std::uint64_t>(value));
+}
+bool readDouble(std::span<const std::byte> in,std::size_t& off,double& value)
+{
+ std::uint64_t bits=0;if(!readLE(in,off,bits))return false;
+ value=std::bit_cast<double>(bits);return true;
+}
 bool knownPixel(PixelFormat f) noexcept{return f==PixelFormat::Bgr24||f==PixelFormat::Bgra32||f==PixelFormat::Gray8;}
 std::uint64_t bpp(PixelFormat f) noexcept{switch(f){case PixelFormat::Bgr24:return 3;case PixelFormat::Bgra32:return 4;case PixelFormat::Gray8:return 1;}return 0;}
 bool validUtf8Path(const std::string& v) noexcept {
@@ -28,6 +38,18 @@ bool validUtf8Path(const std::string& v) noexcept {
 }
 bool isKnownMessageType(MessageType t) noexcept{auto v=static_cast<std::uint16_t>(t);return v>=1&&v<=17;}
 bool isZeroNonce(const SessionNonce& n) noexcept{for(auto b:n)if(b!=0)return false;return true;}
+ProtocolError encodeProtocolVersionPayload(std::vector<std::byte>& out)
+{
+ out.clear();appendLE(out,ProtocolMajor);appendLE(out,ProtocolMinor);
+ return out.size()==ProtocolVersionPayloadWireSize?ProtocolError::None:ProtocolError::SizeMismatch;
+}
+ProtocolError decodeProtocolVersionPayload(std::span<const std::byte> in,std::uint16_t& major,std::uint16_t& minor)
+{
+ major=0;minor=0;if(in.size()!=ProtocolVersionPayloadWireSize)return ProtocolError::SizeMismatch;
+ std::size_t offset=0;
+ if(!readLE(in,offset,major)||!readLE(in,offset,minor))return ProtocolError::Truncated;
+ return ProtocolError::None;
+}
 ProtocolError encodeMessage(const WireMessage&m,std::size_t max,std::vector<std::byte>&out){
  out.clear();if(!isKnownMessageType(m.type))return ProtocolError::InvalidMessageType;if(m.flags!=0)return ProtocolError::InvalidFlags;
  if(m.requestId==0||isZeroNonce(m.sessionNonce))return ProtocolError::InvalidRequestId;
@@ -54,15 +76,52 @@ ProtocolError validateFrameDescriptor(const FrameDescriptor&d,std::uint32_t mw,s
  const auto expected=static_cast<std::uint64_t>(d.rowStride)*d.height;if(d.payloadBytes!=expected||d.payloadBytes>mb)return ProtocolError::InvalidFrameMetadata;
  if(d.mediaTimestampDomain!=MediaTimestampDomain::Unknown&&d.mediaTimestampDomain!=MediaTimestampDomain::MediaTimeline)return ProtocolError::InvalidFrameMetadata;
  if((d.mediaTimestampDomain==MediaTimestampDomain::Unknown&&d.mediaTimestampNanoseconds!=0)||(d.mediaTimestampDomain==MediaTimestampDomain::MediaTimeline&&d.mediaTimestampNanoseconds<0))return ProtocolError::InvalidFrameMetadata;
+ if(d.geometry)
+ {
+  const auto& g=*d.geometry;
+  if(g.version!=1||!g.revision||g.sourceWidth!=d.width||g.sourceHeight!=d.height||
+     (g.space!=SourceGeometrySpace::SourceFramePixels&&g.space!=SourceGeometrySpace::CameraSensorPixels&&
+      g.space!=SourceGeometrySpace::ClientPixels&&g.space!=SourceGeometrySpace::WindowPixels))
+   return ProtocolError::InvalidFrameMetadata;
+  if(g.sourceToDesktopAvailable)
+  {
+   for(double v:g.sourceToDesktop)if(!std::isfinite(v))return ProtocolError::InvalidFrameMetadata;
+   const double det=g.sourceToDesktop[0]*g.sourceToDesktop[4]-g.sourceToDesktop[1]*g.sourceToDesktop[3];
+   if(!std::isfinite(det)||det==0.0)return ProtocolError::InvalidFrameMetadata;
+   const double w=static_cast<double>(g.sourceWidth),hh=static_cast<double>(g.sourceHeight);
+   const double corners[4][2]={{0,0},{w,0},{w,hh},{0,hh}};
+   for(const auto& p:corners)
+   {
+    const double x=g.sourceToDesktop[0]*p[0]+g.sourceToDesktop[1]*p[1]+g.sourceToDesktop[2];
+    const double y=g.sourceToDesktop[3]*p[0]+g.sourceToDesktop[4]*p[1]+g.sourceToDesktop[5];
+    if(!std::isfinite(x)||!std::isfinite(y))return ProtocolError::InvalidFrameMetadata;
+   }
+  }
+  else
+  {
+   for(double v:g.sourceToDesktop)if(v!=0.0)return ProtocolError::InvalidFrameMetadata;
+  }
+ }
  return ProtocolError::None;
 }
 ProtocolError encodeFrameDescriptor(const FrameDescriptor&d,std::vector<std::byte>&out){
- out.clear();out.reserve(FrameDescriptorWireSize);appendLE(out,d.width);appendLE(out,d.height);appendLE(out,d.rowStride);appendLE(out,static_cast<std::uint32_t>(d.pixelFormat));appendLE(out,d.payloadBytes);appendLE(out,d.sourceGeneration);appendLE(out,d.sequence);appendLE(out,d.displayFrameNumber);appendLE(out,d.capturedQpcTicks);appendLE(out,d.qpcFrequency);appendLE(out,d.mediaTimestampNanoseconds);out.push_back(static_cast<std::byte>(d.mediaTimestampDomain));for(int i=0;i<7;++i)out.push_back(std::byte{0});return out.size()==FrameDescriptorWireSize?ProtocolError::None:ProtocolError::InvalidFrameMetadata;
+ out.clear();out.reserve(FrameDescriptorWireSize);appendLE(out,d.width);appendLE(out,d.height);appendLE(out,d.rowStride);appendLE(out,static_cast<std::uint32_t>(d.pixelFormat));appendLE(out,d.payloadBytes);appendLE(out,d.sourceGeneration);appendLE(out,d.sequence);appendLE(out,d.displayFrameNumber);appendLE(out,d.capturedQpcTicks);appendLE(out,d.qpcFrequency);appendLE(out,d.mediaTimestampNanoseconds);out.push_back(static_cast<std::byte>(d.mediaTimestampDomain));for(int i=0;i<7;++i)out.push_back(std::byte{0});
+ if(d.geometry){const auto&g=*d.geometry;appendLE(out,g.version);appendLE(out,static_cast<std::uint32_t>(g.space));appendLE(out,g.revision);appendLE(out,g.sourceWidth);appendLE(out,g.sourceHeight);appendLE(out,static_cast<std::uint32_t>(g.sourceToDesktopAvailable?1:0));for(double v:g.sourceToDesktop)appendDouble(out,v);}
+ else {appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint64_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});appendLE(out,std::uint32_t{0});for(int i=0;i<6;++i)appendDouble(out,0.0);}
+ for(int i=0;i<4;++i)out.push_back(std::byte{0});
+ return out.size()==FrameDescriptorWireSize?ProtocolError::None:ProtocolError::InvalidFrameMetadata;
 }
 ProtocolError decodeFrameDescriptor(std::span<const std::byte>in,FrameDescriptor&d){
  d={};if(in.size()!=FrameDescriptorWireSize)return ProtocolError::SizeMismatch;std::size_t o=0;std::uint32_t pixel=0;
  if(!readLE(in,o,d.width)||!readLE(in,o,d.height)||!readLE(in,o,d.rowStride)||!readLE(in,o,pixel)||!readLE(in,o,d.payloadBytes)||!readLE(in,o,d.sourceGeneration)||!readLE(in,o,d.sequence)||!readLE(in,o,d.displayFrameNumber)||!readLE(in,o,d.capturedQpcTicks)||!readLE(in,o,d.qpcFrequency)||!readLE(in,o,d.mediaTimestampNanoseconds))return ProtocolError::Truncated;
- d.pixelFormat=static_cast<PixelFormat>(pixel);d.mediaTimestampDomain=static_cast<MediaTimestampDomain>(std::to_integer<std::uint8_t>(in[o++]));for(int i=0;i<7;++i)if(in[o++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;return ProtocolError::None;
+ d.pixelFormat=static_cast<PixelFormat>(pixel);d.mediaTimestampDomain=static_cast<MediaTimestampDomain>(std::to_integer<std::uint8_t>(in[o++]));for(int i=0;i<7;++i)if(in[o++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
+ std::uint32_t version=0,space=0,width=0,height=0,flags=0;std::uint64_t revision=0;std::array<double,6> matrix{};
+ if(!readLE(in,o,version)||!readLE(in,o,space)||!readLE(in,o,revision)||!readLE(in,o,width)||!readLE(in,o,height)||!readLE(in,o,flags))return ProtocolError::Truncated;
+ for(double&v:matrix)if(!readDouble(in,o,v))return ProtocolError::Truncated;
+ for(int i=0;i<4;++i)if(in[o++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
+ if(version==0){if(space||revision||width||height||flags)return ProtocolError::InvalidFrameMetadata;for(double v:matrix)if(v!=0.0)return ProtocolError::InvalidFrameMetadata;}
+ else {if(flags>1)return ProtocolError::InvalidFrameMetadata;SourceGeometryDescriptor g;g.version=version;g.space=static_cast<SourceGeometrySpace>(space);g.revision=revision;g.sourceWidth=width;g.sourceHeight=height;g.sourceToDesktopAvailable=flags==1;g.sourceToDesktop=matrix;d.geometry=g;}
+ return ProtocolError::None;
 }
 ProtocolError encodeSourceConfiguration(const SourceConfiguration&c,std::vector<std::byte>&out){
  out.clear();

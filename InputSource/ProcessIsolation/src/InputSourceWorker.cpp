@@ -37,6 +37,7 @@ bool sendFrame(captureipc::WindowsNamedPipe&pipe,const captureipc::WireMessage&r
  LARGE_INTEGER ticks{},freq{};if(!QueryPerformanceCounter(&ticks)||!QueryPerformanceFrequency(&freq)||ticks.QuadPart<0||freq.QuadPart<=0)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Worker monotonic clock query failed.",err);
  captureipc::FrameDescriptor d;d.width=w;d.height=h;d.rowStride=static_cast<std::uint32_t>(stride);d.pixelFormat=captureipc::PixelFormat::Bgr24;d.payloadBytes=bytes;d.sourceGeneration=generation;d.sequence=sequence;d.displayFrameNumber=displayFrameNumber;d.capturedQpcTicks=ticks.QuadPart;d.qpcFrequency=freq.QuadPart;
  if(f.mediaTimestamp&&f.mediaTimestamp->isValid()){if(f.mediaTimestamp->value.count()<0)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Negative media timestamp rejected.",err);d.mediaTimestampNanoseconds=f.mediaTimestamp->value.count();d.mediaTimestampDomain=captureipc::MediaTimestampDomain::MediaTimeline;}
+ if(f.geometry){captureipc::SourceGeometryDescriptor g;g.version=f.geometry->version;g.revision=f.geometry->revision;g.sourceWidth=f.geometry->sourceWidth;g.sourceHeight=f.geometry->sourceHeight;g.space=static_cast<captureipc::SourceGeometrySpace>(f.geometry->space);g.sourceToDesktopAvailable=f.geometry->sourceToDesktopAvailable;g.sourceToDesktop=f.geometry->sourceToDesktop;d.geometry=g;}
  if(captureipc::validateFrameDescriptor(d,MaxWidth,MaxHeight,MaxFrameBytes)!=captureipc::ProtocolError::None)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Frame descriptor failed protocol validation.",err);
  std::vector<std::byte>p;if(captureipc::encodeFrameDescriptor(d,p)!=captureipc::ProtocolError::None)return sendError(pipe,req,captureipc::WorkerErrorCode::InvalidFrame,"Frame descriptor encoding failed.",err);
  p.reserve(captureipc::FrameDescriptorWireSize+static_cast<std::size_t>(bytes));for(int y=0;y<bgr.rows;++y){const auto*row=bgr.ptr<std::uint8_t>(y);for(std::uint64_t x=0;x<stride;++x)p.push_back(static_cast<std::byte>(row[x]));}
@@ -46,8 +47,13 @@ class WinrtApartment final{public:bool initialize()noexcept{try{winrt::init_apar
 int runWorker(const std::wstring&name){
  captureipc::WindowsNamedPipe pipe;std::string error;if(!pipe.connectClient(name,error)){std::cerr<<"worker pipe connect failed: "<<error<<'\n';return 10;}
  captureipc::WireMessage hello;if(!pipe.receive(hello,ControlMax,IoDeadline,error)){std::cerr<<"worker Hello receive failed: "<<error<<'\n';return 11;}
- if(hello.type!=captureipc::MessageType::Hello||!hello.payload.empty()||!hello.requestId||captureipc::isZeroNonce(hello.sessionNonce))return 12;
- captureipc::WireMessage ack;ack.type=captureipc::MessageType::HelloAck;ack.requestId=hello.requestId;ack.sessionNonce=hello.sessionNonce;if(!pipe.send(ack,ControlMax,IoDeadline,error))return 13;
+ std::uint16_t peerMajor=0,peerMinor=0;
+ if(hello.type!=captureipc::MessageType::Hello||!hello.requestId||captureipc::isZeroNonce(hello.sessionNonce)||
+    captureipc::decodeProtocolVersionPayload(hello.payload,peerMajor,peerMinor)!=captureipc::ProtocolError::None||
+    peerMajor!=captureipc::ProtocolMajor||peerMinor!=captureipc::ProtocolMinor)return 12;
+ captureipc::WireMessage ack;ack.type=captureipc::MessageType::HelloAck;ack.requestId=hello.requestId;ack.sessionNonce=hello.sessionNonce;
+ if(captureipc::encodeProtocolVersionPayload(ack.payload)!=captureipc::ProtocolError::None||
+    !pipe.send(ack,ControlMax,IoDeadline,error))return 13;
  std::unique_ptr<framecore::IFrameSource>source;std::uint64_t sequence=0,sourceGeneration=0;captureipc::WorkerSourceType activeType=captureipc::WorkerSourceType::RecordedFile;captureipc::SourceConfiguration activeConfiguration;WinrtApartment winrtApartment;
  auto closeSource=[&](){if(source){source->close();source.reset();}winrtApartment.reset();sequence=0;activeConfiguration={};};
  for(;;){

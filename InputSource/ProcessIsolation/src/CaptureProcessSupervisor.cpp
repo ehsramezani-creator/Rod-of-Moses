@@ -169,6 +169,12 @@ bool CaptureProcessSupervisor::start(
     hello.type = MessageType::Hello;
     hello.requestId = impl_->nextRequestId++;
     hello.sessionNonce = impl_->nonce;
+    if (encodeProtocolVersionPayload(hello.payload) != ProtocolError::None)
+    {
+        error = "Could not encode the capture-worker protocol version handshake.";
+        impl_->failAndReap(terminationTimeout, error, nullptr);
+        return false;
+    }
     if (!impl_->pipe.send(hello, impl_->maximumPayloadBytes, remainingUntil(deadline), error))
     {
         impl_->failAndReap(terminationTimeout, error, "Worker handshake request could not be sent.");
@@ -181,9 +187,12 @@ bool CaptureProcessSupervisor::start(
         impl_->failAndReap(terminationTimeout, error, "Worker handshake response was not received.");
         return false;
     }
+    std::uint16_t peerMajor = 0, peerMinor = 0;
     if (acknowledgement.type != MessageType::HelloAck ||
         acknowledgement.requestId != hello.requestId ||
-        acknowledgement.sessionNonce != impl_->nonce || !acknowledgement.payload.empty())
+        acknowledgement.sessionNonce != impl_->nonce ||
+        decodeProtocolVersionPayload(acknowledgement.payload, peerMajor, peerMinor) != ProtocolError::None ||
+        peerMajor != ProtocolMajor || peerMinor != ProtocolMinor)
     {
         error = "Worker handshake response has an invalid type, request ID, session nonce, or payload.";
         impl_->failAndReap(terminationTimeout, error, nullptr);

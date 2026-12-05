@@ -19,7 +19,11 @@ void runWorkerSession(const std::wstring&path){
  check(worker.launch(path,{L"--pipe",pipeName},L"",error),"worker launched");check(pipe.accept(std::chrono::seconds(5),error),"worker connected");
  captureipc::WireMessage hello;hello.type=captureipc::MessageType::Hello;hello.requestId=1;hello.sessionNonce=nonce;check(pipe.send(hello,MaximumPayloadBytes,std::chrono::seconds(5),error),"Hello sent");
  captureipc::WireMessage ack;check(pipe.receive(ack,MaximumPayloadBytes,std::chrono::seconds(5),error),"HelloAck received");
- check(ack.type==captureipc::MessageType::HelloAck&&ack.requestId==1&&ack.sessionNonce==nonce&&ack.payload.empty(),"HelloAck correlates request and session");
+ std::uint16_t ackMajor=0,ackMinor=0;
+ check(ack.type==captureipc::MessageType::HelloAck&&ack.requestId==1&&ack.sessionNonce==nonce&&
+       captureipc::decodeProtocolVersionPayload(ack.payload,ackMajor,ackMinor)==captureipc::ProtocolError::None&&
+       ackMajor==captureipc::ProtocolMajor&&ackMinor==captureipc::ProtocolMinor,
+       "HelloAck correlates session and confirms exact protocol version");
  captureipc::WireMessage open;open.type=captureipc::MessageType::Open;open.requestId=2;open.sessionNonce=nonce;check(pipe.send(open,MaximumPayloadBytes,std::chrono::seconds(5),error),"malformed Open sent");
  captureipc::WireMessage response;check(pipe.receive(response,MaximumPayloadBytes,std::chrono::seconds(5),error),"invalid-config response received");
  check(response.type==captureipc::MessageType::Error&&response.requestId==2&&response.sessionNonce==nonce,"malformed Open response correlated");

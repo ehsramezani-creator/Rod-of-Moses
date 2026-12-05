@@ -124,6 +124,20 @@ CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCont
         }
         const auto receivedAt = std::chrono::steady_clock::now();
         frame.rawFrame.capturedAt = receivedAt;
+        if (descriptor.geometry)
+        {
+            framecore::SourceGeometryV1 geometry;
+            geometry.version = descriptor.geometry->version;
+            geometry.revision = descriptor.geometry->revision;
+            geometry.sourceWidth = descriptor.geometry->sourceWidth;
+            geometry.sourceHeight = descriptor.geometry->sourceHeight;
+            geometry.space = static_cast<framecore::SourceGeometrySpace>(
+                descriptor.geometry->space);
+            geometry.sourceToDesktopAvailable =
+                descriptor.geometry->sourceToDesktopAvailable;
+            geometry.sourceToDesktop = descriptor.geometry->sourceToDesktop;
+            frame.rawFrame.geometry = geometry;
+        }
         LARGE_INTEGER currentQpc{};
         if (descriptor.qpcFrequency > 0 && descriptor.capturedQpcTicks >= 0 &&
             QueryPerformanceCounter(&currentQpc) &&

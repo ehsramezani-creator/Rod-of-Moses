@@ -105,8 +105,12 @@ int runRawWireFault(const std::wstring& pipeName, const std::wstring& mode)
         return 30;
 
     captureipc::WireMessage hello;
+    std::uint16_t peerMajor = 0, peerMinor = 0;
     if (!readMessage(pipe, hello) || hello.type != captureipc::MessageType::Hello ||
-        hello.requestId == 0 || captureipc::isZeroNonce(hello.sessionNonce))
+        hello.requestId == 0 || captureipc::isZeroNonce(hello.sessionNonce) ||
+        captureipc::decodeProtocolVersionPayload(hello.payload, peerMajor, peerMinor) !=
+            captureipc::ProtocolError::None ||
+        peerMajor != captureipc::ProtocolMajor || peerMinor != captureipc::ProtocolMinor)
     {
         CloseHandle(pipe);
         return 31;
@@ -116,6 +120,12 @@ int runRawWireFault(const std::wstring& pipeName, const std::wstring& mode)
     acknowledgement.type = captureipc::MessageType::HelloAck;
     acknowledgement.requestId = hello.requestId;
     acknowledgement.sessionNonce = hello.sessionNonce;
+    if (captureipc::encodeProtocolVersionPayload(acknowledgement.payload) !=
+        captureipc::ProtocolError::None)
+    {
+        CloseHandle(pipe);
+        return 32;
+    }
     std::vector<std::byte> wire;
     if (!writeMessage(pipe, acknowledgement, wire))
     {
@@ -214,14 +224,19 @@ int wmain(int argc, wchar_t** argv)
     std::string error;
     if (!pipe.connectClient(argv[2], error)) return 10;
     captureipc::WireMessage hello;
+    std::uint16_t peerMajor = 0, peerMinor = 0;
     if (!pipe.receive(hello, MaximumPayloadBytes, std::chrono::seconds(5), error) ||
         hello.type != captureipc::MessageType::Hello || hello.requestId == 0 ||
-        captureipc::isZeroNonce(hello.sessionNonce)) return 11;
+        captureipc::isZeroNonce(hello.sessionNonce) ||
+        captureipc::decodeProtocolVersionPayload(hello.payload, peerMajor, peerMinor) !=
+            captureipc::ProtocolError::None ||
+        peerMajor != captureipc::ProtocolMajor || peerMinor != captureipc::ProtocolMinor) return 11;
     captureipc::WireMessage ack;
     ack.type = captureipc::MessageType::HelloAck;
     ack.requestId = hello.requestId;
     ack.sessionNonce = hello.sessionNonce;
-    if (!pipe.send(ack, MaximumPayloadBytes, std::chrono::seconds(5), error)) return 12;
+    if (captureipc::encodeProtocolVersionPayload(ack.payload) != captureipc::ProtocolError::None ||
+        !pipe.send(ack, MaximumPayloadBytes, std::chrono::seconds(5), error)) return 12;
     if (mode == L"disconnect") return 0;
     if (mode == L"pipe-loss")
     {

@@ -3,12 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <optional>
 #include <string>
 #include <vector>
 namespace captureipc {
 inline constexpr std::uint32_t WireMagic=0x434D4F52U;
-inline constexpr std::uint16_t ProtocolMajor=1, ProtocolMinor=2;
-inline constexpr std::size_t WireHeaderSize=44, FrameDescriptorWireSize=80;
+inline constexpr std::uint16_t ProtocolMajor=1, ProtocolMinor=3;
+inline constexpr std::size_t WireHeaderSize=44, FrameDescriptorWireSize=160;
+inline constexpr std::size_t ProtocolVersionPayloadWireSize=4;
 inline constexpr std::size_t MaximumSourcePathBytes=32768, MaximumDeviceIdBytes=8192, MaximumWindowClassBytes=1024;
 inline constexpr std::size_t SourceConfigurationHeaderWireSize=60, SourceMetadataWireSize=40, SeekRequestWireSize=24;
 using SessionNonce=std::array<std::uint8_t,16>;
@@ -18,7 +20,16 @@ enum class ProtocolError { None,Truncated,BadMagic,UnsupportedVersion,InvalidMes
 struct WireMessage final { MessageType type=MessageType::Error; std::uint16_t flags=0; std::uint64_t requestId=0; SessionNonce sessionNonce{}; std::vector<std::byte> payload; };
 enum class PixelFormat:std::uint32_t { Bgr24=1,Bgra32=2,Gray8=3 };
 enum class MediaTimestampDomain:std::uint8_t { Unknown=0,MediaTimeline=1 };
-struct FrameDescriptor final { std::uint32_t width=0,height=0,rowStride=0; PixelFormat pixelFormat=PixelFormat::Bgr24; std::uint64_t payloadBytes=0,sourceGeneration=0,sequence=0,displayFrameNumber=0; std::int64_t capturedQpcTicks=0,qpcFrequency=0,mediaTimestampNanoseconds=0; MediaTimestampDomain mediaTimestampDomain=MediaTimestampDomain::Unknown; };
+enum class SourceGeometrySpace : std::uint32_t { SourceFramePixels=0, CameraSensorPixels=1, ClientPixels=2, WindowPixels=3 };
+struct SourceGeometryDescriptor final {
+ std::uint32_t version=1;
+ std::uint64_t revision=0;
+ std::uint32_t sourceWidth=0,sourceHeight=0;
+ SourceGeometrySpace space=SourceGeometrySpace::SourceFramePixels;
+ bool sourceToDesktopAvailable=false;
+ std::array<double,6> sourceToDesktop{};
+};
+struct FrameDescriptor final { std::uint32_t width=0,height=0,rowStride=0; PixelFormat pixelFormat=PixelFormat::Bgr24; std::uint64_t payloadBytes=0,sourceGeneration=0,sequence=0,displayFrameNumber=0; std::int64_t capturedQpcTicks=0,qpcFrequency=0,mediaTimestampNanoseconds=0; MediaTimestampDomain mediaTimestampDomain=MediaTimestampDomain::Unknown; std::optional<SourceGeometryDescriptor> geometry; };
 enum class WorkerSourceType:std::uint16_t { RecordedFile=1,WebcamDevice=2,DirectWindow=3 };
 struct SourceConfiguration final {
  WorkerSourceType type=WorkerSourceType::RecordedFile;
@@ -33,6 +44,8 @@ struct SourceConfiguration final {
 };
 struct SourceMetadata final { std::uint32_t width=0,height=0; std::uint64_t frameCount=0,fpsMicro=0,durationNanoseconds=0,sourceGeneration=0; };
 struct SeekRequest final { std::uint64_t targetNanoseconds=0,rangeStartNanoseconds=0,rangeEndNanoseconds=0; };
+ProtocolError encodeProtocolVersionPayload(std::vector<std::byte>&);
+ProtocolError decodeProtocolVersionPayload(std::span<const std::byte>,std::uint16_t&,std::uint16_t&);
 ProtocolError encodeMessage(const WireMessage&,std::size_t,std::vector<std::byte>&);
 ProtocolError decodeMessage(std::span<const std::byte>,std::size_t,WireMessage&);
 ProtocolError validateFrameDescriptor(const FrameDescriptor&,std::uint32_t,std::uint32_t,std::uint64_t);
