@@ -130,8 +130,15 @@ if(WIN32)
  if(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT)
   add_dependencies(InputSourceApp InputSourceWorker)
   set(INPUTSOURCE_DEPLOY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build-package/$<CONFIG>")
+  # Pass the selected Visual Studio instance and toolset to the post-build
+  # deployment script; cmake -P runs in a separate process and does not inherit
+  # CMake configure-time variables automatically.
+  set(INPUTSOURCE_VS_INSTALLATION_DIR "${CMAKE_GENERATOR_INSTANCE}")
+  if(INPUTSOURCE_VS_INSTALLATION_DIR MATCHES "^([^,]+)")
+   set(INPUTSOURCE_VS_INSTALLATION_DIR "${CMAKE_MATCH_1}")
+  endif()
   add_custom_command(TARGET InputSourceApp POST_BUILD
-   COMMAND "${CMAKE_COMMAND}" "-DAPP_DIR=$<TARGET_FILE_DIR:InputSourceApp>" "-DWORKER_SOURCE=$<TARGET_FILE:InputSourceWorker>" "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}" "-DCONFIG=$<CONFIG>" "-DQT_PLUGIN_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/,>Qt6/plugins" "-DQT_DLL_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/bin,bin>" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
+   COMMAND "${CMAKE_COMMAND}" "-DAPP_DIR=$<TARGET_FILE_DIR:InputSourceApp>" "-DWORKER_SOURCE=$<TARGET_FILE:InputSourceWorker>" "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}" "-DCONFIG=$<CONFIG>" "-DVS_INSTALLATION_DIR=${INPUTSOURCE_VS_INSTALLATION_DIR}" "-DVS_PLATFORM_TOOLSET=${CMAKE_VS_PLATFORM_TOOLSET}" "-DQT_PLUGIN_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/,>Qt6/plugins" "-DQT_DLL_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/bin,bin>" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
    VERBATIM COMMENT "Deploying standalone InputSourceApp and InputSourceWorker")
  endif()
 endif()
