@@ -750,3 +750,56 @@ Observed stage timings are recorded above. The full run took approximately 7 min
 - CMake `CMAKE_GENERATOR_INSTANCE`: https://cmake.org/cmake/help/latest/variable/CMAKE_GENERATOR_INSTANCE.html
 - CMake `CMAKE_VS_PLATFORM_TOOLSET`: https://cmake.org/cmake/help/latest/variable/CMAKE_GENERATOR_TOOLSET.html
 - Microsoft Visual C++ Redistributable deployment: https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170
+
+## 15. Preventing recurrence of Windows CI performance regressions — 2026-12-05
+
+**Purpose:** Preserve the successful Run #698 performance result and prevent a silent return to multi-hour vcpkg/CMake Configure times. This section records preventive controls and diagnostic steps; it does not authorize workflow/source changes or another hosted run.
+
+### 15.1 Verified baseline and measurement boundary
+
+Run #698 (47505867605, commit 1a2106f) is the current successful hosted reference: Configure aggregate 59.71 s; Debug Build 129.95 s; Debug CTest 8.27 s (43/43); Release Build 154.90 s; Release CTest 6.04 s (43/43); total run approximately 7 min 11 s. The vcpkg cache restore supplied 24 packages in about 25 s.
+
+**Important timing qualification:** the 59.71-second step is not pure CMake configure time. In tools/rod-dev.ps1, the Invoke-Step -Name 'CMake configure' stopwatch wraps Invoke-Configure; that function first runs New-SourceSnapshot (tracked-file copy, SHA-256 manifest generation and dependency invalidation) and only then invokes CMake. CMake's vcpkg toolchain may also run manifest installation during configure. Therefore the recorded duration is an aggregate of source-snapshot preparation, vcpkg manifest work, and CMake configure/generate. Do not attribute all of it to CMake itself.
+
+One successful run is a baseline observation, not a statistical guarantee or a fixed timing SLA.
+
+### 15.2 Preventive controls to preserve
+
+1. **Keep the dependency graph deterministic.** Retain the committed builtin-baseline in InputSource/vcpkg.json; update it deliberately, not to an unpinned moving baseline. Keep the target triplet explicit (x64-windows) and record the selected Visual Studio instance/toolset, MSVC compiler, CMake, vcpkg revision, PowerShell, runner image/version, manifest hash and cache epoch for each benchmark.
+2. **Preserve the current binary-cache design.** Keep the manifest-hash, Windows runner-family, triplet and explicit cache-epoch key components. Let vcpkg's ABI calculation decide whether a binary package is compatible. Its ABI inputs include compiler executables/version, triplet, features, dependency ABI hashes, CMake/PowerShell versions and relevant port/toolchain inputs. A broad GitHub cache restore is only candidate archive availability; it does not prove that every package was an ABI hit.
+3. **Verify cache behavior at package level.** For every performance investigation, record whether the GitHub action had an exact key hit, prefix restore, or complete miss; then inspect vcpkg output for binary-cache hits, ABI misses and source builds. Record package count and elapsed restore/install time. Run #698's 24 packages / about 25 seconds is the current reference evidence.
+4. **Treat cache as disposable.** GitHub may evict inactive caches or caches under storage pressure. The repository's actual retention setting was not readable through the available connection and was not changed; do not claim a 90-day setting is active. If the cache is absent/incompatible, use the existing dependency-preparation workflow only when needed and with the required owner authorization. Do not add a periodic cache-refresh schedule merely to keep entries alive.
+5. **Keep the current workflow separation and build-tree boundary.** Automation fixtures, dependency-cache preparation and application Build/Test remain separate workflows. Keep Configure, Debug/Release Build/CTest and package/report collection in the same application job. Do not cache or transfer the complete CMake/MSBuild build directory between hosted runners; its generated state is runner/path/toolchain-sensitive.
+6. **Do not disable manifest installation prematurely.** VCPKG_MANIFEST_INSTALL=OFF is safe only after the application job has a complete, verified, compatible installed dependency tree at the exact path CMake expects. The current workflow restores binary/download caches, not a proven reusable installed tree. A binary-cache hit does not itself satisfy this condition.
+7. **Do not bypass ABI safeguards.** Do not disable compiler tracking, force stale binaries, use --head for routine CI, or broaden cache keys in a way that permits incompatible package reuse. Correctness takes precedence over a faster but ABI-unsafe restore.
+
+### 15.3 Early-warning measurements and diagnostics
+
+The next controlled performance-instrumentation change should expose separate durations for:
+- source snapshot copy and tracked-file hashing/invalidation;
+- vcpkg manifest install/restore, with package-level cache/build outcomes;
+- CMake configure and generate after dependency work;
+- Debug and Release Build and CTest (already reported as separate stages).
+
+For a focused CMake-script investigation, CMake 3.18+ supports --profiling-format=google-trace with --profiling-output=<file>. This profiles CMake script execution; it does not account for the full external vcpkg process, source snapshot, downloads, extraction or compiler work. Use it as an opt-in diagnostic, not as a substitute for end-to-end phase timing. Use vcpkg's documented binary-cache troubleshooting/debug output only in a diagnostic run when package ABI/cache behavior is unclear; avoid permanently flooding ordinary CI logs.
+
+Establish a rolling baseline from at least 3–5 comparable successful application runs before enforcing hard limits. Compare like-for-like runner image, toolchain, manifest, triplet and cache state. A provisional alert policy may flag a Configure aggregate above 2× the rolling median and treat above 3× as an investigation trigger; these are proposed alerts, not current workflow rules or failure thresholds. A cache miss, changed runner image/toolchain, or changed manifest must be annotated so timing comparisons are not misleading.
+
+### 15.4 Change-control rules
+
+- Do not change windows-latest to another runner label solely on assumption. First record the actual image/toolchain drift and compare a controlled run; pinning a major image label can reduce one source of drift but does not freeze the image contents.
+- Do not change cache retention, cache keys, manifest-install behavior, runner size, or parallelism as an unmeasured reaction to one slow run.
+- When a regression appears, preserve the run ID/commit, exact step logs, cache restore classification, package-level vcpkg decisions, runner image/toolchain versions and phase timings before proposing a fix.
+- Change one factor at a time, compare against the Run #698 reference and subsequent stable-run median, and retain full Build/CTest correctness evidence.
+- All new workflow dispatches and workflow/source modifications remain subject to the existing owner-approval rules. No workflow was run and no workflow/source configuration was changed for this documentation update.
+
+### 15.5 Research references (official documentation; checked 2026-12-05)
+
+- GitHub Actions dependency caching, cache use cases and limitations: https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching
+- GitHub Actions cache key matching and restore-key behavior: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching
+- vcpkg CMake integration and VCPKG_MANIFEST_INSTALL: https://learn.microsoft.com/en-us/vcpkg/users/buildsystems/cmake-integration
+- vcpkg binary caching and ABI hash inputs: https://learn.microsoft.com/en-us/vcpkg/reference/binarycaching
+- vcpkg binary-cache troubleshooting / ABI mismatch diagnosis: https://learn.microsoft.com/en-us/vcpkg/users/binarycaching-troubleshooting
+- vcpkg manifest mode and per-manifest installed trees: https://learn.microsoft.com/en-us/vcpkg/consume/manifest-mode
+- CMake profiling options (--profiling-format, --profiling-output): https://cmake.org/cmake/help/latest/manual/cmake.1.html
+- GitHub-hosted runner image definitions and image-change history: https://github.com/actions/runner-images

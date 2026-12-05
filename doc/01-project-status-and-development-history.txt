@@ -1508,3 +1508,21 @@ The missing-`VCToolsRedistDir` defect is CLOSED: the selected-instance/toolset f
 AUTO-R07 is **partially complete, not fully closed**. The dedicated Windows Automation Tests workflow still needs a post-split acceptance run, and the Project Owner must perform and report the clean-machine Release launch. Run #698 did not dispatch the automation workflow and did not perform a clean-machine launch. Any further workflow dispatch remains subject to explicit owner authorization.
 
 Detailed technical evidence: document 11 Section 14 and document 10 Section 26.82. Remaining actions: central backlog AUTO-R07.
+
+## 91. 2026-12-05 — Windows CI performance-regression prevention research
+
+After Run #698 established a successful hosted Windows application-validation baseline, the Project Owner requested an internet-backed prevention review so the repository would not silently regress to the earlier multi-hour Configure behavior.
+
+The live develop workflow and tools/rod-dev.ps1 were reviewed. The measured CMake configure stage is an aggregate: the stopwatch begins before source-snapshot copy/hash/invalidation and includes the subsequent CMake invocation, within which vcpkg manifest installation may occur. The 59.71-second Run #698 value is therefore not pure CMake configure/generate time.
+
+The research confirmed that vcpkg binary package reuse depends on ABI compatibility, including compiler/toolchain and other build inputs; a GitHub cache restore alone does not establish package-level hits. GitHub caches are disposable and may be evicted; the repository's configured retention value remains unknown and was not changed. CMake provides optional Google Trace profiling for CMake-script execution, but that does not measure external vcpkg work or source-snapshot preparation.
+
+**Preventive plan recorded:**
+- Preserve the pinned vcpkg baseline, explicit x64-windows triplet, current binary/download cache key structure, and current workflow responsibility split.
+- Record runner image/version, Visual Studio/toolset/MSVC, CMake, vcpkg and PowerShell versions, manifest hash, cache restore classification and package-level ABI/cache outcomes.
+- Separate source-snapshot, vcpkg manifest-install, and CMake configure/generate timings before attributing a regression to a specific component.
+- Keep the CMake/MSBuild build tree runner-local; do not disable manifest installation until a complete compatible installed tree is demonstrably available to the application job.
+- Collect 3–5 comparable successful runs before defining a rolling median and performance alert thresholds.
+- Do not add scheduled cache warming, alter runner/cache settings, or dispatch workflows without separate explicit owner approval.
+
+The full research references and operational safeguards are in document 11 Section 15; the technical decision is document 10 Section 26.83. AUTO-R08 was added to the central backlog for measured instrumentation and prevention work. This update changes documentation only: no workflow/source/cache/runner settings were changed, no workflow was dispatched, and no new hosted execution was performed.

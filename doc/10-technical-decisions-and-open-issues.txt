@@ -1835,3 +1835,20 @@ The uploaded Release ZIP (artifact ID `15927455179`, 15,113,315 bytes) was downl
 **Disposition: CLOSED for the missing-`VCToolsRedistDir` defect.** The fallback is no longer merely statically implemented; it has passed hosted Release Build/CTest and package-content inspection. Do not reopen without contrary evidence. The vcpkg cache restoration is also confirmed (24 packages restored in about 25 seconds) and remains CLOSED.
 
 **Boundary:** this does not establish a successful launch on a clean machine. That and post-split execution of the dedicated Windows Automation Tests workflow remain separate AUTO-R07 acceptance items. Run #698 did not perform either. See document 11 Section 14 and AUTO-R07 in the central backlog.
+
+## 26.83 Windows CI performance-regression prevention — 2026-12-05
+
+**Decision:** preserve the Run #698 hosted baseline (Configure aggregate 59.71 s; full application workflow about 7 min 11 s; 86/86 tests passed) and add evidence-driven performance monitoring before changing the workflow again.
+
+**Key technical finding:** the CMake configure duration emitted by rod-dev.ps1 is an aggregate. Its stopwatch includes source-snapshot copy/hash/invalidation before the CMake executable is called; the vcpkg CMake toolchain may also install manifest dependencies during configure. The 59.71 s result must not be reported as pure CMake configure/generate time.
+
+**Accepted preventive principles:**
+1. Keep the manifest baseline pinned, triplet explicit, and toolchain/runner versions recorded. Changes to compiler, CMake, PowerShell, triplet, features, ports or toolchain inputs can change vcpkg package ABI and cause rebuilds.
+2. Preserve the current vcpkg binary/download cache design and its manifest/runner-family/triplet/epoch key. Inspect both GitHub exact/prefix/miss status and vcpkg package-level ABI/cache outcomes; a cache restore is not proof that all packages were binary hits.
+3. Treat GitHub cache as disposable. Its actual repository retention setting remains unknown and unchanged. Do not reopen cache-retention work absent new evidence; run dependency preparation only when required and authorized.
+4. Do not cache/transfer the full CMake/MSBuild build tree between hosted runners. Do not set VCPKG_MANIFEST_INSTALL=OFF until a complete compatible installed tree is demonstrably available to the application job.
+5. Measure source snapshot, vcpkg manifest work, CMake configure/generate and package-level decisions separately. CMake's Google Trace profiling is an optional CMake-script diagnostic, not a full measure of vcpkg or snapshot work.
+6. Collect 3–5 comparable successful runs before setting hard thresholds. Use a rolling median and investigate a provisional >2× warning / >3× investigation trigger; these are proposed monitoring thresholds, not active CI policy.
+7. Do not switch runner labels, alter cache behavior, add scheduled cache warming, increase runner size or parallelize builds without measurements and owner approval.
+
+This is a documentation/research decision only. No workflow, source, cache setting, runner setting, dispatch, or hosted execution was changed. The detailed prevention plan and official references are in document 11 Section 15. A new tracked follow-up, AUTO-R08, is registered in the central backlog.
