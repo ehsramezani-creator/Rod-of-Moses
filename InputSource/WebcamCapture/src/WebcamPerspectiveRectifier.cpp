@@ -41,7 +41,7 @@ bool WebcamPerspectiveRectifier::prepare(std::uint32_t width, std::uint32_t heig
     const cv::Mat forward = cv::getPerspectiveTransform(sourcePoints, destinationPoints);
     const cv::Mat inverse = cv::getPerspectiveTransform(destinationPoints, sourcePoints);
     if (forward.empty() || inverse.empty() || forward.type() != CV_64F ||
-        inverse.type() != CV_64F)
+        inverse.type() != CV_64F || !cv::checkRange(forward) || !cv::checkRange(inverse))
         return false;
 
     cv::Matx33d centerInverse;

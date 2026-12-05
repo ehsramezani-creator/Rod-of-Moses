@@ -164,5 +164,5 @@ void sourceConfigurationSchemaFourRoundTrips(){
  seek.targetNanoseconds=seek.rangeEndNanoseconds;check(captureipc::encodeSeekRequest(seek,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"exclusive range end is rejected as a seek target");
 }
 }
-int main(){protocolVersionPayloadRoundTrips();diagnosticsCursorAndSnapshotCodecRoundTrip();messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();geometryWithoutDesktopMapRoundTripsAsUnavailable();rectifiedFrameGeometryRoundTrips();rejectBadDescriptorEncoding();sourceConfigurationSchemaThreeRoundTrips();
+int main(){protocolVersionPayloadRoundTrips();diagnosticsCursorAndSnapshotCodecRoundTrip();messageRoundTrip();rejectMalformedMessages();frameRoundTripAndBounds();geometryWithoutDesktopMapRoundTripsAsUnavailable();rectifiedFrameGeometryRoundTrips();rejectBadDescriptorEncoding();sourceConfigurationSchemaFourRoundTrips();
  std::cout<<"All CaptureWorkerProtocol tests passed.\n";return EXIT_SUCCESS;}

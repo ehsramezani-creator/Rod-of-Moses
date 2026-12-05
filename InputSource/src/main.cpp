@@ -9,6 +9,9 @@
 #include <QRadioButton>
 #include <QPushButton>
 #include <QMessageBox>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPen>
 #include <QFileDialog>
 #include <QButtonGroup>
 #include <QComboBox>
@@ -21,7 +24,6 @@
 #include <QVariant>
 #include <QDoubleSpinBox>
 #include <QSlider>
-#include <QPainter>
 #include <QPolygon>
 #include <QStyle>
 #include <QStyleOptionSlider>
@@ -29,7 +31,6 @@
 #include <QEvent>
 #include <QPaintEvent>
 #include <QColor>
-#include <QPen>
 #include <QRect>
 #include <QPoint>
 #include <QScrollArea>
@@ -66,10 +67,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
 #include <cmath>
 #include <cstdint>
 #include <exception>
-#include <functional>
 #include <functional>
 #include <memory>
 #include <string>
@@ -313,6 +314,16 @@ public:
         sourceLayout->addWidget(cameraCombo_, 1, 2);
         refreshCamerasButton_ = new QPushButton("Refresh Cameras");
         sourceLayout->addWidget(refreshCamerasButton_, 1, 3);
+        calibrateWebcamButton_ = new QPushButton("Calibrate 4 Corners");
+        calibrateWebcamButton_->setToolTip(
+            "Select the webcam's top-left, top-right, bottom-right and bottom-left corners in the live preview.");
+        calibrateWebcamButton_->setEnabled(false);
+        sourceLayout->addWidget(calibrateWebcamButton_, 1, 4);
+        clearWebcamCalibrationButton_ = new QPushButton("Clear Calibration");
+        clearWebcamCalibrationButton_->setToolTip(
+            "Remove the saved four-corner correction and reopen the webcam without perspective rectification.");
+        clearWebcamCalibrationButton_->setEnabled(false);
+        sourceLayout->addWidget(clearWebcamCalibrationButton_, 1, 5);
 
         sourceLayout->addWidget(recordedOption_, 2, 0);
         auto* playbackControls = new QHBoxLayout();
@@ -363,6 +374,7 @@ public:
         previewLabel_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
         previewLabel_->setStyleSheet(
             "QLabel { background-color: #202020; color: white; border: 1px solid #606060; }");
+        previewLabel_->installEventFilter(this);
 
         auto* previewPanel = new QWidget(this);
         auto* previewLayout = new QVBoxLayout(previewPanel);
@@ -513,11 +525,17 @@ public:
         {
             if (!enabled)
             {
+#ifdef _WIN32
+                webcamCalibrationMode_ = false;
+                webcamCalibrationPoints_.clear();
+                previewLabel_->unsetCursor();
+                updateWebcamCalibrationControls();
+#endif
                 previewLabel_->setPixmap(QPixmap());
                 previewLabel_->setText("Live Preview disabled.");
             }
             else if (latestSourceFrame_)
-                renderPreviewFrame(*latestSourceFrame_);
+                if (latestSourceFrame_) renderPreviewFrame(*latestSourceFrame_);
             else
                 previewLabel_->setText("Waiting for the next input frame...");
         });
@@ -586,6 +604,7 @@ public:
 
         cameraCombo_->setEnabled(false);
         refreshCamerasButton_->setEnabled(false);
+        updateWebcamCalibrationControls();
         directWindowCombo_->setEnabled(false);
         refreshWindowsButton_->setEnabled(false);
         setRecordedControlsEnabled(false);
@@ -632,6 +651,92 @@ public:
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
+#ifdef _WIN32
+        if (watched == previewLabel_ && event->type() == QEvent::MouseButtonPress &&
+            webcamCalibrationMode_)
+        {
+            const auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->button() != Qt::LeftButton)
+                return true;
+            const QRect contents = previewLabel_->contentsRect();
+            if (previewImageSize_.isEmpty() || previewPixmapSize_.isEmpty() ||
+                contents.isEmpty())
+                return true;
+            const QPoint imageTopLeft(
+                contents.center().x() - previewPixmapSize_.width() / 2,
+                contents.center().y() - previewPixmapSize_.height() / 2);
+            const QRect imageRect(imageTopLeft, previewPixmapSize_);
+            const QPoint position = mouse->position().toPoint();
+            if (!imageRect.contains(position))
+                return true;
+
+            const double x = std::clamp(
+                static_cast<double>(position.x() - imageRect.left()) *
+                    previewImageSize_.width() / imageRect.width(),
+                0.0, static_cast<double>(previewImageSize_.width()));
+            const double y = std::clamp(
+                static_cast<double>(position.y() - imageRect.top()) *
+                    previewImageSize_.height() / imageRect.height(),
+                0.0, static_cast<double>(previewImageSize_.height()));
+            webcamCalibrationPoints_.push_back(QPointF(x, y));
+            if (webcamCalibrationPoints_.size() < 4)
+            {
+                statusLabel_->setText(QString("Corner %1/4 selected. Continue clockwise: top-left, top-right, bottom-right, bottom-left.")
+                    .arg(static_cast<int>(webcamCalibrationPoints_.size())));
+                if (latestSourceFrame_) renderPreviewFrame(*latestSourceFrame_);
+                return true;
+            }
+
+            if (webcamCalibrationRevision_ == std::numeric_limits<std::uint64_t>::max())
+            {
+                webcamCalibrationPoints_.clear();
+                statusLabel_->setText("Calibration revision space is exhausted.");
+                return true;
+            }
+
+            captureipc::WebcamPerspectiveCalibration calibration;
+            calibration.sourceWidth = static_cast<std::uint32_t>(previewImageSize_.width());
+            calibration.sourceHeight = static_cast<std::uint32_t>(previewImageSize_.height());
+            calibration.revision = ++webcamCalibrationRevision_;
+            for (std::size_t i = 0; i < 4; ++i)
+            {
+                calibration.corners[i * 2] = webcamCalibrationPoints_[i].x();
+                calibration.corners[i * 2 + 1] = webcamCalibrationPoints_[i].y();
+            }
+
+            framecore::WebcamPerspectiveCalibrationV1 validation;
+            validation.version = calibration.version;
+            validation.sourceWidth = calibration.sourceWidth;
+            validation.sourceHeight = calibration.sourceHeight;
+            validation.revision = calibration.revision;
+            validation.corners = calibration.corners;
+            if (!validation.isValid())
+            {
+                webcamCalibrationPoints_.clear();
+                statusLabel_->setText("Invalid quadrilateral. Select four distinct corners clockwise and keep them inside the image.");
+                renderPreviewFrame(*latestSourceFrame_);
+                return true;
+            }
+
+            const int selectedIndex = cameraCombo_->currentIndex();
+            if (selectedIndex < 0 || selectedIndex >= static_cast<int>(cameras_.size()))
+            {
+                webcamCalibrationPoints_.clear();
+                statusLabel_->setText("The selected webcam is no longer available.");
+                return true;
+            }
+            webcamCalibration_ = calibration;
+            webcamCalibrationCameraId_ =
+                cameras_[static_cast<std::size_t>(selectedIndex)].symbolicLink;
+            webcamCalibrationMode_ = false;
+            webcamCalibrationPoints_.clear();
+            previewLabel_->unsetCursor();
+            statusLabel_->setText("Four corners accepted. Reopening the webcam with perspective correction...");
+            updateWebcamCalibrationControls();
+            startCamera();
+            return true;
+        }
+#endif
         if (event->type() == QEvent::FocusIn &&
             (watched == startTimeSpinBox_ || watched == endTimeSpinBox_) &&
             recordedIsOpen())
@@ -684,6 +789,8 @@ private:
     QPushButton* refreshWindowsButton_ = nullptr;
     QComboBox* cameraCombo_ = nullptr;
     QPushButton* refreshCamerasButton_ = nullptr;
+    QPushButton* calibrateWebcamButton_ = nullptr;
+    QPushButton* clearWebcamCalibrationButton_ = nullptr;
     QPushButton* confirmButton_ = nullptr;
     QPushButton* stopButton_ = nullptr;
     adaptor::AdaptorWindow* adaptorWindow_ = nullptr;
@@ -708,7 +815,14 @@ private:
     TimeRangeSlider* timelineSlider_ = nullptr;
     QTimer* frameTimer_ = nullptr;
     std::vector<WebcamCapture::CameraInfo> cameras_;
+    QSize previewImageSize_;
+    QSize previewPixmapSize_;
 #ifdef _WIN32
+    bool webcamCalibrationMode_ = false;
+    std::uint64_t webcamCalibrationRevision_ = 0;
+    std::optional<captureipc::WebcamPerspectiveCalibration> webcamCalibration_;
+    std::string webcamCalibrationCameraId_;
+    std::vector<QPointF> webcamCalibrationPoints_;
     QThread pipelineThread_;
     inputsource::CapturePipeline* capturePipeline_ = nullptr;
     std::uint64_t pipelineRequestEpoch_ = 0;
@@ -972,6 +1086,7 @@ private:
             updateStopButtonState();
             updatePlaybackButtonState();
             updateAdaptorButtonState();
+            updateWebcamCalibrationControls();
             break;
 
         case inputsource::CapturePipeline::EventType::SeekCompleted:
@@ -1075,6 +1190,12 @@ private:
 
         case inputsource::CapturePipeline::EventType::SourceLost:
         case inputsource::CapturePipeline::EventType::Error:
+#ifdef _WIN32
+            webcamCalibrationMode_ = false;
+            webcamCalibrationPoints_.clear();
+            previewLabel_->unsetCursor();
+            updateWebcamCalibrationControls();
+#endif
             pauseSourcePlayback();
             pendingSeekCompletion_ = {};
             pendingRangeUpdate_ = false;
@@ -1087,6 +1208,11 @@ private:
 
         case inputsource::CapturePipeline::EventType::Stopped:
             pipelineSourceOpen_ = false;
+#ifdef _WIN32
+            webcamCalibrationMode_ = false;
+            webcamCalibrationPoints_.clear();
+            previewLabel_->unsetCursor();
+#endif
             pipelineSourceActive_ = false;
             sourcePlaying_ = false;
             recordedFilePath_.clear();
@@ -1105,6 +1231,7 @@ private:
             latestSourceLabel_.clear();
             latestRecordedVideoFrameNumber_ = 0;
             updateAdaptorButtonState();
+            updateWebcamCalibrationControls();
             setRecordedControlsEnabled(false);
             timelineSlider_->setValue(0);
             startTimeSpinBox_->setRange(0.0, 0.0);
@@ -1451,6 +1578,85 @@ private:
 
 
 
+    void updateWebcamCalibrationControls()
+    {
+#ifdef _WIN32
+        const int selectedCameraIndex = cameraCombo_ ? cameraCombo_->currentIndex() : -1;
+        const bool stableCameraIdentity = selectedCameraIndex >= 0 &&
+            selectedCameraIndex < static_cast<int>(cameras_.size()) &&
+            !cameras_[static_cast<std::size_t>(selectedCameraIndex)].symbolicLink.empty();
+        const bool webcamReady = pipelineSourceActive_ && pipelineSourceOpen_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::WebcamDevice &&
+            latestSourceFrame_.has_value() && livePreviewCheckBox_ &&
+            livePreviewCheckBox_->isChecked() && stableCameraIdentity &&
+            !adaptorIsActive() && !pipelineLocked_;
+        if (calibrateWebcamButton_)
+        {
+            calibrateWebcamButton_->setText(
+                webcamCalibrationMode_ ? "Cancel Calibration" : "Calibrate 4 Corners");
+            calibrateWebcamButton_->setEnabled(
+                webcamReady && (!webcamCalibration_ || webcamCalibrationMode_));
+        }
+        if (clearWebcamCalibrationButton_)
+            clearWebcamCalibrationButton_->setEnabled(
+                webcamCalibration_.has_value() && !adaptorIsActive() && !pipelineLocked_ &&
+                (!pipelineSourceActive_ || pipelineSourceOpen_));
+#else
+        if (calibrateWebcamButton_) calibrateWebcamButton_->setEnabled(false);
+        if (clearWebcamCalibrationButton_) clearWebcamCalibrationButton_->setEnabled(false);
+#endif
+    }
+
+    void beginWebcamCalibration()
+    {
+#ifdef _WIN32
+        if (webcamCalibrationMode_)
+        {
+            webcamCalibrationMode_ = false;
+            webcamCalibrationPoints_.clear();
+            previewLabel_->unsetCursor();
+            statusLabel_->setText("Webcam calibration cancelled.");
+            updateWebcamCalibrationControls();
+            if (latestSourceFrame_) renderPreviewFrame(*latestSourceFrame_);
+            return;
+        }
+        if (!pipelineSourceActive_ || !pipelineSourceOpen_ ||
+            activeSourceType_ != captureipc::WorkerSourceType::WebcamDevice ||
+            !latestSourceFrame_ || !livePreviewCheckBox_->isChecked() ||
+            adaptorIsActive() || webcamCalibration_)
+        {
+            statusLabel_->setText("Open an uncalibrated webcam and keep Live Preview enabled before starting calibration.");
+            return;
+        }
+        webcamCalibrationMode_ = true;
+        webcamCalibrationPoints_.clear();
+        previewLabel_->setCursor(Qt::CrossCursor);
+        statusLabel_->setText("Click the four visible corners clockwise: top-left, top-right, bottom-right, bottom-left.");
+        updateWebcamCalibrationControls();
+        renderPreviewFrame(*latestSourceFrame_);
+#endif
+    }
+
+    void clearWebcamCalibration()
+    {
+#ifdef _WIN32
+        if (!webcamCalibration_)
+            return;
+        webcamCalibration_.reset();
+        webcamCalibrationCameraId_.clear();
+        webcamCalibrationPoints_.clear();
+        webcamCalibrationMode_ = false;
+        previewLabel_->unsetCursor();
+        updateWebcamCalibrationControls();
+        if (pipelineSourceActive_ && pipelineSourceOpen_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::WebcamDevice &&
+            canChangeSource())
+            startCamera();
+        else
+            statusLabel_->setText("Saved webcam perspective calibration cleared.");
+#endif
+    }
+
     void startCamera()
     {
 #ifdef _WIN32
@@ -1470,6 +1676,16 @@ private:
         configuration.cameraIndex = camera.index;
         configuration.cameraBackend = camera.backend;
         configuration.webcamSymbolicLinkUtf8 = camera.symbolicLink;
+        if (webcamCalibration_ && webcamCalibrationCameraId_ != camera.symbolicLink)
+        {
+            webcamCalibration_.reset();
+            webcamCalibrationCameraId_.clear();
+        }
+        if (webcamCalibration_)
+            configuration.webcamCalibration = webcamCalibration_;
+        webcamCalibrationMode_ = false;
+        webcamCalibrationPoints_.clear();
+        previewLabel_->unsetCursor();
         activeSourceType_ = captureipc::WorkerSourceType::WebcamDevice;
         pipelineSourceActive_ = true;
         pipelineSourceOpen_ = false;
@@ -1488,6 +1704,7 @@ private:
             std::move(configuration), QStringLiteral("WEBCam"));
         updateStopButtonState();
         updatePlaybackButtonState();
+        updateWebcamCalibrationControls();
 #else
         if (webcamSource_ && webcamSource_->isOpened())
         {
@@ -2100,10 +2317,30 @@ private:
     {
         if (!livePreviewCheckBox_ || !livePreviewCheckBox_->isChecked() || frame.image.empty())
             return;
+        previewImageSize_ = QSize(frame.image.cols, frame.image.rows);
         QImage frameImage(frame.image.data, frame.image.cols, frame.image.rows,
             static_cast<qsizetype>(frame.image.step), QImage::Format_BGR888);
-        previewLabel_->setPixmap(QPixmap::fromImage(frameImage.copy()).scaled(
-            previewLabel_->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        QPixmap previewPixmap = QPixmap::fromImage(frameImage.copy()).scaled(
+            previewLabel_->contentsRect().size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        previewPixmapSize_ = previewPixmap.size();
+#ifdef _WIN32
+        if (webcamCalibrationMode_ && !webcamCalibrationPoints_.empty() &&
+            !previewImageSize_.isEmpty())
+        {
+            QPainter painter(&previewPixmap);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+            painter.setPen(QPen(Qt::yellow, 2));
+            for (std::size_t i = 0; i < webcamCalibrationPoints_.size(); ++i)
+            {
+                const QPointF point(
+                    webcamCalibrationPoints_[i].x() * previewPixmap.width() / previewImageSize_.width(),
+                    webcamCalibrationPoints_[i].y() * previewPixmap.height() / previewImageSize_.height());
+                painter.drawEllipse(point, 6.0, 6.0);
+                painter.drawText(point + QPointF(8.0, -8.0), QString::number(i + 1));
+            }
+        }
+#endif
+        previewLabel_->setPixmap(previewPixmap);
     }
 
     void showFrame(
@@ -2117,6 +2354,7 @@ private:
         latestSourceDescriptor_ = sourceDescriptor;
         latestSourceLabel_ = sourceLabel;
         latestSourceConnected_ = sourceConnected;
+        updateWebcamCalibrationControls();
 #ifndef _WIN32
         if (adaptorForwardingGate_.isActive())
         {
