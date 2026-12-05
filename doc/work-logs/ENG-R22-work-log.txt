@@ -869,3 +869,14 @@ End of ENG-R22 Work Log.
 - Decision / disposition: Group 1 execution has started. DS-01 is authorized for implementation; ENG-R28 and image-input security work require further source-level design/implementation. No task is marked complete by this audit.
 - Next action: execute the Group 1 tasks in dependency order, combine coherent changes, commit/read back each completed unit on develop, and synchronize the backlog and canonical records.
 - Permission or owner decision required: none for the already delegated Group 1 source/document changes. Group 2/3 validation remains outside the current authorization.
+
+
+## 5.15 2026-12-05 — Bounded template-image input
+
+- **Task:** Group 1 security/dependency triage, input image resource limits.
+- **Changed:** `Algorithms/TemplateMatching/ui/TemplateImageLoader.h`.
+- **Limits:** 32 MiB encoded input; 8192-pixel maximum edge; 40 megapixel maximum decoded image.
+- **Implementation:** bounded QFile read (cap+1), Qt QImageReader header-size preflight before OpenCV `imdecode`, decoded-shape recheck, and output image reset on failure.
+- **Documentation:** synchronized `doc/DEVELOPMENT-BACKLOG.txt`; this record is the implementation log.
+- **Tests:** none executed. Build/CTest are reserved for Group 2. This is a source-level resource guard, not a proof against all decoder vulnerabilities or every malformed file.
+- **Commit baseline:** 7d6752d7347075ebf4fea742237c5edd3e550600.

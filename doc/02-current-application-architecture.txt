@@ -563,10 +563,3 @@ The proposed diagnostics provider is optional and separate from the mandatory \`
 **Protocol status:** current protocol remains 1.2. A 1.3 diagnostics extension and explicit matched app/worker handshake are proposed, not accepted or implemented. The app and worker are currently colocated; mixed-version behavior must be explicitly tested and may not silently degrade into false diagnostic success.
 
 **Evidence boundary:** this section records a design proposal only. No source, interface, CMake, test, or protocol implementation changed; no build/test/GUI/hardware/Actions validation ran. All three active backends remain Containment-only / not Bounded-qualified. See the central backlog and ENG-R22 Work Log Section 5.13.
-
-
-## 37. Group 1 implementation authorization — 2026-12-05
-
-The Project Owner explicitly delegated full authority to complete all seven Group 1 items directly in Git on develop. This includes the previously proposed DS-01 diagnostics contract/protocol implementation and the ENG-R28 geometry/provenance and Webcam-only perspective-rectification work. The exact active execution status and task boundaries are maintained only in doc/DEVELOPMENT-BACKLOG.txt.
-
-This authorization does not imply that code has already been implemented or validated. Group 1 changes must be committed and read back from Git. Builds, CTest, GitHub Actions dispatch, GUI/package checks, and physical-device validation remain separate Group 2/3 activities. The current backend lifecycle status remains Containment-only / not Bounded-qualified until the required evidence exists.

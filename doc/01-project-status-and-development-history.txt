@@ -1592,3 +1592,8 @@ This is design preparation only. The current worker protocol remains 1.2; no sou
 The Project Owner explicitly delegated full authority to complete the seven Group 1 items directly in Git on develop, including DS-01 diagnostics implementation, ENG-R28 geometry/provenance and Webcam-only rectification, security/dependency review, and synchronized documentation updates.
 
 This records authorization and start of work, not implementation completion or validation. The exact active status remains in doc/DEVELOPMENT-BACKLOG.txt. No build, CTest, GUI, hardware, package, or GitHub Actions validation is implied by this authorization.
+
+
+## 98. 2026-12-05 — Template image input resource limits
+
+The Template Matching image picker now applies explicit bounded input policy before OpenCV decoding: 32 MiB encoded bytes, maximum 8192 pixels per edge, and maximum 40 megapixels. It avoids unbounded QFile::readAll(), preflights dimensions with QImageReader, and validates decoded dimensions again. This change is source-reviewed only; Windows compilation and tests remain pending under Group 2. It does not complete AUTO-MAINT or establish immunity to decoder vulnerabilities.
