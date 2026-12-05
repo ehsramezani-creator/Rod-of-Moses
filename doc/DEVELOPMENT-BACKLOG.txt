@@ -132,7 +132,7 @@
 - **Disposition:** freeze the current CI design. Do not pursue more optimization, change cache keys/retention, manifest behavior, runner, parallelism, or workflow configuration absent a concrete regression/failure and renewed owner authorization. Preserve diagnostics for future incident investigation.
 - **Why PAUSED:** only one comparable instrumented success exists; the previously proposed 3–5-run statistical baseline and alert thresholds are not established. The owner has chosen to resume main product development rather than spend more time on routine CI tuning. The approximately 4m47s observation is not a guaranteed duration.
 - **Reopen only if:** cache restoration fails, timing materially regresses without explanation, Build/CTest/report/artifact/package fails, or the Project Owner explicitly asks to resume CI performance work.
-- **No scheduled cache warming, runner/cache changes, additional Actions dispatch, or additional cloud spend is authorized by this paused task.
+- No scheduled cache warming, runner/cache changes, additional Actions dispatch, or additional cloud spend is authorized by this paused task.
 - **Return to:** doc/11 Section 15.7 and doc/10 Section 26.85.
 
 **G2-03 / P4 — optional agentic repository automation; AUTO-R10 remains deferred**
