@@ -38,6 +38,8 @@ public:
     std::string name() const override;
     SourceDescriptor descriptor() const override;
     std::string diagnosticSummary() const;
+    void setDiagnosticsContext(diagnostics::Collector* collector, std::uint64_t requestId,
+                               std::uint64_t sourceGeneration) noexcept override;
 
 private:
     struct Diagnostics
@@ -73,6 +75,9 @@ private:
     bool opened_ = false;
     std::string captureSessionId_;
     std::shared_ptr<Diagnostics> diagnostics_ = std::make_shared<Diagnostics>();
+    diagnostics::Collector* diagnosticsCollector_ = nullptr;
+    std::uint64_t diagnosticsRequestId_ = 0;
+    std::uint64_t diagnosticsSourceGeneration_ = 0;
     winrt::event_token frameArrivedToken_{};
 
     winrt::Windows::Graphics::Capture::GraphicsCaptureItem item_{nullptr};

@@ -1911,3 +1911,14 @@ ENG-R22 remains open only for the separate real-backend lifecycle/cancellation a
 **Evidence boundary:** implementation and test definitions have been edited in Git only. No Build, CTest, GUI, physical-device, profiling, package, or Actions validation has been performed for this slice. The existing windows-ci.yml is the appropriate manual validator after completion; the Project Owner starts it. No workflow was dispatched.
 
 **Disposition:** DS-01 IN PROGRESS; ENG-R22 IN PROGRESS. No backend is Bounded-qualified. Diagnostics do not add cancellation or change source admission/ordinary capture behavior.
+
+
+## 33. DS-01 implementation decision and evidence boundary (2026-12-05)
+
+The Project Owner approved the typed FrameCore diagnostics contract, Worker protocol 1.3, matched app/worker compatibility policy, and dependent implementation/tests/docs. Implementation code and focused test definitions are prepared on `develop`.
+
+The collector is bounded (256 lifecycle records, operation/stage aggregates, cursor snapshots, explicit dropped-record incompleteness). High-frequency Read and Media Foundation callback stages aggregate without per-frame ring writes. Protocol 1.3 carries bounded DiagnosticsSnapshot and final ShutdownResult messages. Parent and CapturePipeline telemetry are opt-in and are included as separate report sections. Local JSON output is atomic, capped at 160 KiB, and excludes sensitive source/device/window/process identifiers.
+
+Backend instrumentation covers Direct/WGC stages, Recorded/OpenCV operations, Webcam/MF Source Reader/ReadSample/Flush/callback/quiescence/COM stages, and the separately identified Webcam/OpenCV fallback. The fallback's supported-UI exposure remains unestablished.
+
+**No cancellation or qualification decision changes:** all active backends remain Containment-only; no new source-admission gate, cooperative cancellation, timeout change, or hard stop bound is claimed. Build/CTest/GUI/device/performance validation remains pending. The owner manually dispatches the existing Windows Build and Test workflow after the implementation commit; no Actions run has been launched for this implementation.

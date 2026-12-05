@@ -6,6 +6,9 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <cstdint>
+
+namespace framecore::diagnostics { class Collector; }
 #include <vector>
 
 class WebcamCapture
@@ -35,6 +38,8 @@ public:
 
     static std::vector<CameraInfo> discover(int maxIndex = 10);
 
+    void setDiagnosticsContext(framecore::diagnostics::Collector* collector, std::uint64_t requestId,
+                               std::uint64_t sourceGeneration) noexcept;
     bool open(const CameraInfo& camera);
     bool open(int index, int backend = cv::CAP_ANY);
 
@@ -59,4 +64,7 @@ private:
     int width_ = 0;
     int height_ = 0;
     std::chrono::steady_clock::time_point lastFrameCapturedAt_{};
+    framecore::diagnostics::Collector* diagnosticsCollector_ = nullptr;
+    std::uint64_t diagnosticsRequestId_ = 0;
+    std::uint64_t diagnosticsSourceGeneration_ = 0;
 };

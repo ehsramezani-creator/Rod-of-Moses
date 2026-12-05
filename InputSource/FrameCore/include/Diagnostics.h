@@ -55,7 +55,9 @@ enum class Stage : std::uint8_t
     OnReadSampleEnter, OnReadSampleExit, FlushCall, OnFlush,
     PendingReadComplete, CallbackQuiescence, ComRelease,
     ParentPipeSend, ParentPipeReceive, RequestDeadline, WorkerTermination,
-    WorkerReap, PipeCompletion, GracefulShutdown
+    WorkerReap, PipeCompletion, GracefulShutdown, OpenCvRangeUpdate,
+    FrameArrived, ReadSampleCallbackDelay, DeviceEvent, OnFlushDelay,
+    StopIntentAccepted, SourceRetirementRequested, PipelineRetirementComplete, GuiCompletion
 };
 
 struct ClockSample final
@@ -111,6 +113,14 @@ struct OperationAggregate final
     std::array<std::uint64_t, 10> outcomes{};
 };
 
+struct StageAggregate final
+{
+    std::uint64_t count = 0;
+    std::uint64_t lastDurationTicks = 0;
+    std::uint64_t maximumDurationTicks = 0;
+    std::array<std::uint64_t, 10> outcomes{};
+};
+
 struct Snapshot final
 {
     std::array<LifecycleRecord, LifecycleCapacity> records{};
@@ -118,6 +128,7 @@ struct Snapshot final
     std::uint64_t nextCursor = 0;
     std::uint64_t droppedRecordCount = 0;
     std::array<OperationAggregate, 11> aggregates{};
+    std::array<StageAggregate, 39> stageAggregates{};
     bool complete = true;
 };
 
@@ -133,6 +144,7 @@ public:
     bool record(LifecycleRecord record) noexcept
     {
         const auto operationId = nextOperationId_.fetch_add(1, std::memory_order_relaxed) + 1U;
+        const auto outcomeIndex = static_cast<std::size_t>(record.outcome);
         const auto operationIndex = static_cast<std::size_t>(record.operation);
         if (operationIndex < aggregates_.size())
         {
@@ -146,13 +158,30 @@ public:
                 while (maximum < duration && !aggregate.maximumDurationTicks.compare_exchange_weak(
                     maximum, duration, std::memory_order_relaxed, std::memory_order_relaxed)) {}
             }
-            const auto outcomeIndex = static_cast<std::size_t>(record.outcome);
             if (outcomeIndex < aggregate.outcomes.size())
                 aggregate.outcomes[outcomeIndex].fetch_add(1, std::memory_order_relaxed);
         }
-        // High-frequency Read operations contribute only to aggregates; do not
-        // consume lifecycle-ring slots or emit one verbose event per frame.
-        if (record.operation == Operation::Read && record.stage == Stage::Unknown)
+        const auto stageIndex = static_cast<std::size_t>(record.stage);
+        if (stageIndex < stageAggregates_.size())
+        {
+            auto& aggregate = stageAggregates_[stageIndex];
+            aggregate.count.fetch_add(1, std::memory_order_relaxed);
+            if (record.endTicks >= record.startTicks && record.clockDomain != 0)
+            {
+                const auto duration = record.endTicks - record.startTicks;
+                aggregate.lastDurationTicks.store(duration, std::memory_order_relaxed);
+                auto maximum = aggregate.maximumDurationTicks.load(std::memory_order_relaxed);
+                while (maximum < duration && !aggregate.maximumDurationTicks.compare_exchange_weak(
+                    maximum, duration, std::memory_order_relaxed, std::memory_order_relaxed)) {}
+            }
+            if (outcomeIndex < aggregate.outcomes.size())
+                aggregate.outcomes[outcomeIndex].fetch_add(1, std::memory_order_relaxed);
+        }
+        // High-frequency frame reads and MF callbacks contribute only to
+        // aggregates; do not emit one verbose event per frame/callback.
+        if ((record.operation == Operation::Read &&
+             record.stage != Stage::ParentPipeSend && record.stage != Stage::ParentPipeReceive) ||
+            record.operation == Operation::ReadSampleCallback)
             return true;
         if (!recordsMutex_.try_lock())
         {
@@ -182,6 +211,14 @@ public:
             result.aggregates[i].maximumDurationTicks = aggregates_[i].maximumDurationTicks.load(std::memory_order_relaxed);
             for (std::size_t j = 0; j < result.aggregates[i].outcomes.size(); ++j)
                 result.aggregates[i].outcomes[j] = aggregates_[i].outcomes[j].load(std::memory_order_relaxed);
+        }
+        for (std::size_t i = 0; i < stageAggregates_.size(); ++i)
+        {
+            result.stageAggregates[i].count = stageAggregates_[i].count.load(std::memory_order_relaxed);
+            result.stageAggregates[i].lastDurationTicks = stageAggregates_[i].lastDurationTicks.load(std::memory_order_relaxed);
+            result.stageAggregates[i].maximumDurationTicks = stageAggregates_[i].maximumDurationTicks.load(std::memory_order_relaxed);
+            for (std::size_t j = 0; j < result.stageAggregates[i].outcomes.size(); ++j)
+                result.stageAggregates[i].outcomes[j] = stageAggregates_[i].outcomes[j].load(std::memory_order_relaxed);
         }
         const auto oldest = result.nextCursor > LifecycleCapacity
             ? result.nextCursor - LifecycleCapacity + 1U : 1U;
@@ -224,10 +261,86 @@ private:
         }
     };
     std::array<AtomicAggregate, 11> aggregates_{};
+    std::array<AtomicAggregate, 39> stageAggregates_{};
     mutable std::mutex recordsMutex_;
     std::array<LifecycleRecord, LifecycleCapacity> records_{};
     std::atomic<std::uint64_t> nextCursor_{0};
     std::atomic<std::uint64_t> nextOperationId_{0};
     std::atomic<std::uint64_t> dropped_{0};
 };
+
+class ScopedStageTimer final
+{
+public:
+    ScopedStageTimer(Collector* collector, Backend backend, Operation operation,
+                     Stage stage, std::uint64_t requestId,
+                     std::uint64_t sourceGeneration) noexcept
+        : collector_(collector)
+    {
+        record_.backend = backend;
+        record_.operation = operation;
+        record_.stage = stage;
+        record_.requestId = requestId;
+        record_.sourceGeneration = sourceGeneration;
+        started_ = sampleClock();
+    }
+
+    ~ScopedStageTimer() noexcept
+    {
+        if (!collector_)
+            return;
+        const auto ended = sampleClock();
+        record_.startTicks = started_.ticks;
+        record_.endTicks = ended.ticks;
+        record_.qpcFrequency = started_.frequency;
+        record_.clockDomain = started_.domain;
+        if (started_.domain == 0 || started_.domain != ended.domain ||
+            started_.frequency != ended.frequency)
+        {
+            record_.outcome = Outcome::NotObservable;
+            record_.startTicks = 0;
+            record_.endTicks = 0;
+            record_.qpcFrequency = 0;
+            record_.clockDomain = 0;
+        }
+        collector_->record(record_);
+    }
+
+    void setOutcome(Outcome outcome, std::int64_t nativeStatus = 0) noexcept
+    {
+        record_.outcome = outcome;
+        record_.nativeStatus = nativeStatus;
+    }
+
+    ScopedStageTimer(const ScopedStageTimer&) = delete;
+    ScopedStageTimer& operator=(const ScopedStageTimer&) = delete;
+
+private:
+    Collector* collector_ = nullptr;
+    LifecycleRecord record_{};
+    ClockSample started_{};
+};
+
+inline void recordInstant(Collector* collector, Backend backend, Operation operation,
+                          Stage stage, std::uint64_t requestId,
+                          std::uint64_t sourceGeneration, Outcome outcome,
+                          std::int64_t nativeStatus = 0) noexcept
+{
+    if (!collector)
+        return;
+    const auto now = sampleClock();
+    LifecycleRecord record;
+    record.backend = backend;
+    record.operation = operation;
+    record.stage = stage;
+    record.requestId = requestId;
+    record.sourceGeneration = sourceGeneration;
+    record.startTicks = now.ticks;
+    record.endTicks = now.ticks;
+    record.qpcFrequency = now.frequency;
+    record.clockDomain = now.domain;
+    record.outcome = now.domain == 0 ? Outcome::NotObservable : outcome;
+    record.nativeStatus = nativeStatus;
+    collector->record(record);
+}
 } // namespace framecore::diagnostics

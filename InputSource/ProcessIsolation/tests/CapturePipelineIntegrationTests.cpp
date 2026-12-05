@@ -5,6 +5,11 @@
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QThread>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
 #include <QTimer>
 
 #include <opencv2/core.hpp>
@@ -32,6 +37,11 @@ void check(bool condition, const char* message)
 int main(int argc, char** argv)
 {
     QCoreApplication application(argc, argv);
+    application.setApplicationName(QStringLiteral("CapturePipelineIntegrationTests"));
+    QStandardPaths::setTestModeEnabled(true);
+    const bool hadDiagnosticsSetting = qEnvironmentVariableIsSet("ROD_CAPTURE_DIAGNOSTICS");
+    const QByteArray previousDiagnosticsSetting = qgetenv("ROD_CAPTURE_DIAGNOSTICS");
+    qputenv("ROD_CAPTURE_DIAGNOSTICS", QByteArrayLiteral("1"));
     const auto suffix = std::to_string(
         std::chrono::steady_clock::now().time_since_epoch().count());
     const auto video = std::filesystem::temp_directory_path() /
@@ -57,6 +67,8 @@ int main(int argc, char** argv)
     bool opened = false;
     bool eof = false;
     bool shutdownComplete = false;
+    QString diagnosticsReportPath;
+    QString diagnosticsReportError;
     bool callbackAffinity = true;
     int framesReceived = 0;
     std::string failure;
@@ -111,6 +123,8 @@ int main(int argc, char** argv)
                 std::exit(EXIT_FAILURE);
             case inputsource::CapturePipeline::EventType::ShutdownComplete:
                 shutdownComplete = true;
+                diagnosticsReportPath = event.diagnosticsReportPath;
+                diagnosticsReportError = event.diagnosticsReportError;
                 pipelineThread.quit();
                 loop.quit();
                 break;
@@ -149,11 +163,40 @@ int main(int argc, char** argv)
     check(framesReceived == 4, "pipeline delivers all Recorded frames in order");
     check(eof, "pipeline distinguishes Recorded end-of-stream");
     check(shutdownComplete, "pipeline reports confirmed worker shutdown");
+    check(diagnosticsReportError.isEmpty(), "opt-in diagnostics report has no write error");
+    check(!diagnosticsReportPath.isEmpty(), "pipeline event exposes the local diagnostics report path");
+    QFile diagnosticsFile(diagnosticsReportPath);
+    check(diagnosticsFile.open(QIODevice::ReadOnly), "diagnostics JSON report exists after GUI event delivery");
+    const QByteArray diagnosticsBytes = diagnosticsFile.readAll();
+    diagnosticsFile.close();
+    check(diagnosticsBytes.size() <= 160 * 1024, "diagnostics JSON stays within the report-size cap");
+    check(!diagnosticsBytes.contains(QByteArray::fromStdString(videoUtf8)), "diagnostics report does not include the media path");
+    const auto diagnosticsDocument = QJsonDocument::fromJson(diagnosticsBytes);
+    check(diagnosticsDocument.isObject(), "diagnostics report is valid JSON");
+    const auto diagnosticsRoot = diagnosticsDocument.object();
+    check(diagnosticsRoot.value(QStringLiteral("workerSnapshotAvailable")).toBool(), "worker final snapshot is available");
+    check(diagnosticsRoot.value(QStringLiteral("parentSnapshotAvailable")).toBool(), "parent lifecycle snapshot is available");
+    const auto pipelineDiagnostics = diagnosticsRoot.value(QStringLiteral("pipeline")).toObject();
+    check(pipelineDiagnostics.value(QStringLiteral("stageAggregates")).isArray(), "pipeline stage aggregates are serialized");
+    bool guiCompletionRecorded = false;
+    for (const auto& value : pipelineDiagnostics.value(QStringLiteral("stageAggregates")).toArray())
+    {
+        const auto stage = value.toObject();
+        if (stage.value(QStringLiteral("stage")).toInt() == static_cast<int>(framecore::diagnostics::Stage::GuiCompletion) &&
+            stage.value(QStringLiteral("count")).toString().toULongLong() > 0)
+            guiCompletionRecorded = true;
+    }
+    check(guiCompletionRecorded, "report is updated after GUI event delivery");
     check(callbackAffinity, "pipeline events are delivered on the presentation thread");
 
     std::error_code removeError;
     std::filesystem::remove(video, removeError);
     check(!removeError, "generated pipeline fixture is removed");
+    check(QFile::remove(diagnosticsReportPath), "generated diagnostics report is removed");
+    if (hadDiagnosticsSetting)
+        qputenv("ROD_CAPTURE_DIAGNOSTICS", previousDiagnosticsSetting);
+    else
+        qunsetenv("ROD_CAPTURE_DIAGNOSTICS");
 
     std::cout << "CapturePipeline integration tests passed; frames="
               << framesReceived << '\n';

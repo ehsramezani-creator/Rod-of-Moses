@@ -1,5 +1,6 @@
 #include "DirectFrameSource.h"
 #include "ScopedTextureUnmap.h"
+#include "Diagnostics.h"
 
 #ifdef _WIN32
 
@@ -16,6 +17,7 @@
 #include <opencv2/core.hpp>
 
 #include <chrono>
+#include <limits>
 #include <algorithm>
 #include <atomic>
 #include <string>
@@ -42,6 +44,15 @@ DirectFrameSource::DirectFrameSource(HWND window)
 DirectFrameSource::~DirectFrameSource()
 {
     close();
+}
+
+void DirectFrameSource::setDiagnosticsContext(
+    diagnostics::Collector* collector, std::uint64_t requestId,
+    std::uint64_t sourceGeneration) noexcept
+{
+    diagnosticsCollector_ = collector;
+    diagnosticsRequestId_ = requestId;
+    diagnosticsSourceGeneration_ = sourceGeneration;
 }
 
 bool DirectFrameSource::open()
@@ -190,8 +201,10 @@ bool DirectFrameSource::read(RawFrame& frame)
             HRESULT mapResult = E_FAIL;
             {
                 detail::ScopedOperationTimer mapTimer(diagnostics_->readbackMap);
+                diagnostics::ScopedStageTimer stageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Read, diagnostics::Stage::StagingMap, diagnosticsRequestId_, diagnosticsSourceGeneration_);
                 mapResult = detail::tryMapReadbackTexture(
                     d3dContext_.get(), slot.texture.get(), &mapped);
+                stageTimer.setOutcome(SUCCEEDED(mapResult) ? diagnostics::Outcome::Completed : diagnostics::Outcome::BackendError, mapResult);
             }
             diagnostics_->lastError.store(mapResult, std::memory_order_relaxed);
 
@@ -205,6 +218,7 @@ bool DirectFrameSource::read(RawFrame& frame)
                 continue;
             }
 
+            diagnostics::ScopedStageTimer unmapStageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Read, diagnostics::Stage::StagingUnmap, diagnosticsRequestId_, diagnosticsSourceGeneration_);
             const bool produced = detail::withMappedTexture(
                 d3dContext_.get(),
                 slot.texture.get(),
@@ -227,6 +241,7 @@ bool DirectFrameSource::read(RawFrame& frame)
                     return true;
                 },
                 &diagnostics_->unmap);
+            unmapStageTimer.setOutcome(produced ? diagnostics::Outcome::Completed : diagnostics::Outcome::BackendError);
             slot.pending = false;
 
             if (produced)
@@ -241,7 +256,10 @@ bool DirectFrameSource::read(RawFrame& frame)
         auto capturedFrame = [&]
         {
             detail::ScopedOperationTimer frameTimer(diagnostics_->tryGetNextFrame);
-            return framePool_.TryGetNextFrame();
+            diagnostics::ScopedStageTimer stageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Read, diagnostics::Stage::TryGetNextFrame, diagnosticsRequestId_, diagnosticsSourceGeneration_);
+            auto frame = framePool_.TryGetNextFrame();
+            stageTimer.setOutcome(frame ? diagnostics::Outcome::Completed : diagnostics::Outcome::NoFrameYet);
+            return frame;
         }();
         if (!capturedFrame)
             return false;
@@ -257,11 +275,13 @@ bool DirectFrameSource::read(RawFrame& frame)
             capturedFrame.Close();
             {
                 detail::ScopedOperationTimer recreateTimer(diagnostics_->framePoolRecreate);
+                diagnostics::ScopedStageTimer stageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Read, diagnostics::Stage::FramePoolRecreate, diagnosticsRequestId_, diagnosticsSourceGeneration_);
                 framePool_.Recreate(
                     winrtDevice_,
                     DirectXPixelFormat::B8G8R8A8UIntNormalized,
                     2,
                     contentSize);
+                stageTimer.setOutcome(diagnostics::Outcome::Completed);
             }
             framePoolWidth_ = contentSize.Width;
             framePoolHeight_ = contentSize.Height;
@@ -297,7 +317,9 @@ bool DirectFrameSource::read(RawFrame& frame)
 
         {
             detail::ScopedOperationTimer copyTimer(diagnostics_->copyResource);
+            diagnostics::ScopedStageTimer stageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Read, diagnostics::Stage::CopyResource, diagnosticsRequestId_, diagnosticsSourceGeneration_);
             d3dContext_->CopyResource(freeSlot->texture.get(), sourceTexture.get());
+            stageTimer.setOutcome(diagnostics::Outcome::Completed);
         }
         freeSlot->pending = true;
         diagnostics_->lastReadStage.store(5, std::memory_order_relaxed);
@@ -338,7 +360,9 @@ void DirectFrameSource::close() noexcept
         try
         {
             detail::ScopedOperationTimer unregisterTimer(diagnostics_->frameArrivedUnregister);
+            diagnostics::ScopedStageTimer stageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Close, diagnostics::Stage::FrameArrivedUnregister, diagnosticsRequestId_, diagnosticsSourceGeneration_);
             framePool_.FrameArrived(frameArrivedToken_);
+            stageTimer.setOutcome(diagnostics::Outcome::Completed);
         }
         catch (...)
         {
@@ -351,7 +375,9 @@ void DirectFrameSource::close() noexcept
         try
         {
             detail::ScopedOperationTimer sessionCloseTimer(diagnostics_->sessionClose);
+            diagnostics::ScopedStageTimer stageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Close, diagnostics::Stage::CaptureSessionClose, diagnosticsRequestId_, diagnosticsSourceGeneration_);
             session_.Close();
+            stageTimer.setOutcome(diagnostics::Outcome::Completed);
         }
         catch (...)
         {
@@ -363,7 +389,11 @@ void DirectFrameSource::close() noexcept
         try
         {
             detail::ScopedOperationTimer framePoolCloseTimer(diagnostics_->framePoolClose);
+            diagnostics::ScopedStageTimer stageTimer(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Close, diagnostics::Stage::FramePoolClose, diagnosticsRequestId_, diagnosticsSourceGeneration_);
             framePool_.Close();
+            stageTimer.setOutcome(diagnostics::Outcome::Completed);
+            const auto arrived = diagnostics_->framesArrived.load(std::memory_order_relaxed);
+            diagnostics::recordInstant(diagnosticsCollector_, diagnostics::Backend::WindowsGraphicsCapture, diagnostics::Operation::Close, diagnostics::Stage::FrameArrived, diagnosticsRequestId_, diagnosticsSourceGeneration_, diagnostics::Outcome::Completed, static_cast<std::int64_t>(arrived));
         }
         catch (...)
         {

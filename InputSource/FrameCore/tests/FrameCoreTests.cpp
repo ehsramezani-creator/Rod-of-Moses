@@ -287,6 +287,8 @@ void testDiagnosticsCollectorIsBoundedAndCursorBased()
     CHECK(first.complete);
     CHECK(first.aggregates[static_cast<std::size_t>(diagnostics::Operation::Flush)].count == 1);
     CHECK(first.aggregates[static_cast<std::size_t>(diagnostics::Operation::Flush)].maximumDurationTicks == 40);
+    CHECK(first.stageAggregates[static_cast<std::size_t>(diagnostics::Stage::FlushCall)].count == 1);
+    CHECK(first.stageAggregates[static_cast<std::size_t>(diagnostics::Stage::FlushCall)].maximumDurationTicks == 40);
     auto readRecord = record;
     readRecord.operation = diagnostics::Operation::Read;
     readRecord.stage = diagnostics::Stage::Unknown;
@@ -312,6 +314,28 @@ void testDiagnosticsCollectorIsBoundedAndCursorBased()
     CHECK(incremental.complete);
 }
 
+void testDiagnosticsTimersAndCallbackAggregation()
+{
+    diagnostics::Collector collector;
+    {
+        diagnostics::ScopedStageTimer callbackTimer(&collector,
+            diagnostics::Backend::MediaFoundationSourceReader,
+            diagnostics::Operation::ReadSampleCallback,
+            diagnostics::Stage::OnReadSampleEnter, 17, 3);
+        callbackTimer.setOutcome(diagnostics::Outcome::Completed);
+    }
+    diagnostics::recordInstant(&collector,
+        diagnostics::Backend::MediaFoundationSourceReader,
+        diagnostics::Operation::ReadSampleCallback,
+        diagnostics::Stage::OnFlush, 18, 3,
+        diagnostics::Outcome::Completed);
+    const auto snapshot = collector.snapshot();
+    CHECK(snapshot.recordCount == 0);
+    CHECK(snapshot.aggregates[static_cast<std::size_t>(diagnostics::Operation::ReadSampleCallback)].count == 2);
+    CHECK(snapshot.stageAggregates[static_cast<std::size_t>(diagnostics::Stage::OnReadSampleEnter)].count == 1);
+    CHECK(snapshot.stageAggregates[static_cast<std::size_t>(diagnostics::Stage::OnFlush)].count == 1);
+}
+
 void testDiagnosticsClockReportsAUsableDomain()
 {
     const auto sample = diagnostics::sampleClock();
@@ -331,6 +355,7 @@ int main(int argc, char* argv[])
     }
 
     testDiagnosticsCollectorIsBoundedAndCursorBased();
+    testDiagnosticsTimersAndCallbackAggregation();
     testDiagnosticsClockReportsAUsableDomain();
     testSourceLifecycleContractFailsClosedByDefault();
     testSourceLifecycleContractRequiresEvidenceAndFiniteBounds();

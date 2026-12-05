@@ -330,25 +330,38 @@ No owner-computer command, build, CTest, GUI, hardware, profiling, package, or A
 
 ## 12. Owner approval and implementation checkpoint — 2026-12-05
 
-The Project Owner explicitly approved the typed FrameCore diagnostics contract, worker protocol 1.3, matched app/worker compatibility policy, and dependent implementation/tests/docs on develop. This approval does not authorize changes to cancellation behavior, source admission, worker scheduling, account settings, paid/cloud usage, or workflow execution.
+The Project Owner explicitly approved the typed FrameCore diagnostics contract, worker protocol 1.3, matched app/worker compatibility policy, and dependent implementation/tests/docs on `develop`. This approval does not authorize changes to cancellation behavior, source admission, worker scheduling, account settings, paid/cloud usage, or workflow execution.
 
-### Implemented in the first source slice (not yet validated by build/test)
+### Implementation code prepared
 
-- FrameCore/include/Diagnostics.h: typed fixed-width lifecycle records, QPC clock samples, 256-entry bounded ring, non-waiting try_lock recording with dropped-record accounting, per-operation count/last/max/outcome aggregates, monotonic cursor snapshots, and explicit incompleteness after loss.
-- Worker protocol is now 1.3. The decoder requires an exact major/minor match; Hello/HelloAck carry a matched diagnostics schema/size/flags descriptor. Added DiagnosticsSnapshot, DiagnosticsSnapshotResult, and ShutdownResult message types, plus bounded snapshot serialization with enum/reserved-byte/cursor/payload validation.
-- Worker instrumentation records top-level Open, Read, Seek, and Close timings/outcomes with QPC, request ID, source generation, operation ID, and backend identity. A Webcam without a symbolic link is classified as OpenCV rather than Media Foundation.
-- Diagnostics are opt-in through the parent process environment variable ROD_CAPTURE_DIAGNOSTICS=1; default behavior reports an explicitly incomplete/unavailable snapshot. Snapshot requests are served between worker commands. Graceful shutdown returns a final snapshot after source Close.
-- Parent supervisor records pipe send/receive and graceful/forced termination/reap/pipe-completion milestones that are currently observable. The async controller exposes a diagnostics-snapshot operation and carries worker and parent snapshots in its result.
+- **FrameCore collector:** typed fixed-width lifecycle records; QPC clock; 256-entry bounded lifecycle ring; operation aggregates and per-stage aggregates; monotonic cursor snapshots; dropped-record accounting and explicit incompleteness. High-frequency Read and Media Foundation callback stages update atomics only and do not write per-frame lifecycle records. `ScopedStageTimer` and `recordInstant` are shared helpers.
+- **Worker protocol 1.3:** exact app/worker version matching; diagnostics schema/size/opt-in flags in Hello/HelloAck; correlated DiagnosticsSnapshot request/response; final ShutdownResult snapshot; exact-size codec validation, cursor/order checks, enum checks, and 64 KiB snapshot payload cap.
+- **Worker lifecycle:** Open/Read/Seek/Close records carry backend, request ID, source generation, outcome, and QPC timing. Collector lifetime outlives source destruction and callback retirement.
+- **Direct/WGC:** typed stages for TryGetNextFrame, staging Map/Unmap, CopyResource, frame-pool recreation, FrameArrived unregistration, capture-session Close, frame-pool Close, and an aggregate FrameArrived count.
+- **Recorded/OpenCV:** Open, Read, Seek, range update, release/reopen stages and OpenCV backend identity as a numeric status. No media path or file name is recorded.
+- **Webcam/Media Foundation:** Source Reader creation and media-type negotiation; ReadSample submission; callback entry/exit and request-to-callback delay; pending-read completion; Flush call and OnFlush acknowledgement delay; callback-quiescence wait; device removed/preempted/error classification; and COM/MF release. Callback observations use aggregate-only paths and do not serialize or write files.
+- **Webcam/OpenCV fallback:** independently identified and instrumented for Open/Read/Release. This does not establish that the fallback is exposed by the supported Windows UI or qualify it.
+- **Parent and pipeline:** pipe send/receive, request-deadline, graceful shutdown, forced termination, process reap, and pipe-I/O completion; CapturePipeline Stop intent, source-retirement request, pipeline-retirement completion, and GUI event-delivery completion.
+- **Reporting:** opt-in through `ROD_CAPTURE_DIAGNOSTICS=1`; default behavior remains off. A compact local JSON report contains worker, parent, and pipeline snapshots; 64-bit counters are serialized as decimal strings; report output is atomic and capped at 160 KiB. It is written under the application's `AppLocalDataLocation/diagnostics` directory and the report path/error is returned in the pipeline event. No file paths, camera symbolic links/serials, HWNDs, window titles, command lines, frame pixels, or arbitrary exception text are included.
+- **Snapshot API:** the async controller and CaptureWorkerSession expose cursor-based snapshot requests; final shutdown preserves the worker snapshot when available and parent telemetry when the worker snapshot is absent.
 
-### Still required before DS-01 can be called complete
+### Focused test definitions added/extended
 
-- Export Direct/WGC's existing internal stage counters as typed records.
-- Add Recorded/OpenCV-specific range-update, backend identity, and release metrics.
-- Instrument real Webcam/MF Source Reader creation/negotiation, ReadSample submit/callback, Flush result/OnFlush, pending-read completion, callback quiescence, and COM/MF release without unsafe teardown timeouts.
-- Complete parent request-deadline, process signal/reap, pipe I/O, pipeline retirement, and GUI completion reporting; write a bounded JSON report/artifact from the parent/test harness.
-- Add/finish focused tests for collector contention/overflow/cursor completeness, protocol version mismatch/malformed/oversized snapshots, worker normal/error/Close/Shutdown retention, diagnostics-disabled behavior, and parent Unreaped/transport paths.
-- Review all changed files and commit the complete implementation on develop.
+- FrameCore tests cover bounded/cursor-based collection, stage aggregates, QPC clock metadata, and aggregate-only callback observations.
+- Protocol tests cover stage-aggregate round-trip and bounded schema validation.
+- Recorded worker integration requests a live snapshot and checks OpenCV Open/Read/Seek/RangeUpdate/Release aggregates.
+- Webcam tests assert ReadSample submission, Flush, and callback-quiescence aggregation with the injectable Source Reader session.
+- Direct/WGC integration asserts internal stage observations when the Windows Graphics Capture integration path is available.
 
-No build, CTest, GUI, hardware, package, profiling, or Actions run has been performed by the assistant. The current source slice is not yet build-validated. The existing windows-ci.yml is the applicable manual hosted validator after the implementation/test stack is committed. The Project Owner starts it; no dispatch is performed here.
+### Status and remaining validation
 
-All three active backends remain Containment-only / not Bounded-qualified. Diagnostics are observability only and do not implement cooperative cancellation or a stop-time guarantee. The Webcam OpenCV fallback remains a separate support/qualification case. ENG-R22 remains IN PROGRESS.
+**Implementation code and focused test definitions are prepared; DS-01 is not yet acceptance-complete.** No build, CTest, GUI, hardware, profiling, package, or GitHub Actions run was performed during this implementation pass. Compilation and all test results therefore remain UNKNOWN.
+
+Next validation sequence:
+
+1. Commit the reviewed implementation on `develop`.
+2. The Project Owner manually dispatches the existing Windows Build and Test workflow on `develop`: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/workflows/windows-ci.yml (no inputs; this assistant does not dispatch it).
+3. Fast-forward the owner's existing Windows working copy without deleting or replacing unrelated/untracked files, then run the repository's full Debug/Release validation entry point.
+4. Launch the Release package with `ROD_CAPTURE_DIAGNOSTICS=1`, perform WGC, representative Recorded/OpenCV, and both physical Media Foundation camera scenarios, and inspect the generated JSON report. Measure diagnostics-off/on overhead on the same workload.
+
+All three active backends remain **Containment-only / not Bounded-qualified**. Instrumentation is observational; it does not add cooperative cancellation, change the existing timeout values, alter source admission, or prove an end-to-end Stop bound. The Webcam OpenCV fallback remains a separate support/qualification decision. WL-06 remains untriggered absent a reproducible defect; WL-07/WL-08 remain open.

@@ -58,12 +58,15 @@ struct CaptureProcessSupervisor::Impl final
     std::uint64_t nextRequestId = 1;
     std::size_t maximumPayloadBytes = 0;
     CaptureProcessSupervisorState state = CaptureProcessSupervisorState::NotStarted;
-    framecore::diagnostics::Snapshot lastDiagnosticsSnapshot{};
+    std::optional<framecore::diagnostics::Snapshot> lastDiagnosticsSnapshot;
     framecore::diagnostics::Collector parentDiagnostics;
+    bool diagnosticsEnabled = false;
     void recordParent(framecore::diagnostics::Operation operation, framecore::diagnostics::Stage stage,
                       framecore::diagnostics::Outcome outcome, std::uint64_t requestId,
                       framecore::diagnostics::ClockSample start, framecore::diagnostics::ClockSample end)
     {
+        if (!diagnosticsEnabled)
+            return;
         framecore::diagnostics::LifecycleRecord record;
         record.operation = operation; record.stage = stage; record.outcome = outcome;
         record.requestId = requestId; record.startTicks = start.ticks; record.endTicks = end.ticks;
@@ -169,6 +172,7 @@ bool CaptureProcessSupervisor::start(
         maximumPayloadBytes > std::numeric_limits<std::size_t>::max() - WireHeaderSize)
     { error = "Capture worker payload bound is zero or exceeds the safe wire-size range."; return false; }
     impl_->maximumPayloadBytes = maximumPayloadBytes;
+    impl_->lastDiagnosticsSnapshot.reset();
     impl_->state = CaptureProcessSupervisorState::Starting;
     std::wstring pipeName;
     if (!WindowsNamedPipe::makeUniquePipeName(pipeName, error) ||
@@ -208,6 +212,7 @@ bool CaptureProcessSupervisor::start(
     const DWORD diagnosticsSettingLength = GetEnvironmentVariableW(
         L"ROD_CAPTURE_DIAGNOSTICS", diagnosticsSetting, 8U);
     handshake.flags = diagnosticsSettingLength == 1 && diagnosticsSetting[0] == L'1' ? 1U : 0U;
+    impl_->diagnosticsEnabled = (handshake.flags & 1U) != 0;
     if (encodeHandshakeDescriptor(handshake, hello.payload) != ProtocolError::None)
     {
         error = "Local diagnostics handshake descriptor is invalid.";
@@ -317,6 +322,8 @@ bool CaptureProcessSupervisor::shutdown(
     error.clear();
     if (!impl_) { error = "Capture process supervisor has no active state."; return false; }
     if (impl_->state == CaptureProcessSupervisorState::Stopped) return true;
+    // Do not mistake an earlier cursor snapshot for the final ShutdownResult.
+    impl_->lastDiagnosticsSnapshot.reset();
     if (impl_->state == CaptureProcessSupervisorState::Unreaped)
     { error = "Capture worker is unreaped; its process and transport state remain retained."; return false; }
     if (impl_->state == CaptureProcessSupervisorState::Failed)
@@ -386,11 +393,12 @@ bool CaptureProcessSupervisor::shutdown(
         finalResponse.sessionNonce == impl_->nonce;
     const bool validFinal = correlatedFinal &&
         decodeDiagnosticsSnapshot(finalResponse.payload, finalSnapshot) == ProtocolError::None;
+    // Preserve a valid child snapshot even if the worker later misses process-exit confirmation.
+    if (validFinal)
+        impl_->lastDiagnosticsSnapshot = finalSnapshot;
     if (sent && impl_->process.waitForExit(remainingUntil(deadline), nullptr, error))
     {
-        if (validFinal)
-            impl_->lastDiagnosticsSnapshot = finalSnapshot;
-        else
+        if (!validFinal)
             appendDiagnostic(error, "Worker exited gracefully, but its final diagnostics snapshot was unavailable or invalid.");
         const auto reapObserved = framecore::diagnostics::sampleClock();
         impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
@@ -455,8 +463,8 @@ CaptureProcessSupervisorState CaptureProcessSupervisor::state() const noexcept
 { return impl_ ? impl_->state : CaptureProcessSupervisorState::Unreaped; }
 DWORD CaptureProcessSupervisor::workerProcessId() const noexcept
 { return impl_ ? impl_->process.processId() : 0; }
-framecore::diagnostics::Snapshot CaptureProcessSupervisor::lastDiagnosticsSnapshot() const noexcept
-{ return impl_ ? impl_->lastDiagnosticsSnapshot : framecore::diagnostics::Snapshot{}; }
+std::optional<framecore::diagnostics::Snapshot> CaptureProcessSupervisor::lastDiagnosticsSnapshot() const noexcept
+{ return impl_ ? impl_->lastDiagnosticsSnapshot : std::nullopt; }
 framecore::diagnostics::Snapshot CaptureProcessSupervisor::parentDiagnosticsSnapshot() const noexcept
 { return impl_ ? impl_->parentDiagnostics.snapshot() : framecore::diagnostics::Snapshot{}; }
 } // namespace captureipc

@@ -16,6 +16,8 @@ public:
     WebcamFrameSource& operator=(const WebcamFrameSource&) = delete;
 
     bool open() override;
+    void setDiagnosticsContext(diagnostics::Collector* collector, std::uint64_t requestId,
+                               std::uint64_t sourceGeneration) noexcept override;
     bool read(RawFrame& frame) override;
     bool isOpened() const override;
     void close() noexcept override;

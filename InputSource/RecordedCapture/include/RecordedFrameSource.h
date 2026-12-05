@@ -20,6 +20,8 @@ public:
     RecordedFrameSource& operator=(const RecordedFrameSource&) = delete;
 
     bool open() override;
+    void setDiagnosticsContext(framecore::diagnostics::Collector* collector, std::uint64_t requestId,
+                               std::uint64_t sourceGeneration) noexcept override;
     bool read(framecore::RawFrame& frame) override;
     bool isOpened() const override;
     void close() noexcept override;
@@ -56,6 +58,9 @@ private:
     cv::VideoCapture capture_;
     double rangeStartMilliseconds_ = 0.0;
     double rangeEndMilliseconds_ = 0.0;
+    framecore::diagnostics::Collector* diagnosticsCollector_ = nullptr;
+    std::uint64_t diagnosticsRequestId_ = 0;
+    std::uint64_t diagnosticsSourceGeneration_ = 0;
 };
 
 } // namespace recorded

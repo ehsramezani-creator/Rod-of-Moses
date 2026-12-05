@@ -45,6 +45,8 @@ public:
         std::string error;
         std::optional<OpenInfo> openInfo;
         std::optional<Frame> frame;
+        std::optional<framecore::diagnostics::Snapshot> workerDiagnosticsSnapshot;
+        std::optional<framecore::diagnostics::Snapshot> parentDiagnosticsSnapshot;
     };
 
     using Completion = std::function<void(Outcome)>;
@@ -59,6 +61,7 @@ public:
     virtual bool startAndOpen(captureipc::SourceConfiguration configuration, Completion completion);
     virtual bool close(Completion completion);
     virtual bool read(Completion completion);
+    virtual bool diagnosticsSnapshot(std::uint64_t afterCursor, Completion completion);
     virtual bool seek(std::uint64_t targetNanoseconds,
               std::uint64_t rangeStartNanoseconds,
               std::uint64_t rangeEndNanoseconds,
@@ -82,6 +85,8 @@ private:
     Completion shutdownCompletion_;
     bool shutdownRequested_ = false;
     bool closeAttempted_ = false;
+    std::optional<framecore::diagnostics::Snapshot> workerDiagnosticsSnapshot_;
+    std::optional<framecore::diagnostics::Snapshot> parentDiagnosticsSnapshot_;
 };
 
 using RecordedWorkerSession = CaptureWorkerSession;

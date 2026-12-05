@@ -57,6 +57,11 @@ public:
         adaptor::TemporalController::Stats adaptorStats;
         std::uint64_t adaptorFramesPrepared = 0;
         bool adaptorForwarding = false;
+        QString diagnosticsReportPath;
+        QString diagnosticsReportError;
+        std::shared_ptr<const framecore::diagnostics::Snapshot> workerDiagnosticsSnapshot;
+        std::shared_ptr<const framecore::diagnostics::Snapshot> parentDiagnosticsSnapshot;
+        std::shared_ptr<const framecore::diagnostics::Snapshot> pipelineDiagnosticsSnapshot;
     };
 
     using EventHandler = std::function<void(Event)>;
@@ -113,6 +118,7 @@ private:
     void submitLatestFrameToAdaptor();
     void stopOnThread(bool shuttingDown, std::uint64_t requestEpoch);
     void completeRetirement(CaptureWorkerSession::Outcome outcome);
+    void attachPendingDiagnosticsReport(Event& event);
 
     QPointer<QObject> presentationContext_;
     EventHandler eventHandler_;
@@ -127,6 +133,13 @@ private:
     QString latestSourceLabel_;
     std::optional<PendingOpen> pendingOpen_;
     std::optional<PendingSeek> pendingSeek_;
+    QString pendingDiagnosticsReportPath_;
+    QString pendingDiagnosticsReportError_;
+    std::shared_ptr<const framecore::diagnostics::Snapshot> pendingWorkerDiagnosticsSnapshot_;
+    std::shared_ptr<const framecore::diagnostics::Snapshot> pendingParentDiagnosticsSnapshot_;
+    std::shared_ptr<const framecore::diagnostics::Snapshot> pendingPipelineDiagnosticsSnapshot_;
+    std::shared_ptr<framecore::diagnostics::Collector> pipelineDiagnostics_;
+    bool diagnosticsEnabled_ = false;
     std::atomic<std::uint64_t> requestedEpoch_{0};
     std::uint64_t epoch_ = 0;
     std::uint64_t sourceGeneration_ = 0;

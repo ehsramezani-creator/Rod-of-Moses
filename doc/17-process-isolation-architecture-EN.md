@@ -733,3 +733,14 @@ Diagnostics are disabled by default; set ROD_CAPTURE_DIAGNOSTICS=1 before launch
 This checkpoint is partial. Direct/WGC stage counters are not yet transported; Recorded/OpenCV-specific range/release metrics remain; Media Foundation ReadSample/Flush/OnFlush/pending-read/callback-quiescence/COM release metrics remain; full parent pipeline/GUI milestones, JSON report output, and complete tests remain. The Webcam OpenCV fallback is represented separately as OpenCV when selected but its deployment support/qualification is not decided.
 
 No cancellation/admission behavior changed. No Build, CTest, Actions, GUI, hardware, package, or profiling run has been performed. All active backends remain Containment-only / not Bounded-qualified; ENG-R22 remains open.
+
+
+## 18.37. DS-01 typed diagnostics and protocol 1.3 implementation (2026-12-05)
+
+The approved implementation adds a bounded FrameCore collector and a protocol 1.3 DiagnosticsSnapshot/ShutdownResult path. The collector keeps a 256-entry lifecycle ring, monotonic cursor, dropped-record count, operation aggregates, and per-stage aggregates. High-frequency Read and MF callback events update atomic aggregates only; they do not create per-frame records.
+
+The worker supplies request/source-generation context to each source and records top-level Open/Read/Seek/Close. Backend providers record Direct/WGC Map/Unmap/CopyResource/frame-pool/session stages; Recorded/OpenCV Open/Read/Seek/range/release; Webcam/MF Source Reader creation, media-type negotiation, ReadSample submission/callback delay, pending-read completion, Flush/OnFlush delay, callback quiescence, device events, and COM release. Webcam/OpenCV fallback is independently identified and instrumented.
+
+The parent records pipe/request/deadline/shutdown/termination/reap/pipe-completion milestones. CapturePipeline records Stop intent, source-retirement request, retirement completion, and GUI event delivery. When `ROD_CAPTURE_DIAGNOSTICS=1` is set before launching the app, worker/parent/pipeline snapshots are written as a privacy-safe atomic local JSON report under AppLocalDataLocation/diagnostics (160 KiB cap). Default behavior remains diagnostics-off.
+
+No source cancellation, admission, timeout, or ownership semantics changed. These diagnostics are observational and do not qualify any backend as bounded. All three active backends remain Containment-only; Webcam OpenCV fallback remains separately unqualified. Implementation and focused test definitions are prepared, but compilation, CTest, hosted Actions, GUI/device runs, and overhead measurements are pending.

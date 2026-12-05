@@ -1,4 +1,5 @@
 #include "RecordedFrameSource.h"
+#include "Diagnostics.h"
 
 #include <algorithm>
 #include <chrono>
@@ -20,8 +21,19 @@ RecordedFrameSource::~RecordedFrameSource()
     close();
 }
 
+void RecordedFrameSource::setDiagnosticsContext(
+    framecore::diagnostics::Collector* collector, std::uint64_t requestId,
+    std::uint64_t sourceGeneration) noexcept
+{
+    diagnosticsCollector_ = collector;
+    diagnosticsRequestId_ = requestId;
+    diagnosticsSourceGeneration_ = sourceGeneration;
+}
+
 bool RecordedFrameSource::open()
 {
+    framecore::diagnostics::ScopedStageTimer timer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Open, framecore::diagnostics::Stage::OpenCvOpen, diagnosticsRequestId_, diagnosticsSourceGeneration_);
+    timer.setOutcome(framecore::diagnostics::Outcome::BackendError);
     close();
 
     if (filePath_.empty())
@@ -38,11 +50,15 @@ bool RecordedFrameSource::open()
     // positionMilliseconds() are both measured in milliseconds.
     rangeEndMilliseconds_ = durationSeconds() * 1000.0;
 
-    return capture_.isOpened();
+    const bool opened = capture_.isOpened();
+    timer.setOutcome(opened ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::BackendError, capture_.getBackend());
+    return opened;
 }
 
 bool RecordedFrameSource::read(framecore::RawFrame& frame)
 {
+    framecore::diagnostics::ScopedStageTimer timer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Read, framecore::diagnostics::Stage::OpenCvRead, diagnosticsRequestId_, diagnosticsSourceGeneration_);
+    timer.setOutcome(framecore::diagnostics::Outcome::NoFrameYet, capture_.getBackend());
     frame.image.release();
     frame.mediaTimestamp.reset();
 
@@ -95,6 +111,7 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
     }
 
     frame.capturedAt = std::chrono::steady_clock::now();
+    timer.setOutcome(framecore::diagnostics::Outcome::Completed, capture_.getBackend());
     return true;
 }
 
@@ -105,6 +122,9 @@ bool RecordedFrameSource::isOpened() const
 
 void RecordedFrameSource::close() noexcept
 {
+    const int backendId = capture_.getBackend();
+    framecore::diagnostics::ScopedStageTimer timer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::OpenCvRelease, diagnosticsRequestId_, diagnosticsSourceGeneration_);
+    timer.setOutcome(framecore::diagnostics::Outcome::Completed, backendId);
     if (capture_.isOpened())
         capture_.release();
 }
@@ -211,6 +231,8 @@ std::uint64_t RecordedFrameSource::currentFrameNumber() const
 
 bool RecordedFrameSource::seekMilliseconds(double milliseconds)
 {
+    framecore::diagnostics::ScopedStageTimer timer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Seek, framecore::diagnostics::Stage::OpenCvSeek, diagnosticsRequestId_, diagnosticsSourceGeneration_);
+    timer.setOutcome(framecore::diagnostics::Outcome::BackendError, capture_.getBackend());
     if (!capture_.isOpened() ||
         !std::isfinite(milliseconds) ||
         milliseconds < 0.0)
@@ -246,33 +268,44 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
 
     if (reachedEnd)
     {
-        capture_.release();
-        if (!capture_.open(filePath_))
-            return false;
-        return capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
+        { const int backendId = capture_.getBackend(); framecore::diagnostics::ScopedStageTimer releaseTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::OpenCvRelease, diagnosticsRequestId_, diagnosticsSourceGeneration_); capture_.release(); releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed, backendId); }
+        bool reopened = false;
+        { framecore::diagnostics::ScopedStageTimer openTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Open, framecore::diagnostics::Stage::OpenCvOpen, diagnosticsRequestId_, diagnosticsSourceGeneration_); reopened = capture_.open(filePath_); openTimer.setOutcome(reopened ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::BackendError, capture_.getBackend()); }
+        const bool seeked = reopened && capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
+        timer.setOutcome(seeked ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::BackendError, capture_.getBackend());
+        return seeked;
     }
 
     if (capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds))
+    {
+        timer.setOutcome(framecore::diagnostics::Outcome::Completed, capture_.getBackend());
         return true;
+    }
 
     // If millisecond seeking is unsupported, use a frame-index seek. Round
     // upward so the first decoded frame is not earlier than the target.
     if (capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition))
+    {
+        timer.setOutcome(framecore::diagnostics::Outcome::Completed, capture_.getBackend());
         return true;
+    }
 
     // A backend may reject both seek properties. Reopen to reset its decoder
     // state, then retry using the frame index.
-    capture_.release();
-    if (!capture_.open(filePath_))
-        return false;
-
-    return capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
+    { framecore::diagnostics::ScopedStageTimer releaseTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Close, framecore::diagnostics::Stage::OpenCvRelease, diagnosticsRequestId_, diagnosticsSourceGeneration_); capture_.release(); releaseTimer.setOutcome(framecore::diagnostics::Outcome::Completed); }
+    bool reopened = false;
+    { framecore::diagnostics::ScopedStageTimer openTimer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Open, framecore::diagnostics::Stage::OpenCvOpen, diagnosticsRequestId_, diagnosticsSourceGeneration_); reopened = capture_.open(filePath_); openTimer.setOutcome(reopened ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::BackendError); }
+    const bool seeked = reopened && capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
+    timer.setOutcome(seeked ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::BackendError, capture_.getBackend());
+    return seeked;
 }
 
 bool RecordedFrameSource::setRangeMilliseconds(
     double startMilliseconds,
     double endMilliseconds)
 {
+    framecore::diagnostics::ScopedStageTimer timer(diagnosticsCollector_, framecore::diagnostics::Backend::OpenCvVideoCapture, framecore::diagnostics::Operation::Seek, framecore::diagnostics::Stage::OpenCvRangeUpdate, diagnosticsRequestId_, diagnosticsSourceGeneration_);
+    timer.setOutcome(framecore::diagnostics::Outcome::BackendError, capture_.getBackend());
     if (!capture_.isOpened() ||
         !std::isfinite(startMilliseconds) ||
         !std::isfinite(endMilliseconds) ||
@@ -293,7 +326,9 @@ bool RecordedFrameSource::setRangeMilliseconds(
     rangeStartMilliseconds_ = startMilliseconds;
     rangeEndMilliseconds_ = endMilliseconds;
 
-    return seekMilliseconds(rangeStartMilliseconds_);
+    const bool updated = seekMilliseconds(rangeStartMilliseconds_);
+    timer.setOutcome(updated ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::BackendError, capture_.getBackend());
+    return updated;
 }
 
 double RecordedFrameSource::rangeStartMilliseconds() const

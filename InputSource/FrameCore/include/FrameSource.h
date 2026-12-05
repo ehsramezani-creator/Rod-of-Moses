@@ -9,6 +9,7 @@
 
 namespace framecore
 {
+namespace diagnostics { class Collector; }
 
 enum class SourceKind
 {
@@ -185,6 +186,8 @@ public:
     virtual bool isOpened() const = 0;
     virtual void close() noexcept = 0;
     virtual std::string name() const = 0;
+    virtual void setDiagnosticsContext(diagnostics::Collector*, std::uint64_t,
+                                       std::uint64_t) noexcept {}
 
     // Existing sources remain source-compatible. A concrete provider should
     // override this when it can report richer identity and connection data.

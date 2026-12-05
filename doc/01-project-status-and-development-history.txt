@@ -1603,3 +1603,17 @@ The first Git implementation slice adds:
 
 **Disposition:** DS-01 IN PROGRESS; ENG-R22 IN PROGRESS. Direct/WGC, Recorded/OpenCV, and Webcam/MF remain Containment-only / not Bounded-qualified. The Webcam OpenCV fallback remains a separate support/qualification case.
 
+
+
+## 98. 2026-12-05 — ENG-R22 DS-01 diagnostics implementation prepared
+
+The Project Owner explicitly approved the FrameCore typed diagnostics contract, Worker protocol 1.3, and dependent implementation/tests/docs. The implementation and focused test definitions are now prepared on `develop`:
+
+- bounded QPC collector with operation/stage aggregates and cursor snapshots;
+- protocol 1.3 DiagnosticsSnapshot and final ShutdownResult;
+- Direct/WGC, Recorded/OpenCV, Webcam/MF, and separate Webcam/OpenCV fallback stage instrumentation;
+- parent pipe/process and CapturePipeline Stop/retirement/GUI milestones;
+- opt-in local JSON report with privacy exclusions and bounded size;
+- focused FrameCore, protocol, Recorded worker, Webcam session, and Direct integration test assertions.
+
+No build, test, GUI, hardware, performance, package, or Actions execution was performed. Validation is pending. The existing Windows Build and Test workflow is the required hosted validator; the Project Owner dispatches it manually. All three active backends remain Containment-only / not Bounded-qualified; WL-06 is not triggered and WL-07/WL-08 remain open.

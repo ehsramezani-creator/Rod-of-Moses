@@ -148,19 +148,20 @@ ProtocolError encodeDiagnosticsSnapshot(const framecore::diagnostics::Snapshot& 
  if(snapshot.recordCount>LifecycleCapacity)return ProtocolError::PayloadTooLarge;
  if(snapshot.droppedRecordCount>0&&snapshot.complete)return ProtocolError::InvalidFrameMetadata;
  constexpr std::size_t HeaderBytes=28,AggregateBytes=104,RecordBytes=80;
- const auto total=HeaderBytes+11U*AggregateBytes+snapshot.recordCount*RecordBytes;
+ const auto total=HeaderBytes+50U*AggregateBytes+snapshot.recordCount*RecordBytes;
  if(total>MaximumSnapshotBytes)return ProtocolError::PayloadTooLarge;
  out.reserve(total);appendLE(out,SchemaVersion);appendLE(out,snapshot.nextCursor);
  appendLE(out,snapshot.droppedRecordCount);appendLE(out,static_cast<std::uint32_t>(snapshot.recordCount));
  out.push_back(static_cast<std::byte>(snapshot.complete?1:0));
  for(int i=0;i<3;++i)out.push_back(std::byte{0});
  for(const auto& a:snapshot.aggregates){appendLE(out,a.count);appendLE(out,a.lastDurationTicks);appendLE(out,a.maximumDurationTicks);for(auto n:a.outcomes)appendLE(out,n);}
+ for(const auto& a:snapshot.stageAggregates){appendLE(out,a.count);appendLE(out,a.lastDurationTicks);appendLE(out,a.maximumDurationTicks);for(auto n:a.outcomes)appendLE(out,n);}
  std::uint64_t previous=0;
  for(std::size_t i=0;i<snapshot.recordCount;++i){
   const auto&r=snapshot.records[i];
   if(!r.cursor||r.cursor<=previous||r.cursor>snapshot.nextCursor||
      static_cast<unsigned>(r.backend)>3||static_cast<unsigned>(r.operation)>10||
-     static_cast<unsigned>(r.stage)>29||static_cast<unsigned>(r.outcome)>9||
+     static_cast<unsigned>(r.stage)>38||static_cast<unsigned>(r.outcome)>9||
      static_cast<unsigned>(r.cancellation)>7)return ProtocolError::InvalidFrameMetadata;
   previous=r.cursor;
   appendLE(out,r.cursor);appendLE(out,r.operationId);appendLE(out,r.requestId);
@@ -177,18 +178,19 @@ ProtocolError decodeDiagnosticsSnapshot(std::span<const std::byte> in,framecore:
 {
  using namespace framecore::diagnostics;
  snapshot={};constexpr std::size_t HeaderBytes=28,AggregateBytes=104,RecordBytes=80;
- if(in.size()<HeaderBytes+11U*AggregateBytes||in.size()>MaximumSnapshotBytes)return ProtocolError::PayloadTooLarge;
+ if(in.size()<HeaderBytes+50U*AggregateBytes||in.size()>MaximumSnapshotBytes)return ProtocolError::PayloadTooLarge;
  std::size_t offset=0;std::uint32_t schema=0,count=0;
  if(!readLE(in,offset,schema)||!readLE(in,offset,snapshot.nextCursor)||
     !readLE(in,offset,snapshot.droppedRecordCount)||!readLE(in,offset,count))
   return ProtocolError::Truncated;
- if(schema!=SchemaVersion||count>LifecycleCapacity||in.size()!=HeaderBytes+11U*AggregateBytes+static_cast<std::size_t>(count)*RecordBytes)
+ if(schema!=SchemaVersion||count>LifecycleCapacity||in.size()!=HeaderBytes+50U*AggregateBytes+static_cast<std::size_t>(count)*RecordBytes)
   return ProtocolError::SizeMismatch;
  const auto complete=std::to_integer<std::uint8_t>(in[offset++]);
  if(complete>1)return ProtocolError::InvalidFrameMetadata;
  snapshot.complete=complete!=0;
  for(int i=0;i<3;++i)if(in[offset++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
  for(auto& a:snapshot.aggregates){if(!readLE(in,offset,a.count)||!readLE(in,offset,a.lastDurationTicks)||!readLE(in,offset,a.maximumDurationTicks))return ProtocolError::Truncated;for(auto& n:a.outcomes)if(!readLE(in,offset,n))return ProtocolError::Truncated;}
+ for(auto& a:snapshot.stageAggregates){if(!readLE(in,offset,a.count)||!readLE(in,offset,a.lastDurationTicks)||!readLE(in,offset,a.maximumDurationTicks))return ProtocolError::Truncated;for(auto& n:a.outcomes)if(!readLE(in,offset,n))return ProtocolError::Truncated;}
  if(snapshot.droppedRecordCount>0&&snapshot.complete)return ProtocolError::InvalidFrameMetadata;
  snapshot.recordCount=count;std::uint64_t previous=0;
  for(std::size_t i=0;i<count;++i){
@@ -202,7 +204,7 @@ ProtocolError decodeDiagnosticsSnapshot(std::span<const std::byte> in,framecore:
   if(!readLE(in,offset,r.nativeStatus)||!readLE(in,offset,r.clockDomain))return ProtocolError::Truncated;
   for(int k=0;k<7;++k)if(in[offset++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
   if(!r.cursor||r.cursor<=previous||r.cursor>snapshot.nextCursor||backend>3||operation>10||
-     stage>29||outcome>9||cancellation>7)return ProtocolError::InvalidFrameMetadata;
+     stage>38||outcome>9||cancellation>7)return ProtocolError::InvalidFrameMetadata;
   previous=r.cursor;r.backend=static_cast<Backend>(backend);r.operation=static_cast<Operation>(operation);
   r.stage=static_cast<Stage>(stage);r.outcome=static_cast<Outcome>(outcome);
   r.cancellation=static_cast<Cancellation>(cancellation);
