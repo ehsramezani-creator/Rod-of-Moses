@@ -151,6 +151,8 @@ struct CaptureProcessSupervisor::Impl final
         pipe.closeAfterPeerExit();
         if (pipe.hasUnconfirmedIo())
         {
+            releaseEvent.setOutcome(DiagnosticOutcome::Unreaped);
+            releaseEvent.setCancellation(DiagnosticCancellation::Unconfirmed);
             state = CaptureProcessSupervisorState::Unreaped;
             appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
             return false;
@@ -439,23 +441,36 @@ bool CaptureProcessSupervisor::shutdown(
     }
     if (sent && impl_->process.waitForExit(remainingUntil(deadline), nullptr, error))
     {
+        ScopedSupervisorDiagnostic releaseEvent(impl_->diagnostics.get(),
+            DiagnosticOperation::ResourceRelease, shutdownMessage.requestId,
+            impl_->sourceGeneration, impl_->qpcFrequency);
         impl_->pipe.closeAfterPeerExit();
         if (impl_->pipe.hasUnconfirmedIo())
         {
+            releaseEvent.setOutcome(DiagnosticOutcome::Unreaped);
+            releaseEvent.setCancellation(DiagnosticCancellation::Unconfirmed);
+            shutdownEvent.setOutcome(DiagnosticOutcome::Unreaped);
             impl_->state = CaptureProcessSupervisorState::Unreaped;
             appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
             return false;
         }
+        releaseEvent.setOutcome(DiagnosticOutcome::Completed);
         shutdownEvent.setOutcome(DiagnosticOutcome::Completed);
         impl_->state = CaptureProcessSupervisorState::Stopped;
         return true;
     }
     shutdownEvent.setOutcome(DiagnosticOutcome::ForcedProcessTermination);
     shutdownEvent.setCancellation(DiagnosticCancellation::ForcedTermination);
+    ScopedSupervisorDiagnostic releaseEvent(impl_->diagnostics.get(),
+        DiagnosticOperation::ResourceRelease, shutdownMessage.requestId,
+        impl_->sourceGeneration, impl_->qpcFrequency);
     std::string terminationError;
     if (!impl_->process.terminateAndWait(terminationTimeout, SupervisorTerminationExitCode,
                                          terminationError))
     {
+        releaseEvent.setOutcome(DiagnosticOutcome::Unreaped);
+        releaseEvent.setCancellation(DiagnosticCancellation::Unconfirmed);
+        shutdownEvent.setOutcome(DiagnosticOutcome::Unreaped);
         impl_->state = CaptureProcessSupervisorState::Unreaped;
         appendDiagnostic(error, "Graceful shutdown failed and worker exit could not be confirmed.");
         appendDiagnostic(error, terminationError);
@@ -464,10 +479,15 @@ bool CaptureProcessSupervisor::shutdown(
     impl_->pipe.closeAfterPeerExit();
     if (impl_->pipe.hasUnconfirmedIo())
     {
+        releaseEvent.setOutcome(DiagnosticOutcome::Unreaped);
+        releaseEvent.setCancellation(DiagnosticCancellation::Unconfirmed);
+        shutdownEvent.setOutcome(DiagnosticOutcome::Unreaped);
         impl_->state = CaptureProcessSupervisorState::Unreaped;
         appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
         return false;
     }
+    releaseEvent.setOutcome(DiagnosticOutcome::Completed);
+    releaseEvent.setCancellation(DiagnosticCancellation::ForcedTermination);
     impl_->state = CaptureProcessSupervisorState::Stopped;
     return true;
 }

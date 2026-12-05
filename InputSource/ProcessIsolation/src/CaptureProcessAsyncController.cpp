@@ -236,6 +236,7 @@ bool CaptureProcessAsyncController::start(
                 ? Status::Succeeded : Status::Failed;
             result.parentDiagnostics = supervisor->diagnosticsSnapshot(0);
             result.parentDiagnostics = supervisor->diagnosticsSnapshot(0);
+            result.parentDiagnostics = supervisor->diagnosticsSnapshot(0);
             result.workerState = supervisor->state();
             result.hasWorkerState = true;
         }, std::move(completion));
