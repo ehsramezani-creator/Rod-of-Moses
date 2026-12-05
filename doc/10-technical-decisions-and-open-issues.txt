@@ -1897,3 +1897,17 @@ Evidence class remains Project Owner-reported local Windows validation; the assi
 
 ENG-R22 remains open only for the separate real-backend lifecycle/cancellation and maximum-blocking qualification of Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation/fallback as applicable. Process isolation and process-fault test success do not prove backend-internal cooperative cancellation or a hard-real-time stop bound.
 
+
+## 26.87 ENG-R22 / DS-01 common worker diagnostics design — 2026-12-05
+
+**Owner direction:** The Project Owner explicitly removed DS-01 from the deferred register and authorized preparation of a common worker diagnostics design as a prerequisite to WL-07.
+
+**Design:** \`doc/18-worker-diagnostics-design-EN.md\` is the proposed common design. It separates parent-observed lifecycle evidence from worker/backend telemetry; defines typed operation/cancellation outcomes, request/worker/source-generation correlation, QPC clock semantics, bounded snapshots, privacy constraints, and source-specific metrics; and proposes a versioned DiagnosticsSnapshot request/response plus a final ShutdownResult. The design covers Direct/WGC, Recorded/OpenCV, Webcam/Media Foundation including Flush/OnFlush/pending-read/callback quiescence/COM release, and the separate Webcam OpenCV fallback.
+
+**Current facts:** protocol is still 1.2 with empty Hello/HelloAck payloads and no diagnostics messages; the worker command loop remains sequential and executes backend calls synchronously; Direct counters remain concrete-source-local; Recorded has no common retained report; Webcam's real Source Reader lifecycle remains only partially observable from existing tests. Parent-side deadlines and forced process termination provide containment, not cooperative backend cancellation.
+
+**Decision status:** PROPOSED — DESIGN PREPARED, NOT YET ACCEPTED AS AN IMPLEMENTATION CONTRACT. The owner's approval was to reopen DS-01 and prepare the design. It does not authorize the FrameCore optional diagnostics interface, protocol 1.3/new wire messages, source instrumentation, CMake/test changes, or workflow changes. Those are material cross-module/public-contract changes and require explicit owner approval before implementation. Until then, protocol 1.2 and all runtime behavior remain unchanged.
+
+**Validation boundary:** documentation and current-source inspection only. No Build, CTest, GUI, hardware, profiling, package, or GitHub Actions run was performed. The existing \`windows-ci.yml\` is the appropriate manual hosted validator after implementation, on \`develop\`, with no inputs; do not dispatch it for this design-only commit. Real backend and physical-device acceptance remains owner-computer work.
+
+**Disposition:** DS-01 design preparation complete; implementation approval pending. ENG-R22 remains IN PROGRESS; Direct/WGC, Recorded/OpenCV, and Webcam/MF remain Containment-only / not Bounded-qualified. No hard-real-time or numeric stop bound is established.
