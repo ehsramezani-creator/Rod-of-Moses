@@ -532,21 +532,25 @@ Because Release Build failed, Release CTest was skipped. The overall workflow co
 | Release deployment failed due to missing `VCToolsRedistDir` | Confirmed | CMake fatal error |
 | Release CTest | Skipped | Release Build failed first |
 
-### 12.8 Revised conclusions and next diagnostic priorities
+### 12.8 Revised conclusions and prioritized next actions
 
 Run #696 establishes two independent problems:
 
 1. **Configure performance:** the application run had no usable binary-cache entry and restored zero packages. vcpkg then installed 24 dependencies, with the full installation taking about 1.5 hours and major source package builds including qtbase, opencv4, and protobuf. This is the demonstrated primary cause of the long configure stage in this run. Source snapshot work was under one second and is not a meaningful optimization target here.
 2. **Release deployment correctness:** the Release deployment stage requires `VCToolsRedistDir`, but that environment variable was not defined. This caused Release Build to fail after Debug validation had succeeded. It is independent of the cache/configure bottleneck.
 
-Recommended order for the next separately authorized work:
+The next work is deliberately split into two independent tracks and must follow this priority order:
 
-1. Run the **Windows Dependency Cache Preparation** workflow once to populate the binary/download cache, then verify its successful cache save. This preparation itself may take substantial time on a cold cache.
-2. On a subsequent application run, verify the cache restore result and vcpkg's restored-package count before judging configure-time improvement. Do not assume a cache-save workflow succeeded merely because its job completed.
-3. Investigate and fix the Release environment setup so the deployment step can locate the MSVC Redistributable; inspect the runner environment and workflow initialization before choosing between developer-environment initialization and a CMake discovery change.
-4. Compare a subsequent run against Run #696, keeping manifest, triplet, toolchain, and runner image as consistent as possible.
+| Priority | Action | Goal | Required verification |
+|---:|---|---|---|
+| 1 | Run **Windows Dependency Cache Preparation** once and confirm that the vcpkg binary/download cache is successfully saved. | Avoid rebuilding Qt, OpenCV, Protobuf, and other dependencies from source in later application runs. | Confirm cache-save success in the preparation run; then, in the next application run, inspect cache restore output, exact/prefix hit, and vcpkg's restored-package count. A successful preparation job alone is not proof that the application workflow consumed the cache. |
+| 2 | Correct the MSVC environment / redistributable discovery used by Release Deploy so `VCToolsRedistDir` is available when `DeployWindows.cmake` runs. | Make Release Build and subsequently Release CTest complete successfully. | Verify the variable and redistributable path in the actual deployment environment; then confirm Release Build and Release CTest both pass. |
 
-No workflow was triggered and no implementation change is included in this document update. The cache preparation run and Release fix require separate explicit authorization.
+These tracks address different failures: cache preparation targets the long Configure stage; MSVC redistributable setup targets the Release deployment failure. They should be investigated and validated separately. The cache preparation workflow may itself take substantial time on a cold cache.
+
+After both tracks are addressed, run a comparable application Build/Test workflow and compare it with Run #696, keeping manifest, triplet, toolchain, and runner image as consistent as possible. Specifically verify that configure time falls, cache packages are restored rather than rebuilt, Debug remains 43/43, and Release Build plus Release CTest complete successfully.
+
+No workflow was triggered and no implementation change is included in this document update. Running the cache-preparation workflow and changing the Release environment remain separate actions requiring explicit authorization.
 
 ### 12.9 Run #696 report artifact
 
