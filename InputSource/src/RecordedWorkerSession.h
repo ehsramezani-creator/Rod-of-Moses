@@ -45,11 +45,12 @@ public:
         std::string error;
         std::optional<OpenInfo> openInfo;
         std::optional<Frame> frame;
+        std::optional<captureipc::DiagnosticSnapshot> diagnosticsSnapshot;
     };
 
     using Completion = std::function<void(Outcome)>;
 
-    explicit CaptureWorkerSession(QObject* parent = nullptr);
+    explicit CaptureWorkerSession(QObject* parent = nullptr, bool diagnosticsEnabled = false);
     ~CaptureWorkerSession() override;
 
     CaptureWorkerSession(const CaptureWorkerSession&) = delete;
@@ -59,6 +60,7 @@ public:
     virtual bool startAndOpen(captureipc::SourceConfiguration configuration, Completion completion);
     virtual bool close(Completion completion);
     virtual bool read(Completion completion);
+    virtual bool requestDiagnostics(std::uint64_t afterCursor, Completion completion);
     virtual bool seek(std::uint64_t targetNanoseconds,
               std::uint64_t rangeStartNanoseconds,
               std::uint64_t rangeEndNanoseconds,
@@ -82,6 +84,9 @@ private:
     Completion shutdownCompletion_;
     bool shutdownRequested_ = false;
     bool closeAttempted_ = false;
+    bool diagnosticsEnabled_ = false;
+    std::optional<captureipc::DiagnosticSnapshot> shutdownDiagnostics_;
+    std::string shutdownError_;
 };
 
 using RecordedWorkerSession = CaptureWorkerSession;

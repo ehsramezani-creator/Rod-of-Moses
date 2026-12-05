@@ -231,7 +231,8 @@ bool CaptureProcessAsyncController::start(
         {
             result.status = supervisor->start(
                 executable, directory, options.maximumPayloadBytes,
-                options.startupTimeout, options.terminationTimeout, result.error)
+                options.startupTimeout, options.terminationTimeout, result.error,
+                options.diagnosticsEnabled)
                 ? Status::Succeeded : Status::Failed;
             result.workerState = supervisor->state();
             result.hasWorkerState = true;
@@ -475,6 +476,49 @@ bool CaptureProcessAsyncController::close(Completion completion)
         }, std::move(completion));
 }
 
+bool CaptureProcessAsyncController::requestDiagnostics(
+    std::uint64_t afterCursor, Completion completion)
+{
+    if (!onOwnerThread() || state_ != State::Running || !options_.diagnosticsEnabled ||
+        runner_->runner.isRunning() || !supervisor_)
+        return false;
+
+    std::vector<std::byte> payload;
+    if (encodeDiagnosticsCursor(afterCursor, payload) != ProtocolError::None)
+        return false;
+
+    const auto supervisor = supervisor_;
+    const auto timeout = options_.requestTimeout;
+    const auto terminationTimeout = options_.terminationTimeout;
+    return enqueue(Operation::DiagnosticsSnapshot,
+        [supervisor, timeout, terminationTimeout, payload = std::move(payload)](Result& result) mutable
+        {
+            WireMessage response;
+            if (!supervisor->request(MessageType::DiagnosticsSnapshot, std::move(payload),
+                                     timeout, terminationTimeout, response, result.error))
+            {
+                result.status = Status::Failed;
+                return;
+            }
+            if (response.type == MessageType::Error)
+            {
+                setWorkerFailure(result, response);
+                return;
+            }
+            DiagnosticSnapshot snapshot;
+            if (response.type != MessageType::DiagnosticsSnapshotResult ||
+                decodeDiagnosticsSnapshot(response.payload, snapshot) != ProtocolError::None)
+            {
+                result.status = Status::Failed;
+                result.protocolViolation = true;
+                result.error = "Worker returned a malformed diagnostics snapshot.";
+                return;
+            }
+            result.workerDiagnostics = std::move(snapshot);
+            result.status = Status::Succeeded;
+        }, std::move(completion));
+}
+
 bool CaptureProcessAsyncController::shutdown(Completion completion)
 {
     if (!onOwnerThread() || runner_->runner.isRunning() || !supervisor_ ||
@@ -487,8 +531,22 @@ bool CaptureProcessAsyncController::shutdown(Completion completion)
     return enqueue(Operation::Shutdown,
         [supervisor, gracefulTimeout, terminationTimeout](Result& result)
         {
-            result.status = supervisor->shutdown(gracefulTimeout, terminationTimeout, result.error)
-                ? Status::Succeeded : Status::Failed;
+            WireMessage finalResponse;
+            const bool stopped = supervisor->shutdown(
+                gracefulTimeout, terminationTimeout, result.error, &finalResponse);
+            result.status = stopped ? Status::Succeeded : Status::Failed;
+            if (stopped && finalResponse.type == MessageType::ShutdownResult)
+            {
+                DiagnosticSnapshot snapshot;
+                if (decodeDiagnosticsSnapshot(finalResponse.payload, snapshot) == ProtocolError::None)
+                    result.workerDiagnostics = std::move(snapshot);
+                else
+                {
+                    result.protocolViolation = true;
+                    result.error = "Worker final ShutdownResult diagnostics payload is malformed.";
+                    result.status = Status::Failed;
+                }
+            }
             result.workerState = supervisor->state();
             result.hasWorkerState = true;
         }, std::move(completion));

@@ -167,8 +167,8 @@ CaptureWorkerSession::Outcome fromController(captureipc::CaptureProcessAsyncCont
 }
 } // namespace
 
-CaptureWorkerSession::CaptureWorkerSession(QObject* parent)
-    : QObject(parent)
+CaptureWorkerSession::CaptureWorkerSession(QObject* parent, bool diagnosticsEnabled)
+    : QObject(parent), diagnosticsEnabled_(diagnosticsEnabled)
 {
 }
 
@@ -204,7 +204,9 @@ bool CaptureWorkerSession::startAndOpen(captureipc::SourceConfiguration configur
         return true;
     }
 
-    controller_ = std::make_unique<captureipc::CaptureProcessAsyncController>();
+    captureipc::CaptureProcessAsyncController::Options controllerOptions;
+    controllerOptions.diagnosticsEnabled = diagnosticsEnabled_;
+    controller_ = std::make_unique<captureipc::CaptureProcessAsyncController>(controllerOptions);
     configuration_ = configuration;
     auto completionState = std::make_shared<Completion>(std::move(completion));
     const bool accepted = controller_->start(
@@ -266,6 +268,24 @@ bool CaptureWorkerSession::read(Completion completion)
             finish(std::move(completion), std::move(outcome));
             if (shutdownRequested_)
                 continueShutdown();
+        });
+}
+
+bool CaptureWorkerSession::requestDiagnostics(
+    std::uint64_t afterCursor, Completion completion)
+{
+    if (!controller_ || !diagnosticsEnabled_ || shutdownRequested_ ||
+        controller_->isBusy())
+        return false;
+
+    return controller_->requestDiagnostics(afterCursor,
+        [this, completion = std::move(completion)](
+            captureipc::CaptureProcessAsyncController::Result result) mutable
+        {
+            Outcome outcome = fromController(
+                std::move(result),
+                configuration_.value_or(captureipc::SourceConfiguration{}));
+            finish(std::move(completion), std::move(outcome));
         });
 }
 
@@ -341,6 +361,10 @@ void CaptureWorkerSession::continueShutdown()
     {
         if (!controller_->shutdown([this](captureipc::CaptureProcessAsyncController::Result result)
         {
+            shutdownDiagnostics_ = std::move(result.workerDiagnostics);
+            shutdownError_ = std::move(result.error);
+            if (diagnosticsEnabled_ && !shutdownDiagnostics_ && shutdownError_.empty())
+                shutdownError_ = "Worker stopped without returning its final diagnostics snapshot.";
             if (result.hasWorkerState &&
                 result.workerState == captureipc::CaptureProcessSupervisorState::Stopped)
             {
@@ -386,7 +410,11 @@ void CaptureWorkerSession::finishShutdown()
         shutdownRequested_ = false;
         closeAttempted_ = false;
         Completion completion = std::move(shutdownCompletion_);
-        finish(std::move(completion), Outcome{true});
+        Outcome outcome;
+        outcome.succeeded = shutdownError_.empty();
+        outcome.error = std::move(shutdownError_);
+        outcome.diagnosticsSnapshot = std::move(shutdownDiagnostics_);
+        finish(std::move(completion), std::move(outcome));
     });
 }
 

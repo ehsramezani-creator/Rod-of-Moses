@@ -20,7 +20,7 @@ namespace captureipc
 class CaptureProcessAsyncController final : public QObject
 {
 public:
-    enum class Operation { Start, Open, Read, Seek, Close, Shutdown };
+    enum class Operation { Start, Open, Read, Seek, Close, DiagnosticsSnapshot, Shutdown };
     enum class Status { Succeeded, NoFrameYet, EndOfStream, SourceLost, Failed };
     enum class State { NotStarted, Starting, Running, Failed, Unreaped, Stopped };
 
@@ -35,6 +35,7 @@ public:
         std::chrono::milliseconds requestTimeout{10000};
         std::chrono::milliseconds gracefulShutdownTimeout{5000};
         std::chrono::milliseconds terminationTimeout{5000};
+        bool diagnosticsEnabled = false;
     };
 
     struct SourceMetadata final { std::uint32_t width=0,height=0; std::uint64_t frameCount=0,fpsMicro=0,durationNanoseconds=0,sourceGeneration=0; };
@@ -62,6 +63,7 @@ public:
         CaptureProcessSupervisorState workerState = CaptureProcessSupervisorState::NotStarted;
         bool hasWorkerState = false;
         bool protocolViolation = false;
+        std::optional<DiagnosticSnapshot> workerDiagnostics;
     };
 
     using Completion = std::function<void(Result)>;
@@ -82,6 +84,7 @@ public:
     bool seek(std::uint64_t targetNanoseconds, std::uint64_t rangeStartNanoseconds,
               std::uint64_t rangeEndNanoseconds, Completion completion);
     bool close(Completion completion);
+    bool requestDiagnostics(std::uint64_t afterCursor, Completion completion);
     bool shutdown(Completion completion);
 
     bool isBusy() const noexcept;
