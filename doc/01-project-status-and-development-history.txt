@@ -1577,3 +1577,11 @@ The Project Owner completed the ordinary Windows GUI/device scenarios prepared i
 
 **Disposition:** the ordinary GUI/device scenarios in Batch A are complete and passed by owner report. ENG-R22 remains open for real backend cancellation, teardown/resource lifetime, and defensible maximum-blocking qualification. Direct, Recorded, and Webcam remain Containment-only and not Bounded-qualified; the Webcam OpenCV fallback's supported deployment status is not established. See `doc/work-logs/ENG-R22-work-log.txt`, Section 5.12, and the sole active status register, `doc/DEVELOPMENT-BACKLOG.txt`.
 
+
+## 96. 2026-12-05 — ENG-R22 DS-01 common diagnostics design prepared
+
+The Project Owner removed DS-01 from deferral and authorized preparation of a common worker diagnostics design as a prerequisite to WL-07. The design is recorded in \`doc/18-worker-diagnostics-design-EN.md\`.
+
+The proposal separates parent-side request/Stop/transport/termination/reap/pipe/pipeline telemetry from worker-side source/backend metrics. It defines operation correlation, typed outcome/cancellation classifications, QPC timing semantics, bounded snapshots, privacy constraints, protocol compatibility, Direct/WGC stage timings, Recorded/OpenCV operation timings, and Webcam/MF ReadSample/Flush/callback-quiescence/COM release evidence. Webcam OpenCV fallback remains a separate support and qualification case.
+
+This is design preparation only. The current worker protocol remains 1.2; no source, test, CMake, protocol, or workflow implementation was made. The proposed optional FrameCore diagnostics provider and protocol 1.3 extension are material cross-module contracts and require explicit Project Owner approval before implementation. No Build, CTest, GitHub Actions, GUI, physical-device, profiling, or package validation was performed for this checkpoint. ENG-R22 remains IN PROGRESS; all active backends remain Containment-only and not Bounded-qualified.
