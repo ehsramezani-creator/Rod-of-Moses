@@ -557,3 +557,122 @@ No workflow was triggered and no implementation change is included in this docum
 The report artifact published by the run is available at:
 
 https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47437809847/artifacts/15900649808
+
+## 13. Completed evidence — Run #697 and GitHub Actions cache retention (2026-12-05)
+
+This section records the first application-workflow run that consumed the cache saved by the dependency-preparation workflow. It supersedes the pending cache-consumption verification in Section 12.8.
+
+### 13.1 Run identity and final outcome
+
+- Workflow: **Windows Build and Test**
+- Run number: **697**
+- Run ID: `47501846621`
+- Job ID: `145617438115`
+- Branch: `develop`
+- Commit tested: `0940f4c16a61820a95050cf15b675b856386f041`
+- Final status: `completed`
+- Final conclusion: `failure`
+
+The run was completed and its job log was inspected. The failure is the same Release deployment environment issue already identified in Run #696; the cache and Debug validation succeeded.
+
+### 13.2 Direct proof that the prepared cache was restored
+
+The application job restored the cache created by the successful Dependency Cache Preparation run #47459426022.
+
+The log reported:
+
+```text
+Cache hit for restore-key:
+vcpkg-windows-latest-x64-v1-4f4da5cbdcaf55476ca3cf0840c74eff7641ec0c9d6ad60619e46fb1abbc6ebf-prepare-47459426022-1
+
+Cache Size: ~1509 MB (1582537183 B)
+Cache restored successfully
+Cache restored from key: ...-prepare-47459426022-1
+
+Restored 24 package(s) from
+D:\\a\\_temp\\RodOfMoses-vcpkg-cache\\binary in 26 s.
+```
+
+This is conclusive evidence that the application workflow consumed the previously prepared cache; it was not merely a successful restore step with an empty or unrelated cache.
+
+- Cache source: Dependency Cache Preparation run #47459426022.
+- Restored cache size: approximately 1.509 GB (1,582,537,183 bytes).
+- vcpkg binary packages restored: **24**.
+- vcpkg restore duration: **26 seconds**.
+- The 24 manifest packages were restored from the binary cache. The Run #697 log does not show the Qt/OpenCV source-build activity seen in Run #696; there is no evidence that those dependencies were rebuilt from source in this run.
+
+### 13.3 Before/after performance comparison
+
+| Stage | Run #696 (cold cache) | Run #697 (restored cache) | Observation |
+|---|---:|---:|---|
+| CMake Configure stage | 5,568.25 sec (92 min 48.25 sec) | 69.67 sec | About 80 times faster |
+| Debug Build | 105.19 sec | 90.57 sec | Both successful |
+| Debug CTest | 7.18 sec | 7.80 sec | Both successful |
+| Release Build | 129.30 sec, failed | 104.63 sec, failed | Same MSVC environment failure |
+| Release CTest | Not run | Not run | Skipped after Release Build failure |
+
+The configure-stage reduction is approximately **98.75%**. The aggregate configure time fell from 5,568.25 seconds to 69.67 seconds after the binary cache was restored. This validates the cache strategy against the original performance problem.
+
+Debug CTest passed all **43/43** tests in Run #697.
+
+### 13.4 Remaining independent failure
+
+Release Build again stopped with:
+
+```text
+VCToolsRedistDir is not defined; cannot locate the MSVC Redistributable.
+```
+
+The Release CTest stage was consequently skipped. This is the same independent MSVC redistributable environment problem documented in Section 12.6. No cache/workflow change is indicated by this failure.
+
+### 13.5 Updated status of the two remediation tracks
+
+| Track | Status after Run #697 | Evidence / next action |
+|---|---|---|
+| vcpkg binary cache preparation and consumption | **Completed and verified** | Run #47459426022 saved the cache; Run #697 restored that exact preparation cache and all 24 packages in 26 seconds. No further cache implementation change is currently justified. |
+| MSVC redistributable environment for Release | **Open** | Ensure `VCToolsRedistDir` or a robust redistributable discovery path is available during Release deployment; then verify Release Build and Release CTest. |
+
+The cache work can now be closed as a successfully validated optimization. Do not reopen it merely because the overall Run #697 conclusion is failure: that failure is caused by the separate Release deployment issue.
+
+### 13.6 GitHub Actions cache retention and eviction policy
+
+The repository was verified as **public**. GitHub's current documented cache policy (checked 2026-12-05) distinguishes cache retention from workflow-run/artifact retention:
+
+- The default cache retention is **7 days since last access**. Cache entries not accessed for more than the configured retention period are automatically removed.
+- For a public repository, the repository cache-retention setting can be increased up to **90 days**. The 365-day maximum applies to private/internal repositories, not this public repository.
+- GitHub does **not** offer permanent/never-expire dependency caches. A cache can also be evicted earlier when the repository reaches its cache storage limit.
+- The default repository cache storage limit is **10 GB**. When the configured limit is exceeded, older/least-recently-used cache entries are evicted to make room.
+- GitHub documents configurable retention and cache-size limits in repository Settings > Actions > General > Cache settings. The expanded cache-policy feature is opt-in and subject to account/payment eligibility and any organization/enterprise policy.
+- Cache retention is based on cache access, not a guarantee that a cache is pinned forever. A frequently restored cache remains active; a cache that is not used for the configured interval can expire.
+- The cache key and vcpkg ABI compatibility still govern whether the cache is usable. Extending retention does not make an ABI-incompatible package archive compatible.
+
+Official documentation:
+- Cache retention and cache-size settings: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository
+- Dependency-cache retention, storage limits, and eviction behavior: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching
+- Viewing cache entries and last-used information: https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manage-caches
+
+### 13.7 Retention recommendation for this repository
+
+Recommended repository setting: **90 days cache retention**, the maximum documented for a public repository.
+
+Reasons:
+1. This project has a relatively expensive dependency cache (about 1.51 GB), and rebuilding Qt/OpenCV from source is costly.
+2. Ninety days substantially reduces the risk that a period of inactivity causes the prepared cache to expire.
+3. Permanent retention is not available, and increasing retention does not prevent storage-pressure eviction.
+4. The observed cache is well below the default 10 GB repository limit by itself. Avoid increasing the storage limit pre-emptively; first monitor total cache usage, because additional preparation runs with unique run-specific keys may create additional entries.
+5. Keep using the cache in normal application runs. Regular successful restores refresh last-use activity and are preferable to repeatedly rebuilding or preparing identical dependencies.
+6. Re-run the dependency-preparation workflow only when the manifest/baseline/toolchain/cache epoch changes or when the cache is missing/incompatible, rather than as an unnecessary routine action.
+
+**Settings action status:** The current cache-retention value configured in repository Settings could not be read through the available GitHub connection. No repository setting was changed in this update. To apply the recommendation, open the repository's **Settings → Actions → General → Cache settings**, set **Cache retention** to **90 days**, and save. If the Cache settings section is not available, the account/organization eligibility or policy may prevent changing it. The setting is not a workflow YAML property and cannot be made permanent.
+
+### 13.8 Final conclusion after Run #697
+
+The original configure-time problem has been solved and verified through an end-to-end cache-consumption run:
+
+- Preparation run #47459426022 successfully saved the approximately 1.51 GB cache.
+- Application run #47501846621 restored that cache and all 24 vcpkg packages in 26 seconds.
+- CMake Configure fell from 92 minutes 48 seconds to 69.67 seconds.
+- All 43 Debug tests passed.
+- The only remaining failure in the application workflow is Release deployment's missing `VCToolsRedistDir`; Release CTest remains unexecuted until that is fixed.
+
+The durable operational recommendation is to configure the public repository's cache retention to 90 days (if the account exposes that setting), monitor the 10 GB default cache-size limit, and retain the current cache-key/restore design. Do not describe the cache as permanent: GitHub supports a maximum 90-day retention for this public repository, plus eviction under storage pressure.
