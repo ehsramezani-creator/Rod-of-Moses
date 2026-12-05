@@ -913,3 +913,16 @@ End of ENG-R22 Work Log.
 - Commit contains 34 modified files, no added/deleted paths, no workflow or CMake changes. All 34 changed files were fetched again from the exact commit and their Git blob SHAs/content lengths verified.
 - No Build, CTest, GUI, hardware, profiling, package, or Actions run was performed. Compile/test status remains UNKNOWN.
 - Next owner action: manually dispatch Windows Build and Test workflow on `develop`, then perform owner-computer Debug/Release, GUI/device, and overhead validation. The workflow was not dispatched by the assistant.
+
+
+## 5.16 — DS-01 cursor completeness and cumulative-drop correction (2026-12-05)
+
+A static consistency review found that the collector treated any historical drop as making every future incremental snapshot incomplete, while the existing FrameCore test explicitly expected a newer cursor interval to be complete. The protocol codec also rejected that valid combination because it conflated cumulative `droppedRecordCount` with interval-scoped `complete`.
+
+- Lifecycle cursors are now allocated before the collector's non-blocking ring lock attempt. A contention drop therefore leaves a cursor gap that a subsequent snapshot can detect rather than silently omitting the event.
+- Snapshot completeness is now evaluated against the requested cursor interval and ring retention window. The cumulative drop count remains available as lifetime evidence.
+- Protocol encode/decode no longer rejects a complete incremental snapshot solely because earlier records were dropped.
+- Protocol tests now verify that interval completeness and cumulative drop count round-trip independently.
+- Updated the DS-01 design's bounded-storage semantics to match the implementation.
+
+This is a static code/test-definition correction only. No Build, CTest, GUI, hardware, profiling, package, or GitHub Actions run was performed; compile/test status remains UNKNOWN. The correction does not change capture behavior, cancellation, admission, or backend qualification.

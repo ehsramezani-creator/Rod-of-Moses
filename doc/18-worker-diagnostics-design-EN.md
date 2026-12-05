@@ -180,8 +180,9 @@ A supervisor timeout or successful TerminateProcess is not a cooperative cancell
 - Use a preallocated fixed-capacity ring for lifecycle event records; proposed initial capacity: 256 records per worker.
 - Use fixed-size aggregate counters for high-frequency Read operations: count, last duration, maximum duration, and outcome counts. Do not allocate or serialize one verbose record per frame.
 - Proposed maximum diagnostics snapshot payload: 64 KiB. Reject over-limit or malformed snapshots; report the omission explicitly.
-- On ring overwrite, retain the newest records and increment \`droppedRecordCount\`. A snapshot must never imply completeness when records were dropped.
+- On ring overwrite or non-blocking recorder contention, retain the newest available records and increment the cumulative `droppedRecordCount`. Allocate a cursor for each lifecycle-record attempt so a contention drop leaves a detectable cursor gap.
 - Snapshot requests use a cursor so repeated reads can retrieve only newer events. The returned cursor must be monotonic and tied to the worker instance.
+- `complete` describes only the requested cursor interval; cumulative historical drops remain visible in `droppedRecordCount` but do not invalidate a later fully observed incremental interval.
 - No disk writes from callback threads. The test harness or parent-side collector writes the final JSON artifact after receiving the snapshot.
 
 The values 256 records and 64 KiB are initial design limits, not yet benchmarked. Confirm their memory/serialization cost in implementation tests.

@@ -183,14 +183,17 @@ public:
              record.stage != Stage::ParentPipeSend && record.stage != Stage::ParentPipeReceive) ||
             record.operation == Operation::ReadSampleCallback)
             return true;
+        // Allocate the cursor before attempting the non-blocking lock. If
+        // contention drops this lifecycle record, the cursor gap lets a later
+        // snapshot detect the missing event instead of silently appearing whole.
+        const auto cursor = nextCursor_.fetch_add(1, std::memory_order_relaxed) + 1U;
+        record.cursor = cursor;
+        record.operationId = operationId;
         if (!recordsMutex_.try_lock())
         {
             dropped_.fetch_add(1, std::memory_order_relaxed);
             return false;
         }
-        const auto cursor = nextCursor_.fetch_add(1, std::memory_order_relaxed) + 1U;
-        record.cursor = cursor;
-        record.operationId = operationId;
         records_[static_cast<std::size_t>((cursor - 1U) % LifecycleCapacity)] = record;
         if (cursor > LifecycleCapacity)
             dropped_.fetch_add(1, std::memory_order_relaxed);
@@ -227,7 +230,10 @@ public:
             result.complete = false;
             return result;
         }
-        result.complete = dropped_.load(std::memory_order_relaxed) == 0 && afterCursor >= oldest - 1U;
+        // Completeness is relative to this cursor request, not the
+        // collector's lifetime. Historical drops remain in droppedRecordCount,
+        // while a newer incremental range can still be complete.
+        result.complete = afterCursor >= oldest - 1U;
         const auto first = afterCursor >= oldest ? afterCursor + 1U : oldest;
         for (auto cursor = first; cursor <= result.nextCursor; ++cursor)
         {

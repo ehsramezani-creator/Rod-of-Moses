@@ -146,7 +146,8 @@ ProtocolError encodeDiagnosticsSnapshot(const framecore::diagnostics::Snapshot& 
  using namespace framecore::diagnostics;
  out.clear();
  if(snapshot.recordCount>LifecycleCapacity)return ProtocolError::PayloadTooLarge;
- if(snapshot.droppedRecordCount>0&&snapshot.complete)return ProtocolError::InvalidFrameMetadata;
+ // droppedRecordCount is cumulative for the worker lifetime. complete
+ // describes only the requested cursor interval, so both may be true.
  constexpr std::size_t HeaderBytes=28,AggregateBytes=104,RecordBytes=80;
  const auto total=HeaderBytes+50U*AggregateBytes+snapshot.recordCount*RecordBytes;
  if(total>MaximumSnapshotBytes)return ProtocolError::PayloadTooLarge;
@@ -191,7 +192,6 @@ ProtocolError decodeDiagnosticsSnapshot(std::span<const std::byte> in,framecore:
  for(int i=0;i<3;++i)if(in[offset++]!=std::byte{0})return ProtocolError::InvalidFrameMetadata;
  for(auto& a:snapshot.aggregates){if(!readLE(in,offset,a.count)||!readLE(in,offset,a.lastDurationTicks)||!readLE(in,offset,a.maximumDurationTicks))return ProtocolError::Truncated;for(auto& n:a.outcomes)if(!readLE(in,offset,n))return ProtocolError::Truncated;}
  for(auto& a:snapshot.stageAggregates){if(!readLE(in,offset,a.count)||!readLE(in,offset,a.lastDurationTicks)||!readLE(in,offset,a.maximumDurationTicks))return ProtocolError::Truncated;for(auto& n:a.outcomes)if(!readLE(in,offset,n))return ProtocolError::Truncated;}
- if(snapshot.droppedRecordCount>0&&snapshot.complete)return ProtocolError::InvalidFrameMetadata;
  snapshot.recordCount=count;std::uint64_t previous=0;
  for(std::size_t i=0;i<count;++i){
   auto&r=snapshot.records[i];std::uint8_t backend=0,operation=0,stage=0,outcome=0,cancellation=0;
