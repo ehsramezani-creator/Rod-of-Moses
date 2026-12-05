@@ -287,6 +287,13 @@ void testDiagnosticsCollectorIsBoundedAndCursorBased()
     CHECK(first.complete);
     CHECK(first.aggregates[static_cast<std::size_t>(diagnostics::Operation::Flush)].count == 1);
     CHECK(first.aggregates[static_cast<std::size_t>(diagnostics::Operation::Flush)].maximumDurationTicks == 40);
+    auto readRecord = record;
+    readRecord.operation = diagnostics::Operation::Read;
+    readRecord.stage = diagnostics::Stage::Unknown;
+    CHECK(collector.record(readRecord));
+    const auto afterRead = collector.snapshot();
+    CHECK(afterRead.recordCount == 1);
+    CHECK(afterRead.aggregates[static_cast<std::size_t>(diagnostics::Operation::Read)].count == 1);
 
     for (std::size_t i = 0; i < diagnostics::LifecycleCapacity + 8; ++i)
         CHECK(collector.record(record));

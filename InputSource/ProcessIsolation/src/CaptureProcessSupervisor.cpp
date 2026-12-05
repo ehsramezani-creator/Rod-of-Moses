@@ -344,7 +344,7 @@ bool CaptureProcessSupervisor::shutdown(
         const auto reapObserved = framecore::diagnostics::sampleClock();
         impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
             framecore::diagnostics::Stage::WorkerReap, framecore::diagnostics::Outcome::Completed,
-            shutdownMessage.requestId, reapObserved, reapObserved);
+            0, reapObserved, reapObserved);
         const auto pipeCompletionStarted = framecore::diagnostics::sampleClock();
         impl_->pipe.closeAfterPeerExit();
         const bool pipeCompletionUnconfirmed = impl_->pipe.hasUnconfirmedIo();
@@ -352,7 +352,7 @@ bool CaptureProcessSupervisor::shutdown(
         impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
             framecore::diagnostics::Stage::PipeCompletion,
             pipeCompletionUnconfirmed ? framecore::diagnostics::Outcome::Unreaped : framecore::diagnostics::Outcome::Completed,
-            shutdownMessage.requestId, pipeCompletionStarted, pipeCompletionEnded);
+            0, pipeCompletionStarted, pipeCompletionEnded);
         if (pipeCompletionUnconfirmed)
         {
             impl_->state = CaptureProcessSupervisorState::Unreaped;
@@ -392,8 +392,19 @@ bool CaptureProcessSupervisor::shutdown(
             impl_->lastDiagnosticsSnapshot = finalSnapshot;
         else
             appendDiagnostic(error, "Worker exited gracefully, but its final diagnostics snapshot was unavailable or invalid.");
+        const auto reapObserved = framecore::diagnostics::sampleClock();
+        impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+            framecore::diagnostics::Stage::WorkerReap, framecore::diagnostics::Outcome::Completed,
+            shutdownMessage.requestId, reapObserved, reapObserved);
+        const auto pipeCompletionStarted = framecore::diagnostics::sampleClock();
         impl_->pipe.closeAfterPeerExit();
-        if (impl_->pipe.hasUnconfirmedIo())
+        const bool pipeCompletionUnconfirmed = impl_->pipe.hasUnconfirmedIo();
+        const auto pipeCompletionEnded = framecore::diagnostics::sampleClock();
+        impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+            framecore::diagnostics::Stage::PipeCompletion,
+            pipeCompletionUnconfirmed ? framecore::diagnostics::Outcome::Unreaped : framecore::diagnostics::Outcome::Completed,
+            shutdownMessage.requestId, pipeCompletionStarted, pipeCompletionEnded);
+        if (pipeCompletionUnconfirmed)
         {
             impl_->state = CaptureProcessSupervisorState::Unreaped;
             appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
@@ -402,17 +413,36 @@ bool CaptureProcessSupervisor::shutdown(
         impl_->state = CaptureProcessSupervisorState::Stopped;
         return true;
     }
+    const bool terminationWasRequired = impl_->process.isRunning();
+    const auto terminationStarted = framecore::diagnostics::sampleClock();
     std::string terminationError;
-    if (!impl_->process.terminateAndWait(terminationTimeout, SupervisorTerminationExitCode,
-                                         terminationError))
+    const bool terminationSucceeded = impl_->process.terminateAndWait(
+        terminationTimeout, SupervisorTerminationExitCode, terminationError);
+    const auto terminationEnded = framecore::diagnostics::sampleClock();
+    impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+        framecore::diagnostics::Stage::WorkerTermination,
+        terminationSucceeded ? (terminationWasRequired ? framecore::diagnostics::Outcome::ForcedTermination : framecore::diagnostics::Outcome::NotObservable) : framecore::diagnostics::Outcome::Unreaped,
+        shutdownMessage.requestId, terminationStarted, terminationEnded);
+    if (!terminationSucceeded)
     {
         impl_->state = CaptureProcessSupervisorState::Unreaped;
         appendDiagnostic(error, "Graceful shutdown failed and worker exit could not be confirmed.");
         appendDiagnostic(error, terminationError);
         return false;
     }
+    const auto reapObserved = framecore::diagnostics::sampleClock();
+    impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+        framecore::diagnostics::Stage::WorkerReap, framecore::diagnostics::Outcome::Completed,
+        shutdownMessage.requestId, reapObserved, reapObserved);
+    const auto pipeCompletionStarted = framecore::diagnostics::sampleClock();
     impl_->pipe.closeAfterPeerExit();
-    if (impl_->pipe.hasUnconfirmedIo())
+    const bool pipeCompletionUnconfirmed = impl_->pipe.hasUnconfirmedIo();
+    const auto pipeCompletionEnded = framecore::diagnostics::sampleClock();
+    impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+        framecore::diagnostics::Stage::PipeCompletion,
+        pipeCompletionUnconfirmed ? framecore::diagnostics::Outcome::Unreaped : framecore::diagnostics::Outcome::Completed,
+        shutdownMessage.requestId, pipeCompletionStarted, pipeCompletionEnded);
+    if (pipeCompletionUnconfirmed)
     {
         impl_->state = CaptureProcessSupervisorState::Unreaped;
         appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");

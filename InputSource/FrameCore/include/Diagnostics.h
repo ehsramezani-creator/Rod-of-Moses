@@ -132,6 +132,7 @@ public:
     // short critical section. A dropped record is always counted.
     bool record(LifecycleRecord record) noexcept
     {
+        const auto operationId = nextOperationId_.fetch_add(1, std::memory_order_relaxed) + 1U;
         const auto operationIndex = static_cast<std::size_t>(record.operation);
         if (operationIndex < aggregates_.size())
         {
@@ -149,6 +150,10 @@ public:
             if (outcomeIndex < aggregate.outcomes.size())
                 aggregate.outcomes[outcomeIndex].fetch_add(1, std::memory_order_relaxed);
         }
+        // High-frequency Read operations contribute only to aggregates; do not
+        // consume lifecycle-ring slots or emit one verbose event per frame.
+        if (record.operation == Operation::Read && record.stage == Stage::Unknown)
+            return true;
         if (!recordsMutex_.try_lock())
         {
             dropped_.fetch_add(1, std::memory_order_relaxed);
@@ -156,7 +161,7 @@ public:
         }
         const auto cursor = nextCursor_.fetch_add(1, std::memory_order_relaxed) + 1U;
         record.cursor = cursor;
-        record.operationId = nextOperationId_.fetch_add(1, std::memory_order_relaxed) + 1U;
+        record.operationId = operationId;
         records_[static_cast<std::size_t>((cursor - 1U) % LifecycleCapacity)] = record;
         if (cursor > LifecycleCapacity)
             dropped_.fetch_add(1, std::memory_order_relaxed);
@@ -212,6 +217,11 @@ private:
         std::atomic<std::uint64_t> lastDurationTicks{0};
         std::atomic<std::uint64_t> maximumDurationTicks{0};
         std::array<std::atomic<std::uint64_t>, 10> outcomes{};
+        AtomicAggregate() noexcept
+        {
+            for (auto& outcome : outcomes)
+                outcome.store(0, std::memory_order_relaxed);
+        }
     };
     std::array<AtomicAggregate, 11> aggregates_{};
     mutable std::mutex recordsMutex_;

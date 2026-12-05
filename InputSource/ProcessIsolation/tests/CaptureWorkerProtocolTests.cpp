@@ -83,6 +83,7 @@ void diagnosticsSnapshotRoundTripAndBounds(){
  std::vector<std::byte> wire;check(captureipc::encodeDiagnosticsSnapshot(in,wire)==captureipc::ProtocolError::None,"diagnostics snapshot encodes");
  framecore::diagnostics::Snapshot out;check(captureipc::decodeDiagnosticsSnapshot(wire,out)==captureipc::ProtocolError::None,"diagnostics snapshot decodes");
  check(out.nextCursor==2&&out.droppedRecordCount==3&&!out.complete&&out.recordCount==1,"snapshot envelope round-trips");
+ auto inconsistent=in;inconsistent.complete=true;std::vector<std::byte>invalidWire;check(captureipc::encodeDiagnosticsSnapshot(inconsistent,invalidWire)==captureipc::ProtocolError::InvalidFrameMetadata,"complete snapshot with dropped records rejected");
  check(out.records[0].operation==r.operation&&out.records[0].stage==r.stage&&out.records[0].endTicks==180,"snapshot record round-trips");
  check(out.aggregates[static_cast<std::size_t>(r.operation)].count==1&&out.aggregates[static_cast<std::size_t>(r.operation)].maximumDurationTicks==80,"operation aggregates round-trip");
  auto bad=wire;bad.back()=std::byte{1};check(captureipc::decodeDiagnosticsSnapshot(bad,out)==captureipc::ProtocolError::InvalidFrameMetadata,"nonzero reserved bytes rejected");
