@@ -92,15 +92,11 @@ The following values are retained from the investigated runs. They are historica
 |---|---|---:|---:|---:|---|
 | #694 — ID `47391923914` | `2b923cb` | about 111 min 54 sec | not used here as a comparable benchmark | not used here as a comparable benchmark | Debug CTest failed: 42/43 |
 | #695 — ID `47415772710` | `8efef23` | 5,033.55 sec (83 min 54 sec) | 92.66 sec | 19.12 sec | Debug CTest failed: 42/43 |
-| #696 — ID `47437809847` | `0fc66e7` | aggregate application step was still running at the last inspected checkpoint; internal timings unavailable | unavailable | unavailable | In progress at that checkpoint |
+| #696 — ID `47437809847` | `0fc66e7` | 5,568.25 sec (92 min 48 sec) | 105.19 sec | 7.18 sec | Failed during Release Build; Debug tests passed 43/43 |
 
-Additional Run #696 observations at the last inspected checkpoint:
+Run #696 completed with failure. Its final stage timings and diagnostic evidence are recorded in Section 12. The earlier in-progress checkpoint and missing-log limitation below have therefore been superseded.
 
-- The separate vcpkg synchronization step completed in approximately 14 seconds.
-- The step named `Run application Configure, Debug/Release Build and CTest` was still in progress.
-- The job log retrieval returned `BlobNotFound`, so its internal timing and detailed cache-hit evidence could not be inspected.
-
-**Interpretation:** Run #695 clearly shows that the configure/application aggregate dominates the visible elapsed time compared with the Debug build and test. Run #696's short separate synchronization step does not prove that manifest installation inside CMake configure was skipped. The exact relationship between binary-cache restoration, installed-tree population, and configure time remains unmeasured.
+**Interpretation:** Run #696 provides direct evidence that the vcpkg binary cache was not restored and that manifest installation rebuilt dependencies from source during the configure stage. The Release failure was a separate deployment-environment issue.
 
 ## 5. Build/test dependency graph
 
@@ -358,16 +354,9 @@ Run #696 was rechecked directly on GitHub:
 - Run ID: `47437809847`.
 - Commit: `0fc66e7` (the workflow split/cache change).
 - Job ID: `145407366242`.
-- At the latest check on 2026-12-05, the job was still `in_progress`.
-- Completed successfully: runner setup, checkout, disk-space report, toolchain-version report, cache restore, exact-cache-key reporting step, and vcpkg baseline synchronization.
-- Still in progress: `Run application Configure, Debug/Release Build and CTest`.
-- Pending: report collection and artifact uploads.
-- The job-log retrieval endpoint returned `BlobNotFound` (HTTP 404) at the time of inspection.
-- The run had no published artifacts at the time of inspection.
-
-The fact that the exact-cache-key reporting step completed does not expose its output value in the retrieved step summary. Therefore, exact cache hit versus prefix restore versus total miss remains unknown for this run.
-
-Run #696 is not yet a usable completed benchmark at this checkpoint. Its final stage timings, internal report, package-level vcpkg logs, cache outcome, and test result must be collected after completion if they become available. Do not trigger a replacement run merely to obtain this information.
+- At the later completed inspection, the job status was `completed` and conclusion was `failure`.
+- The final cache and package-install evidence, stage timings, test outcomes, and Release failure are recorded in Section 12.
+- The earlier `BlobNotFound` response was a temporary limitation at the in-progress checkpoint; complete job logs and a report artifact became available after completion.
 
 ### 11.7 Revised evidence classification
 
@@ -378,10 +367,10 @@ Run #696 is not yet a usable completed benchmark at this checkpoint. Its final s
 | Dependency workflow's installed tree is not in the saved cache paths or uploaded artifacts | Confirmed | Workflow cache paths and artifact steps were inspected |
 | Application CMake configure uses a separate build-local installed tree by default | Confirmed from workflow + vcpkg integration defaults | Unique build directory; no installed-dir override; manifest install remains enabled |
 | Configure-stage timing includes source snapshot copy and SHA-256 hashing | Confirmed from script control flow | These operations execute inside the timed `Invoke-Step` operation |
-| Binary cache exact hit occurred in Run #696 | Unknown | Output value was not retrievable |
-| Qt/OpenCV packages were rebuilt from source in Run #696 | Unknown | No package-level log or completed report was available |
-| Source snapshot hashing materially contributes to the long duration | Unknown | No separate timing exists |
-| vcpkg manifest installation explains the entire 84–112 minute duration | Not established | The stage combines several operations and no package-level timing is available |
+| Binary cache exact hit occurred in Run #696 | No | The completed log reported no cache found and zero packages restored |
+| Qt/OpenCV packages were rebuilt from source in Run #696 | Confirmed | Completed vcpkg output reports package builds and package-level durations |
+| Source snapshot hashing materially contributes to Run #696 duration | No, not materially in this run | The script timestamps show snapshot work completed in under one second |
+| vcpkg manifest installation explains most of Run #696's configure duration | Strongly supported | Cache miss, 24 package installations, 1.5-hour vcpkg install, and 5,564.2-second CMake configure are directly logged; exact exclusive attribution still requires care |
 
 ### 11.8 Updated diagnostic plan
 
@@ -415,3 +404,152 @@ No optimization has been implemented. The next action remains evidence collectio
 - vcpkg binary caching and ABI hash inputs: https://learn.microsoft.com/en-us/vcpkg/reference/binarycaching
 - vcpkg binary caching overview and sensitivity to configuration changes: https://learn.microsoft.com/en-us/vcpkg/consume/binary-caching-overview
 - Current vcpkg CMake toolchain implementation: https://github.com/microsoft/vcpkg/blob/master/scripts/buildsystems/vcpkg.cmake
+
+
+## 12. Completed evidence — Run #696 (2026-12-05)
+
+This section supersedes the earlier in-progress checkpoint in Sections 4 and 11.6–11.9. The final job logs and report artifact became available after Run #696 completed.
+
+### 12.1 Run identity and final outcome
+
+- Workflow: **Windows Build and Test**
+- Run number: **696**
+- Run ID: `47437809847`
+- Job ID: `145407366242`
+- Branch: `develop`
+- Commit: `0fc66e7799068cf20ce24fed51df18dce25b4437`
+- Final status: `completed`
+- Final conclusion: `failure`
+- The run's report artifact was published and downloaded for inspection.
+
+### 12.2 Final stage timings
+
+| Stage | Duration | Outcome |
+|---|---:|---|
+| vcpkg baseline synchronization | approximately 14 sec | Success |
+| CMake Configure stage (aggregate) | 5,568.25 sec (92 min 48.25 sec) | Success |
+| CMake's reported configure work | 5,564.2 sec | Success |
+| CMake generation | 1.2 sec | Success |
+| Debug Build | 105.19 sec (1 min 45.19 sec) | Success |
+| Debug CTest | 7.18 sec | Success |
+| Release Build | 129.3 sec (2 min 9.3 sec) | Failure |
+| Release CTest | Not run | Skipped after Release Build failure |
+
+The configure stage duration is the project script's aggregate timing. CMake's own output reported `Configuring done (5564.2s)` and `Generating done (1.2s)`. The small difference between aggregate stage timing and CMake's reported configure time is consistent with the script's surrounding work.
+
+### 12.3 Direct evidence: binary cache miss and source package builds
+
+The completed job log reported:
+
+```text
+Cache not found for input keys:
+vcpkg-windows-latest-x64-v1-...-build-47437809847-1
+vcpkg-windows-latest-x64-v1-...
+Exact cache-key hit: ''
+Restored 0 package(s)
+```
+
+This establishes that the application workflow did not restore a usable vcpkg binary cache for this run. vcpkg then installed 24 packages. The completed installation output reported:
+
+```text
+All requested installations completed successfully in: 1.5 h
+```
+
+Package-level durations visible in the log included:
+
+| Package | Reported duration |
+|---|---:|
+| qtbase | 40 min |
+| opencv4 | 26 min |
+| protobuf | 18 min |
+| abseil | approximately 2 min |
+| flatbuffers | approximately 2 min |
+
+These are individual package durations. They must **not** be summed to infer total wall-clock time because package work may overlap or the reported durations may represent nested work.
+
+**Finding:** The earlier hypothesis that the missing binary cache caused expensive source builds is now supported by direct evidence for Run #696. The exact cache miss and zero restored packages are confirmed. The long vcpkg installation and package-level build records explain the overwhelming majority of the 92-minute configure-stage cost. This is no longer merely a generic cache hypothesis.
+
+The separate baseline synchronization step taking approximately 14 seconds must not be confused with manifest dependency installation: the latter occurred during CMake configure through the vcpkg CMake integration.
+
+### 12.4 Source snapshot timing
+
+The `tools/rod-dev.ps1` trace showed:
+
+- 182 tracked source files were copied into the source snapshot.
+- All 182 were classified as changed/new for that snapshot.
+- Configure-stage timing began at approximately `22:24:44.049`.
+- `cmake.exe` started at approximately `22:24:44.812`.
+
+Therefore, snapshot copy/hash/invalidation completed in less than one second in this run. It is not a material explanation for a 92-minute configure stage in Run #696. This measured result supersedes the earlier statement that the snapshot contribution was unknown for this run.
+
+### 12.5 Debug validation result
+
+- Debug Build completed successfully in 105.19 seconds.
+- Debug CTest completed successfully in 7.18 seconds.
+- All 43 of 43 Debug tests passed.
+
+This confirms that the run's final failure was not caused by the Debug test suite.
+
+### 12.6 Release Build failure — missing MSVC redistributable environment
+
+Release Build failed during the deployment step with:
+
+```text
+CMake Error:
+VCToolsRedistDir is not defined;
+cannot locate the MSVC Redistributable.
+```
+
+The relevant check is in `InputSource/cmake/DeployWindows.cmake` (lines 169–177 in the inspected source):
+
+```cmake
+if(NOT CONFIG STREQUAL "Debug")
+    if("$ENV{VCToolsRedistDir}" STREQUAL "")
+        message(FATAL_ERROR
+            "VCToolsRedistDir is not defined; cannot locate the MSVC Redistributable.")
+    endif()
+endif()
+```
+
+The Debug build does not enter this non-Debug redistributable check, which is consistent with Debug succeeding and Release failing during deployment. The workflow's inspected toolchain-report step reported CMake and vcpkg versions but did not initialize a Visual Studio developer environment or establish `VCToolsRedistDir` for the deployment stage.
+
+**Classification:** The immediate failure is confirmed: the required environment variable was empty when `DeployWindows.cmake` ran. Initializing the Visual Studio environment (for example through the appropriate developer command environment) or making redistributable discovery robust to the environment are candidate fixes only; neither has been implemented or approved.
+
+Because Release Build failed, Release CTest was skipped. The overall workflow conclusion is therefore failure even though configure, Debug Build, and all Debug tests succeeded.
+
+### 12.7 Updated evidence classification
+
+| Statement | Classification | Evidence |
+|---|---|---|
+| Run #696 completed and failed | Confirmed | GitHub run metadata: completed / failure |
+| Application workflow restored a vcpkg binary cache | False for this run | Cache not found; exact hit empty |
+| Number of restored vcpkg packages | 0 | vcpkg log |
+| Manifest dependencies installed | 24 packages | Completed vcpkg output |
+| vcpkg installation duration | 1.5 hours | Final vcpkg summary |
+| qtbase / opencv4 / protobuf package durations | 40 / 26 / 18 minutes | Package-level log |
+| Source snapshot was a major configure bottleneck | Refuted for this run | Snapshot completed in under one second |
+| Debug test suite | Passed, 43/43 | CTest report |
+| Release deployment failed due to missing `VCToolsRedistDir` | Confirmed | CMake fatal error |
+| Release CTest | Skipped | Release Build failed first |
+
+### 12.8 Revised conclusions and next diagnostic priorities
+
+Run #696 establishes two independent problems:
+
+1. **Configure performance:** the application run had no usable binary-cache entry and restored zero packages. vcpkg then installed 24 dependencies, with the full installation taking about 1.5 hours and major source package builds including qtbase, opencv4, and protobuf. This is the demonstrated primary cause of the long configure stage in this run. Source snapshot work was under one second and is not a meaningful optimization target here.
+2. **Release deployment correctness:** the Release deployment stage requires `VCToolsRedistDir`, but that environment variable was not defined. This caused Release Build to fail after Debug validation had succeeded. It is independent of the cache/configure bottleneck.
+
+Recommended order for the next separately authorized work:
+
+1. Run the **Windows Dependency Cache Preparation** workflow once to populate the binary/download cache, then verify its successful cache save. This preparation itself may take substantial time on a cold cache.
+2. On a subsequent application run, verify the cache restore result and vcpkg's restored-package count before judging configure-time improvement. Do not assume a cache-save workflow succeeded merely because its job completed.
+3. Investigate and fix the Release environment setup so the deployment step can locate the MSVC Redistributable; inspect the runner environment and workflow initialization before choosing between developer-environment initialization and a CMake discovery change.
+4. Compare a subsequent run against Run #696, keeping manifest, triplet, toolchain, and runner image as consistent as possible.
+
+No workflow was triggered and no implementation change is included in this document update. The cache preparation run and Release fix require separate explicit authorization.
+
+### 12.9 Run #696 report artifact
+
+The report artifact published by the run is available at:
+
+https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47437809847/artifacts/15900649808
