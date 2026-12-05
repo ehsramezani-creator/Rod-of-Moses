@@ -1564,3 +1564,16 @@ Sections 65 and 72 correctly recorded that the real-process pipe-loss, abrupt-ex
 
 ENG-R22 remains open for real Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation/fallback backend cancellation, teardown, resource-lifetime, and maximum-blocking qualification. Successful worker containment and process-fault tests do not establish cooperative cancellation inside a capture backend or a hard-real-time bound.
 
+## 95. 2026-12-05 — ENG-R22 owner-run normal GUI and physical-device Batch A
+
+The Project Owner completed the ordinary Windows GUI/device scenarios prepared in ENG-R22 Work Log Section 5.10. The tested standalone Release package was produced from `develop` source commit `d752b628a65ab90187b5c3790cf92d2b0399d5c3`; the local `rod-dev.ps1 validate` result for that exact source commit is recorded in document 07 Section 40.
+
+- **Direct/WGC:** selected-window capture, resize (including application-initiated resize), minimize/restore, target-window close, active-capture Stop/Restart, and subsequent source switching were reported PASS.
+- **Recorded/OpenCV:** real-file frame playback/read, forward/backward Seek, EOF, replay, and Stop during playback were reported PASS.
+- **Webcam:** the laptop camera and a separately discovered mobile camera both delivered frames. Sustained capture, physical disconnect/reconnect, recovery, Stop/Restart, and source switching were reported PASS.
+- **Backend identification:** static inspection of the tested source revision confirms that the Windows discovery/UI path returns Media Foundation devices with non-empty symbolic links and opens those selections through `WindowsCapture`; it does not silently select the OpenCV fallback. The two physical cameras therefore exercised the Media Foundation path. The separate OpenCV fallback was not exercised through this UI path and remains unqualified.
+
+**Evidence class:** Project Owner-reported local GUI and physical-device observations. These are normal-workflow results, not assistant-executed tests, independent QA, or hosted CI. No operation-level monotonic timestamps, backend durations, stop-to-return measurements, pending-read/Flush acknowledgement, callback-quiescence evidence, worker-reap records, or internal resource-retirement evidence were supplied.
+
+**Disposition:** the ordinary GUI/device scenarios in Batch A are complete and passed by owner report. ENG-R22 remains open for real backend cancellation, teardown/resource lifetime, and defensible maximum-blocking qualification. Direct, Recorded, and Webcam remain Containment-only and not Bounded-qualified; the Webcam OpenCV fallback's supported deployment status is not established. See `doc/work-logs/ENG-R22-work-log.txt`, Section 5.12, and the sole active status register, `doc/DEVELOPMENT-BACKLOG.txt`.
+
