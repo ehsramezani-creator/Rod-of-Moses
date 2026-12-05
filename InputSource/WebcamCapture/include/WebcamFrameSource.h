@@ -21,6 +21,7 @@ public:
     bool open() override;
     bool read(RawFrame& frame) override;
     bool isOpened() const override;
+    WebcamCapture::BackendKind backendKind() const noexcept { return capture_.getBackendKind(); }
     void close() noexcept override;
     std::string name() const override;
     SourceDescriptor descriptor() const override;

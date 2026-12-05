@@ -33,7 +33,10 @@ framecore::SourceDescriptor descriptorFor(
         descriptor.identityStable = true;
         break;
     case captureipc::WorkerSourceType::WebcamDevice:
-        descriptor.sourceId = configuration.webcamSymbolicLinkUtf8;
+        descriptor.sourceId = configuration.webcamSymbolicLinkUtf8.empty()
+            ? "webcam-index:" + std::to_string(configuration.cameraIndex) +
+                ":backend:" + std::to_string(configuration.cameraBackend)
+            : configuration.webcamSymbolicLinkUtf8;
         descriptor.sourceKind = framecore::SourceKind::Camera;
         descriptor.connectionKind = framecore::ConnectionKind::LocalDevice;
         descriptor.backendId = configuration.webcamSymbolicLinkUtf8.empty()

@@ -727,7 +727,7 @@ protected:
             }
             webcamCalibration_ = calibration;
             webcamCalibrationCameraId_ =
-                cameras_[static_cast<std::size_t>(selectedIndex)].symbolicLink;
+                webcamCalibrationKey(cameras_[static_cast<std::size_t>(selectedIndex)]);
             webcamCalibrationMode_ = false;
             webcamCalibrationPoints_.clear();
             previewLabel_->unsetCursor();
@@ -1578,13 +1578,22 @@ private:
 
 
 
+    std::string webcamCalibrationKey(
+        const WebcamCapture::CameraInfo& camera) const
+    {
+        if (!camera.symbolicLink.empty())
+            return camera.symbolicLink;
+        return "webcam-index:" + std::to_string(camera.index) +
+            ":backend:" + std::to_string(camera.backend);
+    }
+
     void updateWebcamCalibrationControls()
     {
 #ifdef _WIN32
         const int selectedCameraIndex = cameraCombo_ ? cameraCombo_->currentIndex() : -1;
         const bool stableCameraIdentity = selectedCameraIndex >= 0 &&
             selectedCameraIndex < static_cast<int>(cameras_.size()) &&
-            !cameras_[static_cast<std::size_t>(selectedCameraIndex)].symbolicLink.empty();
+            cameras_[static_cast<std::size_t>(selectedCameraIndex)].index >= 0;
         const bool webcamReady = pipelineSourceActive_ && pipelineSourceOpen_ &&
             activeSourceType_ == captureipc::WorkerSourceType::WebcamDevice &&
             latestSourceFrame_.has_value() && livePreviewCheckBox_ &&
@@ -1671,12 +1680,13 @@ private:
         }
 
         const auto& camera = cameras_[static_cast<std::size_t>(selectedIndex)];
+        const std::string cameraKey = webcamCalibrationKey(camera);
         captureipc::SourceConfiguration configuration;
         configuration.type = captureipc::WorkerSourceType::WebcamDevice;
         configuration.cameraIndex = camera.index;
         configuration.cameraBackend = camera.backend;
         configuration.webcamSymbolicLinkUtf8 = camera.symbolicLink;
-        if (webcamCalibration_ && webcamCalibrationCameraId_ != camera.symbolicLink)
+        if (webcamCalibration_ && webcamCalibrationCameraId_ != cameraKey)
         {
             webcamCalibration_.reset();
             webcamCalibrationCameraId_.clear();

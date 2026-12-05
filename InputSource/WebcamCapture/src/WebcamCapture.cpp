@@ -697,6 +697,15 @@ int WebcamCapture::getBackend() const
     return backend_;
 }
 
+WebcamCapture::BackendKind WebcamCapture::getBackendKind() const noexcept
+{
+#ifdef _WIN32
+    if (windowsCapture_)
+        return BackendKind::MediaFoundationAsync;
+#endif
+    return capture_.isOpened() ? BackendKind::OpenCv : BackendKind::Unknown;
+}
+
 int WebcamCapture::getCameraIndex() const
 {
     return cameraIndex_;

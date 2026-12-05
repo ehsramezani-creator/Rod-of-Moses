@@ -11,6 +11,7 @@
 class WebcamCapture
 {
 public:
+    enum class BackendKind { Unknown, MediaFoundationAsync, OpenCv };
     struct CameraInfo
     {
         int index = -1;
@@ -44,6 +45,7 @@ public:
     int getWidth() const;
     int getHeight() const;
     int getBackend() const;
+    BackendKind getBackendKind() const noexcept;
     int getCameraIndex() const;
     std::chrono::steady_clock::time_point getLastFrameCapturedAt() const;
 
