@@ -5,16 +5,18 @@
 #include <span>
 #include <string>
 #include <vector>
+#include "Diagnostics.h"
 namespace captureipc {
 inline constexpr std::uint32_t WireMagic=0x434D4F52U;
-inline constexpr std::uint16_t ProtocolMajor=1, ProtocolMinor=2;
+inline constexpr std::uint16_t ProtocolMajor=1, ProtocolMinor=3;
 inline constexpr std::size_t WireHeaderSize=44, FrameDescriptorWireSize=80;
 inline constexpr std::size_t MaximumSourcePathBytes=32768, MaximumDeviceIdBytes=8192, MaximumWindowClassBytes=1024;
 inline constexpr std::size_t SourceConfigurationHeaderWireSize=60, SourceMetadataWireSize=40, SeekRequestWireSize=24;
 using SessionNonce=std::array<std::uint8_t,16>;
-enum class MessageType:std::uint16_t { Hello=1,HelloAck=2,Open=3,OpenResult=4,Read=5,Frame=6,NoFrameYet=7,Seek=8,SeekResult=9,Pause=10,Resume=11,Close=12,Shutdown=13,Status=14,Error=15,EndOfStream=16,SourceLost=17 };
+enum class MessageType:std::uint16_t { Hello=1,HelloAck=2,Open=3,OpenResult=4,Read=5,Frame=6,NoFrameYet=7,Seek=8,SeekResult=9,Pause=10,Resume=11,Close=12,Shutdown=13,Status=14,Error=15,EndOfStream=16,SourceLost=17,DiagnosticsSnapshot=18,DiagnosticsSnapshotResult=19,ShutdownResult=20 };
 enum class WorkerErrorCode:std::uint32_t { BackendNotAvailable=1,InvalidCommand=2,SessionMismatch=3,InvalidSourceConfiguration=4,SourceOpenFailed=5,SourceReadFailed=6,InvalidFrame=7 };
 enum class ProtocolError { None,Truncated,BadMagic,UnsupportedVersion,InvalidMessageType,InvalidFlags,InvalidRequestId,PayloadTooLarge,SizeMismatch,InvalidFrameMetadata,InvalidSourceConfiguration };
+struct HandshakeDescriptor final { std::uint32_t diagnosticsSchemaVersion=framecore::diagnostics::SchemaVersion; std::uint32_t maximumSnapshotBytes=static_cast<std::uint32_t>(framecore::diagnostics::MaximumSnapshotBytes); std::uint32_t flags=0; };
 struct WireMessage final { MessageType type=MessageType::Error; std::uint16_t flags=0; std::uint64_t requestId=0; SessionNonce sessionNonce{}; std::vector<std::byte> payload; };
 enum class PixelFormat:std::uint32_t { Bgr24=1,Bgra32=2,Gray8=3 };
 enum class MediaTimestampDomain:std::uint8_t { Unknown=0,MediaTimeline=1 };
@@ -33,6 +35,10 @@ struct SourceConfiguration final {
 };
 struct SourceMetadata final { std::uint32_t width=0,height=0; std::uint64_t frameCount=0,fpsMicro=0,durationNanoseconds=0,sourceGeneration=0; };
 struct SeekRequest final { std::uint64_t targetNanoseconds=0,rangeStartNanoseconds=0,rangeEndNanoseconds=0; };
+ProtocolError encodeHandshakeDescriptor(const HandshakeDescriptor&,std::vector<std::byte>&);
+ProtocolError decodeHandshakeDescriptor(std::span<const std::byte>,HandshakeDescriptor&);
+ProtocolError encodeDiagnosticsSnapshot(const framecore::diagnostics::Snapshot&,std::vector<std::byte>&);
+ProtocolError decodeDiagnosticsSnapshot(std::span<const std::byte>,framecore::diagnostics::Snapshot&);
 ProtocolError encodeMessage(const WireMessage&,std::size_t,std::vector<std::byte>&);
 ProtocolError decodeMessage(std::span<const std::byte>,std::size_t,WireMessage&);
 ProtocolError validateFrameDescriptor(const FrameDescriptor&,std::uint32_t,std::uint32_t,std::uint64_t);

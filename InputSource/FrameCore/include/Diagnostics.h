@@ -53,7 +53,9 @@ enum class Stage : std::uint8_t
     FramePoolClose, OpenCvOpen, OpenCvRead, OpenCvSeek, OpenCvRelease,
     SourceReaderCreate, MediaTypeNegotiation, ReadSampleSubmit,
     OnReadSampleEnter, OnReadSampleExit, FlushCall, OnFlush,
-    PendingReadComplete, CallbackQuiescence, ComRelease
+    PendingReadComplete, CallbackQuiescence, ComRelease,
+    ParentPipeSend, ParentPipeReceive, RequestDeadline, WorkerTermination,
+    WorkerReap, PipeCompletion, GracefulShutdown
 };
 
 struct ClockSample final
@@ -115,6 +117,7 @@ struct Snapshot final
     std::size_t recordCount = 0;
     std::uint64_t nextCursor = 0;
     std::uint64_t droppedRecordCount = 0;
+    std::array<OperationAggregate, 11> aggregates{};
     bool complete = true;
 };
 
@@ -129,6 +132,23 @@ public:
     // short critical section. A dropped record is always counted.
     bool record(LifecycleRecord record) noexcept
     {
+        const auto operationIndex = static_cast<std::size_t>(record.operation);
+        if (operationIndex < aggregates_.size())
+        {
+            auto& aggregate = aggregates_[operationIndex];
+            aggregate.count.fetch_add(1, std::memory_order_relaxed);
+            if (record.endTicks >= record.startTicks && record.clockDomain != 0)
+            {
+                const auto duration = record.endTicks - record.startTicks;
+                aggregate.lastDurationTicks.store(duration, std::memory_order_relaxed);
+                auto maximum = aggregate.maximumDurationTicks.load(std::memory_order_relaxed);
+                while (maximum < duration && !aggregate.maximumDurationTicks.compare_exchange_weak(
+                    maximum, duration, std::memory_order_relaxed, std::memory_order_relaxed)) {}
+            }
+            const auto outcomeIndex = static_cast<std::size_t>(record.outcome);
+            if (outcomeIndex < aggregate.outcomes.size())
+                aggregate.outcomes[outcomeIndex].fetch_add(1, std::memory_order_relaxed);
+        }
         if (!recordsMutex_.try_lock())
         {
             dropped_.fetch_add(1, std::memory_order_relaxed);
@@ -150,6 +170,14 @@ public:
         std::lock_guard<std::mutex> lock(recordsMutex_);
         result.nextCursor = nextCursor_.load(std::memory_order_relaxed);
         result.droppedRecordCount = dropped_.load(std::memory_order_relaxed);
+        for (std::size_t i = 0; i < aggregates_.size(); ++i)
+        {
+            result.aggregates[i].count = aggregates_[i].count.load(std::memory_order_relaxed);
+            result.aggregates[i].lastDurationTicks = aggregates_[i].lastDurationTicks.load(std::memory_order_relaxed);
+            result.aggregates[i].maximumDurationTicks = aggregates_[i].maximumDurationTicks.load(std::memory_order_relaxed);
+            for (std::size_t j = 0; j < result.aggregates[i].outcomes.size(); ++j)
+                result.aggregates[i].outcomes[j] = aggregates_[i].outcomes[j].load(std::memory_order_relaxed);
+        }
         const auto oldest = result.nextCursor > LifecycleCapacity
             ? result.nextCursor - LifecycleCapacity + 1U : 1U;
         if (afterCursor > result.nextCursor)
@@ -157,7 +185,7 @@ public:
             result.complete = false;
             return result;
         }
-        result.complete = afterCursor >= oldest - 1U;
+        result.complete = dropped_.load(std::memory_order_relaxed) == 0 && afterCursor >= oldest - 1U;
         const auto first = afterCursor >= oldest ? afterCursor + 1U : oldest;
         for (auto cursor = first; cursor <= result.nextCursor; ++cursor)
         {
@@ -178,6 +206,14 @@ public:
     }
 
 private:
+    struct AtomicAggregate final
+    {
+        std::atomic<std::uint64_t> count{0};
+        std::atomic<std::uint64_t> lastDurationTicks{0};
+        std::atomic<std::uint64_t> maximumDurationTicks{0};
+        std::array<std::atomic<std::uint64_t>, 10> outcomes{};
+    };
+    std::array<AtomicAggregate, 11> aggregates_{};
     mutable std::mutex recordsMutex_;
     std::array<LifecycleRecord, LifecycleCapacity> records_{};
     std::atomic<std::uint64_t> nextCursor_{0};

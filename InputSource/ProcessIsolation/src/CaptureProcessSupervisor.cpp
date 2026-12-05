@@ -25,7 +25,7 @@ bool isRequestTypeSupported(MessageType type) noexcept
     {
     case MessageType::Open: case MessageType::Read: case MessageType::Seek:
     case MessageType::Pause: case MessageType::Resume: case MessageType::Close:
-    case MessageType::Status: return true;
+    case MessageType::Status: case MessageType::DiagnosticsSnapshot: return true;
     default: return false;
     }
 }
@@ -39,6 +39,7 @@ bool isExpectedResponse(MessageType request, const WireMessage& response) noexce
     case MessageType::Seek: return response.type == MessageType::SeekResult;
     case MessageType::Pause: case MessageType::Resume: case MessageType::Close:
     case MessageType::Status: return response.type == MessageType::Status;
+    case MessageType::DiagnosticsSnapshot: return response.type == MessageType::DiagnosticsSnapshotResult;
     default: return false;
     }
 }
@@ -57,6 +58,24 @@ struct CaptureProcessSupervisor::Impl final
     std::uint64_t nextRequestId = 1;
     std::size_t maximumPayloadBytes = 0;
     CaptureProcessSupervisorState state = CaptureProcessSupervisorState::NotStarted;
+    framecore::diagnostics::Snapshot lastDiagnosticsSnapshot{};
+    framecore::diagnostics::Collector parentDiagnostics;
+    void recordParent(framecore::diagnostics::Operation operation, framecore::diagnostics::Stage stage,
+                      framecore::diagnostics::Outcome outcome, std::uint64_t requestId,
+                      framecore::diagnostics::ClockSample start, framecore::diagnostics::ClockSample end)
+    {
+        framecore::diagnostics::LifecycleRecord record;
+        record.operation = operation; record.stage = stage; record.outcome = outcome;
+        record.requestId = requestId; record.startTicks = start.ticks; record.endTicks = end.ticks;
+        record.qpcFrequency = start.frequency; record.clockDomain = start.domain;
+        if (start.domain == 0 || start.domain != end.domain || start.frequency != end.frequency)
+        {
+            record.outcome = framecore::diagnostics::Outcome::NotObservable;
+            record.clockDomain = 0; record.qpcFrequency = 0;
+            record.startTicks = 0; record.endTicks = 0;
+        }
+        parentDiagnostics.record(record);
+    }
     bool terminateAndReap(std::chrono::milliseconds timeout, std::string& error)
     {
         if (process.state() == WorkerProcessState::Reaped)
@@ -84,16 +103,31 @@ struct CaptureProcessSupervisor::Impl final
             state = CaptureProcessSupervisorState::Failed;
             return true;
         }
+        const bool terminationWasRequired = process.isRunning();
+        const auto terminationStarted = framecore::diagnostics::sampleClock();
         std::string terminationError;
-        if (!process.terminateAndWait(timeout, SupervisorTerminationExitCode, terminationError))
+        const bool terminationSucceeded = process.terminateAndWait(timeout, SupervisorTerminationExitCode, terminationError);
+        const auto terminationEnded = framecore::diagnostics::sampleClock();
+        recordParent(framecore::diagnostics::Operation::Shutdown,
+            framecore::diagnostics::Stage::WorkerTermination,
+            terminationSucceeded ? (terminationWasRequired ? framecore::diagnostics::Outcome::ForcedTermination : framecore::diagnostics::Outcome::NotObservable) : framecore::diagnostics::Outcome::Unreaped,
+            0, terminationStarted, terminationEnded);
+        if (!terminationSucceeded)
         {
             state = CaptureProcessSupervisorState::Unreaped;
             appendDiagnostic(error, "Worker exit could not be confirmed; process and pipe state are retained.");
             appendDiagnostic(error, terminationError);
             return false;
         }
+        const auto pipeCompletionStarted = framecore::diagnostics::sampleClock();
         pipe.closeAfterPeerExit();
-        if (pipe.hasUnconfirmedIo())
+        const bool pipeCompletionUnconfirmed = pipe.hasUnconfirmedIo();
+        const auto pipeCompletionEnded = framecore::diagnostics::sampleClock();
+        recordParent(framecore::diagnostics::Operation::Shutdown,
+            framecore::diagnostics::Stage::PipeCompletion,
+            pipeCompletionUnconfirmed ? framecore::diagnostics::Outcome::Unreaped : framecore::diagnostics::Outcome::Completed,
+            0, pipeCompletionStarted, pipeCompletionEnded);
+        if (pipeCompletionUnconfirmed)
         {
             state = CaptureProcessSupervisorState::Unreaped;
             appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
@@ -169,6 +203,17 @@ bool CaptureProcessSupervisor::start(
     hello.type = MessageType::Hello;
     hello.requestId = impl_->nextRequestId++;
     hello.sessionNonce = impl_->nonce;
+    HandshakeDescriptor handshake;
+    wchar_t diagnosticsSetting[8]{};
+    const DWORD diagnosticsSettingLength = GetEnvironmentVariableW(
+        L"ROD_CAPTURE_DIAGNOSTICS", diagnosticsSetting, 8U);
+    handshake.flags = diagnosticsSettingLength == 1 && diagnosticsSetting[0] == L'1' ? 1U : 0U;
+    if (encodeHandshakeDescriptor(handshake, hello.payload) != ProtocolError::None)
+    {
+        error = "Local diagnostics handshake descriptor is invalid.";
+        impl_->failAndReap(terminationTimeout, error, nullptr);
+        return false;
+    }
     if (!impl_->pipe.send(hello, impl_->maximumPayloadBytes, remainingUntil(deadline), error))
     {
         impl_->failAndReap(terminationTimeout, error, "Worker handshake request could not be sent.");
@@ -183,7 +228,7 @@ bool CaptureProcessSupervisor::start(
     }
     if (acknowledgement.type != MessageType::HelloAck ||
         acknowledgement.requestId != hello.requestId ||
-        acknowledgement.sessionNonce != impl_->nonce || !acknowledgement.payload.empty())
+        acknowledgement.sessionNonce != impl_->nonce || acknowledgement.payload != hello.payload)
     {
         error = "Worker handshake response has an invalid type, request ID, session nonce, or payload.";
         impl_->failAndReap(terminationTimeout, error, nullptr);
@@ -214,12 +259,29 @@ bool CaptureProcessSupervisor::request(
     requestMessage.sessionNonce = impl_->nonce;
     requestMessage.payload = std::move(payload);
     const auto deadline = Clock::now() + requestTimeout;
-    if (!impl_->pipe.send(requestMessage, impl_->maximumPayloadBytes, remainingUntil(deadline), error))
+    const auto sendStarted = framecore::diagnostics::sampleClock();
+    const bool sent = impl_->pipe.send(requestMessage, impl_->maximumPayloadBytes, remainingUntil(deadline), error);
+    const auto sendEnded = framecore::diagnostics::sampleClock();
+    const auto operation = type == MessageType::Open ? framecore::diagnostics::Operation::Open :
+        type == MessageType::Read ? framecore::diagnostics::Operation::Read :
+        type == MessageType::Seek ? framecore::diagnostics::Operation::Seek :
+        type == MessageType::Close ? framecore::diagnostics::Operation::Close :
+        framecore::diagnostics::Operation::Unknown;
+    impl_->recordParent(operation, framecore::diagnostics::Stage::ParentPipeSend,
+        sent ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::NotObservable,
+        requestMessage.requestId, sendStarted, sendEnded);
+    if (!sent)
     {
         impl_->failAndReap(terminationTimeout, error, "Capture worker request transmission failed.");
         return false;
     }
-    if (!impl_->pipe.receive(response, impl_->maximumPayloadBytes, remainingUntil(deadline), error))
+    const auto receiveStarted = framecore::diagnostics::sampleClock();
+    const bool received = impl_->pipe.receive(response, impl_->maximumPayloadBytes, remainingUntil(deadline), error);
+    const auto receiveEnded = framecore::diagnostics::sampleClock();
+    impl_->recordParent(operation, framecore::diagnostics::Stage::ParentPipeReceive,
+        received ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::RequestTimeout,
+        requestMessage.requestId, receiveStarted, receiveEnded);
+    if (!received)
     {
         impl_->failAndReap(terminationTimeout, error, "Capture worker response missed its request deadline.");
         return false;
@@ -231,6 +293,20 @@ bool CaptureProcessSupervisor::request(
         error = "Capture worker returned a stale, uncorrelated, or invalid response.";
         impl_->failAndReap(terminationTimeout, error, nullptr);
         return false;
+    }
+    if (type == MessageType::DiagnosticsSnapshot)
+    {
+        framecore::diagnostics::Snapshot snapshot;
+        if (response.type == MessageType::DiagnosticsSnapshotResult)
+        {
+            if (decodeDiagnosticsSnapshot(response.payload, snapshot) != ProtocolError::None)
+            {
+                response = {};
+                error = "Capture worker diagnostics snapshot is malformed; capture worker remains running.";
+                return false;
+            }
+            impl_->lastDiagnosticsSnapshot = snapshot;
+        }
     }
     return true;
 }
@@ -265,8 +341,19 @@ bool CaptureProcessSupervisor::shutdown(
             appendDiagnostic(error, terminationError);
             return false;
         }
+        const auto reapObserved = framecore::diagnostics::sampleClock();
+        impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+            framecore::diagnostics::Stage::WorkerReap, framecore::diagnostics::Outcome::Completed,
+            shutdownMessage.requestId, reapObserved, reapObserved);
+        const auto pipeCompletionStarted = framecore::diagnostics::sampleClock();
         impl_->pipe.closeAfterPeerExit();
-        if (impl_->pipe.hasUnconfirmedIo())
+        const bool pipeCompletionUnconfirmed = impl_->pipe.hasUnconfirmedIo();
+        const auto pipeCompletionEnded = framecore::diagnostics::sampleClock();
+        impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+            framecore::diagnostics::Stage::PipeCompletion,
+            pipeCompletionUnconfirmed ? framecore::diagnostics::Outcome::Unreaped : framecore::diagnostics::Outcome::Completed,
+            shutdownMessage.requestId, pipeCompletionStarted, pipeCompletionEnded);
+        if (pipeCompletionUnconfirmed)
         {
             impl_->state = CaptureProcessSupervisorState::Unreaped;
             appendDiagnostic(error, "Worker exited, but named-pipe I/O completion remains unconfirmed; transport state is retained.");
@@ -280,10 +367,31 @@ bool CaptureProcessSupervisor::shutdown(
     shutdownMessage.requestId = impl_->nextRequestId++;
     shutdownMessage.sessionNonce = impl_->nonce;
     const auto deadline = Clock::now() + gracefulTimeout;
+    const auto gracefulStarted = framecore::diagnostics::sampleClock();
     const bool sent = impl_->pipe.send(shutdownMessage, impl_->maximumPayloadBytes,
                                        remainingUntil(deadline), error);
+    WireMessage finalResponse;
+    framecore::diagnostics::Snapshot finalSnapshot;
+    const bool receivedFinal = sent &&
+        impl_->pipe.receive(finalResponse, framecore::diagnostics::MaximumSnapshotBytes,
+                            remainingUntil(deadline), error);
+    const auto gracefulEnded = framecore::diagnostics::sampleClock();
+    impl_->recordParent(framecore::diagnostics::Operation::Shutdown,
+        framecore::diagnostics::Stage::GracefulShutdown,
+        receivedFinal ? framecore::diagnostics::Outcome::Completed : framecore::diagnostics::Outcome::NotObservable,
+        shutdownMessage.requestId, gracefulStarted, gracefulEnded);
+    const bool correlatedFinal = receivedFinal &&
+        finalResponse.type == MessageType::ShutdownResult &&
+        finalResponse.requestId == shutdownMessage.requestId &&
+        finalResponse.sessionNonce == impl_->nonce;
+    const bool validFinal = correlatedFinal &&
+        decodeDiagnosticsSnapshot(finalResponse.payload, finalSnapshot) == ProtocolError::None;
     if (sent && impl_->process.waitForExit(remainingUntil(deadline), nullptr, error))
     {
+        if (validFinal)
+            impl_->lastDiagnosticsSnapshot = finalSnapshot;
+        else
+            appendDiagnostic(error, "Worker exited gracefully, but its final diagnostics snapshot was unavailable or invalid.");
         impl_->pipe.closeAfterPeerExit();
         if (impl_->pipe.hasUnconfirmedIo())
         {
@@ -317,5 +425,9 @@ CaptureProcessSupervisorState CaptureProcessSupervisor::state() const noexcept
 { return impl_ ? impl_->state : CaptureProcessSupervisorState::Unreaped; }
 DWORD CaptureProcessSupervisor::workerProcessId() const noexcept
 { return impl_ ? impl_->process.processId() : 0; }
+framecore::diagnostics::Snapshot CaptureProcessSupervisor::lastDiagnosticsSnapshot() const noexcept
+{ return impl_ ? impl_->lastDiagnosticsSnapshot : framecore::diagnostics::Snapshot{}; }
+framecore::diagnostics::Snapshot CaptureProcessSupervisor::parentDiagnosticsSnapshot() const noexcept
+{ return impl_ ? impl_->parentDiagnostics.snapshot() : framecore::diagnostics::Snapshot{}; }
 } // namespace captureipc
 #endif // _WIN32

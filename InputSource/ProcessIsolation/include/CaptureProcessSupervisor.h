@@ -39,6 +39,8 @@ public:
                   std::chrono::milliseconds terminationTimeout, std::string& error);
     CaptureProcessSupervisorState state() const noexcept;
     DWORD workerProcessId() const noexcept;
+    framecore::diagnostics::Snapshot lastDiagnosticsSnapshot() const noexcept;
+    framecore::diagnostics::Snapshot parentDiagnosticsSnapshot() const noexcept;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

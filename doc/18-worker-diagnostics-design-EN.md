@@ -1,6 +1,6 @@
 # ENG-R22 / DS-01 — Common Capture-Worker Diagnostics Design
 
-**Status:** Design proposal prepared on 2026-12-05; implementation and protocol changes are NOT AUTHORIZED by this design record alone  
+**Status:** Owner-approved implementation IN PROGRESS (2026-12-05); see implementation checkpoint in Section 12  
 **Branch:** develop  
 **Design baseline:** \`1bb628aaa2cea5e593401b0d8e5c14d3c74ad12a\`  
 **Owning task:** ENG-R22 — Bounded off-GUI capture/normalization scheduling  
@@ -328,13 +328,27 @@ After implementation is approved and committed, the owner must:
 
 No owner-computer command, build, CTest, GUI, hardware, profiling, package, or Actions run was performed while preparing this design.
 
-## 12. Approval and change boundary
+## 12. Owner approval and implementation checkpoint — 2026-12-05
 
-This document is a design proposal prepared under the Project Owner's instruction to reopen DS-01 and prepare the common diagnostics design. It does not approve implementation of the FrameCore diagnostics interface, worker protocol 1.3, new wire messages, source instrumentation, workflow changes, or any change to cancellation/admission behavior.
+The Project Owner explicitly approved the typed FrameCore diagnostics contract, worker protocol 1.3, matched app/worker compatibility policy, and dependent implementation/tests/docs on develop. This approval does not authorize changes to cancellation behavior, source admission, worker scheduling, account settings, paid/cloud usage, or workflow execution.
 
-Before code work, the Project Owner must approve the cross-module diagnostics contract and the protocol compatibility policy. Until then:
-- current protocol remains 1.2;
-- all source and worker behavior remains unchanged;
-- all three active backends remain Containment-only / not Bounded-qualified;
-- the OpenCV Webcam fallback remains separately unqualified;
-- ENG-R22 remains IN PROGRESS.
+### Implemented in the first source slice (not yet validated by build/test)
+
+- FrameCore/include/Diagnostics.h: typed fixed-width lifecycle records, QPC clock samples, 256-entry bounded ring, non-waiting try_lock recording with dropped-record accounting, per-operation count/last/max/outcome aggregates, monotonic cursor snapshots, and explicit incompleteness after loss.
+- Worker protocol is now 1.3. The decoder requires an exact major/minor match; Hello/HelloAck carry a matched diagnostics schema/size/flags descriptor. Added DiagnosticsSnapshot, DiagnosticsSnapshotResult, and ShutdownResult message types, plus bounded snapshot serialization with enum/reserved-byte/cursor/payload validation.
+- Worker instrumentation records top-level Open, Read, Seek, and Close timings/outcomes with QPC, request ID, source generation, operation ID, and backend identity. A Webcam without a symbolic link is classified as OpenCV rather than Media Foundation.
+- Diagnostics are opt-in through the parent process environment variable ROD_CAPTURE_DIAGNOSTICS=1; default behavior reports an explicitly incomplete/unavailable snapshot. Snapshot requests are served between worker commands. Graceful shutdown returns a final snapshot after source Close.
+- Parent supervisor records pipe send/receive and graceful/forced termination/reap/pipe-completion milestones that are currently observable. The async controller exposes a diagnostics-snapshot operation and carries worker and parent snapshots in its result.
+
+### Still required before DS-01 can be called complete
+
+- Export Direct/WGC's existing internal stage counters as typed records.
+- Add Recorded/OpenCV-specific range-update, backend identity, and release metrics.
+- Instrument real Webcam/MF Source Reader creation/negotiation, ReadSample submit/callback, Flush result/OnFlush, pending-read completion, callback quiescence, and COM/MF release without unsafe teardown timeouts.
+- Complete parent request-deadline, process signal/reap, pipe I/O, pipeline retirement, and GUI completion reporting; write a bounded JSON report/artifact from the parent/test harness.
+- Add/finish focused tests for collector contention/overflow/cursor completeness, protocol version mismatch/malformed/oversized snapshots, worker normal/error/Close/Shutdown retention, diagnostics-disabled behavior, and parent Unreaped/transport paths.
+- Review all changed files and commit the complete implementation on develop.
+
+No build, CTest, GUI, hardware, package, profiling, or Actions run has been performed by the assistant. The current source slice is not yet build-validated. The existing windows-ci.yml is the applicable manual hosted validator after the implementation/test stack is committed. The Project Owner starts it; no dispatch is performed here.
+
+All three active backends remain Containment-only / not Bounded-qualified. Diagnostics are observability only and do not implement cooperative cancellation or a stop-time guarantee. The Webcam OpenCV fallback remains a separate support/qualification case. ENG-R22 remains IN PROGRESS.

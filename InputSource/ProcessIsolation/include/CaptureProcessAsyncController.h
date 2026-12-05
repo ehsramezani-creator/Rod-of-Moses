@@ -20,7 +20,7 @@ namespace captureipc
 class CaptureProcessAsyncController final : public QObject
 {
 public:
-    enum class Operation { Start, Open, Read, Seek, Close, Shutdown };
+    enum class Operation { Start, Open, Read, Seek, Close, Shutdown, DiagnosticsSnapshot };
     enum class Status { Succeeded, NoFrameYet, EndOfStream, SourceLost, Failed };
     enum class State { NotStarted, Starting, Running, Failed, Unreaped, Stopped };
 
@@ -62,6 +62,8 @@ public:
         CaptureProcessSupervisorState workerState = CaptureProcessSupervisorState::NotStarted;
         bool hasWorkerState = false;
         bool protocolViolation = false;
+        std::optional<framecore::diagnostics::Snapshot> diagnosticsSnapshot;
+        std::optional<framecore::diagnostics::Snapshot> parentDiagnosticsSnapshot;
     };
 
     using Completion = std::function<void(Result)>;
@@ -83,6 +85,7 @@ public:
               std::uint64_t rangeEndNanoseconds, Completion completion);
     bool close(Completion completion);
     bool shutdown(Completion completion);
+    bool diagnosticsSnapshot(std::uint64_t afterCursor, Completion completion);
 
     bool isBusy() const noexcept;
     State state() const noexcept;

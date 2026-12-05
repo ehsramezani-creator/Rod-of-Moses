@@ -285,6 +285,8 @@ void testDiagnosticsCollectorIsBoundedAndCursorBased()
     CHECK(first.records[0].operationId == 1);
     CHECK(first.records[0].stage == diagnostics::Stage::FlushCall);
     CHECK(first.complete);
+    CHECK(first.aggregates[static_cast<std::size_t>(diagnostics::Operation::Flush)].count == 1);
+    CHECK(first.aggregates[static_cast<std::size_t>(diagnostics::Operation::Flush)].maximumDurationTicks == 40);
 
     for (std::size_t i = 0; i < diagnostics::LifecycleCapacity + 8; ++i)
         CHECK(collector.record(record));
@@ -293,6 +295,7 @@ void testDiagnosticsCollectorIsBoundedAndCursorBased()
     CHECK(wrapped.recordCount == diagnostics::LifecycleCapacity);
     CHECK(wrapped.nextCursor == diagnostics::LifecycleCapacity + 9);
     CHECK(wrapped.droppedRecordCount == 9);
+    CHECK(wrapped.aggregates[static_cast<std::size_t>(diagnostics::Operation::Flush)].count == diagnostics::LifecycleCapacity + 9);
     CHECK(!wrapped.complete);
 
     const auto incremental = collector.snapshot(wrapped.nextCursor - 2);

@@ -108,6 +108,7 @@ bool CaptureProcessAsyncController::enqueue(
             if (supervisor_)
             {
                 result->workerState = supervisor_->state();
+                result->parentDiagnosticsSnapshot = supervisor_->parentDiagnosticsSnapshot();
                 result->hasWorkerState = true;
             }
             applyResult(*result);
@@ -489,8 +490,48 @@ bool CaptureProcessAsyncController::shutdown(Completion completion)
         {
             result.status = supervisor->shutdown(gracefulTimeout, terminationTimeout, result.error)
                 ? Status::Succeeded : Status::Failed;
+            result.diagnosticsSnapshot = supervisor->lastDiagnosticsSnapshot();
+            result.parentDiagnosticsSnapshot = supervisor->parentDiagnosticsSnapshot();
             result.workerState = supervisor->state();
             result.hasWorkerState = true;
+        }, std::move(completion));
+}
+
+
+bool CaptureProcessAsyncController::diagnosticsSnapshot(
+    std::uint64_t afterCursor, Completion completion)
+{
+    if (!onOwnerThread() || state_ != State::Running || !supervisor_)
+        return false;
+    return enqueue(Operation::DiagnosticsSnapshot,
+        [this, afterCursor](Result& result)
+        {
+            std::vector<std::byte> payload;
+            payload.reserve(sizeof(afterCursor));
+            for (unsigned i = 0; i < sizeof(afterCursor); ++i)
+                payload.push_back(static_cast<std::byte>((afterCursor >> (i * 8U)) & 0xFFU));
+            WireMessage response;
+            if (!supervisor_->request(MessageType::DiagnosticsSnapshot, std::move(payload),
+                                      options_.requestTimeout, options_.terminationTimeout,
+                                      response, result.error))
+            {
+                result.status = Status::Failed;
+                return;
+            }
+            if (response.type == MessageType::Error)
+            {
+                setWorkerFailure(result, response);
+                return;
+            }
+            framecore::diagnostics::Snapshot snapshot;
+            if (decodeDiagnosticsSnapshot(response.payload, snapshot) != ProtocolError::None)
+            {
+                result.status = Status::Failed;
+                result.error = "Worker diagnostics snapshot failed schema validation.";
+                return;
+            }
+            result.diagnosticsSnapshot = snapshot;
+            result.status = Status::Succeeded;
         }, std::move(completion));
 }
 

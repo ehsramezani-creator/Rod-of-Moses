@@ -116,6 +116,7 @@ int runRawWireFault(const std::wstring& pipeName, const std::wstring& mode)
     acknowledgement.type = captureipc::MessageType::HelloAck;
     acknowledgement.requestId = hello.requestId;
     acknowledgement.sessionNonce = hello.sessionNonce;
+    acknowledgement.payload = hello.payload;
     std::vector<std::byte> wire;
     if (!writeMessage(pipe, acknowledgement, wire))
     {
