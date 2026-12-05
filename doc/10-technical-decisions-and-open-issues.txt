@@ -1815,3 +1815,15 @@ Two previously recorded ENG-R22-adjacent regression items are complete and must 
 **ENG-R22 remains OPEN** only for source-specific real backend lifecycle qualification: Direct WGC acquisition/Map/readback/close and window/device changes; Recorded OpenCV read/seek/close interruption and teardown; and Webcam real Media Foundation Source Reader scheduling, physical device removal/preemption, Flush/callback ordering, COM/MF teardown, and resource lifetime. Record cancellation outcomes and maximum observed stop-to-return duration per operation. Process termination is containment/escalation, not proof of cooperative cancellation; no hard-real-time or numeric bound is established.
 
 The active backlog G3-02 now tracks only this remaining backend/device qualification. The closeouts above are retained as evidence, not reopened tasks.
+
+## 26.82 MSVC Release CRT discovery without inherited developer environment — 2026-12-05
+
+**Problem confirmed by hosted evidence:** Run #697 passed CMake Configure, Debug Build, and all 43 Debug tests, but Release Build failed in the post-build deployment script because `VCToolsRedistDir` was absent from the process environment. The failure is independent of the now-verified vcpkg binary cache.
+
+**Owner-approved implementation on `develop`:** `InputSource/CMakeLists.txt` forwards CMake's selected Visual Studio instance (`CMAKE_GENERATOR_INSTANCE`) and platform toolset (`CMAKE_VS_PLATFORM_TOOLSET`) to the separate deployment script. `InputSource/cmake/DeployWindows.cmake` prefers a valid `VCToolsRedistDir`, then falls back to the selected Visual Studio installation's `VC/Redist/MSVC/*/x64/Microsoft.VC<toolset>.CRT` directory. The script requires exactly one match, logs the chosen source, and preserves explicit checks for all seven required x64 Release CRT DLLs. It does not choose an arbitrary directory when discovery is ambiguous.
+
+**Commits:** `246ede0553b29dfac8c5321fca3f016aefd63beb` and `2ba669492724d5ada9f9a139557dd11a15c069af`; current `develop` HEAD at this record is `2ba669492724d5ada9f9a139557dd11a15c069af`.
+
+**Disposition:** implementation committed; runtime verification OPEN. Static Git readback was performed, but no CMake configure, Build, CTest, workflow dispatch, package inspection, or clean-machine launch was performed after the change. The next hosted run must verify the discovered CRT path, all seven copied DLLs, successful Release Build, Release CTest, and report/package artifacts. Because the workflow is manual-only and prior hosted authorization is consumed, this source approval does not authorize dispatch; a new explicit owner request is required. The vcpkg cache remediation remains CLOSED and must not be reopened without contrary evidence.
+
+See document 11 Section 14 and AUTO-R07 in the central backlog.
