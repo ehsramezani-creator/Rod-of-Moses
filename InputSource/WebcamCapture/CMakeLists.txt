@@ -11,6 +11,7 @@ include(CTest)
 find_package(OpenCV 4 REQUIRED COMPONENTS
     core
     highgui
+    imgproc
     videoio
 )
 

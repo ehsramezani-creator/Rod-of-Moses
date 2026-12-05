@@ -18,7 +18,16 @@ std::unique_ptr<framecore::IFrameSource> createWorkerFrameSource(const SourceCon
  case WorkerSourceType::RecordedFile:return std::make_unique<recorded::RecordedFrameSource>(c.filePathUtf8);
  case WorkerSourceType::WebcamDevice:{
   WebcamCapture::CameraInfo camera;camera.index=c.cameraIndex;camera.backend=c.cameraBackend;camera.backendName="Worker-selected backend";camera.displayName="Webcam";camera.symbolicLink=c.webcamSymbolicLinkUtf8;
-  return std::make_unique<framecore::WebcamFrameSource>(std::move(camera));
+  std::optional<framecore::WebcamPerspectiveCalibrationV1> calibration;
+  if(c.webcamCalibration){
+   framecore::WebcamPerspectiveCalibrationV1 value;
+   value.version=c.webcamCalibration->version;value.sourceWidth=c.webcamCalibration->sourceWidth;
+   value.sourceHeight=c.webcamCalibration->sourceHeight;value.revision=c.webcamCalibration->revision;
+   value.corners=c.webcamCalibration->corners;
+   if(!value.isValid()){error="Webcam perspective calibration is invalid.";return {};}
+   calibration=value;
+  }
+  return std::make_unique<framecore::WebcamFrameSource>(std::move(camera),std::move(calibration));
  }
  case WorkerSourceType::DirectWindow:
 #ifdef _WIN32

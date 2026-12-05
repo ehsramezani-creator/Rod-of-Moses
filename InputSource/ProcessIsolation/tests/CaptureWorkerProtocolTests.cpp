@@ -129,15 +129,22 @@ void rejectBadDescriptorEncoding(){
  check(captureipc::validateFrameDescriptor(d,1920,1080,1ULL<<24)==captureipc::ProtocolError::InvalidFrameMetadata,
  "unknown pixel format rejected");
 }
-void sourceConfigurationSchemaThreeRoundTrips(){
+void sourceConfigurationSchemaFourRoundTrips(){
  captureipc::SourceConfiguration decoded;std::vector<std::byte>wire;
  captureipc::SourceConfiguration recorded;recorded.type=captureipc::WorkerSourceType::RecordedFile;recorded.filePathUtf8="fixture.avi";recorded.rangeStartNanoseconds=1000000;recorded.rangeEndNanoseconds=9000000;
- check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::None,"Recorded schema-v3 config encodes");
+ check(captureipc::encodeSourceConfiguration(recorded,wire)==captureipc::ProtocolError::None,"Recorded schema-v4 config encodes");
  check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None,"Recorded schema-v3 config decodes");
  check(decoded.type==recorded.type&&decoded.filePathUtf8==recorded.filePathUtf8&&decoded.rangeStartNanoseconds==recorded.rangeStartNanoseconds&&decoded.rangeEndNanoseconds==recorded.rangeEndNanoseconds,"Recorded path/range round-trip");
  captureipc::SourceConfiguration webcam;webcam.type=captureipc::WorkerSourceType::WebcamDevice;webcam.webcamSymbolicLinkUtf8="mf-device-symbolic-link";webcam.cameraBackend=1400;
  check(captureipc::encodeSourceConfiguration(webcam,wire)==captureipc::ProtocolError::None,"stable Webcam symbolic-link config encodes");
  check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None&&decoded.webcamSymbolicLinkUtf8==webcam.webcamSymbolicLinkUtf8,"Webcam symbolic link round-trips");
+ captureipc::WebcamPerspectiveCalibration calibration;calibration.sourceWidth=640;calibration.sourceHeight=480;calibration.revision=3;
+ calibration.corners={100.0,50.0,540.0,60.0,520.0,420.0,120.0,410.0};webcam.webcamCalibration=calibration;
+ check(captureipc::encodeSourceConfiguration(webcam,wire)==captureipc::ProtocolError::None,"four-corner webcam calibration config encodes");
+ check(captureipc::decodeSourceConfiguration(wire,decoded)==captureipc::ProtocolError::None&&decoded.webcamCalibration.has_value()&&decoded.webcamCalibration->revision==3&&decoded.webcamCalibration->corners[0]==100.0,"four-corner webcam calibration survives IPC configuration");
+ auto invalidCalibration=webcam;invalidCalibration.webcamCalibration->corners[2]=std::numeric_limits<double>::quiet_NaN();
+ check(captureipc::encodeSourceConfiguration(invalidCalibration,wire)==captureipc::ProtocolError::InvalidSourceConfiguration,"non-finite webcam calibration points are rejected");
+ webcam.webcamCalibration.reset();
  webcam.webcamSymbolicLinkUtf8.clear();webcam.cameraIndex=3;
  check(captureipc::encodeSourceConfiguration(webcam,wire)==captureipc::ProtocolError::None,"explicit unstable Webcam index config encodes");
  captureipc::SourceConfiguration direct;direct.type=captureipc::WorkerSourceType::DirectWindow;direct.windowHandle=0x1234;direct.targetProcessId=42;direct.processCreationTime=987654;direct.windowClassUtf8="TestWindowClass";

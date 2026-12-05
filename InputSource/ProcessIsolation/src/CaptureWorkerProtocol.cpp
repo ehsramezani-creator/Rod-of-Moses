@@ -280,39 +280,75 @@ ProtocolError decodeFrameDescriptor(std::span<const std::byte>in,FrameDescriptor
  else {if(flags>3)return ProtocolError::InvalidFrameMetadata;SourceGeometryDescriptor g;g.version=version;g.space=static_cast<SourceGeometrySpace>(space);g.revision=revision;g.sourceWidth=width;g.sourceHeight=height;g.sourceToDesktopAvailable=(flags&1U)!=0;g.sourceToDesktop=matrix;g.rectifiedToSourceAvailable=(flags&2U)!=0;g.calibrationRevision=calibrationRevision;g.rectifiedToSource=rectifiedMatrix;d.geometry=g;}
  return ProtocolError::None;
 }
+bool validWebcamCalibration(const WebcamPerspectiveCalibration& calibration) noexcept
+{
+ if(calibration.version!=1||calibration.sourceWidth<16||calibration.sourceHeight<16||
+    calibration.sourceWidth>8192||calibration.sourceHeight>8192||!calibration.revision||
+    static_cast<std::uint64_t>(calibration.sourceWidth)*calibration.sourceHeight>40000000ULL)
+  return false;
+ std::array<std::array<double,2>,4> points{};
+ for(std::size_t i=0;i<4;++i)
+ {
+  const double x=calibration.corners[i*2],y=calibration.corners[i*2+1];
+  if(!std::isfinite(x)||!std::isfinite(y)||x<0.0||y<0.0||
+     x>calibration.sourceWidth||y>calibration.sourceHeight)return false;
+  points[i]={x,y};
+ }
+ double twiceArea=0.0,sign=0.0;
+ for(std::size_t i=0;i<4;++i)
+ {
+  const auto&a=points[i];const auto&b=points[(i+1)%4];const auto&d=points[(i+2)%4];
+  const double ex=b[0]-a[0],ey=b[1]-a[1],nx=d[0]-b[0],ny=d[1]-b[1];
+  const double cross=ex*ny-ey*nx;
+  if(!std::isfinite(cross)||std::abs(cross)<1.0e-6||std::hypot(ex,ey)<8.0)return false;
+  const double current=cross>0.0?1.0:-1.0;
+  if(sign!=0.0&&sign!=current)return false;
+  sign=current;twiceArea+=a[0]*b[1]-b[0]*a[1];
+ }
+ return std::isfinite(twiceArea)&&twiceArea>=128.0;
+}
 ProtocolError encodeSourceConfiguration(const SourceConfiguration&c,std::vector<std::byte>&out){
  out.clear();
  const auto validText=[](const std::string&v,std::size_t max,bool allowEmpty){return (allowEmpty&&v.empty())||(!v.empty()&&v.size()<=max&&validUtf8Path(v));};
  bool valid=false;
  switch(c.type){
  case WorkerSourceType::RecordedFile:
-  valid=validText(c.filePathUtf8,MaximumSourcePathBytes,false)&&c.webcamSymbolicLinkUtf8.empty()&&c.cameraIndex==-1&&c.cameraBackend==0&&c.windowHandle==0&&c.targetProcessId==0&&c.processCreationTime==0&&c.windowClassUtf8.empty()&&(c.rangeEndNanoseconds==0||c.rangeEndNanoseconds>c.rangeStartNanoseconds);break;
+  valid=validText(c.filePathUtf8,MaximumSourcePathBytes,false)&&c.webcamSymbolicLinkUtf8.empty()&&c.cameraIndex==-1&&c.cameraBackend==0&&c.windowHandle==0&&c.targetProcessId==0&&c.processCreationTime==0&&c.windowClassUtf8.empty()&&!c.webcamCalibration&&(c.rangeEndNanoseconds==0||c.rangeEndNanoseconds>c.rangeStartNanoseconds);break;
  case WorkerSourceType::WebcamDevice:
-  valid=c.filePathUtf8.empty()&&c.rangeStartNanoseconds==0&&c.rangeEndNanoseconds==0&&validText(c.webcamSymbolicLinkUtf8,MaximumDeviceIdBytes,true)&&(!c.webcamSymbolicLinkUtf8.empty()||c.cameraIndex>=0)&&c.windowHandle==0&&c.targetProcessId==0&&c.processCreationTime==0&&c.windowClassUtf8.empty();break;
+  valid=c.filePathUtf8.empty()&&c.rangeStartNanoseconds==0&&c.rangeEndNanoseconds==0&&validText(c.webcamSymbolicLinkUtf8,MaximumDeviceIdBytes,true)&&(!c.webcamSymbolicLinkUtf8.empty()||c.cameraIndex>=0)&&c.windowHandle==0&&c.targetProcessId==0&&c.processCreationTime==0&&c.windowClassUtf8.empty()&&(!c.webcamCalibration||validWebcamCalibration(*c.webcamCalibration));break;
  case WorkerSourceType::DirectWindow:
-  valid=c.filePathUtf8.empty()&&c.rangeStartNanoseconds==0&&c.rangeEndNanoseconds==0&&c.webcamSymbolicLinkUtf8.empty()&&c.cameraIndex==-1&&c.cameraBackend==0&&c.windowHandle!=0&&c.targetProcessId!=0&&c.processCreationTime!=0&&validText(c.windowClassUtf8,MaximumWindowClassBytes,false);break;
+  valid=c.filePathUtf8.empty()&&c.rangeStartNanoseconds==0&&c.rangeEndNanoseconds==0&&c.webcamSymbolicLinkUtf8.empty()&&c.cameraIndex==-1&&c.cameraBackend==0&&c.windowHandle!=0&&c.targetProcessId!=0&&c.processCreationTime!=0&&!c.webcamCalibration&&validText(c.windowClassUtf8,MaximumWindowClassBytes,false);break;
  default:break;
  }
  if(!valid)return ProtocolError::InvalidSourceConfiguration;
- out.reserve(SourceConfigurationHeaderWireSize+c.filePathUtf8.size()+c.webcamSymbolicLinkUtf8.size()+c.windowClassUtf8.size());
- appendLE(out,std::uint16_t{3});appendLE(out,static_cast<std::uint16_t>(c.type));appendLE(out,c.rangeStartNanoseconds);appendLE(out,c.rangeEndNanoseconds);
+ const std::uint32_t calibrationBytes=c.webcamCalibration?84U:0U;
+ out.reserve(SourceConfigurationHeaderWireSize+c.filePathUtf8.size()+c.webcamSymbolicLinkUtf8.size()+c.windowClassUtf8.size()+calibrationBytes);
+ appendLE(out,std::uint16_t{4});appendLE(out,static_cast<std::uint16_t>(c.type));appendLE(out,c.rangeStartNanoseconds);appendLE(out,c.rangeEndNanoseconds);
  appendLE(out,c.cameraIndex);appendLE(out,c.cameraBackend);appendLE(out,c.windowHandle);appendLE(out,c.targetProcessId);appendLE(out,c.processCreationTime);
- appendLE(out,static_cast<std::uint32_t>(c.filePathUtf8.size()));appendLE(out,static_cast<std::uint32_t>(c.webcamSymbolicLinkUtf8.size()));appendLE(out,static_cast<std::uint32_t>(c.windowClassUtf8.size()));
+ appendLE(out,static_cast<std::uint32_t>(c.filePathUtf8.size()));appendLE(out,static_cast<std::uint32_t>(c.webcamSymbolicLinkUtf8.size()));appendLE(out,static_cast<std::uint32_t>(c.windowClassUtf8.size()));appendLE(out,calibrationBytes);
  for(unsigned char ch:c.filePathUtf8)out.push_back(static_cast<std::byte>(ch));
  for(unsigned char ch:c.webcamSymbolicLinkUtf8)out.push_back(static_cast<std::byte>(ch));
  for(unsigned char ch:c.windowClassUtf8)out.push_back(static_cast<std::byte>(ch));
+ if(c.webcamCalibration){const auto&cal=*c.webcamCalibration;appendLE(out,cal.version);appendLE(out,cal.sourceWidth);appendLE(out,cal.sourceHeight);appendLE(out,cal.revision);for(double value:cal.corners)appendDouble(out,value);}
  return ProtocolError::None;
 }
 ProtocolError decodeSourceConfiguration(std::span<const std::byte>in,SourceConfiguration&c){
- c={};if(in.size()<SourceConfigurationHeaderWireSize||in.size()>SourceConfigurationHeaderWireSize+MaximumSourcePathBytes+MaximumDeviceIdBytes+MaximumWindowClassBytes)return ProtocolError::InvalidSourceConfiguration;
- std::size_t o=0;std::uint16_t version=0,type=0;std::uint32_t fileBytes=0,deviceBytes=0,classBytes=0;
- if(!readLE(in,o,version)||!readLE(in,o,type)||!readLE(in,o,c.rangeStartNanoseconds)||!readLE(in,o,c.rangeEndNanoseconds)||!readLE(in,o,c.cameraIndex)||!readLE(in,o,c.cameraBackend)||!readLE(in,o,c.windowHandle)||!readLE(in,o,c.targetProcessId)||!readLE(in,o,c.processCreationTime)||!readLE(in,o,fileBytes)||!readLE(in,o,deviceBytes)||!readLE(in,o,classBytes)||version!=3)return ProtocolError::InvalidSourceConfiguration;
- const std::uint64_t total=static_cast<std::uint64_t>(fileBytes)+deviceBytes+classBytes;
- if(total!=in.size()-o||fileBytes>MaximumSourcePathBytes||deviceBytes>MaximumDeviceIdBytes||classBytes>MaximumWindowClassBytes)return ProtocolError::InvalidSourceConfiguration;
+ c={};if(in.size()<SourceConfigurationHeaderWireSize||in.size()>SourceConfigurationHeaderWireSize+MaximumSourcePathBytes+MaximumDeviceIdBytes+MaximumWindowClassBytes+84U)return ProtocolError::InvalidSourceConfiguration;
+ std::size_t o=0;std::uint16_t version=0,type=0;std::uint32_t fileBytes=0,deviceBytes=0,classBytes=0,calibrationBytes=0;
+ if(!readLE(in,o,version)||!readLE(in,o,type)||!readLE(in,o,c.rangeStartNanoseconds)||!readLE(in,o,c.rangeEndNanoseconds)||!readLE(in,o,c.cameraIndex)||!readLE(in,o,c.cameraBackend)||!readLE(in,o,c.windowHandle)||!readLE(in,o,c.targetProcessId)||!readLE(in,o,c.processCreationTime)||!readLE(in,o,fileBytes)||!readLE(in,o,deviceBytes)||!readLE(in,o,classBytes)||!readLE(in,o,calibrationBytes)||version!=4)return ProtocolError::InvalidSourceConfiguration;
+ const std::uint64_t total=static_cast<std::uint64_t>(fileBytes)+deviceBytes+classBytes+calibrationBytes;
+ if(total!=in.size()-o||fileBytes>MaximumSourcePathBytes||deviceBytes>MaximumDeviceIdBytes||classBytes>MaximumWindowClassBytes||(calibrationBytes!=0&&calibrationBytes!=84))return ProtocolError::InvalidSourceConfiguration;
  c.type=static_cast<WorkerSourceType>(type);
  c.filePathUtf8.assign(reinterpret_cast<const char*>(in.data()+o),fileBytes);o+=fileBytes;
  c.webcamSymbolicLinkUtf8.assign(reinterpret_cast<const char*>(in.data()+o),deviceBytes);o+=deviceBytes;
- c.windowClassUtf8.assign(reinterpret_cast<const char*>(in.data()+o),classBytes);
+ c.windowClassUtf8.assign(reinterpret_cast<const char*>(in.data()+o),classBytes);o+=classBytes;
+ if(calibrationBytes)
+ {
+  WebcamPerspectiveCalibration calibration;
+  if(!readLE(in,o,calibration.version)||!readLE(in,o,calibration.sourceWidth)||!readLE(in,o,calibration.sourceHeight)||!readLE(in,o,calibration.revision))return ProtocolError::InvalidSourceConfiguration;
+  for(double&value:calibration.corners)if(!readDouble(in,o,value))return ProtocolError::InvalidSourceConfiguration;
+  c.webcamCalibration=calibration;
+ }
  std::vector<std::byte>validated;if(encodeSourceConfiguration(c,validated)!=ProtocolError::None){c={};return ProtocolError::InvalidSourceConfiguration;}
  return ProtocolError::None;
 }

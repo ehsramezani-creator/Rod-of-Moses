@@ -14,7 +14,7 @@ inline constexpr std::size_t WireHeaderSize=44, FrameDescriptorWireSize=240;
 inline constexpr std::size_t ProtocolVersionPayloadWireSize=8;
 inline constexpr std::size_t DiagnosticsCursorWireSize=8;
 inline constexpr std::size_t MaximumSourcePathBytes=32768, MaximumDeviceIdBytes=8192, MaximumWindowClassBytes=1024;
-inline constexpr std::size_t SourceConfigurationHeaderWireSize=60, SourceMetadataWireSize=40, SeekRequestWireSize=24;
+inline constexpr std::size_t SourceConfigurationHeaderWireSize=64, SourceMetadataWireSize=40, SeekRequestWireSize=24;
 using SessionNonce=std::array<std::uint8_t,16>;
 enum class MessageType:std::uint16_t { Hello=1,HelloAck=2,Open=3,OpenResult=4,Read=5,Frame=6,NoFrameYet=7,Seek=8,SeekResult=9,Pause=10,Resume=11,Close=12,Shutdown=13,Status=14,Error=15,EndOfStream=16,SourceLost=17,DiagnosticsSnapshot=18,DiagnosticsSnapshotResult=19,ShutdownResult=20 };
 enum class WorkerErrorCode:std::uint32_t { BackendNotAvailable=1,InvalidCommand=2,SessionMismatch=3,InvalidSourceConfiguration=4,SourceOpenFailed=5,SourceReadFailed=6,InvalidFrame=7 };
@@ -36,6 +36,11 @@ struct SourceGeometryDescriptor final {
 };
 struct FrameDescriptor final { std::uint32_t width=0,height=0,rowStride=0; PixelFormat pixelFormat=PixelFormat::Bgr24; std::uint64_t payloadBytes=0,sourceGeneration=0,sequence=0,displayFrameNumber=0; std::int64_t capturedQpcTicks=0,qpcFrequency=0,mediaTimestampNanoseconds=0; MediaTimestampDomain mediaTimestampDomain=MediaTimestampDomain::Unknown; std::optional<SourceGeometryDescriptor> geometry; };
 enum class WorkerSourceType:std::uint16_t { RecordedFile=1,WebcamDevice=2,DirectWindow=3 };
+struct WebcamPerspectiveCalibration final {
+ std::uint32_t version=1,sourceWidth=0,sourceHeight=0;
+ std::uint64_t revision=0;
+ std::array<double,8> corners{};
+};
 struct SourceConfiguration final {
  WorkerSourceType type=WorkerSourceType::RecordedFile;
  std::string filePathUtf8;
@@ -46,6 +51,7 @@ struct SourceConfiguration final {
  std::uint32_t targetProcessId=0;
  std::uint64_t processCreationTime=0;
  std::string windowClassUtf8;
+ std::optional<WebcamPerspectiveCalibration> webcamCalibration;
 };
 struct SourceMetadata final { std::uint32_t width=0,height=0; std::uint64_t frameCount=0,fpsMicro=0,durationNanoseconds=0,sourceGeneration=0; };
 struct SeekRequest final { std::uint64_t targetNanoseconds=0,rangeStartNanoseconds=0,rangeEndNanoseconds=0; };
