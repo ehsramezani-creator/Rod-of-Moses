@@ -421,7 +421,7 @@ bool CaptureProcessAsyncController::seek(
     const auto timeout = options_.requestTimeout;
     const auto terminationTimeout = options_.terminationTimeout;
     return enqueue(Operation::Seek,
-        [supervisor, timeout, terminationTimeout, payload = std::move(payload)](Result& result) mutable
+        [supervisor, timeout, terminationTimeout, parentAfterCursor, payload = std::move(payload)](Result& result) mutable
         {
             WireMessage response;
             if (!supervisor->request(MessageType::Seek, std::move(payload), timeout,
@@ -482,6 +482,13 @@ bool CaptureProcessAsyncController::close(Completion completion)
 bool CaptureProcessAsyncController::requestDiagnostics(
     std::uint64_t afterCursor, Completion completion)
 {
+    return requestDiagnostics(afterCursor, 0, std::move(completion));
+}
+
+bool CaptureProcessAsyncController::requestDiagnostics(
+    std::uint64_t afterCursor, std::uint64_t parentAfterCursor,
+    Completion completion)
+{
     if (!onOwnerThread() || state_ != State::Running || !options_.diagnosticsEnabled ||
         runner_->runner.isRunning() || !supervisor_)
         return false;
@@ -494,7 +501,7 @@ bool CaptureProcessAsyncController::requestDiagnostics(
     const auto timeout = options_.requestTimeout;
     const auto terminationTimeout = options_.terminationTimeout;
     return enqueue(Operation::DiagnosticsSnapshot,
-        [supervisor, timeout, terminationTimeout, payload = std::move(payload)](Result& result) mutable
+        [supervisor, timeout, terminationTimeout, parentAfterCursor, payload = std::move(payload)](Result& result) mutable
         {
             WireMessage response;
             if (!supervisor->request(MessageType::DiagnosticsSnapshot, std::move(payload),
@@ -518,7 +525,7 @@ bool CaptureProcessAsyncController::requestDiagnostics(
                 return;
             }
             result.workerDiagnostics = std::move(snapshot);
-            result.parentDiagnostics = supervisor->diagnosticsSnapshot(0);
+            result.parentDiagnostics = supervisor->diagnosticsSnapshot(parentAfterCursor);
             result.status = Status::Succeeded;
         }, std::move(completion));
 }

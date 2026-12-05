@@ -278,11 +278,18 @@ bool CaptureWorkerSession::read(Completion completion)
 bool CaptureWorkerSession::requestDiagnostics(
     std::uint64_t afterCursor, Completion completion)
 {
+    return requestDiagnostics(afterCursor, 0, std::move(completion));
+}
+
+bool CaptureWorkerSession::requestDiagnostics(
+    std::uint64_t afterCursor, std::uint64_t parentAfterCursor,
+    Completion completion)
+{
     if (!controller_ || !diagnosticsEnabled_ || shutdownRequested_ ||
         controller_->isBusy())
         return false;
 
-    return controller_->requestDiagnostics(afterCursor,
+    return controller_->requestDiagnostics(afterCursor, parentAfterCursor,
         [this, completion = std::move(completion)](
             captureipc::CaptureProcessAsyncController::Result result) mutable
         {

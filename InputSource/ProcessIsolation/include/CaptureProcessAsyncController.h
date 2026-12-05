@@ -86,6 +86,7 @@ public:
               std::uint64_t rangeEndNanoseconds, Completion completion);
     bool close(Completion completion);
     bool requestDiagnostics(std::uint64_t afterCursor, Completion completion);
+    bool requestDiagnostics(std::uint64_t workerAfterCursor, std::uint64_t parentAfterCursor, Completion completion);
     bool shutdown(Completion completion);
 
     bool isBusy() const noexcept;

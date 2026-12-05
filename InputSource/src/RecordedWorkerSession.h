@@ -62,6 +62,7 @@ public:
     virtual bool close(Completion completion);
     virtual bool read(Completion completion);
     virtual bool requestDiagnostics(std::uint64_t afterCursor, Completion completion);
+    virtual bool requestDiagnostics(std::uint64_t workerAfterCursor, std::uint64_t parentAfterCursor, Completion completion);
     virtual bool seek(std::uint64_t targetNanoseconds,
               std::uint64_t rangeStartNanoseconds,
               std::uint64_t rangeEndNanoseconds,
