@@ -245,6 +245,35 @@ A second source pass traced the existing fail-closed admission API into the prod
 
 **Decision boundary:** do not wire the predicate into production yet. Because all three current source implementations are unqualified, enforcing it at the current open boundary would reject every existing source and could disable current Direct/Recorded/Webcam workflows. The Project Owner must decide whether the intended product behavior is (a) keep the current process-isolated workflows available under an explicitly non-qualified “containment-only” status while bounded mode remains unavailable, or (b) block source admission until each backend qualifies. This is a product/architecture behavior decision, not a safe unilateral implementation detail.
 
+
+### 5.3 WL-02 request-timeout, worker-retirement, and fault-test trace — 2026-12-05
+
+**Inspected baseline:** latest `develop` commit `caf0627e62e4e20124231e332c0b0e2fdb60c433`. The branch's latest-commit search and readback confirm that this remains the current head before this Work Log update. `AGENTS.md` was reread from `develop` (blob `ebdf2d2f5cd5196c863fceec5a6e9117678babd7`); `ROLES-CATALOG.txt` was reread (blob `8b9a9a6148b619d6f9db7b321a010608acedc8ea`).
+
+**Source trace and observed transitions:**
+
+1. `CaptureProcessAsyncController::Options` defaults to startup 5,000 ms, request 10,000 ms, graceful shutdown 5,000 ms, and termination/reap 5,000 ms (`InputSource/ProcessIsolation/include/CaptureProcessAsyncController.h`, blob `0abe50a0bd17f1f409702d7281fd5b720cb04fb3`). The controller serializes one operation through its `LifecycleTaskRunner`; it rejects a new operation while the runner is busy. The GUI/owner thread enqueues work and receives completion asynchronously, but this does not make the backend operation itself cancellable.
+2. `CaptureProcessSupervisor::request` computes one deadline before pipe transmission. The same remaining-time deadline is applied to both request send and response receive. A send failure, response timeout, invalid correlation, or unexpected response invokes the fail-and-reap path using the separate termination timeout (`InputSource/ProcessIsolation/src/CaptureProcessSupervisor.cpp`, blob `90ec001319fa0ee7459297b0fa1db9163a1c666a`).
+3. Graceful supervisor shutdown sends a Shutdown command and waits for process exit within one graceful deadline. If sending or exit confirmation fails, it escalates to process termination and a separate reap wait. After process exit it closes the named-pipe transport and checks whether pending I/O completion is confirmed. If process exit or pipe completion remains unconfirmed, state becomes `Unreaped`; the destructor deliberately retains the supervisor implementation and its handles/OVERLAPPED storage rather than freeing state that may still be in use.
+4. `InputSourceWorker.cpp` uses a sequential command loop. Open, Read, Seek, and Close call the source synchronously in that loop. Shutdown calls `closeSource()`, which synchronously invokes `source->close()` before the worker exits. Therefore, a backend call that does not return prevents the worker from processing a later Shutdown command. The parent-side request deadline can trigger process-level termination; it does not interrupt the OpenCV, WGC, Media Foundation, camera-driver, or D3D call cooperatively.
+5. `CapturePipeline::stopOnThread` and source replacement both retire the current session asynchronously. A successful retirement resets the old session before a pending replacement is opened. If shutdown is rejected or retirement outcome fails, `lockedAfterUnconfirmedShutdown_` is set, the pending replacement is discarded, and the pipeline publishes ShutdownFailed. This is the intended fail-closed lifetime behavior; it prevents opening a replacement while the old worker's exit is unconfirmed (`InputSource/src/CapturePipeline.cpp`, blob `e6492a0a183ebd1f263f93303c52c6d696325254`).
+6. Consequently, the configured 10 s + 5 s + 5 s values are separate operation deadlines, not a proven 20-second end-to-end user-visible stop guarantee. Scheduler delays, time spent in the caller/queue, process termination/reap behavior, and unconfirmed pipe I/O all remain relevant. No measured backend stop-to-return distribution or hard upper bound was collected in this review.
+
+**Test coverage reviewed and evidence boundary:**
+
+- `CaptureProcessSupervisorTests.cpp` includes a real worker-process integration using a generated four-frame MJPEG fixture. It exercises normal Recorded Open/Read/EOF/Seek/Close and worker shutdown. Its `delay` helper mode uses a deliberately short 150 ms request timeout and checks that the delayed worker is rejected and reaped. This proves the outer supervisor's timeout/termination path for a controlled silent worker, not interruption of a blocked real backend call.
+- `CaptureWorkerProcessTests.cpp` injects failures in process termination, process wait, and exit-code observation. It verifies transition to Unreaped and recovery after restoring native Win32 calls. Named-pipe tests also exercise unconfirmed cancellation/wait behavior. These are process/transport lifecycle tests, not backend cancellation tests.
+- `FrameCoreTests.cpp` tests the admission predicate with default and synthetic contracts. It does not prove that the production worker factory enforces admission; the production path remains unwired as recorded in Section 5.2.
+- No Build, CTest, GUI, hardware, profiling, or Actions workflow was run in this checkpoint. The above are test-definition/source-review observations only; prior Run #699 and owner-reported evidence retain their separate commit/configuration classifications.
+
+**Owner decision — 2026-12-05:** The Project Owner approved the interim policy that Direct, Recorded, and Webcam remain available in their existing worker-process-isolated workflows but are classified strictly as **Containment-only** until each backend has adequate operation-specific cancellation and maximum-stop evidence. None is to be labelled **Bounded-qualified** at this stage. This decision does not authorize wiring the current fail-closed predicate into production, changing source admission behavior, or weakening the Unreaped/retention safeguards. The admission-enforcement gap remains recorded and visible; a future bounded mode must reject any source lacking its required evidence.
+
+**Remaining contract question:** `SourceOperation` currently contains Open, Read, Seek, and Close; Flush is not a separate operation. The inspected Media Foundation Flush/wait sequence occurs within Webcam Close/teardown. Whether to model Flush as a first-class required operation or explicitly as a mandatory Close sub-operation remains unresolved. No contract/API change is made by this review.
+
+**Next actions:** complete the backend-specific test protocol (normal completion, stop during operation, timeout, process termination, unconfirmed reap, safe cleanup, and monotonic timing capture); map each protocol case to fake versus real backend requirements; then qualify Direct/WGC, Recorded/OpenCV, and Webcam/MF plus any supported OpenCV fallback separately. Do not start broad stress/soak or real-device validation without the applicable owner authorization.
+
+**Changes in this checkpoint:** Work Log only. No application source, test source, workflow, backlog status, or primary technical document changed. No tests or commands were executed. No Actions workflow was dispatched.
+
 ## 6. Execution plan and checkpoint ledger
 
 The following sequence is a work-log execution plan. The central backlog remains the sole priority/status register.
@@ -298,7 +327,8 @@ Do not start broad stress, Page Heap, soak, or long-running tests without separa
 | Checkpoint | Date | Baseline / commit | Activity | Result / evidence | Status |
 |---|---|---|---|---|---|
 | WL-00 | 2026-12-05 | `99b2d8e63098ddd62091250e2feaaf0348d96b1c` | Created this dedicated ENG-R22 Work Log and reconciled the live backlog state. | Current task scope, evidence boundaries, backend matrix, acceptance criteria, and closeout protocol recorded. No source code or workflow changed; no build/test/device/CI operation performed. | COMPLETE |
-| WL-01 | 2026-12-05 | `12a6e3b3f73633e09b99a8c6da9a62213a801e73` | First-pass source/test and workflow mapping for the current worker-process topology. | Exact source paths/blob SHAs, configured deadlines, process containment behavior, backend operation paths, test limitations, and GitHub workflow capabilities recorded in Section 5.1. Remaining work: trace request-timeout-to-shutdown outcomes and admission contract; no test/action was executed. | IN PROGRESS |
+| WL-01 | 2026-12-05 | `12a6e3b3f73633e09b99a8c6da9a62213a801e73` | First-pass source/test and workflow mapping plus bounded-admission review and owner decision. | Source topology, deadlines, production admission gap, and test limitations recorded in Sections 5.1–5.2. Owner approved containment-only status for all three backends pending backend-specific qualification; no source admission behavior changed. | COMPLETE |
+| WL-02 | 2026-12-05 | `caf0627e62e4e20124231e332c0b0e2fdb60c433` | Trace request timeout through worker termination, CapturePipeline retirement, and fault-injection test coverage. | Current failure transitions and test-evidence limits recorded in Section 5.3. Backend-specific real-path qualification protocol and Flush contract classification remain open. | IN PROGRESS |
 | WL-02 | Pending | To be recorded | Define operation-specific timing/cancellation test protocol and safe failure cleanup. | Protocol reviewed against current source and owner constraints. | NOT STARTED |
 | WL-03 | Pending | To be recorded | Direct/WGC backend qualification. | Real-path results and operation matrix. | NOT STARTED |
 | WL-04 | Pending | To be recorded | Recorded/OpenCV backend qualification. | Real decoder results and operation matrix. | NOT STARTED |
@@ -326,8 +356,8 @@ Do not start broad stress, Page Heap, soak, or long-running tests without separa
 - **Evidence classification:** current Git source inspection and test-definition review; historical Run #699 CI result retained separately as evidence on source commit `1710e00d...`.
 - **What this does not prove:** real webcam behavior, real OpenCV worst-case decode/seek, all WGC/device failure modes, backend cooperative cancellation, or hard maximum blocking.
 - **Decision / disposition:** WL-01 remains IN PROGRESS. The worker process gives a containment boundary; it must not be described as backend cooperative cancellation. The production bounded-admission enforcement gap and its user-visible behavior require an Owner decision before implementation.
-- **Next action:** resolve containment-only versus fail-closed source admission behavior; decide whether Flush is an explicit contract operation or part of Close; then draft a backend-specific fault-injection/measurement matrix.
-- **Permission or owner decision required:** Project Owner decision on containment-only versus rejecting unqualified sources; explicit approval is required before dispatching any GitHub Actions workflow or requesting owner-side Build/CTest/GUI/device validation. Existing GitHub source/documentation access does not imply CI dispatch permission.
+- **Next action:** trace request-timeout through worker reap and pipeline retirement; decide whether Flush is an explicit contract operation or a mandatory Close sub-operation; draft a backend-specific fault-injection/measurement matrix.
+- **Permission or owner decision required:** The containment-only versus fail-closed admission decision was resolved by the Project Owner on 2026-12-05; see Section 8. Explicit approval is still required before dispatching any GitHub Actions workflow or requesting owner-side Build/CTest/GUI/device validation. Existing GitHub source/documentation access does not imply CI dispatch permission.
 
 ## 7. Session entry template
 
@@ -365,6 +395,9 @@ At creation, the following remain unresolved or require evidence:
 - Is the OpenCV Webcam fallback supported in the target deployment, and if so, what is its cancellation policy?
 - Which operations can be assigned a defensible maximum duration, and which must remain unqualified?
 - What is the correct bounded-source admission behavior when an operation is not qualified? The existing source contract is designed to fail closed; verify the exact current implementation and tests before relying on it.
+
+
+- **2026-12-05 — Interim backend admission policy (Project Owner decision):** Direct, Recorded, and Webcam remain available under their current worker-process containment, but all three are explicitly **Containment-only** and none is **Bounded-qualified** until backend-specific cancellation and maximum-stop evidence is established. This does not authorize production admission-gate wiring or source behavior changes. Rationale: preserve existing owner-accepted workflows without making an unsupported bounded-lifecycle claim. A future bounded mode must fail closed for any source whose required operations lack evidence. Recorded in Section 5.3; eventual durable return to documents 02, 10, and 17 is part of ENG-R22 closeout.
 
 No numeric timing limit or new backend contract is approved by creating this log.
 
