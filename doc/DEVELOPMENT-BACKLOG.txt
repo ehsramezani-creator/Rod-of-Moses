@@ -32,7 +32,7 @@
 
 **Review baseline and evidence boundary**
 
-- Repository: `ehsramezani-creator/Rod-of-Moses`; authorized write branch: `develop`; current baseline for this 2026-12-05 update: `1710e00d925417b4b0fef566fedff63ed1c4112f` (verified live as the latest `develop` commit before this documentation update).
+- Repository: `ehsramezani-creator/Rod-of-Moses`; authorized write branch: `develop`; source-code validation baseline remains `1710e00d925417b4b0fef566fedff63ed1c4112f`; the exact `develop` HEAD at the start of the DS-01 design checkpoint was `1bb628aaa2cea5e593401b0d8e5c14d3c74ad12a` (documentation-only commits since the source-code baseline).
 - The Git tree contained 219 tracked files and was not truncated. All 26 repository instruction, engineering, automation, roadmap, analysis, and registry documents surfaced by the tree were retrieved and reviewed, including `AGENTS.md`, `ROLES-CATALOG.txt`, documents 01–17, the project-analysis reports/template, and the CSV registry. The source-code review in this pass was focused on the automation entry points, workflow, dependency manifest, CMake graph, image loader, and the source/lifecycle areas referenced by the open engineering tasks; it was not a line-by-line audit of every C++ source file.
 - The Project Owner reported a full local Configure + Debug Build/CTest + Release Build/CTest pass on code commit `2260e972ebf46a06861fb9168ba32dc09a00b24f`: 82/82 tests passed, zero failures, report `20261204-115440-a65df0682d034cf08107aefd59403455`. The current HEAD adds documentation-only commits after that code commit. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI.
 - AUTO-R17 repeat-Configure acceptance was subsequently completed by the Project Owner on 2026-12-04: second Configure succeeded and reported 0 changed/new source files; the following Debug Build succeeded without visible C++ source compilation commands. See the AUTO-R17 closeout and doc/07 Section 33.
@@ -66,7 +66,7 @@
 
 ### Group 1 — Direct Git work by the assistant
 
-**G1-11 / P1 — ENG-R22 DS-01: common worker diagnostics design and implementation — DESIGN PREPARED; IMPLEMENTATION APPROVAL REQUIRED**
+**G1-02 / P1 — ENG-R22 DS-01: common worker diagnostics design and implementation — DESIGN PREPARED; IMPLEMENTATION APPROVAL REQUIRED**
 
 - The Project Owner explicitly removed DS-01 from the deferred register and asked for the common diagnostics design to be prepared as a prerequisite to WL-07.
 - The design is recorded in [doc/18-worker-diagnostics-design-EN.md](18-worker-diagnostics-design-EN.md). It specifies parent lifecycle telemetry, worker/backend snapshots, bounded report schema, QPC timing semantics, protocol 1.3 proposal, shutdown snapshot, backend-specific metrics, privacy controls, tests, and owner Windows acceptance.
