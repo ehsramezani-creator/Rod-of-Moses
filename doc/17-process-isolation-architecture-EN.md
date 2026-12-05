@@ -707,3 +707,17 @@ This note reconciles the historical status in Sections 18.16, 18.23, and 18.24; 
 
 **ENG-R22 remains separate and open:** Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation (plus the fallback if supported) still require real-backend cancellation, teardown, resource-lifetime, and maximum-blocking qualification. Process containment and the completed process-fault tests do not establish cooperative cancellation inside those backends. No hard-real-time or numeric shutdown bound is claimed.
 
+
+### 18.36 ENG-R22 owner-run normal backend GUI/device scenarios — 2026-12-05
+
+**Test baseline:** standalone Release package built from `develop` source commit `d752b628a65ab90187b5c3790cf92d2b0399d5c3`; owner-reported local Configure, Debug/Release Build, and Debug/Release CTest results are in document 07 Section 40. Detailed scenario/evidence matrix is in `doc/work-logs/ENG-R22-work-log.txt`, Section 5.12.
+
+- **Direct/WGC:** selected-window capture, resize (including application-initiated resize), minimize/restore, target close, active-capture Stop/Restart, and source switching reported PASS.
+- **Recorded/OpenCV:** real-file frame playback/read, forward/backward Seek, EOF, replay, and Stop during playback reported PASS.
+- **Webcam/MF:** the laptop camera and a separately discovered mobile camera both delivered frames. Sustained capture and physical disconnect/reconnect/recovery reported PASS, as did ordinary Stop/Restart and source switching.
+- **Backend selection:** current Windows discovery returns Media Foundation camera entries carrying non-empty symbolic links. The selected link is sent to the worker, and `WebcamCapture::open(CameraInfo)` chooses `WindowsCapture` for that non-empty link without silently falling back to OpenCV. The two tested Windows UI devices therefore exercised Media Foundation. The separate OpenCV fallback path was not exercised and remains unqualified; its supported deployment status is not established.
+
+**Evidence class and limits:** Project Owner-reported local GUI/physical-device observations, not assistant-executed validation, independent QA, or hosted CI. These scenarios demonstrate normal acquisition, ordinary lifecycle, and recovery. The GUI did not expose or measure backend Open/Read/Seek/Close/Flush sub-operation timing, a blocked backend call's cancellation, pending ReadSample/Flush acknowledgement ordering, callback quiescence, COM/MF or WGC resource retirement, worker exit/reap, or stop-to-return duration. No defensible maximum blocking value can be derived from these observations.
+
+**Disposition:** normal Batch A GUI/device scenarios pass. This does not change the process-isolation architecture or qualify any backend for bounded lifecycle. Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation remain Containment-only and not Bounded-qualified. Webcam OpenCV fallback remains a separate unresolved support/qualification question. ENG-R22 remains open under the central backlog.
+
