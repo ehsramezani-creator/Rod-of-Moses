@@ -68,6 +68,7 @@ private:
     };
 
     bool ensureStagingTexture(ReadbackSlot& slot, ID3D11Texture2D* sourceTexture);
+    void updateFrameGeometry(RawFrame& frame) noexcept;
 
     HWND window_ = nullptr;
     bool opened_ = false;
@@ -87,9 +88,7 @@ private:
 
     std::int32_t framePoolWidth_ = 0;
     std::int32_t framePoolHeight_ = 0;
-    std::uint32_t geometryWidth_ = 0;
-    std::uint32_t geometryHeight_ = 0;
-    std::uint64_t geometryRevision_ = 0;
+    std::optional<SourceGeometryV1> lastGeometry_;
 };
 
 } // namespace framecore

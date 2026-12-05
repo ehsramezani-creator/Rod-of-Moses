@@ -21,3 +21,12 @@
 - **Integration:** worker serializes RawFrame geometry; parent reconstructs the exact SourceGeometryV1 into RawFrame before FrameManager.
 - **Tests:** source changes only; no compiler or CTest execution. All Windows Debug/Release and hosted checks remain Group 2.
 - **Still absent:** provider-supplied Direct desktop mapping, homography calibration, and transform composition.
+
+
+## 3. 2026-12-05 — Conservative Direct client-to-desktop mapping
+
+- **Changed:** `DirectFrameSource::updateFrameGeometry` now samples the selected window's client origin in a per-monitor-aware thread DPI context.
+- **Mapping rule:** publish an identity-scale client-pixel → virtual-desktop-pixel translation only when the WGC frame raster exactly matches the current GetClientRect dimensions and ClientToScreen succeeds. If the context cannot be set, the window is invalid, or dimensions differ, geometry remains in source-frame pixels with no desktop mapping. No inferred scaling, window-frame offset, or crop is applied.
+- **Revision:** the Direct geometry revision changes when source dimensions, coordinate-space classification, or desktop translation changes, so moving a window invalidates old coordinate results.
+- **Tests added:** FrameCore geometry tests now cover negative virtual-desktop origins and rejection of non-finite affine coefficients.
+- **Evidence boundary:** source changes only. No Build/CTest, live window move/resize, mixed-DPI monitor, or real Direct capture validation was run. The exact-raster/client match assumption must be checked in Group 3 before this mapping is treated as accepted runtime behavior.

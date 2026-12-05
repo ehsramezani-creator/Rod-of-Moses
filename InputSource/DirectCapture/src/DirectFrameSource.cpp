@@ -170,6 +170,67 @@ bool DirectFrameSource::ensureStagingTexture(
     return true;
 }
 
+void DirectFrameSource::updateFrameGeometry(RawFrame& frame) noexcept
+{
+    if (frame.image.empty())
+        return;
+
+    SourceGeometryV1 next;
+    next.sourceWidth = static_cast<std::uint32_t>(frame.image.cols);
+    next.sourceHeight = static_cast<std::uint32_t>(frame.image.rows);
+    next.space = SourceGeometrySpace::SourceFramePixels;
+
+    const DPI_AWARENESS_CONTEXT previousContext =
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (previousContext)
+    {
+        RECT client{};
+        POINT clientOrigin{0, 0};
+        if (window_ && IsWindow(window_) &&
+            GetClientRect(window_, &client) &&
+            ClientToScreen(window_, &clientOrigin))
+        {
+            const auto clientWidth = client.right - client.left;
+            const auto clientHeight = client.bottom - client.top;
+            if (clientWidth > 0 && clientHeight > 0 &&
+                static_cast<std::uint32_t>(clientWidth) == next.sourceWidth &&
+                static_cast<std::uint32_t>(clientHeight) == next.sourceHeight)
+            {
+                next.space = SourceGeometrySpace::ClientPixels;
+                next.sourceToDesktopAvailable = true;
+                next.sourceToDesktop = {
+                    1.0, 0.0, static_cast<double>(clientOrigin.x),
+                    0.0, 1.0, static_cast<double>(clientOrigin.y)
+                };
+            }
+        }
+        static_cast<void>(SetThreadDpiAwarenessContext(previousContext));
+    }
+
+    if (lastGeometry_)
+    {
+        SourceGeometryV1 previous = *lastGeometry_;
+        previous.revision = 0;
+        next.revision = 0;
+        if (previous == next)
+            next.revision = lastGeometry_->revision;
+        else
+        {
+            if (lastGeometry_->revision == std::numeric_limits<std::uint64_t>::max())
+                return;
+            next.revision = lastGeometry_->revision + 1;
+        }
+    }
+    else
+        next.revision = 1;
+
+    if (next.isValid())
+    {
+        frame.geometry = next;
+        lastGeometry_ = next;
+    }
+}
+
 bool DirectFrameSource::read(RawFrame& frame)
 {
     detail::ScopedOperationTimer operationTimer(diagnostics_->read);
@@ -225,25 +286,7 @@ bool DirectFrameSource::read(RawFrame& frame)
                         return false;
 
                     frame.image = std::move(ownedBgra);
-                    const auto width = static_cast<std::uint32_t>(frame.image.cols);
-                    const auto height = static_cast<std::uint32_t>(frame.image.rows);
-                    if (width != geometryWidth_ || height != geometryHeight_)
-                    {
-                        if (geometryRevision_ == std::numeric_limits<std::uint64_t>::max())
-                        {
-                            frame.image.release();
-                            return false;
-                        }
-                        ++geometryRevision_;
-                        geometryWidth_ = width;
-                        geometryHeight_ = height;
-                    }
-                    SourceGeometryV1 geometry;
-                    geometry.revision = geometryRevision_;
-                    geometry.sourceWidth = width;
-                    geometry.sourceHeight = height;
-                    geometry.space = SourceGeometrySpace::SourceFramePixels;
-                    frame.geometry = geometry;
+                    updateFrameGeometry(frame);
                     frame.capturedAt = std::chrono::steady_clock::now();
                     return true;
                 },

@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -154,6 +155,14 @@ void testSourceGeometrySurvivesStandardizationAndCopy()
     geometry.sourceWidth = 64;
     geometry.sourceHeight = 48;
     geometry.space = SourceGeometrySpace::CameraSensorPixels;
+    geometry.sourceToDesktopAvailable = true;
+    geometry.sourceToDesktop = {1.0, 0.0, -1920.0, 0.0, 1.0, 120.0};
+    CHECK(geometry.isValidFor(64, 48));
+    auto invalidGeometry = geometry;
+    invalidGeometry.sourceToDesktop[0] = std::numeric_limits<double>::quiet_NaN();
+    CHECK(!invalidGeometry.isValid());
+    geometry.sourceToDesktopAvailable = false;
+    geometry.sourceToDesktop = {1.0, 0.0, 0.0, 0.0, 1.0, 0.0};
     input.geometry = geometry;
 
     const auto frame = manager.process(input, "geometry-source", 4);
