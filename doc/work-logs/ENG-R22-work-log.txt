@@ -338,6 +338,33 @@ A second source pass traced the existing fail-closed admission API into the prod
 
 ---
 
+### 5.6 — Diagnostics observability audit (Git-only; no Windows required)
+
+A fresh read of the current `develop` source confirms that the worker-backed pipeline can run all three source types, but the diagnostic data needed for later backend qualification is not uniformly observable by the parent or retained in a report.
+
+**Direct/WGC**
+- `DirectFrameSource::diagnosticSummary()` reports per-instance call counts and maximum observed nanoseconds for Open, Read, TryGetNextFrame, Map, Unmap, CopyResource, frame-pool recreation, FrameArrived unregistration, session Close, frame-pool Close, and overall Close; it also reports frame-arrival count, last read stage, and HRESULT.
+- The summary is a method on the concrete `DirectFrameSource`. The worker factory returns it as `std::unique_ptr<framecore::IFrameSource>`; the shared interface has no diagnostics method. The current worker command loop does not query or serialize this summary. The protocol is version 1.2 and its defined message types end at SourceLost (17); there is no diagnostics request/response.
+- The worker's `closeSource()` closes and destroys the source before clearing it. The Direct per-instance counters therefore disappear on close unless captured before destruction. Current parent-side artifacts cannot be assumed to contain them.
+
+**Recorded/OpenCV and Webcam**
+- The inspected Recorded/OpenCV path has no equivalent per-operation timing snapshot exposed through the common source interface or worker protocol.
+- Webcam's asynchronous Source Reader has state/callback coordination, but the current evidence does not establish a retained operation-timing report for Open, ReadSample request-to-callback, Flush, callback quiescence, and final reader/media-source release.
+- Consequently, later tests can measure externally visible request-to-completion and worker exit/reap from the parent, but cannot currently attribute all backend sub-operations or compare all three backends through one consistent report.
+
+**Required evidence capture for the owner-side phase**
+1. Record a monotonic timestamp at the parent immediately before each Open/Read/Seek/Close request and at response/callback completion; record separately the Stop request, worker process signaled time, and confirmed reap time.
+2. In the worker, record per-operation start/end and terminal classification: normal completion, cooperative cancellation/acknowledgement, backend error, supervisor timeout, process termination, or unconfirmed/unreaped.
+3. For Webcam Close, retain separate Flush initiation/result, pending-read completion, callback-quiescence, and final COM/MF release timings. Flush remains a mandatory Close sub-operation, not a separate public SourceOperation.
+4. For Direct, preserve the existing internal timing counters and snapshot them before source destruction. For Recorded and Webcam, add equivalent timing coverage only after agreeing the instrumentation contract.
+5. Every record must identify exact commit, OS/build, backend/API, device/window/media fixture, source generation/session, operation, outcome, and whether the value is a single observation, observed maximum, or a separately justified bound. An observed maximum is not automatically a contractual maximum.
+
+**Implementation decision intentionally not made:** a durable diagnostics transport could be added as an optional worker diagnostic snapshot/request or another explicitly versioned reporting channel. The current protocol has no such message, and extending it changes the worker protocol contract. No protocol, source interface, logging, or instrumentation code was changed in this checkpoint; select the transport and compatibility/versioning approach only as a separately reviewed implementation task.
+
+**Disposition:** the static diagnostics-visibility question is resolved. Existing Direct timings are internal-only and ephemeral; equivalent cross-backend evidence is not yet available through the worker. This is a concrete preparation gap, not evidence that the backends are defective or that their cancellation behavior can be inferred. ENG-R22 remains open and all three sources remain Containment-only. No Windows, build, test, GUI, hardware, or Actions validation was run.
+
+---
+
 ## 6. Execution plan and checkpoint ledger
 
 The following sequence is a work-log execution plan. The central backlog remains the sole priority/status register.
@@ -397,6 +424,7 @@ Flush is treated as a mandatory sub-operation of Webcam Close, per the Owner dec
 | WL-02 | 2026-12-05 | `caf0627e62e4e20124231e332c0b0e2fdb60c433` | Trace request timeout through worker termination, CapturePipeline retirement, and fault-injection test coverage. | Current failure transitions and test-evidence limits recorded in Section 5.3. Backend-specific qualification protocol and Flush-as-Close classification recorded in Sections 5.4 and 8; static lifecycle/fault-test review complete. Real backend/device qualification remains open. | COMPLETE |
 | WL-02B | Pending | To be recorded | Define operation-specific timing/cancellation test protocol and safe failure cleanup. | Protocol reviewed against current source and owner constraints. | COMPLETE — STATIC PROTOCOL ONLY |
 | WL-03A | 2026-12-05 | `1c2c5be7c913ca17ff01b550699e7f1e83f6fe3c` | Targeted Direct/WGC, Recorded/OpenCV, Webcam/MF and OpenCV-fallback preflight; verify admission wiring and diagnostics visibility. | Current source blob SHAs and exact backend limitations recorded in Section 5.5; no safe source fix justified without real backend evidence. | COMPLETE — STATIC PREFLIGHT ONLY; REAL QUALIFICATION STILL OPEN |
+| WL-03B | 2026-12-05 | `e9d5f9654e1e60c77a1e76ca13c07546607db9b8` | Audit availability and retention of backend operation diagnostics through the worker protocol. | Direct per-operation counters are concrete-source-local and lost at destruction; no common diagnostics API or worker protocol report exists; Recorded/Webcam lack equivalent retained timing evidence. Owner-side measurement packet requirements and the protocol-versioning decision gate recorded in Section 5.6. | COMPLETE — STATIC OBSERVABILITY AUDIT; INSTRUMENTATION IMPLEMENTATION PENDING REVIEW |
 | WL-03 | Pending | To be recorded | Direct/WGC backend qualification. | Real-path results and operation matrix. | NOT STARTED |
 | WL-04 | Pending | To be recorded | Recorded/OpenCV backend qualification. | Real decoder results and operation matrix. | NOT STARTED |
 | WL-05 | Pending | To be recorded | Webcam/Media Foundation and fallback qualification. | Real reader/device results and operation matrix. | NOT STARTED |
