@@ -99,7 +99,7 @@ The current app and \`InputSourceWorker.exe\` are deployed as a colocated pair. 
 
 The implementation proposal is to bump the worker protocol minor version to 1.3 and add the diagnostic message types, snapshot schema, and explicit matched-version handshake. The app and worker must be built and packaged together. A mismatched pair must fail startup with a clear protocol-version diagnostic; it must not silently pretend diagnostics are available. Backward compatibility with independently deployed 1.2 binaries is not currently a product requirement established by the repository. If that requirement is later introduced, capability negotiation must be designed and tested explicitly rather than inferred from the current permissive minor-version decoder.
 
-The protocol change is a material cross-process contract change and therefore remains behind Project Owner approval. Keep the existing 1.2 protocol unchanged until that approval.
+The protocol change was a material cross-process contract change and required explicit Project Owner approval. That approval was granted on 2026-12-05. Protocol 1.3, exact app/worker version matching, the diagnostics handshake descriptor, DiagnosticsSnapshot, and final ShutdownResult are implemented in `35b95ae08339c01e186608e4a608ef7f1a6afe36`. Protocol 1.2 is not accepted as a compatible peer; mismatched app/worker pairs fail the strict handshake.
 
 ## 5. Common diagnostic data model
 
@@ -312,13 +312,13 @@ The existing \`.github/workflows/windows-ci.yml\` is the applicable hosted valid
 - Direct dispatch page: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/workflows/windows-ci.yml
 - Required branch: \`develop\`
 - Inputs: none
-- Do not dispatch for this documentation-only design commit. Dispatch only after the diagnostics implementation and focused tests have been committed and the Project Owner explicitly starts the run.
+- The design-only commit was not dispatched. The implementation is now committed as `35b95ae08339c01e186608e4a608ef7f1a6afe36`; the Project Owner may manually dispatch this workflow on `develop`. This assistant does not dispatch it.
 - \`automation-ci.yml\` is not relevant unless PowerShell automation fixtures are changed.
 - \`windows-dependencies.yml\` is not relevant unless the vcpkg manifest/toolchain cache inputs change.
 
 ### Project Owner's Windows computer
 
-After implementation is approved and committed, the owner must:
+After the Project Owner completes hosted validation, the owner must:
 1. Fast-forward the existing authorized working copy at `C:\\Users\\ehsra\\Documents\\GitHub\\Rod-of-Moses` to the latest `develop` HEAD, which contains the DS-01 implementation and current documentation. The implementation commit is `35b95ae08339c01e186608e4a608ef7f1a6afe36`. Preserve all untracked files and the existing LDM build/cache.
 2. Run the existing \`tools/rod-dev.ps1 validate\` full validation entry point; retain its summary/report.
 3. Run focused diagnostics/protocol/worker tests in Debug and Release if the implementation defines focused CTest names; then inspect the full Debug/Release CTest result.
