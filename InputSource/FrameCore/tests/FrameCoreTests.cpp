@@ -1,6 +1,7 @@
 #include "FrameManager.h"
 #include "FramePipeline.h"
 #include "FrameSource.h"
+#include "Diagnostics.h"
 
 #include <opencv2/core.hpp>
 
@@ -263,6 +264,52 @@ void testEmptyInputIsRejected()
     CHECK(threw);
 }
 
+
+void testDiagnosticsCollectorIsBoundedAndCursorBased()
+{
+    diagnostics::Collector collector;
+    diagnostics::LifecycleRecord record;
+    record.backend = diagnostics::Backend::MediaFoundationSourceReader;
+    record.operation = diagnostics::Operation::Flush;
+    record.stage = diagnostics::Stage::FlushCall;
+    record.outcome = diagnostics::Outcome::Completed;
+    record.startTicks = 100;
+    record.endTicks = 140;
+    record.qpcFrequency = 10000000;
+    record.clockDomain = 1;
+
+    CHECK(collector.record(record));
+    const auto first = collector.snapshot();
+    CHECK(first.recordCount == 1);
+    CHECK(first.records[0].cursor == 1);
+    CHECK(first.records[0].operationId == 1);
+    CHECK(first.records[0].stage == diagnostics::Stage::FlushCall);
+    CHECK(first.complete);
+
+    for (std::size_t i = 0; i < diagnostics::LifecycleCapacity + 8; ++i)
+        CHECK(collector.record(record));
+
+    const auto wrapped = collector.snapshot();
+    CHECK(wrapped.recordCount == diagnostics::LifecycleCapacity);
+    CHECK(wrapped.nextCursor == diagnostics::LifecycleCapacity + 9);
+    CHECK(wrapped.droppedRecordCount == 9);
+    CHECK(!wrapped.complete);
+
+    const auto incremental = collector.snapshot(wrapped.nextCursor - 2);
+    CHECK(incremental.recordCount == 2);
+    CHECK(incremental.records[0].cursor == wrapped.nextCursor - 1);
+    CHECK(incremental.records[1].cursor == wrapped.nextCursor);
+    CHECK(incremental.complete);
+}
+
+void testDiagnosticsClockReportsAUsableDomain()
+{
+    const auto sample = diagnostics::sampleClock();
+    CHECK(sample.ticks > 0);
+    CHECK(sample.frequency > 0);
+    CHECK(sample.domain != 0);
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -273,6 +320,8 @@ int main(int argc, char* argv[])
         return failures == 0 ? 0 : 1;
     }
 
+    testDiagnosticsCollectorIsBoundedAndCursorBased();
+    testDiagnosticsClockReportsAUsableDomain();
     testSourceLifecycleContractFailsClosedByDefault();
     testSourceLifecycleContractRequiresEvidenceAndFiniteBounds();
     testDeclaredQualifiedSourcePassesBoundedAdmission();
