@@ -38,11 +38,19 @@ jobs:
           Write-Host "Disk space after cleanup:"
           Get-PSDrive -Name C,D | Select-Object Name, Used, Free | Format-Table -AutoSize
 
-      - name: Show toolchain versions
+      - name: Show toolchain and runner identity
         shell: pwsh
         run: |
+          Write-Host "Runner OS: $env:RUNNER_OS"
+          Write-Host "Runner architecture: $env:RUNNER_ARCH"
+          Write-Host "Runner image OS: $env:ImageOS"
+          Write-Host "Runner image version: $env:ImageVersion"
+          Write-Host "PowerShell version: $($PSVersionTable.PSVersion)"
+          git --version
           cmake --version
           & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
+          $manifest = Get-FileHash -LiteralPath "InputSource/vcpkg.json" -Algorithm SHA256
+          Write-Host "vcpkg manifest SHA-256: $($manifest.Hash)"
 
       - name: Restore vcpkg binary and download caches
         id: vcpkg-cache
@@ -55,13 +63,23 @@ jobs:
           restore-keys: |
             vcpkg-windows-latest-x64-v1-${{ hashFiles('InputSource/vcpkg.json') }}-
 
-      - name: Report exact vcpkg cache-key match
+      - name: Report vcpkg cache match details
         shell: pwsh
         env:
           VCPKG_CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          VCPKG_CACHE_PRIMARY_KEY: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          VCPKG_CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
         run: |
           Write-Host "Exact cache-key hit: '$env:VCPKG_CACHE_EXACT_HIT'"
-          Write-Host "If this is not true, inspect the restore action log to distinguish a prefix restore from a complete miss."
+          Write-Host "Primary cache key: '$env:VCPKG_CACHE_PRIMARY_KEY'"
+          Write-Host "Matched cache key: '$env:VCPKG_CACHE_MATCHED_KEY'"
+          if ($env:VCPKG_CACHE_EXACT_HIT -eq 'true') {
+            Write-Host 'Cache classification: EXACT_HIT'
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:VCPKG_CACHE_MATCHED_KEY)) {
+            Write-Host 'Cache classification: PREFIX_RESTORE'
+          } else {
+            Write-Host 'Cache classification: MISS'
+          }
 
       - name: Synchronize vcpkg with manifest baseline
         shell: pwsh
@@ -104,6 +122,10 @@ jobs:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
           VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
           VCPKG_DISABLE_METRICS: "1"
+          ROD_VCPKG_CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          ROD_VCPKG_CACHE_PRIMARY_KEY: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          ROD_VCPKG_CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
+          ROD_CMAKE_PROFILE: "1"
         run: |
           $ErrorActionPreference = 'Continue'
           $key = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"

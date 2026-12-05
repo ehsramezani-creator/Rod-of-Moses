@@ -116,6 +116,18 @@ $script:NativeLogPaths = [System.Collections.Generic.List[string]]::new()
 $script:Results = [System.Collections.Generic.List[object]]::new()
 $script:CurrentLog = $null
 $script:TestSummaries = [System.Collections.Generic.List[object]]::new()
+$script:SourceSnapshotFileCount = 0
+$script:SourceSnapshotInvalidatedFiles = 0
+$script:LastNativeProcessDurationSeconds = $null
+$script:LastNativeStdoutPath = $null
+$script:PerformanceDiagnostics = [ordered]@{
+    Runner = [ordered]@{ OS = $env:RUNNER_OS; Architecture = $env:RUNNER_ARCH; ImageOS = $env:ImageOS; ImageVersion = $env:ImageVersion }
+    Toolchain = [ordered]@{ PowerShellVersion = $PSVersionTable.PSVersion.ToString(); GitVersion = $null; VcpkgRevision = $null; VcpkgBaseline = $null; ManifestSha256 = $null }
+    Cache = [ordered]@{ Classification = 'UNAVAILABLE'; ExactHit = $null; PrimaryKey = $null; MatchedKey = $null }
+    SourceSnapshot = [ordered]@{ DurationSeconds = $null; FileCount = 0; InvalidatedFiles = $null }
+    Vcpkg = [ordered]@{ RestoredPackageCount = $null; BinaryRestoreSeconds = $null; ManifestInstallSeconds = $null; OutputLogPath = $null }
+    CMake = [ordered]@{ Version = $null; ProcessWallSeconds = $null; ConfigureReportedSeconds = $null; GenerateReportedSeconds = $null; Generator = $null; VisualStudioInstance = $null; PlatformToolset = $null; CxxCompiler = $null; TraceStatus = 'NOT_REQUESTED'; TracePath = $null; TraceSizeBytes = $null; OutputLogPath = $null }
+}
 New-Item -ItemType Directory -Force -Path $script:ReportPath | Out-Null
 
 function Get-GitValue {
@@ -154,12 +166,16 @@ function Invoke-Native {
     $script:NativeLogPaths.Add($stderrPath) | Out-Null
 
     $previousPreference = $ErrorActionPreference
+    $nativeWatch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $ErrorActionPreference = 'Continue'
         & $Executable @Arguments 1> $stdoutPath 2> $stderrPath
         $exitCode = $LASTEXITCODE
     }
     finally {
+        $nativeWatch.Stop()
+        $script:LastNativeProcessDurationSeconds = [math]::Round($nativeWatch.Elapsed.TotalSeconds, 3)
+        $script:LastNativeStdoutPath = $stdoutPath
         $ErrorActionPreference = $previousPreference
     }
 
@@ -259,6 +275,7 @@ function Copy-TrackedSourceFiles {
         $copiedFiles++
     }
     if ($copiedFiles -eq 0) { throw 'git ls-files returned no eligible tracked source files for InputSource, Adaptor, or Algorithms.' }
+    $script:SourceSnapshotFileCount = $copiedFiles
     Write-StepOutput -Lines @("Copied $copiedFiles Git-tracked source file(s) into the isolated snapshot.")
 }
 
@@ -366,50 +383,158 @@ function New-SourceSnapshot {
     )
 }
 
+function Get-CMakeCacheValue {
+    param([Parameter(Mandatory = $true)][string]$CachePath,[Parameter(Mandatory = $true)][string]$Name)
+    if (-not (Test-Path -LiteralPath $CachePath -PathType Leaf)) { return $null }
+    $pattern = '^' + [regex]::Escape($Name) + ':[^=]*=(.*)$'
+    foreach ($line in [System.IO.File]::ReadLines($CachePath)) {
+        if ($line -match $pattern) { return $Matches[1] }
+    }
+    return $null
+}
+
 function Invoke-Configure {
     $cmake = Get-Command cmake -ErrorAction Stop
-    New-SourceSnapshot
-    $source = Join-Path $script:SourceSnapshotRoot 'InputSource'
-    if (-not (Test-Path (Join-Path $source 'CMakeLists.txt'))) {
-        throw "CMake source directory was not found: $source"
+    $script:PerformanceDiagnostics.Runner.OS = $env:RUNNER_OS
+    $script:PerformanceDiagnostics.Runner.Architecture = $env:RUNNER_ARCH
+    $script:PerformanceDiagnostics.Runner.ImageOS = $env:ImageOS
+    $script:PerformanceDiagnostics.Runner.ImageVersion = $env:ImageVersion
+
+    try {
+        $git = Get-Command git -ErrorAction Stop
+        $gitVersion = & $git.Source --version 2>$null
+        if ($LASTEXITCODE -eq 0) { $script:PerformanceDiagnostics.Toolchain.GitVersion = ([string]$gitVersion).Trim() }
+    } catch { Write-StepOutput -Lines @("Git version diagnostic unavailable: $($_.Exception.Message)") }
+
+    $manifestPath = Join-Path $script:RepoRoot 'InputSource/vcpkg.json'
+    if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        $script:PerformanceDiagnostics.Toolchain.ManifestSha256 = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash
+        try {
+            $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+            $script:PerformanceDiagnostics.Toolchain.VcpkgBaseline = [string]$manifest.'builtin-baseline'
+        } catch { Write-StepOutput -Lines @("Could not read vcpkg manifest baseline: $($_.Exception.Message)") }
     }
+
+    $selectedVcpkgRoot = if (-not [string]::IsNullOrWhiteSpace($VcpkgRoot)) { $VcpkgRoot } else { $env:VCPKG_INSTALLATION_ROOT }
+    if (-not [string]::IsNullOrWhiteSpace($selectedVcpkgRoot) -and (Test-Path -LiteralPath $selectedVcpkgRoot -PathType Container)) {
+        try {
+            $git = Get-Command git -ErrorAction Stop
+            $revision = & $git.Source -C $selectedVcpkgRoot rev-parse HEAD 2>$null
+            if ($LASTEXITCODE -eq 0) { $script:PerformanceDiagnostics.Toolchain.VcpkgRevision = ([string]$revision).Trim() }
+        } catch { Write-StepOutput -Lines @("Could not read vcpkg revision: $($_.Exception.Message)") }
+    }
+
+    $primaryKey = [string]$env:ROD_VCPKG_CACHE_PRIMARY_KEY
+    $matchedKey = [string]$env:ROD_VCPKG_CACHE_MATCHED_KEY
+    $exactHit = [string]$env:ROD_VCPKG_CACHE_EXACT_HIT
+    $classification = if ($exactHit -eq 'true') { 'EXACT_HIT' } elseif (-not [string]::IsNullOrWhiteSpace($matchedKey)) { 'PREFIX_RESTORE' } elseif (-not [string]::IsNullOrWhiteSpace($primaryKey)) { 'MISS' } else { 'UNAVAILABLE' }
+    $script:PerformanceDiagnostics.Cache.Classification = $classification
+    $script:PerformanceDiagnostics.Cache.ExactHit = $exactHit
+    $script:PerformanceDiagnostics.Cache.PrimaryKey = $primaryKey
+    $script:PerformanceDiagnostics.Cache.MatchedKey = $matchedKey
+
+    $versionOutput = @(& $cmake.Source --version 2>&1)
+    if ($versionOutput.Count -gt 0) { $script:PerformanceDiagnostics.CMake.Version = ([string]$versionOutput[0]).Trim() }
+
+    $snapshotWatch = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        New-SourceSnapshot
+    } finally {
+        $snapshotWatch.Stop()
+        $script:PerformanceDiagnostics.SourceSnapshot.DurationSeconds = [math]::Round($snapshotWatch.Elapsed.TotalSeconds, 3)
+        $script:PerformanceDiagnostics.SourceSnapshot.FileCount = $script:SourceSnapshotFileCount
+        $script:PerformanceDiagnostics.SourceSnapshot.InvalidatedFiles = $script:SourceSnapshotInvalidatedFiles
+    }
+
+    $source = Join-Path $script:SourceSnapshotRoot 'InputSource'
+    if (-not (Test-Path (Join-Path $source 'CMakeLists.txt'))) { throw "CMake source directory was not found: $source" }
     $cachePath = Join-Path $script:BuildPath 'CMakeCache.txt'
     if (Test-Path -LiteralPath $cachePath -PathType Leaf) {
         $cacheEntry = Get-Content -LiteralPath $cachePath |
             Where-Object { $_ -match '^CMAKE_HOME_DIRECTORY:INTERNAL=' } |
             Select-Object -First 1
         $cachedSource = if ($cacheEntry) { $cacheEntry.Substring('CMAKE_HOME_DIRECTORY:INTERNAL='.Length) } else { $null }
-        if ([string]::IsNullOrWhiteSpace($cachedSource)) {
-            throw "BuildDirectory contains a CMake cache without a readable CMAKE_HOME_DIRECTORY entry: $cachePath"
-        }
+        if ([string]::IsNullOrWhiteSpace($cachedSource)) { throw "BuildDirectory contains a CMake cache without a readable CMAKE_HOME_DIRECTORY entry: $cachePath" }
         $currentSource = [System.IO.Path]::GetFullPath($source)
         $cachedSource = [System.IO.Path]::GetFullPath($cachedSource)
         if (-not $cachedSource.Equals($currentSource, [System.StringComparison]::OrdinalIgnoreCase)) {
             throw "BuildDirectory is already configured for a different source snapshot. Supply a fresh BuildDirectory for this run. Existing cache: $cachePath; cached source: $cachedSource; current source: $currentSource"
         }
     }
+
     $arguments = @('-S', $source, '-B', $script:BuildPath)
     $selectedVcpkg = $VcpkgRoot
-    if ([string]::IsNullOrWhiteSpace($selectedVcpkg)) {
-        $selectedVcpkg = $env:VCPKG_INSTALLATION_ROOT
-    }
+    if ([string]::IsNullOrWhiteSpace($selectedVcpkg)) { $selectedVcpkg = $env:VCPKG_INSTALLATION_ROOT }
     if (-not [string]::IsNullOrWhiteSpace($selectedVcpkg)) {
         $toolchain = Join-Path $selectedVcpkg 'scripts/buildsystems/vcpkg.cmake'
-        if (-not (Test-Path $toolchain)) {
-            throw "vcpkg toolchain file was not found: $toolchain"
-        }
+        if (-not (Test-Path $toolchain)) { throw "vcpkg toolchain file was not found: $toolchain" }
         $arguments += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
         $arguments += '-DVCPKG_TARGET_TRIPLET=x64-windows'
         $env:VCPKG_ROOT = $selectedVcpkg
     }
     if (-not [string]::IsNullOrWhiteSpace($VcpkgDownloads)) {
-        if (-not (Test-Path $VcpkgDownloads)) {
-            throw "VCPKG_DOWNLOADS directory was not found: $VcpkgDownloads"
-        }
+        if (-not (Test-Path $VcpkgDownloads)) { throw "VCPKG_DOWNLOADS directory was not found: $VcpkgDownloads" }
         $env:VCPKG_DOWNLOADS = $VcpkgDownloads
     }
     $arguments += '-DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON'
-    Invoke-Native -Executable $cmake.Source -Arguments $arguments
+
+    $profileRequested = $env:ROD_CMAKE_PROFILE -eq '1'
+    $versionMatch = [regex]::Match([string]$script:PerformanceDiagnostics.CMake.Version, '(\d+\.\d+(?:\.\d+)?)')
+    if ($profileRequested -and $versionMatch.Success -and ([version]$versionMatch.Groups[1].Value -ge [version]'3.18')) {
+        $tracePath = Join-Path $script:ReportPath ($script:RunStamp + '-cmake-google-trace.json')
+        $arguments += '--profiling-format=google-trace'
+        $arguments += "--profiling-output=$tracePath"
+        $script:PerformanceDiagnostics.CMake.TraceStatus = 'REQUESTED'
+        $script:PerformanceDiagnostics.CMake.TracePath = $tracePath
+    } elseif ($profileRequested) {
+        $script:PerformanceDiagnostics.CMake.TraceStatus = 'UNSUPPORTED_CMAKE_VERSION'
+    }
+
+    try {
+        Invoke-Native -Executable $cmake.Source -Arguments $arguments
+    } finally {
+        $script:PerformanceDiagnostics.CMake.ProcessWallSeconds = $script:LastNativeProcessDurationSeconds
+        $script:PerformanceDiagnostics.CMake.OutputLogPath = $script:LastNativeStdoutPath
+        $script:PerformanceDiagnostics.Vcpkg.OutputLogPath = $script:LastNativeStdoutPath
+        $cmakeLog = ''
+        if (-not [string]::IsNullOrWhiteSpace($script:LastNativeStdoutPath) -and (Test-Path -LiteralPath $script:LastNativeStdoutPath -PathType Leaf)) {
+            $cmakeLog = [System.IO.File]::ReadAllText($script:LastNativeStdoutPath)
+        }
+        $configureMatch = [regex]::Match($cmakeLog, 'Configuring done \(([\d.]+)s\)')
+        if ($configureMatch.Success) { $script:PerformanceDiagnostics.CMake.ConfigureReportedSeconds = [double]$configureMatch.Groups[1].Value }
+        $generateMatch = [regex]::Match($cmakeLog, 'Generating done \(([\d.]+)s\)')
+        if ($generateMatch.Success) { $script:PerformanceDiagnostics.CMake.GenerateReportedSeconds = [double]$generateMatch.Groups[1].Value }
+        $restoreMatch = [regex]::Match($cmakeLog, '(?i)Restored\s+(\d+)\s+packages?\s+from\s+cache\s+in\s+([\d.]+)\s+seconds?')
+        if ($restoreMatch.Success) {
+            $script:PerformanceDiagnostics.Vcpkg.RestoredPackageCount = [int]$restoreMatch.Groups[1].Value
+            $script:PerformanceDiagnostics.Vcpkg.BinaryRestoreSeconds = [double]$restoreMatch.Groups[2].Value
+        }
+        $installMatch = [regex]::Match($cmakeLog, '(?i)All requested installations completed successfully in:\s*([\d.]+)\s*s')
+        if ($installMatch.Success) { $script:PerformanceDiagnostics.Vcpkg.ManifestInstallSeconds = [double]$installMatch.Groups[1].Value }
+
+        $script:PerformanceDiagnostics.CMake.Generator = Get-CMakeCacheValue -CachePath $cachePath -Name 'CMAKE_GENERATOR'
+        $script:PerformanceDiagnostics.CMake.VisualStudioInstance = Get-CMakeCacheValue -CachePath $cachePath -Name 'CMAKE_GENERATOR_INSTANCE'
+        $script:PerformanceDiagnostics.CMake.PlatformToolset = Get-CMakeCacheValue -CachePath $cachePath -Name 'CMAKE_VS_PLATFORM_TOOLSET'
+        $script:PerformanceDiagnostics.CMake.CxxCompiler = Get-CMakeCacheValue -CachePath $cachePath -Name 'CMAKE_CXX_COMPILER'
+
+        if ($script:PerformanceDiagnostics.CMake.TraceStatus -eq 'REQUESTED') {
+            if (Test-Path -LiteralPath $script:PerformanceDiagnostics.CMake.TracePath -PathType Leaf) {
+                $traceFile = Get-Item -LiteralPath $script:PerformanceDiagnostics.CMake.TracePath
+                $script:PerformanceDiagnostics.CMake.TraceSizeBytes = $traceFile.Length
+                $script:PerformanceDiagnostics.CMake.TraceStatus = if ($traceFile.Length -gt 0) { 'GENERATED' } else { 'EMPTY' }
+            } else {
+                $script:PerformanceDiagnostics.CMake.TraceStatus = 'NOT_GENERATED'
+            }
+        }
+    }
+
+    Write-StepOutput -Lines @(
+        "Source snapshot duration: $($script:PerformanceDiagnostics.SourceSnapshot.DurationSeconds) sec ($($script:PerformanceDiagnostics.SourceSnapshot.FileCount) files; $($script:PerformanceDiagnostics.SourceSnapshot.InvalidatedFiles) invalidated).",
+        "CMake process wall time: $($script:PerformanceDiagnostics.CMake.ProcessWallSeconds) sec.",
+        "vcpkg cache classification: $($script:PerformanceDiagnostics.Cache.Classification); restored key: $($script:PerformanceDiagnostics.Cache.MatchedKey)",
+        "vcpkg restored packages: $($script:PerformanceDiagnostics.Vcpkg.RestoredPackageCount); binary restore: $($script:PerformanceDiagnostics.Vcpkg.BinaryRestoreSeconds) sec; manifest install: $($script:PerformanceDiagnostics.Vcpkg.ManifestInstallSeconds) sec.",
+        "CMake trace: $($script:PerformanceDiagnostics.CMake.TraceStatus); $($script:PerformanceDiagnostics.CMake.TracePath)"
+    )
     Write-SourceSnapshotManifest
 }
 
@@ -556,8 +681,10 @@ function Write-RunReport {
         JsonSummaryPath = $jsonPath
         TextSummaryPath = $textPath
         LogPaths = @($script:Results | ForEach-Object { $_.Log }) + @($script:NativeLogPaths)
+        CMakeTracePath = $script:PerformanceDiagnostics.CMake.TracePath
     }
     $summary = New-RomReportV2 -Run $run -Stages $stageReports -Tests $tests -Artifacts $artifacts
+    $summary | Add-Member -NotePropertyName PerformanceDiagnostics -NotePropertyValue $script:PerformanceDiagnostics
     $summary | Add-Member -NotePropertyName Timestamp -NotePropertyValue $completedUtc
     $summary | Add-Member -NotePropertyName Action -NotePropertyValue $Action
     $summary | Add-Member -NotePropertyName Configuration -NotePropertyValue $run.Configuration
@@ -576,6 +703,12 @@ function Write-RunReport {
     $lines.Add("Commit: $commit")
     $lines.Add("Build directory: $script:BuildPath")
     $lines.Add("Source snapshot: $script:SourceSnapshotRoot")
+    $lines.Add("Source snapshot seconds: $($script:PerformanceDiagnostics.SourceSnapshot.DurationSeconds)")
+    $lines.Add("CMake process wall seconds: $($script:PerformanceDiagnostics.CMake.ProcessWallSeconds)")
+    $lines.Add("CMake configure/generate seconds: $($script:PerformanceDiagnostics.CMake.ConfigureReportedSeconds) / $($script:PerformanceDiagnostics.CMake.GenerateReportedSeconds)")
+    $lines.Add("vcpkg cache: $($script:PerformanceDiagnostics.Cache.Classification); matched key: $($script:PerformanceDiagnostics.Cache.MatchedKey)")
+    $lines.Add("vcpkg restored packages/install seconds: $($script:PerformanceDiagnostics.Vcpkg.RestoredPackageCount) / $($script:PerformanceDiagnostics.Vcpkg.ManifestInstallSeconds)")
+    $lines.Add("CMake trace: $($script:PerformanceDiagnostics.CMake.TraceStatus); $($script:PerformanceDiagnostics.CMake.TracePath)")
     $lines.Add("Status: $overall")
     $lines.Add("Exit code: $runExitCode")
     foreach ($result in $script:Results) {
