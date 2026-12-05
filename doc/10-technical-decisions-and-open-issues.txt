@@ -1852,6 +1852,7 @@ The uploaded Release ZIP (artifact ID `15927455179`, 15,113,315 bytes) was downl
 7. Do not switch runner labels, alter cache behavior, add scheduled cache warming, increase runner size or parallelize builds without measurements and owner approval.
 
 This is a documentation/research decision only. No workflow, source, cache setting, runner setting, dispatch, or hosted execution was changed. The detailed prevention plan and official references are in document 11 Section 15. A new tracked follow-up, AUTO-R08, is registered in the central backlog.
+
 ## 26.84 Run #698 timing decomposition and next diagnostic target — 2026-12-05
 
 Read-only inspection of the complete Run #698 job log found:

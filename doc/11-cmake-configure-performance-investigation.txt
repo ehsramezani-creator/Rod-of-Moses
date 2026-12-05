@@ -803,6 +803,7 @@ Establish a rolling baseline from at least 3–5 comparable successful applicati
 - vcpkg manifest mode and per-manifest installed trees: https://learn.microsoft.com/en-us/vcpkg/consume/manifest-mode
 - CMake profiling options (--profiling-format, --profiling-output): https://cmake.org/cmake/help/latest/manual/cmake.1.html
 - GitHub-hosted runner image definitions and image-change history: https://github.com/actions/runner-images
+
 ### 15.6 Run #698 log-level timing review — 2026-12-05
 
 A read-only review of the complete Run #698 job log adds useful detail to the baseline:
