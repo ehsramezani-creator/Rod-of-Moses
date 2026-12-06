@@ -70,10 +70,10 @@ jobs:
           $unboundedCandidates = @()
           foreach ($file in $files) {
             $text = Get-Content $file.FullName -Raw
-            if ($text -match '\\b(goto|setjmp|longjmp)\\b') {
+            if ($text -match '\b(goto|setjmp|longjmp)\b') {
               $forbidden += "$($file.FullName): prohibited control-flow token"
             }
-            if ($text -match '\\bwhile\\s*\\(|\\bdo\\s*\\{') {
+            if ($text -match '\bwhile\s*\(|\bdo\s*\{') {
               $unboundedCandidates += "$($file.FullName): while/do loop requires manual termination-bound review"
             }
           }
@@ -107,18 +107,19 @@ jobs:
           $cmakeFiles = @(Get-ChildItem -Path . -Filter CMakeLists.txt -Recurse -File -ErrorAction SilentlyContinue)
           $frameCoreDefinition = $false
           foreach ($file in $cmakeFiles) {
-            if ((Get-Content $file.FullName -Raw) -match 'add_library\\s*\\(\\s*FrameCore\\b') {
+            if ((Get-Content $file.FullName -Raw) -match 'add_library\s*\(\s*FrameCore\b') {
               $frameCoreDefinition = $true
               break
             }
           }
           $parentBuild = Test-Path "Modules/01-InputSource/CMakeLists.txt"
-          if ($frameCoreDefinition -and $parentBuild) {
+          $rootBuild = Test-Path "CMakeLists.txt"
+          if ($frameCoreDefinition -and $parentBuild -and $rootBuild) {
             "ready=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             "Full Direct build prerequisites detected." | Write-Host
           } else {
             "ready=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            "BLOCKED: full A-Direct build is not run because the v3 tree does not yet contain both the InputSource parent CMake entry point and a FrameCore target definition." | Write-Host
+            "BLOCKED: full A-Direct build is not run because the v3 tree does not yet contain a root CMake entry point, the InputSource parent CMake entry point, and a FrameCore target definition." | Write-Host
             "No placeholder FrameCore target is generated; this avoids a false-positive build."
           }
 
@@ -137,7 +138,7 @@ jobs:
         run: |
           Add-Content validation-report.md ""
           Add-Content validation-report.md "## Full module build"
-          Add-Content validation-report.md "- BLOCKED: the v3 branch does not yet provide the InputSource parent CMake entry point and FrameCore target."
+          Add-Content validation-report.md "- BLOCKED: the v3 branch does not yet provide the root CMake entry point, InputSource parent CMake entry point, and FrameCore target."
           Add-Content validation-report.md "- The standalone OperationTiming header compile is not a substitute for compiling the complete Direct module."
 
       - name: Upload validation report
