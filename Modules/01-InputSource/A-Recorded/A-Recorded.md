@@ -75,7 +75,7 @@ A file may contain multiple related functions. The implementation methods in `Re
 ### Main operations
 
 - \`open()\`: closes any prior capture, validates that a path was supplied, opens it with OpenCV, and initializes the default range from reported duration when available.
-- \`read(RawFrame&)\`: clears stale output, checks the active range, decodes one frame, transfers the decoded \`cv::Mat\` into the output frame, and attaches media/arrival timestamps when available.
+- \`read(RawFrame&)\`: coordinates output reset, pre-read range enforcement, frame decoding, ownership transfer \`cv::Mat\` into the output frame, and attaches media/arrival timestamps when available.
 - \`isOpened()\`: reports the current OpenCV capture state.
 - \`close()\`: releases the OpenCV capture and is safe to call repeatedly.
 - \`descriptor()\`: describes the source as a recorded file using the OpenCV VideoCapture backend.
@@ -137,6 +137,8 @@ For each call to `read()`:
 7. Move the decoded image into `RawFrame::image`.
 8. Attach a media timestamp only if the reported position is finite, nonnegative and safely representable in nanoseconds.
 9. Record `capturedAt` using `std::chrono::steady_clock` only after a successful decode.
+
+The implementation keeps `read()` as the orchestration operation. Output reset, exception-safe position queries, active-range evaluation, and exception-safe decoding are isolated in small internal helpers in the same source file. These helpers remain part of the Recorded provider responsibility; no additional directory or module boundary is introduced.
 
 The range is checked against the position reported before decoding. The post-decode position is not used to reject the frame because some backends report the decoder cursor after the frame; using that value as the frame's position can incorrectly discard the final frame inside a half-open range.
 
@@ -251,10 +253,10 @@ This is a source-level assessment against `Documents/01-Power-of-10.md`, not a f
 | 1 — Simple control flow | Applicable — source-level pass | No project-owned `goto`, `setjmp`, `longjmp`, or recursive call path is present in the inspected provider. |
 | 2 — Bounded loops | Applicable — no explicit loops; backend limitation | The provider source contains no explicit loop. OpenCV open/read/seek/release calls are synchronous library operations with no proven maximum blocking time. No bounded-lifecycle claim is made. |
 | 3 — Dynamic allocation | Exception required | OpenCV decoding and `cv::Mat` storage may allocate during reads. `std::string` construction/copy/substr and returned metadata strings may also allocate. Their exact frequency, size bounds and failure behavior have not been established. Removing the explicit per-frame `clone()` does not make the path allocation-free. |
-| 4 — Short, cohesive functions | Applicable — source-level pass with review caveat | Methods have cohesive provider responsibilities and the file is not split per function. The implementation should still be checked with automated function-length/complexity metrics; no metric run is claimed. |
-| 5 — Assertions | Applicable — meaningful internal invariant checks added; density target not claimed | `assertValidRangeState()` checks that the private range state is finite, nonnegative, and either the inactive `[0, 0)` sentinel or a valid non-empty interval. It is called at range-sensitive operation boundaries and after state initialization/commit. These assertions are side-effect-free and check internal state, not untrusted input. The original two-assertions-per-function average is not manufactured with tautologies; this module does not claim that density target. |
+| 4 — Short, cohesive functions | Applicable — source-level improvement; metrics pending | `read()` now coordinates focused helpers for output reset, position queries, range evaluation and decoding. Related helpers remain in the same implementation file because they serve the single Recorded-provider responsibility. No automated function-length/complexity metric has been run, so a measured 60-line result is not claimed. |
+| 5 — Assertions | Applicable — meaningful invariants checked; density target not claimed | `assertValidRangeState()` checks the private range invariant and is used at range-sensitive boundaries. `read()` also asserts the postcondition that a successful decode produced a non-empty image; the normal runtime check remains in place for Release builds. Assertions are side-effect-free and do not replace validation of external inputs. The original two-assertions-per-function average is not manufactured with tautologies; functions without another meaningful invariant are not given artificial assertions. |
 | 6 — Smallest scope | Applicable — source-level pass | Temporary values are local to the operation that uses them. Persistent mutable state is limited to the file path, capture object and active range, owned by the source instance. |
-| 7 — Return values and inputs | Applicable — strengthened source-level handling with interface limitation | Public numeric inputs are validated; OpenCV open/read/set results are checked; backend property values are checked before conversion; read exceptions are caught. `[[nodiscard]]` now marks the concrete source open/read/status/seek/range results so callers using `RecordedFrameSource` directly are warned when they discard them. Calls through the shared base interface still depend on that interface's own annotations. The bool read API still conflates EOF, range completion and decode failure. |
+| 7 — Return values and inputs | Applicable — strengthened source-level handling with interface limitation | Public numeric inputs are validated; OpenCV open/read/set results are checked; backend property values are checked before conversion; read exceptions are caught. `[[nodiscard]]` marks the concrete source's status, descriptor, lifecycle, metadata, position, seek and range results so callers using `RecordedFrameSource` directly are warned when they discard them. Calls through the shared base interface still depend on that interface's own annotations. The bool read API still conflates EOF, range completion and decode failure. |
 | 8 — Preprocessor | Applicable — source-level pass | The module uses only `#pragma once` and ordinary includes; no project-specific macro or conditional-compilation logic is introduced. |
 | 9 — Pointers and indirection | Applicable — source-level pass with interface dispatch | No raw pointer ownership or function-pointer dispatch is introduced. The class uses the required virtual `IFrameSource` interface and OpenCV value/RAII types. |
 | 10 — Diagnostics and static analysis | Not verified | CMake enables `/W4 /permissive-` on MSVC and `-Wall -Wextra -Wpedantic` elsewhere. No v3 build, zero-warning result, static-analysis run or runtime test has been performed. |
@@ -279,7 +281,7 @@ At the time of this review:
 
 - The source, public header and reusable library CMake definition exist in the v3 module.
 - The module-local test directory and test executable are absent, as requested.
-- The source has received a focused Power of 10 review and corrections for seek-range handling, stale output timestamps, decode exceptions, meaningful range-state assertions, and `[[nodiscard]]` result annotations.
+- The source has received a focused Power of 10 review and corrections for seek-range handling, stale output timestamps, decode exceptions, meaningful range-state assertions, focused frame-read helpers, and broader `[[nodiscard]]` result annotations.
 - The v3 repository still has no root `CMakeLists.txt`.
 - The v3 repository still has no `Modules/01-InputSource/CMakeLists.txt`.
 - The v3 repository still has no v3 `FrameCore` target or shared `FrameSource.h` contract.
