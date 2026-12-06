@@ -10,6 +10,7 @@
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
 
 #include <atomic>
+#include <cassert>
 #include <chrono>
 #include <string>
 #include <utility>
@@ -55,6 +56,8 @@ bool DirectFrameSource::open()
     try
     {
         deviceManager_.create();
+        assert(deviceManager_.nativeDevice() != nullptr);
+        assert(deviceManager_.immediateContext() != nullptr);
         if (!deviceManager_.nativeDevice() ||
             !deviceManager_.immediateContext() ||
             !deviceManager_.winrtDevice())
@@ -63,6 +66,7 @@ bool DirectFrameSource::open()
         }
 
         captureSession_.open(window_, deviceManager_.winrtDevice(), diagnostics_);
+        assert(captureSession_.isOpen());
         if (!captureSession_.isOpen())
             throw hresult_error(E_FAIL, L"Windows Graphics Capture session did not open.");
 
@@ -109,6 +113,8 @@ bool DirectFrameSource::read(RawFrame& frame)
         return false;
     }
 
+    assert(captureSession_.isOpen());
+    assert(deviceManager_.nativeDevice() != nullptr);
     diagnostics_->lastReadStage.store(1, std::memory_order_relaxed);
     try
     {
