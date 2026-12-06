@@ -25,7 +25,7 @@ void DirectCaptureSession::open(
     const std::shared_ptr<DirectDiagnostics>& diagnostics)
 {
     close();
-    if (!window || !IsWindow(window))
+    if (!window || !IsWindow(window) || !device || !diagnostics)
         throw hresult_invalid_argument();
 
     if (!GraphicsCaptureSession::IsSupported())
@@ -84,8 +84,11 @@ winrt::Windows::Graphics::SizeInt32 DirectCaptureSession::size() const
 
 void DirectCaptureSession::recreate(IDirect3DDevice device, SizeInt32 frameSize)
 {
-    if (!framePool_)
-        throw hresult_error(E_ILLEGAL_METHOD_CALL);
+    if (!framePool_ || !device ||
+        frameSize.Width <= 0 || frameSize.Height <= 0)
+    {
+        throw hresult_invalid_argument();
+    }
 
     if (diagnostics_)
     {
@@ -126,8 +129,16 @@ void DirectCaptureSession::close() noexcept
                 framePool_.FrameArrived(frameArrivedToken_);
             }
         }
+        catch (const hresult_error& error)
+        {
+            if (diagnostics_)
+                diagnostics_->lastCleanupError.store(
+                    error.code().value, std::memory_order_relaxed);
+        }
         catch (...)
         {
+            if (diagnostics_)
+                diagnostics_->lastCleanupError.store(E_FAIL, std::memory_order_relaxed);
         }
     }
     frameArrivedToken_ = {};
@@ -146,8 +157,16 @@ void DirectCaptureSession::close() noexcept
                 session_.Close();
             }
         }
+        catch (const hresult_error& error)
+        {
+            if (diagnostics_)
+                diagnostics_->lastCleanupError.store(
+                    error.code().value, std::memory_order_relaxed);
+        }
         catch (...)
         {
+            if (diagnostics_)
+                diagnostics_->lastCleanupError.store(E_FAIL, std::memory_order_relaxed);
         }
     }
 
@@ -165,8 +184,16 @@ void DirectCaptureSession::close() noexcept
                 framePool_.Close();
             }
         }
+        catch (const hresult_error& error)
+        {
+            if (diagnostics_)
+                diagnostics_->lastCleanupError.store(
+                    error.code().value, std::memory_order_relaxed);
+        }
         catch (...)
         {
+            if (diagnostics_)
+                diagnostics_->lastCleanupError.store(E_FAIL, std::memory_order_relaxed);
         }
     }
 
