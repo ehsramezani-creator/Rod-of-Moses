@@ -44,6 +44,9 @@ private:
         bool pending = false;
     };
 
+    bool consumeSlot(ID3D11DeviceContext* context, Slot& slot,
+                     RawFrame& frame, DirectDiagnostics& diagnostics);
+
     std::array<Slot, SlotCount> slots_{};
 };
 
