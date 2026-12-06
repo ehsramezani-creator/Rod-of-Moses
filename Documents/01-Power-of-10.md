@@ -86,6 +86,13 @@ For every requested code change:
 
 **Original requirement:** Approximately 60 lines of code per function is the guideline, intended to keep a function understandable and verifiable as one unit.
 
+**Important distinction — one responsibility per file does not mean one function per file:**
+- A source or header file may contain multiple functions, methods, constructors, or helper routines.
+- All functions in that file should contribute to the same cohesive responsibility of that file or component.
+- Do **not** create a separate file for every function merely to satisfy the single-purpose principle or a line-count target.
+- If a file contains functions serving unrelated responsibilities, separate those responsibilities into appropriately named files or components.
+- Judge cohesion by what the functions collectively do, not by the number of functions in the file. A file with several closely related functions can have one clear responsibility.
+
 **When editing C++:**
 - Aim for roughly 60 executable/source lines or fewer per function as a review signal, not as a blind formatting quota.
 - Split functions that combine unrelated responsibilities, complex branching, resource management, conversion, and error handling.
