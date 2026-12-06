@@ -49,6 +49,7 @@ public:
     double rangeEndMilliseconds() const;
 
 private:
+    bool seekMillisecondsInternal(double milliseconds);
     bool reopenAndSeekFrame(double framePosition);
 
     std::string filePath_;
