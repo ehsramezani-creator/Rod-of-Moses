@@ -42,7 +42,6 @@ bool DirectFrameSource::open()
     if (opened_)
         return true;
 
-    // A previous failed session must not poison a newly opened session.
     diagnostics_->lastReadStage.store(0, std::memory_order_relaxed);
     diagnostics_->lastError.store(S_OK, std::memory_order_relaxed);
     diagnostics_->lastOpenError.store(S_OK, std::memory_order_relaxed);
@@ -101,7 +100,6 @@ bool DirectFrameSource::read(RawFrame& frame)
     if (!opened_ || !IsWindow(window_))
         return false;
 
-    // These are invariants established by open(); fail safely if they are lost.
     if (!captureSession_.isOpen() ||
         !deviceManager_.nativeDevice() ||
         !deviceManager_.immediateContext())
@@ -120,50 +118,7 @@ bool DirectFrameSource::read(RawFrame& frame)
             return true;
         }
 
-        auto capturedFrame = captureSession_.tryGetNextFrame();
-        if (!capturedFrame)
-            return false;
-
-        diagnostics_->lastReadStage.store(2, std::memory_order_relaxed);
-        const auto contentSize = capturedFrame.ContentSize();
-        if (contentSize.Width <= 0 || contentSize.Height <= 0)
-            return false;
-
-        if (contentSize.Width != framePoolWidth_ ||
-            contentSize.Height != framePoolHeight_)
-        {
-            capturedFrame.Close();
-            captureSession_.recreate(
-                deviceManager_.winrtDevice(), contentSize);
-            framePoolWidth_ = contentSize.Width;
-            framePoolHeight_ = contentSize.Height;
-            readback_.reset();
-            return false;
-        }
-
-        diagnostics_->lastReadStage.store(3, std::memory_order_relaxed);
-        auto access = capturedFrame.Surface().as<
-            ::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
-
-        com_ptr<ID3D11Texture2D> sourceTexture;
-        check_hresult(access->GetInterface(
-            __uuidof(ID3D11Texture2D),
-            sourceTexture.put_void()));
-
-        std::size_t slotIndex = 0;
-        if (!readback_.ensureSlot(
-                deviceManager_.nativeDevice(), sourceTexture.get(), slotIndex))
-        {
-            return false;
-        }
-
-        diagnostics_->lastReadStage.store(4, std::memory_order_relaxed);
-        readback_.queueCopy(
-            deviceManager_.immediateContext(),
-            sourceTexture.get(),
-            slotIndex,
-            *diagnostics_);
-        diagnostics_->lastReadStage.store(5, std::memory_order_relaxed);
+        queueNextFrameReadback();
         return false;
     }
     catch (const hresult_error& error)
@@ -178,6 +133,53 @@ bool DirectFrameSource::read(RawFrame& frame)
         diagnostics_->lastReadStage.store(8, std::memory_order_relaxed);
         return false;
     }
+}
+
+void DirectFrameSource::queueNextFrameReadback()
+{
+    auto capturedFrame = captureSession_.tryGetNextFrame();
+    if (!capturedFrame)
+        return;
+
+    diagnostics_->lastReadStage.store(2, std::memory_order_relaxed);
+    const auto contentSize = capturedFrame.ContentSize();
+    if (contentSize.Width <= 0 || contentSize.Height <= 0)
+        return;
+
+    if (contentSize.Width != framePoolWidth_ ||
+        contentSize.Height != framePoolHeight_)
+    {
+        capturedFrame.Close();
+        captureSession_.recreate(deviceManager_.winrtDevice(), contentSize);
+        framePoolWidth_ = contentSize.Width;
+        framePoolHeight_ = contentSize.Height;
+        readback_.reset();
+        return;
+    }
+
+    diagnostics_->lastReadStage.store(3, std::memory_order_relaxed);
+    auto access = capturedFrame.Surface().as<
+        ::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
+
+    com_ptr<ID3D11Texture2D> sourceTexture;
+    check_hresult(access->GetInterface(
+        __uuidof(ID3D11Texture2D),
+        sourceTexture.put_void()));
+
+    std::size_t slotIndex = 0;
+    if (!readback_.ensureSlot(
+            deviceManager_.nativeDevice(), sourceTexture.get(), slotIndex))
+    {
+        return;
+    }
+
+    diagnostics_->lastReadStage.store(4, std::memory_order_relaxed);
+    readback_.queueCopy(
+        deviceManager_.immediateContext(),
+        sourceTexture.get(),
+        slotIndex,
+        *diagnostics_);
+    diagnostics_->lastReadStage.store(5, std::memory_order_relaxed);
 }
 
 bool DirectFrameSource::isOpened() const
