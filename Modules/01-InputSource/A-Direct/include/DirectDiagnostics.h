@@ -16,6 +16,7 @@ struct DirectDiagnostics final
     std::atomic<std::uint64_t> framesArrived{0};
     std::atomic<std::int32_t> lastOpenError{0};
     std::atomic<std::int32_t> lastError{0};
+    std::atomic<std::int32_t> lastCleanupError{0};
     std::atomic<int> lastReadStage{0};
 
     detail::OperationTiming open;
