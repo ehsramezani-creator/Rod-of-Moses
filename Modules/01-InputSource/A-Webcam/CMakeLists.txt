@@ -86,8 +86,7 @@ else()
 endif()
 
 # Public headers expose FrameCore and OpenCV types, so consumers inherit
-# these include requirements. The detail headers remain implementation
-# details by convention; their physical include layout is unchanged here.
+# these include requirements. Private implementation headers live under src/.
 target_include_directories(WebcamCapture
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
