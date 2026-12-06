@@ -111,6 +111,7 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
 {
     frame.image.release();
     frame.mediaTimestamp.reset();
+    frame.capturedAt = std::chrono::steady_clock::time_point{};
 
     if (!capture_.isOpened())
         return false;
@@ -133,8 +134,15 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
     }
 
     cv::Mat capturedImage;
-    if (!capture_.read(capturedImage) || capturedImage.empty())
+    try
+    {
+        if (!capture_.read(capturedImage) || capturedImage.empty())
+            return false;
+    }
+    catch (...)
+    {
         return false;
+    }
 
     double decodedFramePosition = std::numeric_limits<double>::quiet_NaN();
     try
@@ -148,7 +156,8 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
 
     if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
         std::isfinite(decodedFramePosition) &&
-        decodedFramePosition >= rangeEndMilliseconds_)
+        (decodedFramePosition < rangeStartMilliseconds_ ||
+         decodedFramePosition >= rangeEndMilliseconds_))
     {
         return false;
     }
@@ -365,6 +374,18 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
         return false;
     }
 
+    if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
+        (milliseconds < rangeStartMilliseconds_ ||
+         milliseconds >= rangeEndMilliseconds_))
+    {
+        return false;
+    }
+
+    return seekMillisecondsInternal(milliseconds);
+}
+
+bool RecordedFrameSource::seekMillisecondsInternal(double milliseconds)
+{
     try
     {
         const double durationMilliseconds = durationSeconds() * 1000.0;
@@ -433,7 +454,7 @@ bool RecordedFrameSource::setRangeMilliseconds(
     }
 
     // Commit the new range only after the decoder accepts the requested start.
-    if (!seekMilliseconds(startMilliseconds))
+    if (!seekMillisecondsInternal(startMilliseconds))
         return false;
 
     rangeStartMilliseconds_ = startMilliseconds;
