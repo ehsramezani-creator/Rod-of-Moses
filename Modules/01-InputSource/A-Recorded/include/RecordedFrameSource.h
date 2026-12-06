@@ -24,20 +24,20 @@ public:
     [[nodiscard]] bool isOpened() const override;
     void close() noexcept override;
 
-    std::string name() const override;
-    framecore::SourceDescriptor descriptor() const override;
-    framecore::SourceLifecycleContract lifecycleContract() const override;
+    [[nodiscard]] std::string name() const override;
+    [[nodiscard]] framecore::SourceDescriptor descriptor() const override;
+    [[nodiscard]] framecore::SourceLifecycleContract lifecycleContract() const override;
 
-    std::string filePath() const;
-    double fps() const;
-    int width() const;
-    int height() const;
-    double durationSeconds() const;
-    std::uint64_t frameCount() const;
-    double positionMilliseconds() const;
+    [[nodiscard]] std::string filePath() const;
+    [[nodiscard]] double fps() const;
+    [[nodiscard]] int width() const;
+    [[nodiscard]] int height() const;
+    [[nodiscard]] double durationSeconds() const;
+    [[nodiscard]] std::uint64_t frameCount() const;
+    [[nodiscard]] double positionMilliseconds() const;
 
     // Zero-based index of the most recently decoded frame; zero before first read.
-    std::uint64_t currentFrameNumber() const;
+    [[nodiscard]] std::uint64_t currentFrameNumber() const;
 
     [[nodiscard]] bool seekMilliseconds(double milliseconds);
 
@@ -45,8 +45,8 @@ public:
     [[nodiscard]] bool setRangeMilliseconds(double startMilliseconds,
                               double endMilliseconds);
 
-    double rangeStartMilliseconds() const;
-    double rangeEndMilliseconds() const;
+    [[nodiscard]] double rangeStartMilliseconds() const;
+    [[nodiscard]] double rangeEndMilliseconds() const;
 
 private:
     [[nodiscard]] bool seekMillisecondsInternal(double milliseconds);
