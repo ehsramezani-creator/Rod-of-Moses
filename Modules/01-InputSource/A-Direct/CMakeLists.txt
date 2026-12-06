@@ -2,7 +2,7 @@
 #
 # This directory is included by the 01-InputSource module's CMakeLists.txt.
 # The parent InputSource module is responsible for defining shared targets
-# (including FrameCore) before adding this directory.
+# (including FrameCore) before adding the A-Direct module.
 
 if(NOT WIN32)
     message(FATAL_ERROR "The Direct input-source module requires Windows.")
@@ -16,8 +16,16 @@ if(NOT TARGET FrameCore)
 endif()
 
 add_library(DirectCapture STATIC
+    src/DirectCaptureSession.cpp
+    src/DirectDeviceManager.cpp
+    src/DirectDiagnostics.cpp
+    src/DirectFrameReadback.cpp
     src/DirectFrameSource.cpp
     src/ScopedTextureUnmap.h
+    include/DirectCaptureSession.h
+    include/DirectDeviceManager.h
+    include/DirectDiagnostics.h
+    include/DirectFrameReadback.h
     include/DirectFrameSource.h
     include/OperationTiming.h
 )
