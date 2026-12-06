@@ -38,6 +38,11 @@ public:
     void close() noexcept;
 
 private:
+    void unregisterFrameArrived() noexcept;
+    void closeSession() noexcept;
+    void closeFramePool() noexcept;
+    void recordCleanupError(HRESULT error) noexcept;
+
     std::shared_ptr<DirectDiagnostics> diagnostics_;
     winrt::event_token frameArrivedToken_{};
     winrt::Windows::Graphics::Capture::GraphicsCaptureItem item_{nullptr};
