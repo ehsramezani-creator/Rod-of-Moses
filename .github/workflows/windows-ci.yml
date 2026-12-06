@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    if: github.ref == 'refs/heads/develop'
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/recovery/5902455-baseline'
     runs-on: windows-latest
     timeout-minutes: 180
     steps:
