@@ -37,6 +37,8 @@ public:
     std::string diagnosticSummary() const;
 
 private:
+    void queueNextFrameReadback();
+
     HWND window_ = nullptr;
     bool opened_ = false;
     std::string captureSessionId_;
