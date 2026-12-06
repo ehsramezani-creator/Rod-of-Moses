@@ -39,6 +39,9 @@ std::string DirectDiagnostics::summary() const
         "; HRESULT=0x" +
         formatHresult(static_cast<std::uint32_t>(
             lastError.load(std::memory_order_relaxed))) +
+        "; CleanupHRESULT=0x" +
+        formatHresult(static_cast<std::uint32_t>(
+            lastCleanupError.load(std::memory_order_relaxed))) +
         "; open={" + formatTiming(open) + "}" +
         "; read={" + formatTiming(read) + "}" +
         "; TryGetNextFrame={" + formatTiming(tryGetNextFrame) + "}" +
