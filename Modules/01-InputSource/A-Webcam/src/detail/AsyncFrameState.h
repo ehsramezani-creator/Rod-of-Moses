@@ -7,6 +7,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <limits>
 #include <tuple>
 #include <utility>
 
@@ -20,9 +21,13 @@ public:
 
     void setFrameSize(int width, int height, int stride)
     {
-        assert(width > 0 && height > 0 && stride >= width * 4);
+        assert(width > 0 && height > 0 &&
+            width <= std::numeric_limits<int>::max() / 4 &&
+            stride >= width * 4);
         std::lock_guard lock(mutex_);
-        if (width <= 0 || height <= 0 || stride < width * 4)
+        if (width <= 0 || height <= 0 ||
+            width > std::numeric_limits<int>::max() / 4 ||
+            stride < width * 4)
         {
             width_ = 0;
             height_ = 0;
