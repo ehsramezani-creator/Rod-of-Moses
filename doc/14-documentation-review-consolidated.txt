@@ -324,7 +324,7 @@ The former 'hardstone' promotion role is historical, not current.
 
 The observed branch topology in the 2026-11-18 audit did not match equivalent source trees: develop was a documentation-only tree, hardstone held the application/tools tree, and GitHub reported substantial divergence. The recorded counts and commit IDs are a historical snapshot, not live branch facts. The 2026-12-06 Project Owner decision supersedes the earlier open topology question; the divergence observation and commit IDs remain historical evidence.
 
-Until that decision is made, do not merge, synchronize, reset, rebase, force-push, recreate, or delete branches, and do not promote implementation changes. Documentation work in this phase is confined to develop.
+At the 2026-11-18 checkpoint, this unresolved-topology restriction applied and documentation work in that phase was confined to develop. The Project Owner's 2026-12-06 branch policy supersedes that historical restriction.
 
 ### 9.2 Session and change workflow
 
@@ -344,7 +344,7 @@ For documentation-only changes, check completeness, cross-references, status con
 - Maintain `AGENTS.md` as the single repository instruction source. The Project Owner explicitly authorized retiring root `rmf.txt` and `temp.txt` after consolidation on 2026-12-03; preserve unrelated files and do not infer broader deletion permission.
 - The six durable operating safeguards formerly held in root `temp.txt` are consolidated in `AGENTS.md`.
 - Keep unrelated changes out of a task.
-- Do not delete/rewrite branches, worktrees, stashes, backups, or unrelated files.
+- Do not delete or rewrite permanent branches, worktrees, stashes, backups, or unrelated files. A temporary task branch may be deleted only after its work is complete, useful results are integrated or recorded on develop, and no needed work remains on it.
 - Do not use reset, clean, force-push, or history rewrite without explicit authorization.
 - Never claim a commit or validation succeeded without observing the result.
 - Obtain explicit approval for promotion, release, branch topology changes, and sensitive implementation decisions.

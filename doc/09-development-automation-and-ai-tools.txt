@@ -167,7 +167,7 @@ Items described in the source documents as proposals or plans are not presented 
 - Temporary task branches may be created from 'develop' for isolated side development or temporary tests. They are not permanent and are deleted after completion and after useful results are integrated or recorded on 'develop', provided no needed work remains only on the temporary branch.
 - The former 'hardstone' promotion path is historical and is not part of the current branch workflow.
 - No branch is to be synchronized automatically without first inspecting its differences.
-- Destructive operations or operations that alter branch/history state—including reset, clean, force-push, branch deletion, worktree deletion, and stash mutation—must not be performed without explicit authorization.
+- Destructive operations or operations that alter branch/history state—including reset, clean, force-push, permanent branch deletion, worktree deletion, and stash mutation—require explicit authorization. Temporary task-branch deletion is permitted under the current Project Owner policy only after the task is complete and its useful result is integrated or recorded on develop.
 - Pushes, final merges, and sensitive architectural changes require the project owner's approval.
 - Successful CI does not replace manual validation of GUI- or hardware-dependent behavior.
 - The development management tool must remain independent of the Rod-of-Moses application and must not introduce dependencies into its modules.
@@ -560,7 +560,7 @@ This section compares the outstanding checklist in Sections 4, 9, 18.2–18.4 wi
 
 - R-07 remains open for real cloud Windows CI/build/test/package evidence. Local application validation does not close hosted-CI or clean-machine package evidence.
 - R-10 remains a user decision: the historical OpenCode/Ollama/model experiment is documented, but current adoption as the project's operating toolchain has not been reaffirmed.
-- R-11 remains an owner decision about branch topology; no synchronization or promotion is implied.
+- R-11 was an owner decision at this historical 2026-11-19 checkpoint. It was resolved by the Project Owner's 2026-12-06 policy defining 'develop' and 'master' as the two permanent branches and task-scoped temporary branches as non-permanent.
 - R-14 and R-15 remain open for the shared-settings decision and the local LDM build-tree/concurrency policy plus Windows validation.
 - R-16 remains open: the historical real Windows CTest format mismatch is confirmed, while parser remediation and fresh current-version Debug/Release XML verification remain pending.
 - The source-session lifecycle findings and tested-scenario validation are recorded in the canonical architecture/status documents and the dated report; they are not a current open automation task.
@@ -596,7 +596,7 @@ This addendum refines the JUnit interpretation in Sections 14.3, 19.4, 20.4, and
 
 #### 22.4 Change boundary
 
-- No application source, automation script, workflow, or branch was changed. The parser remediation is not applied on `develop`, which is currently the documentation branch; the implementation resides on `hardstone`. R-11's owner decision about branch topology must be resolved before selecting a safe implementation/promotion route.
+- No application source, automation script, workflow, or branch was changed at this historical checkpoint. The statement that `develop` was the documentation branch and the implementation resided on `hardstone` does not describe the current branch topology; use current `develop` source as the active baseline.
 - No Build, CTest, GUI test, or GitHub Actions run was triggered.
 
 ### LDM Build-Tree / Source-Snapshot Identity Review — 2026-11-18
@@ -626,7 +626,7 @@ This addendum refines R-15 after tracing the current Native LDM configure path a
 
 #### 23.4 Change boundary
 
-- No script or workflow was changed. `develop` remains the documentation branch and `hardstone` remains the current implementation evidence branch. R-11 must be resolved before applying an implementation change.
+- No script or workflow was changed at this historical checkpoint. The statement that `develop` was the documentation branch and `hardstone` the implementation evidence branch is superseded by the later integration and current branch policy.
 - No Build, CTest, GUI test, or GitHub Actions run was triggered.
 
 ## 13. Current automation handoff and cross-document navigation
@@ -645,7 +645,7 @@ This section is the consolidated automation handoff and historical backlog. The 
 - The roadmap is planning-only. It does not claim that Developer/Reviewer agents, model adoption, or an agent workflow are implemented, and it grants no permission for code, automation, CI, branch, or account-setting changes.
 
 
-The following six items are the current unresolved automation/review backlog. Their identifiers and status match document 10, Sections 14–15, and the current handoff in this report.
+The following six items are a historical unresolved automation/review backlog snapshot from 2026-11-19. They are not the current task register; current status is maintained in doc/DEVELOPMENT-BACKLOG.txt and later dated branch-policy decisions supersede R-11.
 
 #### R-07 — Real Windows/cloud CI and package evidence — OPEN
 
@@ -662,12 +662,12 @@ The following six items are the current unresolved automation/review backlog. Th
 - The staged future plan is in `doc/13-ai-agent-roadmap-EN.txt`. Developer Agent and Reviewer Agent roles, permission boundaries, model evaluation, and a limited reversible pilot remain planning/evaluation work, not implemented capabilities.
 - Reopen only after a new explicit owner decision to adopt. Keep additional cloud spend at $0.
 
-#### R-11 — develop/hardstone branch topology — OPEN (owner decision; implementation prerequisite)
+#### R-11 — develop/hardstone branch topology — HISTORICAL OPEN ITEM (superseded 2026-12-06)
 
-- At the reviewed checkpoint, `develop` was a documentation-only tree (40 paths) and `hardstone` held the application/tools tree (244 paths); GitHub reported 125 commits of divergence.
-- The Project Owner must decide whether this split is intentional or whether application source was unintentionally removed/left behind, and define the intended integration topology.
-- Until that decision, do not merge, synchronize, reset, rebase, force-push, recreate, or delete branches, and do not modify `hardstone` or promote implementation changes.
-- R-11 is a prerequisite to selecting an implementation route for R-16 or any other work that would change the automation implementation on `hardstone`.
+- At the reviewed 2026-11-18 checkpoint, `develop` was a documentation-only tree (40 paths) and `hardstone` held the application/tools tree (244 paths); GitHub reported 125 commits of divergence. This is historical evidence only.
+- At the time of this historical review, the Project Owner had not yet decided whether this split was intentional. The Project Owner resolved the current branch policy on 2026-12-06; the former split is historical only.
+- The restrictions in this bullet applied at the historical checkpoint only. They are superseded by the current policy in root AGENTS.md; do not treat `hardstone` as a current branch or promotion destination.
+- The former R-11 prerequisite to work on `hardstone` is historical and no longer defines the current implementation route; current changes are made on `develop` under the active backlog and required approvals.
 
 #### R-14 — Shared automation settings — OPEN (owner/maintenance decision)
 
@@ -749,7 +749,7 @@ This source inspection corrects the over-broad historical description in the roo
 
 ### Current automation backlog and pause
 
-R-11 is **resolved for the current working scope**: develop now contains the application/source and automation tree, and the owner has directed that work continue only on develop while hardstone/master remain read-only. This does not mean develop and hardstone are synchronized or that promotion is authorized. The previous 125-commit divergence and documentation-only observation remain historical facts.
+R-11 is **resolved by the Project Owner's 2026-12-06 branch policy**: 'develop' is the permanent development branch, 'master' is the permanent stable branch with no direct development edits, and temporary task branches may be created from 'develop' and deleted after completion and safe integration/recording. The former 125-commit develop/hardstone divergence and documentation-only observation remain historical facts.
 
 R-07 (real Windows/cloud CI and clean-machine package evidence), R-10 (current AI-tool adoption decision), R-14 (shared-settings reintegration/deferral), R-15 (LDM build-tree identity and concurrency policy plus Windows validation), and R-16 (JUnit parser compatibility and fresh Windows XML evidence) remain unresolved. The owner-directed automation pause from 2026-11-19 remains in force: this documentation reconciliation does not reopen implementation, CI, account-setting changes, or cloud execution.
 

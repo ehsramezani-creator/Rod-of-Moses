@@ -158,7 +158,7 @@ The following clarifications supplement the static findings above; they do not e
 - **R-08 and R-09:** migration of the research/discussion details and reconciliation of superseded working rules are recorded as completed in the review register; historical source paths remain traceable as provenance; the files are absent from develop.
 - **R-12:** closed for the scenarios tested after successful local Debug/Release builds, 24/24 CTest tests in each configuration, and user-confirmed manual GUI validation. This is not exhaustive race proof.
 - **R-13 and R-17:** documentation path/provenance and roadmap/permission-boundary reconciliations are complete. This does not mean future agent workflows are implemented.
-- **Still open:** automation items R-07, R-10, R-11, and R-14 to R-16 remain preserved but paused under the owner's 2026-11-19 direction. The code audit adds R-18 through R-30, covering source-session generation, AlgorithmManagement integration, Release test assertions, resource limits, GUI-thread scheduling, DirectCapture cleanup, resize handling and test coverage, recorded-media timestamps, algorithm cancellation, FPS semantics, coordinate provenance, and Direct-window identity.
+- **Still open at this 2026-11-19 checkpoint:** automation items R-07, R-10, R-11, and R-14 to R-16 were preserved but paused under the owner's then-current direction. R-11 was subsequently resolved by the Project Owner's 2026-12-06 branch policy; the other items retain their separately documented status. The code audit adds R-18 through R-30, covering source-session generation, AlgorithmManagement integration, Release test assertions, resource limits, GUI-thread scheduling, DirectCapture cleanup, resize handling and test coverage, recorded-media timestamps, algorithm cancellation, FPS semantics, coordinate provenance, and Direct-window identity.
 
 The earlier standalone newdoc lifecycle-review report path is not present in the current develop tree. The tested manual scenarios remain recorded in document 01, Section 10; the additional static source finding and its limits are recorded in Section 19 below.
 
@@ -303,10 +303,10 @@ The following entries preserve the technical requirements and evidence boundarie
 
 #### R-11 — develop/hardstone branch topology — HISTORICAL OPEN ITEM (superseded by 2026-12-06 owner decision)
 
-- At the reviewed checkpoint, `develop` was a documentation-only tree (40 paths) and `hardstone` held the application/tools tree (244 paths); GitHub reported 125 commits of divergence.
-- The Project Owner must decide whether this split is intentional or whether application source was unintentionally removed/left behind, and define the intended integration topology.
-- Until that decision, do not merge, synchronize, reset, rebase, force-push, recreate, or delete branches, and do not modify `hardstone` or promote implementation changes.
-- R-11 is a prerequisite to selecting an implementation route for R-16 or any other work that would change the automation implementation on `hardstone`.
+- At the reviewed 2026-11-18 checkpoint, `develop` was a documentation-only tree (40 paths) and `hardstone` held the application/tools tree (244 paths); GitHub reported 125 commits of divergence. This is historical evidence only.
+- At that historical checkpoint, the Project Owner had not yet decided whether the split was intentional. The current branch policy was explicitly decided on 2026-12-06.
+- The restrictions recorded for that checkpoint are historical and are superseded by the current branch policy in root AGENTS.md. Do not treat hardstone as a current branch or promotion destination.
+- The former R-11 prerequisite to select a route on hardstone is historical; current implementation work uses develop subject to the active backlog and approval gates.
 
 #### R-14 — Shared automation settings — DEFERRED BY OWNER PENDING WINDOWS VALIDATION
 
@@ -468,7 +468,7 @@ This document remains authoritative for technical decisions, issue evidence, and
 
 - **R-20:** CLOSED as recorded in Section 20. The older Section 8/9 discussion of Release-active test assertions is historical context, not an outstanding repair task. Document 01 Section 6 and the central backlog must not list R-20 as remaining work.
 - **R-10 / repository reference:** Section 18.1 records the accurate 2026-11-18/19 checkpoint when root `AGENTS.md` and a separately named consolidated engineering-reference artifact were absent. That statement is historical, not current. The current develop tree contains root `AGENTS.md` as the mandatory entry point, canonical engineering topic documents, and the consolidated role catalog/permission workflow in root `ROLES-CATALOG.txt`. Creation of those documentation artifacts is therefore not an outstanding AUTO-R10 deliverable. Current adoption of the historical OpenCode/Ollama/model experiment, model/runtime evaluation, tool-enforced isolation, and any reversible pilot remain unresolved and paused; see the central backlog and document 09.
-- **R-11:** Section 20 resolves R-11 for the current work scope: work only on develop; hardstone and master remain read-only. Older OPEN statements in Sections 14–15 and dated supporting synthesis are historical and do not authorize synchronization or promotion.
+- **R-11:** Section 20 records the Project Owner's 2026-12-06 decision: develop is the permanent development branch, master is the permanent stable branch with no direct development edits, and temporary task branches are created from develop and deleted after safe completion/integration. Earlier OPEN statements in Sections 14–15 are historical only.
 
 
 
