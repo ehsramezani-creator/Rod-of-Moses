@@ -260,7 +260,7 @@ bool DirectFrameSource::consumePendingReadback(RawFrame& frame)
     return false;
 }
 
-bool DirectFrameSource::queueNextFrameReadback()
+void DirectFrameSource::queueNextFrameReadback()
 {
     Direct3D11CaptureFrame capturedFrame{nullptr};
     {
@@ -269,12 +269,12 @@ bool DirectFrameSource::queueNextFrameReadback()
     }
 
     if (!capturedFrame)
-        return false;
+        return;
     diagnostics_->lastReadStage.store(2, std::memory_order_relaxed);
 
     const auto contentSize = capturedFrame.ContentSize();
     if (contentSize.Width <= 0 || contentSize.Height <= 0)
-        return false;
+        return;
 
     if (contentSize.Width != framePoolWidth_ ||
         contentSize.Height != framePoolHeight_)
@@ -291,7 +291,7 @@ bool DirectFrameSource::queueNextFrameReadback()
         framePoolWidth_ = contentSize.Width;
         framePoolHeight_ = contentSize.Height;
         resetReadbackSlots();
-        return false;
+        return;
     }
 
     diagnostics_->lastReadStage.store(3, std::memory_order_relaxed);
@@ -308,10 +308,10 @@ bool DirectFrameSource::queueNextFrameReadback()
         readbackSlots_.end(),
         [](const ReadbackSlot& slot) { return !slot.pending; });
     if (freeSlot == readbackSlots_.end())
-        return false;
+        return;
 
     if (!ensureStagingTexture(*freeSlot, sourceTexture.get()))
-        return false;
+        return;
     diagnostics_->lastReadStage.store(4, std::memory_order_relaxed);
 
     {
@@ -320,7 +320,6 @@ bool DirectFrameSource::queueNextFrameReadback()
     }
     freeSlot->pending = true;
     diagnostics_->lastReadStage.store(5, std::memory_order_relaxed);
-    return true;
 }
 
 void DirectFrameSource::resetReadbackSlots() noexcept
