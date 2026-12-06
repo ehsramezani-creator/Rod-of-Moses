@@ -17,7 +17,8 @@ inline void recordOperationDuration(
     OperationTiming& timing,
     std::uint64_t durationNanoseconds) noexcept
 {
-    timing.calls.fetch_add(1, std::memory_order_relaxed);
+    // The previous call count is intentionally unused; only the increment matters.
+    (void)timing.calls.fetch_add(1, std::memory_order_relaxed);
 
     auto observed = timing.maxDurationNanoseconds.load(std::memory_order_relaxed);
 
