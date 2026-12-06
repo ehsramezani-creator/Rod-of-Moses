@@ -35,6 +35,16 @@ target_compile_features(DirectCapture
         cxx_std_20
 )
 
+set_target_properties(DirectCapture PROPERTIES
+    CXX_EXTENSIONS OFF
+)
+
+if(MSVC)
+    target_compile_options(DirectCapture PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(DirectCapture PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 target_include_directories(DirectCapture
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
