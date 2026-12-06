@@ -132,7 +132,7 @@ For each call to `read()`:
 2. Reject the operation if the capture is not open.
 3. Query the backend's pre-read media position. If the query throws or is unavailable, decoding may continue without a position-based boundary check.
 4. When a range is active and the pre-read position is known, reject a position before the inclusive start or at/after the exclusive end.
-5. Ask OpenCV to decode one frame into a local `cv::Mat`. A failed read, empty frame, or thrown exception returns false.
+5. Ask the exception-safe decode helper to obtain one frame in a local `cv::Mat`. A failed read, empty frame, or thrown exception returns false.
 6. Query the backend-reported post-decode media position. Failure to query it does not invalidate an otherwise decoded frame.
 7. Move the decoded image into `RawFrame::image`.
 8. Attach a media timestamp only if the reported position is finite, nonnegative and safely representable in nanoseconds.
