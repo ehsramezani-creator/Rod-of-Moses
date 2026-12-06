@@ -109,49 +109,10 @@ jobs:
           $report.Add("## Scope and limitations")
           $report.Add("- This is a lightweight lexical check, not a formal Power of 10 compliance assessment or a static analyzer.")
           $report.Add("- Function length, assertion quality, allocation lifetime, pointer depth, call-graph recursion, and error-path correctness still require semantic review.")
+          $report.Add("- This workflow does not claim to compile the complete A-Direct module.")
+          $report.Add("- Complete A-Direct compilation and the registered InputSource tests are handled by the v3 InputSource Module Validation workflow, which configures from Modules/01-InputSource.")
           $report | Set-Content validation-report.md
           Get-Content validation-report.md
-
-      - name: Check whether the complete Direct module can be built
-        id: build-readiness
-        shell: pwsh
-        run: |
-          $cmakeFiles = @(Get-ChildItem -Path . -Filter CMakeLists.txt -Recurse -File -ErrorAction SilentlyContinue)
-          $frameCoreDefinition = $false
-          foreach ($file in $cmakeFiles) {
-            if ((Get-Content $file.FullName -Raw) -match 'add_library\s*\(\s*FrameCore\b') {
-              $frameCoreDefinition = $true
-              break
-            }
-          }
-          $parentBuild = Test-Path "Modules/01-InputSource/CMakeLists.txt"
-          $rootBuild = Test-Path "CMakeLists.txt"
-          if ($frameCoreDefinition -and $parentBuild -and $rootBuild) {
-            "ready=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            "Full Direct build prerequisites detected." | Write-Host
-          } else {
-            "ready=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            "BLOCKED: full A-Direct build is not run because the v3 tree does not yet contain a root CMake entry point, the InputSource parent CMake entry point, and a FrameCore target definition." | Write-Host
-            "No placeholder FrameCore target is generated; this avoids a false-positive build."
-          }
-
-      - name: Configure and build A-Direct
-        if: steps.build-readiness.outputs.ready == 'true'
-        shell: pwsh
-        run: |
-          cmake -S . -B build-v3-direct -A x64
-          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed." }
-          cmake --build build-v3-direct --config Release --target DirectCapture -- /m
-          if ($LASTEXITCODE -ne 0) { throw "DirectCapture build failed." }
-
-      - name: Record full-build blocker
-        if: steps.build-readiness.outputs.ready != 'true'
-        shell: pwsh
-        run: |
-          Add-Content validation-report.md ""
-          Add-Content validation-report.md "## Full module build"
-          Add-Content validation-report.md "- BLOCKED: the v3 branch does not yet provide the root CMake entry point, InputSource parent CMake entry point, and FrameCore target."
-          Add-Content validation-report.md "- The standalone OperationTiming header compile is not a substitute for compiling the complete Direct module."
 
       - name: Upload validation report
         if: always()
