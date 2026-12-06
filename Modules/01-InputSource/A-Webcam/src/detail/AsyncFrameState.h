@@ -2,10 +2,12 @@
 
 #include <opencv2/core/mat.hpp>
 
+#include <cassert>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <tuple>
 #include <utility>
 
 namespace webcam_detail
@@ -16,17 +18,18 @@ class AsyncFrameState final
 public:
     using Clock = std::chrono::steady_clock;
 
-    void setFrameSize(int width, int height)
+    void setFrameSize(int width, int height, int stride)
     {
         std::lock_guard lock(mutex_);
         width_ = width;
         height_ = height;
+        stride_ = stride;
     }
 
-    [[nodiscard]] std::pair<int, int> frameSize() const
+    [[nodiscard]] std::tuple<int, int, int> frameSize() const
     {
         std::lock_guard lock(mutex_);
-        return {width_, height_};
+        return {width_, height_, stride_};
     }
 
     [[nodiscard]] bool beginRead()
@@ -109,6 +112,7 @@ public:
     void endCallback()
     {
         std::lock_guard lock(mutex_);
+        assert(activeCallbacks_ > 0);
         if (activeCallbacks_ > 0)
             --activeCallbacks_;
         condition_.notify_all();
@@ -119,8 +123,13 @@ public:
         Clock::time_point& capturedAt)
     {
         std::lock_guard lock(mutex_);
-        if (!frameAvailable_)
+        if (lastError_ < 0 || !frameAvailable_)
+        {
+            latestFrame_.release();
+            frameCapturedAt_ = {};
+            frameAvailable_ = false;
             return false;
+        }
 
         frame = std::move(latestFrame_);
         capturedAt = frameCapturedAt_;
@@ -196,6 +205,7 @@ private:
     Clock::time_point frameCapturedAt_{};
     int width_ = 0;
     int height_ = 0;
+    int stride_ = 0;
     std::uint32_t activeCallbacks_ = 0;
     std::int32_t lastError_ = 0;
     bool frameAvailable_ = false;
