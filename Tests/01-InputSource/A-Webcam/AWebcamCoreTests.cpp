@@ -161,6 +161,18 @@ namespace
         require(!session.isOpened());
     }
 
+    void testFlushRequiresCallbackDrain()
+    {
+        webcam_detail::AsyncFrameState state;
+        state.beginCallback();
+        state.beginFlush();
+        state.completeFlush();
+
+        require(!state.canReleaseAfterFlush());
+        state.endCallback();
+        require(state.canReleaseAfterFlush());
+    }
+
     void testCloseWaitsForActiveCallback()
     {
         auto state = std::make_shared<webcam_detail::AsyncFrameState>();
@@ -206,5 +218,6 @@ int main()
     testSessionFlushAndClose();
     testFailedFlushDrainsOutstandingRead();
     testCloseWaitsForActiveCallback();
+    testFlushRequiresCallbackDrain();
     return 0;
 }
