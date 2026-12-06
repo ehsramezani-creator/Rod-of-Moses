@@ -1,0 +1,149 @@
+name: v3 Direct Validation
+
+on:
+  push:
+    branches:
+      - v3
+    paths:
+      - "Modules/01-InputSource/A-Direct/**"
+      - "Documents/01-Power-of-10.md"
+      - ".github/workflows/v3-direct-validation.yml"
+  pull_request:
+    branches:
+      - v3
+    paths:
+      - "Modules/01-InputSource/A-Direct/**"
+      - "Documents/01-Power-of-10.md"
+      - ".github/workflows/v3-direct-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-direct-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  direct-validation:
+    name: Direct source checks (Windows / MSVC)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout v3 source
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compile OperationTiming header smoke test
+        shell: pwsh
+        run: |
+          $probe = @'
+          #include "OperationTiming.h"
+
+          int main()
+          {
+              framecore::detail::OperationTiming timing;
+              framecore::detail::recordOperationDuration(timing, 1U);
+              framecore::detail::ScopedOperationTimer timer(timing);
+              return 0;
+          }
+          '@
+          Set-Content -Path timing_smoke.cpp -Value $probe -Encoding ascii
+          cl.exe /nologo /std:c++20 /W4 /WX /c timing_smoke.cpp /I "Modules/01-InputSource/A-Direct/include" /Fo:timing_smoke.obj
+          if ($LASTEXITCODE -ne 0) { throw "OperationTiming MSVC compile failed." }
+
+      - name: Run lightweight Power of 10 source checks
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = "Modules/01-InputSource/A-Direct"
+          $report = New-Object System.Collections.Generic.List[string]
+          $report.Add("# v3 A-Direct validation report")
+          $report.Add("")
+          $report.Add("Commit: $env:GITHUB_SHA")
+          $report.Add("")
+          $files = @(Get-ChildItem $sourceRoot -Recurse -File | Where-Object { $_.Extension -in @(".h", ".hpp", ".cpp", ".cc", ".cxx") })
+          if ($files.Count -eq 0) { throw "No C++ source files found under $sourceRoot." }
+          $report.Add("C++ source files inspected: $($files.Count)")
+          $forbidden = @()
+          $unboundedCandidates = @()
+          foreach ($file in $files) {
+            $text = Get-Content $file.FullName -Raw
+            if ($text -match '\\b(goto|setjmp|longjmp)\\b') {
+              $forbidden += "$($file.FullName): prohibited control-flow token"
+            }
+            if ($text -match '\\bwhile\\s*\\(|\\bdo\\s*\\{') {
+              $unboundedCandidates += "$($file.FullName): while/do loop requires manual termination-bound review"
+            }
+          }
+          if ($forbidden.Count -gt 0) {
+            $report.Add("")
+            $report.Add("## Failed checks")
+            $forbidden | ForEach-Object { $report.Add("- $_") }
+            $report | Set-Content validation-report.md
+            throw "Prohibited control-flow constructs were detected."
+          }
+          $report.Add("")
+          $report.Add("## Control-flow scan")
+          $report.Add("- No goto, setjmp, or longjmp tokens detected by the lightweight source scan.")
+          if ($unboundedCandidates.Count -gt 0) {
+            $report.Add("- Loops requiring manual bound review:")
+            $unboundedCandidates | ForEach-Object { $report.Add("  - $_") }
+          } else {
+            $report.Add("- No while/do loop candidates detected by the lightweight source scan.")
+          }
+          $report.Add("")
+          $report.Add("## Scope and limitations")
+          $report.Add("- This is a lightweight lexical check, not a formal Power of 10 compliance assessment or a static analyzer.")
+          $report.Add("- Function length, assertion quality, allocation lifetime, pointer depth, call-graph recursion, and error-path correctness still require semantic review.")
+          $report | Set-Content validation-report.md
+          Get-Content validation-report.md
+
+      - name: Check whether the complete Direct module can be built
+        id: build-readiness
+        shell: pwsh
+        run: |
+          $cmakeFiles = @(Get-ChildItem -Path . -Filter CMakeLists.txt -Recurse -File -ErrorAction SilentlyContinue)
+          $frameCoreDefinition = $false
+          foreach ($file in $cmakeFiles) {
+            if ((Get-Content $file.FullName -Raw) -match 'add_library\\s*\\(\\s*FrameCore\\b') {
+              $frameCoreDefinition = $true
+              break
+            }
+          }
+          $parentBuild = Test-Path "Modules/01-InputSource/CMakeLists.txt"
+          if ($frameCoreDefinition -and $parentBuild) {
+            "ready=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "Full Direct build prerequisites detected." | Write-Host
+          } else {
+            "ready=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "BLOCKED: full A-Direct build is not run because the v3 tree does not yet contain both the InputSource parent CMake entry point and a FrameCore target definition." | Write-Host
+            "No placeholder FrameCore target is generated; this avoids a false-positive build."
+          }
+
+      - name: Configure and build A-Direct
+        if: steps.build-readiness.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          cmake -S . -B build-v3-direct -A x64
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed." }
+          cmake --build build-v3-direct --config Release --target DirectCapture -- /m
+          if ($LASTEXITCODE -ne 0) { throw "DirectCapture build failed." }
+
+      - name: Record full-build blocker
+        if: steps.build-readiness.outputs.ready != 'true'
+        shell: pwsh
+        run: |
+          Add-Content validation-report.md ""
+          Add-Content validation-report.md "## Full module build"
+          Add-Content validation-report.md "- BLOCKED: the v3 branch does not yet provide the InputSource parent CMake entry point and FrameCore target."
+          Add-Content validation-report.md "- The standalone OperationTiming header compile is not a substitute for compiling the complete Direct module."
+
+      - name: Upload validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-direct-validation-report
+          path: validation-report.md
+          if-no-files-found: warn
