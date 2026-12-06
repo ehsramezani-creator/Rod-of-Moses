@@ -399,26 +399,22 @@ struct WebcamCapture::WindowsCapture
         ownerThread = {};
     }
 
-    bool open(const std::string& symbolicLink)
+    HRESULT initializeMediaFoundation()
     {
-        close();
-        ownerThread = std::this_thread::get_id();
-
         const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         ownsCom = (comResult == S_OK || comResult == S_FALSE);
         if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE)
-            return false;
+            return comResult;
 
-        HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
-        if (FAILED(hr))
-        {
-            close();
-            return false;
-        }
-        mediaFoundationStarted = true;
+        const HRESULT startupResult = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+        mediaFoundationStarted = SUCCEEDED(startupResult);
+        return startupResult;
+    }
 
+    HRESULT createMediaSource(const std::string& symbolicLink)
+    {
         IMFAttributes* attributes = nullptr;
-        hr = MFCreateAttributes(&attributes, 2);
+        HRESULT hr = MFCreateAttributes(&attributes, 2);
         if (SUCCEEDED(hr))
         {
             hr = attributes->SetGUID(
@@ -435,7 +431,7 @@ struct WebcamCapture::WindowsCapture
             else
             {
                 std::wstring wideLink(
-                    static_cast<std::size_t>(wideLength), L'\0');
+                    static_cast<std::size_t>(wideLength), L'\\0');
                 const int convertedLength = MultiByteToWideChar(
                     CP_UTF8, 0, symbolicLink.c_str(), -1,
                     wideLink.data(), wideLength);
@@ -443,8 +439,8 @@ struct WebcamCapture::WindowsCapture
                     hr = E_INVALIDARG;
                 else
                     hr = attributes->SetString(
-                    MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,
-                    wideLink.c_str());
+                        MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK,
+                        wideLink.c_str());
             }
         }
 
@@ -452,15 +448,18 @@ struct WebcamCapture::WindowsCapture
             hr = MFCreateDeviceSource(attributes, &mediaSource);
         if (attributes)
             attributes->Release();
+        return hr;
+    }
 
+    HRESULT createReader()
+    {
         state = std::make_shared<webcam_detail::AsyncFrameState>();
         auto* callback = webcam_detail::createAsyncSourceReaderCallback(state);
         if (!callback)
-            hr = E_OUTOFMEMORY;
+            return E_OUTOFMEMORY;
 
         IMFAttributes* readerAttributes = nullptr;
-        if (SUCCEEDED(hr))
-            hr = MFCreateAttributes(&readerAttributes, 2);
+        HRESULT hr = MFCreateAttributes(&readerAttributes, 2);
         if (SUCCEEDED(hr))
         {
             hr = readerAttributes->SetUINT32(
@@ -476,12 +475,12 @@ struct WebcamCapture::WindowsCapture
             hr = MFCreateSourceReaderFromMediaSource(
                 mediaSource, readerAttributes, &reader);
         }
+
         if (readerAttributes)
             readerAttributes->Release();
-        if (callback)
-            callback->Release();
+        callback->Release();
 
-        if (SUCCEEDED(hr) && reader && state)
+        if (SUCCEEDED(hr) && reader)
         {
             auto operations =
                 std::make_unique<webcam_detail::MediaFoundationSourceReaderOperations>(reader);
@@ -491,10 +490,13 @@ struct WebcamCapture::WindowsCapture
             std::lock_guard sessionLock(sessionMutex);
             session = std::move(newSession);
         }
+        return hr;
+    }
 
+    HRESULT configureReader()
+    {
         IMFMediaType* mediaType = nullptr;
-        if (SUCCEEDED(hr))
-            hr = MFCreateMediaType(&mediaType);
+        HRESULT hr = MFCreateMediaType(&mediaType);
         if (SUCCEEDED(hr))
             hr = mediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
         if (SUCCEEDED(hr))
@@ -506,36 +508,50 @@ struct WebcamCapture::WindowsCapture
         }
         if (mediaType)
             mediaType->Release();
+        if (FAILED(hr))
+            return hr;
 
         IMFMediaType* currentType = nullptr;
-        if (SUCCEEDED(hr))
+        hr = reader->GetCurrentMediaType(
+            MF_SOURCE_READER_FIRST_VIDEO_STREAM, &currentType);
+        if (FAILED(hr) || !currentType)
         {
-            hr = reader->GetCurrentMediaType(
-                MF_SOURCE_READER_FIRST_VIDEO_STREAM, &currentType);
+            if (currentType)
+                currentType->Release();
+            return FAILED(hr) ? hr : E_POINTER;
         }
+
         UINT32 frameWidth = 0;
         UINT32 frameHeight = 0;
-        if (SUCCEEDED(hr))
-        {
-            hr = MFGetAttributeSize(
-                currentType, MF_MT_FRAME_SIZE, &frameWidth, &frameHeight);
-        }
+        hr = MFGetAttributeSize(
+            currentType, MF_MT_FRAME_SIZE, &frameWidth, &frameHeight);
 
         constexpr UINT32 MaxFrameDimension = 16384U;
         constexpr std::size_t MaxFrameBufferBytes = 256U * 1024U * 1024U;
         UINT32 strideAttribute = 0;
-        if (SUCCEEDED(hr) && currentType &&
-            SUCCEEDED(currentType->GetUINT32(MF_MT_DEFAULT_STRIDE, &strideAttribute)))
+        if (SUCCEEDED(hr))
         {
-            if (strideAttribute <= static_cast<UINT32>(std::numeric_limits<LONG>::max()))
-                frameStride_ = static_cast<LONG>(strideAttribute);
+            const HRESULT strideResult =
+                currentType->GetUINT32(MF_MT_DEFAULT_STRIDE, &strideAttribute);
+            if (SUCCEEDED(strideResult))
+            {
+                if (strideAttribute >
+                    static_cast<UINT32>(std::numeric_limits<LONG>::max()))
+                    hr = E_INVALIDARG;
+                else
+                    frameStride_ = static_cast<LONG>(strideAttribute);
+            }
+            else if (frameWidth <=
+                static_cast<UINT32>(std::numeric_limits<LONG>::max() / 4))
+            {
+                frameStride_ = static_cast<LONG>(frameWidth * 4U);
+            }
+            else
+            {
+                hr = E_INVALIDARG;
+            }
         }
-        else if (frameWidth <= static_cast<UINT32>(std::numeric_limits<LONG>::max() / 4))
-        {
-            frameStride_ = static_cast<LONG>(frameWidth * 4U);
-        }
-        if (currentType)
-            currentType->Release();
+        currentType->Release();
 
         if (FAILED(hr) || frameWidth == 0 || frameHeight == 0 ||
             frameWidth > MaxFrameDimension || frameHeight > MaxFrameDimension ||
@@ -546,26 +562,42 @@ struct WebcamCapture::WindowsCapture
             static_cast<std::size_t>(frameStride_) >
                 MaxFrameBufferBytes / static_cast<std::size_t>(frameHeight))
         {
-            close();
-            return false;
+            return FAILED(hr) ? hr : E_INVALIDARG;
         }
 
         width = static_cast<int>(frameWidth);
         height = static_cast<int>(frameHeight);
         state->setFrameSize(width, height, static_cast<int>(frameStride_));
+        return S_OK;
+    }
 
-        // The injectable session owns read scheduling and preserves the
-        // Source Reader adapter until callback quiescence during close.
-        bool started = false;
-        if (SUCCEEDED(hr))
+    bool startReader()
+    {
+        std::lock_guard sessionLock(sessionMutex);
+        return session && session->start();
+    }
+
+    bool open(const std::string& symbolicLink)
+    {
+        close();
+        ownerThread = std::this_thread::get_id();
+
+        try
         {
-            std::lock_guard sessionLock(sessionMutex);
-            started = session && session->start();
+            HRESULT hr = initializeMediaFoundation();
+            if (SUCCEEDED(hr))
+                hr = createMediaSource(symbolicLink);
+            if (SUCCEEDED(hr))
+                hr = createReader();
+            if (SUCCEEDED(hr))
+                hr = configureReader();
+            if (FAILED(hr) || !startReader())
+            {
+                close();
+                return false;
+            }
         }
-        if (SUCCEEDED(hr) && !started)
-            hr = E_FAIL;
-
-        if (FAILED(hr))
+        catch (...)
         {
             close();
             return false;
