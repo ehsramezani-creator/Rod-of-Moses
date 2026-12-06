@@ -161,10 +161,13 @@ COM initialization and Media Foundation interface use are thread-affine. An open
 - Project-level async-state/session tests and a Debug/Release GitHub Actions workflow have been added.
 - Standalone demos and module-local tests are not copied.
 
+### Verified
+
+- GitHub Actions run [47694392912](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47694392912): standalone async-core CMake configure, build and CTest passed in both Debug and Release.
+
 ### Not verified
 
 - Full v3 Debug/Release module configure/build (the parent FrameCore target is absent).
-- Latest Debug/Release GitHub Actions result for the most recent test commit.
 - Windows Media Foundation compile and real-camera tests.
 - Windows Media Foundation on supported Windows versions/drivers.
 - Non-Windows OpenCV backends or Windows OpenCV fallback.
@@ -184,4 +187,4 @@ Resume after A-Recorded, A-Webcam and A-Direct have all completed module-level i
 6. Validate real cameras on Windows and representative OpenCV backends on non-Windows; separately qualify any Windows OpenCV fallback.
 7. Revisit all ten rules with call-graph, complexity, allocation and lifecycle evidence.
 
-**Current disposition:** Focused asynchronous state/session tests have been added but their CI result is not yet verified here. The complete A-Webcam target remains unbuilt because v3 lacks parent FrameCore/CMake integration; Windows Media Foundation and real-camera behavior remain unqualified. Full Power of 10 compliance and bounded Close are not claimed.
+**Current disposition:** The focused asynchronous state/session test target passed in Debug and Release in GitHub Actions run `47694392912`. The complete A-Webcam target remains unbuilt because v3 lacks parent FrameCore/CMake integration; Windows Media Foundation and real-camera behavior remain unqualified. Full Power of 10 compliance and bounded Close are not claimed.
