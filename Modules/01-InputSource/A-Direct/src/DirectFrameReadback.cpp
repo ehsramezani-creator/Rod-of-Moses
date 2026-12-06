@@ -97,81 +97,92 @@ bool DirectFrameReadback::consumePending(
 
     for (auto& slot : slots_)
     {
-        if (!slot.pending || !slot.texture)
-            continue;
-
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        HRESULT mapResult = E_FAIL;
+        if (slot.pending && slot.texture &&
+            consumeSlot(context, slot, frame, diagnostics))
         {
-            detail::ScopedOperationTimer timer(diagnostics.readbackMap);
-            mapResult = detail::tryMapReadbackTexture(
-                context, slot.texture.get(), &mapped);
-        }
-
-        if (mapResult == DXGI_ERROR_WAS_STILL_DRAWING)
-            continue;
-
-        if (FAILED(mapResult))
-        {
-            diagnostics.lastError.store(mapResult, std::memory_order_relaxed);
-            slot.pending = false;
-            diagnostics.lastReadStage.store(9, std::memory_order_relaxed);
-            continue;
-        }
-
-        bool produced = false;
-        try
-        {
-            produced = detail::withMappedTexture(
-                context,
-                slot.texture.get(),
-                [] { return true; },
-                [&]
-                {
-                    const std::uint64_t minimumRowPitch =
-                        static_cast<std::uint64_t>(slot.width) * 4U;
-                    if (!mapped.pData ||
-                        static_cast<std::uint64_t>(mapped.RowPitch) < minimumRowPitch)
-                    {
-                        diagnostics.lastError.store(E_UNEXPECTED, std::memory_order_relaxed);
-                        return false;
-                    }
-
-                    cv::Mat mappedBgra(
-                        static_cast<int>(slot.height),
-                        static_cast<int>(slot.width),
-                        CV_8UC4,
-                        mapped.pData,
-                        static_cast<std::size_t>(mapped.RowPitch));
-                    mappedBgra.copyTo(frame.image);
-                    if (frame.image.empty())
-                    {
-                        diagnostics.lastError.store(E_FAIL, std::memory_order_relaxed);
-                        return false;
-                    }
-
-                    frame.capturedAt = std::chrono::steady_clock::now();
-                    return true;
-                },
-                &diagnostics.unmap);
-        }
-        catch (...)
-        {
-            // A failed conversion cannot safely be retried from this slot.
-            slot.pending = false;
-            throw;
-        }
-
-        slot.pending = false;
-        if (produced)
-        {
-            diagnostics.lastReadStage.store(6, std::memory_order_relaxed);
             return true;
         }
-
-        diagnostics.lastReadStage.store(10, std::memory_order_relaxed);
     }
 
+    return false;
+}
+
+bool DirectFrameReadback::consumeSlot(
+    ID3D11DeviceContext* context,
+    Slot& slot,
+    RawFrame& frame,
+    DirectDiagnostics& diagnostics)
+{
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    HRESULT mapResult = E_FAIL;
+    {
+        detail::ScopedOperationTimer timer(diagnostics.readbackMap);
+        mapResult = detail::tryMapReadbackTexture(
+            context, slot.texture.get(), &mapped);
+    }
+
+    if (mapResult == DXGI_ERROR_WAS_STILL_DRAWING)
+        return false;
+
+    if (FAILED(mapResult))
+    {
+        diagnostics.lastError.store(mapResult, std::memory_order_relaxed);
+        slot.pending = false;
+        diagnostics.lastReadStage.store(9, std::memory_order_relaxed);
+        return false;
+    }
+
+    bool produced = false;
+    try
+    {
+        produced = detail::withMappedTexture(
+            context,
+            slot.texture.get(),
+            [] { return true; },
+            [&]
+            {
+                const std::uint64_t minimumRowPitch =
+                    static_cast<std::uint64_t>(slot.width) * 4U;
+                if (!mapped.pData ||
+                    static_cast<std::uint64_t>(mapped.RowPitch) < minimumRowPitch)
+                {
+                    diagnostics.lastError.store(E_UNEXPECTED, std::memory_order_relaxed);
+                    return false;
+                }
+
+                cv::Mat mappedBgra(
+                    static_cast<int>(slot.height),
+                    static_cast<int>(slot.width),
+                    CV_8UC4,
+                    mapped.pData,
+                    static_cast<std::size_t>(mapped.RowPitch));
+                mappedBgra.copyTo(frame.image);
+                if (frame.image.empty())
+                {
+                    diagnostics.lastError.store(E_FAIL, std::memory_order_relaxed);
+                    return false;
+                }
+
+                frame.capturedAt = std::chrono::steady_clock::now();
+                return true;
+            },
+            &diagnostics.unmap);
+    }
+    catch (...)
+    {
+        // A failed conversion cannot safely be retried from this slot.
+        slot.pending = false;
+        throw;
+    }
+
+    slot.pending = false;
+    if (produced)
+    {
+        diagnostics.lastReadStage.store(6, std::memory_order_relaxed);
+        return true;
+    }
+
+    diagnostics.lastReadStage.store(10, std::memory_order_relaxed);
     return false;
 }
 
