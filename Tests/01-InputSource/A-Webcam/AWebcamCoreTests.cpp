@@ -1,7 +1,7 @@
 #include "detail/AsyncFrameState.h"
 #include "detail/AsyncSourceReaderSession.h"
 
-#include <cassert>
+#include <cstdlib>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -9,6 +9,12 @@
 
 namespace
 {
+    void require(bool condition)
+    {
+        if (!condition)
+            std::abort();
+    }
+
     class SuccessfulOperations final
         : public webcam_detail::IAsyncSourceReaderOperations
     {
@@ -63,7 +69,7 @@ namespace
     {
         webcam_detail::AsyncFrameState state;
         state.setFrameSize(2, 2, 8);
-        assert(state.beginRead());
+        require(state.beginRead());
 
         const auto capturedAt = webcam_detail::AsyncFrameState::Clock::now();
         state.beginCallback();
