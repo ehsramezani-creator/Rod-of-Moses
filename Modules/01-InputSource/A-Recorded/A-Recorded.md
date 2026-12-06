@@ -29,7 +29,7 @@ The module is a source provider. It does not decide how frames are normalized fo
 - Recorded-file metadata access.
 - Media-time conversion and range checks.
 - Source-specific open/read/seek/close behavior.
-- Focused tests for the recorded source.
+- No test sources are stored in this runtime provider module; project-level tests are deferred to the repository test layer.
 
 ### Not owned by A-Recorded
 
@@ -109,7 +109,7 @@ The source is synchronous and is not internally thread-safe. The application or 
 
 The implementation transfers the decoded local \`cv::Mat\` into \`RawFrame::image\` using move assignment. It does not call \`clone()\` on every frame.
 
-This removes the explicit extra full-frame clone from the module's hot path. It does **not** prove that OpenCV, its selected decoder, or later pipeline stages perform no allocations or copies. The returned \`cv::Mat\` owns/ref-counts its image storage and remains valid after the local variable is destroyed. The focused test retains a frame view across a subsequent read and compares it with a saved copy.
+This removes the explicit extra full-frame clone from the module's hot path. It does **not** prove that OpenCV, its selected decoder, or later pipeline stages perform no allocations or copies. The returned \`cv::Mat\` owns/ref-counts its image storage and remains valid after the local variable is destroyed. This ownership behavior has not yet been verified by an executable v3 regression test because module-local tests were removed and no project-level test target exists yet.
 
 ## 6. Open and initialization flow
 
@@ -252,14 +252,14 @@ This is a source-level assessment against `Documents/01-Power-of-10.md`, not a f
 | 2 — Bounded loops | Applicable — no explicit loops; backend limitation | The provider source contains no explicit loop. OpenCV open/read/seek/release calls are synchronous library operations with no proven maximum blocking time. No bounded-lifecycle claim is made. |
 | 3 — Dynamic allocation | Exception required | OpenCV decoding and `cv::Mat` storage may allocate during reads. `std::string` construction/copy/substr and returned metadata strings may also allocate. Their exact frequency, size bounds and failure behavior have not been established. Removing the explicit per-frame `clone()` does not make the path allocation-free. |
 | 4 — Short, cohesive functions | Applicable — source-level pass with review caveat | Methods have cohesive provider responsibilities and the file is not split per function. The implementation should still be checked with automated function-length/complexity metrics; no metric run is claimed. |
-| 5 — Assertions | Exception required / not demonstrated | The provider currently has no assertions. Runtime input and backend failures are checked through normal error paths, but that does not satisfy the original assertion-density target. No meaningless assertions should be added; meaningful internal invariants need a deliberate follow-up review. |
+| 5 — Assertions | Applicable — meaningful internal invariant checks added; density target not claimed | `assertValidRangeState()` checks that the private range state is finite, nonnegative, and either the inactive `[0, 0)` sentinel or a valid non-empty interval. It is called at range-sensitive operation boundaries and after state initialization/commit. These assertions are side-effect-free and check internal state, not untrusted input. The original two-assertions-per-function average is not manufactured with tautologies; this module does not claim that density target. |
 | 6 — Smallest scope | Applicable — source-level pass | Temporary values are local to the operation that uses them. Persistent mutable state is limited to the file path, capture object and active range, owned by the source instance. |
-| 7 — Return values and inputs | Applicable — source-level pass with interface limitation | Public numeric inputs are validated; OpenCV open/read/set results are checked; backend property values are checked before conversion; read exceptions are caught. The bool read API still conflates EOF, range completion and decode failure. |
+| 7 — Return values and inputs | Applicable — strengthened source-level handling with interface limitation | Public numeric inputs are validated; OpenCV open/read/set results are checked; backend property values are checked before conversion; read exceptions are caught. `[[nodiscard]]` now marks the concrete source open/read/status/seek/range results so callers using `RecordedFrameSource` directly are warned when they discard them. Calls through the shared base interface still depend on that interface's own annotations. The bool read API still conflates EOF, range completion and decode failure. |
 | 8 — Preprocessor | Applicable — source-level pass | The module uses only `#pragma once` and ordinary includes; no project-specific macro or conditional-compilation logic is introduced. |
 | 9 — Pointers and indirection | Applicable — source-level pass with interface dispatch | No raw pointer ownership or function-pointer dispatch is introduced. The class uses the required virtual `IFrameSource` interface and OpenCV value/RAII types. |
 | 10 — Diagnostics and static analysis | Not verified | CMake enables `/W4 /permissive-` on MSVC and `-Wall -Wextra -Wpedantic` elsewhere. No v3 build, zero-warning result, static-analysis run or runtime test has been performed. |
 
-The most important remaining source-level limitations are dynamic allocation inside OpenCV, missing assertions for internal invariants, the ambiguous bool read result, backend-dependent media-position semantics, and the absence of build/static-analysis evidence.
+The most important remaining limitations are dynamic allocation inside OpenCV, the ambiguous bool read result inherited from the shared interface, backend-dependent media-position semantics, and the absence of build/static-analysis evidence. The internal range invariant is now asserted; no claim is made that every function needs artificial assertions.
 
 ### Lifecycle qualification
 
@@ -279,7 +279,7 @@ At the time of this review:
 
 - The source, public header and reusable library CMake definition exist in the v3 module.
 - The module-local test directory and test executable are absent, as requested.
-- The source has received a focused Power of 10 review and limited corrections for seek-range handling, stale output timestamps and decode exceptions.
+- The source has received a focused Power of 10 review and corrections for seek-range handling, stale output timestamps, decode exceptions, meaningful range-state assertions, and `[[nodiscard]]` result annotations.
 - The v3 repository still has no root `CMakeLists.txt`.
 - The v3 repository still has no `Modules/01-InputSource/CMakeLists.txt`.
 - The v3 repository still has no v3 `FrameCore` target or shared `FrameSource.h` contract.
@@ -302,4 +302,4 @@ The following work is deliberately deferred where it depends on the shared Input
 8. Integrate the module through the shared source factory and worker boundary without adding worker/protocol responsibilities to A-Recorded.
 9. Perform real playback, forward/backward seeking, EOF, replay and Stop/source-switch scenarios.
 
-**Current disposition:** The source-level review and limited corrections are complete. A-Recorded remains unbuilt, untested and not runtime-qualified. Rules 3 and 5 require documented exceptions/follow-up, and Rule 10 has not been verified.
+**Current disposition:** The source-level review corrections that can be made within A-Recorded are applied. The module remains unbuilt, untested and not runtime-qualified. Rule 3 still requires a documented exception until the decoder/allocation policy can be controlled or measured; Rule 7 needs a shared-contract decision to distinguish EOF, range completion and decode failure; Rule 10 remains unverified until the v3 build, tests and static analysis infrastructure exist.
