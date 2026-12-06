@@ -9,6 +9,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cassert>
+#include <exception>
+#include <thread>
 #include <cstring>
 #include <limits>
 #include <mutex>
@@ -32,10 +35,12 @@ namespace
         IMFSample* sample,
         int width,
         int height,
+        LONG stride,
+        cv::Mat& bgraScratch,
         cv::Mat& frame) noexcept
     {
         frame.release();
-        if (!sample || width <= 0 || height <= 0)
+        if (!sample || width <= 0 || height <= 0 || stride <= 0)
             return E_INVALIDARG;
 
         IMFMediaBuffer* buffer = nullptr;
@@ -209,7 +214,7 @@ namespace
                 {
                     const auto [width, height] = state_->frameSize();
                     sampleStatus = copySampleToBgr(
-                        sample, width, height, frame);
+                        sample, width, height, frameStride_, bgraScratch_, frame);
                 }
             }
             catch (...)
@@ -274,6 +279,7 @@ namespace
 
         std::atomic<ULONG> referenceCount_{1};
         std::shared_ptr<webcam_detail::AsyncFrameState> state_;
+        cv::Mat bgraScratch_;
     };
 }
 
@@ -297,6 +303,8 @@ struct WebcamCapture::WindowsCapture
     bool mediaFoundationStarted = false;
     int width = 0;
     int height = 0;
+    LONG frameStride_ = 0;
+    std::thread::id ownerThread{};
 
     ~WindowsCapture()
     {
@@ -305,6 +313,13 @@ struct WebcamCapture::WindowsCapture
 
     void close()
     {
+        if (ownerThread != std::thread::id{} &&
+            ownerThread != std::this_thread::get_id())
+        {
+            // COM interfaces and CoUninitialize are apartment/thread-affine.
+            // Fail fast rather than releasing them from an invalid thread.
+            std::terminate();
+        }
         std::lock_guard sessionLock(sessionMutex);
         if (session)
         {
@@ -340,13 +355,17 @@ struct WebcamCapture::WindowsCapture
 
         if (mediaSource)
         {
-            mediaSource->Shutdown();
+            const HRESULT shutdownStatus = mediaSource->Shutdown();
+            if (FAILED(shutdownStatus))
+                OutputDebugStringA("A-Webcam: IMFMediaSource::Shutdown failed.\n");
             mediaSource->Release();
             mediaSource = nullptr;
         }
         if (mediaFoundationStarted)
         {
-            MFShutdown();
+            const HRESULT shutdownStatus = MFShutdown();
+            if (FAILED(shutdownStatus))
+                OutputDebugStringA("A-Webcam: MFShutdown failed.\n");
             mediaFoundationStarted = false;
         }
         if (ownsCom)
@@ -357,11 +376,14 @@ struct WebcamCapture::WindowsCapture
 
         width = 0;
         height = 0;
+        frameStride_ = 0;
+        ownerThread = {};
     }
 
     bool open(const std::string& symbolicLink)
     {
         close();
+        ownerThread = std::this_thread::get_id();
 
         const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         ownsCom = (comResult == S_OK || comResult == S_FALSE);
@@ -482,7 +504,25 @@ struct WebcamCapture::WindowsCapture
         if (currentType)
             currentType->Release();
 
-        if (FAILED(hr) || frameWidth == 0 || frameHeight == 0)
+        constexpr UINT32 MaxFrameDimension = 16384U;
+        constexpr std::size_t MaxFrameBufferBytes = 256U * 1024U * 1024U;
+        UINT32 strideAttribute = 0;
+        if (SUCCEEDED(hr) && currentType &&
+            SUCCEEDED(currentType->GetUINT32(MF_MT_DEFAULT_STRIDE, &strideAttribute)))
+        {
+            frameStride_ = static_cast<LONG>(strideAttribute);
+        }
+        else if (frameWidth <= static_cast<UINT32>(std::numeric_limits<LONG>::max() / 4))
+        {
+            frameStride_ = static_cast<LONG>(frameWidth * 4U);
+        }
+
+        if (FAILED(hr) || frameWidth == 0 || frameHeight == 0 ||
+            frameWidth > MaxFrameDimension || frameHeight > MaxFrameDimension ||
+            frameWidth > static_cast<UINT32>(std::numeric_limits<int>::max()) ||
+            frameHeight > static_cast<UINT32>(std::numeric_limits<int>::max()) ||
+            frameStride_ <= 0 ||
+            static_cast<std::size_t>(frameStride_) * frameHeight > MaxFrameBufferBytes)
         {
             close();
             return false;
@@ -517,6 +557,8 @@ struct WebcamCapture::WindowsCapture
         std::chrono::steady_clock::time_point& capturedAt)
     {
         frame.release();
+        if (ownerThread != std::this_thread::get_id())
+            return false;
         capturedAt = {};
 
         std::lock_guard sessionLock(sessionMutex);
@@ -525,6 +567,8 @@ struct WebcamCapture::WindowsCapture
 
     bool isOpened() const
     {
+        if (ownerThread != std::this_thread::get_id())
+            return false;
         std::lock_guard sessionLock(sessionMutex);
         return session && session->isOpened();
     }
