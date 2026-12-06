@@ -415,6 +415,8 @@ struct WebcamCapture::WindowsCapture
     {
         IMFAttributes* attributes = nullptr;
         HRESULT hr = MFCreateAttributes(&attributes, 2);
+        if (SUCCEEDED(hr) && !attributes)
+            hr = E_POINTER;
         if (SUCCEEDED(hr))
         {
             hr = attributes->SetGUID(
@@ -431,7 +433,7 @@ struct WebcamCapture::WindowsCapture
             else
             {
                 std::wstring wideLink(
-                    static_cast<std::size_t>(wideLength), L'\\0');
+                    static_cast<std::size_t>(wideLength), L'\0');
                 const int convertedLength = MultiByteToWideChar(
                     CP_UTF8, 0, symbolicLink.c_str(), -1,
                     wideLink.data(), wideLength);
@@ -460,6 +462,8 @@ struct WebcamCapture::WindowsCapture
 
         IMFAttributes* readerAttributes = nullptr;
         HRESULT hr = MFCreateAttributes(&readerAttributes, 2);
+        if (SUCCEEDED(hr) && !readerAttributes)
+            hr = E_POINTER;
         if (SUCCEEDED(hr))
         {
             hr = readerAttributes->SetUINT32(
@@ -495,8 +499,13 @@ struct WebcamCapture::WindowsCapture
 
     HRESULT configureReader()
     {
+        if (!reader)
+            return E_POINTER;
+
         IMFMediaType* mediaType = nullptr;
         HRESULT hr = MFCreateMediaType(&mediaType);
+        if (SUCCEEDED(hr) && !mediaType)
+            hr = E_POINTER;
         if (SUCCEEDED(hr))
             hr = mediaType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
         if (SUCCEEDED(hr))
