@@ -75,7 +75,7 @@ A file may contain multiple related functions. The implementation methods in `Re
 ### Main operations
 
 - \`open()\`: closes any prior capture, validates that a path was supplied, opens it with OpenCV, and initializes the default range from reported duration when available.
-- \`read(RawFrame&)\`: coordinates output reset, pre-read range enforcement, frame decoding, ownership transfer \`cv::Mat\` into the output frame, and attaches media/arrival timestamps when available.
+- \`read(RawFrame&)\`: coordinates output reset, pre-read range enforcement, frame decoding, transfer of the decoded \`cv::Mat\` into the output frame, and timestamp attachment.
 - \`isOpened()\`: reports the current OpenCV capture state.
 - \`close()\`: releases the OpenCV capture and is safe to call repeatedly.
 - \`descriptor()\`: describes the source as a recorded file using the OpenCV VideoCapture backend.
