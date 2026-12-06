@@ -128,7 +128,8 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
 
     if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
         std::isfinite(positionBeforeRead) &&
-        positionBeforeRead >= rangeEndMilliseconds_)
+        (positionBeforeRead < rangeStartMilliseconds_ ||
+         positionBeforeRead >= rangeEndMilliseconds_))
     {
         return false;
     }
@@ -152,14 +153,6 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
     catch (...)
     {
         // The frame remains usable without a backend-reported media timestamp.
-    }
-
-    if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
-        std::isfinite(decodedFramePosition) &&
-        (decodedFramePosition < rangeStartMilliseconds_ ||
-         decodedFramePosition >= rangeEndMilliseconds_))
-    {
-        return false;
     }
 
     // Transfer the decoded Mat ownership instead of cloning every frame.
