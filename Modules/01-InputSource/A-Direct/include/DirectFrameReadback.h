@@ -28,7 +28,7 @@ public:
     DirectFrameReadback& operator=(const DirectFrameReadback&) = delete;
 
     bool ensureSlot(ID3D11Device* device, ID3D11Texture2D* sourceTexture,
-                    std::size_t& slotIndex);
+                    std::size_t& slotIndex, DirectDiagnostics& diagnostics);
     void queueCopy(ID3D11DeviceContext* context, ID3D11Texture2D* sourceTexture,
                    std::size_t slotIndex, DirectDiagnostics& diagnostics);
     bool consumePending(ID3D11DeviceContext* context, RawFrame& frame,
