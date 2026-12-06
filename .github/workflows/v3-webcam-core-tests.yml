@@ -46,3 +46,30 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build-webcam-tests --output-on-failure
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install analysis dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang-tidy cmake ninja-build libopencv-dev
+
+      - name: Configure compilation database
+        run: >
+          cmake -S Tests/01-InputSource/A-Webcam
+          -B build-webcam-analysis
+          -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Run Clang Static Analyzer checks
+        run: >
+          clang-tidy
+          -p build-webcam-analysis
+          -checks='clang-analyzer-*'
+          Modules/01-InputSource/A-Webcam/src/AsyncSourceReaderSession.cpp
+          Tests/01-InputSource/A-Webcam/AWebcamCoreTests.cpp
