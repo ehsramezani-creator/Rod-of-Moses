@@ -54,7 +54,7 @@ The Windows path uses Media Foundation device enumeration and an asynchronous `I
 5. Request RGB32 samples, copy the sample buffer to an owned BGRA `cv::Mat`, then convert it to BGR.
 6. Deliver the frame and a monotonic arrival timestamp.
 
-Enumeration/probing is capped at 64 devices. If a selected device has a Media Foundation symbolic link and opening it fails, the provider reports failure; it does not silently select another camera. The OpenCV index path remains available when a caller explicitly supplies a camera without a symbolic link. Windows OpenCV fallback has not been qualified.
+Device processing/probing is capped at 64 entries. The provider still releases every COM activation returned by Media Foundation, including entries beyond the processing cap. If a selected device has a Media Foundation symbolic link and opening it fails, the provider reports failure; it does not silently select another camera. The OpenCV index path remains available when a caller explicitly supplies a camera without a symbolic link. Windows OpenCV fallback has not been qualified.
 
 ### Non-Windows
 
@@ -126,7 +126,7 @@ This is a source-level review against `Documents/01-Power-of-10.md`, not a forma
 | Rule | Assessment | Evidence / limitation |
 |---|---|---|
 | 1 — Simple control flow | Partial | No explicit `goto`, `setjmp` or `longjmp`; full call-graph/indirect-recursion analysis not run. |
-| 2 — Bounded loops | Partial; shutdown exception | Enumeration/probing capped at 64; pixel-copy loop bounded by validated frame height. Backend calls/callbacks are external. Flush and callback-drain waits have no timeout, so Close is not bounded. |
+| 2 — Bounded loops | Partial; shutdown exception | Device processing/probing capped at 64; COM activation cleanup follows the count returned by the OS API; pixel-copy loop is bounded by validated frame height. Backend calls/callbacks are external. Flush and callback-drain waits have no timeout, so Close is not bounded. |
 | 3 — Dynamic allocation | Exception required | OpenCV matrices/conversion, vectors, strings, `make_shared` and `make_unique` may allocate. Frequency, maximum bytes and allocation-failure behavior are unmeasured. |
 | 4 — Short/cohesive functions | Not fully measured | State/session helpers are cohesive; `WindowsCapture::open` and COM/backend functions are substantial. No automated function-length/complexity metrics run. |
 | 5 — Assertions | Pending review | Runtime inputs and HRESULT/status results are checked. No artificial assertions were added; invariant/assertion review remains pending. |

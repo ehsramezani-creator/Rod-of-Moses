@@ -18,8 +18,9 @@ namespace
     class ComPointerArray
     {
     public:
-        explicit ComPointerArray(IMFActivate** values = nullptr)
-            : values_(values)
+        ComPointerArray(IMFActivate** values, UINT32 count)
+            : values_(values),
+              count_(count)
         {
         }
 
@@ -28,8 +29,13 @@ namespace
             if (!values_)
                 return;
 
-            // MFEnumDeviceSources returns one reference per activation object.
-            // The caller knows the count and releases each object separately.
+            // Release every COM activation, including entries beyond the
+            // bounded number of devices inspected by this provider.
+            for (UINT32 index = 0; index < count_; ++index)
+            {
+                if (values_[index])
+                    values_[index]->Release();
+            }
             CoTaskMemFree(values_);
         }
 
@@ -38,6 +44,7 @@ namespace
 
     private:
         IMFActivate** values_;
+        UINT32 count_;
     };
 
     class MfSession
@@ -64,7 +71,7 @@ namespace
                 CoUninitialize();
         }
 
-        bool valid() const { return started_; }
+        [[nodiscard]] bool valid() const { return started_; }
 
     private:
         bool ownsCom_ = false;
@@ -139,7 +146,7 @@ WindowsCameraDeviceProvider::enumerate()
     if (FAILED(enumResult) || !activations)
         return devices;
 
-    ComPointerArray activationArray(activations);
+    ComPointerArray activationArray(activations, count);
 
     constexpr UINT32 MaxEnumeratedDevices = 64U;
     const UINT32 boundedCount = std::min(count, MaxEnumeratedDevices);
@@ -164,7 +171,6 @@ WindowsCameraDeviceProvider::enumerate()
             devices.push_back(std::move(device));
         }
 
-        activations[i]->Release();
     }
 #endif
 
