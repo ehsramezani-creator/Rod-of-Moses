@@ -613,11 +613,12 @@ struct WebcamCapture::WindowsCapture
     bool open(const std::string& symbolicLink)
     {
         close();
-        ownerThread = std::this_thread::get_id();
 
         try
         {
             HRESULT hr = initializeMediaFoundation();
+            if (SUCCEEDED(hr))
+                ownerThread = std::this_thread::get_id();
             if (SUCCEEDED(hr))
                 hr = createMediaSource(symbolicLink);
             if (SUCCEEDED(hr))
