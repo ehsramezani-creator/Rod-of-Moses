@@ -105,17 +105,28 @@ namespace
         return result;
     }
 
+    struct CoTaskMemDeleter
+    {
+        void operator()(wchar_t* value) const noexcept
+        {
+            if (value)
+                CoTaskMemFree(value);
+        }
+    };
+
     std::string readAttribute(IMFActivate* device, REFGUID key)
     {
-        wchar_t* value = nullptr;
-        UINT32 length = 0;
-
-        if (FAILED(device->GetAllocatedString(key, &value, &length)) || !value)
+        if (!device)
             return {};
 
-        const std::string result = toUtf8(value, length);
-        CoTaskMemFree(value);
-        return result;
+        wchar_t* rawValue = nullptr;
+        UINT32 length = 0;
+        const HRESULT result = device->GetAllocatedString(key, &rawValue, &length);
+        std::unique_ptr<wchar_t, CoTaskMemDeleter> value(rawValue);
+        if (FAILED(result) || !value)
+            return {};
+
+        return toUtf8(value.get(), length);
     }
 }
 
@@ -132,8 +143,13 @@ WindowsCameraDeviceProvider::enumerate()
         return devices;
 
     IMFAttributes* attributes = nullptr;
-    if (FAILED(MFCreateAttributes(&attributes, 1)) || !attributes)
+    const HRESULT createResult = MFCreateAttributes(&attributes, 1);
+    if (FAILED(createResult) || !attributes)
+    {
+        if (attributes)
+            attributes->Release();
         return devices;
+    }
 
     const HRESULT setResult = attributes->SetGUID(
         MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
