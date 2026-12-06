@@ -1,6 +1,7 @@
 #include "RecordedFrameSource.h"
 
 #include <algorithm>
+#include <cassert>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -10,6 +11,18 @@ namespace recorded
 {
 namespace
 {
+
+void assertValidRangeState(double startMilliseconds,
+                           double endMilliseconds) noexcept
+{
+    // [0, 0) is the inactive/default range sentinel.
+    assert(std::isfinite(startMilliseconds));
+    assert(std::isfinite(endMilliseconds));
+    assert(startMilliseconds >= 0.0);
+    assert(endMilliseconds >= 0.0);
+    assert((startMilliseconds == 0.0 && endMilliseconds == 0.0) ||
+           endMilliseconds > startMilliseconds);
+}
 
 bool isFinitePositive(double value) noexcept
 {
@@ -82,6 +95,7 @@ bool RecordedFrameSource::open()
     close();
     rangeStartMilliseconds_ = 0.0;
     rangeEndMilliseconds_ = 0.0;
+    assertValidRangeState(rangeStartMilliseconds_, rangeEndMilliseconds_);
 
     if (filePath_.empty())
         return false;
@@ -109,6 +123,7 @@ bool RecordedFrameSource::open()
 
 bool RecordedFrameSource::read(framecore::RawFrame& frame)
 {
+    assertValidRangeState(rangeStartMilliseconds_, rangeEndMilliseconds_);
     frame.image.release();
     frame.mediaTimestamp.reset();
     frame.capturedAt = std::chrono::steady_clock::time_point{};
@@ -361,6 +376,7 @@ bool RecordedFrameSource::reopenAndSeekFrame(double framePosition)
 
 bool RecordedFrameSource::seekMilliseconds(double milliseconds)
 {
+    assertValidRangeState(rangeStartMilliseconds_, rangeEndMilliseconds_);
     if (!capture_.isOpened() || !std::isfinite(milliseconds) ||
         milliseconds < 0.0)
     {
@@ -429,6 +445,7 @@ bool RecordedFrameSource::setRangeMilliseconds(
     double startMilliseconds,
     double endMilliseconds)
 {
+    assertValidRangeState(rangeStartMilliseconds_, rangeEndMilliseconds_);
     if (!capture_.isOpened() || !std::isfinite(startMilliseconds) ||
         !std::isfinite(endMilliseconds) || startMilliseconds < 0.0 ||
         endMilliseconds <= startMilliseconds)
@@ -452,6 +469,7 @@ bool RecordedFrameSource::setRangeMilliseconds(
 
     rangeStartMilliseconds_ = startMilliseconds;
     rangeEndMilliseconds_ = endMilliseconds;
+    assertValidRangeState(rangeStartMilliseconds_, rangeEndMilliseconds_);
     return true;
 }
 
