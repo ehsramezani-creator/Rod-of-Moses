@@ -1,7 +1,7 @@
 # A-Webcam — Webcam Input-Source Module
 
 **Reference:** `develop:InputSource/WebcamCapture`  
-**Status:** Source ported/adapted into v3; build, tests and runtime qualification pending.
+**Status:** Source ported/adapted into v3; focused async-core tests and CI validation have been added. Full module build, Windows Media Foundation qualification and real-camera tests remain pending.
 
 ## 1. Responsibility
 
@@ -17,13 +17,20 @@ A-Webcam/
 ├── CMakeLists.txt
 ├── include/
 │   ├── WebcamCapture.h
-│   ├── WebcamFrameSource.h
+│   └── WebcamFrameSource.h
 └── src/
-    ├── AsyncSourceReaderSession.cpp
     ├── WebcamCapture.cpp
     ├── WebcamFrameSource.cpp
-    └── WindowsCameraDeviceProvider.cpp
+    ├── WindowsCameraDeviceProvider.cpp
+    ├── WindowsCameraDeviceProvider.h
+    ├── AsyncSourceReaderSession.cpp
+    └── detail/
+        ├── AsyncFrameState.h
+        ├── AsyncSourceReaderCallback.h
+        └── AsyncSourceReaderSession.h
 ```
+
+Project-level tests live outside the runtime module at `Tests/01-InputSource/A-Webcam/`.
 
 | File | Responsibility |
 |---|---|
@@ -34,7 +41,7 @@ A-Webcam/
 | `detail/AsyncSourceReaderCallback.h` | Private declaration for constructing the COM Source Reader callback |
 | `detail/AsyncSourceReaderSession.h/.cpp` | Private scheduling of asynchronous Source Reader reads and flush/callback draining |
 
-The old `InputSource/WebcamCapture/main.cpp`, standalone `app/main.cpp`, `app/WebcamFrameIntegrationTest.cpp` and module-local tests are intentionally not copied. They are legacy/demo/test assets, not runtime provider responsibilities. Tests are deferred to the project-level test structure selected for v3.
+The old `InputSource/WebcamCapture/main.cpp`, standalone `app/main.cpp`, `app/WebcamFrameIntegrationTest.cpp` and module-local tests are intentionally not copied. They are legacy/demo/test assets, not runtime provider responsibilities. Focused async-state/session tests are maintained in the project-level `Tests/01-InputSource/A-Webcam/` directory.
 
 ## 3. Backend behavior
 
@@ -46,7 +53,7 @@ The Windows path uses Media Foundation device enumeration and an asynchronous `I
 2. Enumerate video-capture devices and read their friendly names and symbolic links.
 3. Open the selected device by its provider-issued symbolic link, not by its UI ordinal.
 4. Create an asynchronous Source Reader callback.
-5. Request RGB32 samples, copy the sample buffer to an owned BGRA `cv::Mat`, then convert it to BGR.
+5. Request RGB32 samples, validate frame dimensions/stride/buffer lengths, reuse a callback-owned BGRA scratch matrix, then convert the sample to an owned BGR `cv::Mat`.
 6. Deliver the frame and a monotonic arrival timestamp.
 
 Device processing/probing is capped at 64 entries. The provider still releases every COM activation returned by Media Foundation, including entries beyond the processing cap. If a selected device has a Media Foundation symbolic link and opening it fails, the provider reports failure; it does not silently select another camera. The OpenCV index path remains available when a caller explicitly supplies a camera without a symbolic link. Windows OpenCV fallback has not been qualified.
@@ -59,6 +66,8 @@ Discovery probes OpenCV camera backends returned by `cv::videoio_registry::getCa
 
 - Successful reads return an owned BGR `cv::Mat`; the Media Foundation path converts RGB32/BGRA to BGR.
 - The provider moves the decoded matrix into `RawFrame`, avoiding the extra clone in the develop implementation.
+- The BGRA scratch matrix is reused by the serial Source Reader sample callback. The BGR output still needs owned storage for transfer to the consumer, so OpenCV may allocate per delivered frame.
+- Windows frames are limited to 16,384 pixels per dimension and a 256 MiB maximum BGRA input buffer; unsupported or oversized layouts are rejected.
 - `capturedAt` is a `std::chrono::steady_clock` arrival timestamp.
 - `mediaTimestamp` is cleared; this live-camera provider has no qualified media timeline timestamp.
 - A Windows symbolic link is reported as a stable provider-issued `sourceId`. An OpenCV camera index is not treated as stable identity.
@@ -88,7 +97,7 @@ find_package(OpenCV 4 REQUIRED COMPONENTS
 find_package(Threads REQUIRED)
 ```
 
-OpenCV and FrameCore are public usage requirements because their types appear in the public Webcam interface.
+OpenCV and FrameCore are public usage requirements because their types appear in the public Webcam interface. Windows camera enumeration and asynchronous Media Foundation headers are private implementation details under `src/` and are not exported through the target's public include directory.
 
 ### Windows SDK / operating system
 
@@ -113,7 +122,7 @@ The static target is `WebcamCapture`. Private implementation headers are stored 
 
 On Windows, Media Foundation and COM import libraries are linked privately. FrameCore and OpenCV are public because public headers expose their types.
 
-The v3 repository currently has no root CMake build, no `Modules/01-InputSource/CMakeLists.txt`, and no v3 FrameCore target/header. Therefore this target cannot yet be configured or built from v3. CMake presence is not build evidence.
+The v3 repository currently has no root CMake build, no `Modules/01-InputSource/CMakeLists.txt`, and no v3 FrameCore target/header. Therefore the complete `WebcamCapture` target cannot yet be configured or built from v3. The independent async-core test target can be configured separately using OpenCV 4 core and Threads.
 
 ## 7. Power of 10 source review
 
@@ -122,19 +131,21 @@ This is a source-level review against `Documents/01-Power-of-10.md`, not a forma
 | Rule | Assessment | Evidence / limitation |
 |---|---|---|
 | 1 — Simple control flow | Partial | No explicit `goto`, `setjmp` or `longjmp`; full call-graph/indirect-recursion analysis not run. |
-| 2 — Bounded loops | Partial; shutdown exception | Device processing/probing capped at 64; COM activation cleanup follows the count returned by the OS API; pixel-copy loop is bounded by validated frame height. Backend calls/callbacks are external. Flush and callback-drain waits have no timeout, so Close is not bounded. |
-| 3 — Dynamic allocation | Exception required | OpenCV matrices/conversion, vectors, strings, `make_shared` and `make_unique` may allocate. Frequency, maximum bytes and allocation-failure behavior are unmeasured. |
-| 4 — Short/cohesive functions | Not fully measured | State/session helpers are cohesive; `WindowsCapture::open` and COM/backend functions are substantial. No automated function-length/complexity metrics run. |
-| 5 — Assertions | Pending review | Runtime inputs and HRESULT/status results are checked. No artificial assertions were added; invariant/assertion review remains pending. |
-| 6 — Smallest scope | Source-level review only | Mutable capture/callback state is instance-owned; operation temporaries are local. Concurrency/lifetime review needs targeted tests. |
-| 7 — Inputs/results | Source-level improvements | Probe counts and conversion dimensions/lengths are checked; important API results are marked `[[nodiscard]]`. The bool read API still conflates no-frame and failure states. |
+| 2 — Bounded loops | Partial; shutdown exception | Device processing/probing capped at 64; COM activation cleanup follows the count returned by the OS API; pixel-copy loop is bounded by validated frame height and frame-size limits. Backend calls/callbacks are external. Flush and callback-drain waits remain unbounded because releasing COM callback state on timeout would risk use-after-free; bounded containment requires a parent process boundary. |
+| 3 — Dynamic allocation | Exception required | BGRA scratch storage is reused within the callback; the owned BGR output, OpenCV conversion internals, vectors, strings, `make_shared` and `make_unique` may still allocate. Windows input buffer size is capped at 256 MiB and exceptions in sample conversion are converted to failure. OpenCV allocator behavior and peak process memory are not measured. |
+| 4 — Short/cohesive functions | Partial | `WindowsCapture::open` is now an orchestration function delegating COM startup, source creation, reader creation and media-type configuration to cohesive helpers. `copySampleToBgr`, `WindowsCapture::close` and discovery still need a full complexity/line-count review. |
+| 5 — Assertions | Partial | Frame-layout preconditions and callback-count invariants are asserted, with runtime validation/recovery kept separate. The complete function-by-function assertion review remains open; no meaningless two-assertions-per-function padding was added. |
+| 6 — Smallest scope | Source-level improvement | Mutable capture/callback state is instance-owned. WebcamCapture is explicitly non-thread-safe; an opened Windows capture enforces same-thread open/read/release/destruction to preserve COM apartment ownership. The host must honor that contract. |
+| 7 — Inputs/results | Improved; API exception remains | Frame dimensions, stride, buffer lengths and Media Foundation object creation results are checked. COM memory is released through RAII and shutdown HRESULT failures are sent to the Windows debug output. The shared bool read API still conflates no-frame and failure states. |
 | 8 — Preprocessor | Platform branches localized | Windows-specific implementation is isolated behind `_WIN32`; no project-specific macro metaprogramming. |
-| 9 — Pointers/ownership | Explicit platform exception | COM interface pointers and callback are required by Media Foundation. Ownership is localized; callback lifetime depends on flush/drain coordination. |
-| 10 — Diagnostics/static analysis | Not verified | CMake enables `/W4 /permissive-` or `-Wall -Wextra -Wpedantic`; no v3 build, warning report or static-analysis run exists. |
+| 9 — Pointers/ownership | Explicit platform exception | COM interface pointers and the COM callback are required by Media Foundation and remain localized in `src`. The Source Reader owns callback references; the module retains state/session resources until callback drain. |
+| 10 — Diagnostics/static analysis | Partially automated | A project-level standalone async-core test target and GitHub Actions Debug/Release workflow were added. The workflow does not compile the Windows Media Foundation implementation or the complete FrameCore-linked module. Static analysis and real-camera qualification remain pending. |
 
-### Lifecycle limitation
+### Lifecycle and threading limitations
 
-Asynchronous sample delivery does not prove bounded shutdown. `waitForFlush()` and `waitForReadAndCallbacks()` wait without a timeout. If a required callback never completes, Close may wait indefinitely. Worker-process termination in a future parent architecture may provide containment, but it does not prove bounded cancellation inside A-Webcam. The lifecycle contract therefore remains fail-closed/unqualified; no Open, Read or Close operation is marked bounded without backend-specific evidence.
+Asynchronous sample delivery does not prove bounded shutdown. `waitForFlush()` and `waitForReadAndCallbacks()` wait without a timeout. If a required callback never completes, Close may wait indefinitely. Releasing the Source Reader, callback or state after a timeout would risk use-after-free; therefore the provider deliberately retains the safe drain wait. Bounded containment requires the future parent Worker/process boundary and is not claimed inside A-Webcam.
+
+COM initialization and Media Foundation interface use are thread-affine. An opened Windows `WebcamCapture` must be opened, read, released and destroyed on the same thread. A wrong-thread close fails fast rather than releasing COM resources from an invalid apartment. The class is not thread-safe.
 
 ## 8. Verification and deferred work
 
@@ -144,13 +155,17 @@ Asynchronous sample delivery does not prove bounded shutdown. `waitForFlush()` a
 - Windows Media Foundation discovery and asynchronous Source Reader support are included.
 - The adapter consumes the shared FrameCore contract without copying FrameCore or Worker code into A-Webcam.
 - CMake declares OpenCV and Windows SDK dependencies and requires parent-owned FrameCore.
-- Enumeration/probing is capped at 64; failed reads clear output and successful reads move frame storage.
+- Private implementation headers are kept under `src/`; only Webcam public interfaces remain under `include/`.
+- Enumeration/probing is capped at 64; frame dimensions, stride and buffer lengths are validated; failed reads clear output and successful reads move frame storage.
+- A reusable callback-owned BGRA scratch matrix reduces recurring temporary allocation.
+- Project-level async-state/session tests and a Debug/Release GitHub Actions workflow have been added.
 - Standalone demos and module-local tests are not copied.
 
 ### Not verified
 
-- v3 Debug/Release configure/build.
-- Unit/integration tests or real-camera tests.
+- Full v3 Debug/Release module configure/build (the parent FrameCore target is absent).
+- Execution result of the newly added GitHub Actions test workflow.
+- Windows Media Foundation compile and real-camera tests.
 - Windows Media Foundation on supported Windows versions/drivers.
 - Non-Windows OpenCV backends or Windows OpenCV fallback.
 - Callback race/lifetime stress, disconnect/reconnect and device removal.
@@ -163,9 +178,10 @@ Resume after A-Recorded, A-Webcam and A-Direct have all completed module-level i
 
 1. Finalize FrameCore contracts, error/EOF semantics, frame ownership and module boundaries.
 2. Add parent `Modules/01-InputSource/CMakeLists.txt` and integrate all providers.
-3. Add project-level Webcam tests outside this runtime module for discovery, invalid/removed devices, open/read/close, output clearing, identity, callback errors, flush and reconnect.
-4. Run Debug/Release builds and tests plus static analysis in GitHub Actions, retaining reports.
-5. Validate real cameras on Windows and representative OpenCV backends on non-Windows; separately qualify any Windows OpenCV fallback.
-6. Revisit all ten rules with call-graph, complexity, allocation and lifecycle evidence.
+3. Extend the project-level tests for discovery, invalid/removed devices, output clearing, identity, actual Media Foundation callback races, flush and reconnect.
+4. Add Windows CI that compiles the complete Webcam target once FrameCore and parent CMake integration exist.
+5. Run Debug/Release builds and tests plus static analysis in GitHub Actions, retaining reports.
+6. Validate real cameras on Windows and representative OpenCV backends on non-Windows; separately qualify any Windows OpenCV fallback.
+7. Revisit all ten rules with call-graph, complexity, allocation and lifecycle evidence.
 
-**Current disposition:** Webcam runtime source has been ported into v3, but A-Webcam remains unbuilt, untested and not runtime-qualified. Full Power of 10 compliance and bounded lifecycle are not claimed.
+**Current disposition:** Focused asynchronous state/session tests have been added but their CI result is not yet verified here. The complete A-Webcam target remains unbuilt because v3 lacks parent FrameCore/CMake integration; Windows Media Foundation and real-camera behavior remain unqualified. Full Power of 10 compliance and bounded Close are not claimed.
