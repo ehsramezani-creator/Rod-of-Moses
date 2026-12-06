@@ -72,6 +72,86 @@ cv::Mat resizeSpatially(
     return canvas;
 }
 
+CoordinateTransformV1 makeCoordinateTransform(
+    const framecore::StandardFrame& source,
+    const framecore::SourceDescriptor& descriptor,
+    int targetWidth,
+    int targetHeight,
+    AspectRatioPolicy policy)
+{
+    CoordinateTransformV1 transform;
+    transform.inputWidth = targetWidth;
+    transform.inputHeight = targetHeight;
+    transform.outputWidth = source.image.cols;
+    transform.outputHeight = source.image.rows;
+    transform.sourceName = source.sourceName;
+    transform.sourceId = descriptor.sourceId;
+    transform.frameSequence = source.sequence;
+    transform.sourceGeneration = descriptor.sourceGeneration;
+    transform.sourceSessionId = descriptor.sourceSessionId;
+
+    if (source.image.cols == targetWidth && source.image.rows == targetHeight)
+    {
+        transform.operation = CoordinateTransformOperation::Identity;
+        transform.validInputRegion = {
+            0.0, 0.0, static_cast<double>(targetWidth), static_cast<double>(targetHeight)};
+        return transform;
+    }
+
+    if (policy == AspectRatioPolicy::Stretch)
+    {
+        transform.operation = CoordinateTransformOperation::Stretch;
+        transform.matrix = {
+            static_cast<double>(source.image.cols) / targetWidth, 0.0, 0.0,
+            0.0, static_cast<double>(source.image.rows) / targetHeight, 0.0
+        };
+        transform.validInputRegion = {
+            0.0, 0.0, static_cast<double>(targetWidth), static_cast<double>(targetHeight)};
+        return transform;
+    }
+
+    const double scaleX = static_cast<double>(targetWidth) / source.image.cols;
+    const double scaleY = static_cast<double>(targetHeight) / source.image.rows;
+    const double scale = policy == AspectRatioPolicy::Crop
+        ? std::max(scaleX, scaleY)
+        : std::min(scaleX, scaleY);
+    const int scaledWidth = std::max(
+        1, static_cast<int>(std::lround(source.image.cols * scale)));
+    const int scaledHeight = std::max(
+        1, static_cast<int>(std::lround(source.image.rows * scale)));
+    const double actualScaleX =
+        static_cast<double>(scaledWidth) / source.image.cols;
+    const double actualScaleY =
+        static_cast<double>(scaledHeight) / source.image.rows;
+
+    if (policy == AspectRatioPolicy::Crop)
+    {
+        const int left = (scaledWidth - targetWidth) / 2;
+        const int top = (scaledHeight - targetHeight) / 2;
+        transform.operation = CoordinateTransformOperation::Crop;
+        transform.matrix = {
+            1.0 / actualScaleX, 0.0, left / actualScaleX,
+            0.0, 1.0 / actualScaleY, top / actualScaleY
+        };
+        transform.validInputRegion = {
+            0.0, 0.0, static_cast<double>(targetWidth), static_cast<double>(targetHeight)};
+        return transform;
+    }
+
+    const int left = (targetWidth - scaledWidth) / 2;
+    const int top = (targetHeight - scaledHeight) / 2;
+    transform.operation = CoordinateTransformOperation::Preserve;
+    transform.matrix = {
+        1.0 / actualScaleX, 0.0, -left / actualScaleX,
+        0.0, 1.0 / actualScaleY, -top / actualScaleY
+    };
+    transform.validInputRegion = {
+        static_cast<double>(left), static_cast<double>(top),
+        static_cast<double>(scaledWidth), static_cast<double>(scaledHeight)
+    };
+    return transform;
+}
+
 cv::Mat convertOutput(const cv::Mat& bgr, PixelFormat format)
 {
     cv::Mat output;
@@ -133,16 +213,22 @@ FrameNormalizationResult FrameNormalizer::normalize(
         result.frame.image = convertOutput(spatiallyNormalized, profile.pixelFormat());
         result.frame.pixelFormat = profile.pixelFormat();
         result.frame.colorSpace = profile.colorSpace();
+        result.frame.mediaTimestamp = source.mediaTimestamp;
         result.frame.capturedAt = source.capturedAt;
         result.frame.normalizedAt = std::chrono::steady_clock::now();
         result.frame.sourceName = source.sourceName;
         result.frame.sourceDescriptor = sourceDescriptor;
         result.frame.sequence = source.sequence;
+        result.frame.coordinateTransform = makeCoordinateTransform(
+            source, sourceDescriptor, targetWidth, targetHeight,
+            profile.aspectRatioPolicy());
 
-        if (!result.frame.isValid())
+        if (!result.frame.isValid() ||
+            !result.frame.coordinateTransform->isValid())
         {
             result.frame = NormalizedFrame{};
-            result.errors.emplace_back("Normalization produced an output that violates the NormalizedFrame contract.");
+            result.errors.emplace_back(
+                "Normalization produced an output that violates the NormalizedFrame or coordinate-transform contract.");
         }
     }
     catch (const cv::Exception& exception)

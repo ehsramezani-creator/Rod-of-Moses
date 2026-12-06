@@ -1,0 +1,136 @@
+# Screen-Region Model
+
+**Status:** Conceptual classification and data model; detection implementation not established  
+**Created:** 2026-11-18  
+**Target context:** WoW WotLK 3.3.5a screenshots and video frames
+
+## 1. Purpose
+
+Classify visual information by the stability of its displayed location in image-frame coordinates. This describes where information appears, not what it means and not which algorithm must extract it.
+
+## 2. Primary groups
+
+### Fixed Screen Regions
+
+Information displayed in a relatively stable position/area under a specified UI layout.
+
+Examples:
+- Character and target frames.
+- Minimap.
+- Quest tracker.
+- Action bars.
+- Party/raid frames.
+- Chat window.
+- Conditional windows such as inventory or dialogs.
+
+Subtypes:
+- **Always-present Fixed:** normally visible continuously.
+- **Conditional Fixed:** appears only under specified conditions but remains spatially stable while visible.
+
+A fixed region's content may change. A health bar remains a fixed region even while its displayed value changes.
+
+### Dynamic Screen Regions
+
+Visual elements whose image coordinates vary as the scene, camera, entities, or effects change.
+
+Examples:
+- Player character and entities in the 3D scene.
+- Enemies, NPCs, other players.
+- World objects and interactables.
+- Floating indicators and combat text.
+- Moving spell effects and environmental events.
+
+Subtypes:
+- **World-anchored Dynamic:** belongs to the game world; projected screen position changes with camera/player motion.
+- **Screen-moving Overlay:** an overlay whose displayed position moves, such as floating combat text.
+
+A tree stationary in the game world can still be Dynamic in screen coordinates when the camera moves.
+
+## 3. Classification rules
+
+1. Classify spatial stability in image-frame coordinates, not physical/world movement.
+2. Separate location stability from content stability.
+3. A conditional panel can be Fixed while visible.
+4. Camera motion may make world-stationary objects Dynamic on screen.
+5. Screen coordinates are not game-world coordinates.
+6. Bind every classification to a known UI layout, resolution, aspect ratio, and UI scale.
+7. If evidence is insufficient, use **Needs Investigation**.
+8. Non-visual information (game APIs, structured logs, memory, external data) must be cataloged separately.
+
+## 4. Region record schema
+
+For each region/element, record:
+- Stable Element ID and display name.
+- Description of information to extract.
+- Primary group: Fixed | Dynamic | Needs Investigation.
+- Subtype.
+- Expected bounds and coordinate system.
+- Pixel coordinates or normalized coordinates relative to image width/height.
+- Resolution/aspect-ratio/UI-scale dependencies.
+- Visibility conditions.
+- Spatial behavior across consecutive frames.
+- Candidate processing methods (ROI, OCR, detection, tracking, segmentation, etc.).
+- Confidence and validation state.
+- Example frame references and annotation provenance.
+- Last reviewed date and target configuration.
+
+Normalized coordinates can support resolution scaling, but must not be treated as accurate calibration when layout or UI scale changes.
+
+## 5. Candidate processing relationships
+
+| Region behavior | Possible methods |
+|---|---|
+| Fixed UI panel | ROI extraction, OCR, icon recognition, bar/value analysis |
+| Dynamic entities | Detection, tracking, segmentation, multi-frame analysis |
+| Both | Classification or task-specific methods depending on evidence |
+
+These are candidate relationships, not algorithm assignments. Select methods from tested candidate implementations and their actual input/output requirements.
+
+## 6. Validation procedure
+
+1. Capture multiple representative frames under the target UI configuration.
+2. Record resolution, aspect ratio, UI scale, window mode, and layout customizations.
+3. Annotate region bounds and visibility conditions.
+4. Compare coordinates across frames and controlled camera movement.
+5. Classify Fixed/Dynamic only after evidence.
+6. For Dynamic items, track positional behavior across time and occlusion.
+7. Recalibrate after relevant UI/layout/resolution changes.
+8. Store examples and annotation provenance so classifications are reproducible.
+
+## 7. Relationship to the other architecture layers
+
+- The Screen-Region Model describes spatial behavior.
+- CV algorithms extract visual information.
+- The World State Model converts observations into semantic state.
+- Game Skills consume semantic state to complete tasks.
+
+A Game Skill should not be coupled to a raw ROI coordinate or a private algorithm data structure. It should consume a stable semantic representation.
+
+On current develop, Adaptor phase 1 carries a version-1 affine transform from NormalizedFramePixels back to StandardFramePixels, including the actual resize/crop/padding operation and valid-content region. TemplateMatchingOutputV2 identifies its rectangle coordinate space and carries the transform snapshot. AlgorithmManagement PreparedFrame still exposes a separate CoordinateMapping back to BaseFrame; that preparation path is not connected to the active Adaptor/AlgorithmConnector contract. SourceDescriptor still does not provide the desktop/window origin and client-area geometry needed to map BaseFrame pixels to desktop coordinates. Before using CV detections for screen actions, the remaining chain must propagate source-session identity and exact source-geometry revisions (the dispatcher generation is already available in TemplateMatchingOutputV2 results) through captured source frame → client area/window → desktop coordinates. Do not infer this geometry from frame dimensions; see document 10 Section 26.28 and ENG-R28.
+
+## 8. Current status and limits
+
+This model is conceptual. It does not mean Fixed/Dynamic region detection, ROI calibration, OCR, object tracking, or WoW HUD understanding is implemented. No specific algorithm is selected by this document. Actual classifications require representative captures under the target configuration.
+
+## 9. Historical source provenance
+
+The original region definitions and workflow came from `doc/screen-regions.txt`, with related Game Skill/World State concepts in `doc/ap.txt` and CV method context in `doc/algorithms.txt`. These paths are historical source identities; the former source files are not present as active bodies on develop. This document is the canonical screen-region model, with related semantic and algorithm context in documents 03 and 04.
+
+## 10. External references
+
+OpenCV 4.12 separates image processing and video I/O modules and documents its core CV API areas: https://docs.opencv.org/4.12.0/index.html  
+OpenCV's introduction demonstrates VideoCapture and image operations such as color conversion: https://docs.opencv.org/doc/doxygen/html/d1/dfb/intro.html
+
+These references support the processing vocabulary only; region definitions and labels must be validated from project captures.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.

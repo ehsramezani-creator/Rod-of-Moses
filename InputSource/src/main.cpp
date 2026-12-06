@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QFileInfo>
 #include <QWidget>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -43,12 +44,12 @@
 #include "Adaptor/AlgorithmInputSpec.h"
 #include "Adaptor/ProcessingProfile.h"
 #include "Adaptor/AdaptorWindow.h"
-#include "AlgorithmConnector/AlgorithmDispatcher.h"
-#include "TemplateMatching/TemplateMatchingConnector.h"
-#include "TemplateImageLoader.h"
-#include "TemplateMatchingResultHandler.h"
-#include "TemplateMatchingRuntime.h"
+#include "AlgorithmManagement/AlgorithmManagementWindow.h"
 #include "AdaptorForwardingGate.h"
+#ifdef _WIN32
+#include "CapturePipeline.h"
+#include <QThread>
+#endif
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -58,17 +59,18 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <winrt/base.h>
-#include "DirectFrameSource.h"
 #endif
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <exception>
+#include <functional>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -164,6 +166,82 @@ QPixmap createConnectionIcon(bool online, const QColor& color)
     return pixmap;
 }
 } // namespace
+
+#ifdef _WIN32
+bool makeDirectWindowConfiguration(
+    HWND window,
+    captureipc::SourceConfiguration& configuration,
+    QString& error)
+{
+    if (!IsWindow(window))
+    {
+        error = QStringLiteral("The selected window no longer exists.");
+        return false;
+    }
+
+    DWORD processId = 0;
+    if (GetWindowThreadProcessId(window, &processId) == 0 || processId == 0)
+    {
+        error = QStringLiteral("Could not identify the selected window process.");
+        return false;
+    }
+
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
+    if (!process)
+    {
+        error = QStringLiteral("Could not open the selected window process for identity verification.");
+        return false;
+    }
+
+    FILETIME creationTime{}, exitTime{}, kernelTime{}, userTime{};
+    const BOOL gotTimes = GetProcessTimes(
+        process, &creationTime, &exitTime, &kernelTime, &userTime);
+    CloseHandle(process);
+    if (!gotTimes)
+    {
+        error = QStringLiteral("Could not snapshot the selected process creation time.");
+        return false;
+    }
+
+    wchar_t className[1024]{};
+    const int classLength = GetClassNameW(window, className,
+        static_cast<int>(sizeof(className) / sizeof(className[0])));
+    if (classLength <= 0)
+    {
+        error = QStringLiteral("Could not snapshot the selected window class.");
+        return false;
+    }
+
+    const int utf8Length = WideCharToMultiByte(
+        CP_UTF8, WC_ERR_INVALID_CHARS, className, classLength,
+        nullptr, 0, nullptr, nullptr);
+    if (utf8Length <= 0)
+    {
+        error = QStringLiteral("Could not encode the selected window class as UTF-8.");
+        return false;
+    }
+
+    std::string windowClass(static_cast<std::size_t>(utf8Length), '\0');
+    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, className,
+        classLength, windowClass.data(), utf8Length, nullptr, nullptr) != utf8Length)
+    {
+        error = QStringLiteral("Could not complete the selected window class snapshot.");
+        return false;
+    }
+
+    ULARGE_INTEGER creation{};
+    creation.LowPart = creationTime.dwLowDateTime;
+    creation.HighPart = creationTime.dwHighDateTime;
+    configuration = {};
+    configuration.type = captureipc::WorkerSourceType::DirectWindow;
+    configuration.windowHandle = static_cast<std::uint64_t>(
+        reinterpret_cast<std::uintptr_t>(window));
+    configuration.targetProcessId = processId;
+    configuration.processCreationTime = creation.QuadPart;
+    configuration.windowClassUtf8 = std::move(windowClass);
+    return true;
+}
+#endif
 
 #ifdef _WIN32
 struct WindowEntry
@@ -300,8 +378,9 @@ public:
         offlineLayout->setContentsMargins(4, 0, 4, 0);
         offlineIconLabel_ = new QLabel(offlineStatusWidget_);
         offlineIconLabel_->setPixmap(createConnectionIcon(false, QColor(220, 45, 45)));
-        auto* offlineText = new QLabel("OFFLINE", offlineStatusWidget_);
+        auto* offlineText = new QLabel("ADAPTOR INACTIVE", offlineStatusWidget_);
         offlineText->setStyleSheet("font-weight: bold; color: #e53935;");
+        offlineStatusWidget_->setToolTip("Adaptor forwarding is inactive.");
         offlineLayout->addWidget(offlineIconLabel_);
         offlineLayout->addWidget(offlineText);
 
@@ -310,8 +389,9 @@ public:
         onlineLayout->setContentsMargins(4, 0, 4, 0);
         onlineIconLabel_ = new QLabel(onlineStatusWidget_);
         onlineIconLabel_->setPixmap(createConnectionIcon(true, QColor(45, 190, 105)));
-        auto* onlineText = new QLabel("ONLINE STREAM", onlineStatusWidget_);
+        auto* onlineText = new QLabel("ADAPTOR FORWARDING", onlineStatusWidget_);
         onlineText->setStyleSheet("font-weight: bold; color: #2dbd69;");
+        onlineStatusWidget_->setToolTip("New source frames are being forwarded to the Adaptor.");
         onlineLayout->addWidget(onlineIconLabel_);
         onlineLayout->addWidget(onlineText);
 
@@ -337,15 +417,14 @@ public:
 
         statusLabel_ = new QLabel("Ready");
         mainLayout->addWidget(statusLabel_);
-        algorithmResultLabel_ = new QLabel("Template Matching: waiting for template");
-        mainLayout->addWidget(algorithmResultLabel_);
-        pipelineLabel_ = new QLabel("Pipeline: initializing");
-        mainLayout->addWidget(pipelineLabel_);
+        adaptorStatusLabel_ = new QLabel("Adaptor: initializing");
+        mainLayout->addWidget(adaptorStatusLabel_);
         auto* buttonLayout = new QHBoxLayout();
-        selectTemplateButton_ = new QPushButton("Select Template");
-        templateStatusLabel_ = new QLabel("Template: not selected");
-        buttonLayout->addWidget(selectTemplateButton_);
-        buttonLayout->addWidget(templateStatusLabel_, 1);
+        algorithmManagerButton_ = new QPushButton("AlgorithmManager");
+        algorithmManagerButton_->setEnabled(false);
+        algorithmManagerButton_->setToolTip(
+            "Open the separate Algorithm Management window while Adaptor is active.");
+        buttonLayout->addWidget(algorithmManagerButton_);
         confirmButton_ = new QPushButton("Active Adaptor");
         confirmButton_->setToolTip(
             "Start sending the currently previewed source frames to the Adaptor.");
@@ -360,16 +439,15 @@ public:
 
         frameTimer_ = new QTimer(this);
         frameTimer_->setInterval(30);
-        statusBlinkTimer_ = new QTimer(this);
-        statusBlinkTimer_->setInterval(500);
-        connect(statusBlinkTimer_, &QTimer::timeout, this, [this]()
+        statusRefreshTimer_ = new QTimer(this);
+        statusRefreshTimer_->setInterval(500);
+        connect(statusRefreshTimer_, &QTimer::timeout, this, [this]()
         {
-            statusBlinkOn_ = !statusBlinkOn_;
-            updateStreamStatusWidgets();
+            updateAdaptorForwardingStatusWidgets();
         });
-        statusBlinkTimer_->start();
+        statusRefreshTimer_->start();
         frameTimer_->setTimerType(Qt::PreciseTimer);
-        initializePipeline();
+        initializeAdaptor();
 
         startTimeSpinBox_->installEventFilter(this);
         endTimeSpinBox_->installEventFilter(this);
@@ -382,13 +460,13 @@ public:
         {
             cameraCombo_->setEnabled(checked && !anySourceActive());
             refreshCamerasButton_->setEnabled(checked && !anySourceActive());
-            if (!checked && webcamSource_)
+            if (!checked && webcamSourceActive())
                 stopCamera();
         });
         connect(recordedOption_, &QRadioButton::toggled, this, [this](bool checked)
         {
-            setRecordedControlsEnabled(checked && static_cast<bool>(recordedSource_));
-            if (!checked && recordedSource_)
+            setRecordedControlsEnabled(checked && recordedIsOpen());
+            if (!checked && recordedSessionExists())
                 stopRecorded();
         });
         connect(directOption_, &QRadioButton::toggled, this, [this](bool checked)
@@ -398,15 +476,15 @@ public:
             if (!checked && directSourceActive())
                 stopDirect();
         });
-        connect(selectTemplateButton_, &QPushButton::clicked,
-                this, [this]() { selectTemplate(); });
+        connect(algorithmManagerButton_, &QPushButton::clicked,
+                this, [this]() { openAlgorithmManagerWindow(); });
         connect(confirmButton_, &QPushButton::clicked,
                 this, [this]() { toggleAdaptorForwarding(); });
         connect(browseVideoButton_, &QPushButton::clicked,
                 this, [this]() { browseRecorded(); });
         connect(stopButton_, &QPushButton::clicked, this, [this]()
         {
-            if (!adaptorForwardingGate_.canStopSource())
+            if (!canStopSource())
             {
                 QMessageBox::information(this, "Adaptor Active",
                     "Deactivate Adaptor before stopping the input source.");
@@ -426,7 +504,9 @@ public:
             updateAdaptorButtonState();
             statusLabel_->setText("Input source stopped. Adaptor data and results are retained.");
         });
+#ifndef _WIN32
         connect(frameTimer_, &QTimer::timeout, this, [this]() { updatePreview(); });
+#endif
         connect(adaptorWindow_->resetButton(), &QPushButton::clicked,
                 this, [this]() { resetAdaptorStream(); });
         connect(livePreviewCheckBox_, &QCheckBox::toggled, this, [this](bool enabled)
@@ -453,13 +533,13 @@ public:
         {
             isSeeking_ = true;
             // Pause playback while the user scrubs so the preview follows the cursor.
-            frameTimer_->stop();
+            pauseSourcePlayback();
             playPauseButton_->setText("Play");
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
         });
         connect(timelineSlider_, &QSlider::sliderMoved, this, [this](int position)
         {
-            if (!recordedSource_ || !recordedSource_->isOpened())
+            if (!recordedIsOpen())
                 return;
             const double selectedMs = positionToMilliseconds(position);
             if (activeRangeSpinBox_)
@@ -486,7 +566,7 @@ public:
         connect(timelineSlider_, &QSlider::sliderReleased, this, [this]()
         {
             isSeeking_ = false;
-            if (!recordedSource_ || !recordedSource_->isOpened())
+            if (!recordedIsOpen())
                 return;
             if (activeRangeSpinBox_)
             {
@@ -509,7 +589,7 @@ public:
         directWindowCombo_->setEnabled(false);
         refreshWindowsButton_->setEnabled(false);
         setRecordedControlsEnabled(false);
-        updateStreamStatus(false);
+        updateAdaptorForwardingStatus(false);
         updateAdaptorButtonState();
         discoverCameras();
 #ifdef _WIN32
@@ -517,15 +597,36 @@ public:
 #else
         directWindowCombo_->addItem("Available on Windows only");
 #endif
+#ifdef _WIN32
+        capturePipeline_ = new inputsource::CapturePipeline(
+            this, [this](inputsource::CapturePipeline::Event event)
+            {
+                handlePipelineEvent(std::move(event));
+            });
+        capturePipeline_->moveToThread(&pipelineThread_);
+        QObject::connect(&pipelineThread_, &QThread::finished,
+            capturePipeline_, &QObject::deleteLater);
+        QObject::connect(&pipelineThread_, &QThread::finished, this, [this]()
+        {
+            capturePipeline_ = nullptr;
+            if (closeAfterPipelineShutdown_)
+                close();
+        });
+        pipelineThread_.start();
+        capturePipeline_->initialize();
+#endif
         updatePlaybackButtonState();
     }
 
     ~MainWindow() override
     {
-        algorithmDispatcher_.stop();
+        if (frameTimer_)
+            frameTimer_->stop();
+#ifndef _WIN32
         stopCamera();
         stopDirect();
         stopRecorded();
+#endif
     }
 
 protected:
@@ -533,11 +634,11 @@ protected:
     {
         if (event->type() == QEvent::FocusIn &&
             (watched == startTimeSpinBox_ || watched == endTimeSpinBox_) &&
-            recordedSource_ && recordedSource_->isOpened())
+            recordedIsOpen())
         {
-            frameTimer_->stop();
+            pauseSourcePlayback();
             playPauseButton_->setText("Play");
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
             activeRangeSpinBox_ = qobject_cast<QDoubleSpinBox*>(watched);
             setSliderToEndpoint(activeRangeSpinBox_->value() * 1000.0);
             updateTimelineMarkers();
@@ -547,22 +648,33 @@ protected:
         return QWidget::eventFilter(watched, event);
     }
 
+private:
     void closeEvent(QCloseEvent* event) override
     {
-        if (adaptorForwardingGate_.isActive())
+        if (adaptorIsActive())
         {
             QMessageBox::information(this, "Adaptor Active",
                 "Deactivate Adaptor before closing the application.");
             event->ignore();
             return;
         }
-        stopCamera();
-        stopDirect();
-        stopRecorded();
+#ifdef _WIN32
+        if (pipelineThread_.isRunning())
+        {
+            event->ignore();
+            closeAfterPipelineShutdown_ = true;
+            if (!pipelineShutdownComplete_)
+            {
+                pauseSourcePlayback();
+                if (capturePipeline_)
+                    pipelineRequestEpoch_ = capturePipeline_->shutdown();
+            }
+            return;
+        }
+#endif
         event->accept();
     }
 
-private:
     QGroupBox* sourceGroupBox_ = nullptr;
     QButtonGroup* sourceGroup_ = nullptr;
     QRadioButton* directOption_ = nullptr;
@@ -580,14 +692,11 @@ private:
     QLabel* offlineIconLabel_ = nullptr;
     QLabel* onlineIconLabel_ = nullptr;
     QCheckBox* livePreviewCheckBox_ = nullptr;
-    QTimer* statusBlinkTimer_ = nullptr;
-    adaptor::AdaptorProcessor adaptorProcessor_;
-    algorithm_connector::AlgorithmDispatcher algorithmDispatcher_;
-    std::shared_ptr<templatematching::TemplateMatchingConnector> templateMatchingConnector_;
-    QPushButton* selectTemplateButton_ = nullptr;
-    QLabel* templateStatusLabel_ = nullptr;
-    QLabel* algorithmResultLabel_ = nullptr;
-    QLabel* pipelineLabel_ = nullptr;
+    QTimer* statusRefreshTimer_ = nullptr;
+    algorithm_management::AlgorithmManagementWindow* algorithmManagementWindow_ = nullptr;
+    QPushButton* algorithmManagerButton_ = nullptr;
+    QLabel* adaptorStatusLabel_ = nullptr;
+    std::uint64_t adaptorFramesPrepared_ = 0;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
     QPushButton* applyRangeButton_ = nullptr;
@@ -599,30 +708,461 @@ private:
     TimeRangeSlider* timelineSlider_ = nullptr;
     QTimer* frameTimer_ = nullptr;
     std::vector<WebcamCapture::CameraInfo> cameras_;
+#ifdef _WIN32
+    QThread pipelineThread_;
+    inputsource::CapturePipeline* capturePipeline_ = nullptr;
+    std::uint64_t pipelineRequestEpoch_ = 0;
+    bool pipelineSourceActive_ = false;
+    bool pipelineSourceOpen_ = false;
+    bool pipelineShutdownComplete_ = false;
+    bool pipelineLocked_ = false;
+    bool closeAfterPipelineShutdown_ = false;
+    bool sourcePlaying_ = false;
+    bool startPlaybackAfterSeek_ = false;
+    bool pendingRangeUpdate_ = false;
+    double pendingRangeStartMilliseconds_ = 0.0;
+    double pendingRangeEndMilliseconds_ = 0.0;
+    double pendingSeekTargetMilliseconds_ = 0.0;
+    std::function<void()> pendingSeekCompletion_;
+    captureipc::WorkerSourceType activeSourceType_ =
+        captureipc::WorkerSourceType::RecordedFile;
+    QString recordedFilePath_;
+    double recordedDurationSeconds_ = 0.0;
+    double recordedFps_ = 30.0;
+    double recordedPositionMilliseconds_ = 0.0;
+    double recordedRangeStartMilliseconds_ = 0.0;
+    double recordedRangeEndMilliseconds_ = 0.0;
+    bool restoreRangeAfterPreview_ = false;
+    std::vector<WindowEntry> windows_;
+#else
     std::unique_ptr<framecore::WebcamFrameSource> webcamSource_;
     std::unique_ptr<recorded::RecordedFrameSource> recordedSource_;
-#ifdef _WIN32
-    std::vector<WindowEntry> windows_;
-    std::unique_ptr<framecore::DirectFrameSource> directSource_;
-#endif
     framecore::FrameManager frameManager_;
     std::uint64_t frameSequence_ = 0;
+    adaptor::AdaptorProcessor adaptorProcessor_;
+    inputsource::AdaptorForwardingGate adaptorForwardingGate_;
+#endif
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
-    bool sourceSessionActive_ = false;
-    inputsource::AdaptorForwardingGate adaptorForwardingGate_;
-    bool streamOnline_ = false;
-    bool statusBlinkOn_ = true;
+    bool adaptorForwardingActive_ = false;
     std::optional<framecore::StandardFrame> latestSourceFrame_;
     framecore::SourceDescriptor latestSourceDescriptor_;
     QString latestSourceLabel_;
     bool latestSourceConnected_ = false;
     std::uint64_t latestRecordedVideoFrameNumber_ = 0;
 
+    bool adaptorIsActive() const
+    {
+#ifdef _WIN32
+        return adaptorForwardingActive_;
+#else
+        return adaptorForwardingGate_.isActive();
+#endif
+    }
+
+    bool canStopSource() const { return !adaptorIsActive() && !pipelineLocked_; }
+    bool canChangeSource() const { return !adaptorIsActive() && !pipelineLocked_; }
+
+    bool sourcePlaybackActive() const
+    {
+#ifdef _WIN32
+        return sourcePlaying_;
+#else
+        return frameTimer_ && frameTimer_->isActive();
+#endif
+    }
+
+    void pauseSourcePlayback()
+    {
+#ifdef _WIN32
+        sourcePlaying_ = false;
+        if (capturePipeline_)
+            capturePipeline_->pausePlayback();
+#else
+        if (frameTimer_)
+            frameTimer_->stop();
+#endif
+    }
+
+    void startSourcePlayback(int intervalMilliseconds)
+    {
+#ifdef _WIN32
+        sourcePlaying_ = true;
+        if (capturePipeline_)
+            capturePipeline_->startPlayback(intervalMilliseconds);
+#else
+        if (frameTimer_)
+        {
+            frameTimer_->setInterval(std::clamp(intervalMilliseconds, 1, 1000));
+            frameTimer_->start();
+        }
+#endif
+    }
+
+    bool webcamSourceActive() const
+    {
+#ifdef _WIN32
+        return pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::WebcamDevice;
+#else
+        return webcamSource_ && webcamSource_->isOpened();
+#endif
+    }
+
+    bool recordedIsOpen() const
+    {
+#ifdef _WIN32
+        return pipelineSourceOpen_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::RecordedFile;
+#else
+        return recordedSource_ && recordedSource_->isOpened();
+#endif
+    }
+
+    bool recordedSessionExists() const
+    {
+#ifdef _WIN32
+        return pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::RecordedFile;
+#else
+        return static_cast<bool>(recordedSource_);
+#endif
+    }
+
+    double recordedDurationSeconds() const
+    {
+#ifdef _WIN32
+        return recordedDurationSeconds_;
+#else
+        return recordedSource_ ? recordedSource_->durationSeconds() : 0.0;
+#endif
+    }
+
+    double recordedFps() const
+    {
+#ifdef _WIN32
+        return recordedFps_;
+#else
+        return recordedSource_ ? recordedSource_->fps() : 30.0;
+#endif
+    }
+
+    double recordedPositionMilliseconds() const
+    {
+#ifdef _WIN32
+        return recordedPositionMilliseconds_;
+#else
+        return recordedSource_ ? recordedSource_->positionMilliseconds() : 0.0;
+#endif
+    }
+
+    double recordedRangeStartMilliseconds() const
+    {
+#ifdef _WIN32
+        return recordedRangeStartMilliseconds_;
+#else
+        return recordedSource_ ? recordedSource_->rangeStartMilliseconds() : 0.0;
+#endif
+    }
+
+    double recordedRangeEndMilliseconds() const
+    {
+#ifdef _WIN32
+        return recordedRangeEndMilliseconds_;
+#else
+        return recordedSource_ ? recordedSource_->rangeEndMilliseconds() : 0.0;
+#endif
+    }
+
+#ifdef _WIN32
+    void requestRecordedSeek(double targetMilliseconds,
+                             double rangeStartMilliseconds,
+                             double rangeEndMilliseconds,
+                             bool updateRange = false,
+                             bool readAfter = true,
+                             std::function<void()> completion = {},
+                             bool resumePlaybackAfter = false)
+    {
+        if (!capturePipeline_ || !recordedIsOpen() ||
+            !std::isfinite(rangeStartMilliseconds) ||
+            !std::isfinite(rangeEndMilliseconds) ||
+            rangeStartMilliseconds < 0.0 ||
+            rangeEndMilliseconds <= rangeStartMilliseconds)
+            return;
+
+        const double safeTarget = std::clamp(targetMilliseconds,
+            rangeStartMilliseconds,
+            std::max(rangeStartMilliseconds, rangeEndMilliseconds - 0.001));
+        pendingSeekTargetMilliseconds_ = safeTarget;
+        pendingRangeUpdate_ = updateRange;
+        startPlaybackAfterSeek_ = resumePlaybackAfter;
+        pendingRangeStartMilliseconds_ = rangeStartMilliseconds;
+        pendingRangeEndMilliseconds_ = rangeEndMilliseconds;
+        pendingSeekCompletion_ = std::move(completion);
+        capturePipeline_->seek(
+            static_cast<std::uint64_t>(safeTarget * 1.0e6),
+            static_cast<std::uint64_t>(rangeStartMilliseconds * 1.0e6),
+            static_cast<std::uint64_t>(rangeEndMilliseconds * 1.0e6),
+            readAfter);
+    }
+
+    void handlePipelineEvent(inputsource::CapturePipeline::Event event)
+    {
+        const bool pipelineInitializationEvent = event.epoch == 0 &&
+            (event.type == inputsource::CapturePipeline::EventType::AdaptorUpdated ||
+             event.type == inputsource::CapturePipeline::EventType::Error);
+        if (!pipelineInitializationEvent && event.epoch != pipelineRequestEpoch_)
+            return;
+
+        switch (event.type)
+        {
+        case inputsource::CapturePipeline::EventType::Opened:
+            pipelineSourceOpen_ = true;
+            pipelineSourceActive_ = true;
+            latestSourceDescriptor_ = event.sourceDescriptor;
+            latestSourceLabel_ = event.sourceLabel;
+            latestSourceFrame_.reset();
+            latestSourceConnected_ = false;
+            latestRecordedVideoFrameNumber_ = 0;
+            sourcePlaying_ = false;
+
+            if (event.sourceLabel == QStringLiteral("Recorded"))
+            {
+                const auto& info = event.openInfo;
+                if (info.durationNanoseconds == 0 || info.width <= 0 || info.height <= 0)
+                {
+                    statusLabel_->setText(
+                        "Recorded worker opened the file but returned invalid duration or dimensions.");
+                    pipelineRequestEpoch_ = capturePipeline_->stop();
+                    break;
+                }
+                recordedDurationSeconds_ =
+                    static_cast<double>(info.durationNanoseconds) / 1.0e9;
+                recordedFps_ = (std::isfinite(info.fps) && info.fps >= 1.0 && info.fps <= 240.0)
+                    ? info.fps : 30.0;
+                recordedPositionMilliseconds_ = 0.0;
+                recordedRangeStartMilliseconds_ = 0.0;
+                recordedRangeEndMilliseconds_ = recordedDurationSeconds_ * 1000.0;
+                startTimeSpinBox_->setRange(0.0, recordedDurationSeconds_);
+                endTimeSpinBox_->setRange(0.0, recordedDurationSeconds_);
+                startTimeSpinBox_->setValue(0.0);
+                endTimeSpinBox_->setValue(recordedDurationSeconds_);
+                videoInfoLabel_->setText(QString("%1 × %2 | %3 FPS | %4 s")
+                    .arg(info.width).arg(info.height)
+                    .arg(recordedFps_, 0, 'f', 2)
+                    .arg(recordedDurationSeconds_, 0, 'f', 2));
+                timelineSlider_->setValue(0);
+                updateTimelineMarkers();
+                setRecordedControlsEnabled(recordedOption_->isChecked());
+                capturePipeline_->requestFrame();
+                statusLabel_->setText(
+                    "Recorded video loaded in the isolated worker and paused. Press Play for preview.");
+            }
+            else
+            {
+                setRecordedControlsEnabled(false);
+                startSourcePlayback(30);
+                statusLabel_->setText(event.sourceLabel + QStringLiteral(" capture worker opened."));
+            }
+
+            cameraCombo_->setEnabled(false);
+            refreshCamerasButton_->setEnabled(false);
+            directWindowCombo_->setEnabled(false);
+            refreshWindowsButton_->setEnabled(false);
+            updateStopButtonState();
+            updatePlaybackButtonState();
+            updateAdaptorButtonState();
+            break;
+
+        case inputsource::CapturePipeline::EventType::SeekCompleted:
+            recordedPositionMilliseconds_ =
+                static_cast<double>(event.seekTargetNanoseconds) / 1.0e6;
+            if (pendingRangeUpdate_)
+            {
+                recordedRangeStartMilliseconds_ = pendingRangeStartMilliseconds_;
+                recordedRangeEndMilliseconds_ = pendingRangeEndMilliseconds_;
+                startTimeSpinBox_->setValue(recordedRangeStartMilliseconds_ / 1000.0);
+                endTimeSpinBox_->setValue(recordedRangeEndMilliseconds_ / 1000.0);
+                pendingRangeUpdate_ = false;
+            }
+            setSliderToCurrentPosition();
+            updateTimelineMarkers();
+            if (pendingSeekCompletion_)
+            {
+                auto completion = std::move(pendingSeekCompletion_);
+                completion();
+            }
+            if (startPlaybackAfterSeek_)
+            {
+                startPlaybackAfterSeek_ = false;
+                const int interval = std::clamp(
+                    static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000);
+                startSourcePlayback(interval);
+                playPauseButton_->setText("Pause");
+                updateAdaptorForwardingStatusFromPlayback();
+            }
+            break;
+
+        case inputsource::CapturePipeline::EventType::Frame:
+        {
+            std::uint64_t presentationSequence = 0;
+            if (event.frame)
+            {
+                auto frame = std::move(*event.frame);
+                showFrame(frame, event.sourceDescriptor, event.sourceLabel, true);
+                latestSourceFrame_ = std::move(frame);
+                presentationSequence = latestSourceFrame_->sequence;
+                latestRecordedVideoFrameNumber_ =
+                    latestSourceFrame_->displayFrameNumber;
+                if (event.sourceLabel == QStringLiteral("Recorded"))
+                {
+                    if (latestSourceFrame_->mediaTimestamp &&
+                        latestSourceFrame_->mediaTimestamp->isValid())
+                    {
+                        recordedPositionMilliseconds_ =
+                            static_cast<double>(latestSourceFrame_->mediaTimestamp->value.count()) / 1.0e6;
+                    }
+                    else if (recordedFps_ > 0.0)
+                    {
+                        recordedPositionMilliseconds_ =
+                            static_cast<double>(latestRecordedVideoFrameNumber_ - 1) *
+                            1000.0 / recordedFps_;
+                    }
+                    if (!isSeeking_ && !activeRangeSpinBox_)
+                        setSliderToCurrentPosition();
+                    statusLabel_->setText(QString("Recorded | Position: %1 s | Range: %2–%3 s | Frame %4")
+                        .arg(recordedPositionMilliseconds_ / 1000.0, 0, 'f', 3)
+                        .arg(recordedRangeStartMilliseconds_ / 1000.0, 0, 'f', 3)
+                        .arg(recordedRangeEndMilliseconds_ / 1000.0, 0, 'f', 3)
+                        .arg(latestRecordedVideoFrameNumber_));
+                    if (restoreRangeAfterPreview_)
+                    {
+                        restoreRangeAfterPreview_ = false;
+                        requestRecordedSeek(recordedRangeStartMilliseconds_,
+                            recordedRangeStartMilliseconds_, recordedRangeEndMilliseconds_,
+                            false, false);
+                    }
+                }
+            }
+            adaptorForwardingActive_ = event.adaptorForwarding;
+            if (event.adaptorInputInfo)
+            {
+                adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
+                adaptorWindow_->setTemporalStats(event.adaptorStats);
+            }
+            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
+            setSourceSelectionEnabled(!adaptorForwardingActive_);
+            if (!event.message.isEmpty())
+                adaptorStatusLabel_->setText(QStringLiteral("Adaptor: ") + event.message);
+            updateAdaptorButtonState();
+            updateAdaptorForwardingStatusFromPlayback();
+            updatePlaybackButtonState();
+            if (capturePipeline_ && presentationSequence != 0)
+                capturePipeline_->acknowledgeFrame(event.epoch, presentationSequence);
+            break;
+        }
+
+        case inputsource::CapturePipeline::EventType::EndOfStream:
+            recordedPositionMilliseconds_ = recordedRangeEndMilliseconds_;
+            pauseSourcePlayback();
+            playPauseButton_->setText("Play");
+            setSliderToCurrentPosition();
+            updateAdaptorForwardingStatusFromPlayback();
+            updatePlaybackButtonState();
+            updateStopButtonState();
+            statusLabel_->setText("End of selected video range. Press Play to replay the range.");
+            break;
+
+        case inputsource::CapturePipeline::EventType::SourceLost:
+        case inputsource::CapturePipeline::EventType::Error:
+            pauseSourcePlayback();
+            pendingSeekCompletion_ = {};
+            pendingRangeUpdate_ = false;
+            startPlaybackAfterSeek_ = false;
+            restoreRangeAfterPreview_ = false;
+            statusLabel_->setText(event.message.isEmpty()
+                ? "Capture worker reported a source failure."
+                : event.message);
+            break;
+
+        case inputsource::CapturePipeline::EventType::Stopped:
+            pipelineSourceOpen_ = false;
+            pipelineSourceActive_ = false;
+            sourcePlaying_ = false;
+            recordedFilePath_.clear();
+            recordedDurationSeconds_ = 0.0;
+            recordedFps_ = 30.0;
+            recordedPositionMilliseconds_ = 0.0;
+            recordedRangeStartMilliseconds_ = 0.0;
+            recordedRangeEndMilliseconds_ = 0.0;
+            pendingSeekCompletion_ = {};
+            pendingRangeUpdate_ = false;
+            startPlaybackAfterSeek_ = false;
+            restoreRangeAfterPreview_ = false;
+            latestSourceFrame_.reset();
+            latestSourceConnected_ = false;
+            latestSourceDescriptor_ = {};
+            latestSourceLabel_.clear();
+            latestRecordedVideoFrameNumber_ = 0;
+            updateAdaptorButtonState();
+            setRecordedControlsEnabled(false);
+            timelineSlider_->setValue(0);
+            startTimeSpinBox_->setRange(0.0, 0.0);
+            endTimeSpinBox_->setRange(0.0, 0.0);
+            startTimeSpinBox_->setValue(0.0);
+            endTimeSpinBox_->setValue(0.0);
+            applyRangeButton_->setEnabled(false);
+            videoInfoLabel_->setText("No video loaded.");
+            setSourceSelectionEnabled(true);
+            updatePlaybackButtonState();
+            updateStopButtonState();
+            updateAdaptorForwardingStatusFromPlayback();
+            previewLabel_->setPixmap(QPixmap());
+            previewLabel_->setText("Select an input source. Use Browse to load a recorded video.");
+            statusLabel_->setText("Input source stopped. Adaptor data and results are retained.");
+            break;
+
+        case inputsource::CapturePipeline::EventType::ShutdownComplete:
+            pipelineShutdownComplete_ = true;
+            pipelineThread_.quit();
+            break;
+
+        case inputsource::CapturePipeline::EventType::ShutdownFailed:
+            pipelineLocked_ = true;
+            adaptorForwardingActive_ = event.adaptorForwarding;
+            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
+            statusLabel_->setText(QString("Capture worker shutdown failed; source access remains locked: %1")
+                .arg(event.message));
+            pipelineShutdownComplete_ = false;
+            setSourceSelectionEnabled(false);
+            updateAdaptorButtonState();
+            updatePlaybackButtonState();
+            updateStopButtonState();
+            break;
+
+        case inputsource::CapturePipeline::EventType::AdaptorUpdated:
+            if (!event.message.isEmpty() &&
+                event.message == QStringLiteral("Adaptor pipeline initialized."))
+                adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
+            adaptorForwardingActive_ = event.adaptorForwarding;
+            if (event.adaptorInputInfo)
+            {
+                adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
+                adaptorWindow_->setTemporalStats(event.adaptorStats);
+            }
+            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
+            updateAdaptorForwardingStatusFromPlayback();
+            updateAdaptorButtonState();
+            break;
+        }
+    }
+#endif
+
     bool directSourceActive() const
     {
 #ifdef _WIN32
-        return static_cast<bool>(directSource_);
+        return pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::DirectWindow;
 #else
         return false;
 #endif
@@ -630,21 +1170,24 @@ private:
 
     bool anySourceActive() const
     {
-        return static_cast<bool>(webcamSource_) ||
-            (recordedSource_ && frameTimer_ && frameTimer_->isActive()) ||
+#ifdef _WIN32
+        return pipelineSourceActive_;
+#else
+        return webcamSourceActive() ||
+            (recordedSessionExists() && (!recordedIsOpen() || sourcePlaybackActive())) ||
             directSourceActive();
+#endif
     }
 
     void updateStopButtonState()
     {
         if (stopButton_)
-            stopButton_->setEnabled(
-                adaptorForwardingGate_.canStopSource() && anySourceActive());
+            stopButton_->setEnabled(canStopSource() && anySourceActive());
     }
 
     void setSourceSelectionEnabled(bool enabled)
     {
-        enabled = enabled && adaptorForwardingGate_.canChangeSource();
+        enabled = enabled && canChangeSource();
         directOption_->setEnabled(enabled);
         recordedOption_->setEnabled(enabled);
         webcamOption_->setEnabled(enabled);
@@ -658,40 +1201,29 @@ private:
         updateStopButtonState();
     }
 
-    void updateStreamStatusWidgets()
+    void updateAdaptorForwardingStatusWidgets()
     {
         if (offlineStatusWidget_)
-            offlineStatusWidget_->setVisible(!streamOnline_ && statusBlinkOn_);
+            offlineStatusWidget_->setVisible(!adaptorForwardingActive_);
         if (onlineStatusWidget_)
-            onlineStatusWidget_->setVisible(streamOnline_ && statusBlinkOn_);
+            onlineStatusWidget_->setVisible(adaptorForwardingActive_);
     }
 
-    void updateStreamStatus(bool online)
+    void updateAdaptorForwardingStatus(bool active)
     {
-        streamOnline_ = online;
-        statusBlinkOn_ = true;
-        updateStreamStatusWidgets();
+        adaptorForwardingActive_ = active;
+        updateAdaptorForwardingStatusWidgets();
     }
 
-    void beginSourceSession()
+    void updateAdaptorForwardingStatusFromPlayback()
     {
-        if (sourceSessionActive_)
-            return;
-        algorithmDispatcher_.beginSourceSession();
-        sourceSessionActive_ = true;
-        if (templateMatchingConnector_)
-            algorithmResultLabel_->setText("Template Matching: waiting for current source");
-    }
-
-    void updateStreamStatusFromPlayback()
-    {
-        updateStreamStatus(adaptorForwardingGate_.isActive() && frameTimer_ && frameTimer_->isActive());
+        updateAdaptorForwardingStatus(adaptorIsActive() && sourcePlaybackActive());
     }
 
     void updateAdaptorButtonState()
     {
         if (!confirmButton_) return;
-        const bool forwarding = adaptorForwardingGate_.isActive();
+        const bool forwarding = adaptorIsActive();
         confirmButton_->setText(forwarding ? "Deactivate Adaptor" : "Active Adaptor");
         confirmButton_->setToolTip(forwarding
             ? "Temporarily stop sending new frames to Adaptor; previously received data and results are retained."
@@ -700,6 +1232,8 @@ private:
             ? "QPushButton { background-color: #c62828; color: white; font-weight: bold; padding: 5px 12px; }"
             : "QPushButton { background-color: #2e7d32; color: white; font-weight: bold; padding: 5px 12px; }");
         confirmButton_->setEnabled(forwarding || latestSourceFrame_.has_value());
+        if (algorithmManagerButton_)
+            algorithmManagerButton_->setEnabled(forwarding);
         updateStopButtonState();
     }
 
@@ -711,34 +1245,40 @@ private:
         {
         case 1:
 #ifdef _WIN32
-            available = directSource_ && directSource_->isOpened();
+            available = directSourceActive();
             if (!available) available = directWindowCombo_->currentIndex() >= 0 &&
                 directWindowCombo_->currentIndex() < static_cast<int>(windows_.size());
 #endif
             break;
-        case 2: available = recordedSource_ && recordedSource_->isOpened(); break;
+        case 2: available = recordedIsOpen(); break;
         case 3:
-            available = webcamSource_ && webcamSource_->isOpened();
+            available = webcamSourceActive();
             if (!available) available = cameraCombo_->currentIndex() >= 0 &&
                 cameraCombo_->currentIndex() < static_cast<int>(cameras_.size());
             break;
         default: break;
         }
-        playPauseButton_->setEnabled(available);
-        playPauseButton_->setText(frameTimer_ && frameTimer_->isActive() ? "Pause" : "Play");
+        playPauseButton_->setEnabled(available && !pipelineLocked_);
+        playPauseButton_->setText(sourcePlaybackActive() ? "Pause" : "Play");
     }
 
     void submitLatestFrameToAdaptor()
     {
-        if (!latestSourceFrame_ || !latestSourceConnected_ || !adaptorForwardingGate_.isActive()) return;
+#ifdef _WIN32
+        if (capturePipeline_ && latestSourceFrame_ && latestSourceConnected_)
+            capturePipeline_->setAdaptorActive(true);
+#else
+        if (!latestSourceFrame_ || !latestSourceConnected_ ||
+            !adaptorForwardingGate_.isActive())
+            return;
         std::uint64_t streamSequence = 0;
         if (!adaptorForwardingGate_.nextSequence(streamSequence))
         {
             adaptorForwardingGate_.deactivate();
             setSourceSelectionEnabled(true);
             updateAdaptorButtonState();
-            updateStreamStatus(false);
-            pipelineLabel_->setText("Pipeline: Adaptor sequence exhausted; forwarding paused");
+            updateAdaptorForwardingStatus(false);
+            adaptorStatusLabel_->setText("Adaptor: sequence exhausted; forwarding paused");
             return;
         }
         framecore::StandardFrame streamFrame = *latestSourceFrame_;
@@ -746,16 +1286,50 @@ private:
         if (!submitFrameToAdaptor(
                 streamFrame, latestSourceDescriptor_, latestSourceLabel_, latestSourceConnected_))
             adaptorForwardingGate_.rollbackSequence(streamSequence);
+#endif
     }
 
     void toggleAdaptorForwarding()
     {
+#ifdef _WIN32
+        if (pipelineLocked_ && !adaptorIsActive())
+        {
+            QMessageBox::warning(this, "Capture Worker Locked",
+                "The previous worker could not be confirmed terminated. New capture and Adaptor activation are disabled.");
+            return;
+        }
+        if (adaptorIsActive())
+        {
+            if (capturePipeline_)
+                capturePipeline_->setAdaptorActive(false);
+            adaptorForwardingActive_ = false;
+            setSourceSelectionEnabled(true);
+            updateAdaptorButtonState();
+            updateAdaptorForwardingStatusFromPlayback();
+            statusLabel_->setText("Adaptor forwarding paused. Source selection is unlocked; previous Adaptor data and results are retained.");
+            return;
+        }
+        if (!latestSourceFrame_ || !latestSourceConnected_)
+        {
+            QMessageBox::information(this, "Adaptor Input",
+                "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
+            return;
+        }
+        if (!capturePipeline_)
+            return;
+        capturePipeline_->setAdaptorActive(true);
+        adaptorForwardingActive_ = true;
+        setSourceSelectionEnabled(false);
+        updateAdaptorButtonState();
+        updateAdaptorForwardingStatusFromPlayback();
+        statusLabel_->setText("Adaptor forwarding active. Press Deactivate Adaptor to pause delivery.");
+#else
         if (adaptorForwardingGate_.isActive())
         {
             adaptorForwardingGate_.deactivate();
             setSourceSelectionEnabled(true);
             updateAdaptorButtonState();
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
             statusLabel_->setText("Adaptor forwarding paused. Source selection is unlocked; previous Adaptor data and results are retained.");
             return;
         }
@@ -766,41 +1340,52 @@ private:
             return;
         }
         if (!adaptorForwardingGate_.activate()) return;
-        beginSourceSession();
         setSourceSelectionEnabled(false);
         submitLatestFrameToAdaptor();
         updateAdaptorButtonState();
-        updateStreamStatusFromPlayback();
-        statusLabel_->setText("Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
+        updateAdaptorForwardingStatusFromPlayback();
+        statusLabel_->setText(
+            "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
+#endif
     }
 
+    void openAlgorithmManagerWindow()
+    {
+        if (!adaptorIsActive())
+            return;
 
+        if (!algorithmManagementWindow_)
+            algorithmManagementWindow_ =
+                new algorithm_management::AlgorithmManagementWindow(this);
+
+        algorithmManagementWindow_->show();
+        algorithmManagementWindow_->raise();
+        algorithmManagementWindow_->activateWindow();
+    }
 
     double positionToMilliseconds(int sliderPosition) const
     {
-        if (!recordedSource_ || timelineSlider_->maximum() <= 0)
+        if (!recordedIsOpen() || timelineSlider_->maximum() <= 0)
             return 0.0;
-        return recordedSource_->durationSeconds() * 1000.0 * sliderPosition /
+        return recordedDurationSeconds() * 1000.0 * sliderPosition /
                timelineSlider_->maximum();
     }
 
     void setRecordedControlsEnabled(bool enabled)
     {
-        const bool hasVideo = enabled && recordedSource_ && recordedSource_->isOpened();
+        const bool hasVideo = enabled && recordedIsOpen() && recordedDurationSeconds() > 0.0;
         if (browseVideoButton_)
-            browseVideoButton_->setEnabled(adaptorForwardingGate_.canChangeSource()
+            browseVideoButton_->setEnabled(canChangeSource()
                 && !anySourceActive() && recordedOption_ && recordedOption_->isChecked());
-        timelineSlider_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
-        startTimeSpinBox_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
-        endTimeSpinBox_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
-        applyRangeButton_->setEnabled(hasVideo && recordedSource_->durationSeconds() > 0.0);
+        timelineSlider_->setEnabled(hasVideo);
+        startTimeSpinBox_->setEnabled(hasVideo);
+        endTimeSpinBox_->setEnabled(hasVideo);
+        applyRangeButton_->setEnabled(hasVideo);
         updatePlaybackButtonState();
     }
 
     void discoverCameras()
     {
-        if (webcamSource_)
-            stopCamera();
         cameraCombo_->clear();
         cameras_.clear();
         statusLabel_->setText("Searching for cameras...");
@@ -868,17 +1453,54 @@ private:
 
     void startCamera()
     {
+#ifdef _WIN32
+        if (!canChangeSource() || !capturePipeline_)
+            return;
+        const int selectedIndex = cameraCombo_->currentIndex();
+        if (selectedIndex < 0 || selectedIndex >= static_cast<int>(cameras_.size()))
+        {
+            QMessageBox::warning(this, "No Camera", "No camera is available. Refresh the camera list.");
+            updatePlaybackButtonState();
+            return;
+        }
+
+        const auto& camera = cameras_[static_cast<std::size_t>(selectedIndex)];
+        captureipc::SourceConfiguration configuration;
+        configuration.type = captureipc::WorkerSourceType::WebcamDevice;
+        configuration.cameraIndex = camera.index;
+        configuration.cameraBackend = camera.backend;
+        configuration.webcamSymbolicLinkUtf8 = camera.symbolicLink;
+        activeSourceType_ = captureipc::WorkerSourceType::WebcamDevice;
+        pipelineSourceActive_ = true;
+        pipelineSourceOpen_ = false;
+        sourcePlaying_ = false;
+        recordedFilePath_.clear();
+        latestSourceFrame_.reset();
+        latestSourceConnected_ = false;
+        previewLabel_->setText("Starting isolated webcam capture worker...");
+        statusLabel_->setText("Starting Webcam worker; no in-process fallback is available.");
+        cameraCombo_->setEnabled(false);
+        refreshCamerasButton_->setEnabled(false);
+        directWindowCombo_->setEnabled(false);
+        refreshWindowsButton_->setEnabled(false);
+        setRecordedControlsEnabled(false);
+        pipelineRequestEpoch_ = capturePipeline_->open(
+            std::move(configuration), QStringLiteral("WEBCam"));
+        updateStopButtonState();
+        updatePlaybackButtonState();
+#else
         if (webcamSource_ && webcamSource_->isOpened())
         {
-            frameTimer_->setInterval(30);
-            if (!frameTimer_->isActive()) frameTimer_->start();
+            startSourcePlayback(30);
             playPauseButton_->setText("Pause");
             updateStopButtonState();
             updatePlaybackButtonState();
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
             statusLabel_->setText("WEBCam preview running.");
             return;
         }
+        if (!canChangeSource())
+            return;
         stopDirect();
         stopRecorded();
         stopCamera();
@@ -913,11 +1535,10 @@ private:
             confirmButton_->setEnabled(false);
             updateStopButtonState();
             setRecordedControlsEnabled(false);
-            frameTimer_->setInterval(30);
-            frameTimer_->start();
+            startSourcePlayback(30);
             playPauseButton_->setText("Pause");
             updatePlaybackButtonState();
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
         }
         catch (const std::exception& error)
         {
@@ -925,6 +1546,7 @@ private:
             QMessageBox::critical(this, "Camera Error",
                 QString("Could not start webcam:\n%1").arg(QString::fromLocal8Bit(error.what())));
         }
+#endif
     }
 
     void startDirect()
@@ -934,20 +1556,8 @@ private:
             "Direct capture uses Windows Graphics Capture and is available on Windows only.");
         return;
 #else
-        if (directSource_ && directSource_->isOpened())
-        {
-            frameTimer_->setInterval(30);
-            if (!frameTimer_->isActive()) frameTimer_->start();
-            playPauseButton_->setText("Pause");
-            updateStopButtonState();
-            updatePlaybackButtonState();
-            updateStreamStatusFromPlayback();
-            statusLabel_->setText("Direct preview running.");
+        if (!canChangeSource() || !capturePipeline_)
             return;
-        }
-        stopRecorded();
-        stopCamera();
-        stopDirect();
         const int selectedIndex = directWindowCombo_->currentIndex();
         if (selectedIndex < 0 || selectedIndex >= static_cast<int>(windows_.size()))
         {
@@ -955,62 +1565,41 @@ private:
             updatePlaybackButtonState();
             return;
         }
+
+        captureipc::SourceConfiguration configuration;
+        QString identityError;
         const HWND hwnd = windows_[static_cast<std::size_t>(selectedIndex)].handle;
-        if (!IsWindow(hwnd))
+        if (!makeDirectWindowConfiguration(hwnd, configuration, identityError))
         {
             discoverWindows();
-            QMessageBox::warning(this, "Window Unavailable",
-                "The selected window no longer exists. Select it again.");
+            QMessageBox::warning(this, "Window Identity Unavailable", identityError);
             return;
         }
-        try
-        {
-            directSource_ = std::make_unique<framecore::DirectFrameSource>(hwnd);
-            if (!directSource_->open())
-            {
-                directSource_.reset();
-                statusLabel_->setText("Could not start Direct capture.");
-                QMessageBox::critical(this, "Direct Capture Error",
-                    "Could not start Windows Graphics Capture. Check Windows support and the selected window.");
-                updatePlaybackButtonState();
-                return;
-            }
-            frameSequence_ = 0;
-            latestSourceFrame_.reset();
-            latestSourceConnected_ = false;
-            previewLabel_->setText("Starting Direct preview...");
-            statusLabel_->setText("Direct preview starting.");
-            directWindowCombo_->setEnabled(false);
-            refreshWindowsButton_->setEnabled(false);
-            cameraCombo_->setEnabled(false);
-            refreshCamerasButton_->setEnabled(false);
-            confirmButton_->setEnabled(false);
-            updateStopButtonState();
-            setRecordedControlsEnabled(false);
-            frameTimer_->setInterval(30);
-            frameTimer_->start();
-            playPauseButton_->setText("Pause");
-            updatePlaybackButtonState();
-            updateStreamStatusFromPlayback();
-        }
-        catch (const std::exception& error)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                QString("Could not start Direct capture:\n%1").arg(QString::fromLocal8Bit(error.what())));
-        }
-        catch (...)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                "An unexpected error occurred while starting Direct capture.");
-        }
+
+        activeSourceType_ = captureipc::WorkerSourceType::DirectWindow;
+        pipelineSourceActive_ = true;
+        pipelineSourceOpen_ = false;
+        sourcePlaying_ = false;
+        recordedFilePath_.clear();
+        latestSourceFrame_.reset();
+        latestSourceConnected_ = false;
+        previewLabel_->setText("Starting isolated Direct capture worker...");
+        statusLabel_->setText("Starting Direct worker with a verified HWND/process identity snapshot.");
+        directWindowCombo_->setEnabled(false);
+        refreshWindowsButton_->setEnabled(false);
+        cameraCombo_->setEnabled(false);
+        refreshCamerasButton_->setEnabled(false);
+        setRecordedControlsEnabled(false);
+        pipelineRequestEpoch_ = capturePipeline_->open(
+            std::move(configuration), QStringLiteral("Direct"));
+        updateStopButtonState();
+        updatePlaybackButtonState();
 #endif
     }
 
     void browseRecorded()
     {
-        if (!adaptorForwardingGate_.canChangeSource())
+        if (!canChangeSource())
         {
             QMessageBox::information(this, "Adaptor Active",
                 "Deactivate Adaptor before changing the recorded input source.");
@@ -1022,12 +1611,14 @@ private:
                 "Select the Recorded option before browsing for a video file.");
             return;
         }
-        if (webcamSource_ || directSourceActive())
+#ifndef _WIN32
+        if (webcamSourceActive() || directSourceActive())
         {
             QMessageBox::warning(this, "Input Source Busy",
                 "Stop the active input source before loading a recorded video.");
             return;
         }
+#endif
         const QString filePath = QFileDialog::getOpenFileName(this, "Open Recorded Video",
             QString(), "Video Files (*.mp4 *.avi *.mkv *.mov *.wmv *.m4v);;All Files (*.*)");
         if (filePath.isEmpty())
@@ -1040,8 +1631,45 @@ private:
 
     void startRecorded(const QString& filePath)
     {
-        if (!adaptorForwardingGate_.canChangeSource())
+        if (!canChangeSource())
             return;
+#ifdef _WIN32
+        if (!capturePipeline_)
+            return;
+        const QByteArray utf8Path = filePath.toUtf8();
+        captureipc::SourceConfiguration configuration;
+        configuration.type = captureipc::WorkerSourceType::RecordedFile;
+        configuration.filePathUtf8.assign(
+            utf8Path.constData(), static_cast<std::size_t>(utf8Path.size()));
+
+        activeSourceType_ = captureipc::WorkerSourceType::RecordedFile;
+        pipelineSourceActive_ = true;
+        pipelineSourceOpen_ = false;
+        sourcePlaying_ = false;
+        recordedFilePath_ = filePath;
+        recordedDurationSeconds_ = 0.0;
+        recordedFps_ = 30.0;
+        recordedPositionMilliseconds_ = 0.0;
+        recordedRangeStartMilliseconds_ = 0.0;
+        recordedRangeEndMilliseconds_ = 0.0;
+        restoreRangeAfterPreview_ = false;
+        pendingSeekCompletion_ = {};
+        latestSourceFrame_.reset();
+        latestSourceConnected_ = false;
+        latestRecordedVideoFrameNumber_ = 0;
+        activeRangeSpinBox_ = nullptr;
+        previewLabel_->setText("Opening video in the isolated capture worker...");
+        statusLabel_->setText("Starting Recorded worker; no in-process fallback is available.");
+        setRecordedControlsEnabled(false);
+        cameraCombo_->setEnabled(false);
+        refreshCamerasButton_->setEnabled(false);
+        directWindowCombo_->setEnabled(false);
+        refreshWindowsButton_->setEnabled(false);
+        pipelineRequestEpoch_ = capturePipeline_->open(
+            std::move(configuration), QStringLiteral("Recorded"));
+        updateStopButtonState();
+        updatePlaybackButtonState();
+#else
         stopCamera();
         stopDirect();
         stopRecorded();
@@ -1091,7 +1719,7 @@ private:
             playPauseButton_->setText("Play");
             showNextRecordedFrame();
             updateStopButtonState();
-            updateStreamStatus(false);
+            updateAdaptorForwardingStatus(false);
             updatePlaybackButtonState();
             statusLabel_->setText(
                 "Recorded video loaded and paused. Press Play for preview; Active Adaptor starts forwarding.");
@@ -1102,55 +1730,89 @@ private:
             QMessageBox::critical(this, "Video Error",
                 QString("Could not start recorded video:\n%1").arg(QString::fromLocal8Bit(error.what())));
         }
+#endif
     }
 
     double validatedRecordedFps() const
     {
-        if (!recordedSource_)
-            return 30.0;
-        const double fps = recordedSource_->fps();
+        const double fps = recordedFps();
         return (!std::isfinite(fps) || fps < 1.0 || fps > 240.0) ? 30.0 : fps;
     }
 
     void toggleSourcePlayback()
     {
-        if (frameTimer_->isActive())
+        if (sourcePlaybackActive())
         {
-            frameTimer_->stop();
+            pauseSourcePlayback();
             playPauseButton_->setText("Play");
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
             statusLabel_->setText("Input source paused.");
             updatePlaybackButtonState();
             updateStopButtonState();
             return;
         }
+
         switch (sourceGroup_->checkedId())
         {
-        case 1: startDirect(); return;
-        case 2:
-            if (!recordedSource_ || !recordedSource_->isOpened())
+        case 1:
+            if (directSourceActive())
             {
-                QMessageBox::information(this, "Recorded Video",
-                    "Use Browse... to load a video before pressing Play.");
+                startSourcePlayback(30);
+                playPauseButton_->setText("Pause");
+                updateAdaptorForwardingStatusFromPlayback();
+            }
+            else
+                startDirect();
+            return;
+        case 2:
+            if (!recordedIsOpen())
+            {
+#ifdef _WIN32
+                if (pipelineSourceActive_ &&
+                    activeSourceType_ == captureipc::WorkerSourceType::RecordedFile)
+                    statusLabel_->setText("Recorded worker is still opening.");
+                else
+#endif
+                    QMessageBox::information(this, "Recorded Video",
+                        "Use Browse... to load a video before pressing Play.");
                 return;
             }
             activeRangeSpinBox_ = nullptr;
+#ifdef _WIN32
+            if (recordedPositionMilliseconds_ < recordedRangeStartMilliseconds_ ||
+                recordedPositionMilliseconds_ >= recordedRangeEndMilliseconds_)
+            {
+                requestRecordedSeek(recordedRangeStartMilliseconds_,
+                    recordedRangeStartMilliseconds_, recordedRangeEndMilliseconds_,
+                    false, true, {}, true);
+                return;
+            }
+#else
             if (recordedSource_->positionMilliseconds() < recordedSource_->rangeStartMilliseconds() ||
                 recordedSource_->positionMilliseconds() >= recordedSource_->rangeEndMilliseconds())
             {
                 recordedSource_->seekMilliseconds(recordedSource_->rangeStartMilliseconds());
                 showNextRecordedFrame();
             }
-            frameTimer_->setInterval(
-                std::clamp(static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
-            frameTimer_->start();
+#endif
+            startSourcePlayback(std::clamp(
+                static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
             playPauseButton_->setText("Pause");
             updateStopButtonState();
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
             statusLabel_->setText("Recorded preview playing.");
             updatePlaybackButtonState();
             return;
-        case 3: startCamera(); return;
+        case 3:
+            if (webcamSourceActive())
+            {
+                startSourcePlayback(30);
+                playPauseButton_->setText("Pause");
+                updateAdaptorForwardingStatusFromPlayback();
+            }
+            else
+                startCamera();
+            return;
         default:
             QMessageBox::information(this, "Input Source",
                 "Select Direct, Recorded, or Webcam before pressing Play.");
@@ -1160,7 +1822,7 @@ private:
 
     void applyRecordedRange()
     {
-        if (!recordedSource_ || !recordedSource_->isOpened())
+        if (!recordedIsOpen())
             return;
         const double startMs = startTimeSpinBox_->value() * 1000.0;
         const double endMs = endTimeSpinBox_->value() * 1000.0;
@@ -1169,10 +1831,13 @@ private:
             QMessageBox::warning(this, "Invalid Range", "End time must be greater than start time.");
             return;
         }
-        frameTimer_->stop();
+        pauseSourcePlayback();
         playPauseButton_->setText("Play");
-        updateStreamStatusFromPlayback();
+        updateAdaptorForwardingStatusFromPlayback();
         activeRangeSpinBox_ = nullptr;
+#ifdef _WIN32
+        requestRecordedSeek(startMs, startMs, endMs, true, true);
+#else
         if (!recordedSource_->setRangeMilliseconds(startMs, endMs))
         {
             QMessageBox::warning(this, "Invalid Range",
@@ -1183,85 +1848,101 @@ private:
         setSliderToCurrentPosition();
         updateTimelineMarkers();
         showNextRecordedFrame();
-        statusLabel_->setText(QString("Applied range: %1–%2 s")
+#endif
+        statusLabel_->setText(QString("Applying range: %1–%2 s")
             .arg(startMs / 1000.0, 0, 'f', 3).arg(endMs / 1000.0, 0, 'f', 3));
     }
 
     void previewRecordedAtPosition(double targetMilliseconds)
     {
-        if (!recordedSource_ || !recordedSource_->isOpened())
+        if (!recordedIsOpen())
             return;
-
-        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        const double durationMs = recordedDurationSeconds() * 1000.0;
         if (!std::isfinite(durationMs) || durationMs <= 0.0)
             return;
-
-        // Keep the selected timeline value exact, but seek just before EOF so a frame
-        // can still be decoded when the slider is at the very end of the video.
         const double safeTargetMs = std::clamp(targetMilliseconds, 0.0,
             std::max(0.0, durationMs - 1.0));
+#ifdef _WIN32
+        if (activeRangeSpinBox_)
+        {
+            restoreRangeAfterPreview_ = true;
+            requestRecordedSeek(safeTargetMs, 0.0, durationMs, false, true);
+        }
+        else
+        {
+            requestRecordedSeek(safeTargetMs, recordedRangeStartMilliseconds_,
+                recordedRangeEndMilliseconds_, false, true);
+        }
+#else
         const double previousRangeStart = recordedSource_->rangeStartMilliseconds();
         const double previousRangeEnd = recordedSource_->rangeEndMilliseconds();
-
-        // While selecting a new range endpoint, the target may be outside the
-        // previously applied range. Temporarily allow previewing the whole file.
         recordedSource_->setRangeMilliseconds(0.0, durationMs);
         const bool seekSucceeded = recordedSource_->seekMilliseconds(safeTargetMs);
         if (seekSucceeded)
             showNextRecordedFrame();
-
-        // Restore the applied playback range; the user's edits remain in the spin boxes
-        // until Apply Range is clicked.
         recordedSource_->setRangeMilliseconds(previousRangeStart, previousRangeEnd);
+#endif
     }
 
     void seekRecorded(int sliderPosition)
     {
-        if (!recordedSource_ || !recordedSource_->isOpened())
+        if (!recordedIsOpen())
             return;
-        frameTimer_->stop();
+        pauseSourcePlayback();
         playPauseButton_->setText("Play");
-        updateStreamStatusFromPlayback();
+        updateAdaptorForwardingStatusFromPlayback();
         const double targetMs = std::clamp(positionToMilliseconds(sliderPosition),
-            recordedSource_->rangeStartMilliseconds(), recordedSource_->rangeEndMilliseconds());
+            recordedRangeStartMilliseconds(), std::max(recordedRangeStartMilliseconds(),
+                recordedRangeEndMilliseconds() - 0.001));
+#ifdef _WIN32
+        requestRecordedSeek(targetMs, recordedRangeStartMilliseconds(),
+            recordedRangeEndMilliseconds(), false, true);
+#else
         if (!recordedSource_->seekMilliseconds(targetMs))
         {
             statusLabel_->setText("Unable to seek to the selected position.");
             return;
         }
         showNextRecordedFrame();
+#endif
     }
 
     void setSliderToCurrentPosition()
     {
-        if (!recordedSource_ || !recordedSource_->isOpened())
+        if (!recordedIsOpen())
             return;
-        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        const double durationMs = recordedDurationSeconds() * 1000.0;
         if (durationMs <= 0.0)
             return;
+#ifdef _WIN32
+        const double positionMs = recordedPositionMilliseconds_;
+#else
+        const double positionMs = recordedSource_->positionMilliseconds();
+#endif
         const int value = std::clamp(static_cast<int>(std::lround(
-            recordedSource_->positionMilliseconds() / durationMs * timelineSlider_->maximum())),
+            positionMs / durationMs * timelineSlider_->maximum())),
             0, timelineSlider_->maximum());
         timelineSlider_->setValue(value);
     }
 
     void setSliderToEndpoint(double milliseconds)
     {
-        if (!recordedSource_ || !recordedSource_->isOpened())
+        if (!recordedIsOpen())
             return;
-        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        const double durationMs = recordedDurationSeconds() * 1000.0;
         if (durationMs <= 0.0)
             return;
         const int value = std::clamp(static_cast<int>(std::lround(
-            milliseconds / durationMs * timelineSlider_->maximum())), 0, timelineSlider_->maximum());
+            milliseconds / durationMs * timelineSlider_->maximum())),
+            0, timelineSlider_->maximum());
         timelineSlider_->setValue(value);
     }
 
     void updateTimelineMarkers()
     {
-        if (!recordedSource_ || !recordedSource_->isOpened())
+        if (!recordedIsOpen())
             return;
-        const double durationMs = recordedSource_->durationSeconds() * 1000.0;
+        const double durationMs = recordedDurationSeconds() * 1000.0;
         if (durationMs <= 0.0)
             return;
         const int active = activeRangeSpinBox_ == startTimeSpinBox_ ? 1
@@ -1272,13 +1953,14 @@ private:
 
     void updatePreview()
     {
-        if (recordedSource_) { showNextRecordedFrame(); return; }
 #ifdef _WIN32
-        if (directSource_) { updateDirectPreview(); return; }
-#endif
+        // Capture and frame normalization are owned by CapturePipeline's thread.
+        return;
+#else
+        if (recordedSource_) { showNextRecordedFrame(); return; }
         if (!webcamSource_ || !webcamSource_->isOpened())
         {
-            updateStreamStatus(false);
+            updateAdaptorForwardingStatus(false);
             stopCamera();
             statusLabel_->setText("Camera is not available.");
             return;
@@ -1287,11 +1969,7 @@ private:
         {
             framecore::RawFrame rawFrame;
             if (!webcamSource_->read(rawFrame))
-            {
-                updateStreamStatus(false);
-                statusLabel_->setText("Waiting for a frame from the camera...");
                 return;
-            }
             ++frameSequence_;
             auto standardFrame = frameManager_.process(rawFrame, webcamSource_->name(), frameSequence_);
             if (!standardFrame.isValid())
@@ -1302,7 +1980,7 @@ private:
             showFrame(standardFrame, webcamSource_->descriptor(), "WEBCam", webcamSource_->isOpened());
             latestSourceFrame_ = std::move(standardFrame);
             updateAdaptorButtonState();
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
         }
         catch (const std::exception& error)
         {
@@ -1310,10 +1988,16 @@ private:
             QMessageBox::critical(this, "Video Error",
                 QString("Could not process the video frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
         }
+#endif
     }
 
     void showNextRecordedFrame()
     {
+#ifdef _WIN32
+        if (capturePipeline_)
+            capturePipeline_->requestFrame();
+#else
+
         if (!recordedSource_ || !recordedSource_->isOpened())
         {
             stopRecorded();
@@ -1328,7 +2012,7 @@ private:
                 frameTimer_->stop();
                 playPauseButton_->setText("Play");
                 setSliderToCurrentPosition();
-                updateStreamStatusFromPlayback();
+                updateAdaptorForwardingStatusFromPlayback();
                 updatePlaybackButtonState();
                 updateStopButtonState();
                 statusLabel_->setText("End of selected video range. Press Play to replay the range.");
@@ -1354,118 +2038,39 @@ private:
                 .arg(recordedSource_->rangeStartMilliseconds() / 1000.0, 0, 'f', 3)
                 .arg(recordedSource_->rangeEndMilliseconds() / 1000.0, 0, 'f', 3)
                 .arg(latestRecordedVideoFrameNumber_));
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
         }
         catch (const std::exception& error)
         {
             frameTimer_->stop();
             playPauseButton_->setText("Play");
-            updateStreamStatusFromPlayback();
+            updateAdaptorForwardingStatusFromPlayback();
             updatePlaybackButtonState();
             QMessageBox::critical(this, "Video Error",
                 QString("Could not process recorded video frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
         }
-    }
-
-#ifdef _WIN32
-    void updateDirectPreview()
-    {
-        if (!directSource_ || !directSource_->isOpened())
-        {
-            updateStreamStatus(false);
-            stopDirect();
-            statusLabel_->setText("Direct capture is not available.");
-            return;
-        }
-        const int selected = directWindowCombo_->currentIndex();
-        if (selected < 0 || selected >= static_cast<int>(windows_.size()) ||
-            !IsWindow(windows_[static_cast<std::size_t>(selected)].handle))
-        {
-            stopDirect();
-            statusLabel_->setText("Direct capture stopped: selected window closed.");
-            return;
-        }
-        try
-        {
-            framecore::RawFrame rawFrame;
-            if (!directSource_->read(rawFrame))
-            {
-                updateStreamStatus(false);
-                return;
-            }
-            ++frameSequence_;
-            auto standardFrame = frameManager_.process(rawFrame, directSource_->name(), frameSequence_);
-            if (!standardFrame.isValid())
-            {
-                statusLabel_->setText("Invalid Direct frame received.");
-                return;
-            }
-            showFrame(standardFrame, directSource_->descriptor(), "Direct", directSource_->isOpened());
-            latestSourceFrame_ = std::move(standardFrame);
-            updateAdaptorButtonState();
-            updateStreamStatusFromPlayback();
-        }
-        catch (const std::exception& error)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                QString("Could not process Direct frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
-        }
-        catch (...)
-        {
-            stopDirect();
-            QMessageBox::critical(this, "Direct Capture Error",
-                "An unexpected error occurred while processing a Direct frame.");
-        }
-    }
 #endif
+    }
 
-    void initializePipeline()
+    void initializeAdaptor()
     {
+#ifdef _WIN32
+        adaptorStatusLabel_->setText("Adaptor: initializing on the capture pipeline thread");
+#else
         adaptor::ProcessingProfile profile;
         adaptor::AlgorithmInputSpec inputSpec;
         const auto configured = adaptorProcessor_.configure(profile, inputSpec);
         if (!configured.succeeded())
         {
-            pipelineLabel_->setText("Pipeline: Adaptor configuration failed");
-            selectTemplateButton_->setEnabled(false);
+            adaptorStatusLabel_->setText("Adaptor: configuration failed");
             return;
         }
 
-        pipelineLabel_->setText("Pipeline: Adaptor ready; select a template");
+        adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
+#endif
     }
 
-
-    void selectTemplate()
-    {
-        cv::Mat templateImage;
-        QString selectedPath;
-        QString error;
-        if (!TemplateImageLoader::load(this, templateImage, selectedPath, error))
-        {
-            if (!error.isEmpty())
-                QMessageBox::warning(this, "Template Loading Failed", error);
-            return;
-        }
-
-        if (!TemplateMatchingRuntime::replace(
-                algorithmDispatcher_, templateMatchingConnector_, std::move(templateImage),
-                this, algorithmResultLabel_, error))
-        {
-            templateStatusLabel_->setText("Template: replacement failed");
-            pipelineLabel_->setText("Pipeline: Template Matching replacement failed");
-            algorithmResultLabel_->setText(
-                QString("Template Matching: %1").arg(error));
-            selectTemplateButton_->setEnabled(true);
-            return;
-        }
-
-        templateStatusLabel_->setText(QString("Template: %1").arg(selectedPath));
-        selectTemplateButton_->setEnabled(true);
-        pipelineLabel_->setText("Pipeline: Adaptor and Template Matching ready");
-        algorithmResultLabel_->setText("Template Matching: waiting for frames");
-    }
-
+#ifndef _WIN32
     bool submitFrameToAdaptor(
         const framecore::StandardFrame& frame,
         const framecore::SourceDescriptor& sourceDescriptor,
@@ -1479,24 +2084,17 @@ private:
             adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
             adaptor::NormalizedFrame normalizedFrame;
             while (adaptorProcessor_.tryGetNext(normalizedFrame))
-            {
-                auto sharedFrame = std::make_shared<adaptor::NormalizedFrame>(
-                    std::move(normalizedFrame));
-                algorithmDispatcher_.submit(std::move(sharedFrame));
-            }
-            if (templateMatchingConnector_)
-            {
-                const auto metrics = algorithmDispatcher_.metrics(
-                    templateMatchingConnector_->descriptor().id);
-                pipelineLabel_->setText(QString("Pipeline: queued %1 | processed %2 | rejected %3")
-                    .arg(metrics.enqueued).arg(metrics.processed).arg(metrics.rejected));
-            }
+                ++adaptorFramesPrepared_;
+            adaptorWindow_->setTemporalStats(adaptorProcessor_.temporalStats());
+            adaptorStatusLabel_->setText(QString("Adaptor: %1 normalized frame(s) prepared")
+                .arg(adaptorFramesPrepared_));
             return true;
         }
 
-        pipelineLabel_->setText("Pipeline: Adaptor rejected frame");
+        adaptorStatusLabel_->setText("Adaptor: rejected input frame");
         return false;
     }
+#endif
 
     void renderPreviewFrame(const framecore::StandardFrame& frame)
     {
@@ -1519,6 +2117,7 @@ private:
         latestSourceDescriptor_ = sourceDescriptor;
         latestSourceLabel_ = sourceLabel;
         latestSourceConnected_ = sourceConnected;
+#ifndef _WIN32
         if (adaptorForwardingGate_.isActive())
         {
             std::uint64_t streamSequence = 0;
@@ -1535,10 +2134,11 @@ private:
                 adaptorForwardingGate_.deactivate();
                 setSourceSelectionEnabled(true);
                 updateAdaptorButtonState();
-                updateStreamStatus(false);
-                pipelineLabel_->setText("Pipeline: Adaptor sequence exhausted; forwarding paused");
+                updateAdaptorForwardingStatus(false);
+                adaptorStatusLabel_->setText("Adaptor: sequence exhausted; forwarding paused");
             }
         }
+#endif
         renderPreviewFrame(standardFrame);
         if (sourceLabel != "Recorded")
         {
@@ -1550,37 +2150,62 @@ private:
 
 
 
-    void resetAdaptorStream()
+    void completeAdaptorStreamReset(bool wasForwarding, bool resumeForwarding = true)
     {
-        const bool wasForwarding = adaptorForwardingGate_.isActive();
-        if (sourceSessionActive_)
-        {
-            algorithmDispatcher_.endSourceSession();
-            algorithmDispatcher_.beginSourceSession();
-        }
+#ifdef _WIN32
+        if (capturePipeline_)
+            capturePipeline_->resetAdaptor();
+        adaptorWindow_->clearInputFrameInfo();
+        adaptorFramesPrepared_ = 0;
+        updateAdaptorButtonState();
+        updateAdaptorForwardingStatusFromPlayback();
+        adaptorStatusLabel_->setText(wasForwarding && resumeForwarding
+            ? "Adaptor: stream reset; forwarding resumed from sequence 1"
+            : "Adaptor: input reset; forwarding remains inactive");
+#else
         setSourceSelectionEnabled(!adaptorForwardingGate_.isActive());
         adaptorProcessor_.disconnectSource();
         adaptorWindow_->clearInputFrameInfo();
+        adaptorFramesPrepared_ = 0;
         adaptorForwardingGate_.resetSequence();
-        if (wasForwarding && latestSourceFrame_ && latestSourceConnected_)
+        if (resumeForwarding && wasForwarding &&
+            latestSourceFrame_ && latestSourceConnected_)
             submitLatestFrameToAdaptor();
         updateAdaptorButtonState();
-        updateStreamStatusFromPlayback();
-        pipelineLabel_->setText(wasForwarding
-            ? "Pipeline: stream reset; forwarding resumed from sequence 1"
-            : "Pipeline: Adaptor input reset; forwarding remains inactive");
+        updateAdaptorForwardingStatusFromPlayback();
+        adaptorStatusLabel_->setText(wasForwarding && resumeForwarding
+            ? "Adaptor: stream reset; forwarding resumed from sequence 1"
+            : "Adaptor: input reset; forwarding remains inactive");
+#endif
+    }
+
+    void resetAdaptorStream()
+    {
+        const bool wasForwarding = adaptorIsActive();
+        completeAdaptorStreamReset(wasForwarding);
     }
 
     void stopCamera()
     {
-        if (webcamSource_) { webcamSource_->close(); webcamSource_.reset(); }
-        // Stopping a capture source must not clear the last accepted Adaptor frame.
-        if (frameTimer_ && !recordedSource_ && !directSourceActive()) frameTimer_->stop();
+#ifdef _WIN32
+        if (capturePipeline_ && pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::WebcamDevice)
+        {
+            pauseSourcePlayback();
+            pipelineRequestEpoch_ = capturePipeline_->stop();
+        }
+#else
+        if (webcamSource_)
+        {
+            webcamSource_->close();
+            webcamSource_.reset();
+        }
+        if (frameTimer_ && !recordedIsOpen() && !directSourceActive()) frameTimer_->stop();
         const bool selected = webcamOption_ && webcamOption_->isChecked();
         if (cameraCombo_) cameraCombo_->setEnabled(selected && !anySourceActive());
         if (refreshCamerasButton_) refreshCamerasButton_->setEnabled(selected && !anySourceActive());
         updateStopButtonState();
-        if (!recordedSource_ && !directSourceActive())
+        if (!recordedIsOpen() && !directSourceActive())
         {
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
@@ -1594,31 +2219,43 @@ private:
             if (statusLabel_) statusLabel_->setText("Ready");
         }
         if (playPauseButton_) { playPauseButton_->setText("Play"); updatePlaybackButtonState(); }
-        updateStreamStatusFromPlayback();
+        updateAdaptorForwardingStatusFromPlayback();
+#endif
     }
 
     void stopRecordedStream()
     {
-        if (frameTimer_) frameTimer_->stop();
+        pauseSourcePlayback();
         if (playPauseButton_) playPauseButton_->setText("Play");
         updatePlaybackButtonState();
         updateStopButtonState();
-        updateStreamStatus(false);
+        updateAdaptorForwardingStatusFromPlayback();
         statusLabel_->setText(
             "Recorded playback stopped. The loaded video, preview position and Adaptor data are retained.");
     }
 
     void stopRecorded()
     {
-        if (recordedSource_) { recordedSource_->close(); recordedSource_.reset(); }
+#ifdef _WIN32
+        if (capturePipeline_ && pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::RecordedFile)
+        {
+            pauseSourcePlayback();
+            pipelineRequestEpoch_ = capturePipeline_->stop();
+        }
+#else
+        if (recordedSource_)
+        {
+            recordedSource_->close();
+            recordedSource_.reset();
+        }
+        if (frameTimer_ && !webcamSource_ && !directSourceActive()) frameTimer_->stop();
         latestSourceFrame_.reset();
         latestSourceConnected_ = false;
         updateAdaptorButtonState();
         latestSourceDescriptor_ = {};
         latestSourceLabel_.clear();
         latestRecordedVideoFrameNumber_ = 0;
-        // Stopping a capture source must not clear the last accepted Adaptor frame.
-        if (frameTimer_ && !webcamSource_ && !directSourceActive()) frameTimer_->stop();
         activeRangeSpinBox_ = nullptr;
         isSeeking_ = false;
         if (playPauseButton_) playPauseButton_->setText("Play");
@@ -1647,21 +2284,27 @@ private:
         }
         if (statusLabel_ && !webcamSource_ && !directSourceActive()) statusLabel_->setText("Ready");
         updatePlaybackButtonState();
-        updateStreamStatusFromPlayback();
+        updateAdaptorForwardingStatusFromPlayback();
+#endif
     }
 
     void stopDirect()
     {
 #ifdef _WIN32
-        if (directSource_) { directSource_->close(); directSource_.reset(); }
-#endif
-        // Stopping a capture source must not clear the last accepted Adaptor frame.
-        if (frameTimer_ && !webcamSource_ && !recordedSource_) frameTimer_->stop();
+        if (capturePipeline_ && pipelineSourceActive_ &&
+            activeSourceType_ == captureipc::WorkerSourceType::DirectWindow)
+        {
+            pauseSourcePlayback();
+            pipelineRequestEpoch_ = capturePipeline_->stop();
+        }
+#else
+        if (frameTimer_ && !webcamSourceActive() && !recordedIsOpen())
+            frameTimer_->stop();
         const bool selected = directOption_ && directOption_->isChecked();
         if (directWindowCombo_) directWindowCombo_->setEnabled(selected && !anySourceActive());
         if (refreshWindowsButton_) refreshWindowsButton_->setEnabled(selected && !anySourceActive());
         updateStopButtonState();
-        if (!webcamSource_ && !recordedSource_)
+        if (!webcamSourceActive() && !recordedIsOpen())
         {
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
@@ -1676,25 +2319,13 @@ private:
             if (statusLabel_) statusLabel_->setText("Ready");
         }
         if (playPauseButton_) { playPauseButton_->setText("Play"); updatePlaybackButtonState(); }
-        updateStreamStatusFromPlayback();
+        updateAdaptorForwardingStatusFromPlayback();
+#endif
     }
 };
 
 int main(int argc, char* argv[])
 {
-#ifdef _WIN32
-    try
-    {
-        winrt::init_apartment(winrt::apartment_type::single_threaded);
-    }
-    catch (const winrt::hresult_error& error)
-    {
-        QApplication app(argc, argv);
-        QMessageBox::critical(nullptr, "Windows Runtime Error",
-            QString::fromWCharArray(error.message().c_str()));
-        return 1;
-    }
-#endif
     QApplication app(argc, argv);
     MainWindow window;
     window.show();

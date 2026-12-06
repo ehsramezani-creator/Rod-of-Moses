@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Adaptor/FrameCoordinateTransform.h"
 #include "Adaptor/ProcessingProfile.h"
 #include "FrameSource.h"
 
@@ -7,6 +8,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -20,11 +22,17 @@ struct NormalizedFrame final
     cv::Mat image;
     PixelFormat pixelFormat = PixelFormat::BGR8;
     ColorSpace colorSpace = ColorSpace::BGR;
+    // Optional media timeline; capturedAt/normalizedAt remain steady_clock.
+    std::optional<framecore::MediaTimestamp> mediaTimestamp;
     std::chrono::steady_clock::time_point capturedAt{};
     std::chrono::steady_clock::time_point normalizedAt{};
     std::string sourceName;
     framecore::SourceDescriptor sourceDescriptor;
     std::uint64_t sequence = 0;
+    // Versioned normalized-pixel -> standardized-source-pixel transform.
+    // Source-client/window/desktop stages are absent until the capture source
+    // can provide exact per-frame geometry.
+    std::optional<CoordinateTransformV1> coordinateTransform;
 
     NormalizedFrame() = default;
 
@@ -32,11 +40,13 @@ struct NormalizedFrame final
         : image(other.image.clone()),
           pixelFormat(other.pixelFormat),
           colorSpace(other.colorSpace),
+          mediaTimestamp(other.mediaTimestamp),
           capturedAt(other.capturedAt),
           normalizedAt(other.normalizedAt),
           sourceName(other.sourceName),
           sourceDescriptor(other.sourceDescriptor),
-          sequence(other.sequence)
+          sequence(other.sequence),
+          coordinateTransform(other.coordinateTransform)
     {
     }
 
@@ -48,11 +58,13 @@ struct NormalizedFrame final
             image = std::move(independentImage);
             pixelFormat = other.pixelFormat;
             colorSpace = other.colorSpace;
+            mediaTimestamp = other.mediaTimestamp;
             capturedAt = other.capturedAt;
             normalizedAt = other.normalizedAt;
             sourceName = other.sourceName;
             sourceDescriptor = other.sourceDescriptor;
             sequence = other.sequence;
+            coordinateTransform = other.coordinateTransform;
         }
         return *this;
     }
@@ -64,6 +76,22 @@ struct NormalizedFrame final
     {
         if (image.empty() || sourceName.empty())
             return false;
+
+        if (coordinateTransform)
+        {
+            const auto& transform = *coordinateTransform;
+            if (!transform.isValid() ||
+                transform.fromSpace != CoordinateSpace::NormalizedFramePixels ||
+                transform.toSpace != CoordinateSpace::StandardFramePixels ||
+                transform.inputWidth != image.cols ||
+                transform.inputHeight != image.rows ||
+                transform.sourceName != sourceName ||
+                transform.sourceId != sourceDescriptor.sourceId ||
+                transform.frameSequence != sequence ||
+                transform.sourceGeneration != sourceDescriptor.sourceGeneration ||
+                transform.sourceSessionId != sourceDescriptor.sourceSessionId)
+                return false;
+        }
 
         const bool validFormatColorPair =
             (pixelFormat == PixelFormat::BGR8 && colorSpace == ColorSpace::BGR) ||

@@ -28,4 +28,12 @@ if(BUILD_TESTING)
     add_executable(FrameCoreTests tests/FrameCoreTests.cpp)
     target_link_libraries(FrameCoreTests PRIVATE FrameCore)
     add_test(NAME FrameCoreUnitTests COMMAND FrameCoreTests)
+    add_test(
+        NAME FrameCoreCheckFailureExitContract
+        COMMAND FrameCoreTests --verify-check-failure
+    )
+    set_tests_properties(
+        FrameCoreCheckFailureExitContract
+        PROPERTIES WILL_FAIL TRUE
+    )
 endif()

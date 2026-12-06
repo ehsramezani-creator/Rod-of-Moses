@@ -2,6 +2,7 @@
 
 #include <opencv2/core.hpp>
 
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -55,7 +56,22 @@ void testDropRejectsFramesAboveTargetRate()
     adaptor::TemporalController controller(
         makeProfile(adaptor::FrameSelectionPolicy::Drop, 10.0));
 
-    expect(controller.submit(makeFrame(1, start)), "first frame is accepted");
+    auto firstFrame = makeFrame(1, start);
+    const bool firstFrameValid = firstFrame.isValid();
+    const bool firstFrameAccepted = controller.submit(std::move(firstFrame));
+    if (!firstFrameAccepted)
+    {
+        const auto stats = controller.stats();
+        std::cerr
+            << "TemporalController diagnostic: valid=" << firstFrameValid
+            << ", droppedInvalid=" << stats.droppedInvalid
+            << ", droppedOutOfOrder=" << stats.droppedOutOfOrder
+            << ", droppedRateLimit=" << stats.droppedRateLimit
+            << ", accepted=" << stats.accepted
+            << ", targetFps=" << stats.targetFps
+            << '\n';
+    }
+    expect(firstFrameAccepted, "first frame is accepted");
     expect(controller.submit(makeFrame(2, start + 100ms)),
            "frame at exact interval boundary is accepted");
     expect(!controller.submit(makeFrame(3, start + 150ms)),
@@ -223,6 +239,50 @@ void testResetClearsPendingButRetainsCounters()
     expect(controller.stats().accepted == 1, "reset retains cumulative counters");
 }
 
+
+void testSourceBelowRequestedRateDoesNotSynthesizeFrames(
+    adaptor::FrameSelectionPolicy policy,
+    const std::string& policyName)
+{
+    const auto start = TimePoint{} + 80s;
+    adaptor::TemporalController controller(makeProfile(policy, 10.0));
+    adaptor::NormalizedFrame output;
+
+    // A 5 FPS source supplies one frame every 200 ms while the requested
+    // delivery cap is 10 FPS. Every policy must preserve source cadence.
+    for (std::uint64_t sequence = 1; sequence <= 5; ++sequence)
+    {
+        const auto capturedAt = start +
+            std::chrono::milliseconds(static_cast<long long>(sequence - 1) * 200);
+        expect(controller.submit(makeFrame(sequence, capturedAt)),
+               policyName + ": below-cap source frame is accepted");
+        expect(controller.tryGetNext(output, capturedAt),
+               policyName + ": available source frame is delivered without waiting for a synthetic frame");
+        expect(output.sequence == sequence,
+               policyName + ": source sequence is preserved");
+    }
+
+    const auto stats = controller.stats();
+    expect(stats.delivered == 5,
+           policyName + ": delivery count matches the five source frames");
+    expect(std::abs(stats.measuredInputFps - 5.0) < 0.001,
+           policyName + ": measured input FPS remains 5");
+    expect(std::abs(stats.actualOutputFps - 5.0) < 0.001,
+           policyName + ": actual output FPS remains 5 despite a 10 FPS cap");
+    expect(stats.targetFps == 10.0,
+           policyName + ": requested delivery cap remains separately observable");
+}
+
+void testAllRatePoliciesRespectBelowCapSourceRate()
+{
+    testSourceBelowRequestedRateDoesNotSynthesizeFrames(
+        adaptor::FrameSelectionPolicy::Drop, "Drop");
+    testSourceBelowRequestedRateDoesNotSynthesizeFrames(
+        adaptor::FrameSelectionPolicy::Latest, "Latest");
+    testSourceBelowRequestedRateDoesNotSynthesizeFrames(
+        adaptor::FrameSelectionPolicy::FixedInterval, "FixedInterval");
+}
+
 } // namespace
 
 int main()
@@ -235,6 +295,7 @@ int main()
     testFutureDatedFrameIsNotDeliveredEarly();
     testInvalidAndOutOfOrderFramesAreRejected();
     testSourceChangeStartsNewStream();
+    testAllRatePoliciesRespectBelowCapSourceRate();
     testResetClearsPendingButRetainsCounters();
 
     std::cout << "All TemporalController tests passed.\n";

@@ -1,0 +1,865 @@
+# Build, Test, and Deployment Guide
+
+**Status:** Consolidated instructions from a dated verified baseline; revalidate before execution  
+**Created:** 2026-11-18  
+**Platform:** Windows x64 / Visual Studio / MSVC / CMake / Qt 6 / OpenCV
+
+## 1. Critical baseline warning
+
+The detailed environment and paths below preserve the historical hardstone checkpoint originally recorded in `doc/build.txt`, whose former body has been retired from the develop tree. They are not guaranteed to match every later machine or commit. Always inspect current repository state and build cache before running commands. Never delete or clean an existing build directory as routine preparation.
+
+## 2. Repository and toolchain snapshot
+
+Repository root:
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`
+
+Remote:
+`git@github.com:ehsramezani-creator/Rod-of-Moses.git`
+
+Recorded toolchain snapshot:
+- Windows 11 x64.
+- Visual Studio Community 2026 / MSVC x64.
+- CMake 4.3.1-msvc1.
+- MSBuild 18.10.1.
+- Windows SDK 10.0.28000.0 (targeting Windows 10.0.26300).
+- Qt 6.11.3.
+- OpenCV 4.14.0.
+- vcpkg triplet: x64-windows.
+- Recorded vcpkg baseline: `a4f7741c53c97354fc43222fea17955c657dd549`.
+
+Recorded vcpkg roots:
+- `VCPKG_ROOT=C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741`
+- `VCPKG_DOWNLOADS=C:\Users\ehsra\Documents\GitHub\vcpkg\downloads`
+
+The source document warns not to substitute the downloads checkout for the validated vcpkg baseline root.
+
+## 3. Safe preflight
+
+From PowerShell:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$repo = 'C:\Users\ehsra\Documents\GitHub\Rod-of-Moses'
+Set-Location $repo
+
+git status -sb
+git branch --show-current
+git log -1 --format="%H%n%s%n%cI"
+git branch -vv
+git remote -v
+```
+
+Inspect the existing CMake cache before reconfiguring:
+```powershell
+$cache = '.\InputSource\build-validation-v2-baseline\CMakeCache.txt'
+if (Test-Path $cache) {
+    Select-String -Path $cache -Pattern 'CMAKE_GENERATOR:|CMAKE_TOOLCHAIN_FILE:|VCPKG_TARGET_TRIPLET:|VCPKG_INSTALLED_DIR:'
+}
+```
+
+## 4. Configure and build
+
+Set the recorded environment only if it still matches the machine:
+```powershell
+$env:VCPKG_ROOT = 'C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741'
+$env:VCPKG_DOWNLOADS = 'C:\Users\ehsra\Documents\GitHub\vcpkg\downloads'
+
+cmake -S '.\InputSource' -B '.\InputSource\build-validation-v2-baseline' -G 'Visual Studio 18 2026' -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
+
+cmake --build '.\InputSource\build-validation-v2-baseline' --config Debug --parallel 4
+cmake --build '.\InputSource\build-validation-v2-baseline' --config Release --parallel 4
+```
+
+Do not reconfigure or replace a cache until generator, toolchain, triplet, and installed dependency paths are understood.
+
+## 5. CTest procedure
+
+Enumerate tests before running them:
+```powershell
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -N
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure
+```
+
+The 2026-11-19 validation checkpoint reports 24 CTest targets in each configuration. This is a later inventory than the historical 13-target checkpoint; do not merge the counts or assume they describe the same commit. Record the exact test inventory and commit for each run.
+
+## 6. Application and package validation
+
+**Launch the deployed package, not the raw build-tree executable, for GUI validation.** The raw
+`Debug/InputSourceApp.exe` or `Release/InputSourceApp.exe` output directory is not guaranteed
+to contain the Qt platform plugin. Launching it directly can fail with
+`Could not find the Qt platform plugin "windows"`.
+
+When `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON` (the Windows default), the
+`InputSourceApp` post-build step creates a standalone package under
+`InputSource/build-package/<Config>`. The deployment script copies the matching Qt platform
+plugin (`qwindowsd.dll` for Debug, `qwindows.dll` for Release), runtime DLLs, and a
+`qt.conf` that points Qt to the package-local `platforms` directory.
+
+Launch Debug and Release from their package directories:
+
+```powershell
+Push-Location '.\InputSource\build-package\Debug'
+.\InputSourceApp.exe
+Pop-Location
+
+Push-Location '.\InputSource\build-package\Release'
+.\InputSourceApp.exe
+Pop-Location
+```
+
+If the package executable or its `qt.conf` / `platforms\qwindows*.dll` file is missing,
+inspect the preceding `InputSourceApp` post-build deployment output and the configured
+`INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT` value. Do not copy an arbitrary Qt plugin from a
+different configuration: Debug requires the Debug plugin and Release requires the Release plugin.
+The deployment script removes and recreates the active package directory during deployment;
+do not keep manually maintained files there.
+
+Manual validation should distinguish Direct, Recorded, and Webcam. Check connection state,
+dimensions, FPS, pixel format, color space, frame number, timestamp, stop/reconnect, and
+stale-frame behavior. Hardware/GUI checks are not proven by a headless CI build.
+
+Coverage note at hardstone c71a3a0: the CTest inventory contains FrameCore, Webcam, Recorded, Adaptor, AlgorithmConnector, AlgorithmManagement, and Template Matching targets, but no dedicated DirectCapture test target. Direct Windows Graphics Capture/D3D11 behavior is therefore supported by the user's manual GUI checks and source inspection, not by a dedicated automated CTest target.
+
+## 7. Recorded validation results — do not generalize
+
+The historical `doc/build.txt` checkpoint was recorded at hardstone commit `aef9c5305a5a439d18ef8e2379bedf5cbf20efde`: Debug/Release builds succeeded, CTest passed 24/24 in each configuration, and manual source tests were recorded. The original source file is not present on develop; this guide preserves the checkpoint summary.
+
+`doc/12-development-history-archive.txt` later records a 13-test inventory with 13/13 Debug and 13/13 Release at its dated checkpoint, plus manual Release package/source confirmation.
+
+These are distinct checkpoints. The exact latest validation must be read from current CI/history before reporting a current pass.
+
+## 8. Useful official references
+
+CMake Presets can share project-wide configure/build/test settings; project presets may be version-controlled while user-specific presets should not be committed: https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html  
+CTest supports test execution, configuration selection, and test presets: https://cmake.org/cmake/help/latest/manual/ctest.1.html  
+Qt's deployment guide explains shared-library/plugin deployment trade-offs: https://doc.qt.io/qt-6/deployment.html
+
+The project history records that CMakePresets.json was evaluated and intentionally not added at the 2026-11-08 checkpoint because direct CMake/CTest commands were considered sufficient. The external documentation is not a recommendation to reverse that decision without a new evaluation.
+
+
+## 9. Later local validation checkpoint — 2026-11-19
+
+A subsequent Windows validation used `InputSource/build-validation-v2-baseline` with Visual Studio 18 2026, x64-windows, and the pinned `vcpkg-baseline-a4f7741` toolchain:
+
+- Debug build succeeded; Debug CTest: **24/24 passed**.
+- Release build succeeded; Release CTest: **24/24 passed**.
+- Both configurations built `InputSourceApp.exe` and deployed the standalone package into the corresponding `InputSource/build-package` configuration directory.
+
+The user also confirmed successful manual GUI testing for Direct, Recorded, and Webcam, including the discussed source/session transitions, stop/restart, and Reset. This is local Windows evidence, not GitHub-hosted CI. The 24-test inventory belongs to this validation checkpoint and must not be merged with the older 13-test checkpoint recorded elsewhere in this guide. The earlier build-validation directory was incomplete and was not the successful validation environment.
+
+A later static review of hardstone c71a3a0 found that FrameCoreTests.cpp uses standard assert(). In the normal MSVC Release configuration, NDEBUG disables standard assert checks unless the target explicitly undefines it. The Release test executable still runs, but its FrameCore assertions may not execute. Therefore, the reported 24/24 Release result must be qualified: it is a successful CTest process result, not proof that those particular FrameCore assertions were evaluated. Replace assert-based test checks with an always-active test helper or explicitly configure the target so assertions remain enabled in Release, then rerun Debug and Release.
+
+The deployment script also removes and recreates the active package directory (InputSource/build-package/<Config>) during post-build deployment. Do not store manually maintained files in those package directories; a build can delete them. This is distinct from the CMake build directory itself.
+
+Detailed source-session and test-harness findings are consolidated in document 10. The supplemental review synthesis is retained at `doc/14-documentation-review-consolidated.txt` and is subordinate to the canonical records.
+
+
+## 10. Code-level build and test contract audit — hardstone c71a3a0 — 2026-11-19
+
+The inspected InputSource CMake project requires CMake 3.25 or newer, C++20, Qt 6 Widgets, and OpenCV 4 with core, imgproc, imgcodecs, highgui, and videoio components. The vcpkg manifest pins baseline a4f7741c53c97354fc43222fea17955c657dd549 and requests qtbase Widgets/windeployqt plus OpenCV highgui/msmf features. These are source/build-system constraints; the recorded machine versions in Section 2 remain a separate environment snapshot.
+
+The application target links FrameCore, WebcamCapture, RecordedCapture, DirectCapture on Windows, Adaptor, AlgorithmConnector, AlgorithmManagement, TemplateMatching, Qt Widgets, and OpenCV. The presence of a linked library does not prove its APIs are used by MainWindow; see documents 02 and 06.
+
+Review finding: FrameCoreTests.cpp relies on standard assert(). Unless the Release test target undefines NDEBUG, its assertions are disabled in a normal Release build. A test harness should use checks that remain active in all configurations. This is a test-quality issue, not evidence that the user's reported builds or CTest processes failed.
+
+
+## 11. Remediation validation evidence carried into develop — 2026-11-23
+
+The following are historical validation results from the remediation feature branch integrated into develop by merge commit `5315cc1de7c6127b967cb99c762037ca461bb0a3`. They are not results of a new build/test run during this documentation update.
+
+| Area | Recorded evidence | Qualification |
+|---|---|---|
+| Full CTest | 29/29 Debug and 29/29 Release at recorded checkpoints | Do not combine with the earlier 13/13 or 24/24 inventories or imply one shared source commit for every remediation item. |
+| Release-active FrameCore checks (R-20) | 46 `assert` expressions in `InputFrameAdapterTests.cpp` replaced by always-active CHECK; 28 registered C++ test files audited | Focused and full Debug/Release validation recorded as passed. |
+| DirectCapture mapped-resource seam (R-23) | Focused Windows tests passed 2/2 in Debug and Release | Injected control-flow coverage; not a real D3D driver/device failure reproduction. |
+| Recorded media timestamps (R-24) | Focused tests passed 5/5; full CTest 29/29 in Debug and Release | Media time is separate from monotonic arrival time; the intermittent Release resize failure's root cause remains unknown. |
+| LifecycleTaskRunner (R-26) | Focused tests passed 1/1 in Debug and Release; full CTest 29/29 in each | A non-cooperative in-process connector may still delay shutdown indefinitely. |
+| DirectCapture integration (R-23/R-25/R-29/R-30) | User-reported Debug/Release builds and focused integration/full-suite checks passed | The grouped report did not provide an exact full-suite count. GUI/hardware evidence remains distinct from headless tests. |
+| Source-session stale-work regression (R-18) | Focused and full Debug/Release validation recorded as passed | The separate GUI acceptance matrix remains open. |
+| Resource governance (R-21) and FPS semantics (R-27) | Core automated validation recorded as 29/29 in Debug and Release | Representative performance/long-session measurements and rate-policy edge/visual acceptance remain open. |
+
+Do not treat these historical feature-branch results as freshly rerun on develop. No Build, CTest, application launch, GUI test, or hardware test was performed during this documentation reconciliation.
+
+
+## 12. Compact PowerShell reporting standard
+
+When providing a multi-step Windows PowerShell sequence, make the final output compact and copyable; do not routinely ask the user to paste a full successful console transcript.
+
+- Give every meaningful command a named step and record its PASS/FAIL result, native exit code where applicable, and a short useful result.
+- Use a reusable step wrapper and retain verbose diagnostics in a named transcript/log file.
+- For native executables such as CMake and CTest, capture `$LASTEXITCODE` immediately after each command, before invoking another native command.
+- Use terminating-error behavior for PowerShell cmdlets and record caught exceptions as failures.
+- Stop at the first failure unless the authorized workflow explicitly permits continuation.
+- Stop the transcript before printing the final summary. Print an overall SUCCESS/FAILED result and one concise row for every command actually executed.
+- On success, request only the final summary. On failure, request the summary plus the relevant failure section, or the full log only when necessary.
+
+For a full Windows validation sequence, report separate rows for CMake Configure, Debug Build, Debug CTest (passed/failed counts), Release Build, Release CTest (passed/failed counts), and every additional command actually run, such as package/deployment verification. Include setup/preflight commands as rows when they are part of the requested sequence. Do not report unexecuted stages as passing.
+
+This is a reporting-format requirement only. It does not authorize build, test, application, GUI, hardware, packaging, or CI execution; the current owner authorization boundary remains controlling.
+
+
+## 14. ENG-R22 DirectCapture timing/teardown validation result — 2026-11-30
+
+The Project Owner reported the focused validation on develop commit `3a82d198138d692fc22e139d1b6cb8e856997a88` from detached worktree `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f`.
+
+| Stage | Debug | Release |
+|---|---:|---:|
+| Build `DirectCaptureResourceTests` and `DirectCaptureIntegrationTests` | PASS | PASS |
+| `DirectCaptureResourceUnitTests` with `--repeat until-fail:5` | 5/5 PASS | 5/5 PASS |
+| `DirectCaptureWindowsIntegrationTests` with `--repeat until-fail:5` | 5/5 PASS | 5/5 PASS |
+| Total repeated test executions | 10/10 PASS | 10/10 PASS |
+
+Overall: 20/20 test executions passed; no skip or failure was reported. Build directory: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f\build`.
+
+Largest observed timing samples across the verbose Debug/Release output: `open()` 163.920 ms; `read()` 3.478 ms; `TryGetNextFrame()` 0.198 ms; `Map()` 0.893 ms; `Unmap()` 0.019 ms; `CopyResource()` 0.347 ms; `Recreate()` 1.613 ms; FrameArrived unregistration 0.064 ms; session `Close()` 12.138 ms; frame-pool `Close()` 0.032 ms; overall `close()` 28.696 ms.
+
+These values are observed maxima from the finite test sample, not upper bounds or cancellation evidence. This focused matrix does not replace full-project CTest, GUI/package validation, device-loss testing, or controlled in-flight teardown stress. The DirectCapture API/source audit and its limitations are recorded in document 10 Sections 26.16–26.17. Direct, Recorded, and Webcam remain ineligible for bounded source lifecycle.
+
+## Development follow-up tracking
+
+Optional executable version-resource metadata and standalone Debug-package launch follow-ups are tracked as REL-VER and REL-DBG in `doc/DEVELOPMENT-BACKLOG.txt`. Clean-machine Release-package verification is tracked only under AUTO-R07 there. This guide remains the authoritative technical procedure and evidence destination; the central register owns task status and approval gates.
+
+## 13. ENG-R22 DirectCapture resource-unit validation — 2026-11-30
+
+The Project Owner reported the following local Windows results on `develop` commit `4e8ac9f25506c5e793358d316118de3ba4ecdd46`, built in the detached worktree `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f`:
+
+| Stage | Configuration | Result |
+|---|---|---|
+| Build `DirectCaptureResourceTests` | Debug | PASS |
+| CTest `DirectCaptureResourceUnitTests` | Debug | 1/1 PASS |
+| Build `DirectCaptureResourceTests` | Release | PASS |
+| CTest `DirectCaptureResourceUnitTests` | Release | 1/1 PASS |
+
+Build directory: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-r22-validation-4e8ac9f\build`.
+
+The focused tests use an injected fake D3D context. They verify the non-waiting Map flags, ready/pending/failed Map classification, callback suppression while pending, and correct Unmap behavior. They are not a real driver timing test and do not qualify DirectFrameSource for bounded lifecycle.
+
+**Next:** run the registered `DirectCaptureWindowsIntegrationTests` CTest in Debug and Release on a supported interactive Windows desktop. It exercises the actual Windows Graphics Capture path and source/window lifecycle scenarios. Preserve PASS versus SKIP: return code 77 means the host does not support the required capture capability and is not acceptance evidence. A pass still does not prove a finite Map duration or cancellation/teardown bound.
+
+
+## 12. ENG-R22 focused DirectCapture timing validation — 2026-11-30
+
+Use the already-configured build directory for the current validation worktree. Do not delete or recreate the build tree as routine preparation. First confirm that the worktree is at the intended `develop` commit and that no user changes would be overwritten.
+
+Build the two focused targets in each configuration:
+
+```powershell
+cmake --build .\build --config Debug --target DirectCaptureResourceTests DirectCaptureIntegrationTests --parallel 4
+cmake --build .\build --config Release --target DirectCaptureResourceTests DirectCaptureIntegrationTests --parallel 4
+```
+
+Run both registered DirectCapture CTests five times per configuration, with verbose output so successful integration runs retain their per-source timing summaries:
+
+```powershell
+ctest --test-dir .\build -C Debug -R '^(DirectCaptureResourceUnitTests|DirectCaptureWindowsIntegrationTests)$' --repeat until-fail:5 -V
+ctest --test-dir .\build -C Release -R '^(DirectCaptureResourceUnitTests|DirectCaptureWindowsIntegrationTests)$' --repeat until-fail:5 -V
+```
+
+The integration executable prints observed call counts and maximum steady-clock durations for open/read/close, TryGetNextFrame, Map/Unmap, CopyResource, frame-pool Recreate, FrameArrived event unregistration, session close, and frame-pool close. Keep the timing lines for all four exercised source/window scenarios.
+
+Interpretation rules:
+- A CTest return-code-77 skip is unsupported/not accepted, not PASS.
+- Report Debug and Release independently. For this focused matrix, each configuration should execute two CTest targets five times each; do not confuse CTest's target count with the repeat count.
+- A failure stops acceptance. Preserve its concise diagnostic output; do not clean caches or rerun until the failure is understood.
+- Report the observed maxima with the exact commit and hardware/driver environment. They are sample measurements, not verified upper bounds and not proof of cancellation or bounded teardown.
+- This is a focused DirectCapture validation matrix, not a full-project CTest run or GUI/package acceptance.
+
+
+## 15. ENG-R22 Webcam asynchronous Source Reader prototype validation — 2026-11-30
+
+The prototype adds camera-independent state-machine assertions to \`WebcamCaptureTests\`. Use the existing configured build directory; do not delete or recreate it.
+
+Focused Debug and Release commands:
+
+\`\`\`powershell
+cmake --build .\build --config Debug --target WebcamCaptureTests InputSourceApp --parallel 4
+ctest --test-dir .\build -C Debug -R '^WebcamCaptureUnitTests$' --repeat until-fail:5
+
+cmake --build .\build --config Release --target WebcamCaptureTests InputSourceApp --parallel 4
+ctest --test-dir .\build -C Release -R '^WebcamCaptureUnitTests$' --repeat until-fail:5
+\`\`\`
+
+After successful builds/tests, manually validate on the supported Windows desktop with a physical camera:
+
+1. Discover the camera, open it, and confirm the preview begins after the first asynchronous sample.
+2. Confirm repeated preview delivery and that the GUI remains responsive while no sample is ready.
+3. Pause/resume, stop/reopen, switch cameras, and repeat the sequence.
+4. Close the application while a sample request is pending; verify close waits safely and does not crash or access released COM state.
+5. Disconnect/reconnect the camera and verify errors are surfaced without stale frames appearing in a later open session.
+6. Confirm the OpenCV fallback behavior separately only on a configuration that actually selects that path.
+
+Record exact commit, Windows build, camera model/backend, Debug/Release, test counts, and each manual scenario. A passing camera-independent state test does not exercise Media Foundation, a physical camera driver, Flush timing, or COM teardown. A successful manual run does not establish a finite Flush acknowledgement or bounded lifecycle.
+
+### 15.1 User-reported validation result — commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`
+
+**Automated validation (Windows 11, user-run):**
+
+| Configuration | Build targets | Focused CTest |
+|---|---|---|
+| Debug | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS |
+| Release | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS |
+
+The configured CMake build directories were `InputSource/build-validation/Debug` and `InputSource/build-validation/Release`. The deployed GUI was launched from `InputSource/build-package/Debug`; this package directory is a deployment/runtime directory, not the CMake build tree.
+
+**Manual validation (Project Owner-reported):** The deployed application launched; the physical webcam opened and delivered live frames; Adaptor status remained steady and correctly represented forwarding state; a static scene continued delivering frames; Pause/Play behaved as intended; Stop released the camera and allowed camera selection; and no functional camera/GUI error was reported.
+
+**Runtime diagnostics:** OpenCV logged failed attempts to load optional FFmpeg, GStreamer, Intel MFX, and parallel-backend plugins. The log also showed the Media Foundation backend using D3D11 video acceleration on Intel UHD Graphics. Since the user reported successful camera and GUI operation, these optional-plugin load messages were recorded as diagnostics only. No plugin deployment change was made.
+
+**Not covered by this checkpoint:** OpenCV fallback operation, camera disconnect/reconnect, exhaustive close/Flush callback interleavings, independent COM-lifetime review, full CTest suite, and any maximum blocking/stop-to-return guarantee. Do not infer bounded lifecycle eligibility from these results.
+
+## 15.2 Owner-run local validation attempt — 2026-12-02
+
+On develop commit `29d741849441ee1d299cb4a2678201e131f95f54`, CMake Configure passed in 15.83 seconds and Debug Build failed in 63.89 seconds while compiling the Windows-only callback-interleaving test in `WebcamCaptureTests.cpp`. The `WebcamCapture` library and `InputSourceApp.exe` built; the test target failed because line 573 used `AsyncFrameState::Clock::time_point` without the `webcam_detail::` qualifier. The following `time_point` and `ignoredAt` errors were cascading diagnostics. No CTest, Release Build/CTest, GUI, hardware, or package stage ran.
+
+A focused test-source correction now fully qualifies the type. This is not yet compile-verified; rerun local validation on the correction commit. Preserve the existing persistent LDM workspace and cache. Direct/Recorded/Webcam bounded-lifecycle qualification remains open.
+
+## 16. AUTO-R07 hosted failure follow-up — 2026-12-02
+
+Run `46732123231` passed both automation fixture scripts, vcpkg baseline synchronization, and CMake Configure, then failed during Debug compilation at the construction of `MediaFoundationSourceReaderOperations` in `InputSource/WebcamCapture/src/WebcamCapture.cpp`. The class is defined in `webcam_detail`; the call site in `WebcamCapture::WindowsCapture` omitted that namespace qualification. The correction on `develop` qualifies the type as `webcam_detail::MediaFoundationSourceReaderOperations`.
+
+**Required owner-run validation:** From the repository root, run the existing local full-validation entry point after updating to the correction commit. Use `powershell` for Windows PowerShell 5.1; `pwsh` is the executable name when PowerShell 7 is installed:
+
+```powershell
+powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+```
+
+Use the existing persistent LDM workspace; do not delete or recreate its snapshot/build cache. Report the Schema v2 summary and any failing stage. This command is not executed by the assistant. The hosted full workflow is manual-dispatch-only; no further Actions run is implied. A local pass does not complete AUTO-R07's separate hosted-artifact and clean-machine package acceptance.
+
+
+## 17. Focused AdaptorProcessor SEGFAULT diagnosis — historical record (2026-12-02)
+
+The owner reported a Debug CTest result of 28/29 passed with `AdaptorProcessorUnitTests` failing by SEGFAULT. Running that CTest target alone with `--repeat until-fail:5` reproduced the crash on the first attempt (CTest exit code 8). Temporary flushed RUN/OK/STEP and internal trace markers were subsequently used to localize the observed failure path. The diagnostic output was removed without changing the ten test functions or their assertions.
+
+The historical instrumented 20-repeat pass did not establish the root cause. The subsequent diagnostic-free focused retest is recorded in Section 18. The earlier intermittent SEGFAULT remains unexplained; do not describe the issue as root-caused or conclusively fixed. Preserve the existing LDM build/cache and do not repeat the focused test without a code change or a new failure.
+
+
+## 18. Owner-run diagnostic-free AdaptorProcessor focused retest — 2026-12-02
+
+On develop commit `e77ff8223d4ca81283c817ab2a99133d417c07ee`, the Project Owner reported:
+
+- Existing persistent LDM source snapshot refreshed; CMake Configure PASS (7.96 s).
+- Focused Debug build of `AdaptorProcessorTests`: PASS.
+- Uninstrumented `AdaptorProcessorUnitTests` CTest: 1/1 PASS, 0 failures, exit code 0; 0.10 s total.
+- Local Git status was reported as `develop...origin/develop`; the pre-existing untracked `validation-20261129-003325/` directory remained untouched.
+
+This is one successful focused execution without diagnostic instrumentation. It does not explain the earlier intermittent SEGFAULT or prove it cannot recur. No Release build/CTest, full suite, GUI, hardware, package, or hosted CI validation was performed for this retest.
+
+This result closes only the requested focused diagnostic-free retest step. ENG-R22 remains open for the independent source-backend cancellation/maximum-blocking guarantees and the GUI-thread capture/normalization path. See document 01 Section 49, document 10 Section 26.45, and the ENG-R22 entry in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+
+## 19. Owner-run Webcam callback and session-seam Debug/Release validation — 2026-12-02
+
+On develop commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`, the Project Owner reported that the repository's configure automation completed successfully using the existing persistent LDM workspace. The following focused validation then passed:
+
+| Configuration | Build targets | Focused CTest |
+|---|---|---|
+| Debug | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS (0.07 s; total 0.10 s) |
+| Release | `WebcamCaptureTests`, `InputSourceApp` — PASS | `WebcamCaptureUnitTests` — 1/1 PASS (0.08 s; total 0.09 s) |
+
+Because the tests are compiled and run on Windows, this includes the Windows-only COM callback tests for `OnReadSample`, `OnFlush`, and `OnEvent`, as well as deterministic injected-reader/session tests.
+
+The owner reported local Git status `develop...origin/develop`; the pre-existing untracked `validation-20261129-003325/` directory remained present and untouched. The build directory was `C:\Users\ehsra\AppData\Local\RodOfMoses-LDM\build`.
+
+**Evidence boundary:** this validates the callback implementation and injected session coordinator against the test seam. The fake reader does not instantiate a real `IMFSourceReader`; no physical disconnect/reconnect, device-driver callback scheduling, Flush failure on a real device, or COM/MF teardown maximum was measured. No GUI, physical-camera, full-suite, package, profiling, or hosted CI validation was reported. Webcam remains NOT ELIGIBLE for bounded source lifecycle. See document 01 Section 50, document 10 Section 26.46, and ENG-R22 in `doc/DEVELOPMENT-BACKLOG.txt`.
+
+
+## 20. Phase 2C CapturePipeline integration test inventory — 2026-12-03
+
+The current develop CMake configuration registers five Windows CapturePipeline integration targets:
+
+- CapturePipelineIntegrationTests — generated Recorded Open metadata, ordered frame delivery, presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
+- CapturePipelineLifecycleIntegrationTests — A→B source switching, Stop/retirement ordering, latest-target Seek coalescing behind an in-flight Read, invalid-source retirement/recovery, stale-epoch filtering, and source-session provenance.
+- CapturePipelineSchedulingIntegrationTests — Pause/Resume, paused-interval behavior, repeated Read requests without duplicate frames, ordered delivery, EOF, and confirmed shutdown.
+- CapturePipelineFailureInjectionTests — injected session-level SourceLost and unconfirmed-shutdown behavior; verifies session retention and source-replacement lockout. It does not terminate a real OS child process.
+- CapturePipelineNoFrameYetIntegrationTests — repeated live NoFrameYet outcomes; verifies timer-driven polling continues on the pipeline thread without emitting EOF or SourceLost.
+
+Run the focused integration targets after a fresh CMake configure, then run the complete Debug and Release CTest suites:
+
+```powershell
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure -R '^(CapturePipelineIntegrationTests|CapturePipelineLifecycleIntegrationTests|CapturePipelineSchedulingIntegrationTests|CapturePipelineFailureInjectionTests|CapturePipelineNoFrameYetIntegrationTests)$'
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure -R '^(CapturePipelineIntegrationTests|CapturePipelineLifecycleIntegrationTests|CapturePipelineSchedulingIntegrationTests|CapturePipelineFailureInjectionTests|CapturePipelineNoFrameYetIntegrationTests)
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure
+```
+
+The exact full-suite target count must be read from the newly configured build tree with CTest -N. The historical 24-target count in Section 5 is not a count for the current develop commit. These commands are a handoff only; no tests were run by the assistant.
+
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Debug --output-on-failure
+ctest --test-dir '.\InputSource\build-validation-v2-baseline' -C Release --output-on-failure
+```
+
+The exact full-suite target count must be read from the newly configured build tree with CTest -N. The historical 24-target count in Section 5 is not a count for the current develop commit. These commands are a handoff only; no tests were run by the assistant.
+
+
+## 21. Owner-run Lifecycle integration diagnosis and test-fixture correction — 2026-12-03
+
+On the local Windows Debug workspace, the Project Owner reported a clean-first full CTest result of 40/41 passed, with CapturePipelineLifecycleIntegrationTests as the sole failure ("unexpected EOF outside the recovery source"). After rod-dev.ps1 configure refreshed the persistent source snapshot to commit 2a66691bf3ed8d98d46b885b0088c9a97b9042de (Configure PASS, 9.46 s), the focused target rebuilt successfully. The focused CTest then reported phase=4 (ReadingB), source=B, eventEpoch=2, expectedEpoch=2.
+
+This ruled out a stale-epoch event. The generated B fixture contains three frames at 10 FPS (0, 100, and 200 ms). A final coalesced Seek to 250 ms rounds upward to frame index 3, which is beyond the fixture; the resulting EOF was expected for that test input. The test-only correction changes the final Seek target and expected completion target to 150 ms, which selects a valid fixture frame while retaining the latest-target coalescing assertion. It is committed on develop as 4286b593b2eccc059c58056ce62bab315c371092.
+
+Current validation state: Configure and the focused pre-correction target build passed; the focused pre-correction CTest failed as described. The correction commit has not yet been pulled into the local workspace, rebuilt, or tested. Do not treat 40/41 as validation of commit 4286b59; it predates that correction. No post-correction Debug/Release result, GUI, hardware, package, CI, or cloud validation is available.
+
+
+## 22. Owner-run corrected Lifecycle and full Debug CTest result — 2026-12-03
+
+On develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`, the Project Owner reported the following local Windows sequence:
+
+| Step | Result |
+|---|---|
+| `git pull --ff-only origin develop` | PASS; local branch advanced to `9c303b4` |
+| `.\tools\rod-dev.ps1 configure` | PASS |
+| Build target `CapturePipelineLifecycleIntegrationTests` | PASS |
+| Focused `CapturePipelineLifecycleIntegrationTests` CTest | PASS; summary `A=1, B=1, recovery=3` |
+| Full unfiltered Debug CTest | **41/41 PASS; zero failures; 20 seconds** |
+
+The focused test confirms that the 150 ms coalesced Seek target remains inside the generated three-frame fixture and that the A→B lifecycle/recovery scenario completes. The unfiltered full-suite run executes every test registered in that configured build tree, including the five CapturePipeline integration targets and the registered worker-process / process-supervisor tests.
+
+**Build-scope qualification:** the owner explicitly reported building the Lifecycle target after Configure. Do not describe this sequence as a full all-target Debug build on commit `9c303b4`. The full CTest result is nevertheless the reported execution result for all 41 registered tests in the build tree.
+
+**Still not validated by this result:** Release Build/CTest, standalone Release GUI and manual Recorded/Webcam/Direct workflows, physical Webcam and Direct HWND behavior, package/clean-machine acceptance, and hosted CI. No assistant-run validation is claimed. See document 01 Section 67, document 10 Section 26.61, document 17 Section 18.18, and GH-04 in the central backlog.
+
+## 23. Windows Release access-violation triage — 2026-12-03
+
+The Project Owner reported a successful all-target Release Build and Release CTest **39/41**, with `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` failing as `SEGFAULT`. The Adaptor test also crashes when launched directly with exit code `0xC0000005`. Windows Application Error 1000 reports module-relative offset `0x2793` consistently across three launches. Disassembly places the faulting read (`[rax-8]`) in the MSVC heap deallocation path; this does not establish where the allocation was corrupted or which object caused it.
+
+For symbolized Release diagnosis, configure the existing CMake build tree with `-DROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`. This opt-in setting adds `/Zi` to optimized MSVC Release compilation and `/DEBUG:FULL` to linking, producing PDBs without disabling Release optimization. Rebuild the failing targets, then use Page Heap / a Windows debugger to capture the first invalid heap operation. Keep Debug 41/41 and Release 39/41 as separate owner-reported evidence. No assistant-run build, test, or Page Heap validation is claimed.
+
+## 24. Owner-reported Release retest with diagnostic symbols — 2026-12-03
+
+Following the 39/41 Release result in Section 23, the Project Owner configured the existing build tree with `-DROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON` and rebuilt the six targeted Release test targets: `AdaptorProcessorTests`, `CapturePipelineFailureInjectionTests`, `CapturePipelineNoFrameYetIntegrationTests`, `CapturePipelineIntegrationTests`, `CapturePipelineLifecycleIntegrationTests`, and `CapturePipelineSchedulingIntegrationTests`. PDBs were generated for the rebuilt targets. The owner used the VS Code debugger for selected integration tests and confirmed that symbols loaded; the base, lifecycle, and scheduling tests passed, and the NoFrameYet test passed repeatedly.
+
+The owner then ran the integration group:
+
+```powershell
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release -L integration --output-on-failure
+```
+
+Result: **6/6 passed, zero failures, 8.13 seconds**.
+
+The complete unfiltered Release suite was then run:
+
+```powershell
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on-failure
+```
+
+Result: **41/41 passed, zero failures, 19.86 seconds**.
+
+The earlier `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` failures were not reproduced in this later run. This is not a confirmed root-cause diagnosis or a demonstrated production fix: no production behavior was changed for this diagnostic step, and Page Heap was not run. Only the six named test targets were explicitly rebuilt after enabling diagnostic symbols; a full all-target Release rebuild under that option is not claimed. These are Project Owner-reported local Windows results; the assistant did not execute the commands. GUI/device/package/clean-machine validation, hosted CI, and backend cancellation/maximum-blocking qualification remain separate open gates. See document 01 Section 69, document 10 Section 26.63, document 17 Section 18.20, and GH-04.
+
+
+## 25. Consolidated owner-run Windows Build and GUI cycle — 2026-12-03
+
+The Project Owner selected a single coherent Build and GUI cycle after GitHub-only review is complete. The already passing Debug and Release CTest suites are **not** to be repeated without a source/build change or a specific diagnostic reason.
+
+### Build sequence — one pass
+
+1. Confirm the exact develop commit is present locally.
+2. Run CMake Configure only if the existing build tree requires reconfiguration or its cache/options are stale.
+3. Run a full all-target Debug Build.
+4. Run a full all-target Release Build with ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON. This is still needed because the previous post-option builds were targeted, not all-target.
+5. Do not rerun Debug or Release CTest 41/41 as part of this cycle unless a source/build change, build failure, or specific diagnostic need invalidates the current owner-reported evidence.
+
+### GUI sequence — one pass on the standalone Release application
+
+- Launch: verify startup, normal interaction, responsiveness, and clean close.
+- Recorded: Open, Play, Pause, Seek, EOF, and Replay.
+- Webcam: live preview and Pause/Play/Stop; observe practical device lifecycle behavior.
+- Direct: capture from a valid HWND and Pause/Play/Stop; observe target-window lifecycle behavior.
+- Source switching: exercise Recorded↔Webcam↔Direct transitions and confirm the old session retires before a replacement becomes active.
+- Shutdown: observe application close, worker retirement, responsiveness, and any reported error/lockout state. Do not induce unsafe process failures outside a dedicated isolated test.
+
+Record the exact commit, Configure outcome (if run), both Build outcomes, GUI scenarios, and observations. A failed Build stops the cycle before GUI validation and should be diagnosed before proceeding.
+
+### Excluded from this cycle
+
+Page Heap is optional diagnostic work unless an intermittent failure recurs. Clean-machine package acceptance remains a separate owner-run gate. Hosted CI/Actions and cloud execution are not authorized. ENG-R22 backend cancellation/maximum-blocking qualification and ENG-R28 geometry/coordinate acceptance remain separate open engineering items.
+
+This sequence is a plan, not evidence that the Builds or GUI workflows have passed. The assistant did not run any local validation. See backlog GH-04 / ENG-R26-PI, document 01 Section 70, document 10 Section 26.64, and document 17 Section 18.21.
+
+
+## 26. Owner-reported full Build and standalone Release GUI results — 2026-12-03
+
+The Project Owner completed the one-pass Build/GUI sequence described in Section 25:
+
+| Stage | Owner-reported result | Evidence / boundary |
+|---|---|---|
+| Existing CMake cache | Diagnostic symbols ON | `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS:BOOL=ON` |
+| Full all-target Debug Build | PASS, exit code 0 | `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Debug --parallel 4` |
+| Full all-target Release Build | PASS, exit code 0 | `cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --parallel 4` |
+| Debug CTest | Not repeated | Latest owner-reported result remains 41/41 PASS |
+| Release CTest | Not repeated | Latest owner-reported result remains 41/41 PASS; integration 6/6 PASS |
+| Standalone Release launch | PASS | Launched from `source-snapshot\InputSource\build-package\Release\InputSourceApp.exe`; normal rendering, responsiveness, and close reported |
+| Recorded | PASS | Owner confirms Open, Play, Pause, Seek, EOF, and Replay completed correctly |
+| Webcam | PASS | Owner confirms full source workflow tested without error |
+| Direct | PASS | Owner confirms full source workflow tested without error |
+
+The Build and basic GUI/source workflow cycle is complete for the owner's current Windows environment. These are Project Owner-reported results, not assistant-executed validation. The CTest suites were deliberately not repeated because no source/build change or diagnostic need required it.
+
+This evidence does **not** establish source-switch retirement ordering, the full ENG-R18 lifecycle matrix, backend-specific cancellation/maximum-blocking guarantees, unhandled worker access-violation or OS termination/reap failure coverage, clean-machine package acceptance, or hosted CI. The developer-machine standalone launch is not a clean-machine deployment test. Do not repeat the successful full Builds or CTest suites without a source/build change or specific diagnostic reason.
+
+
+## 27. Owner-reported Release process-fault validation and next GUI lifecycle pass — 2026-12-03
+
+### Release validation on exact develop commit
+
+The Project Owner fast-forwarded the local branch to `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`, completed the full all-target Release Build, and ran the Release CTest suite:
+
+| Stage | Result |
+|---|---|
+| Full all-target Release Build | PASS; no build error reported |
+| Focused CaptureWorker unit group | 4/4 PASS |
+| Full Release CTest | **41/41 PASS**, zero failures, 20.64 seconds |
+| `CaptureWorkerProcessUnitTests` (CTest #17) | PASS; includes the process-wrapper termination/wait/exit-code failure-injection and recovery scenarios |
+| `CaptureProcessSupervisorUnitTests` (CTest #19) | PASS; includes the child-only unhandled Access Violation scenario |
+
+The AV case is part of the supervisor test target; it was not run as a separate CTest target. The two process API fault/recovery cases are part of the worker-process test target. These are Project Owner-reported local Windows results, not assistant-executed tests. The Release Build also produced the worker child and test executables. This evidence does not resolve the separate named-pipe final-event-wait/lifetime edge or establish behavior for every permanently unreapable OS state.
+
+### Next step — standalone Release GUI lifecycle acceptance
+
+Do not repeat the successful full Release Build or 41-test CTest suite unless a source/build change or a new diagnostic reason invalidates this evidence. Use the already deployed standalone package:
+
+```powershell
+$package = Join-Path $env:LOCALAPPDATA 'RodOfMoses-LDM\source-snapshot\InputSource\build-package\Release'
+if (-not (Test-Path (Join-Path $package 'InputSourceApp.exe'))) { throw "Release package executable not found: $package" }
+Start-Process -FilePath (Join-Path $package 'InputSourceApp.exe') -WorkingDirectory $package
+```
+
+With the application open, exercise and record these cases in order:
+
+1. Recorded → Webcam → Direct → Recorded; after each switch, confirm the new source becomes active, frames are current, the UI remains responsive, and no error/lockout appears.
+2. Direct window A → Direct window B.
+3. Stop → Restart.
+4. Pause → Resume.
+5. Reset.
+6. Repeated Adaptor activate → deactivate cycles.
+7. Close the application and confirm normal shutdown.
+
+After each source switch, this read-only command can show the currently visible worker processes:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='InputSourceWorker.exe'" -ErrorAction SilentlyContinue |
+    Select-Object ProcessId, ParentProcessId, CreationDate, CommandLine |
+    Format-Table -AutoSize
+```
+
+A process snapshot is observational only; it cannot prove that a short-lived overlap did not occur between samples. The existing code path serializes retirement before replacement, but a direct old-PID-signaled-before-new-PID-started assertion remains a separate automated test-strengthening item.
+
+Record each scenario as PASS/FAIL/NOT RUN and include any exact error text. Do not repeat the process-fault CTest group as part of this GUI pass. Keep ENG-R22 backend-specific cancellation/maximum-blocking, ENG-R21 performance/memory, ENG-R27 rate policy, ENG-R28 geometry, clean-machine package acceptance, and hosted CI as separate workstreams/gates.
+
+
+## 28. Owner-reported completion of the ENG-R18 standalone Release GUI lifecycle matrix — 2026-12-03
+
+After the Release process-fault validation recorded in Section 27, the Project Owner reports that the remaining standalone Release GUI lifecycle scenarios were all exercised successfully on the local Windows environment:
+
+| GUI scenario | Owner-reported result |
+|---|---|
+| Recorded → Webcam → Direct → Recorded | PASS |
+| Direct window A → Direct window B | PASS |
+| Stop → Restart | PASS |
+| Pause → Resume | PASS |
+| Reset | PASS |
+| Repeated Adaptor activation → deactivation | PASS |
+| UI responsiveness throughout the scenarios | PASS |
+| Normal application shutdown | PASS |
+
+**Evidence class:** manual GUI validation reported by the Project Owner. The assistant did not launch the application or perform GUI/hardware validation. The package is associated with the previously recorded source snapshot `6741d78dfbe9aae70a1f26b23cd09ca2918514e8`; later commits in this documentation sequence do not change application binaries.
+
+**Disposition:** ENG-R18 is closed for the listed GUI scenarios on the tested owner environment. Do not repeat the successful Build or CTest suites solely for this documentation update.
+
+**Limitations retained:** process-list snapshots are observational and cannot establish PID-level retirement ordering. The source path serializes confirmed worker retirement before replacement, and the A→B integration test verifies session transition/provenance, but a deterministic old-worker-process-handle-signaled-before-new-worker-start assertion remains a separate test-strengthening item under ENG-R26-PI. Backend cancellation/maximum-blocking, the named-pipe final-event-wait/lifetime edge, clean-machine package acceptance, and hosted CI remain separate and open.
+
+
+## 29. ENG-R26-PI PID-order and final named-pipe wait regression tests — 2026-12-03
+
+Two Windows test extensions and the associated lifetime correction are now committed on develop:
+
+1. CapturePipelineLifecycleIntegrationTests records worker A's actual PID from the Opened event, opens an independent process handle, and checks that handle is signaled from the SessionFactory callback before the callback returns the replacement B session. This places the assertion before CaptureWorkerSession::startAndOpen can create B's worker process.
+2. CaptureWorkerProcessTests injects WAIT_FAILED for one final infinite event wait after the peer exits. It verifies that the named-pipe endpoint remains faulted and reports unconfirmed I/O, then restores the native wait and verifies cleanup after the completion event is observed.
+
+WindowsNamedPipe uses heap-stable pending-I/O storage, checks the final wait result, and quarantines the allocation and handles if destruction occurs while completion is still unconfirmed. CaptureProcessSupervisor propagates unconfirmed pipe completion as Unreaped.
+
+**Required owner validation:** build the affected targets in Windows Release and Debug as appropriate, then run CapturePipelineLifecycleIntegrationTests and CaptureWorkerProcessUnitTests (registered CTest names: CapturePipelineLifecycleIntegrationTests and CaptureWorkerProcessUnitTests). Run the full CTest suite only if focused tests or the build indicate a regression, or as part of the owner's next planned consolidated validation. No such validation was run by the assistant for this commit.
+
+## 30. Owner-reported Debug/Release validation of ENG-R26-PI final regressions — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+**Commands reported by the Project Owner:**
+
+```powershell
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Debug --parallel 4
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --parallel 4
+
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Debug -R "^(CapturePipelineLifecycleIntegrationTests|CaptureWorkerProcessUnitTests|CaptureProcessSupervisorUnitTests)$" --output-on-failure
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release -R "^(CapturePipelineLifecycleIntegrationTests|CaptureWorkerProcessUnitTests|CaptureProcessSupervisorUnitTests)$" --output-on-failure
+```
+
+**Result:** both all-target Builds passed; focused CTest passed 3/3 in Debug and 3/3 in Release. The full unfiltered CTest suite was not rerun for this checkpoint. The commands were run by the Project Owner; the assistant did not execute them. No package, GUI, hardware, Page Heap, clean-machine, hosted CI, or cloud validation is claimed by this record.
+
+**Disposition:** the validation gate for CP-14 is satisfied and ENG-R26-PI is completed. Do not repeat these Builds or focused tests solely for this documentation update. The separate clean-machine package gate and ENG-R22/ENG-R21/ENG-R28 work remain open.
+
+
+## 31. ENG-R27 below-cap temporal-policy regression — 2026-12-03
+
+The TemporalController test target now includes one deterministic 5 FPS source / 10 FPS requested-cap case for each of Drop, Latest, and FixedInterval. It asserts five delivered source frames, 5 FPS measured input, 5 FPS actual output, and a separately retained 10 FPS requested cap. Existing tests continue to cover Drop at the exact cap boundary and above-cap throttling, Latest pending-frame replacement/cadence, and FixedInterval schedule behavior.
+
+**Owner validation command (after updating develop and refreshing the existing LDM snapshot):**
+
+```powershell
+powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+```
+
+The `validate` action is the consolidated Configure + Debug/Release Build/CTest + Schema v2 report path. It must not be run by the assistant. The owner should preserve the existing LDM workspace/build cache and all unrelated local files. This command does not perform GUI-label inspection, physical-device lifecycle checks, performance profiling, or clean-machine package acceptance.
+
+
+## 32. Debug CapturePipeline access violation traced to stale incremental objects — 2026-12-04
+
+The four Debug failures recorded after the 2026-12-03 b02ee21 source update were traced to a build-artifact coherence problem, not an established defect in OpenCV or StandardFrame. CapturePipeline::Event gained workerProcessId, changing its public layout. The Debug build log showed CapturePipeline.lib rebuilt and the Lifecycle integration source recompiled, while four other integration targets were linked without their source files being compiled. Earlier stale-object LNK2005 duplicate-constructor failures provided corroborating evidence. This supports an ABI/ODR mismatch between stale test translation units and the updated library, but is not a controlled reproduction of the historical failure.
+
+**Automation correction:** tools/rod-dev.ps1 now records SHA-256 hashes for the copied source snapshot in the build directory. Configure compares the new snapshot with that manifest and advances timestamps only for changed/new files. If the manifest is absent or unreadable, all snapshot files are timestamp-invalidated once; no build output is deleted. The manifest is written only after successful CMake Configure.
+
+**Owner-reported Windows validation (2026-12-04; develop commit 2260e972ebf46a06861fb9168ba32dc09a00b24f):** the consolidated `rod-dev.ps1 validate` run completed successfully. CMake Configure PASS (33.05 s); all-target Debug Build PASS (199.51 s); Debug CTest PASS; all-target Release Build PASS (244.35 s); Release CTest PASS (23.48 s). The schema-v2 report records SUCCESS, exit code 0, and 82/82 test executions passed (0 failures, 0 disabled, 0 skipped). Report ID: `20261204-115440-a65df0682d034cf08107aefd59403455`. The JSON and text reports are under `%LOCALAPPDATA%\\RodOfMoses-LDM\\build\\automation-reports\\20261204-115440-a65df0682d034cf08107aefd59403455-summary.{json,txt}`. This is Project-Owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or an independent QA review.
+
+**Acceptance status at this Section 32 checkpoint:** the first full Configure + Debug Build/CTest + Release Build/CTest cycle passed on the corrected commit, including the previously failing Debug tests. The unchanged-source repeat Configure/build check was still pending at that time; it was subsequently completed and is recorded in Section 33, closing AUTO-R17. The assistant did not run Configure, Build, CTest, Page Heap, GUI, hardware, package, or CI. The earlier Debug 37/41 result remains a failed historical run, not a current result.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 33. AUTO-R17 repeat-Configure and incremental Debug Build acceptance — 2026-12-04
+
+Following the initial full validation in Section 32, the Project Owner performed the unchanged-source acceptance check in the same persistent LDM workspace:
+
+- Second `tools/rod-dev.ps1 configure`: PASS, 11.58 s, Schema v2 report `20261204-133116-4d1984b7d5bd45d4a1f2e3e1b82c3df2`, exit code 0. Its Configure log recorded `Incremental dependency invalidation: 0 changed/new source file(s).`
+- Subsequent `tools/rod-dev.ps1 build -Configuration Debug`: PASS, 17.5 s, Schema v2 report `20261204-133240-8b8b7fc835ef4704b914158d15c95acd`, exit code 0. The supplied build/stdout logs contained no visible C++ source compilation commands or source-file compile lines. They did show Automatic MOC/UIC, CMake custom rules, target-output reporting, and standalone package deployment.
+
+The evidence supports that the unchanged snapshot did not trigger a full C++ source rebuild. It does not claim zero build activity, zero linking, or zero generated-code/deployment work. No CTest was run in this repeat Configure/Build pair; the earlier 82/82 full Debug/Release CTest evidence remains the initial validation recorded in Section 32.
+
+This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. The persistent build tree, cache, source snapshot, backups, and reports were preserved. AUTO-R17 is complete; no hosted CI, GUI, hardware, Page Heap, or clean-machine package acceptance is implied.
+
+
+## 34. Focused validation of the pending Seek / in-flight EOF regression — 2026-12-04
+
+The new Windows-only target CapturePipelinePendingSeekEofIntegrationTests verifies that a Seek queued behind an in-flight Read is executed when that Read completes with EndOfStream. It uses an injected CaptureWorkerSession; it does not launch InputSourceWorker or exercise a physical backend.
+
+**Owner procedure:** first fast-forward the exact authorized local develop branch to the current origin/develop, then from the repository root refresh the existing persistent source snapshot:
+
+```powershell
+.\tools\rod-dev.ps1 configure -RepoRoot (Get-Location).Path
+```
+
+Build only the new target and run only its registered CTest in Debug:
+
+```powershell
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Debug --target CapturePipelinePendingSeekEofIntegrationTests --parallel 4
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Debug --output-on-failure -R "^CapturePipelinePendingSeekEofIntegrationTests$"
+```
+
+Repeat the same target in Release:
+
+```powershell
+cmake --build "$env:LOCALAPPDATA\RodOfMoses-LDM\build" --config Release --target CapturePipelinePendingSeekEofIntegrationTests --parallel 4
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on-failure -R "^CapturePipelinePendingSeekEofIntegrationTests$"
+```
+
+The focused CMake commands are used because the current rod-dev build action builds all targets and does not expose a target filter. Do not delete, recreate, or clean the existing build directory, cache, source snapshot, reports, or unrelated files. Do not run the full CTest suite, GUI, hardware, Page Heap, package validation, or hosted CI as part of this focused regression check. The new target is source-defined but has not yet been built or executed; record exact Debug/Release results and retain full failure output if either stage fails.
+
+Passing this injected-session test validates only the pipeline's pending-Seek/EOF scheduling path. It does not qualify Direct WGC, Recorded OpenCV, or real Media Foundation backend cancellation, maximum blocking, or teardown. Continue to ENG-R22 Group 3 backend qualification only after the focused regression target passes.
+
+
+## 35. ENG-R22 focused pending-Seek / EOF regression — owner validation — 2026-12-04
+
+The Project Owner completed the exact focused procedure in Section 34 from the authorized Windows working copy, using the existing persistent LDM build directory and the source snapshot configured from develop commit `1e538a9653b7e2a13609a582b6e8d26e9d1c51bf`.
+
+| Stage | Result | Observed duration |
+|---|---:|---:|
+| CMake Configure | PASS | 11.01 s |
+| Debug target Build | PASS | Not reported |
+| Debug focused CTest | 1/1 PASS | 0.09 s |
+| Release target Build | PASS | Not reported |
+| Release focused CTest | 1/1 PASS | 0.08 s |
+
+The build output confirms that `CapturePipeline.cpp` and `CapturePipelinePendingSeekEofIntegrationTests.cpp` were compiled in both configurations and that the target executable was produced. CTest ran only `CapturePipelinePendingSeekEofIntegrationTests`; no full-suite result is implied.
+
+This is Project-Owner-reported local Windows validation, not assistant-executed validation, hosted CI, GUI/device testing, or independent QA review. The injected-session test verifies the pipeline's pending-Seek/EOF scheduling order. It does not launch the worker process or exercise real Direct WGC, OpenCV Recorded, or Media Foundation operations. ENG-R22 remains open for real backend Open/Read/Seek/Close/Flush cancellation, observed blocking, teardown, and resource-lifetime qualification. No hard-real-time or numeric shutdown bound is claimed.
+
+## 36. ENG-R28 projective-transform primitive — owner-reported focused validation — 2026-12-04
+
+The Project Owner validated the dedicated `ProjectiveCoordinateTransformTests` target using the existing LDM build directory and source snapshot configured from develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`. The Configure step had passed at this commit (Schema v2 report `20261204-145718-8e5978974893431d96744b0edce70b3c`, exit code 0).
+
+**Debug recovery and validation:** the initial focused CTest failed at `projective transform exposes a valid inverse`. The target Object file timestamp was older than the source-snapshot header. Touching the header did not trigger a source compile. The owner then removed only files matching `*.obj` and `*.tlog` under `%LOCALAPPDATA%\RodOfMoses-LDM\build\Adaptor\ProjectiveCoordinateTransformTests.dir\Debug`, and rebuilt only the target. The output showed both `mocs_compilation_Debug.cpp` and `ProjectiveCoordinateTransformTests.cpp` compiled and the executable linked. Focused Debug CTest passed 1/1 in 0.10 seconds.
+
+**Release validation:** the target Build output showed `ProjectiveCoordinateTransformTests.cpp` and `mocs_compilation_Release.cpp` compiled and the executable linked. Focused Release CTest passed 1/1 in 0.09 seconds.
+
+Commands used for the focused test execution:
+
+```powershell
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Debug --output-on-failure -R "^ProjectiveCoordinateTransformUnitTests$"
+ctest --test-dir "$env:LOCALAPPDATA\RodOfMoses-LDM\build" -C Release --output-on-failure -R "^ProjectiveCoordinateTransformUnitTests$"
+```
+
+This is owner-reported local Windows evidence, not assistant-executed validation, hosted CI, or independent QA review. It validates only the mathematical primitive test target. The full CTest suite, all-target Build, GUI, window/client/desktop geometry, DPI/monitor changes, physical camera, calibration, package, Page Heap, and hosted CI were not run. The stale-object diagnosis is based on the observed Object/header timestamps and the successful forced recompilation; no production-code change was made for the initial test failure.
+
+Do not mark ENG-R28 complete. The per-frame source-geometry contract, FrameCore propagation, worker FrameDescriptor/IPC transport, authoritative Direct client/window/desktop measurements, Recorded/Webcam calibration, transform-chain composition, and stale-result rejection remain open. Real Windows geometry scenarios remain in backlog G3-04.
+
+
+## 37. Separated Windows automation, dependency preparation, and application validation — 2026-12-05
+
+The latest owner-triggered application run before this workflow split was run #695 (`47415772710`) on source commit `8efef236`; it passed Configure and Debug Build but failed Debug CTest at `DirectCaptureWindowsIntegrationTests` (42/43 tests passed). The subsequent current baseline `689c694` adds timer-driven repaint to the DirectCapture test fixture and was not covered by that run. This is the reason to preserve the failure as historical evidence rather than claim the fixture issue is resolved.
+
+The Windows GitHub Actions configuration is divided into three manual workflows. All remain `workflow_dispatch`-only and each job is restricted to `refs/heads/develop`; no push, pull-request, or scheduled trigger was introduced.
+
+| Workflow | Responsibility | Does not do |
+|---|---|---|
+| `.github/workflows/automation-ci.yml` — Windows Automation Tests | Runs `tools/tests/automation-all.tests.ps1` on a standard Windows runner. | Does not configure CMake, build the application, run CTest, or install vcpkg dependencies. |
+| `.github/workflows/windows-dependencies.yml` — Windows Dependency Cache Preparation | Synchronizes vcpkg to the manifest baseline, bootstraps it, installs the `InputSource/vcpkg.json` manifest for `x64-windows`, and saves vcpkg binary/download caches. | Does not build or test Rod-of-Moses application targets. |
+| `.github/workflows/windows-ci.yml` — Windows Build and Test | Restores the prepared vcpkg caches, configures through `rod-dev.ps1 validate`, builds/tests Debug and Release, validates the Schema v2 report, and uploads reports plus the standalone Release package. | Does not rerun the PowerShell automation fixture suite or save/overwrite the dependency cache. |
+
+### Cache contract
+
+- Cache root on each hosted runner: `$RUNNER_TEMP/RodOfMoses-vcpkg-cache`, with separate `binary` and `downloads` directories.
+- `VCPKG_DEFAULT_BINARY_CACHE` points to the binary directory; `VCPKG_DOWNLOADS` points to the download directory. Both variables are passed to vcpkg and inherited by the CMake/LDM validation process.
+- The cache key namespace includes the runner family, triplet, cache epoch (`v1`), and SHA-256 hash of `InputSource/vcpkg.json`. vcpkg's own package ABI hashes decide whether an individual binary package is compatible; an archive in the cache is not blindly installed merely because the GitHub cache was restored.
+- The dependency-preparation workflow restores the latest matching prefix, performs manifest installation, and saves a run-specific cache key only after successful installation. This permits later preparation runs to extend the cache without attempting to overwrite an immutable GitHub cache entry.
+- The application workflow uses cache restore only. It does not write cache entries on every application validation run. Each restore step prints the exact-key `cache-hit` output; a value other than `true` is not by itself proof of a total miss because a `restore-keys` prefix may have restored an older entry. Inspect the cache action log to identify the actual restored key. If a cache is absent, evicted, or incompatible with the current toolchain, vcpkg may download/build the missing packages during Configure; the build remains correct but may take longer.
+- Re-run dependency preparation after a manifest/baseline change, a deliberate cache-epoch change, or a material runner/toolchain change. The current cache epoch is `v1`; increment it deliberately when the cache compatibility boundary changes.
+- GitHub Actions caches are disposable and subject to repository cache limits/eviction. They are an optimization, not a required build input or a permanent dependency store.
+
+### Execution guidance
+
+1. Run **Windows Automation Tests** for changes limited to PowerShell/report/runner automation.
+2. Run **Windows Dependency Cache Preparation** when no compatible cache is available or after dependency/toolchain cache invalidation.
+3. Run **Windows Build and Test** for application source/build/test changes and full validation.
+4. A dependency-preparation run is not an application Build/Test pass. A cache hit is not a test result. Keep the three evidence classes separate.
+5. The three workflows are manually dispatched independently. The current AUTO-R07 hosted-run gate still applies: this source change does not dispatch, authorize, or imply any new Actions run.
+
+### Static implementation evidence and limits
+
+The workflow files pin checkout v7.0.1, upload-artifact v7.0.2, and cache v5 to full commit SHAs. Checkout credential persistence remains disabled; each workflow grants only `contents: read`. The cache action v5 uses Node.js 24 and requires a sufficiently recent Actions runner. The standard hosted Windows runner must satisfy the upstream runner-version requirement.
+
+This section documents workflow source as committed on `develop`; it does not claim YAML execution, cache hit/miss behavior, vcpkg install success, CMake Configure, Build, CTest, artifact upload, or clean-machine package acceptance. See doc/09 Section 27.28, doc/10 Section 26.80, and AUTO-R20 / AUTO-R07 in the central backlog.
+
+## 38. Current-head Windows Build and Test run #696 — in progress — 2026-12-05
+
+Run #696 (`47437809847`) targets `develop` commit `0fc66e7799068cf20ce24fed51df18dce25b4437` using the new **Windows Build and Test** workflow. At the time of this record, job `145407366242` was in progress.
+
+- Runner setup, checkout, disk/toolchain reporting, vcpkg cache restore, cache-key reporting, and vcpkg baseline synchronization (steps 1–7) completed successfully.
+- The combined application Configure, Debug/Release Build and CTest step (step 8) was in progress.
+- Report validation/collection and report/log plus standalone Release package uploads had not yet run.
+- The cache restore action completed, but no cache-hit classification is recorded here: exact-key hit, prefix restore, and complete miss must be distinguished from the step output/log.
+- This run does not execute the separate Windows Automation Tests workflow or the Windows Dependency Cache Preparation workflow. It cannot alone establish those workflows' acceptance or cache-seed lifecycle.
+- The prior run #695 (`47415772710`) failed Debug CTest 42/43 at the DirectCapture rapid-resize assertion on `8efef236`; the timer-driven repaint fixture change is in `689c694`. Run #696 is the current-head attempt after that change and after workflow separation.
+
+**Evidence status:** live GitHub Actions status observed on 2026-12-05; run still active. No Configure/Build/CTest result, report artifact, package artifact, or clean-machine launch result is claimed until the run completes and its logs/artifacts are inspected. Do not dispatch another workflow while this run is active; any subsequent run needs explicit owner authorization.
+
+
+## 23. GitHub Actions validation handoff and evidence recording — 2026-12-05
+
+For each completed development work item, evaluate whether a current GitHub Actions workflow validates the changed scope. This is a workflow-selection and owner-handoff step, not an instruction to run CI automatically.
+
+- Inspect the workflow file on the current branch; verify its trigger, branch guard, required inputs, jobs, test commands, timeout, and artifact/report steps. Choose the narrowest suitable workflow that provides meaningful validation.
+- When applicable, give the Project Owner the direct workflow page URL and the intended branch/input values. For `workflow_dispatch`, the owner opens the link and starts the run in GitHub. Do not dispatch, rerun, cancel, or change workflow configuration without separate explicit authorization.
+- If no workflow covers the changed scope, or the work is documentation-only and no meaningful automated validation is available, state that no suitable CI run applies. Never send an unrelated workflow link merely to satisfy the handoff.
+- After the owner provides a run URL, inspect the run metadata, job steps, logs, generated reports, and artifacts as needed. Record the workflow/run URL, run number, branch, exact source commit, conclusion, test counts, cache classification, and artifact outcomes only when actually verified.
+- Keep hosted CI separate from local Build/CTest, GUI, physical hardware/device, and clean-machine package evidence. A successful CI run proves only the checks actually executed by that workflow on that commit and runner.
+- Check for an already active matching run before recommending another dispatch. Respect manual approval, branch restrictions, timeout/cost controls, and all repository instructions.
+
+The current manual Windows workflows have distinct scopes: `automation-ci.yml` for PowerShell automation fixtures, `windows-dependencies.yml` for vcpkg dependency/cache preparation, and `windows-ci.yml` for Windows application Configure, Debug/Release Build/CTest, reports, and Release package. Select among them based on the work actually changed; do not assume one workflow validates all three scopes.
+
+See also Section 17 of `doc/08-development-and-git-workflow.txt` for the repository-wide development handoff rule.
+
+
+## 39. Windows Build and Test run #700 — hosted Debug/Release validation PASS — 2026-12-05
+
+GitHub Actions run [#700](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47514710368) completed successfully. Workflow: `.github/workflows/windows-ci.yml`; event: `workflow_dispatch`; branch: `develop`; exact tested source commit: `2fc2c2b278bbb2da753e1f800997aa8c0531f049`; job: `build-and-test` (ID `145657588491`). The run started at 11:29:23Z and completed at 11:36:47Z (7 min 24 sec). Hosted runner: Windows Server 2025 / windows-2025-vs2026.
+
+**Validation results from the job log and Schema v2 runner report:**
+
+| Stage | Result | Observed duration |
+|---|---:|---:|
+| CMake Configure/Generate | PASS | 68.05 s (64 s configure + 2.5 s generate in process timing) |
+| Debug Build | PASS | 136.37 s |
+| Debug CTest | PASS — 43/43 | 7.84 s |
+| Release Build | PASS | 161.35 s |
+| Release CTest | PASS — 43/43 | 6.30 s |
+| Runner report validation/collection | PASS | Completed |
+| Reports/log artifact upload | PASS | 24 files |
+| Standalone Release package upload | PASS | 31 files |
+
+Aggregate report: **86/86 tests passed, zero failures, zero errors, zero disabled, zero skipped**. Both Debug and Release runs include `DirectCaptureWindowsIntegrationTests`; the controlled-window WGC integration target passed in Debug (1.65 s) and Release (1.63 s). This is hosted integration evidence for the test's controlled HWND scenario, not proof against the Project Owner's selected application/window, physical camera/driver behavior, or all GPU/desktop configurations.
+
+**Cache and performance observations:** vcpkg cache classification was `PREFIX_RESTORE`, not an exact-key hit. The restored key came from dependency-preparation run `47459426022`; 24 packages were restored and vcpkg package installation took 3.3 s. Do not record this as an exact cache hit. The report records source snapshot creation at 0.924 s, CMake process wall time 66.605 s, and a generated CMake Google Trace. These are measurements for this hosted run, not general guarantees.
+
+**Artifacts (both successfully finalized; configured retention 14 days):**
+- [Rod-of-Moses-Automation-Reports](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47514710368/artifacts/15930078580) — 24 files, 1,566,418 bytes; SHA-256 `4e36341d05d87ec0b3b3434090cfc759b80a3ea5f6177d3483d694910acf6412`.
+- [Rod-of-Moses-InputSource-Windows-Release](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47514710368/artifacts/15929624336) — 31 files, 15,113,313 bytes; SHA-256 `bef13847965f610a532815134a584171569e28e12fd0ccc153db0f58520389b5`.
+
+**Evidence boundary:** this run validates the exact source commit above on the hosted Windows runner, including Configure, all-target Debug/Release builds, all registered Debug/Release CTests, report validation, and successful Release package staging/upload. It does not validate the later documentation-only commit `fdcef44ed945c474acd52dfb5bdffd8fd4181dd9` as a distinct run, nor does it provide local owner-machine GUI/hardware testing, physical Webcam/Media Foundation behavior, real arbitrary-media worst cases, clean-machine package launch, or bounded backend cancellation/maximum-stop guarantees. ENG-R22 therefore remains IN PROGRESS; all three capture backends remain Containment-only and not Bounded-qualified pending backend-specific evidence.
+
+This is hosted CI evidence, not assistant-executed local validation. The owner initiated the manual workflow; the assistant inspected the completed run metadata, job steps, logs, report summary, and artifact records.
+
+## 40. Owner-run local validation and ENG-R22 Batch A GUI/device acceptance — 2026-12-05
+
+**Source baseline:** `develop` commit `d752b628a65ab90187b5c3790cf92d2b0399d5c3`. The Project Owner ran the documented local validation command against this source baseline:
+
+```powershell
+powershell -NoProfile -File .\tools\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+```
+
+**Owner-reported local result:** Configure PASS (46.09 s); Debug Build PASS (61.42 s); Debug CTest PASS (86/86, 33.59 s); Release Build PASS (96.71 s); Release CTest PASS (86/86, 28.17 s). The automation summary reported SUCCESS, exit code 0, with 86 tests passed, zero failures, zero disabled, and zero skipped. The five stages totaled approximately 266 seconds. The vcpkg cache status was `UNAVAILABLE`; this run must not be described as a successful cache restore. The source-snapshot and report paths are recorded in the Project Owner's local output for this run.
+
+The Project Owner then launched the standalone Release package from the current `source-snapshot` and reported no launch error. The same package/source baseline was used for the ENG-R22 normal GUI/device Batch A scenarios recorded below and in Work Log Section 5.12:
+
+- Direct/WGC: selected-window capture, resize (including application-initiated resize), minimize/restore, target close, active-capture Stop/Restart, and source switching PASS.
+- Recorded/OpenCV: real-file playback/read, forward/backward Seek, EOF, replay, and Stop during playback PASS.
+- Webcam: laptop camera and mobile camera both discovered and delivered frames; sustained capture, physical disconnect/reconnect, recovery, Stop/Restart, and source switching PASS.
+- Static source inspection identifies both Windows UI-selected cameras as Media Foundation selections (non-empty symbolic links passed to `WindowsCapture`). The separate OpenCV Webcam fallback was not exercised through this discovery path.
+
+**Evidence boundary:** all Build/CTest/GUI/physical-device results above are Project Owner-reported local execution, not assistant-executed validation, independent QA, or a new GitHub Actions run. They establish the stated normal workflows only. They do not establish blocked backend-call cancellation, OpenCV decoder interruption under a blocked call, pending Media Foundation ReadSample/Flush ordering, callback quiescence, backend resource teardown timing, worker exit/reap timing, or a maximum stop-to-return bound. ENG-R22 remains IN PROGRESS; all three active backend paths remain Containment-only and not Bounded-qualified. The Webcam OpenCV fallback remains separately unqualified.
+
+**Hosted CI boundary:** the latest separately recorded hosted application workflow is Run #700 in Section 39 on commit `2fc2c2b278bbb2da753e1f800997aa8c0531f049`. It is not a run of the later owner-local source baseline `d752b628...` and does not replace these local GUI/device observations. No additional workflow was dispatched for this checkpoint.
+
+## 41. ENG-R22 DS-01 diagnostics implementation validation handoff — 2026-12-05
+
+This section is a future validation plan for the proposed design in \`doc/18-worker-diagnostics-design-EN.md\`; it is not evidence that diagnostics code exists.
+
+### Hosted Windows workflow
+
+After the diagnostics implementation and focused tests are committed, the applicable workflow is:
+
+- Workflow: **Windows Build and Test**
+- URL: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/workflows/windows-ci.yml
+- Branch: \`develop\`
+- Inputs: none
+- Coverage: CMake Configure, Debug/Release Build, Debug/Release CTest, validation report collection, standalone Release package upload.
+
+The workflow is manual-dispatch only. It was not dispatched for the design-only change. The Automation Tests workflow is unnecessary unless PowerShell fixtures change; the Dependency Cache Preparation workflow is unnecessary unless the vcpkg manifest/cache inputs change. Do not start a hosted run while another applicable run is active or without the Project Owner's explicit dispatch.
+
+### Owner-run local validation after implementation
+
+Use the existing authorized working copy and persistent LDM workspace; do not create another clone/worktree, delete the existing build/cache, or disturb unrelated/untracked files. After fast-forwarding \`develop\` to the exact implementation commit, run the established full-validation entry point:
+
+\`\`\`powershell
+powershell -NoProfile -File .\\tools\\rod-dev.ps1 validate -RepoRoot (Get-Location).Path
+\`\`\`
+
+Then run the focused diagnostics/protocol/worker CTest targets introduced by implementation in Debug and Release, followed by the full suite if the focused tests pass and the implementation gate requires it. Record the exact target names and counts; do not guess target names before CMake registration is implemented.
+
+The standalone Release package must then be exercised with diagnostics enabled on the owner's Windows machine. Cover normal Direct/WGC, representative Recorded/OpenCV media, real Webcam/Media Foundation, Stop during in-flight work, Close/Flush/callback quiescence, worker termination/reap, and the fallback only if its support is established. Capture the diagnostics JSON and owner test manifest. Physical devices, real WGC/driver behavior, and backend scheduling cannot be validated by hosted CI alone.
+
+**Current checkpoint:** design only. No local command, build, CTest, GUI, hardware, package, profiling, or Actions run was performed by the assistant.

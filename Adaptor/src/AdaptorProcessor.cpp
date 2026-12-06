@@ -38,7 +38,7 @@ SourceFrameInfo AdaptorProcessor::makeSourceInfo(const InputFrameInfo& info)
     SourceFrameInfo source;
     source.width = info.width;
     source.height = info.height;
-    source.fps = info.fps;
+    source.nominalFps = info.nominalFps;
     source.pixelFormat = PixelFormat::BGR8;
     source.colorSpace = ColorSpace::BGR;
 
@@ -110,7 +110,8 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
     framecore::SourceDescriptor descriptor;
     descriptor.displayName = sourceLabel.toStdString();
     descriptor.available = sourceConnected;
-    return submitFrame(frame, descriptor, sourceLabel, sourceConnected);
+    auto result = submitFrame(frame, descriptor, sourceLabel, sourceConnected);
+    return result;
 }
 
 AdaptorProcessorResult AdaptorProcessor::submitFrame(
@@ -120,10 +121,8 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
     bool sourceConnected)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-
     if (!frame.isValid())
         return failure("Input frame is invalid; expected a non-empty BGR8 StandardFrame.");
-
     if (sourceLabel.trimmed().isEmpty())
         return failure("Source label must not be empty.");
 
@@ -133,19 +132,20 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         ? QStringLiteral("Unavailable")
         : QString::fromUtf8(sourceDescriptor.sourceId.data(),
             static_cast<qsizetype>(sourceDescriptor.sourceId.size()));
+    const auto& previousDescriptor = inputAdapter_.latestSourceDescriptor();
     if (inputAdapter_.hasFrame() &&
         (inputAdapter_.latestInfo().sourceName != sourceLabel ||
-         inputAdapter_.latestInfo().sourceId != descriptorSourceId))
+         inputAdapter_.latestInfo().sourceId != descriptorSourceId ||
+         previousDescriptor.sourceGeneration != sourceDescriptor.sourceGeneration ||
+         previousDescriptor.sourceSessionId != sourceDescriptor.sourceSessionId))
     {
         inputAdapter_.clear();
         temporalController_->reset();
     }
-
     if (!inputAdapter_.submitFrame(frame, sourceDescriptor, sourceLabel, sourceConnected))
         return failure("InputFrameAdapter rejected the standardized frame.");
-
-    const auto validation = ProfileValidator::validate(
-        profile_, algorithmSpec_, makeSourceInfo(inputAdapter_.latestInfo()));
+    const auto sourceInfo = makeSourceInfo(inputAdapter_.latestInfo());
+    const auto validation = ProfileValidator::validate(profile_, algorithmSpec_, sourceInfo);
     if (!validation.isCompatible())
     {
         temporalController_->reset();
@@ -153,7 +153,6 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         result.errors = validation.errors;
         return result;
     }
-
     const auto normalized = FrameNormalizer::normalize(
         *inputAdapter_.latestFrame(), profile_,
         inputAdapter_.latestSourceDescriptor());
@@ -164,7 +163,6 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
         appendErrors(result.errors, normalized.errors, "Normalization failed: ");
         return result;
     }
-
     if (!temporalController_->submit(normalized.frame))
     {
         temporalController_->reset();
@@ -179,7 +177,8 @@ AdaptorProcessorResult AdaptorProcessor::submitFrame(
 bool AdaptorProcessor::tryGetNext(NormalizedFrame& output, TimePoint now)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    return temporalController_->tryGetNext(output, now);
+    const bool available = temporalController_->tryGetNext(output, now);
+    return available;
 }
 
 void AdaptorProcessor::disconnectSource()

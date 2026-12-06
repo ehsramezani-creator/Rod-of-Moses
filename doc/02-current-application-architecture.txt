@@ -1,0 +1,565 @@
+# Current Application Architecture
+
+**Status:** Current architecture reference, based on documented repository checkpoints  
+**Created:** 2026-11-18  
+**Boundary:** Describes the Rod-of-Moses application infrastructure as distinct from the target Game Agent and proposed future Algorithm Management subsystem.
+
+## 1. Purpose and scope
+
+Rod-of-Moses is a modular C++20 / CMake / Qt 6 application for acquiring video frames from multiple sources and preparing them for computer-vision algorithms. Its target game context is WoW WotLK 3.3.5a, but the application infrastructure is not itself a completed game-playing agent.
+
+Active capture sources:
+- **Direct:** live capture of a Windows application/game window.
+- **Recorded:** frames decoded from a video recording.
+- **Webcam:** frames captured from a camera device.
+
+TightVNC is obsolete and is not an active source.
+
+## 2. Architectural invariants
+
+1. Every module has a bounded responsibility and stable public contract.
+2. A module should be replaceable or internally reimplemented without unrelated modules changing.
+3. Capture modules acquire frames; they do not own algorithm-specific vision processing.
+4. FrameCore owns shared frame/source contracts and frame-management infrastructure.
+5. Adaptor validates and prepares frames according to declared processing requirements and remains independent of individual algorithms.
+6. AlgorithmConnector owns downstream algorithm-facing contracts, bounded delivery, dispatch, and connector lifecycle.
+7. GUI code presents controls and state; it does not own capture or image-processing logic.
+8. Do not add computer-vision-library dependencies to FrameCore or Adaptor.
+9. Keep SourceDescriptor separate from StandardFrame.
+
+## 3. Main contracts and responsibilities
+
+### Capture sources
+
+Direct, Recorded, and Webcam implement source acquisition. Their source-specific APIs and lifecycle should remain behind shared FrameCore interfaces.
+
+### FrameCore
+
+FrameCore provides shared frame/source abstractions and frame-management infrastructure:
+- FrameSource: common capture-source interface and source metadata contracts.
+- StandardFrame: standardized image-frame contract with image and frame metadata.
+- SourceDescriptor: separate source identity/availability information; it is forwarded independently and must not be embedded into StandardFrame.
+- FrameManager: converts each valid RawFrame into an owned StandardFrame, validates the input, converts supported 8-bit grayscale, BGR, or BGRA data to three-channel BGR8, and assigns frame/source metadata. It preserves the input image's native width and height; it does not resize, crop, or pad frames.
+- StandardFrame geometry: the dimensions produced by FrameManager remain the source dimensions until a downstream profile explicitly requests spatial normalization.
+
+FrameManager does not impose a default 1280x720 output size. The earlier 1280x720 fit-with-padding description is superseded by the completed Priority 4 decision recorded in `doc/12-development-history-archive.txt` (2026-11-04).
+
+### Adaptor
+
+Adaptor is the profile-driven preparation layer. Its documented components are:
+- InputFrameAdapter — accepts standardized input frames and tracks accepted input metadata.
+- ProcessingProfile — requested output dimensions, aspect policy, target FPS, frame selection, pixel format/color space, and interpolation configuration.
+- AlgorithmInputSpec — describes downstream algorithm input requirements separately from the processing profile.
+- ProfileValidator — checks compatibility between a profile and an input specification.
+- FrameNormalizer — owns profile-driven spatial normalization and output pixel/color conversion. It applies the configured target dimensions, aspect-ratio policy (Stretch, Preserve, or Crop), and interpolation method. A target width or height of zero preserves that source dimension; when both are zero, the source frame's native dimensions are retained. Preserve fits the full image and pads the remaining canvas, while Crop fills the target dimensions by cropping.
+- TemporalController — controls temporal admission/delivery.
+- NormalizedFrame — output frame contract and metadata/validity.
+- AdaptorProcessor — coordinates acceptance, validation, normalization, and temporal output.
+- AdaptorWindow — presents incoming-frame/source information.
+
+The Adaptor's contract is generic. Model-specific preprocessing, model APIs, OCR, detection, or tracking logic do not belong here.
+
+### Adaptor coordinate provenance
+
+The approved coordinate convention is top-left origin, +X right, +Y down, pixel-edge coordinates, and half-open rectangles [left,right) × [top,bottom). OpenCV integer pixel-index points refer to pixel centers and require an explicit +0.5 conversion when used with this convention.
+
+FrameNormalizer emits the existing version-1 affine transform from NormalizedFramePixels to StandardFramePixels for Identity, Stretch, Crop, and Preserve. It records input/output dimensions, operation provenance, the valid non-padding content rectangle, source ID, frame sequence, and the available source-generation/session provenance. V1 remains unchanged for compatibility.
+
+A separate CoordinateTransformV2 projective primitive is now present in Adaptor. It uses a 3×3 homography, a convex quadrilateral validity region, and quadrilateral mapping results; it does not reduce a perspective-mapped region to an axis-aligned bounding box. It carries optional source-geometry revision plus calibration ID/revision and supports inverse mapping. This is a mathematical contract foundation only: its dedicated ProjectiveCoordinateTransformUnitTests target has now passed in owner-run Debug and Release validation (1/1 in each configuration on develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`). It is still not attached to NormalizedFrame, populated by a capture source, or composed into the live frame pipeline.
+
+ENG-R28 Option C was approved by the Project Owner on 2026-12-04. The intended chain is NormalizedFramePixels → StandardFramePixels → source-client pixels → window pixels → desktop pixels, with only source-supported stages present. A camera observing a planar monitor/surface at an angle requires a calibrated homography from its frame quadrilateral to that target plane. A homography does not correct lens distortion and must not be extrapolated to arbitrary non-planar scene points. Recorded and Webcam sources have no implicit desktop mapping; calibration must be explicit and tied to the relevant source/session/frame geometry revision.
+
+Per-frame source geometry, worker IPC transport, authoritative Direct client/window/desktop measurements, transform-chain composition, stale-result rejection, DPI/monitor handling, and source-specific calibration remain unimplemented. HWND identity or frame dimensions alone are not a geometry transform. See document 10 Sections 26.77–26.78, document 17 Sections 18.31–18.32, and ENG-R28 in the central backlog.
+
+
+### AlgorithmConnector
+
+The documented connector layer includes:
+- IAlgorithmConnector and input/result/status/descriptor contracts.
+- BoundedFrameQueue for bounded frame delivery and queue policy.
+- AlgorithmDispatcher for connector registration, dispatch, worker lifecycle, fan-out, target-FPS admission, and metrics/diagnostics.
+- FrameCountingConnector as an initial integration/test connector.
+
+The presence of these components does not prove that a real vision algorithm has been selected or integrated. Algorithm-specific conversion/API calls belong in the concrete connector for that algorithm.
+
+### GUI and application windows
+
+The Main Application window owns source selection, capture controls, preview, and Adaptor configuration/status. It may expose a generic command to open the separate Algorithm Management window, but it must not own algorithm-specific controls, execution logic, or result presentation.
+
+Algorithm Management is a separate application subsystem with its own window. AlgorithmManager is owned at application/service level; the management window is a presentation/controller surface over that manager, not the owner of its lifetime. Closing or reopening the management window must not implicitly destroy the manager, terminate capture, or reset the Adaptor source session.
+
+Capture, normalization, algorithm execution, and state transitions remain in their corresponding modules; GUI code owns presentation and user commands only.
+
+## 4. Contract-level processing flow
+
+### Historical active application path at hardstone c71a3a0 (superseded by ALG-2B separation)
+
+```text
+Direct / Recorded / Webcam
+          |
+          v
+        FrameCore
+          |
+          +---- StandardFrame
+          |
+          +---- SourceDescriptor (kept separately by MainWindow)
+                       |
+                       v
+                  AdaptorProcessor
+        InputFrameAdapter / ProfileValidator
+        FrameNormalizer / TemporalController
+                       |
+                       v
+                 NormalizedFrame
+                       |
+                       v
+                AlgorithmDispatcher
+                       |
+              per-connector bounded queue
+                       |
+              dedicated AlgorithmWorker
+                       |
+                       v
+             TemplateMatchingConnector
+                       |
+                       v
+              TemplateMatchingOutputV1
+                       |
+                       v
+             queued Qt result presentation
+```
+
+At that historical checkpoint, MainWindow constructed an AlgorithmDispatcher and a TemplateMatchingConnector directly. That test-harness path has since been removed from the Main Application as part of the ALG-2B structural separation recorded in Section 19.
+
+### Separately implemented AlgorithmManagement foundation
+
+```text
+AlgorithmRegistry
+      |
+      v
+AlgorithmManager ----> AlgorithmDispatcher
+      |
+      +---- AlgorithmModule / Configuration / Settings contracts
+
+StandardFrame + SourceDescriptor
+      |
+      v
+BaseFrameFactory
+      |
+      v
+Immutable BaseFrame
+      |
+      v
+FramePreparationService
+      |
+      v
+PreparedFrame + CoordinateMapping
+```
+
+This is a separately compiled and unit-tested foundation. At the reviewed hardstone commit, MainWindow does not instantiate AlgorithmManager, populate AlgorithmRegistry, call BaseFrameFactory, or use FramePreparationService. AlgorithmManager::submit() accepts NormalizedFrame and forwards it to its dispatcher; the standalone PreparedFrame preparation path is not yet connected to that execution path. The diagram is therefore not one end-to-end production flow.
+
+The CMake target is linked into InputSourceApp, but linking a library is not evidence that its APIs are used by the running application. The exact implementation boundary and integration gaps are tracked in document 06 and document 10.
+
+This is a source-level architecture description at the named commit. It does not claim that every runtime lifecycle, concurrency interleaving, or GUI path has been independently exercised.
+
+## 5. Source-selection lifecycle
+
+The agreed requirement is that after the user selects one source and enters the Adaptor stage, source selection in the previous/main window remains locked until the Adaptor stage is left and the previous source is safely stopped/released.
+
+The source-selection lock is implemented: while Adaptor forwarding is active, the source controls are disabled and source stop/change is prevented. The user reported successful manual checks for Direct, Recorded, and Webcam, including source/session transitions, stop/restart, and Reset on 2026-11-19.
+
+A later line-by-line review of InputSource/src/main.cpp at hardstone c71a3a0 identified a distinct path not established by those reported checks: deactivating Adaptor forwarding unlocks source selection but does not end the dispatcher source session or clear sourceSessionActive_. Selecting another source and reactivating forwarding then calls beginSourceSession(), which returns early because the flag remains true. Consequently, the dispatcher generation may not advance and queued/in-flight results from the previous source may remain eligible for delivery. This is a static control-flow finding, not a reproduced runtime failure. Track it as an open issue in document 10; do not describe all source-transition sequences as exhaustively validated.
+
+## 6. Directory map caveat
+
+The directory map in `doc/15-historical-repository-tree-map.txt` is explicitly tied to commit `25f4edc`. It is a historical repository snapshot, not a guaranteed current tree listing. Refresh it from the current tree before relying on individual paths.
+
+## 7. Implemented boundaries versus future capabilities
+
+- The full Game Agent reasoning/planning/action architecture remains a target design in document 04.
+- AlgorithmManagement is no longer wholly proposed: its registry, manager, module/configuration/settings contracts, immutable BaseFrame, preparation service, PreparedFrame, coordinate mapping, and focused unit tests exist in the reviewed code. Its integration into the MainWindow runtime remains incomplete; see document 06.
+- ALG-2B Phase 1 (2026-11-30) has removed the temporary Template Matching/AlgorithmDispatcher test path from MainWindow. The independent Algorithms source tree and separate window shell are recorded in Section 19.
+- AlgorithmManagement has a compiled registry/manager foundation, but it is not yet wired as the active MainWindow downstream path and no production Template Matching IAlgorithmModule is registered. The intended application path is Adaptor NormalizedFrame → application-owned AlgorithmManager → registered algorithm modules.
+- No dynamic plugin discovery/loading, external repository acquisition/install service, complete generic algorithm-management UI, World State Model, or complete result-fusion subsystem is established by the current code.
+
+## 8. Historical source provenance
+
+The original architecture and decision material was drawn from historical source documents. The retired source paths are not present as active bodies on develop. Use this document as the canonical application-architecture reference, doc/12-development-history-archive.txt for retained chronology, and doc/README-EN.txt Section 9 plus document 10 for source provenance and review status.
+
+## 9. External technical references
+
+C4 provides context, container, component, and code-level views for communicating architecture without treating one diagram as sufficient for every audience: https://c4model.com/introduction
+
+Qt's signals/slots mechanism supports event-driven component communication: https://doc.qt.io/qt-6/signalsandslots.html  
+Qt documents queued cross-thread connections and thread-affinity considerations: https://doc.qt.io/qt-6/threads-qobject.html
+
+These references are design guidance. The project's existing contracts and code remain authoritative.
+
+
+## 10. Source-session lifecycle validation update — 2026-11-19
+
+The static concern recorded in the earlier source-session review was followed by successful local validation. The user confirmed correct GUI behavior for Direct, Recorded, and Webcam, including source/session transitions, stop/restart, and Reset. Debug and Release builds both succeeded, with 24/24 CTest tests passing in each configuration.
+
+Accordingly, the source-selection and source-session lifecycle requirement is considered validated for the scenarios tested. This user-confirmed manual result supplements the earlier static inspection; it is not an automated GUI integration test and does not prove every possible scheduling interleaving. See document 10, Section 19, for the additional static source finding and its evidence boundary.
+
+
+## 11. Static source-contract and lifecycle review evidence — 2026-11-19
+
+This section consolidates the completed technical findings originally tracked as R-01, R-02, R-05, and R-06. The exact source baseline and evidence limits are retained so that static inspection is not mistaken for execution at that historical commit.
+
+### 11.1 Historical directory-map verification
+
+The 79 concrete path entries in the directory map retained in `doc/15-historical-repository-tree-map.txt` were individually checked against the `hardstone` tree at `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`. All 79 entries were present; `RecordedPlayerWindow.h/.cpp` denotes two separate files. The map itself remains tied to commit `25f4edc` and is not a current inventory. It predates the AlgorithmManagement module, `tools/`, and later AlgorithmConnector worker/metrics internals. The documentation-only `develop` tree was not used as the application-source comparison target.
+
+### 11.2 Frame and source contract review
+
+Static inspection at hardstone `c71a3a0` confirmed:
+
+- FrameManager preserves native input dimensions and returns owned BGR8 output; FrameCore tests include native-size preservation and independent-buffer checks.
+- SourceDescriptor remains separate from StandardFrame. InputSource retains it separately, passes it to AdaptorProcessor, FrameNormalizer preserves it in NormalizedFrame, and AlgorithmInput carries that normalized-frame contract downstream.
+- FrameNormalizer tests check descriptor preservation. HSV8 is represented in ProcessingProfile and AlgorithmInputSpec and covered by their tests.
+- These findings are source/test-definition inspection at the named historical commit. They do not claim a build or test execution at that hardstone HEAD. Later local test results are separate checkpoints recorded in document 01 and document 07.
+
+### 11.3 Application-level source lifecycle review
+
+Static inspection of `InputSource/src/main.cpp` at hardstone `c71a3a0` confirmed that Adaptor activation disables source selection, normal deactivation unlocks it, and the Stop handler prevents stopping while forwarding is active and unlocks selection after a permitted stop. Direct, Recorded, and Webcam descriptors are forwarded through the shared Adaptor submission path.
+
+The code review confirms a specific unclosed path: `sourceSessionActive_` is set on first activation and is not reset to false in the deactivation or source-change paths. `endSourceSession()` is called in `resetAdaptorStream()`, not when forwarding is merely deactivated. A deactivate → change source → reactivate sequence can therefore skip the next generation transition. The manual validation reported in Section 10 remains valid for the scenarios actually tested, but does not close this distinct static finding. See document 10, R-18.
+
+### 11.4 Dispatcher stale-frame test boundary
+
+The dispatcher test definitions inspected at the same hardstone commit include:
+
+- `testSourceTransitionDrainsQueuedFramesAndWaitsForInFlightWork()` (lines 224–289): holds one connector call in flight, queues an old-generation frame, requests a transition, and verifies waiting, stale queued-frame discard, and a result from the new generation.
+- `testEndSessionDrainsQueuedFramesAndAllowsNextSession()` (lines 291–336): verifies end-session waiting, generation advancement, stale queued-frame discard, and a distinct subsequent session.
+
+These tests exercise AlgorithmDispatcher directly. They do not instantiate the Qt GUI or prove that every real source transition invokes the dispatcher session boundary. The later manual GUI checks supplement this gap only for the scenarios the user tested; no automated Qt GUI integration test is claimed.
+
+**Primary evidence record:** document 10, Section 19, together with document 01, Section 10. The separate newdoc report path is not present in the current develop tree.
+
+
+## 12. Cross-branch implementation reconciliation — 2026-11-19
+
+The application-source baseline for this reconciliation is hardstone commit `c71a3a0ea2c08f0c136bf80ed1b437a38753ab30`. The documentation being maintained is on develop. The branches are intentionally treated as separate evidence sources; no branch merge or code modification is implied.
+
+- `InputSource/AlgorithmManagement` is a compiled static library with AlgorithmRegistry, AlgorithmManager, module/configuration/settings interfaces, BaseFrameFactory, FramePreparationService, PreparedFrame, CoordinateMapping, and three dedicated test executables.
+- The application target links AlgorithmManagement, but `InputSource/src/main.cpp` does not include or instantiate AlgorithmManager/AlgorithmRegistry/FramePreparationService. The active GUI algorithm path still uses AlgorithmDispatcher and TemplateMatchingConnector directly.
+- `InputSource/TemplateMatching` is a concrete OpenCV connector, built and tested, and is selected through the MainWindow template-image workflow. Its typed output is `TemplateMatchingOutputV1` (schema 1).
+- In the current MainWindow implementation, the QTimer callback performs source reads, FrameCore conversion, AdaptorProcessor submission/normalization, and result-drain/submission synchronously on the GUI thread. AlgorithmDispatcher moves connector processing to dedicated worker threads, but capture and Adaptor preparation are not moved to background workers. This is a responsiveness/throughput constraint to measure before increasing frame rates or adding expensive preprocessing.
+- The AlgorithmManagement prepared-frame contract and the current Adaptor NormalizedFrame/AlgorithmConnector input contract are parallel paths; no production bridge between PreparedFrame and AlgorithmInput is present.
+- The source-session reactivation path described in Section 5 remains a static-review concern requiring a focused regression test and runtime validation.
+- The Release CTest result needs a test-harness qualification: `FrameCoreTests.cpp` uses standard `assert()`; under the normal MSVC Release configuration, `NDEBUG` disables those assertions unless explicitly undefined. The Release pass therefore does not prove the FrameCore assertions were evaluated. See document 07 and document 10.
+- MainWindow's QTimer callback performs source reads and Adaptor normalization synchronously on the GUI thread; only algorithm connector processing is dispatched to worker threads. This is a scalability/responsiveness boundary, not an asynchronous end-to-end pipeline.
+- DirectFrameSource maps a D3D11 staging texture and unmaps only after pixel cloning; exception-safe RAII cleanup is needed if cloning fails.
+- RecordedFrameSource assigns a monotonic decode-time timestamp and does not carry original media PTS through the shared RawFrame contract. Temporal replay algorithms will need explicit media-time metadata.
+- DirectCapture has no dedicated CTest target in the inspected tree; manual GUI checks remain separate evidence.
+- ProfileValidator currently treats a nonzero ProcessingProfile targetFps as the effective/available output FPS, although TemporalController uses targetFps only to throttle/drop delivery and never synthesizes frames. A 20-FPS source with targetFps=30 can therefore pass an algorithm minimum of 25 FPS even though the source cannot supply it; see document 10, R-27.
+- DirectFrameSource::descriptor() leaves sourceId empty and marks identityStable=false. MainWindow submits every selected window with the same sourceLabel `Direct`, while AdaptorProcessor's source-change test compares only sourceName and sourceId (the latter becomes `Unavailable`) and ignores the changed descriptor/window. Switching between two Direct windows can therefore be treated as the same Adaptor source; the sequence reset can cause the first new frame to be rejected as out-of-order before the temporal controller resets. Use an explicit source-session identity and test window-to-window switching; see document 10, R-29.
+- DirectFrameSource creates its Direct3D11CaptureFramePool using the window's initial size. The read path resizes the staging texture when the returned D3D texture dimensions change, but no frame-pool Recreate/content-size-change handling is present. Window resizing may therefore leave the capture pool at its original dimensions or produce clipped/stale frames; validate this path and add explicit pool recreation; see document 10, R-30.
+- NormalizedFrame does not carry the geometric transform applied by FrameNormalizer. Algorithm outputs such as TemplateMatchingOutputV1 rectangles are expressed in normalized-frame coordinates; the active path has no mapping back to the original source frame or desktop/window coordinates. AlgorithmManagement PreparedFrame has a mapping type, but it is not wired into the active Adaptor path; see document 10, R-28.
+- IAlgorithmConnector::process() is synchronous and has no cancellation token/deadline. Source-generation transitions wait for in-flight processing, and worker shutdown joins the processing thread. A slow/hung algorithm can block source transition/reset or shutdown; see document 10, R-26.
+
+These are implementation facts at the cited hardstone commit. Recheck the source tree and tests before carrying them forward to a later code baseline.
+
+
+## 13. Develop remediation integration and current implementation boundary — 2026-11-23
+
+The application source and tools are now present on `develop` following merge commit `5315cc1de7c6127b967cb99c762037ca461bb0a3`; the branch is no longer the documentation-only tree observed in the 2026-11-18 audit. The current develop checkpoint recorded by the repository is `69f8a99b3d1ed2bc469bff814a0ce86a691b77da`.
+
+### Implemented refinements carried into develop
+
+- **Source-session generation:** automated regression coverage now exercises repeated session end/begin transitions and rejects queued/delayed stale work. This closes the automated stale-session regression subtask, not the separate GUI acceptance matrix for Direct A→B, stop/restart, pause/resume, Reset, and repeated Adaptor activation/deactivation.
+- **DirectCapture ownership and lifecycle:** mapped D3D resources are protected by a scoped Unmap guard created only after successful Map. A narrow injectable operation supports deterministic success/failure/exception testing. Direct capture also has integration coverage for resize, minimize/restore, window switching/reopen, and invalidation. Actual driver/device Map failure has not been reproduced.
+- **Direct source identity:** each opened Direct capture instance receives a distinct session identity while retaining `identityStable=false` where the provider cannot promise a stable physical identity.
+- **Recorded media time:** an optional media-timeline timestamp is distinct from monotonic capture/decode-arrival time and propagates through the shared frame path. Direct/Webcam clear unavailable media-time metadata rather than retaining stale values.
+- **FrameCore test reliability:** FrameCore test checks use an always-active `CHECK` mechanism rather than configuration-dependent standard `assert`.
+- **Resource governance:** frame preparation and dispatch now include explicit dimension/pixel/byte/stride/cache and queue/in-flight resource limits, backing-allocation accounting, and observable preparation-cache metrics. The registry uses synchronized access and AlgorithmManager owns a shared registry reference.
+- **Asynchronous lifecycle:** Qt lifecycle tasks are serialized; source, Adaptor, and template lifecycle operations use asynchronous/deferred handling with lifetime-safe callbacks and teardown safeguards. Cooperative cancellation is the supported in-process model; a non-cooperative connector can still delay shutdown indefinitely.
+
+### Contracts that remain distinct or incomplete
+
+- The active MainWindow Template Matching path still uses AlgorithmDispatcher/TemplateMatchingConnector directly. The presence of AlgorithmManagement and its hardened registry/manager does not prove that Template Matching has been registered as an `IAlgorithmModule` or that the complete management UI/runtime has been integrated.
+- The FramePreparationService/PreparedFrame path is still not the single authoritative end-to-end path for all active algorithms. The R-19 decision and integration boundary remain open.
+- Capture and normalization scheduling outside the GUI event thread remains an open R-22 task; do not describe the full capture-to-algorithm pipeline as asynchronous.
+- The versioned transform chain from algorithm-output coordinates through normalized/source pixels to client/window/desktop coordinates remains open (R-28).
+- Representative performance benchmarks, long-session Working Set/Private Bytes observations, rate-policy edge acceptance, and visual FPS-label verification remain open.
+
+The implementation and validation evidence is historical evidence carried from the feature branch. This documentation update did not run builds, CTest, GUI checks, or hardware tests. See documents 01, 06, 07, 10, and 11 for the detailed evidence and current dispositions.
+
+
+## Development-task tracking
+
+Open lifecycle, performance, rate-policy, coordinate-provenance, AlgorithmManagement, and GUI-scheduling work described by this architecture is tracked centrally in `doc/DEVELOPMENT-BACKLOG.txt` under ENG-R18, ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28. This document remains the source of architectural facts and requirements; the central register owns task status and completion/return tracking.
+
+## 14. ENG-R22 off-GUI scheduling design — develop review, 2026-11-29
+
+The current MainWindow QTimer callback still performs source reads, FrameManager conversion, AdaptorProcessor validation/normalization, and temporal admission synchronously on the GUI thread. Normalized output is consumed locally at the Adaptor boundary; no algorithm submission occurs from MainWindow. AlgorithmManager and TemplateMatching reside under `Algorithms/` and are not linked to the active InputSourceApp runtime except for the independent UI shell. This does not resolve ENG-R22 scheduling/lifecycle concerns; source reads and Adaptor work remain synchronous on the GUI thread pending ENG-R22 work.
+
+The proposed ENG-R22 topology is a single explicitly owned capture/processing worker per active source session. It owns source open/read/seek/close and performs FrameManager plus AdaptorProcessor work serially. GUI controls send queued, generation-tagged commands; immutable frame/status results return to the GUI through queued delivery. Widgets and presentation remain GUI-thread-only. A GUI timer may refresh presentation but must not perform capture or normalization.
+
+Admission must be bounded: live sources use a latest-frame mailbox (initial capacity one, with replacement/drop metrics); Recorded playback uses a small bounded FIFO with backpressure and strict order. Source open, stop, switch, seek/range reset, and close advance a generation; stale work is rejected before GUI presentation or algorithm submission. All mutable source/processor state stays within its owning worker; only immutable owned payloads cross threads. IFrameSource now exposes a versioned, fail-closed per-operation SourceLifecycleContract and evaluateBoundedLifecycleAdmission() predicate. However, Direct, Recorded, and Webcam do not yet provide qualified backend guarantees or verified read/close bounds; Recorded also declares seek as a required operation. Moving these calls to a worker improves GUI responsiveness but does not establish bounded shutdown. See document 10, Section 26.9; source modes must not enter bounded lifecycle until their backend contracts and tests establish safe cancellation or a maximum blocking interval.
+
+This is a design baseline, not an implemented topology. See document 10, Sections 26 and 26.8 for ownership, cancellation, backpressure, error, shutdown, migration, and acceptance details. R-26 cooperative cancellation is implemented for connectors that honor the context, and AlgorithmManager rejects non-cooperative connectors at its managed admission boundary. The legacy MainWindow Template Matching test path is not the intended product architecture and is tracked separately under ALG-2B; it must not be used to redefine the ENG-R22 source-scheduling scope. The Project Owner selected the cooperative-only policy and deferred process isolation for the current trusted in-process scope. Each source operation must expose cancellation or a verified maximum blocking interval before it is admitted to the ENG-R22 worker. The initial generic source contract and managed connector-admission check are implemented as recorded in document 10, Section 26.11. The DirectCapture resource-unit target subsequently passed in Debug and Release on develop commit 4e8ac9f; this is fake-context unit evidence only and does not qualify a backend. See document 10, Section 26.13. No source worker, real-backend cancellation proof, or bounded lifecycle is established.
+
+
+### Source-operation eligibility decision
+
+Do not add a stop_token parameter to the existing synchronous IFrameSource::read() and infer that OpenCV, Media Foundation, or D3D calls have become interruptible. FrameCore now declares SourceLifecycleContract/SourceOperationGuarantee separately for open, read, seek, and close/teardown; each required operation needs a cancellation mode, positive maximum stop-to-return duration, evidence ID, and environment scope. The default contract is unqualified, and evaluateBoundedLifecycleAdmission() rejects any source with a missing field. No current backend overrides the default with verified evidence. A timeout wrapper or token check at the call boundary is insufficient.
+
+The backend investigation order is Direct first (polling frame acquisition plus non-waiting D3D readback investigation), Webcam second (asynchronous Media Foundation reader with cancellation/flush acknowledgement; OpenCV fallback remains ineligible), and Recorded third (an interruptible/asynchronous decoder boundary; current OpenCV VideoCapture calls remain ineligible). These are investigation strategies, not implemented capabilities. All three current sources remain outside bounded lifecycle until deterministic cancellation tests and supported-Windows backend evidence pass. Keep the existing source path unchanged until then; do not silently admit an unbounded fallback. See document 10, Section 26.10.
+
+
+## 15. Webcam Media Foundation asynchronous-read prototype — 2026-11-30
+
+The Windows Media Foundation Webcam implementation now creates the Source Reader with \`MF_SOURCE_READER_ASYNC_CALLBACK\`. It issues one outstanding \`ReadSample()\` request at a time; \`OnReadSample()\` converts and publishes the completed frame into a single-frame mailbox. The existing MainWindow polling call to \`WebcamFrameSource::read()\` consumes a completed frame and schedules the next request without waiting for the camera to produce it. A read with no completed sample returns false, as before.
+
+Each open reader owns a distinct callback-state object. Stop marks that state inactive, flushes the Source Reader, waits for \`OnFlush\` and active callback quiescence, then releases reader/media-source/MF/COM resources on the opening thread. The callback-arrival monotonic timestamp is propagated through \`WebcamCapture\` to \`RawFrame::capturedAt\`. The OpenCV fallback remains synchronous.
+
+This change only makes the Media Foundation sample-read request asynchronous. MainWindow's current source open/close path remains unchanged; device activation, reader creation, media-type negotiation, Flush acknowledgement, reader/source teardown, and COM/MF shutdown do not have verified maximum durations. The asynchronous prototype is not a bounded-lifecycle guarantee. See document 10 Section 26.19 and ENG-R22 in the central backlog.
+
+## 16. Webcam asynchronous-read runtime behavior and GUI status — 2026-11-30
+
+On develop commit `5ff6c2ec8a30097fa6a439a27010c46525accd49`, the MainWindow status presentation was clarified for the asynchronous Media Foundation polling model:
+
+- `ADAPTOR INACTIVE` means Adaptor forwarding is inactive.
+- `ADAPTOR FORWARDING` means source frames are being forwarded to the Adaptor.
+- These labels describe Adaptor forwarding, not physical camera connectivity. A poll that has no completed asynchronous sample is not by itself evidence that the camera is offline.
+- The status is steady rather than blinking. The last known forwarding state is preserved while an asynchronous read poll has no completed frame.
+- Pause stops preview polling while retaining the open camera; Play resumes preview. Stop closes/releases the camera and enables camera selection. Camera switching therefore requires Stop; this behavior is intentional.
+
+The Project Owner reported Debug and Release builds of `WebcamCaptureTests` and `InputSourceApp` passing, `WebcamCaptureUnitTests` passing 1/1 in each configuration, and successful manual GUI/camera checks for the status, static-scene frame delivery, Pause/Play/Stop, and camera-selection behavior. See document 01 Section 23 and document 07 Section 15 for the dated evidence and limitations.
+
+This does not qualify the Media Foundation or OpenCV source for bounded lifecycle. Device activation/open, Flush acknowledgement, reader/source teardown, and COM/MF shutdown still lack verified maximum durations; the OpenCV fallback remains synchronous and unqualified.
+
+
+## 17. Project Owner clarification: input pipeline and algorithm-window boundary — 2026-11-30
+
+The Project Owner clarified the intended product architecture and the historical purpose of the current Template Matching controls:
+
+1. The application first acquires images from the three supported input sources: Direct, Recorded, and Webcam.
+2. FrameCore converts source frames into the shared frame contract while preserving source/session metadata.
+3. Adaptor receives frames from FrameCore, validates and prepares them, and emits the normalized image contract for downstream processing.
+4. AlgorithmManager receives the Adaptor output and routes it to registered algorithm modules. Template Matching is one algorithm among current/future modules; it is not a special stage embedded in the capture GUI.
+5. The Main Application window remains responsible for input-source selection/control, preview, and Adaptor configuration/status. AlgorithmManager and its algorithms are exposed through a separate Algorithm Management window with generic module-facing controls and per-algorithm settings/results.
+
+**Current implementation after ALG-2B Phase 1:** MainWindow no longer sends Adaptor output to AlgorithmDispatcher or TemplateMatchingConnector; the former test-harness path has been removed. The separate Algorithm Management window shell and gated launch button now exist. AlgorithmManager is not yet instantiated by the application composition root, and TemplateMatchingConnector is not yet registered as an IAlgorithmModule. Those runtime integration steps are deferred until Input Sources & Adaptor development is complete.
+
+**Window/manager lifetime:** AlgorithmManager should be owned by an application-level service or composition root. The separate management window presents and controls that manager; the window must not be the manager's lifetime owner. Opening/closing the window must not stop input capture or reset the Adaptor pipeline.
+
+**Work-item separation:** the source capture/FrameCore/Adaptor scheduling and lifecycle work remains ENG-R22. The AlgorithmManager runtime boundary remains ENG-R19. The separate management window and migration of the Template Matching test harness into a managed algorithm module is ALG-2B. The latter is not an ENG-R22 source-backend blocker. The current source backends remain unqualified for bounded lifecycle independently of this UI clarification.
+
+This section records the owner-confirmed architecture and the Phase 1 structural implementation. The separate window shell and source-tree separation are implemented; manager runtime wiring and TemplateMatching module registration remain deferred. Build, CTest, GUI, and hardware validation are not claimed here.
+
+## 18. Webcam Media Foundation source-event failure handling — 2026-11-30
+
+The Windows asynchronous Source Reader callback now inspects Media Foundation event type/status. Serious `MEError`, `MEVideoCaptureDeviceRemoved`, and `MEVideoCaptureDevicePreempted` events are latched as terminal errors in the per-open callback state; `MENonFatalError` remains non-terminal. A terminal event clears any pending mailbox frame, prevents another `ReadSample()` request, and suppresses publication by a sample callback that completes after the fault. `WebcamCapture::isOpened()` reports false for this faulted state, allowing the existing MainWindow polling path to enter its existing stop/release handling.
+
+The new state cases exercise `AsyncFrameState`; Windows-only cases also invoke the actual COM callback (via the internal `detail/AsyncSourceReaderCallback.h` test seam) with real Media Foundation-created `IMFMediaEvent` objects and verify `QueryInterface` reference retention. They do not instantiate an `IMFSourceReader` or cover reader-owned callback scheduling, concurrent callback interleavings, or Flush/teardown failure. The change is not a bounded-lifecycle guarantee: Flush/OnFlush, reader/source shutdown, MF/COM teardown, and callback-quiescence still lack verified maximum blocking durations. The source change is recorded in document 10 Section 26.24 and the dated chronology in document 01 Section 27; the central backlog remains authoritative for ENG-R22 status.
+
+## 19. ALG-2B source-tree and Main Application separation — 2026-11-30
+
+The structural separation phase is implemented in source/CMake on `develop`:
+
+- `Algorithms/AlgorithmConnector` contains the shared algorithm execution/connector contracts and dispatcher.
+- `Algorithms/AlgorithmManagement` contains the existing AlgorithmRegistry, AlgorithmManager, frame-preparation foundations, and the new UI-shell target.
+- `Algorithms/TemplateMatching` contains the existing Template Matching connector and its former GUI helper headers under `ui/`.
+- Test-only connector helpers used by the R-26 integration test are under `Algorithms/AlgorithmConnector/tests/support/`.
+- `InputSourceApp` no longer links AlgorithmConnector, AlgorithmManagement core, or TemplateMatching. It links only `AlgorithmManagementUi` to open the independent window shell.
+- MainWindow now contains only source acquisition, FrameCore, Adaptor, preview, and the generic window-launch command. The `AlgorithmManager` button is enabled only while the Adaptor forwarding gate is active.
+- The window shell displays the deferred-development state; it does not construct or own AlgorithmManager. The manager's future lifetime remains application/service-owned.
+- The current Adaptor normalized-frame output is consumed locally at the boundary, with no algorithm dispatch. This keeps the Input Sources/Adaptor module functional without retaining the temporary Template Matching test path.
+
+No algorithm implementation behavior was intentionally changed. Existing AlgorithmManager and TemplateMatching implementation files were relocated; their CMake source paths were updated. The UI shell is new. The former MainWindow Template Matching test harness and its direct dispatcher/session-lifecycle branches were removed. The R-26 integration test remains, with its test connector helper relocated. This is a structural implementation checkpoint, not completion of the later TemplateMatching-to-IAlgorithmModule migration.
+
+**Validation boundary:** source and CMake edits have been prepared on `develop`; no Build, CTest, GUI, or hardware validation is claimed by this documentation entry. Owner-side Debug/Release build and focused tests are required before continuing.
+
+
+## 20. ALG-2B Phase 1 owner validation — 2026-12-01
+
+The Project Owner reports successful local validation on develop commit 8835ec4ca6e9257893e39d3b448adffc156e71bd:
+
+- Debug build: PASS; CTest: 29/29 passed, 0 failed.
+- Release build: PASS; CTest: 29/29 passed, 0 failed.
+- MainWindow GUI checks: the AlgorithmManager button is disabled before Adaptor activation, enabled while Adaptor forwarding is active, opens the separate placeholder window, and is disabled again after Adaptor deactivation.
+- The Main Application no longer displays Template Matching controls; input-source and Adaptor operations were reported to continue working.
+
+This confirms the Phase 1 structural separation and the stated GUI behavior on the Project Owner's local environment. The new window remains a placeholder: AlgorithmManager is not yet instantiated by the application, TemplateMatching is not yet registered as an IAlgorithmModule, and normalized frames are still consumed locally at the Adaptor boundary. Phase 2 remains deferred. These results do not qualify Direct, Recorded, or Webcam for bounded lifecycle, and do not establish hosted CI or clean-machine package acceptance. See document 01 Section 29, document 06 Section 18, document 10 Section 26.26, and the central ALG-2B backlog entry.
+
+
+## 21. Current capture and normalization scheduling boundary — 2026-12-01
+
+**Source baseline:** develop source commit `8835ec4ca6e9257893e39d3b448adffc156e71bd`; current develop HEAD at review time `102e89c9ae8b66df8c819268fb9dd7986f2a3b1f`.
+
+The live MainWindow path remains timer-driven on the GUI thread. `frameTimer_` invokes `updatePreview()`, which calls the source-specific Direct, Recorded, or Webcam read path. The corresponding frame conversion through FrameCore and presentation/active Adaptor submission remains synchronous in that event callback. Source open/close operations are also invoked from the MainWindow control path.
+
+The Media Foundation Webcam backend makes its Source Reader sample request asynchronous and publishes completed samples through a one-frame mailbox; MainWindow still polls that mailbox from the GUI timer. The OpenCV Webcam fallback and Recorded `VideoCapture` operations remain synchronous. Direct Windows Graphics Capture still polls `TryGetNextFrame()`; its `FrameArrived` callback is diagnostic and does not provide the frame to a worker mailbox. `InputSource/src/LifecycleTaskRunner.h` exists, but `InputSource/src/main.cpp` does not use it. No bounded-source admission gate or capture worker is wired into the active path.
+
+This is a current-source static description, not a responsiveness measurement or a bounded-lifecycle claim. Direct, Recorded, and Webcam remain unqualified for bounded lifecycle; do not move the live path to a worker until each required backend operation has a defensible cancellation/termination contract. See document 10 Section 26.27 and ENG-R22 in the central backlog.
+
+## 22. Injectable Media Foundation Source Reader session seam — 2026-12-01
+
+The Webcam Media Foundation path now routes asynchronous `ReadSample()` scheduling and close/Flush coordination through the internal `webcam_detail::AsyncSourceReaderSession` abstraction. Its `IAsyncSourceReaderOperations` interface is the narrow injection boundary for read-request and Flush results. Production adapts the existing `IMFSourceReader`; `WindowsCapture` retains ownership of the COM reader and releases it only after the session has completed its conservative callback-quiescence wait.
+
+The session preserves one outstanding read request and the existing one-frame `AsyncFrameState` mailbox. `WindowsCapture` serializes access to the session object across read, is-open, and close; the session serializes its own reader operations. On close, it marks the state stopping, invokes Flush, and waits for both the Flush acknowledgement and active callbacks when Flush succeeds. If Flush fails, it waits for the outstanding read and active callbacks before allowing the adapter and reader to be released. The failed-Flush path is deliberately conservative; it can still wait indefinitely if the reader never completes a pending callback. No timeout or bounded cancellation guarantee is introduced.
+
+The existing Webcam unit target now defines deterministic fake-operation tests for initial/next-read scheduling, frame/timestamp delivery, immediate request failure, successful Flush acknowledgement, failed Flush with a pending read, adapter lifetime through callback quiescence, and session replacement isolation. Windows-only tests also invoke the actual COM callback for `OnReadSample`, `OnFlush`, and fatal-event/sample ordering, and use an injected fake reader adapter that retains a COM callback reference until teardown. These tests are **defined but not yet executed**.
+
+The seam does not instantiate a real `IMFSourceReader`, prove Media Foundation's internal callback scheduling guarantees, reproduce physical device disconnect/reconnect, or establish owner-thread teardown bounds. Open/device activation, media-type negotiation, Source Reader creation, source shutdown, MF/COM teardown, and the synchronous OpenCV fallback remain unqualified. The active MainWindow still reads/polls Webcam on its GUI timer path. Direct and Recorded also remain unqualified; no source is admitted to a bounded capture worker. See document 10 Section 32 and ENG-R22 in the central backlog.
+
+
+## 23. Owner-approved process-isolation direction for capture sources — 2026-12-02
+
+The Project Owner approved reopening process isolation on 2026-12-02 to address source operations that may block indefinitely inside backend-owned APIs. The approved scope is capture-source isolation under ENG-R22; the existing cooperative-only in-process algorithm connector policy is unchanged.
+
+**Current runtime (unchanged):** MainWindow still constructs and owns DirectFrameSource, RecordedFrameSource, and WebcamFrameSource in the application process. Reads and normalization remain in the GUI timer path. No capture worker process is wired into the current runtime. The ProcessIsolation module now contains protocol serialization, Windows Job Object process-launch/termination primitives, a per-user/remote-rejecting bounded overlapped named-pipe transport, the production `InputSourceWorker.exe` protocol bootstrap, and a parent-side `CaptureProcessSupervisor`. The supervisor validates Hello/HelloAck, serializes one correlated source request at a time, validates response type/request ID/session nonce, applies a caller-supplied payload bound and deadlines, and escalates failures through termination and confirmed reap. Its synchronous API must be called serially from a dedicated non-GUI owner thread; the Qt asynchronous controller and live MainWindow integration are still pending. A focused supervisor host test has been added and expanded to cover malformed wire records, partial headers/payloads, and truncated Frame payloads. The named-pipe process tests also include a test-only injected unconfirmed-cancellation observation and verify storage retention until confirmed peer exit. These new tests await owner-run local Build/CTest.
+
+**Target topology:** a main-process CaptureProcessSupervisor launches one InputSourceWorker process per source session. The worker exclusively owns one IFrameSource and its COM/WinRT/D3D11/Media Foundation/OpenCV resources. A versioned local named pipe carries serialized lifecycle commands/status and one bounded request/response frame at a time. The parent validates worker nonce, request/session IDs, generation, metadata, dimensions, and payload length before publishing a frame. A Job Object provides process containment and kill-on-close behavior. The parent does not release transport state until worker exit is confirmed; otherwise the session remains explicitly unreaped/faulted.
+
+**Why a process:** C++ cannot safely terminate arbitrary blocked threads. A child process is an OS resource-ownership boundary; termination allows the OS to reclaim the child process's user-mode handles and address space after exit. This does not guarantee a hard real-time bound against kernel, driver, or system stalls, and the parent must not claim termination until process exit is observed.
+
+**Implementation sequence:** protocol/supervisor and deterministic fake worker first; then Recorded, Webcam, and Direct worker adapters; then one-owner asynchronous ENG-R22 integration with bounded queues and GUI-thread-only presentation; finally performance/resource and supported-Windows acceptance. No in-process fallback is allowed for a failed or unqualified worker. Detailed specification: [doc/17-process-isolation-architecture-EN.md](17-process-isolation-architecture-EN.md). Central status and acceptance are tracked only in [doc/DEVELOPMENT-BACKLOG.txt](DEVELOPMENT-BACKLOG.txt), task ENG-R26-PI.
+
+
+## 24. Recorded worker protocol and Seek validation; Phase 2B application integration pending — 2026-12-02
+
+The ProcessIsolation source now contains the Recorded-only worker, versioned protocol v1.1 / source-configuration schema v2, Open metadata, range-aware Seek, the Qt CaptureProcessAsyncController, and the generated-media integration tests. The controller executes Start/Open/Read/Seek/Close/Shutdown away from the caller thread, permits one outstanding operation, and returns validated results on its QObject owner thread.
+
+**Owner-reported validation:** on develop commit `8072df69cdbf1a080f8b5a4c35cec95337e56a52`, CMake Configure and Debug/Release builds passed; full Debug CTest passed 35/35 and full Release CTest passed 35/35. The post-EOF Recorded seek regression was fixed by reopening the decoder and retrying a frame-index seek when both backend seek modes fail. The owner also ran `rod-dev.ps1 run -Configuration Release`, which started the standalone InputSourceApp process from the Release deployment directory. The GUI window's visibility, continued lifetime, and interactivity have not yet been confirmed.
+
+**Current application runtime remains unchanged:** `InputSource/src/main.cpp` still constructs and reads `RecordedFrameSource` in-process. It does not instantiate `CaptureProcessAsyncController`; frame reads, FrameManager conversion, AdaptorProcessor submission, and preview presentation still run in the existing MainWindow timer path. No end-to-end worker-to-FrameCore/Adaptor integration is claimed.
+
+**Next approved stage — Phase 2B:** integrate the asynchronous controller into InputSourceApp for Recorded files only. Keep process/pipe operations off the GUI thread; reconstruct an owned BGR24 frame before the response buffer expires; preserve media timestamp and source-frame numbering separately from IPC sequence; pass the frame through FrameManager and the existing showFrame/Adaptor path on the GUI thread; serialize Open/Read/Seek/Close/Shutdown; enforce one in-flight Read and stale-generation suppression; preserve range, timeline preview, pause/play, stop, and EOF behavior. The old in-process implementation may remain only behind an explicit development fallback, with no silent fallback after worker failure. Webcam, Direct, shared memory, and broad GUI redesign remain out of scope. See ENG-R26-PI in the central backlog and Phase 2B in document 17.
+
+
+## 25. Windows Recorded worker path connected to InputSourceApp — source implementation pending owner validation — 2026-12-02
+
+The Windows InputSourceApp Recorded path now uses a `RecordedWorkerSession` wrapper over `CaptureProcessAsyncController`. The app starts the colocated worker executable, opens the selected UTF-8 file, and performs Read/Seek/Close/Shutdown asynchronously. Non-Windows builds retain the legacy in-process Recorded implementation because the current worker executable and process host are Windows-only.
+
+The MainWindow path now reconstructs an owned BGR24 frame from the worker's validated response, preserves the worker's media timestamp and zero-based source frame index separately from the monotonic IPC sequence, and passes the RawFrame through FrameManager. The standardized frame then uses the existing GUI-thread `showFrame`, preview, and Adaptor forwarding path. The QPC timestamp is mapped into the application's steady-clock domain; media time is not substituted for capture-arrival time.
+
+Backpressure is one in-flight Read: the GUI timer does not submit another Read while the controller is busy. Pending timeline Seek requests are coalesced to the latest target. A MainWindow source epoch and worker source generation guard against stale frame delivery after source changes. The UI preserves half-open range selection, timeline preview, Play/Pause timer behavior, Stop/pause retention, and EOF handling. A temporary full-file range is used for previewing a range endpoint and the applied range is restored after the preview frame. Close and source switching wait asynchronously for confirmed worker shutdown. Unconfirmed termination retains the worker session and locks source access; worker errors do not trigger silent in-process fallback.
+
+A new `RecordedWorkerSessionIntegrationTests` target is registered for generated-media Open/Read/EOF/Seek-after-EOF/Shutdown, owned pixel reconstruction, single-operation backpressure, callback affinity, and event-loop responsiveness. These changes are source-only at this checkpoint. The Project Owner has not yet run CMake Configure, Debug/Release builds, or CTest against this new source revision; the previous 35/35 test results apply to the earlier commit 8072df69 only. MainWindow GUI smoke testing and package validation are also pending. See ENG-R26-PI and document 17 for acceptance boundaries.
+
+
+## 26. ENG-R26-PI Phase 2B owner validation and Phase 2C architecture proposal — 2026-12-02
+
+**Phase 2B validation supersedes the pending-validation wording in Sections 23–25.** On develop commit `a1a10a6a22c9a084a6ccbf81666ff244c3d018a7`, the Project Owner reported Configure PASS, Debug Build PASS, focused Recorded worker/source tests 2/2 PASS, full Debug CTest 36/36 PASS, Release Build PASS, and full Release CTest 36/36 PASS. The owner confirmed the standalone Release GUI opened, remained interactive, and successfully exercised Recorded Open, Play, Pause, Seek, EOF, and Replay after EOF. This is owner-reported local Windows evidence for Recorded only; it does not qualify Webcam or Direct or establish clean-machine package, hosted CI, or performance acceptance.
+
+**Current Windows runtime source facts:** MainWindow uses RecordedWorkerSession for Recorded files. WebcamFrameSource and DirectFrameSource remain constructed and read in MainWindow. The GUI timer still drives live source reads and FrameManager/AdaptorProcessor work for Webcam and Direct; the Recorded path uses asynchronous worker IPC but its frame reconstruction, FrameManager, AdaptorProcessor, and presentation callback still execute on the session's QObject owner/GUI thread. The ProcessIsolation worker factory and protocol still admit RecordedFile only. No common session API or single dedicated FrameCore/Adaptor pipeline thread is implemented.
+
+**Phase 2C proposal:** use the architecture in `doc/17-process-isolation-architecture-EN.md`, Section 18. The proposal introduces a tagged DirectWindow/WebcamDevice/RecordedFile configuration, source-neutral CaptureWorkerSession, distinct live NoFrameYet and Recorded EndOfStream outcomes, one worker/one outstanding Read, and a dedicated serial Qt pipeline thread owning the session, FrameManager, AdaptorForwardingGate, and AdaptorProcessor. MainWindow would become a queued GUI/presentation client. The design is **not yet owner-accepted**; do not describe the proposed protocol, source adapters, or pipeline-thread ownership as implemented. Direct HWND identity and Webcam symbolic-link-first identity are explicit parts of the proposed configuration contract.
+
+The per-backend `SourceLifecycleContract` remains fail-closed. Process isolation provides a parent-side containment/escalation path, not proof of backend cancellation or a hard-real-time bound. An unconfirmed worker exit must continue to retain resources and block replacement. No silent in-process fallback or automatic restart is permitted.
+
+
+## 28. Phase 2C accepted architecture and first implementation checkpoint — 2026-12-02
+
+The Project Owner accepted the Phase 2C architecture on 2026-12-02. The accepted contract is recorded in `doc/17-process-isolation-architecture-EN.md`, Section 18.11, and `doc/10-technical-decisions-and-open-issues.txt`, Section 26.57.
+
+**Current source facts after the first implementation batch:** Protocol 1.2 and source-configuration schema 3 define tagged RecordedFile, WebcamDevice, and DirectWindow payloads. The worker source factory can construct all three existing capture backends. Direct identity validation checks HWND, PID, process creation FILETIME, and window class; the worker initializes a local WinRT MTA for Direct. Webcam uses the provider symbolic link when supplied and marks index-only identity transient. Worker frames are normalized to BGR24; read outcomes distinguish NoFrameYet, EndOfStream, and SourceLost. CaptureWorkerSession is a source-neutral QObject API with a RecordedWorkerSession compatibility alias and attaches SourceDescriptor to reconstructed frames.
+
+**Still pending:** MainWindow Webcam/Direct source migration; use of the generic session for all selectors; moving CaptureWorkerSession, FrameManager, AdaptorForwardingGate, and AdaptorProcessor to one dedicated serial Qt pipeline thread; queued GUI commands and immutable presentation snapshots. The current MainWindow continues to use its existing Recorded worker integration and in-process Webcam/Direct paths. No build/test/runtime validation is claimed for the new Phase 2C commits.
+
+
+## 29. Phase 2C MainWindow migration, scheduling tests, and source-session provenance — 2026-12-03
+
+This section supersedes the implementation-pending statements in earlier Phase 2C checkpoints where later source commits have advanced the work.
+
+**Current Windows source implementation verified on develop:** MainWindow creates CapturePipeline on a dedicated QThread and communicates through queued commands/events. RecordedFile, WebcamDevice, and DirectWindow all use the generic CaptureWorkerSession tagged configuration. The Windows GUI path no longer owns or invokes in-process capture sources, FrameManager, AdaptorForwardingGate, or AdaptorProcessor. Camera enumeration and Direct window enumeration remain GUI-side metadata discovery; capture reads, frame standardization, Adaptor processing, and playback scheduling are on the pipeline thread.
+
+The pipeline enforces one in-flight Read and one outstanding presentation acknowledgement. Recorded retains ordered frame delivery and range/Seek/EOF behavior; live sources retain NoFrameYet semantics and timer-driven polling. Shutdown remains asynchronous and source replacement waits for confirmed worker retirement. No silent fallback or automatic restart is introduced.
+
+**Source-session provenance implementation:** SourceDescriptor now carries optional worker sourceGeneration and pipeline sourceSessionId, distinct from stable sourceId. The pipeline identity is derived from its source epoch and worker generation. FrameNormalizer carries these values into CoordinateTransformV1; NormalizedFrame validation rejects mismatches; AdaptorProcessor resets its temporal stream when the worker session changes even if the same physical device identity is reopened. No source geometry revision or client/window/desktop transform is emitted.
+
+**Test definitions:** five Windows integration targets (CapturePipelineIntegrationTests, CapturePipelineLifecycleIntegrationTests, CapturePipelineSchedulingIntegrationTests, CapturePipelineFailureInjectionTests, and CapturePipelineNoFrameYetIntegrationTests) cover generated Recorded delivery, A→B switching, Seek target/range and latest-target coalescing behind an in-flight Read, invalid-source recovery, stale-epoch filtering, Pause/Resume, repeated Read requests, callback affinity, session provenance, EOF, and confirmed shutdown. FrameNormalizer/AdaptorProcessor tests cover provenance propagation, mismatch rejection, and same-source session replacement.
+
+**Remaining:** actual child-process crash/pipe-loss injection remains incomplete. Live NoFrameYet polling is covered through an injected session; physical Webcam polling and device lifecycle still require owner validation. Backend cancellation/maximum-blocking contracts remain unqualified. No Configure, Build, CTest, GUI, hardware, package, hosted CI, or cloud validation was performed for these commits.
+
+
+## 30. Process retirement ordering and named-pipe I/O lifetime hardening — 2026-12-03
+
+The Phase 2C lifecycle test now carries the actual worker PID in the Opened event. It independently opens a synchronization handle for worker A and checks that the handle is signaled inside the per-instance session factory immediately before replacement session B is constructed. Since startAndOpen is called only after the factory returns, this directly tests the old-worker-exit-before-new-worker-creation boundary. The assertion is source-defined and awaits owner-run Windows validation.
+
+The named-pipe transport now stores each active OVERLAPPED, event, I/O buffer, and pipe-handle reference in a stable heap allocation. Final event-wait failure leaves that allocation and endpoint state intact; the supervisor remains Unreaped and does not publish a successful stop. If object destruction occurs while the wait is still unconfirmed, the pending allocation and handles are intentionally quarantined until process exit. This prevents freeing kernel-referenced storage at the cost of a fail-safe process-lifetime retention. See document 17 Section 18.27 and backlog ENG-R26-PI / CP-14.
+
+No Build, CTest, GUI, hardware, or package validation is claimed for this change.
+
+## 31. ENG-R26-PI PID-order and pending-I/O validation closeout — 2026-12-03
+
+**Owner-reported Windows validation (2026-12-03; develop source commit b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97):** the full all-target Debug Build and full all-target Release Build both completed successfully. The focused CTest set passed in Debug (3/3) and Release (3/3), for six successful test executions across the two configurations:
+- `CapturePipelineLifecycleIntegrationTests`
+- `CaptureWorkerProcessUnitTests`
+- `CaptureProcessSupervisorUnitTests`
+
+The focused tests exercise the deterministic old-worker-process-handle-signaled-before-new-session-construction assertion, final named-pipe event-wait `WAIT_FAILED` retention/recovery, process API failure/recovery, and the worker access-violation supervisor scenario within their respective targets. This is **manual validation reported by the Project Owner**, not assistant-executed validation, hosted CI, or an independent QA review. The evidence is limited to the named focused CTest targets; it is not a claim that the full CTest suite was rerun for this commit.
+
+The results validate the current implementation/test checkpoint for deterministic process retirement ordering and safe retention/recovery of pending named-pipe I/O under the injected final-wait failure. The supervisor must continue to report `Unreaped` rather than `Stopped` whenever I/O completion is unconfirmed. If completion remains permanently unconfirmed at destruction, the heap-stable pending record and associated handles remain quarantined until parent-process exit.
+
+**Disposition — ENG-R26-PI: COMPLETED (2026-12-03).** The final PID-ordering assertion and pending named-pipe I/O lifetime correction are implemented and have passed the owner-run Windows Debug/Release all-target Builds and focused Debug/Release CTest validation recorded above.
+
+Separate limits remain: process isolation does not prove backend-specific cooperative cancellation or a measured maximum blocking time (ENG-R22), and it does not close performance/memory (ENG-R21), geometry/transform (ENG-R28), or clean-machine package acceptance. No hard-real-time guarantee is made.
+
+## 32. Pending Seek handling when an in-flight Read reaches EOF — 2026-12-04
+
+The CapturePipeline completion path now executes the latest coalesced pending Seek when the in-flight Read completes either with a frame/success result or with EndOfStream. Previously, EOF was represented as a distinct non-success outcome, so a Seek queued behind the final Read could remain pending after the playback timer stopped. SourceLost and other Read errors do not trigger the pending Seek.
+
+A deterministic injected-session regression target, CapturePipelinePendingSeekEofIntegrationTests, covers the ordering and verifies that the Seek completion is delivered before an EOF event. The Project Owner built and ran this target successfully in both Debug and Release on 2026-12-04 (1/1 CTest pass in each configuration) after a successful Configure. This owner-reported focused validation does not exercise a physical backend, change backend operations, or establish bounded cancellation.
+
+See document 17 Sections 18.29–18.30 and central backlog G3-02 (remaining ENG-R22 backend qualification).
+
+## 33. Owner clarification — source-neutral Adaptor output and Webcam-only perspective rectification — 2026-12-04
+
+The Project Owner clarified the intended product behavior and the responsibility of Adaptor:
+
+- Adaptor is the source-neutral preparation boundary. It receives frames from Direct, Recorded, and Webcam, applies the source-appropriate preparation, and emits one consistent downstream `adaptor::NormalizedFrame` contract. The downstream AlgorithmManager must not need a different processing path based on which capture source produced the frame.
+- Direct and Recorded inputs are already rectangular and suitable for the existing generic preparation path. They do **not** receive the new projective perspective-rectification operation. This does not bypass other generic Adaptor profile operations.
+- Webcam is the only source requiring this perspective-rectification feature. In the initial scope, the user manually identifies the four corners of the planar rectangular target in the camera frame. Automatic corner detection is explicitly out of scope. Adaptor uses the four-point calibration to compute a homography and resample/warp the pixels into a new rectangular raster image.
+- The output rectangle's width and height may vary. The exact target-size/aspect-ratio policy and how those values are selected remain to be designed; this clarification does not require identical pixel dimensions across all sources.
+- The image and its geometry/provenance metadata must remain associated. Source/session/frame identity, timing, and calibration/geometry revision must not be discarded merely because the image delivered downstream has a common contract.
+- CoordinateTransformV2 is a point-coordinate mapping primitive. It does not itself perform image resampling or produce a rectified raster. The existing mathematical primitive is owner-validated, but manual corner selection, the pixel-warp operation, and live Adaptor integration are not implemented by this record.
+- A homography applies only to the calibrated planar region. It cannot recover hidden or out-of-frame pixels, correct lens distortion, or reconstruct a non-planar 3D scene.
+
+This is an owner-approved requirement clarification, not evidence that Webcam rectification or the common live AlgorithmManager route has been implemented. AlgorithmManager runtime composition and Phase 2 integration remain deferred as recorded in document 06 and the central backlog.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+
+
+## 34. ENG-R22 regression evidence and active boundary — 2026-12-05
+
+The CapturePipeline pending-Seek-after-in-flight-EOF correction is owner-validated in focused Debug and Release CTest (1/1 in each configuration); see document 17 Section 18.30. The ENG-R26-PI process-isolation/PID-ordering/pending-I/O regression set is owner-validated and closed; see document 17 Section 18.28. These are completed regression gates and are not active ENG-R22 tasks.
+
+ENG-R22 remains limited to real backend lifecycle and cancellation qualification for Direct WGC, Recorded OpenCV, and Webcam Media Foundation operations. Moving calls to CapturePipeline and containing them in a worker process does not prove cooperative cancellation or a maximum stop-to-return duration.
+
+## 35. G1-04 reconciliation — historical Webcam/pipeline test status — 2026-12-05
+
+Section 22 is a dated 2026-12-02 implementation snapshot. Its statements that the Webcam fake-operation tests were not yet executed and that MainWindow polled Webcam on the GUI timer describe that earlier state, not the current Windows path.
+
+Later owner-reported validation records the WebcamCaptureUnitTests target passing 1/1 in Debug and 1/1 in Release on develop commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`. Subsequent full Debug/Release CTest evidence and the ENG-R26-PI closeout are recorded in the central backlog and document 17 Sections 18.18, 18.20, 18.25, and 18.28. These results validate the named tests only; the fake Source Reader adapter does not instantiate a real IMFSourceReader or establish physical-device scheduling, disconnect/reconnect, Flush, or teardown bounds.
+
+The current Windows MainWindow routes Recorded, Webcam, and Direct source operations through the dedicated worker-backed CapturePipeline thread; the earlier GUI-timer capture path is historical and superseded by the Phase 2C implementation. This migration and process containment do not qualify any backend for bounded lifecycle. ENG-R22 remains open for real Direct/WGC, Recorded/OpenCV, and Webcam/Media Foundation/fallback cancellation, teardown, and maximum-blocking evidence.
+
+
+## 36. ENG-R22 / DS-01 proposed common worker diagnostics boundary — 2026-12-05
+
+The Project Owner reopened DS-01 and authorized preparation of a common diagnostics design. The detailed proposal is in \`doc/18-worker-diagnostics-design-EN.md\`.
+
+**Proposed, not implemented:** add an optional typed source-diagnostics provider, a bounded worker-side collector, parent-side lifecycle telemetry, and a versioned diagnostics snapshot transport. The parent plane records CapturePipeline Stop/retirement, controller request/completion, supervisor send/receive/deadline, worker termination/reap, and named-pipe completion. The worker plane records Open/Read/Seek/Close and backend-specific sub-operations, correlated by worker instance, request ID, source generation, and operation ID.
+
+The current worker is sequential. A diagnostics request can be serviced only between backend commands; it cannot obtain a child snapshot while a synchronous backend call is blocked. Parent-side timing and process/pipe evidence must therefore remain independently available. Graceful shutdown needs a final worker snapshot after source Close and before exit; a forced termination may legitimately have no final child snapshot.
+
+The proposed diagnostics provider is optional and separate from the mandatory \`IFrameSource\` behavior. Absence of provider data is NOT_AVAILABLE, not zero. The design is opt-in, bounded, privacy-safe, and must not perform file I/O or wait on callback threads. It does not add cancellation, alter source ownership, wire the bounded-admission predicate, or qualify a backend.
+
+**Protocol status:** current protocol remains 1.2. A 1.3 diagnostics extension and explicit matched app/worker handshake are proposed, not accepted or implemented. The app and worker are currently colocated; mixed-version behavior must be explicitly tested and may not silently degrade into false diagnostic success.
+
+**Evidence boundary:** this section records a design proposal only. No source, interface, CMake, test, or protocol implementation changed; no build/test/GUI/hardware/Actions validation ran. All three active backends remain Containment-only / not Bounded-qualified. See the central backlog and ENG-R22 Work Log Section 5.13.

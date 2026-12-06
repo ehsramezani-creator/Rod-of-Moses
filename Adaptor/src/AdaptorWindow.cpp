@@ -35,7 +35,10 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     backendValueLabel_ = new QLabel(inputGroup);
     identityValueLabel_ = new QLabel(inputGroup);
     resolutionValueLabel_ = new QLabel(inputGroup);
+    nominalFpsValueLabel_ = new QLabel(inputGroup);
     fpsValueLabel_ = new QLabel(inputGroup);
+    targetFpsValueLabel_ = new QLabel(inputGroup);
+    actualOutputFpsValueLabel_ = new QLabel(inputGroup);
     pixelFormatValueLabel_ = new QLabel(inputGroup);
     colorSpaceValueLabel_ = new QLabel(inputGroup);
     frameNumberValueLabel_ = new QLabel(inputGroup);
@@ -51,7 +54,10 @@ AdaptorWindow::AdaptorWindow(QWidget* parent)
     formLayout->addRow("Capture Backend:", backendValueLabel_);
     formLayout->addRow("Stable Identity:", identityValueLabel_);
     formLayout->addRow("Resolution:", resolutionValueLabel_);
-    formLayout->addRow("Measured Frame Rate:", fpsValueLabel_);
+    formLayout->addRow("Nominal Source FPS:", nominalFpsValueLabel_);
+    formLayout->addRow("Measured Input FPS:", fpsValueLabel_);
+    formLayout->addRow("Requested Delivery Cap:", targetFpsValueLabel_);
+    formLayout->addRow("Actual Delivered FPS:", actualOutputFpsValueLabel_);
     formLayout->addRow("Pixel Format:", pixelFormatValueLabel_);
     formLayout->addRow("Color Space:", colorSpaceValueLabel_);
     formLayout->addRow("Frame Number:", frameNumberValueLabel_);
@@ -78,10 +84,21 @@ void AdaptorWindow::setInputFrameInfo(const InputFrameInfo& info)
     updateInputInformationLabels();
 }
 
+void AdaptorWindow::setTemporalStats(const TemporalController::Stats& stats)
+{
+    targetFpsValueLabel_->setText(stats.targetFps > 0.0
+        ? QStringLiteral("%1 FPS").arg(stats.targetFps, 0, 'f', 2)
+        : QStringLiteral("No cap"));
+    actualOutputFpsValueLabel_->setText(stats.delivered > 1 && stats.actualOutputFps > 0.0
+        ? QStringLiteral("%1 FPS").arg(stats.actualOutputFps, 0, 'f', 2)
+        : QStringLiteral("Measuring"));
+}
+
 void AdaptorWindow::clearInputFrameInfo()
 {
     inputFrameInfo_ = InputFrameInfo{};
     updateInputInformationLabels();
+    setTemporalStats(TemporalController::Stats{});
 }
 
 QPushButton* AdaptorWindow::resetButton() const noexcept
@@ -124,6 +141,16 @@ void AdaptorWindow::updateInputInformationLabels()
     else
     {
         resolutionValueLabel_->setText(QStringLiteral("Not available"));
+    }
+
+    if (inputFrameInfo_.nominalFps > 0.0)
+    {
+        nominalFpsValueLabel_->setText(
+            QStringLiteral("%1 FPS").arg(inputFrameInfo_.nominalFps, 0, 'f', 2));
+    }
+    else
+    {
+        nominalFpsValueLabel_->setText(QStringLiteral("Unknown"));
     }
 
     if (inputFrameInfo_.frameAvailable && inputFrameInfo_.fps > 0.0)

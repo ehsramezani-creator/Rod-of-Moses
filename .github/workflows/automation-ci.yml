@@ -1,0 +1,30 @@
+name: Windows Automation Tests
+
+# Fast PowerShell fixture validation is independent of the application build.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-automation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  automation-tests:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run all automation fixture tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\tests\automation-all.tests.ps1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,0 +1,128 @@
+# Historical repository tree snapshot — source S06
+
+The current application architecture, module responsibilities, source-selection lifecycle, StandardFrame/SourceDescriptor boundary, Adaptor processing flow, and duplicated CV taxonomy formerly recorded in this file have been migrated to:
+- `doc/02-current-application-architecture.txt`
+- `doc/03-computer-vision-algorithm-catalog.txt`
+- `doc/06-algorithm-management-architecture.txt`
+- `doc/10-technical-decisions-and-open-issues.txt`
+
+The detailed directory map below is intentionally retained as a historical snapshot because it is tied to commit `25f4edc`. On 2026-11-18, its individually listed source paths were checked against the hardstone tree: all 79 concrete path entries were present; the combined RecordedPlayerWindow.h/.cpp notation refers to two separate files. The map is not a complete current inventory: later AlgorithmManagement, tools/, and expanded AlgorithmConnector worker/metrics files are not listed. At the 2026-11-18 observation, develop was documentation-only; after the 2026-11-23 remediation merge it contains the application/source and tools tree. This map remains tied to commit `25f4edc` and is not a current inventory. See `doc/10-technical-decisions-and-open-issues.txt` for current review dispositions.
+
+## Historical directory and file responsibility map
+
+This map follows the tracked source tree at commit `25f4edc`. Build directories are local generated outputs and are not source modules.
+
+### Repository root
+
+- `.gitignore` — excludes generated/local artifacts from Git.
+- At the historical snapshot, `rmf.txt` was the development handoff and restart checkpoint. On the current develop branch, root `AGENTS.md` is the single repository instruction entry point; the former root `rmf.txt` and `temp.txt` were retired on 2026-12-03 after consolidation.
+- `Adaptor/` — independent frame-adaptation pipeline.
+- `AlgorithmConnector/` — downstream algorithm connector contracts, queues, dispatcher, and tests.
+- `InputSource/` — application, shared FrameCore, capture-source modules, and Windows deployment.
+- `GUI/CppThreeOptions/` — legacy/reference GUI; not the active application entry point.
+
+### Adaptor/
+
+- `CMakeLists.txt` — Adaptor library and unit-test build definitions.
+- `README.md` — module overview.
+- `include/Adaptor/AdaptorProcessor.h` — public processing-pipeline orchestration interface.
+- `include/Adaptor/AdaptorWindow.h` — Adaptor metadata-window interface.
+- `include/Adaptor/AlgorithmInputSpec.h` — downstream algorithm input requirements.
+- `include/Adaptor/FrameNormalizer.h` — spatial/pixel normalization interface.
+- `include/Adaptor/InputFrameAdapter.h` — standardized input-frame acceptance interface.
+- `include/Adaptor/InputFrameInfo.h` — descriptive metadata for the most recently accepted frame.
+- `include/Adaptor/NormalizedFrame.h` — normalized output-frame contract.
+- `include/Adaptor/ProcessingProfile.h` — requested output and temporal processing configuration.
+- `include/Adaptor/ProfileValidator.h` — profile/input-spec validation interface.
+- `include/Adaptor/TemporalController.h` — temporal frame admission/delivery interface.
+- `src/AdaptorProcessor.cpp` — coordinates Adaptor processing components.
+- `src/AdaptorWindow.cpp` — constructs and updates the Adaptor GUI.
+- `src/AlgorithmInputSpec.cpp` — input-specification behavior.
+- `src/FrameNormalizer.cpp` — resize, aspect-ratio, and pixel/color conversion implementation.
+- `src/InputFrameAdapter.cpp` — frame acceptance and input metadata handling.
+- `src/ProcessingProfile.cpp` — profile behavior and configuration.
+- `src/ProfileValidator.cpp` — compatibility validation implementation.
+- `src/TemporalController.cpp` — temporal admission/delivery implementation.
+- `tests/AdaptorProcessorTests.cpp` — Adaptor orchestration tests.
+- `tests/AlgorithmInputSpecTests.cpp` — algorithm input-specification tests.
+- `tests/FrameNormalizerTests.cpp` — normalization tests.
+- `tests/InputFrameAdapterTests.cpp` — input acceptance tests.
+- `tests/ProcessingProfileTests.cpp` — profile tests.
+- `tests/ProfileValidatorTests.cpp` — validation tests.
+- `tests/TemporalControllerTests.cpp` — temporal-control tests.
+
+### AlgorithmConnector/
+
+- `CMakeLists.txt` — connector interface target and test registration.
+- `README.md` — connector architecture and usage notes.
+- `include/AlgorithmConnector/AlgorithmDescriptor.h` — connector/algorithm description contract.
+- `include/AlgorithmConnector/AlgorithmDispatcher.h` — registration, dispatch, worker, and lifecycle orchestration.
+- `include/AlgorithmConnector/AlgorithmInput.h` — connector input contract.
+- `include/AlgorithmConnector/AlgorithmResult.h` — connector result contract.
+- `include/AlgorithmConnector/AlgorithmStatus.h` — connector status contract.
+- `include/AlgorithmConnector/BoundedFrameQueue.h` — bounded frame queue and queue policy.
+- `include/AlgorithmConnector/IAlgorithmConnector.h` — abstract connector interface.
+- `tests/AlgorithmConnectorContractTests.cpp` — connector contract tests.
+- `tests/AlgorithmDispatcherTests.cpp` — dispatcher tests.
+- `tests/BoundedFrameQueueTests.cpp` — queue tests.
+
+### InputSource/
+
+- `CMakeLists.txt` — main application build; integrates FrameCore, capture modules, Adaptor, and AlgorithmConnector.
+- `DEPLOYMENT.md` — Windows standalone packaging instructions and validation notes.
+- `cmake/DeployWindows.cmake` — copies executable/runtime dependencies and Qt platform plugin into deployment output.
+- `src/main.cpp` — active GUI application entry point and integration of source selection, frame pipeline, Adaptor, and dispatcher.
+- `src/FrameCountingConnector.h` — initial counting/test connector used by the application pipeline.
+- `FrameCore/CMakeLists.txt` — shared frame-core target.
+- `FrameCore/README.md` — FrameCore contract and module notes.
+- `FrameCore/include/FrameManager.h` — frame-manager public interface.
+- `FrameCore/include/FramePipeline.h` — frame pipeline interface.
+- `FrameCore/include/FrameSource.h` — common capture-source interface and source metadata contracts.
+- `FrameCore/include/StandardFrame.h` — standardized image-frame contract.
+- `FrameCore/src/FrameManager.cpp` — frame management and standard-frame preparation.
+- `FrameCore/src/FramePipeline.cpp` — frame-pipeline implementation.
+- `FrameCore/tests/FrameCoreTests.cpp` — FrameCore unit tests.
+- `DirectCapture/CMakeLists.txt` — Direct capture build target.
+- `DirectCapture/include/DirectFrameSource.h` — Direct source public interface.
+- `DirectCapture/src/DirectFrameSource.cpp` — live Windows application/window capture implementation.
+- `DirectCapture/main.cpp` — DirectCapture standalone/test application entry point.
+- `DirectCapture/Portable/README.txt` — notes for the portable sub-area.
+- `RecordedCapture/CMakeLists.txt` — recorded-video capture build target.
+- `RecordedCapture/include/RecordedFrameSource.h` — recorded source public interface.
+- `RecordedCapture/src/RecordedFrameSource.cpp` — video decoding/frame retrieval implementation.
+- `RecordedCapture/app/RecordedPlayerWindow.h/.cpp` — recorded-player GUI.
+- `RecordedCapture/app/main.cpp` — recorded-player application entry point.
+- `RecordedCapture/tests/RecordedFrameSourceTests.cpp` — recorded-source tests.
+- `WebcamCapture/CMakeLists.txt` — webcam capture build target and dependencies.
+- `WebcamCapture/include/WebcamCapture.h` — camera discovery/capture interface.
+- `WebcamCapture/include/WebcamFrameSource.h` — webcam frame-source interface.
+- `WebcamCapture/include/WindowsCameraDeviceProvider.h` — Windows camera-device enumeration interface.
+- `WebcamCapture/src/WebcamCapture.cpp` — camera discovery and capture implementation.
+- `WebcamCapture/src/WebcamFrameSource.cpp` — webcam integration with the shared frame-source contract.
+- `WebcamCapture/src/WindowsCameraDeviceProvider.cpp` — Windows camera-device provider implementation.
+- `WebcamCapture/app/WebcamFrameIntegrationTest.cpp` — webcam/frame integration test application.
+- `WebcamCapture/app/main.cpp` — webcam standalone/test application entry point.
+- `WebcamCapture/tests/WebcamCaptureTests.cpp` — webcam unit tests.
+
+### Legacy GUI
+
+- `GUI/CppThreeOptions/CMakeLists.txt` and `main.cpp` — older three-option GUI retained in the repository for reference. Do not treat it as the current InputSource application or revive its obsolete TightVNC option.
+
+
+## Current develop tree note — 2026-11-23
+
+The application source, tests, tools, roles, and canonical documentation are present on develop following merge commit `5315cc1de7c6127b967cb99c762037ca461bb0a3`. The develop checkpoint at the time of the merge was `69f8a99b3d1ed2bc469bff814a0ce86a691b77da`. Root `AGENTS.md` was subsequently established as the single repository entry point, and root `rmf.txt` was reduced to a compatibility pointer. This later tree state does not change the historical scope of the directory map above; refresh the map from the actual tree before using it as an inventory.
+
+**Current instruction-file update — 2026-12-03:** Root `AGENTS.md` now contains the durable repository rules, role-selection guidance, execution boundaries, and canonical document map. The owner-authorized consolidation retired root `rmf.txt` and `temp.txt`; this historical tree map remains tied to its cited source commit and must not be used as a current inventory.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.

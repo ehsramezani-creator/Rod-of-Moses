@@ -3,6 +3,7 @@
 #include <opencv2/core/mat.hpp>
 #include <opencv2/videoio.hpp>
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -44,6 +45,7 @@ public:
     int getHeight() const;
     int getBackend() const;
     int getCameraIndex() const;
+    std::chrono::steady_clock::time_point getLastFrameCapturedAt() const;
 
     void release();
 
@@ -56,4 +58,5 @@ private:
     int backend_ = cv::CAP_ANY;
     int width_ = 0;
     int height_ = 0;
+    std::chrono::steady_clock::time_point lastFrameCapturedAt_{};
 };

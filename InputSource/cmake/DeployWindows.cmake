@@ -1,4 +1,4 @@
-foreach(required_var APP_DIR PACKAGE_DIR CONFIG QT_PLUGIN_DIR QT_DLL_DIR)
+foreach(required_var APP_DIR WORKER_SOURCE PACKAGE_DIR CONFIG QT_PLUGIN_DIR QT_DLL_DIR)
     if(NOT DEFINED ${required_var} OR "${${required_var}}" STREQUAL "")
         message(FATAL_ERROR "Missing required variable: ${required_var}")
     endif()
@@ -12,6 +12,15 @@ set(APP_SOURCE "${APP_DIR}/InputSourceApp.exe")
 
 if(NOT EXISTS "${APP_SOURCE}")
     message(FATAL_ERROR "Application not found: ${APP_SOURCE}")
+endif()
+
+if(NOT EXISTS "${WORKER_SOURCE}")
+    message(FATAL_ERROR "Required capture worker not found: ${WORKER_SOURCE}")
+endif()
+
+get_filename_component(WORKER_NAME "${WORKER_SOURCE}" NAME)
+if(NOT WORKER_NAME STREQUAL "InputSourceWorker.exe")
+    message(FATAL_ERROR "Unexpected capture worker executable name: ${WORKER_NAME}")
 endif()
 
 # Select the Qt platform plugin for the active configuration.
@@ -39,11 +48,16 @@ endif()
 file(MAKE_DIRECTORY "${PACKAGE_DIR}")
 file(MAKE_DIRECTORY "${PACKAGE_DIR}/platforms")
 
-# Copy the application executable.
+# Copy the application and its required process-isolated capture worker.
 
 file(COPY_FILE
     "${APP_SOURCE}"
     "${PACKAGE_DIR}/InputSourceApp.exe"
+)
+
+file(COPY_FILE
+    "${WORKER_SOURCE}"
+    "${PACKAGE_DIR}/InputSourceWorker.exe"
 )
 
 # Copy the Qt platform plugin.
@@ -59,12 +73,15 @@ if(POLICY CMP0207)
     cmake_policy(SET CMP0207 NEW)
 endif()
 
-# Scan dependencies of the executable and Qt platform plugin.
+# Scan dependencies of both executables and the Qt platform plugin. The worker
+# may acquire additional backend DLLs as source adapters are introduced.
+
+get_filename_component(WORKER_DIR "${WORKER_SOURCE}" DIRECTORY)
 
 file(GET_RUNTIME_DEPENDENCIES
-    EXECUTABLES "${APP_SOURCE}"
+    EXECUTABLES "${APP_SOURCE}" "${WORKER_SOURCE}"
     MODULES "${QT_PLUGIN_SOURCE}"
-    DIRECTORIES "${QT_DLL_DIR}"
+    DIRECTORIES "${QT_DLL_DIR}" "${APP_DIR}" "${WORKER_DIR}"
 
     PRE_EXCLUDE_REGEXES
         "^api-ms-.*"
@@ -151,23 +168,60 @@ endforeach()
 
 # Deploy the official x64 MSVC Release runtime DLLs.
 if(NOT CONFIG STREQUAL "Debug")
-    if("$ENV{VCToolsRedistDir}" STREQUAL "")
-        message(FATAL_ERROR "VCToolsRedistDir is not defined; cannot locate the MSVC Redistributable.")
+    # Prefer the environment value when the build was launched from a Visual
+    # Studio developer environment. GitHub Actions may invoke MSBuild without
+    # that environment, so fall back to the exact Visual Studio instance and
+    # platform toolset selected by CMake.
+    set(MSVC_CRT_DIRS "")
+    set(MSVC_REDIST_DISCOVERY "")
+
+    if(NOT "$ENV{VCToolsRedistDir}" STREQUAL "")
+        file(GLOB MSVC_CRT_DIRS
+            LIST_DIRECTORIES true
+            "$ENV{VCToolsRedistDir}/x64/Microsoft.VC*.CRT"
+        )
+        if(MSVC_CRT_DIRS)
+            set(MSVC_REDIST_DISCOVERY "VCToolsRedistDir")
+        endif()
     endif()
 
-    file(GLOB MSVC_CRT_DIRS
-        LIST_DIRECTORIES true
-        "$ENV{VCToolsRedistDir}/x64/Microsoft.VC*.CRT"
-    )
+    if(NOT MSVC_CRT_DIRS)
+        if(NOT DEFINED VS_INSTALLATION_DIR OR
+           "${VS_INSTALLATION_DIR}" STREQUAL "" OR
+           NOT IS_DIRECTORY "${VS_INSTALLATION_DIR}")
+            message(FATAL_ERROR
+                "MSVC Redistributable discovery failed: VCToolsRedistDir is unset or invalid, "
+                "and the selected Visual Studio installation directory was not provided or does not exist. "
+                "VS_INSTALLATION_DIR='${VS_INSTALLATION_DIR}'."
+            )
+        endif()
+
+        if(NOT DEFINED VS_PLATFORM_TOOLSET OR
+           NOT "${VS_PLATFORM_TOOLSET}" MATCHES "^v([0-9]+)$")
+            message(FATAL_ERROR
+                "MSVC Redistributable discovery failed: unsupported or missing Visual Studio platform toolset "
+                "'${VS_PLATFORM_TOOLSET}'. Expected a value such as v143."
+            )
+        endif()
+
+        set(MSVC_TOOLSET_NUMBER "${CMAKE_MATCH_1}")
+        file(GLOB MSVC_CRT_DIRS
+            LIST_DIRECTORIES true
+            "${VS_INSTALLATION_DIR}/VC/Redist/MSVC/*/x64/Microsoft.VC${MSVC_TOOLSET_NUMBER}.CRT"
+        )
+        set(MSVC_REDIST_DISCOVERY "selected Visual Studio instance '${VS_INSTALLATION_DIR}' and toolset '${VS_PLATFORM_TOOLSET}'")
+    endif()
 
     list(LENGTH MSVC_CRT_DIRS MSVC_CRT_DIR_COUNT)
     if(NOT MSVC_CRT_DIR_COUNT EQUAL 1)
         message(FATAL_ERROR
-            "Expected exactly one MSVC CRT directory; found: ${MSVC_CRT_DIRS}"
+            "Expected exactly one x64 MSVC CRT directory from ${MSVC_REDIST_DISCOVERY}; "
+            "found ${MSVC_CRT_DIR_COUNT}: ${MSVC_CRT_DIRS}"
         )
     endif()
 
     list(GET MSVC_CRT_DIRS 0 MSVC_CRT_DIR)
+    message(STATUS "MSVC Release CRT source (${MSVC_REDIST_DISCOVERY}): ${MSVC_CRT_DIR}")
 
     foreach(MSVC_DLL
         msvcp140.dll

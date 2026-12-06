@@ -24,6 +24,7 @@ bool WebcamFrameSource::open()
 
 bool WebcamFrameSource::read(RawFrame& frame)
 {
+    frame.mediaTimestamp.reset();
     cv::Mat capturedImage;
 
     if (!capture_.read(capturedImage) || capturedImage.empty())
@@ -36,7 +37,7 @@ bool WebcamFrameSource::read(RawFrame& frame)
     if (frame.image.empty())
         return false;
 
-    frame.capturedAt = std::chrono::steady_clock::now();
+    frame.capturedAt = capture_.getLastFrameCapturedAt();
     return true;
 }
 

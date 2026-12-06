@@ -29,6 +29,7 @@ StandardFrame FrameManager::process(
 
     StandardFrame output;
     output.image = std::move(bgr);
+    output.mediaTimestamp = input.mediaTimestamp;
     output.capturedAt = input.capturedAt;
     output.standardizedAt = std::chrono::steady_clock::now();
     output.sourceName = sourceName;

@@ -1,0 +1,239 @@
+# AI-Assisted Development Agent Roadmap
+
+Project: Rod-of-Moses  
+Current document path: `doc/13-ai-agent-roadmap-EN.txt` on `develop`  
+Historical source path: `newdoc/doc/ai-agent-roadmap-EN.txt` on `hardstone` (provenance only; verify branch tree before treating as available)  
+Status: Planning reference — no Developer/Reviewer agent workflow is implemented  
+Prepared: 2026-11-16  
+Revised: 2026-11-19
+
+## 1. Purpose and Scope
+
+This roadmap defines a controlled, model-independent plan for the possible future introduction of AI-assisted software development in Rod-of-Moses.
+
+It covers:
+- The target operating model and responsibilities of the Project Owner, Developer Agent, and Reviewer Agent.
+- The repository-grounded engineering reference and root-level `AGENTS.md` required before agent-assisted implementation.
+- Role permissions, approval gates, and the task lifecycle.
+- Model/runtime evaluation, a limited pilot, and evidence-based expansion.
+- Completion criteria for readiness to use the workflow in a controlled manner.
+
+This is a planning document. It does not establish that agents, model connections, permissions, or automated code changes are operational. Maintaining or refining this roadmap does not itself authorize implementation, resume paused automation work, or change the current project priorities. Each future execution stage requires the applicable project-owner decision and authorization.
+
+## 2. Governing Principles and Sources of Truth
+
+The roadmap is subordinate to the current project policies and approved engineering documents.
+
+- `doc/09-development-automation-and-ai-tools.txt` defines the canonical model-independent AI-tool, automation, authorization, privacy, and security principles on `develop`.
+- `doc/08-development-and-git-workflow.txt` defines branch responsibilities, Git safeguards, change control, and documentation workflow.
+- `doc/07-build-test-and-deployment-guide.txt` defines the current build, test, and deployment guidance. Confirm the applicable branch and implementation baseline before relying on it.
+- The relevant architecture and project-status topic documents under `doc/` define the current application structure, module responsibilities, interfaces, and known limitations.
+- `doc/01-project-status-and-development-history.txt`, Section 12, records dated automation implementation and validation history; `doc/09-development-automation-and-ai-tools.txt` owns automation architecture and technical interpretation; and `doc/10-technical-decisions-and-open-issues.txt` owns current open items and evidence boundaries. This roadmap remains the authority for the future AI-agent operating model.
+- `doc/10-technical-decisions-and-open-issues.txt`, Sections 14–20, is the canonical technical disposition record for review findings and owner decisions. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register and identifies the source section and return destination for each unfinished roadmap/development task. Root `AGENTS.md` is the sole repository-wide instruction source. The former root `temp.txt` and `rmf.txt` were retired on 2026-12-03 after consolidation; historical `doc/temp.txt` references remain provenance only.
+
+If this roadmap conflicts with a governing policy or a later explicit project-owner instruction, the governing policy or later instruction takes precedence. Technical status, test evidence, branch state, and open automation questions must be read from their current authoritative records rather than copied into this roadmap as a second status register.
+
+## 3. Target Operating Model
+
+The intended workflow has three distinct roles.
+
+### 3.1 Project Owner
+
+The Project Owner:
+- Defines the task, scope, constraints, and acceptance criteria.
+- Approves changes to architecture, inter-module contracts, source-code scope, dependencies, CI/workflow configuration, security settings, and other sensitive areas.
+- Reviews the final diff and validation evidence.
+- Retains final authority over Git integration and may delegate bounded operations. Root `AGENTS.md` delegates task-scoped commits on `develop`; pushes, Pull Requests, merges, branch promotions, releases, and destructive Git operations remain separately gated.
+- Decides whether and when the roadmap's stages may be activated.
+
+### 3.2 Developer Agent
+
+The Developer Agent:
+- Inspects the assigned repository paths and applicable engineering references before proposing or changing code.
+- Implements only the explicitly authorized task and does not expand scope independently.
+- Uses only approved local development, build, and test tools.
+- Runs focused tests and the required Debug/Release validation when applicable.
+- Reports changed files, design decisions, commands, exit codes, test results, known limitations, and unresolved risks.
+- Commits only within an explicit or standing Project Owner delegation. Root `AGENTS.md` authorizes task-scoped commits on `develop`; push, merge, Pull Request, branch, release, and destructive operations still require separate authorization.
+
+### 3.3 Reviewer Agent
+
+The Reviewer Agent:
+- Independently reviews the Developer Agent's proposed diff, reasoning, engineering-reference compliance, and test evidence.
+- Uses a different model/provider where practical to reduce correlated mistakes.
+- Has read-only access wherever practical and must not silently modify the Developer Agent's work.
+- Checks module boundaries, API/contract compatibility, resource ownership, error handling, regression risk, test quality, and scope compliance.
+- Produces findings with file/line references and severity; it does not merge or approve changes on behalf of the Project Owner.
+
+A second-model review supplements tests and human review; it does not replace either.
+
+## 4. Repository-Grounded Engineering Reference
+
+Before agents are trusted with implementation tasks, prepare and review a repository-grounded engineering reference and a root-level `AGENTS.md`.
+
+The engineering reference must be based on the actual source tree and current contracts, not solely on older planning documents. It should cover:
+
+1. Project purpose, supported platforms, build toolchain, and verified build/test entry points.
+2. Current module map, responsibilities, ownership boundaries, and dependency direction.
+3. Actual data flow and lifecycle across capture sources, FrameCore, Adaptor, AlgorithmManagement, AlgorithmConnector, and the Main Application.
+4. Public interfaces, input/output contracts, threading and lifetime rules, error handling, and resource ownership.
+5. Coding conventions, compatibility expectations, and rules for changing module contracts.
+6. Test organization, required regression coverage, Debug/Release validation, and manual GUI/hardware checks.
+7. The distinction between implemented behavior, proposals, transitional integrations, and known limitations.
+
+The root `AGENTS.md` must give agents concise operational instructions and link to authoritative engineering documents. It must not duplicate large sections of documentation or claim that planned features already exist.
+
+**Current source-grounding note (hardstone c71a3a0):** the active GUI path is FrameCore → AdaptorProcessor → AlgorithmDispatcher → TemplateMatchingConnector. AlgorithmManagement is a compiled and tested foundation but is not instantiated by MainWindow; its FramePreparationService/PreparedFrame path is not connected to AlgorithmConnector AlgorithmInput. Template Matching is an experimental image-matching method, not semantic WoW perception. The 12-capability Game Agent, World State Model, and action/planning modules remain target architecture. The engineering reference and AGENTS.md must preserve these implementation boundaries and must be based on the exact code branch/commit assigned for the task.
+
+**Acceptance criteria**
+- The reference matches the inspected branch and exact commit.
+- Important architecture and contract statements cite concrete source files, tests, or authoritative documents.
+- Unverified behavior and unresolved design questions are explicitly marked.
+- English and Persian versions remain synchronized when a document is intended to be bilingual.
+- The Project Owner reviews the reference before it becomes an agent instruction source.
+
+The exact location and structure of the engineering reference should be selected after repository inventory. Do not create duplicate or conflicting sources of truth.
+
+## 5. Role Permissions and Task Workflow
+
+A permission matrix must be documented before agents are connected to repository tools.
+
+| Capability | Developer Agent | Reviewer Agent | Project Owner |
+|---|---|---|---|
+| Read authorized source/docs/tests | Allowed | Allowed | Allowed |
+| Propose a design or diff | Allowed | Findings only | Allowed |
+| Edit files | Only within an explicitly authorized task and isolated workspace | No; read-only by default | Allowed |
+| Run approved local Build/Test commands | Allowed | May independently inspect/re-run when authorized | Allowed |
+| Change architecture or module contracts | Proposal only; approval required | Assess and report | Approval required |
+| Access secrets or private credentials | Prohibited | Prohibited | Manages outside model context |
+| Commit | Only within explicit/standing owner delegation | Prohibited | Delegates bounded commits; current Rule 5 covers task-scoped `develop` work |\n| Push, merge, Pull Request, branch promotion, release | Prohibited without separate authorization | Prohibited | Explicitly controls and authorizes |
+| Destructive Git/file operations | Prohibited by default | Prohibited | Separate explicit authorization |
+
+The task lifecycle should include:
+
+1. Task definition and acceptance criteria.
+2. Baseline and scope inspection.
+3. Developer plan before implementation.
+4. Explicit authorization and implementation in an isolated workspace.
+5. Local validation and a complete diff.
+6. Independent Reviewer findings.
+7. Developer response and any separately authorized corrections.
+8. Project-Owner decision.
+9. Separately authorized Git integration, if required.
+
+**Exit condition:** the permission matrix and workflow are documented, reviewed, and enforceable by the selected tooling. A written permission matrix alone is insufficient if the tools cannot enforce the stated boundaries.
+
+## 6. Model and Runtime Evaluation
+
+When this stage is explicitly authorized, evaluate model/runtime options without binding the architecture to a single provider.
+
+- **Local option:** evaluate Ollama and the previously recorded `Qwen3:4B` candidate for repository summarization, small scoped tasks, and limited review. Recheck its installed/runtime status and observed quality before adoption.
+- **Cloud options:** compare currently available models for complex reasoning and independent review. Verify each provider's current quota, rate limits, privacy, retention, training-use, and data-location terms before sending project material.
+- **Independent review:** prefer a different model/provider for Reviewer tasks when practical.
+- **Fallback:** ensure work can continue with local tools and manual review when a cloud model is unavailable.
+- **Cost control:** do not assume a free tier is unlimited; monitor request/token quotas and prevent paid fallback or automatic billing.
+
+Record model name/version, runtime, date checked, task type, context limits, latency, quota behavior, privacy conditions, cost, and observed quality. Model selection must remain replaceable.
+
+**Exit condition:** one approved local configuration and, only if its terms are acceptable, an optional cloud configuration with explicit fallback and cost controls. Historical model experiments are evidence of past trials, not proof of current adoption or authorization.
+
+## 7. Limited, Reversible Pilot
+
+A pilot may begin only after the engineering reference, agent instructions, permission matrix, and applicable project-owner approvals are in place.
+
+Choose a low-risk task that:
+- Does not change application architecture, inter-module contracts, dependencies, CI workflows, or release configuration.
+- Is limited to a small, clearly identified set of files.
+- Can be reverted without destructive operations.
+- Has existing tests or objective acceptance criteria.
+- Does not require secrets or broad repository permissions.
+
+Run the Developer and Reviewer workflow end to end in an isolated workspace. Do not grant automatic Git integration permissions for the first pilot.
+
+**Exit condition:** the task meets its acceptance criteria, required tests pass, the Reviewer reports no unresolved critical/high-severity issue, and the Project Owner accepts the result.
+
+## 8. Evaluation and Controlled Expansion
+
+Evaluate each pilot using:
+- Correctness and acceptance-criteria completion.
+- Architecture and module-contract compliance.
+- Defect and regression rate.
+- Quality and usefulness of Reviewer findings.
+- Test selection and validation completeness.
+- Scope discipline and prevention of unauthorized actions.
+- Reproducibility across repeated tasks and model/provider changes.
+- Time, token/request usage, quota consumption, and cost.
+- Privacy and security compliance.
+
+Expand only one permission or task category at a time, after a documented review. A successful pilot does not authorize autonomous merge, push, release, or destructive operations.
+
+## 9. Security and Operational Safeguards
+
+- Never place API keys, passwords, access tokens, private keys, `.env` contents, or other secrets in prompts, model context, logs, or committed files.
+- Do not assume that a free cloud model provides confidentiality. Review provider retention, training-use, processing, and deletion policies before transmitting repository content.
+- Give each agent only the minimum files, tools, and permissions required for its assigned task.
+- Keep Reviewer access read-only wherever practical.
+- Require explicit Project-Owner approval for architecture changes, contract changes, broader source-code scope, dependency changes, workflow/security-setting changes, and Git integration.
+- Do not allow agents to run `reset`, `clean`, force-push, branch/worktree deletion, stash mutation, or other destructive operations by default.
+- Preserve existing build directories, package directories, snapshots, backups, and unrelated work.
+- Keep the direct CMake/MSBuild/CTest path usable even if LDM, OpenCode, a model provider, or any agent is unavailable.
+- Separate local test evidence from GitHub Actions evidence. An agent must never label a local pass as cloud CI success.
+- Treat model output and generated patches as untrusted proposals until inspected and validated.
+
+The general automation, privacy, security, and authorization policies remain governed by Topic 09. Current LDM, parser, CI, and Actions-quota status belongs in the automation record and review register, not in this roadmap.
+
+## 10. Deliverables
+
+If the roadmap is activated, the expected reviewed deliverables are:
+
+1. Repository-grounded engineering reference.
+2. Root-level `AGENTS.md`.
+3. Developer/Reviewer role definitions and permission matrix.
+4. Documented task lifecycle and approval gates.
+5. Model/runtime evaluation record and cost/privacy controls.
+6. A limited pilot report containing the task, baseline commit, changed files, tests, Reviewer findings, quota/cost observations, and Project-Owner decision.
+7. An evaluation record supporting any later expansion.
+
+Each deliverable must have one designated authoritative location. Do not duplicate status or technical evidence already maintained in the canonical project documents.
+
+## 11. Readiness and Completion Criteria
+
+The AI-assisted development workflow is considered ready for controlled use only when:
+
+- The engineering reference and `AGENTS.md` are accurate, version-controlled, and Project-Owner-reviewed.
+- Developer and Reviewer responsibilities and permissions are documented and enforced.
+- Secret handling, provider privacy, quota, cost, and fallback controls are established.
+- The limited pilot is completed with reproducible evidence and accepted by the Project Owner.
+- The workflow preserves the application's architecture, tests, Git safeguards, and direct manual development path.
+- Agents may commit only within explicit or standing Project Owner delegation. Root `AGENTS.md` permits ChatGPT to commit task-scoped changes on `develop`; push, merge, Pull Request, branch promotion, release, and destructive operations still require separate explicit authorization.
+
+Readiness for controlled use is not authorization for unrestricted autonomous development. The Project Owner must separately authorize subsequent tasks and any expansion of permissions.
+
+## 12. Document Status and Change Boundary
+
+This is the English planning version. A Persian counterpart may be prepared as a synchronized translation when requested; it must not introduce different requirements.
+
+This roadmap does not authorize:
+- Application-code or automation implementation.
+- Agent access to secrets or private credentials.
+- Paid services, paid model fallback, or increased spending limits.
+- Git mutations, commits, pushes, merges, Pull Requests, branch promotions, or releases.
+- GitHub Actions execution or changes to repository/workflow settings.
+- A Developer/Reviewer pilot or expansion of agent permissions.
+
+Current task status and gates are tracked in `doc/DEVELOPMENT-BACKLOG.txt`; implementation status, branch/code baselines, technical evidence, automation quota, and accepted decisions must still be checked in their respective authoritative records at the time a future stage is considered. Historical details are not repeated here because they can become stale and are maintained in those records.
+
+
+Task tracking pointer: future AI-tool adoption, agent operating-model, or pilot work represented by this planning roadmap is grouped under AUTO-R10 in `doc/DEVELOPMENT-BACKLOG.txt`. This roadmap remains the source for its detailed staged design; the central register owns task status and completion/return tracking.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.

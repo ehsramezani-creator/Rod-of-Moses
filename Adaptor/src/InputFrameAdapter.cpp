@@ -93,6 +93,7 @@ bool InputFrameAdapter::submitFrame(
         : QStringLiteral("Disconnected");
     info.width = ownedFrame.image.cols;
     info.height = ownedFrame.image.rows;
+    info.nominalFps = sourceDescriptor.nominalFps;
     info.fps = nextMeasuredFps;
     info.pixelFormat = QStringLiteral("BGR8 (CV_8UC3)");
     info.colorSpace = QStringLiteral("BGR (standardized)");

@@ -1,0 +1,675 @@
+# Development Backlog — Central Task Register
+
+**Branch:** develop — current authorized write branch  
+**Status:** Active central register for unfinished development work  
+**Created:** 2026-11-24  
+**Purpose:** Keep every actionable development task in one place while preserving its authoritative origin and return destination. This file manages task lifecycle; it does not replace technical specifications, decision records, historical evidence, or owner approvals.
+
+## 1. Governing lifecycle
+
+1. A development objective is first defined in its owning topic/decision document. This central register receives the actionable task, its stable ID, exact source section, status, acceptance criteria, and return destination.
+2. Once transferred, the source document retains a concise backlink (Tracked here: DB-...) instead of a second active task list. Technical rationale, constraints, and requirements that are not merely execution status remain in the source document.
+3. The central register is the sole active location for task status, execution sequence, blockers, and completion tracking. Do not maintain duplicate active checklists in root `AGENTS.md` or topic documents.
+4. A task is not complete merely because code/documentation was changed or a commit was created. Its stated acceptance criteria and required evidence must be satisfied; any required owner approval remains explicit.
+5. On completion, return the durable outcome to the exact source section: final decision, implemented boundary, evidence and limitations, or explicit deferral. Then remove the task from the active sections below; retain a short entry in Section 5 only when a lifecycle audit trail is useful.
+6. If a task is blocked, paused, or awaiting approval, keep it here with that status. Never infer permission to resume paused work from its presence in this register.
+7. A task spanning multiple documents lists every source and destination. Keep one task ID and one central status entry; do not create competing copies.
+8. New development objectives discovered in any document must be registered here and linked back at the point of origin before being treated as scheduled work.
+
+### Status vocabulary
+
+- **OPEN — ACTIVE:** eligible for planning within current project permissions; does not override source-code or validation restrictions.
+- **OPEN — APPROVAL GATED:** no implementation until the named Project Owner decision/approval is recorded.
+- **OPEN — PAUSED:** preserved but execution prohibited until the owner explicitly reopens the workstream.
+- **OPEN — ACCEPTANCE:** implementation is substantially present; specified acceptance/evidence remains.
+- **IN PROGRESS:** work explicitly authorized and currently underway.
+- **BLOCKED:** cannot proceed until a named prerequisite is resolved.
+- **RETURNED / CLOSED:** outcome has been written back to the source document and this entry removed from the active register.
+
+## 1.1 Ordered execution roadmap and capability groups — reviewed 2026-12-05
+
+**Purpose:** This is the single ordered execution plan for the remaining project work. The task entries below remain the detailed status/acceptance ledger; this section determines priority, execution group, tools, dependencies, and who must perform each step. Do not create a second active checklist elsewhere.
+
+**Review baseline and evidence boundary**
+
+- Repository: `ehsramezani-creator/Rod-of-Moses`; authorized write branch: `develop`; source-code validation baseline remains `1710e00d925417b4b0fef566fedff63ed1c4112f`; the exact `develop` HEAD at the start of the DS-01 design checkpoint was `1bb628aaa2cea5e593401b0d8e5c14d3c74ad12a` (documentation-only commits since the source-code baseline).
+- The Git tree contained 219 tracked files and was not truncated. All 26 repository instruction, engineering, automation, roadmap, analysis, and registry documents surfaced by the tree were retrieved and reviewed, including `AGENTS.md`, `ROLES-CATALOG.txt`, documents 01–17, the project-analysis reports/template, and the CSV registry. The source-code review in this pass was focused on the automation entry points, workflow, dependency manifest, CMake graph, image loader, and the source/lifecycle areas referenced by the open engineering tasks; it was not a line-by-line audit of every C++ source file.
+- The Project Owner reported a full local Configure + Debug Build/CTest + Release Build/CTest pass on code commit `2260e972ebf46a06861fb9168ba32dc09a00b24f`: 82/82 tests passed, zero failures, report `20261204-115440-a65df0682d034cf08107aefd59403455`. The current HEAD adds documentation-only commits after that code commit. This is owner-reported local Windows evidence, not assistant-run validation or hosted CI.
+- AUTO-R17 repeat-Configure acceptance was subsequently completed by the Project Owner on 2026-12-04: second Configure succeeded and reported 0 changed/new source files; the following Debug Build succeeded without visible C++ source compilation commands. See the AUTO-R17 closeout and doc/07 Section 33.
+- Before the workflow split, run #695 (`47415772710`) on `8efef236` passed automation fixtures, vcpkg synchronization, Configure, and Debug Build, then failed Debug CTest 42/43 at `DirectCaptureWindowsIntegrationTests` during rapid resize. Commit `689c694` added timer-driven repaint to the fixture. The three manual workflows remain restricted to `develop`: Windows Automation Tests, Windows Dependency Cache Preparation, and Windows Build and Test. **Latest application validation:** Run #699 (`47508683661`), job `145638717358`, completed successfully on instrumentation commit `1710e00d925417b4b0fef566fedff63ed1c4112f`; Debug and Release CTest each passed 43/43 (86/86 total), Release artifact and diagnostics artifact uploaded, and cache restored by PREFIX_RESTORE from the preparation key ending `prepare-47459426022-1`. See doc/11 Section 15.7. Run #699 did not execute the separate Windows Automation Tests workflow and did not perform a clean-machine Release launch. Those two gates remain open under AUTO-R07. Do not dispatch another workflow without explicit owner authorization. Run `46732123231` remains older historical evidence and failed Debug Build at the then-unqualified `MediaFoundationSourceReaderOperations` reference.
+- Dependabot configuration is present on the default branch and on `develop`: weekly Monday GitHub Actions and vcpkg updates, targeting `develop`, with a five-PR limit per ecosystem. No open PRs, open issues, or releases were returned by the current GitHub metadata review.
+- GitHub currently reports `develop` as unprotected and no repository rulesets. This is a governance observation, not permission to change repository settings. Live Dependabot/code-scanning/secret-scanning alert state could not be read through the available GitHub connection; record it as UNKNOWN, not as zero alerts.
+- Current vcpkg baseline `a4f7741c53c97354fc43222fea17955c657dd549` resolves QtBase to 6.11.3. The Qt advisory for CVE-2026-116337 identifies an HTTP-response resource-consumption issue in Qt Network and publishes 6.11-branch patches. The project’s reachable use of the vulnerable path is not established; no dependency update or patch is authorized by this finding alone.
+
+**Execution-group definitions**
+
+1. **Group 1 — Assistant can work directly in Git:** static source/documentation review, bounded source/test/workflow edits, Git history and diff inspection, and commit/readback on `develop`. Tools: GitHub repository/file search and read, GitHub Contents/Git Data operations (blob/tree/commit/ref), commit comparison/readback, and web research against official Qt, Microsoft, vcpkg, and GitHub documentation. I cannot compile or execute the changed code through these Git operations.
+2. **Group 2 — Assistant can prepare/use GitHub automation with Git:** workflow definitions, Dependabot configuration review, report schemas, Actions run/job/log/artifact inspection, and deterministic automation design. Tools: GitHub Actions, `windows-ci.yml`, GitHub Actions run/job/log/artifact APIs, Dependabot, and the existing LDM/report fixtures. Important limitation: the connected GitHub operations available for this project can inspect runs and artifacts but do not expose a workflow-dispatch operation. A new `workflow_dispatch` run must be started by the Project Owner in GitHub Actions or with GitHub CLI. No run may be started until the owner gives new explicit authorization.
+3. **Group 3 — Owner’s computer or physical environment is required:** Windows PowerShell, CMake, MSBuild, CTest, GUI interaction, physical Webcam/DirectCapture devices, real driver behavior, performance/memory profiling, and clean-machine package launch. Tools: the exact authorized working copy, `tools/rod-dev.ps1`, `tools/rod-build.ps1`, CMake/MSBuild/CTest, Windows diagnostics, the actual application, and the target devices. The only permitted local working-copy root is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`; never create or use an alternate clone/worktree.
+
+**Consolidated priority execution table — estimates are active person-days, not calendar time.** Rows combine work that belongs to the same deliverable; the group column lists every group needed for that combined row. Priority labels follow the backlog (P1 first). Estimates include implementation and the relevant acceptance work where stated; waiting for an owner decision, device availability, or an authorized Actions run is excluded.
+
+| Work to be completed | Group | Estimated effort |
+|---|---:|---:|
+| Complete ENG-R22 DS-01 diagnostics contract/design and approved implementation (Group 1), validate implementation through the existing Windows Build and Test workflow (Group 2), then perform real backend timing/cancellation and device acceptance on the owner's Windows computer (Group 3). | 1 + 2 + 3 | 3–7 days; approval, Actions queue, and device availability excluded |
+| Run Debug/Release rate-policy tests and complete GUI acceptance of the four distinct Adaptor FPS labels (ENG-R27, P1). | 3 | 0.5–1.5 days |
+| Complete the recurring read-only security/dependency/Qt/Dependabot/governance review, including the TemplateImageLoader size/dimension risk assessment and owner decisions required before any changes (AUTO-MAINT / G1-03, P1). | 1 | 1–3 days for one review cycle; recurring thereafter |
+| Reconcile the remaining stale ENG-R22 documentation wording and obtain the owner’s decision on the two Persian project-analysis translations (G1-04, P1). | 1 | 0.5–1 day |
+| Finish AUTO-R07: after explicit authorization, run the separate post-split Windows Automation Tests workflow and complete owner-run clean-Windows-machine Release package acceptance (G2-01 + G3-06, P2). Run #699 already supplies successful application Build/CTest, cache-restore, report, and artifact evidence. | 2 + 3 | 0.5–1.5 days active work; excludes Actions queue/runtime and owner machine availability |
+| Complete ENG-R28 end-to-end: versioned geometry/provenance, Webcam manual four-corner calibration and homography pixel rectification, common NormalizedFrame delivery, Direct geometry mapping/stale-result handling, plus real Webcam/Direct Windows validation (G1-06 + G3-04, P2). | 1 + 3 | 6–12 days |
+| Measure representative throughput, latency, queue age, CPU, memory, and long-session stability after the owner supplies workload and overload priorities (ENG-R21, P2). | 3 | 1–3 days |
+| After the owner confirms Input Sources and Adaptor are complete, implement AlgorithmManager/TemplateMatching Phase 2 and perform its Windows Build/test/GUI acceptance (G1-08 + G3-07, P3). | 1 + 3 | 4–9 days; gated by owner confirmation |
+| After explicit scope/provenance approval, compare CV candidates and benchmark the approved shortlist on the owner’s hardware and target captures (G1-09 + G3-08, P3). | 1 + 3 | 3–7 days; gated by owner approval |
+| Optional: add executable ProductName/FileVersion/ProductVersion metadata and inspect it on Windows (REL-VER, P4). | 1 + 3 | 0.5–1 day; only if prioritized by the owner |
+
+**Consolidation rules:** ENG-R28 implementation and its real-device/Windows acceptance are one deliverable; ENG-R19/ALG-2B implementation and acceptance are one gated deliverable; CV-EVAL research and hardware evaluation are one approval-gated deliverable; AUTO-R07 hosted validation and clean-machine package acceptance are one release-validation gate. AUTO-R19/AUTO-R20 source implementation is complete and is not a separate row; its remaining hosted evidence is already inside AUTO-R07. Deferred AUTO-R10/AUTO-R14 and optional REL-DBG are not active implementation priorities.
+
+### Group 1 — Direct Git work by the assistant
+
+**G1-02 / P1 — ENG-R22 DS-01: common worker diagnostics design and implementation — DESIGN PREPARED; IMPLEMENTATION APPROVAL REQUIRED**
+
+- The Project Owner explicitly removed DS-01 from the deferred register and asked for the common diagnostics design to be prepared as a prerequisite to WL-07.
+- The design is recorded in [doc/18-worker-diagnostics-design-EN.md](18-worker-diagnostics-design-EN.md). It specifies parent lifecycle telemetry, worker/backend snapshots, bounded report schema, QPC timing semantics, protocol 1.3 proposal, shutdown snapshot, backend-specific metrics, privacy controls, tests, and owner Windows acceptance.
+- **Direct Git work completed in this pass:** design document and synchronized backlog/work-log/architecture/decision/validation records. No source, test, protocol, CMake, or workflow implementation was made because the diagnostics interface and wire protocol are material cross-module contracts and require the Project Owner's explicit design/implementation approval under AGENTS.md.
+- **Next gate:** obtain approval of the typed diagnostics contract and matched app/worker protocol compatibility policy. After approval, implement the complete dependent stack as one task-scoped change; do not make a partial diagnostics path that reports only Direct.
+- Tools: Git Data/Contents operations on develop; static source and test review. Windows Build/CTest and real backend/device acceptance remain Group 3. The existing Windows Build and Test workflow is the Group 2 validator after implementation.
+
+**G1-03 / P1 — AUTO-MAINT: source and dependency security triage**
+
+- Re-check the current `TemplateImageLoader.h`: it reads the selected file with `QFile::readAll()`, then decodes it with `cv::imdecode`; the current check only rejects empty data or a byte count above `int` maximum. There is no practical file-byte or decoded-dimension/pixel budget. Define safe limits and a pre-decode strategy before implementing a cap; the exact limits require owner agreement because they affect supported template sizes.
+- Verify the vcpkg QtBase 6.11.3 port at the pinned baseline against the official CVE-2026-116337 6.11 patches; re-check current source/dependency reachability for Qt Network. The CVE is a triage item, not a confirmed exploitable application defect. Do not change the vcpkg baseline or apply an upstream patch without owner approval and Windows validation.
+- Read current GitHub Security/Dependabot alerts in the owner’s GitHub UI because the available connection did not expose those alert endpoints. Continue manual Dependabot PR review; never auto-merge. This recurring review is the single AUTO-MAINT activity; do not duplicate it under Group 2.
+- Record the current branch-governance observation (`develop` unprotected, no rulesets) and ask the owner whether to configure protection. No repository/account/security settings are changed by this plan.
+- Tools: GitHub source/dependency inspection, official Qt advisory and vcpkg baseline/port files, web research, and GitHub Security/Dependabot UI for data unavailable to the connection.
+
+**G1-04 / P1 — reconcile stale status text without reopening completed tasks — PARTIALLY COMPLETE (2026-12-05)**
+
+- **Completed subtask (2026-12-05):** reconciled the historical process-fault test status against CP-11/CP-15 owner-reported Windows evidence in docs 01, 02, 10, and 17. The old dated checkpoints remain historical; current status is ENG-R26-PI COMPLETED. Do not reopen or duplicate its AV, process API failure/recovery, PID-ordering, or pending-I/O lifetime tests under ENG-R22. ENG-R22 backend cancellation/maximum-blocking qualification remains open. See G1-04 reconciliation entries in those documents and CP-17 below.
+
+- **Owner decision still pending:** the project-analysis registry has blank Persian-analysis-file fields for the two existing English reports (wow-bot.txt and wow_bot.txt). Decide whether Persian translations are wanted; create them only from the reviewed English reports and keep the registry fields accurate. Do not describe the blank fields as broken file references.
+- Tools: GitHub file search/read, commit history, and direct Git edits to the central register and the exact owning documentation only.
+
+**G1-06 / P2 — ENG-R28: complete source geometry, provenance, and Webcam-only perspective rectification — IN PROGRESS (Option C and rectification requirements owner-approved 2026-12-04)**
+
+- The Project Owner approved the general versioned geometry/provenance contract across Direct, Recorded, and Webcam. The later clarification narrows the pixel-rectification operation to Webcam only and defines Adaptor as the source-neutral preparation boundary.
+- **Source-specific image behavior:** Direct and Recorded inputs are already rectangular; they bypass projective image rectification but still use ordinary generic Adaptor preparation. Webcam may require perspective rectification of a planar rectangular target viewed obliquely.
+- **Initial calibration workflow:** the user manually selects the target's four corners in the Webcam frame. Automatic corner detection is out of scope for the first implementation. Adaptor must use the homography to resample/warp pixels into a rectangular raster; point-coordinate mapping alone is insufficient.
+- **Common downstream contract:** Adaptor emits the same `adaptor::NormalizedFrame` contract for all three sources. The future AlgorithmManager must not branch on Direct/Recorded/Webcam or own camera rectification. Preserve source/session/frame timing and geometry/calibration provenance as metadata. Common contract does not require identical image dimensions.
+- **Implemented foundation:** `Adaptor/include/Adaptor/ProjectiveCoordinateTransform.h` adds CoordinateTransformV2 for 3×3 projective point mapping, convex quadrilateral validity, inverse mapping, and source/frame/geometry/calibration provenance. Existing affine V1 remains unchanged. This primitive does **not** warp/resample image pixels.
+- **Focused primitive validation — OWNER-REPORTED PASS (2026-12-04; develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`):** target Build visibly recompiled the test source and passed in Debug and Release; `ProjectiveCoordinateTransformUnitTests` passed 1/1 in each configuration. See doc/07 Section 36 and doc/10 Section 26.78.
+- **Not yet implemented/integrated:** manual corner-selection UI and preview; Webcam image-warp/resampling; output-size/aspect-ratio policy; calibration lifetime/invalidation; per-frame SourceGeometrySnapshot in FrameCore/RawFrame/StandardFrame; worker FrameDescriptor/IPC transport; authoritative Direct client/window/desktop geometry; composed NormalizedFrame → source-frame → client → window → desktop transform chain; common live Adaptor output delivery; and stale-result checks against current geometry/calibration revisions.
+- **Open design details:** corner ordering/coordinate convention and invalid quadrilateral handling; output width/height/aspect ratio; interpolation/border policy; when camera/target/device/resolution changes invalidate calibration; and how the UI requests recalibration. Do not invent these values or behaviors.
+- A homography applies only to the calibrated planar region. It cannot restore occluded/out-of-frame pixels, correct lens distortion, or map arbitrary non-planar scenes. Never infer Direct desktop position from HWND identity or frame dimensions alone.
+- The existing primitive's Debug/Release Build and focused CTest gate is owner-validated; it does not validate manual calibration, raster rectification, live integration, or physical camera behavior. Group 3 / G3-04 must cover Webcam manual calibration/rectification on a real device; Direct window/client/desktop mapping remains a separate geometry check.
+- Owning records: doc/01 Section 85; doc/02 Section 33; doc/06 Section 20; doc/10 Section 26.79; doc/11 Section 20; doc/12 Section 35; doc/14 Section 26; doc/17 Section 18.33.
+- Tools: GitHub source/CMake/test/document edits and static architecture review. Windows Build/CTest, GUI, physical Webcam, and real Direct geometry validation are Group 3.
+
+**G1-08 / P3 — ENG-R19 and ALG-2B Phase 2: prepare the manager integration, but respect the deferral**
+
+- The accepted AlgorithmManager boundary and ALG-2B Phase 1 structural separation are present and owner-validated. Phase 2 remains deferred until the Project Owner declares Input Sources and Adaptor complete.
+- After that explicit gate, implement application-level AlgorithmManager ownership, register TemplateMatching as an ordinary `IAlgorithmModule`, provide generic/module-specific management UI, and route normalized frames through the manager. Keep MainWindow limited to input sources and Adaptor.
+- Tools: GitHub direct source/CMake/test/document edits; local Debug/Release and GUI acceptance are Group 3. No Phase 2 implementation before the owner gate.
+
+**G1-09 / P3 — CV-EVAL: prepare an evidence-backed CV candidate comparison after scope approval**
+
+- Compare candidates for the owner-approved WoW WotLK 3.3.5a scenarios: player/NPC/enemy recognition, OCR/state extraction, object tracking, and any explicitly selected tasks. Evaluate license, maintenance, Windows/compiler fit, model/data provenance, input/output/coordinate contract, accuracy evidence, latency, memory, and integration effort.
+- Tools: web research, upstream GitHub source/release/license review, and direct Git documentation edits. No model downloads, datasets, dependency changes, benchmarking, or candidate selection without explicit owner approval; hardware benchmarks are Group 3.
+
+**G1-10 / P4 — optional release metadata**
+
+- REL-VER: add executable ProductName/FileVersion/ProductVersion metadata only if the owner elects to prioritize it. Use Git edits to CMake/resource metadata; inspect the resulting executable on Windows in Group 3.
+- REL-DBG remains an optional owner-run Debug package launch check, not a blocker for the main engineering sequence.
+
+### Group 2 — work through project automation and GitHub
+
+**G2-01 / P2 — AUTO-R07: complete the remaining Windows CI release-validation gates — OPEN / ACCEPTANCE**
+
+- **Completed hosted application gate:** Run #699 (`47508683661`, job `145638717358`) succeeded on `develop` commit `1710e00d925417b4b0fef566fedff63ed1c4112f`. Debug/Release CTest passed 43/43 each (86/86 total); Release and diagnostics artifacts uploaded; vcpkg restored 24 packages through PREFIX_RESTORE. Full evidence is in doc/11 Section 15.7.
+- **Still required:** (1) Project Owner manually dispatches the separate Windows Automation Tests workflow after the split and reports its result; (2) Project Owner launches the Run #699 Release package on a clean Windows machine without the development toolchain and records app/worker startup, Qt/runtime dependencies, source open/play/seek/close, and worker shutdown.
+- The connected GitHub operations can inspect runs, jobs, logs, and artifacts but cannot dispatch a workflow. The Project Owner starts the workflow in Actions UI or with GitHub CLI. Any dispatch requires explicit owner authorization; no run is implied by this entry.
+- Do not repeat application Build/Test merely to reconfirm Run #699 absent a failure, material source change, or explicit request. Do not run dependency-cache preparation unless evidence shows a compatible cache is unavailable.
+- Cost: preserve the project's $0 additional-spend rule; no larger runner or paid fallback.
+
+
+
+**G2-05 / P2 — AUTO-R08: prevent Windows CI performance regression — OPEN / PAUSED (instrumentation implemented; further optimization deferred)**
+
+- **Source:** doc/11 Section 15 (measurement and prevention plan); doc/10 Section 26.83 (initial decision) and Section 26.85 (stabilization decision); doc/01 Section 93 (Run #699 evidence).
+- **Implementation completed:** approved instrumentation was committed in `83a6890d9443b5b0af8f28d2f05e1e99e7c19b5f` and refined in `1710e00d925417b4b0fef566fedff63ed1c4112f`. It records snapshot/CMake/vcpkg/cache/runner/toolchain diagnostics and optional CMake Google Trace. Run #699 successfully exercised it.
+- **Latest measured run:** Run #699 completed in approximately 4m47s; Configure aggregate 48.66 s; CMake process wall 47.819 s; snapshot 0.513 s; Debug/Release Build 72.48/94.24 s; Debug/Release CTest 6.89/5.08 s; 86/86 tests passed. Cache was a PREFIX_RESTORE, with 24 packages restored in 16 s and manifest install 6.3 s. See doc/11 Section 15.7 for full evidence and limitations.
+- **Disposition:** freeze the current CI design. Do not pursue more optimization, change cache keys/retention, manifest behavior, runner, parallelism, or workflow configuration absent a concrete regression/failure and renewed owner authorization. Preserve diagnostics for future incident investigation.
+- **Why PAUSED:** only one comparable instrumented success exists; the previously proposed 3–5-run statistical baseline and alert thresholds are not established. The owner has chosen to resume main product development rather than spend more time on routine CI tuning. The approximately 4m47s observation is not a guaranteed duration.
+- **Reopen only if:** cache restoration fails, timing materially regresses without explanation, Build/CTest/report/artifact/package fails, or the Project Owner explicitly asks to resume CI performance work.
+- No scheduled cache warming, runner/cache changes, additional Actions dispatch, or additional cloud spend is authorized by this paused task.
+- **Return to:** doc/11 Section 15.7 and doc/10 Section 26.85.
+
+**G2-03 / P4 — optional agentic repository automation; AUTO-R10 remains deferred**
+
+- GitHub Agentic Workflows (`gh-aw`) are a public-preview option for interpretive tasks such as CI-failure investigation, documentation drift, dependency research, and repository reports. They compile Markdown workflow sources into locked GitHub Actions workflows and support Copilot, Claude, OpenAI Codex, Gemini, and Pi engines.
+- This is not currently installed or configured in Rod-of-Moses. It requires GitHub CLI plus the `gh-aw` extension and an approved engine authentication path. The Codex engine documentation says ChatGPT subscription login is not supported; it requires an API key, workload identity, or an eligible Copilot inference path. Do not create secrets, enable a paid service, or install the extension without the owner reopening AUTO-R10.
+- GitHub Copilot Automations are not an option for the current repository visibility: GitHub documents that they are available only in private/internal repositories, while Rod-of-Moses is public. Do not recommend converting repository visibility merely to obtain this feature.
+- Deterministic Actions remain the correct tool for reproducible Build/CTest; an agentic workflow would be supplemental and must use narrow permissions and safe outputs.
+
+**G2-04 / P4 — AUTO-R14 shared automation settings, only if reopened**
+
+- `automation-settings.ps1` and `automation.settings.json` exist, but the Native `rod-dev.ps1` and `rod-build.ps1` entry points do not consume them. The owner deferred integration pending Windows validation and an explicit resume decision.
+- If reopened, use the existing PowerShell helper/config, both Native entry points, and Windows fixtures to reconcile Vcpkg-root precedence, configuration, parallelism, triplet, and local/CI distinctions. Do not modify the pair before the owner reopens the task.
+
+### Group 3 — tasks that require the owner’s Windows computer or physical environment
+
+**G3-02 / P1 — ENG-R22: qualify real backend lifecycle and cancellation**
+
+- Direct: test actual selected-HWND/WGC acquisition, Map/readback misses, close, resize, source switch, and device/window destruction.
+- Recorded: test real OpenCV decoder read/seek/close behavior on representative media, including large or damaged files and a close/seek while the worker is busy.
+- Webcam: test a real `IMFSourceReader`, physical disconnect/reconnect, device removal/preemption, Flush/callback ordering, and COM/Media Foundation teardown.
+- Record per-operation maximum observed blocking, cancellation result, worker termination/reap, and resource lifetime. A worker kill is containment, not cooperative cancellation; do not claim a hard bound from a fake reader or generated-video fixture.
+- Use the existing LDM validation and focused CTest targets first; then the real GUI/device workflows. No Page Heap, stress, or long-running test without a separate explicit request.
+
+**G3-03 / P1 — ENG-R27: execute rate-policy and GUI acceptance**
+
+- Run the new 5 FPS source / 10 FPS cap tests for Drop, Latest, and FixedInterval in Debug and Release. Confirm the existing equal/above-cap cases still pass.
+- Inspect the four Adaptor labels and record Source FPS, measured Input FPS, Requested FPS, and Delivered FPS separately. Do not infer GUI acceptance from CTest alone.
+
+**G3-04 / P2 — ENG-R28: validate Webcam manual calibration/rectification and real Windows geometry**
+
+- Webcam: use the actual camera, manually select the four corners of a planar rectangular target, and verify that Adaptor produces a rectangular pixel image. Check the calibration's coordinate convention, valid/invalid quadrilateral behavior, output dimensions once the sizing policy is defined, and recalibration after relevant camera/target/resolution changes.
+- Confirm that the rectified Webcam output reaches the same `adaptor::NormalizedFrame` contract as Direct and Recorded, with source/session/frame and calibration provenance retained.
+- Direct: separately exercise selected-HWND capture, window move/resize, client-area changes, DPI scaling, monitor changes, selected-window replacement, and stale asynchronous results. Compare transformed points against known screen coordinates and record the geometry revision used.
+- Direct and Recorded must bypass the new projective image-rectification operation; they still use ordinary generic Adaptor preparation.
+- This validates the source implementation from G1-06; it cannot be replaced by static code review or the existing CoordinateTransformV2 unit test.
+**G3-05 / P2 — ENG-R21: representative performance and memory acceptance**
+
+- Before tuning, the owner supplies representative and maximum resolution/FPS, number of concurrent algorithms/workers, and whether freshness or completeness wins under overload.
+- Measure throughput, end-to-end latency, queue age, frame drops, CPU, Working Set, Private Bytes, peak memory, and long-session stability. Record warm-up, repetitions, workload, and build configuration. Use Windows profiling/Performance Monitor and application diagnostics; no guessed limits.
+
+**G3-06 / P2 — AUTO-R07: clean-machine Release package acceptance**
+
+- After a successful current hosted/local package build, launch the Release package on a clean Windows machine without the development toolchain. Verify both InputSourceApp.exe and InputSourceWorker.exe, Qt plugins/runtime dependencies, source open/play/seek/close, and worker shutdown. Record missing dependencies and exact package commit.
+- This is not proven by a successful build or by the historical November package artifacts.
+
+**G3-07 / P3 — ENG-R19 / ALG-2B Phase 2 acceptance after owner gate**
+
+- After explicit owner confirmation that Input Sources and Adaptor are complete, validate manager/module registration, generic management UI, normalized-frame routing, MainWindow separation, Debug/Release tests, and GUI behavior.
+
+**G3-08 / P3 — CV-EVAL hardware benchmark after owner gate**
+
+- Run approved candidate models/datasets on the owner’s actual hardware and target game captures. Measure accuracy, latency, throughput, VRAM/RAM, and stability. Do not download models/data or run training before the scope and provenance are approved.
+
+**G3-09 / P4 — optional release checks**
+
+- REL-DBG: launch and inspect the Debug deployment package if the owner requests it.
+- REL-VER: inspect executable version/product metadata after any approved implementation.
+
+### Cross-cutting owner gates (apply within the three groups above)
+
+- AUTO-R10: AI-tool adoption is deferred by the owner. No OpenCode/Ollama/agentic-workflow installation, API key, secret, or model selection until an explicit new adoption decision.
+- AUTO-R14: shared settings integration is deferred pending Windows validation and explicit reopening.
+- AUTO-R07: Run #699 completed successfully. The separate post-split Windows Automation Tests workflow and owner-run clean-machine Release launch remain open. Any dispatch requires explicit owner authorization; no larger runner, quota change, paid fallback, or additional cloud spend.
+- AUTO-R19/AUTO-R20: source implementations are complete and are not separate active tasks. Their hosted verification and cache lifecycle evidence are consolidated under AUTO-R07; no workflow dispatch, cache seed, or hosted validation is implied without explicit authorization.
+- ENG-R19 / ALG-2B Phase 2: no implementation until the owner confirms Input Sources and Adaptor are complete.
+- ENG-R28: Option C and the Webcam-only manual four-corner pixel-rectification requirement are owner-approved and documented. Do not add further public source/window transform stages or invent source geometry until exact Direct/Recorded/Webcam geometry snapshots, calibration lifecycle, and composition requirements are agreed.
+- CV-EVAL: evaluation scope, target scenarios, licenses, and data/model provenance require approval before research execution or acquisition.
+- ENG-R21: no resource tuning until workload and overload priorities are supplied.
+- Security: no dependency baseline, Qt patch, repository setting, or security-policy change based solely on a static finding.
+
+### Overall cross-group execution order
+
+1. ENG-R22 and ENG-R27 — complete the P1 real-backend qualification and rate-policy/GUI acceptance.
+2. AUTO-MAINT / G1-03 and G1-04 — finish the P1 read-only security/dependency review and the remaining documentation/translation decision.
+3. AUTO-R07 — Run #699 has completed the hosted application Build/Test/report/artifact gate. After explicit authorization, run the separate Windows Automation Tests workflow and complete owner-run clean-machine Release package acceptance. AUTO-R19/AUTO-R20 implementation is complete; remaining hosted/release evidence is consolidated here.
+4. ENG-R28 — complete the combined geometry/provenance and Webcam-only pixel-rectification implementation plus Windows/real-device acceptance.
+5. ENG-R21 — obtain workload/overload priorities, then measure performance and memory.
+6. ENG-R19 / ALG-2B Phase 2 — only after the owner confirms Input Sources and Adaptor are complete; implementation and Windows acceptance are one gated deliverable.
+7. CV-EVAL — only after the owner approves target scenarios, evaluation scope, licenses, and data/model provenance; research and hardware benchmark are one gated deliverable.
+8. Game Agent and VADE remain future product work: World State, perception-to-state fusion, planning, action control, memory, learning, and the proposed visual algorithm graph/runtime are not implemented and are not part of the immediate acceptance sequence.
+
+
+**Execution policy:** all Git writes stay on `develop`; other branches are read-only. Local work must use exactly `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. The assistant may author source/tests/docs/workflows directly in Git but must not claim local validation. The owner runs Group 3 steps. No additional Actions/cloud run or spend without explicit authorization.
+
+## 2. Active engineering and acceptance backlog
+
+
+
+### ENG-R21 — Representative performance and memory acceptance
+
+- **Status:** OPEN — ACCEPTANCE
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-21); doc/06-algorithm-management-architecture.txt, Sections 7 and 12; doc/02-current-application-architecture.txt, performance boundary.
+- **Task:** Measure representative dispatcher, queue/backpressure, fan-out, lifecycle, and FramePreparation/BaseFrame workloads; observe long-session Windows Working Set and Private Bytes; review provisional resource limits.
+- **Acceptance:** Record workload dimensions/FPS, worker count, warm-up/repetitions, throughput, queue age, end-to-end latency, CPU/memory observations, peak behavior, and rationale for any limit changes. Obtain expected normal/maximum resolution and FPS, concurrent worker count, and freshness-versus-completeness priority before tuning.
+- **Return to:** R-21 in document 10 Section 20 and performance/resource sections of document 06; dated evidence in document 01.
+- **Permission boundary:** No benchmark, build, test, or Windows observation until explicitly requested. No source change is authorized here.
+
+### ENG-R27 — Rate-policy acceptance
+
+- **Status:** PARTIAL — DETERMINISTIC BELOW-CAP SOURCE-RATE REGRESSION TESTS ADDED FOR DROP/LATEST/FIXEDINTERVAL; WINDOWS EXECUTION AND GUI FPS-LABEL ACCEPTANCE REMAIN OPEN
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 20 (R-27); doc/02-current-application-architecture.txt, FPS semantics.
+- **Task:** Verify below/equal/above-source-rate behavior for Drop, Latest, and FixedInterval policies and visually verify the four distinct Adaptor FPS labels.
+- **Acceptance:** Record each policy/rate case, expected versus observed delivery behavior, and the four GUI labels; preserve the distinction between nominal source FPS, measured input FPS, requested cap, and actual delivered FPS.
+- **Implemented test update (2026-12-03):** Added a deterministic 5 FPS source / 10 FPS requested-cap regression for Drop, Latest, and FixedInterval. Each policy must deliver the five actual source frames at 5 FPS, without synthesizing frames, while keeping the requested cap distinct. Test source is committed but has not been built or executed; owner-run Windows validation remains required.
+- **Return to:** R-27 in document 10 Section 20, architecture semantics in document 02, and dated evidence in document 01.
+- **Permission boundary:** GUI and test execution require explicit owner request.
+
+### ENG-R28 — Versioned coordinate-transform provenance
+
+- **Status:** OPEN — SOURCE-GENERATION/SESSION-ID PROPAGATION IMPLEMENTED; PROJECTIVE PRIMITIVE OWNER-VALIDATED IN DEBUG/RELEASE; SOURCE-GEOMETRY/COMPOSITION AND REAL-WINDOW VALIDATION REMAIN
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 19.12, 20 (R-28), 26.28, 26.77, and 26.78; doc/02-current-application-architecture.txt, Adaptor coordinate boundary; doc/06-algorithm-management-architecture.txt, CoordinateMapping.
+- **Task:** Define a versioned transform chain from algorithm-output coordinates through normalized/source pixels to client/window/desktop coordinates, including crop/resize/padding, source-window/layout identity, and provenance.
+- **Approved convention (2026-12-01):** top-left origin; +X right; +Y down; pixel-edge coordinates; half-open rectangles `[left,right) × [top,bottom)`; versioned 2D affine transforms.
+- **Implemented phase 1 (source only):** Adaptor defines named coordinate spaces and a versioned affine stage from NormalizedFramePixels to StandardFramePixels. FrameNormalizer records exact Identity/Stretch/Crop/Preserve transforms, dimensions, valid-content bounds, source name/ID, frame sequence, and dispatcher source-generation value attached at algorithm execution. Mapping supports inverse transforms for the current axis-aligned normalization stage, four-corner rectangle mapping, and explicit valid/partially-clipped/outside/padded/invalid statuses. TemplateMatchingOutputV2 declares NormalizedFramePixels and carries the originating sequence plus the optional frame transform. The phase-1 affine focused test cases were added but not executed; the separate V2 projective primitive target is validated below.
+- **Remaining (reconciled 2026-12-03):** worker `sourceGeneration` and pipeline `sourceSessionId` now propagate through `SourceDescriptor` and `CoordinateTransformV1`; descriptor/transform mismatches are rejected, and `AdaptorProcessor` resets temporal state when the same physical `sourceId` is reopened under a new worker session. `sourceSessionId` is pipeline-local and is not a physical-device identity. Still open: per-frame source-geometry revisions; client/window/desktop transform stages; transform-chain composition; generic algorithm-output transform contracts; the PreparedFrame/ROI bridge; stale-result rejection against changing geometry; and Windows move/resize/DPI/monitor revision handling. No unavailable geometry or game-world coordinates may be inferred.
+- **Focused primitive validation (2026-12-04):** the ProjectiveCoordinateTransformUnitTests target passed 1/1 in Debug and 1/1 in Release on develop commit `128fbd03a4bf7b7cf4ab7e475a0eae6109399479`, after a target-local stale Object/TLog issue was corrected by removing only that target's Debug `*.obj` and `*.tlog` outputs. This validates the registered mathematical primitive tests only; it is not acceptance of source geometry or the composed pipeline.
+- **Acceptance still open:** propagate source-generation consistently through algorithm result schemas and complete source-session identity and geometry provenance; define and implement optional source-client/window/desktop stages only from exact capture-source snapshots; integrate result-to-frame transforms across the accepted algorithm output contract; define stale-result rejection and composition/error bounds; validate source-specific geometry and execute the remaining focused identity/policy/padding/clipping/non-finite/singular/overflow/stale-identity tests on the approved Windows baseline.
+- **Return to:** R-28 in document 10 Sections 20, 26.28, 26.77, and 26.78 and owning coordinate contracts in documents 02 and 06.
+- **Permission boundary:** the coordinate convention and affine representation are approved. Do not invent unavailable source geometry or expand into unrelated AlgorithmManagement integration; any additional source/window geometry contract decision remains subject to explicit Project Owner approval.
+
+
+**Implementation update — 2026-12-03:** SourceDescriptor now carries optional worker sourceGeneration and pipeline sourceSessionId. CapturePipeline stamps both into Open/frame events; FrameNormalizer records them in CoordinateTransformV1; NormalizedFrame validation rejects descriptor/transform mismatches; and AdaptorProcessor resets its temporal stream when a new worker session opens even if the same physical sourceId is reopened. The sourceSessionId is a pipeline-local identity derived from epoch and worker generation; it is not a physical-device identity. Geometry revisions and client/window/desktop transforms remain unavailable and are not fabricated.
+
+### ENG-R19 — AlgorithmManagement runtime boundary and authoritative dispatch path
+
+- **Status:** DECISION ACCEPTED — 2026-11-29; RUNTIME INTEGRATION NOT CLAIMED
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 5, 20, 25, and 26.23 (R-19 owner clarification); doc/06-algorithm-management-architecture.txt, Sections 2, 4, 7, and 16; doc/02-current-application-architecture.txt, Sections 4 and 17.
+- **Task:** Implement the accepted boundary only in a separately authorized integration task: AlgorithmManager is the application-facing lifecycle/submission boundary, AlgorithmDispatcher remains internal, NormalizedFrame/AlgorithmInput is first-stage ingress, and mandatory PreparedFrame integration is deferred. Resolve the boundary between Adaptor NormalizedFrame / AlgorithmConnector AlgorithmInput and BaseFrame / PreparedFrame; decide whether FramePreparationService is integrated or explicitly deferred; avoid parallel incompatible pipelines and redundant full-frame copies.
+- **Acceptance:** Owner decision recorded in document 06 Section 14 and document 10 Section 25. Runtime migration, compatibility tests, and validation are not claimed by this decision.
+- **Return to:** Document 06 Sections 2 and 7 for architecture/specification; document 10 Sections 5 and 20 for accepted decision and R-19 disposition; document 02 for the verified active runtime path.
+- **Permission boundary:** No application-source change or runtime migration under this decision; any implementation requires its own explicit task scope and validation approval.
+
+### ENG-R22 — Bounded off-GUI capture/normalization scheduling
+
+- **Status:** IN PROGRESS — WINDOWS CAPTURE/FRAMECORE/ADAPTOR PROCESSING MOVED TO CAPTUREPIPELINE THREAD; NORMAL DIRECT/RECORDED/WEBCAM GUI AND PHYSICAL-DEVICE BATCH A OWNER-REPORTED PASS (2026-12-05); BACKEND BOUNDED-LIFECYCLE QUALIFICATION REMAINS
+- **Detailed execution log:** [doc/work-logs/ENG-R22-work-log.txt](work-logs/ENG-R22-work-log.txt). Use this file for chronological investigation/checkpoints; this backlog entry remains the sole authority for status, priority, acceptance, and blockers.
+- **Current source/test review (2026-12-01, implementation on develop):** The live MainWindow path still reads and normalizes frames in the GUI timer callback; `LifecycleTaskRunner.h` is not wired into `main.cpp`. The Webcam Media Foundation path now routes read/Flush coordination through `IAsyncSourceReaderOperations` and `AsyncSourceReaderSession`; production wraps the existing `IMFSourceReader`, and `WindowsCapture` retains COM reader ownership until callback-quiescence waits complete. Deterministic fake-operation tests cover one-outstanding-read scheduling, mailbox delivery/timestamps, immediate request failure, successful Flush acknowledgement, failed Flush with a pending read, adapter lifetime, and replacement-session isolation. Windows-only tests invoke actual COM `OnReadSample`, `OnFlush`, and `OnEvent` callbacks and retain a callback reference in an injected fake reader adapter. At the time of this initial review, the Windows-only tests had not yet been built or executed; their later owner-run Debug/Release pass is recorded below. The seam does not instantiate a real `IMFSourceReader` or prove its internal callback scheduling. Failed Flush still falls back to an unbounded wait when a pending callback does not arrive; no early COM release or timeout claim is introduced. Recorded OpenCV calls and Direct WGC calls remain unbounded. No backend was qualified.
+- **Owner-run local validation (2026-12-02, develop commit `29d741849441ee1d299cb4a2678201e131f95f54`):** CMake Configure PASS (15.83 s); Debug Build FAIL (63.89 s) while compiling the Windows-only `WebcamCaptureTests.cpp` callback-interleaving test. MSVC reported `AsyncFrameState` unknown at line 573, followed by `time_point`/`ignoredAt` parse errors. The `WebcamCapture` library and `InputSourceApp.exe` built; the test target did not. No CTest, Release Build/CTest, or package acceptance ran. The root cause is one unqualified `AsyncFrameState::Clock` reference inside a function that otherwise uses `webcam_detail::AsyncFrameState`; the focused source correction fully qualifies that reference. Revalidation is pending.
+- **Owner-run local validation update (2026-12-02, develop commit `e0d76ac6d559e2bd30c68e53fe915199673c8a75`):** CMake Configure PASS and Debug Build PASS. Debug CTest reported 28/29 passed and one failure, `AdaptorProcessorUnitTests` (SEGFAULT). The owner repeated this target alone with CTest `--repeat until-fail:5`; it crashed on the first execution (exit code 8), proving the failure is reproducible without the rest of the test suite. Root cause is not yet established. The test executable now emits flushed RUN/OK markers around each top-level test function so the next focused execution identifies the function active at the crash. No production behavior or assertions are changed by this diagnostic instrumentation. Release stages have not run.
+- **Focused crash localization update (2026-12-02, develop commit `0e8cc5c215fab81cced0eb99a23e9d5367012ad7`):** The owner refreshed the persistent LDM source snapshot using `rod-dev.ps1 configure`; CMake Configure passed and the snapshot then contained the diagnostic markers. The focused Debug target `AdaptorProcessorTests` built successfully. Focused verbose CTest still terminated with SEGFAULT (exit code 8), printing `[ RUN ] EndToEndDefaultPipeline` without its matching `[ OK ]`. The failure is now localized to that test or its local-object teardown, but no exact failing operation or production defect is established. Test-only flushed `[ STEP ]` markers are being added around processor construction, frame construction, `submitFrame`, `tryGetNext`, output assertions, and function exit. Preserve the existing LDM build/cache and snapshot; no Release/full-suite/GUI/hardware/package validation or further hosted CI is authorized by this diagnostic step.
+- **Owner-run stage result (2026-12-02, develop commit `fa1c668ff8ef38a5aa4b9c63b3a02284b1103ff6`):** The owner reported CMake Configure PASS (7.96 s) and focused Debug build PASS. Focused verbose CTest failed 1/1 with SEGFAULT (exit code 8). All flushed `submitFrame` trace markers completed, including `TemporalController::submit`; the next test marker was `[ STEP ] tryGetNext: begin`, with no matching completion marker. This moves the failure localization from `submitFrame` to the `tryGetNext` call tree. It does not yet identify the failing instruction or establish a production defect. The local working tree remained on `develop` with no tracked/staged changes and one preserved untracked file, `validation-20261129-003325/summary.csv`.
+- **Owner-run repeat result (2026-12-02, develop commit `98b08abae5778f02d58d50a2db206d46fc8d5093`):** The owner ran the already-built Debug test using CTest `--repeat until-fail:20 -R '^AdaptorProcessorUnitTests$'`. All 20 executions passed (0.85 s total; exit code 0). This is stability evidence only for the instrumented executable; it does not explain the earlier intermittent SEGFAULT or prove that instrumentation is not masking a timing/layout-sensitive issue.
+- **Current diagnostic cleanup (develop):** Temporary `[ ADAPTOR TRACE ]`, `[ TEMPORAL TRACE ]`, per-test RUN/OK, and test-stage STEP output has been removed from the two production implementation files and the focused test source. All ten test functions and their assertions remain. The next owner-run action is to refresh the existing LDM source snapshot, rebuild only `AdaptorProcessorTests` in Debug, and run only `AdaptorProcessorUnitTests` once without instrumentation. If it passes, the instrumented-only stability check is complete but the original intermittent crash remains historically unexplained; if it fails, retain the full output and investigate the uninstrumented failure. Do not run Release/full-suite/GUI/hardware/package validation or hosted CI as part of this focused check.
+- **Owner-run uninstrumented focused retest (2026-12-02, develop commit `e77ff8223d4ca81283c817ab2a99133d417c07ee`):** The owner fast-forwarded local `develop`, refreshed the persistent LDM source snapshot (CMake Configure PASS, 7.96 s), built only `AdaptorProcessorTests` in Debug (PASS), and ran only `AdaptorProcessorUnitTests` without diagnostic instrumentation (1/1 PASS, 0 failures, CTest exit code 0; 0.10 s total). The local Git status was `develop...origin/develop`; the pre-existing untracked `validation-20261129-003325/` directory remained present. This verifies one diagnostic-free focused execution on the updated source. The earlier intermittent SEGFAULT remains unexplained; no root cause or production defect has been established. No Release/full-suite/GUI/hardware/package validation or hosted CI was performed.
+- **Post-retest disposition:** The focused diagnostic-free AdaptorProcessor retest is complete; do not repeat it without a code change or new failure. The later 2026-12-03 Phase 2C implementation moved Windows capture reads, FrameCore standardization, Adaptor processing, and playback scheduling to the dedicated `CapturePipeline` thread. ENG-R22 remains open for backend cancellation/maximum-blocking qualification, real-device lifecycle, child-process crash/pipe-loss behavior, and owner-run Windows acceptance; the earlier AdaptorProcessor pass does not close those items.
+- **Owner-run Webcam Debug/Release validation (2026-12-02, develop commit `a4cf01155601be4fd0e3c7aaba36586c6a8e96b3`):** The owner refreshed the existing LDM workspace through the repository configure automation, then built only `WebcamCaptureTests` and `InputSourceApp` successfully in both Debug and Release. `WebcamCaptureUnitTests` passed 1/1 in Debug (0.07 s; CTest total 0.10 s) and 1/1 in Release (0.08 s; CTest total 0.09 s). Local Git status was reported as `develop...origin/develop` with the pre-existing untracked `validation-20261129-003325/` directory preserved. This executes the Windows-only COM callback tests and the injected fake-reader tests on the owner's Windows environment. It does not instantiate a real `IMFSourceReader`, validate physical disconnect/reconnect or device-driver scheduling, or establish Flush/teardown bounds. No GUI, physical-camera, full-suite, package, profiling, or hosted CI validation was reported in this checkpoint.
+
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 20 (R-22), 26.8–26.27, 26.38, 26.40, and 32; doc/02-current-application-architecture.txt, Sections 14–18, 21, and 22; doc/06-algorithm-management-architecture.txt, Sections 13–16; doc/11-prioritized-remediation-and-verification-plan-EN.txt, Section H1; validation chronology in doc/01 Sections 16–32 and 43–47;
+- **Implemented:** FrameCore exposes versioned per-operation SourceLifecycleContract/SourceOperationGuarantee data and evaluateBoundedLifecycleAdmission(), which fails closed without cancellation mode, positive maximum stop-to-return duration, evidence ID, and environment scope. RecordedFrameSource marks seek as required. AlgorithmManager rejects non-cooperative connectors before worker registration. FrameCountingConnector implements the context-aware cooperative contract. DirectCapture routes staging-texture Map through an injectable helper using D3D11_MAP_FLAG_DO_NOT_WAIT and classifies DXGI_ERROR_WAS_STILL_DRAWING as a retryable miss; deterministic fake-context resource tests previously passed on the reported commit 4e8ac9f. DirectCapture records operation call counts/sample maxima and independently attempts event unregistration, session close, and frame-pool close. The Windows Media Foundation Webcam path uses an asynchronous Source Reader callback, one outstanding read request, a one-frame mailbox, per-open callback-state isolation, Flush/OnFlush acknowledgement, callback-quiescence waiting, and callback-arrival timestamp propagation; the OpenCV fallback remains synchronous. The Media Foundation OnEvent callback now classifies MEError, MEVideoCaptureDeviceRemoved, and MEVideoCaptureDevicePreempted as terminal source failures, latches the failure in the per-open state, discards pending frames, prevents further sample requests, and makes isOpened() report false; MENonFatalError is not promoted to terminal failure. The new `IAsyncSourceReaderOperations` / `AsyncSourceReaderSession` seam centralizes request/Flush scheduling and retains the reader adapter through pending-read and callback quiescence. Deterministic fake-operation tests cover request/flush results and teardown; Windows-only tests invoke the actual COM `OnReadSample`, `OnFlush`, and `OnEvent` methods and inject a fake reader adapter retaining an AddRef'd callback reference. The owner subsequently reported the complete `WebcamCaptureUnitTests` target passing in Debug and Release, including these Windows-only callback tests; see the latest validation entry below. The fake does not instantiate a real `IMFSourceReader`.  On exact develop commit 3a82d198138d692fc22e139d1b6cb8e856997a88, the Project Owner reported the DirectCapture focused Debug/Release builds and tests passing five repeated executions per configuration (20/20 total). On exact develop commit 5ff6c2ec8a30097fa6a439a27010c46525accd49, the Project Owner reported Debug/Release builds of WebcamCaptureTests and InputSourceApp passing, WebcamCaptureUnitTests 1/1 in each configuration, and successful physical-camera/GUI checks. See doc/01 Section 23, doc/07 Section 15, and doc/10 Section 26.20.
+- **Still open (current boundary, 2026-12-05):** Direct, Recorded, and Webcam remain unqualified for backend-specific cooperative cancellation and maximum blocking. Process isolation and the dedicated pipeline thread provide containment/escalation and keep backend calls off the GUI thread; they do not prove bounded backend Open/Read/Seek/Close/Flush. Direct WGC acquisition/resource teardown, Recorded OpenCV decoder interruption, and Webcam real `IMFSourceReader` scheduling/device removal/Flush and COM/MF teardown remain unqualified. The separate ENG-R26-PI process-fault, PID-ordering, and pending-I/O lifetime regression work is completed and owner-validated; do not repeat it under ENG-R22 without a new defect or code change. No hard-real-time or numeric shutdown bound is established.
+- **Next sequence:** (1) DS-01 has been removed from deferral and its common diagnostics design is prepared in `doc/18-worker-diagnostics-design-EN.md`; obtain Project Owner approval of the cross-module typed contract and matched app/worker protocol compatibility policy before source/protocol implementation. (2) After approval, implement the parent lifecycle telemetry, bounded worker collector/snapshot transport, final shutdown snapshot, and Direct/Recorded/Webcam backend providers as one coherent stack, with focused protocol/collector/worker/backend tests. Keep normal capture behavior and the current fail-closed admission policy unchanged. (3) After code is committed, the Project Owner may manually dispatch the existing Windows Build and Test workflow on `develop`; no workflow dispatch is authorized by this record. (4) Then run the owner's local Debug/Release validation and real backend scenarios using the diagnostics report: Direct WGC Open/Read/Close; Recorded OpenCV Open/Read/Seek/Close; Webcam real Media Foundation ReadSample/Flush/callback quiescence/Close; and a separate support decision and qualification for Webcam OpenCV fallback. Record cancellation outcome, QPC timings, worker termination/reap, pipe completion, and resource state. (5) Do not repeat normal GUI/device Batch A scenarios unless a code change or new failure justifies retesting. WL-06 remains untriggered absent a reproducible defect; WL-07 and WL-08 remain gated by backend qualification and owner acceptance. Keep ENG-R21, ENG-R27, ENG-R28, and ENG-R19/ALG-2B separate. Process-fault/pipe-lifetime tests and pending-Seek-after-EOF regression are already closed.
+- **Acceptance:** DS-01 diagnostics implementation must provide bounded, privacy-safe, correlated parent/worker reports for all three active backends, including Close/Shutdown snapshots and explicit missing/unreaped outcomes; protocol/collector/backend tests must pass and diagnostics must not alter normal capture behavior. For ENG-R22 qualification, bounded-source admission rejects every source with an unqualified required operation. Source and Adaptor state have a single owner; queues/mailboxes are bounded; stale generations are rejected; GUI updates occur only on the GUI thread; admitted backends have deterministic cancellation/owner-thread teardown tests and supported-Windows evidence. No hard-real-time or numeric shutdown bound without backend-specific measurements including teardown and a defensible contract.
+- **Return to:** R-22 in doc/10 Sections 26.8–26.27, 26.59, and 32; doc/02 Sections 21–22 and 29; doc/17 Section 18.16; focused validation procedure/results in doc/07; implementation/validation chronology in doc/01 Section 63.
+- **Dependencies:** ENG-R19 architecture decision and R-26 cooperative-cancellation policy accepted. Generic source contract and managed connector gate implemented; DirectCapture timing/teardown instrumentation and focused Debug/Release validation reported PASS on 3a82d19; Media Foundation Webcam focused Debug/Release tests and owner-reported GUI/camera scenarios reported PASS on 5ff6c2e; cross-backend source audit and selected-HWND decision recorded in doc/10 Sections 26.21–26.22. No backend has qualified cancellation/maximum-blocking evidence.
+- **Owner GUI evidence (2026-12-03):** The Project Owner reports that the standalone Release application opened normally, remained responsive, and closed normally; Recorded Open/Play/Pause/Seek/EOF/Replay passed, and the Webcam and Direct source workflows were fully tested and reported correct. This is manual owner evidence for ordinary source workflows, not backend cancellation/maximum-blocking qualification and not explicit proof of source-switch retirement ordering.
+- **Owner-run Windows GUI/physical-device Batch A update (2026-12-05, Release package from `develop` source commit `d752b628a65ab90187b5c3790cf92d2b0399d5c3`):** the Project Owner reports successful ordinary Direct/WGC, Recorded/OpenCV, and Webcam workflows. Direct: target-window resize (including resize initiated by the application), minimize/restore, target-window close, Stop/Restart, and source switching passed. Recorded: real-file playback/read, forward/backward Seek, EOF, replay, and Stop during playback passed. Webcam: two separately discovered devices (laptop camera and mobile camera) both delivered frames; sustained capture, physical disconnect during capture, reconnect, Stop/Restart, and return to capture passed. Static inspection of the exact source confirms that the Windows camera-discovery path enumerates Media Foundation devices and returns only entries with non-empty symbolic links; the selected symbolic link is sent to the worker, and `WebcamCapture::open(CameraInfo)` selects the Media Foundation `WindowsCapture` path for a non-empty link without silently falling back to OpenCV. Therefore the two owner-tested devices exercised the MF path. The current Windows UI discovery path did not exercise the OpenCV fallback. These are owner-reported normal GUI/device results, not operation timing, pending-read/Flush acknowledgement, callback-quiescence, backend cancellation, worker-reap, or maximum-blocking evidence. ENG-R22 remains IN PROGRESS and all three backends remain Containment-only / not Bounded-qualified.
+- **Group 1 static correction and owner validation (2026-12-04):** The pending-Seek-after-in-flight-EOF correction and `CapturePipelinePendingSeekEofIntegrationTests` passed focused owner-run Debug and Release validation, 1/1 in each configuration. See doc/17 Section 18.30 and doc/07 Section 35. This focused regression is complete; it does not qualify real backend cancellation or maximum blocking.
+- **Permission boundary:** This entry tracks the bounded source-scheduling work. Build, CTest, GUI, hardware, profiling, hosted CI, cloud execution, and paid usage remain subject to their separate authorization gates.
+
+### AUTO-R07 — Hosted Windows CI, reports/artifacts, and package evidence
+
+- **Status:** PARTIALLY COMPLETE — APPLICATION BUILD/TEST, CRT FIX, CACHE RESTORE, AND RELEASE ARCHIVE INSPECTION PASSED; DEDICATED AUTOMATION WORKFLOW AND CLEAN-MACHINE LAUNCH REMAIN.
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-07); doc/09-development-automation-and-ai-tools.txt, Sections 20.2 and 26; detailed current evidence in doc/11 Section 14 and dated history in doc/01 Section 90.
+- **Task:** Complete the separated Windows validation acceptance without conflating application CI success with the independent automation-workflow and clean-machine package gates.
+- **Historical read-only evidence (2026-11-24):** Runs 42486233737, 44133290850, and 45266373872 each ended in approximately 2–3 seconds with an empty job `steps` array and `runner_id=0`; no retrievable logs or artifacts were available. This showed failure before recorded step execution and did not establish the root cause.
+- **Historical implementation and corrections:** The source-snapshot path issue, PowerShell E2E host issues, DirectCapture resize fixture, workflow separation, and cache preparation/restoration are recorded in document 01 and document 11. Do not reopen those closed corrections without contrary evidence.
+- **Pre-fix failure:** Run #697 (`47501846621`) on `develop` commit `0940f4c` restored the prepared vcpkg cache, completed Configure in 69.67 seconds, passed Debug Build and 43/43 Debug tests, then failed Release deployment because `VCToolsRedistDir` was absent.
+- **Owner-approved CRT correction:** Commits `246ede0` and `2ba6694` forward the selected Visual Studio instance/toolset and add deterministic matching CRT discovery. Full implementation and hosted acceptance evidence: document 11 Section 14 and document 10 Section 26.82.
+- **Post-fix hosted acceptance — PASS:** Run #698 (`47505867605`), job `145629880022`, on `develop` commit `1a2106f65cd0759defb9beb556ff047972464107`, concluded SUCCESS. Configure 59.71 s; Debug Build 129.95 s; Debug CTest 43/43 in 8.27 s; Release Build 154.90 s; Release CTest 43/43 in 6.04 s. Total 86/86 tests passed, with zero failures/errors/disabled/skipped.
+- **CRT/package evidence — PASS:** The log selected Visual Studio 18 Enterprise toolset `v145`, CRT `14.52.37025`, from `C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Redist/MSVC/14.52.37025/x64/Microsoft.VC145.CRT`. All seven expected MSVC CRT DLLs were logged as copied. Release artifact `15927455179` (15,113,315 bytes) was downloaded and inspected; it contains the application executables, Qt platform plugin, all seven CRT DLLs, Qt/OpenCV and other runtime dependencies. Reported expiry: 2026-12-19.
+- **Cache — VERIFIED/CLOSED:** Run #698 restored 24 vcpkg packages in about 25 seconds. Earlier preparation and restore evidence remains valid. Do not reopen cache optimization/retention as part of AUTO-R07 without contrary evidence.
+- **Still outstanding:** (1) Run the dedicated Windows Automation Tests workflow after the workflow split and inspect its result; (2) perform owner-run Release package launch on a clean machine and record the actual launch/runtime result. The application workflow's 86/86 tests do not substitute for either item.
+- **Acceptance:** Dedicated automation workflow passes on `develop`; clean-machine Release launch is owner-confirmed with relevant runtime observations; preserve run IDs, commit, artifact identity, and exact validation scope in document 01.
+- **Gate:** Run #698 validates the application Build/Test workflow and package contents. Do not dispatch another workflow without the Project Owner's explicit request. Clean-machine execution requires the owner's local action/evidence. No larger runners, paid fallback, quota/spend/account/security-setting changes, GUI/hardware checks, or additional cloud spend are authorized by this record; additional cloud spend remains $0.
+- **Return to:** R-07 in document 10 Section 18; current automation status/evidence in document 09; detailed CRT/cache evidence in document 11 Section 14; dated validation history in document 01 Section 90.
+
+### AUTO-R10 — AI-tool adoption and controlled agent operating model
+
+- **Status:** DEFERRED BY OWNER — REVISIT ONLY AFTER A NEW EXPLICIT ADOPTION DECISION
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Sections 18.1 (historical requirements) and 21.1 (current reconciliation); doc/09-development-automation-and-ai-tools.txt, Sections 21.3 and 26; doc/13-ai-agent-roadmap-EN.txt.
+- **Task:** Obtain the owner's decision on whether the historical OpenCode/Ollama/model experiment should be adopted. The repository entry point (`AGENTS.md`), canonical engineering documents, role catalog, and written Developer/Reviewer permission model now exist; do not track their creation as unfinished work.
+- **Current feasibility review (2026-11-24):** Official documentation confirms OpenCode can use local Ollama models and Ollama offers a local-only mode. OpenCode permissions support ask/allow/deny rules, but shell execution retains host-user filesystem/process/network authority and scanner inference is best-effort; these rules are not an OS sandbox.
+- **Technical recommendation:** If adopted, start with a local-only, human-supervised read/plan pilot in a disposable clone/worktree checked out to `develop`, with no GitHub write credential available to the agent and no automatic push/merge. Check actual PC hardware, model quality, download size, and model-specific license before selecting/downloading a model.
+- **Owner decision (2026-11-24):** DEFER. The Project Owner selected option 2; adoption is not approved and no further setup or pilot is to proceed.
+- **Acceptance:** Owner deferral recorded consistently in the central backlog and canonical decision/automation documents. Tool-enforced isolation and an operational agent workflow remain unestablished; historical experiments are not current mandates.
+- **Return to:** R-10 disposition in document 10 Section 18; tool/automation policy in document 09; future operating model in document 13; dated evidence in document 01.
+- **Gate:** Keep OpenCode/Ollama/model installation, downloads, model selection, account connections, agent workflow configuration, and pilot deferred. Reopen only on a new explicit owner decision to adopt; additional cloud spend remains $0.
+
+### AUTO-R14 — Shared automation settings decision
+
+- **Status:** DEFERRED BY OWNER — REVISIT WHEN WINDOWS VALIDATION IS AVAILABLE
+- **Source:** doc/10-technical-decisions-and-open-issues.txt, Section 18.1 (R-14); doc/09-development-automation-and-ai-tools.txt.
+- **Task:** Preserve the current Native entry points unchanged. Revisit shared-settings integration when Windows validation is available; then reconcile the settings contract and decide the implementation details from verified behavior.
+- **Current-state review (2026-11-24):** The helper validates schema-v1 settings but neither Native entry point calls it. The scripts independently define parallel/configuration/triplet/deployment defaults and differ in Vcpkg-root fallback behavior; the JSON also distinguishes local/shared-runner/CI values. A partial integration could create conflicting sources of truth.
+- **Owner decision (2026-11-24):** Defer integration until Windows testing is available. Keep `tools/automation-settings.ps1`, `tools/automation.settings.json`, `tools/rod-build.ps1`, and `tools/rod-dev.ps1` unchanged in this deferral. This is not a decision to retire the helper/configuration pair.
+- **Resume gate:** On an authorized Windows environment, first establish expected precedence for explicit parameters, `VCPKG_ROOT`, and `VCPKG_INSTALLATION_ROOT`; reconcile parallel/configuration/triplet/deployment values and local/shared-runner/CI distinctions; then integrate the JSON/helper as one validated source of truth only if both Native entry points can consume the same contract. Validate both entry points, fallback precedence, Configure/Build/Test actions, and relevant report behavior in Windows tests. Keep CI/cloud execution separately gated.
+- **Acceptance:** Deferral and rationale recorded by owner; no P4 implementation/configuration change made. Close only after the Windows resume gate is completed and verified, or after a later explicit owner decision to retire the helper/configuration pair.
+- **Return to:** R-14 in document 10 Section 18 and automation architecture/status in document 09, Section 27.4.
+- **Gate:** Integration is deferred until Windows validation is available and explicitly authorized. No settings/configuration or security-setting changes are authorized by this decision.
+
+### AUTO-MAINT — Recurring automation/security maintenance
+
+- **Status:** OPEN — READ-ONLY REVIEW REFRESHED 2026-12-01; QT NETWORK SECURITY FOLLOW-UP IDENTIFIED; LIVE GITHUB ALERT STATE UNKNOWN
+- **Source:** doc/09-development-automation-and-ai-tools.txt, Sections 9.3, 21.1, 24.3, 27.3, and 27.11 (periodic maintenance and Dependabot/security review); doc/08-development-and-git-workflow.txt (Git/promotion safeguards); doc/01-project-status-and-development-history.txt, Section 12 (dated automation chronology).
+- **Task:** Manually review Dependabot PRs, security alerts, release notes, and Windows/vcpkg compatibility. Never auto-merge dependency updates.
+- **Read-only refresh (2026-12-01):** doc/09 Section 27.11 and doc/01 Section 30 record 0 open PRs, 0 releases, three current branches (`develop`, `hardstone`, `master`), weekly Dependabot configuration, and the pinned vcpkg baseline. A subsequent live metadata check confirmed repository visibility is now public; see doc/09 Section 27.12. A potential Qt Network CVE-2026-116337 follow-up was identified because the pinned QtBase 6.11.3 line has an official 6.11 patch; the project enables the QtBase `network` feature through `windeployqt`, but no direct QNetwork API use was found. Reachable exposure is not established. GitHub alert data remains UNKNOWN. No dependency/settings/CI change was made.
+- **Historical read-only review (2026-11-24):** GitHub reported the repository as public, with four branches (`auto`, `develop`, `hardstone`, `master`). The branch API reported `protected=false`; this did not establish full ruleset/required-check state. Dependabot was configured for weekly Monday GitHub Actions and vcpkg updates, targeting `develop`, with a five-PR limit per ecosystem. Live security-alert state was UNKNOWN.
+- **Acceptance:** Continue periodic read-only review of PRs, alerts, release notes, and compatibility evidence; record outcomes and any separately approved follow-up. Any change to master requires separate explicit authorization.
+- **Return to:** Dated maintenance history in document 01 and relevant automation/workflow/security policy in documents 08–09.
+- **Gate:** No settings changes, dependency merges, automatic merges, or Windows compatibility tests under the current authorization.
+
+
+## 4. Approval-gated algorithm and release follow-ups
+
+These are approval-gated algorithm objectives and optional release follow-ups. They are distinct from the engineering acceptance backlog above. No research execution, candidate selection, dependency/model acquisition, application-source change, or package validation is authorized by registration alone.
+
+### CV-EVAL — Semantic CV candidate evaluation for WoW WotLK 3.3.5a
+
+- **Status:** OPEN — APPROVAL GATED / NOT STARTED
+- **Source:** doc/03-computer-vision-algorithm-catalog.txt, Sections 5 and 7.2; doc/01-project-status-and-development-history.txt, Section 6.
+- **Task:** Evaluate suitable semantic computer-vision candidates for the target WoW WotLK 3.3.5a scenarios, including player/NPC/enemy recognition and any explicitly scoped OCR/state-extraction or temporal-tracking needs. Compare task fit, licensing/attribution, maintenance and release evidence, Windows/compiler/build feasibility, dependencies and model/data provenance, input/output and coordinate contracts, representative accuracy, latency/throughput, resource cost, and integration effort.
+- **Acceptance:** Produce an evidence-backed comparison against the target scenarios and existing Adaptor/AlgorithmConnector/AlgorithmManagement boundaries. Record candidates rejected and why; distinguish measured results from upstream claims and unverified assumptions. Make no candidate selection, dependency/model acquisition, source change, or integration decision without separate Project Owner approval.
+- **Return to:** Candidate evaluation record and any selected/rejected status in document 03 Sections 5 and 7.2; concise project-status outcome in document 01 Section 6; any accepted architecture decision in document 10.
+- **Gate:** Evaluation scope and target scenarios require explicit Project Owner approval before external research, acquisition, benchmarking, or implementation. This entry does not authorize source changes or model/data downloads.
+
+### ALG-2B — Separate Algorithm Management UI and Template Matching migration
+
+- **Status:** IN PROGRESS — PHASE 1 STRUCTURAL SEPARATION IMPLEMENTED; PHASE 2 DEFERRED BY OWNER
+- **Source:** doc/06-algorithm-management-architecture.txt, Sections 2, 7, 16, 17, and 18; doc/02-current-application-architecture.txt, Sections 16, 19, and 20; doc/10-technical-decisions-and-open-issues.txt, Sections 26.23, 26.25, and 26.26.
+- **Owner clarification:** Template Matching in the former MainWindow was only a test harness to verify the source → FrameCore → Adaptor → downstream image route. It is not an intended Main Application feature. AlgorithmManager and TemplateMatching must remain separate from Input Sources/Adaptor. No algorithm feature development is authorized until Input Sources & Adaptor is complete.
+
+**Phase 1 — structural separation (implemented on develop, 2026-11-30):**
+- Relocated AlgorithmConnector, AlgorithmManagement, and TemplateMatching beneath the independent top-level `Algorithms/` directory.
+- Moved former Template Matching UI helper headers into `Algorithms/TemplateMatching/ui/`; moved test-only connector helpers into `Algorithms/AlgorithmConnector/tests/support/`.
+- Removed direct AlgorithmDispatcher/TemplateMatchingConnector execution, template picker, algorithm status/results UI, and algorithm source-session lifecycle from InputSource MainWindow.
+- InputSourceApp no longer links AlgorithmConnector, AlgorithmManagement core, or TemplateMatching runtime. It links only the separate `AlgorithmManagementUi` window-shell target.
+- Added the generic `AlgorithmManager` button. It is enabled only while Adaptor forwarding is active and opens the separate window shell.
+- The shell is intentionally a placeholder and does not instantiate or own AlgorithmManager. Adaptor normalized output is consumed locally at the module boundary; no algorithm dispatch runs from the current input-source GUI.
+- Existing AlgorithmManager and TemplateMatching implementation files/tests were relocated, not behaviorally rewritten. The R-26 integration test remains.
+
+**Phase 2 — deferred until Input Sources & Adaptor is complete:**
+- Create the application/service composition root that owns AlgorithmManager and its registry/module lifetime.
+- Adapt TemplateMatching to `IAlgorithmModule` and register it through AlgorithmRegistry.
+- Add generic module selection/status and module-specific settings/results to the independent window.
+- Connect Adaptor normalized-frame delivery to the single AlgorithmManager → internal AlgorithmDispatcher path.
+- Preserve GUI-thread result presentation and source-generation/ownership contracts. Do not introduce dynamic plugin loading or mandatory PreparedFrame conversion as part of this task.
+
+- **Phase 1 acceptance:** Algorithm source trees are outside InputSource; MainWindow has no algorithm-specific controls or execution/lifecycle code; the generic button is gated by Adaptor active state; separate window opens; InputSourceApp has no runtime link to algorithm core/TemplateMatching; existing algorithm source/tests remain.
+- **Phase 2 acceptance:** TemplateMatching is a registered managed module; manager ownership is application-level; the separate window provides generic and module-specific UI; normalized frames reach modules only through the manager; MainWindow remains limited to input sources and Adaptor.
+- **Validation (owner-reported, 2026-12-01; exact develop commit 8835ec4ca6e9257893e39d3b448adffc156e71bd):** Debug Build PASS and CTest 29/29 PASS; Release Build PASS and CTest 29/29 PASS. The owner also confirmed all Phase 1 GUI acceptance checks: button disabled before Adaptor activation, enabled while active, opens the separate placeholder window, disabled again after deactivation, no Template Matching controls in the Main Application, and input-source/Adaptor operations continue to work. Phase 1 acceptance is validated for the reported local environment. This is user-reported local evidence, not hosted CI or clean-machine package evidence. See doc/01 Section 29, doc/02 Section 20, doc/06 Section 18, and doc/10 Section 26.26.
+- **Return to:** document 06 Sections 16–17; document 02 Section 19; document 10 Section 26.25; dated implementation and owner-validation evidence in document 01 Sections 28–29.
+- **Execution boundary:** Phase 1 source/CMake separation is implemented. Phase 2 remains explicitly deferred until the Project Owner confirms Input Sources & Adaptor development is complete.
+
+### REL-VER — Executable version-resource metadata
+
+- **Status:** OPEN — OPTIONAL / NON-BLOCKING
+- **Source:** Historical optional release/deployment follow-up formerly noted in root `temp.txt`; current technical guidance is in doc/07-build-test-and-deployment-guide.txt.
+- **Task:** Define and add appropriate Windows executable version-resource fields, including ProductName, FileVersion, and ProductVersion.
+- **Acceptance:** Metadata values and versioning source are documented; generated executable properties are inspected on the approved package baseline.
+- **Return to:** Build/deployment specification in document 07 and dated release evidence in document 01.
+- **Gate:** Optional follow-up; requires explicit task authorization and applicable build/package validation request.
+
+### REL-DBG — Standalone Debug package launch
+
+- **Status:** OPEN — OPTIONAL / NON-BLOCKING
+- **Source:** Historical optional release/deployment follow-up formerly noted in root `temp.txt`; current technical guidance is in doc/07-build-test-and-deployment-guide.txt.
+- **Task:** Manually launch and inspect the standalone Debug package.
+- **Acceptance:** Record machine/environment, package commit, launch result, runtime dependency observations, and limitations.
+- **Return to:** Deployment evidence in document 07 and dated validation history in document 01.
+- **Gate:** Requires explicit request to run the application/package on the user's machine. Clean-machine Release verification is tracked only under AUTO-R07 and must not be duplicated here.
+
+## 5. Completed-work record policy
+
+Completed implementation and acceptance items are intentionally excluded from this active backlog. Preserve their dated evidence, validation scope, and limitations in the owning canonical documents: project history (doc/01), architecture/contracts (docs/02 and 17), build/test evidence (doc/07), automation evidence (doc/09), and technical decisions (doc/10). Do not reopen a completed item merely because its former backlog entry is absent. Any genuinely remaining acceptance work must be represented by its own active task below or under the relevant open parent task.
+
+## 6. Adding, transferring, and returning work
+
+For every new objective discovered in a topic, roadmap, review, or decision document:
+
+1. Identify the owning source document and exact section.
+2. Define a stable task ID, bounded task, status, acceptance criteria, prerequisites, approval gate, and exact return destination.
+3. Add the task here and replace the source's active instruction/checklist with a backlink to the task ID. Preserve durable requirements and technical rationale in the source.
+4. When scope/status changes, update this central entry first; synchronize only concise status references where necessary.
+5. On completion, update the source section with the final decision/result, implementation boundary, evidence, and limitations. Replace its backlink with a result reference.
+6. Verify that no active duplicate remains in the source or root `AGENTS.md`; then remove the completed entry from Sections 2–4. Add a closed note to Section 5 only if needed for traceability.
+7. Update the documentation index and repository instructions only when their navigation or governance references change.
+
+A task is not considered transferred until both the central entry and source backlink are committed and read back from Git.
+
+---
+
+End of central development backlog.
+
+
+**Phase 2C owner acceptance and implementation checkpoint (2026-12-02):** The Project Owner accepted the four design decisions in doc/17 Section 18.11. Protocol 1.2/schema 3, tagged Recorded/Webcam/Direct configuration, three worker source factory paths, Direct identity validation/MTA setup, BGR24 normalization, typed NoFrameYet/EndOfStream/SourceLost results, and the generic CaptureWorkerSession API with Recorded compatibility alias are implemented in source. MainWindow still uses only the Recorded worker path; Webcam/Direct remain in-process. The dedicated pipeline thread and FrameManager/AdaptorProcessor migration remain pending. No Build/CTest/GUI/hardware/package/CI validation was performed by the assistant. See doc/17 Section 18.12 and doc/10 Section 26.58.
+
+
+**Current-status precedence (reconciled 2026-12-04):** Section 1.1 is the current ordered execution roadmap. Sections 2 and 4 contain current open/approval-gated task entries; Section 5 retains completed/closed dispositions. Sections 3 and 6 and their checkpoint narratives are dated historical records only, not executable checklists. Where they retain earlier pending wording, Section 1.1 and the current task entries supersede them.
+
+## 6. Owner-authorized autonomous GitHub execution checklist — 2026-12-02
+**Superseded for current execution order on 2026-12-04:** Use Section 1.1 and the current task entries in Sections 2 and 4. This dated checklist is retained as historical authorization/checkpoint evidence only; do not resume unchecked items from it.
+
+
+**Purpose:** Track the Project Owner's authorization to implement all currently eligible GitHub-side work in dependency order, then hand off one consolidated Windows Build/Test/GUI validation cycle. This section is the execution checklist within the central backlog; it is not a second task register.
+
+**Execution rules**
+- Write branch: `develop` only. Every completed implementation/documentation increment must be committed and recorded below.
+- Before editing, fetch the current Git version and blob SHA. After each commit, fetch the changed files and branch head again.
+- Do not run Configure, Build, CTest, PowerShell tests, GUI, hardware, package, hosted CI, cloud, or paid services. These remain in the final owner-run validation gate.
+- “Git implementation complete” means source/tests/docs are committed and statically reviewed; it does not mean compile/runtime acceptance.
+- Preserve the no-silent-fallback, no-auto-restart, one-worker-per-source, single in-flight Read, source epoch + worker generation, and confirmed-reap rules.
+- Record every commit SHA, exact changed paths, implementation scope, static-review result, and remaining owner validation in the task rows. If a task is interrupted, resume from the first unchecked item and verify the recorded commit exists on `develop`.
+
+**Status key:** `[ ] NOT STARTED`; `[~] IN PROGRESS`; `[x] GITHUB IMPLEMENTATION COMMITTED`; `[!] BLOCKED / OWNER DECISION`; `[>] OWNER VALIDATION PENDING`.
+
+### Dependency-ordered implementation
+
+- [x] **GH-01 / ENG-R26-PI-3 — Unified serial pipeline foundation.**
+  - Dependencies: Phase 2C design gate and generic protocol/session implementation (complete).
+  - Implemented: source-neutral `CapturePipeline` QObject moved to a dedicated QThread by MainWindow; it owns the generic CaptureWorkerSession, FrameManager, AdaptorForwardingGate, and AdaptorProcessor. Commands are serialized; one Read is in flight; worker generations are checked; Seek is coalesced behind active Read/Seek operations; frame delivery uses a single outstanding presentation acknowledgement to bound GUI-side work; NoFrameYet, EndOfStream, SourceLost, and failures remain distinct.
+  - Shutdown: worker/controller state is retained if process termination cannot be confirmed; new source actions are locked and no fallback or automatic restart occurs.
+  - Test definition: generated Recorded fixture integration test covers presentation-thread callback affinity, Open metadata, four ordered StandardFrames, distinct EOF, frame acknowledgement, and confirmed worker shutdown.
+  - Changed paths: `InputSource/src/CapturePipeline.h`, `InputSource/src/CapturePipeline.cpp`, `InputSource/src/RecordedWorkerSession.cpp`, `InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp`, `InputSource/CMakeLists.txt`.
+  - Source and test commits are recorded in the Git history; latest pipeline hardening checkpoint: `7ed91e43529f7467cfcf4fa8a85b78382e0b7245`.
+  - Static review: MainWindow and pipeline source paths inspected; no compilation or runtime result is claimed.
+  - Owner validation: Debug CTest 41/41 and Release CTest 41/41 are owner-reported PASS on the current source baseline. A full all-target Debug Build on the exact validated baseline and a full all-target Release Build with diagnostic symbols enabled remain to be included in the next single Build cycle; do not repeat CTest without a source/build change or a specific diagnostic reason.
+
+- [x] **GH-02 / ENG-R26-PI-3 — MainWindow queued-client migration (Git implementation committed).**
+  - Dependency: GH-01.
+  - Implemented on Windows: MainWindow creates and moves CapturePipeline to its dedicated QThread; all source lifecycle, Read/Seek, playback, Adaptor, Stop, and Shutdown commands are queued. MainWindow retains widget state, current presentation frame, QImage/QPixmap conversion, and preview rendering; it no longer owns or calls WebcamFrameSource, DirectFrameSource, RecordedFrameSource, CaptureWorkerSession, FrameManager, AdaptorForwardingGate, or AdaptorProcessor in the Windows path.
+  - Recorded range, timeline preview/restore, seek, EOF, replay, pause, and stop controls are routed through pipeline events. Close is asynchronous and waits for confirmed worker retirement; no GUI-thread wait is introduced.
+  - Changed path: `InputSource/src/main.cpp`.
+  - Commits, oldest to newest: `28b861e43115fd756b54b44beabac66c400c9ab7`, `e737b5f6d329efe7e169a6d3b454c8d0761be40a`, `38f9410284de72aa2840da9e76527438cde79d11`, `7b878bac3266554220ca6c787bef6c591dd520c9`, `992e589788dd1bbdca3760f6f9cd079021a6956a`, `da8eee8134e9e9ff1ae9edadcdd88a353e87a374`, `f1c7c699b9c19f2af1b3cbeded28b9b89641fd9b`, `3d1b7e719fc12389a7366049fd8b4b66267bd941`, `45aeb5e8d5c3c0980c827ea27e16396e526570a7`, `0b655f39382fb5fa4a2d43aa071c46545b404dbd`, `ea7f3b0fd2afbc0036b298a45d0921778acca34b`, `b4b73df56e5b3024455ca0362319a70e61503f03`, `9c737540ee33aebf69bed8cbaf45ebd9b736287c`.
+  - Static review: Windows-preprocessed MainWindow path has no legacy in-process source/session/FrameManager/AdaptorProcessor references; this is source inspection only, not a build result.
+  - Owner validation: GUI interaction, responsiveness, and close/shutdown acceptance pending.
+
+- [x] **GH-03 / ENG-R26-PI-3 — Generic worker migration for all sources (Git implementation committed).**
+  - Dependency: GH-01 and GH-02.
+  - Implemented: RecordedFile, WebcamDevice, and DirectWindow all open through the same tagged SourceConfiguration and generic CaptureWorkerSession pipeline. Webcam uses symbolic-link-first identity with index/backend retained only as a transient fallback. Direct snapshots HWND, PID, process creation FILETIME, and window class before Open; the worker-side adapter revalidates the snapshot. No in-process fallback or automatic restart is present.
+  - Changed path: `InputSource/src/main.cpp`; shared pipeline/worker paths are listed under GH-01.
+  - Commits: `5f58cc48a96a6a2de5dc7ba535c4dd2afb46d905` (Webcam), `5ff09e703113a0dd0e1abd77f06f9561e08a2a4a` (Direct), `2c01d96a9bb4654f70b6daa736756c293fe21916` (Recorded), `ea7f3b0fd2afbc0036b298a45d0921778acca34b` (WinRT initialization remains worker-side).
+  - Static review: configuration paths and legacy-reference removal inspected; no runtime claim.
+  - Owner validation: real Webcam and Direct hardware/window checks pending.
+
+- [x] **GH-04 / ENG-R26-PI-4 — Concurrency, switching, and failure-recovery acceptance (CLOSED by CP-15; owner-reported Debug/Release all-target Builds and focused CTest 3/3 in each configuration; GUI lifecycle separately closed under ENG-R18).**
+  - Dependencies: GH-01 through GH-03.
+  - Implemented test definitions:
+    - CapturePipelineIntegrationTests: generated Recorded fixture, Open metadata, four ordered frames, explicit presentation acknowledgements, callback affinity, EOF, and confirmed shutdown.
+    - CapturePipelineLifecycleIntegrationTests: A→B source switch, retirement/Stop ordering, Recorded Seek target/range and latest-target coalescing behind an in-flight Read, invalid-source error and retirement, recovery to a valid source, stale-epoch event rejection, and worker-generation/session-ID consistency across source transitions.
+    - CapturePipelineSchedulingIntegrationTests: playback Pause/Resume, a bounded paused interval with no additional presentation, repeated queued Read requests, unique ordered frame delivery, EOF, and confirmed shutdown.
+    - CapturePipelineFailureInjectionTests: an injected session-level SourceLost/pipe-loss outcome followed by unconfirmed shutdown; verifies retained session state, source lockout, no replacement-session factory call, and presentation-thread callback affinity.
+    - CapturePipelineNoFrameYetIntegrationTests: a live-source fake session returns repeated NoFrameYet outcomes; verifies timer-driven polling continues on the pipeline thread without publishing EOF or SourceLost, then stops cleanly.
+  - CMake registers five Windows integration targets; the three real-worker tests stage InputSourceWorker.exe beside their executables, while the two fake-session tests do not spawn a worker process.
+  - Changed paths: InputSource/ProcessIsolation/tests/CapturePipelineIntegrationTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineLifecycleIntegrationTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineSchedulingIntegrationTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineFailureInjectionTests.cpp, InputSource/ProcessIsolation/tests/CapturePipelineNoFrameYetIntegrationTests.cpp, InputSource/ProcessIsolation/include/WindowsNamedPipe.h, InputSource/ProcessIsolation/src/WindowsNamedPipe.cpp, InputSource/ProcessIsolation/tests/CaptureWorkerFaultChild.cpp, InputSource/ProcessIsolation/tests/CaptureProcessSupervisorTests.cpp, InputSource/CMakeLists.txt, InputSource/src/CapturePipeline.h, InputSource/src/CapturePipeline.cpp, InputSource/src/RecordedWorkerSession.h.
+  - Relevant commits: 5ab353b5e199df02259f5c7a4723e7ca287e6d89, aebc6b4af40a38db6b17d2c3609e4163216149e7, b644230c1e0daef080517acee12d38c9dbbfbdbf, 6e33c9e14ad14947ad4cd4767589ba2007111c53, 14e7a6c72b763f42a87c04f1b316e83a75830477, 5ebbf243551e2f7963a6b45f72c6decf5096ac12, 26c0ad7a62ceecd4cc9d2b28962b136b53931323, 404f4f7af125d74cc97e0e86ef5172eb52225572, 188c8b7f7bd07eeea2294378b36d275b096b756e, fbcfa459acb88f083ab2164d01ba020ccd58aad1, 42fff6ef79347bb00b5b3850b6ad322cd75acf71, d4ec55371483f4f0e2dd23c25a0ffa5cb4caf887.
+  - Static review: source-switch and invalid-source recovery paths use deterministic generated fixtures; repeated Read requests are asserted not to duplicate frames. No test has been executed by the assistant.
+  - Real-process failure injection committed on develop commit `8a915afb9f293eba2c6ba3a122ada088fe04dbd5`: `CaptureWorkerFaultChild` can close its named-pipe endpoint while remaining alive, causing a real broken-pipe condition that the supervisor must contain by terminating/reaping the child; it can also terminate itself abruptly after receiving an outstanding request. `CaptureProcessSupervisorUnitTests` keeps an independent process handle, checks that the OS process is signaled after the supervisor reports `Failed`/reaped, and checks the expected exit codes for clean disconnect, supervisor termination, and abrupt child exit. A test-only `closeIdleEndpointForTest` seam refuses to close an endpoint with pending I/O. These are deterministic process/transport failure cases, not an unhandled access violation or proof that OS termination itself cannot fail. The fake-session tests still separately exercise the pipeline's SourceLost/unconfirmed-shutdown and live NoFrameYet contracts; they do not instantiate a worker process.
+  - Static review: new fault modes are isolated to the test helper; the endpoint-close seam is available only under `CAPTUREIPC_ENABLE_TEST_HOOKS` and refuses closure while I/O is pending. No Build or test execution is claimed.
+  - Owner-run Windows Debug validation — 2026-12-03, develop commit `9c303b4ff8255711873dff1ba34bdfb810384608`: `rod-dev.ps1 configure` PASS; focused `CapturePipelineLifecycleIntegrationTests` build PASS; focused Lifecycle CTest PASS (`A=1, B=1, recovery=3`); unfiltered full Debug CTest PASS (41/41, zero failures, 20 seconds). The unfiltered run executes all 41 registered tests, including the five CapturePipeline integration tests and the registered `CaptureWorkerProcessUnitTests` / `CaptureProcessSupervisorUnitTests`; the latter includes clean disconnect, live-child pipe loss, abrupt exit during an outstanding request, deadline, and malformed IPC cases. This is owner-reported local evidence; the assistant did not execute it. Only the Lifecycle target build was explicitly reported after the final Configure; do not claim a full all-target Debug Build on this commit.
+
+  - Earlier owner-reported Windows Release checkpoint — 2026-12-03: all-target Release Build PASS; unfiltered Release CTest 39/41, with `CapturePipelineFailureInjectionTests` and `AdaptorProcessorUnitTests` failing. The Adaptor test returned `0xC0000005`; Windows Error 1000 and disassembly localized the observed fault to a heap-deallocation metadata read, not the original corruption. Retained as historical evidence; see documents 01 Section 68 and 10 Section 26.62.
+  - Latest owner-reported Windows Release retest — 2026-12-03, develop HEAD `ca6d957b461f9ce79df52061c5488ab0776cae30`: after configuring `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`, six targeted Release test executables were rebuilt and PDBs produced. The owner reports Release integration CTest 6/6 PASS (8.13 s) and unfiltered Release CTest 41/41 PASS (19.86 s). The two earlier failures were not reproduced. This does not establish a root cause or production fix; Page Heap was not run, and a full all-target Release rebuild after enabling the option is not claimed. GUI/physical-device/package acceptance and ENG-R22 backend qualification remain open. Owner-reported local evidence; no assistant-run validation.
+  - Owner-run local diagnostic — 2026-12-03: a clean-first Debug CTest run reported 40/41 passed; the sole lifecycle failure was reproduced after refreshing the snapshot to commit 2a66691bf3ed8d98d46b885b0088c9a97b9042de. The diagnostic identified a valid EOF on source B (phase 4 / ReadingB, event epoch 2 = expected epoch 2): the three-frame, 10 FPS fixture ends at 200 ms, while the test requested 250 ms and seek rounding selected a nonexistent fourth frame. The final coalesced target and expected completion were corrected to 150 ms in commit 4286b593b2eccc059c58056ce62bab315c371092. Configure and the focused pre-correction target build passed; the focused pre-correction test failed as described. This was the status at that historical diagnostic checkpoint and is superseded by the later owner-reported full Debug/Release CTest results and CP-15 closeout recorded below; do not treat GH-04 as still pending on this basis. See documents 01 Sections 66/94, 07 Section 21, 10 Sections 26.60/26.86, and 17 Sections 18.17/18.35.
+
+- [x] **GH-05 / ENG-R26-PI — Architecture/backlog/history reconciliation.**
+  - Dependencies: GH-01 through GH-04 source/test definitions; CP-15 subsequently closed the PID-order and named-pipe pending-I/O edge with owner-reported Debug/Release Builds and focused CTest 3/3 in each configuration. ENG-R18 GUI lifecycle is closed by owner-reported acceptance. Backend cancellation, performance, geometry, and clean-machine package acceptance remain separate.
+  - Implemented: current Windows MainWindow/Pipeline ownership, all three worker sources, scheduling semantics, source-session provenance, test definitions, remaining failure-injection gaps, and validation boundaries are synchronized across the central backlog, application architecture, process-isolation architecture, technical decisions, project history, and non-canonical synthesis.
+  - Changed paths: doc/DEVELOPMENT-BACKLOG.txt, doc/01-project-status-and-development-history.txt, doc/02-current-application-architecture.txt, doc/10-technical-decisions-and-open-issues.txt, doc/12-development-history-archive.txt, doc/14-documentation-review-consolidated.txt, doc/17-process-isolation-architecture-EN.md, doc/README-EN.txt, doc/06-algorithm-management-architecture.txt, doc/07-build-test-and-deployment-guide.txt, doc/11-prioritized-remediation-and-verification-plan-EN.txt.
+  - Static review: historical checkpoints remain intact; newer implementation facts explicitly supersede earlier pending descriptions. No owner validation is inferred.
+  - Documentation commits, chronological: e3df1d01b3d58d00fe86e85a5cad10c8d834bff8, e2ad35e446ccbe72f596a7c74d036aa00c438bad, be479c3a8bf8f73616072042482be4288ef1f937, 31f219537134529d331815a4ff5b47b2dcecfe58, cf4fb263497ac954927df8edc9a3815722cf65b3, 15a66cf5c4b7012cc7b0f47f4ec17f41afa80529, a96e65162ab2269dc7f801b44e4418e31399c566, 3251b034bdbb935c080c8de594639d43d1eeb899.
+  - Review boundary: implementer static self-review only; no separate Independent Engineering Reviewer was available, and no QA execution evidence is claimed.
+
+- [x] **GH-06 / ENG-R22 — Windows off-GUI capture/normalization scheduling integration.**
+  - Dependencies: GH-01 through GH-04.
+  - Implemented: Windows MainWindow source Open/Read/Seek/Stop/Shutdown and Adaptor operations are queued to the dedicated CapturePipeline thread; Recorded/Webcam/Direct capture is worker-backed; FrameManager and AdaptorProcessor execute on the pipeline owner thread; the GUI retains metadata discovery and presentation only. The scheduling integration test covers Pause/Resume and repeated Read requests.
+  - Static-review boundary: camera enumeration and Direct window enumeration remain UI-side metadata discovery; no capture Read or frame normalization occurs there on the Windows application path.
+  - Remaining ENG-R22 limitations: backend Open/Read/Close/Flush cancellation and maximum-blocking guarantees are not qualified for all sources; real-device lifecycle and responsiveness evidence remains owner-run. No hard-real-time or bounded-lifecycle claim is made.
+  - Changed paths: InputSource/src/main.cpp, InputSource/src/CapturePipeline.h, InputSource/src/CapturePipeline.cpp, InputSource/CMakeLists.txt, and the five CapturePipeline integration tests.
+  - Owner validation: the Project Owner later reported all-target Debug/Release Builds PASS and focused CTest 3/3 in each configuration on CP-15, plus the ENG-R18 GUI lifecycle matrix PASS. These results validate the integrated pipeline/lifecycle checks but do not qualify backend cancellation or maximum-blocking guarantees.
+
+- [x] **GH-07 / ENG-R28 — Approved source-session provenance integration.**
+  - Dependencies: GH-01 through GH-06.
+  - Implemented: SourceDescriptor carries optional worker sourceGeneration and pipeline sourceSessionId separately from stable source identity. CapturePipeline stamps the identity as capture-pipeline:<epoch>:<worker-generation> on Open and each frame. FrameNormalizer copies it into CoordinateTransformV1; NormalizedFrame::isValid rejects descriptor/transform provenance mismatches; AdaptorProcessor starts a fresh temporal stream when worker generation or session ID changes even if the same physical source ID is reopened. Pipeline epoch filtering and worker-generation checks remain active.
+  - Tests added for descriptor/transform propagation, generation/session mismatch rejection, and reopening the same device identity as a new session.
+  - Changed paths: InputSource/FrameCore/include/FrameSource.h, Adaptor/include/Adaptor/NormalizedFrame.h, Adaptor/src/FrameNormalizer.cpp, Adaptor/src/AdaptorProcessor.cpp, InputSource/src/CapturePipeline.cpp, Adaptor/tests/FrameNormalizerTests.cpp, Adaptor/tests/AdaptorProcessorTests.cpp, and the CapturePipeline lifecycle integration test.
+  - Commits: 6e33c9e14ad14947ad4cd4767589ba2007111c53, 7481ee966b3e77b9d0a265fbd0fe864b96c1ffc7, 404f4f7af125d74cc97e0e86ef5172eb52225572.
+  - Remaining ENG-R28 work: source-geometry revisions and client/window/desktop transform stages, transform-chain composition, generic algorithm-output transform contracts, and stale-result rejection against changing geometry remain blocked where no accepted per-frame geometry snapshot exists. Do not invent geometry or map normalized pixels directly to desktop/game-world coordinates.
+  - Owner validation: coordinate and stale-identity tests are defined but not executed; Windows move/resize/DPI/monitor validation remains pending.
+
+### Explicit gates outside the current autonomous implementation batch
+
+- [!] **ENG-R19 — AlgorithmManagement runtime migration.** The backlog explicitly requires a separately authorized integration task; current broad implementation authorization does not silently decide the unresolved PreparedFrame/FramePreparationService boundary. Reopen only after that task scope and boundary are recorded.
+- [!] **ALG-2B Phase 2 — Algorithm Management UI / Template Matching migration.** Deferred until Input Sources & Adaptor is complete. Reassess only after the owner confirms the dependency is complete.
+- [!] **REL-VER — executable version-resource metadata.** Optional/non-blocking and its acceptance requires package inspection; keep outside the core pipeline batch unless separately scheduled with its package-validation gate.
+- [!] **AUTO-R07 — remaining hosted report/artifact and clean-machine package acceptance.** The single hosted Actions authorization is consumed; no rerun without explicit owner approval.
+- [!] **AUTO-R10 / AUTO-R14.** Remain deferred by owner decision.
+- [!] **CV-EVAL.** Requires a separately approved evaluation/research scope.
+- [>] **ENG-R27 / ENG-R21 / remaining ENG-R22 and ENG-R28 acceptance, plus clean-machine package validation.** These require owner-run Windows GUI, workload, device, geometry, or deployment evidence as applicable.
+- [>] **AUTO-MAINT.** Read-only review may be scheduled separately; dependency/security changes are not implied by this implementation batch.
+
+### Final consolidated owner-validation gate — owner Build/GUI cycle completed 2026-12-03
+
+The Project Owner reports completion of the one-pass local Windows Build and basic standalone Release GUI/source workflow cycle. This closes that bounded validation gate; it does not close the independent engineering acceptance items below.
+
+1. **GitHub-only review/documentation:** completed for this checkpoint. The static review is implementer review, not independent review or runtime QA.
+2. **Build — owner-reported PASS:** full all-target Debug Build and full all-target Release Build both completed with exit code 0. The Release cache had `ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS=ON`. CMake Configure was not needed because the existing cache/options were already correct.
+3. **CTest — deliberately not repeated:** latest owner-reported Debug and Release CTest remain 41/41 PASS; Release integration remains 6/6 PASS. Repeat only after a source/build change, a failure, or a specific diagnostic reason.
+4. **Standalone Release GUI — owner-reported PASS:** the packaged Release executable launched, the window rendered and remained responsive, and it closed normally. Recorded Open/Play/Pause/Seek/EOF/Replay passed; the owner reports the Webcam and Direct source workflows were fully tested and correct.
+5. **Not confirmed at this earlier checkpoint:** explicit Recorded↔Webcam↔Direct switching with proof that the old session retires before replacement; the full ENG-R18 Direct A→B / stop-restart / pause-resume / Reset / repeated Adaptor activation/deactivation matrix; clean-machine package acceptance; and the remaining process-fault cases. The source-switch/PID-order and named-pipe/process-fault gaps were subsequently closed by CP-15, and the ENG-R18 GUI matrix was owner-reported PASS and closed. Clean-machine package acceptance remains open.
+
+**Still open at this checkpoint:** ENG-R22 backend-specific cancellation/maximum-blocking; ENG-R28 geometry/transform-chain/stale-result acceptance; ENG-R26-PI unhandled worker access-violation and OS termination/reap failure coverage. CP-15 subsequently closed ENG-R26-PI after owner-reported Debug/Release focused validation. Page Heap remains optional unless a failure recurs. ENG-R21 performance/memory and clean-machine package acceptance remain open. Hosted CI/Actions/cloud remains unauthorized without a new explicit request. The earlier Release 39/41 failures remain unexplained; the later 41/41 retest is not evidence of a root-cause fix.
+
+**GH-04 / ENG-R26-PI static review checkpoint — 2026-12-03:** Current source inspection confirms the pipeline's serial owner-thread model, queued presentation callbacks, one in-flight Read, one outstanding presentation acknowledgement, and fail-closed source lockout when shutdown is unconfirmed. The process supervisor keeps process/pipe state when exit or I/O completion cannot be confirmed; its destructor intentionally releases the owning implementation rather than destroying potentially live OVERLAPPED storage. The Windows process wrapper uses Job Object/process termination followed by a bounded wait; wait/exit-code failures transition to Unreaped. These are source-level observations only.
+
+The existing real-process test helper covers clean disconnect, live-child pipe loss, abrupt child exit, request deadline, and malformed IPC. It does not cover an unhandled access violation or failure of the OS termination/reap APIs. The termination calls are direct Win32 calls, with no current injectable seam. A child-only unhandled-exception case appears feasible as an isolated test-helper extension (suppress the Windows crash dialog and verify the child exit status), but it has not been implemented. A deterministic termination/reap API-failure test requires a carefully bounded test seam and an explicit cleanup strategy for a child that may outlive the supervisor; do not add a seam that weakens the production retention invariant or leaves an uncontrolled child. These gaps remain open, not assumed covered.
+
+**ENG-R22 static review:** the asynchronous controller applies startup/request/graceful-shutdown/termination deadlines and serializes worker operations off the GUI thread. Those process-level deadlines do not prove that each backend's Open/Read/Seek/Close/Flush is cooperatively cancellable or has a source-independent maximum blocking time. Real-device and responsiveness evidence remains owner-run.
+
+**ENG-R28 static review:** the current transform contract describes normalized-frame pixels to standardized-source-frame pixels and carries source generation/session provenance. Source geometry revision and source-client/window/desktop transform stages remain optional/absent where no accepted per-frame geometry snapshot exists. Do not infer desktop coordinates from HWND identity, window dimensions, or normalized frame dimensions. Move/resize/DPI/monitor and stale-geometry validation remain open.
+
+Review boundary: this was the implementer's static source/documentation review on develop, not an Independent Engineering Reviewer sign-off. No Build, CTest, GUI, hardware, Page Heap, package, CI, or cloud operation was performed by the assistant.
+
+---
+
+## 3. Autonomous GitHub work sequence — 2026-12-03
+**Historical checkpoint only (2026-12-04):** Use Section 1.1 for current priority/grouping and Sections 2/4 for current task status. Do not treat this dated work sequence as an active checklist.
+
+
+**Execution scope:** the Project Owner requested autonomous completion of the previously listed GitHub-side work. Writes are restricted to `develop`. This section is the execution checkpoint log for this bounded request; the existing backlog remains the sole active task register.
+
+**Baseline:** `develop` at `a488b8120ee604eecb88f1b426ac614cfdb0d3d9` (2026-12-03). Repository instructions and relevant technical records were read from `develop` before this plan was recorded.
+
+**Checkpoint rule:** each independently completed work item receives its own commit. After every commit, record the full commit SHA, changed paths, verification performed, and any remaining validation boundary below. A task is not marked complete solely because it was committed. User-side Build/CTest/GUI/hardware validation and CI are excluded unless separately authorized. No force-push, reset, rebase, merge, branch changes, deletion, CI run, cloud spend, or work on `main`/`auto`.
+
+### Ordered work items
+
+| ID | Work item | Status at final checkpoint |
+|---|---|---|
+| GH-AUTO-01 | Static review of CapturePipeline failure and lifecycle paths | REVIEWED — CP-03/04 |
+| GH-AUTO-02 | Static review of ProcessSupervisor failure and lifecycle paths | REVIEWED — CP-03/04 |
+| GH-AUTO-03 | Review shutdown/terminate/reap safety and retained process/pipe/OVERLAPPED lifetimes | REVIEWED + final-wait lifetime hardening implemented and owner-validated — CP-03/04/15 |
+| GH-AUTO-04 | Assess a child-only unhandled worker Access Violation regression test | IMPLEMENTED and owner-run Debug/Release validated — CP-01/02/15 |
+| GH-AUTO-05 | Assess and implement a safe test-only seam for OS termination/reap failure and recovery | TEST SEAM + REAL-CHILD RECOVERY TEST IMPLEMENTED and owner-run Debug/Release validated — CP-09/15 |
+| GH-AUTO-06 | Static review of ENG-R22 backend Open/Read/Seek/Close/Flush cancellation and maximum-blocking contracts | REVIEWED — BACKEND QUALIFICATION STILL OPEN — CP-03/04 |
+| GH-AUTO-07 | Static review of ENG-R28 geometry, coordinate spaces, transform composition, and stale-result contracts | REVIEWED — GEOMETRY/COMPOSITION STILL OPEN — CP-03/04 |
+| GH-AUTO-08 | Review Session identity and source-switch retirement ordering in implementation and tests | PID-level old-worker-exit-before-new-session assertion implemented and owner-run Debug/Release validated — CP-03/04/15 |
+| GH-AUTO-09 | Identify concrete test-coverage gaps and map each to existing/new targets | AV, termination/reap recovery, and PID-order regression coverage implemented and owner-run Debug/Release validated — CP-03/04/09/15 |
+| GH-AUTO-10 | Check test definitions against current source behavior; do not claim unexecuted tests passed | STATIC REVIEW plus owner-reported Debug/Release execution evidence recorded — CP-03/04/15 |
+| GH-AUTO-11 | Reconcile canonical technical documents with current source facts | UPDATED — DOC 10/17 AND AGENTS SNAPSHOT — CP-04/05/07 |
+| GH-AUTO-12 | Update this central backlog with verified findings and remaining work | UPDATED — THIS CHECKPOINT SERIES |
+| GH-AUTO-13 | Update dated development history and technical decision records where warranted | UPDATED — DOC 01 SECTION 72 AND DOC 10 SECTION 26.66 — CP-05/06 |
+| GH-AUTO-14 | Review relevant GitHub Issues and align them with verified backlog/source status | REVIEWED — ISSUE SEARCH RETURNED NO ISSUES — CP-05 |
+| GH-AUTO-15 | Record later owner-reported Windows evidence without changing its evidence classification | NO NEW OWNER EVIDENCE IN THIS REQUEST; PRIOR SECTION 71 RETAINED |
+| GH-AUTO-16 | Implement narrowly scoped source/module fixes only where the review establishes a safe, already-authorized change | TEST-ONLY PROCESS API WRAPPERS ADDED; PRODUCTION DEFAULTS CALL NATIVE WIN32 — CP-09 |
+| GH-AUTO-17 | Add or revise focused unit/integration tests for such changes | AV + TERMINATION/WAIT/EXIT-CODE + PID-order/final-wait tests implemented and owner-run Debug/Release validated — CP-01/02/09/15 |
+| GH-AUTO-18 | Change CMake/build configuration only where a concrete source/test issue requires it | REVIEWED — NO CMAKE CHANGE REQUIRED; EXISTING CHILD TARGET WIRED |
+| GH-AUTO-19 | Update developer instructions/guides and cross-references affected by completed changes | UPDATED — DOC 01/10/17 AND AGENTS — CP-04/05/06/07 |
+| GH-AUTO-20 | Final diff review, commit/readback verification, and checkpoint reconciliation | COMPLETE — CP-09 and CP-15 commits/readbacks; final closeout recorded in Section 5 |
+
+### Checkpoint ledger
+
+| Checkpoint | Work item(s) | Commit | Changed paths | Verification / boundary |
+|---|---|---|---|---|
+| CP-00 | Register this work sequence | `b0aef0e8ef5aa4c79d588f86465e8bdf6db1c29b` | `doc/DEVELOPMENT-BACKLOG.txt` | Plan committed and read back from `develop`; subsequent checkpoint update is this commit |
+
+
+### Review findings and implementation checkpoints — 2026-12-03
+
+**Static review findings (snapshot before CP-14/CP-15; retained as historical review evidence):**
+
+- **CapturePipeline:** source replacement is serialized. `openOnThread` records a pending replacement and calls `retireCurrentSession`; `completeRetirement` resets the old session and only then calls `beginPendingOpen`. An unconfirmed shutdown sets `lockedAfterUnconfirmedShutdown_`, clears the pending replacement, and does not create another session. Epoch checks reject stale callbacks. Existing lifecycle integration test covers A→B, distinct pipeline session IDs, frame provenance, stop, invalid-source recovery, and shutdown; it does not independently observe the old worker PID becoming signaled before B's worker starts.
+- **CaptureProcessSupervisor:** one-request-at-a-time synchronous flow validates response correlation and session nonce; failure paths attempt termination and confirmed process wait. Unconfirmed termination sets `Unreaped`; the supervisor destructor deliberately releases the owning implementation when process exit or I/O completion is unconfirmed.
+- **WindowsWorkerProcess / WindowsNamedPipe:** process handles are closed after confirmed exit on normal reap paths. Named-pipe pending I/O retains its inline `OVERLAPPED`, event, and backing vector while cancellation remains unconfirmed. One defensive edge remains: `WindowsNamedPipe::closeAfterPeerExit` ignores the return value of its infinite event wait before clearing `OVERLAPPED` and buffer state. The normal call contract requires confirmed peer exit and a valid owned event, but a failed wait would need a stronger lifetime-retention design; no speculative patch was made.
+- **Termination/reap injection feasibility:** a test-only process API seam is now implemented for `TerminateJobObject`, `TerminateProcess`, `WaitForSingleObject`, and `GetExitCodeProcess`. The new real-child tests force termination denial plus wait timeout, then restore native calls and confirm cleanup; a second test forces exit-code observation failure, then restores the native query and confirms reaping. Hook state is instance-local and test-only; production builds without `CAPTUREIPC_ENABLE_TEST_HOOKS` call Win32 APIs directly. The tests are not yet built or executed. The separate `WindowsNamedPipe::closeAfterPeerExit` final-event-wait lifetime edge remains unresolved; this process seam does not claim to test or fix it.
+- **Access-violation test:** a dedicated test-child mode now raises an unhandled `EXCEPTION_ACCESS_VIOLATION` only after the parent has sent a request. The child disables interactive crash dialogs. The supervisor test expects the exact Windows exception exit code and independently verifies the process handle is signaled. This is test source only; Build/CTest have not been run.
+- **ENG-R22:** parent-side IPC deadlines and process termination do not prove bounded cancellation inside backend Open/Read/Seek/Close/Flush. No hard bound is claimed; backend-specific qualification remains open.
+- **ENG-R28:** worker generation/session provenance exists, but source-geometry revision and client/window/desktop transform stages are absent. Do not infer desktop coordinates from HWND or frame dimensions.
+- **Source-switch tests:** at this review checkpoint, the lifecycle test validated A→B session identity and output provenance but did not yet assert OS process-handle retirement before new-worker construction. CP-15 subsequently added and owner-validated that assertion.
+
+**Superseding closeout:** the process-lifetime and source-switch gaps described in this historical review were addressed by CP-14/CP-15. The Project Owner reports all-target Debug/Release Builds and focused CTest 3/3 in each configuration on `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97`; ENG-R26-PI is closed. ENG-R22 backend cancellation, ENG-R21 performance, ENG-R28 geometry, and clean-machine package acceptance remain open.
+
+| Checkpoint | Work item(s) | Commit | Changed paths | Verification / boundary |
+|---|---|---|---|---|
+| CP-01 | GH-AUTO-04 child crash mode | `f639c5bd7ae4e3a679e23c985934d756d68db453` | `InputSource/ProcessIsolation/tests/CaptureWorkerFaultChild.cpp` | Read back; verified crash-dialog suppression and unhandled AV mode. Not built or run. |
+| CP-02 | GH-AUTO-04 supervisor assertion | `8f8d35df166253e2b595cc89f5af93caea36410c` | `InputSource/ProcessIsolation/tests/CaptureProcessSupervisorTests.cpp` | Read back; verified new mode expects `EXCEPTION_ACCESS_VIOLATION` and uses existing independent process-handle/exit-code assertions. Not built or run. |
+
+
+| CP-03 | Record static review findings and test-helper checkpoints | `ad93387b5ab0693f5abab14640f3386a5891f54e` | `doc/DEVELOPMENT-BACKLOG.txt` | Read back; captured pipeline/supervisor review and CP-01/02 verification |
+| CP-04 | Process lifecycle and backend/geometry findings | `a6d4139d9a65884d006412dc4ea86d2afb576dd4` | `doc/17-process-isolation-architecture-EN.md` | Read back; added Section 18.23; no runtime validation |
+| CP-05 | Technical decision/open-issue record | `2137f45f0ece402273dcad57223137faa33af7c0` | `doc/10-technical-decisions-and-open-issues.txt` | Read back; added Section 26.66; issue search empty |
+| CP-06 | Dated project history | `2fdb023440dbc4e025dc15829467e10208f31668` | `doc/01-project-status-and-development-history.txt` | Read back; added Section 72; AV test remains not executed |
+| CP-07 | Repository instruction snapshot | `bcf94028ea07672527ba075c24ece183b102a892` | `AGENTS.md` | Read back; clarified AV test is defined but unexecuted and source-switch evidence boundary |
+
+| CP-08 | Reconcile all task statuses/checkpoints after final static review | `6afa85cd72ef1d3856d55affaadba9ec04058784` | `doc/DEVELOPMENT-BACKLOG.txt` | Verified as `develop` HEAD; seven changed paths read back; compare from baseline shows 10 commits and only the seven intended paths; no Build/CTest/GUI/CI run |
+
+| CP-09 | Add test-only process API injection and real-child failure/recovery tests | `e7e82562e3b78eee34736b06045cabc1c361815d` | `InputSource/ProcessIsolation/include/WindowsWorkerProcess.h`; `InputSource/ProcessIsolation/src/WindowsWorkerProcess.cpp`; `InputSource/ProcessIsolation/tests/CaptureWorkerProcessTests.cpp`; `doc/17-process-isolation-architecture-EN.md`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/DEVELOPMENT-BACKLOG.txt` | Test-only wrappers cover termination, wait, and exit-code observation; tests restore native calls and reap actual children. Not built/run. |
+
+| CP-10 | Refresh repository instruction snapshot and dated project history for CP-09 | `3ccb4afaa792e7fee6be30a3b9d27459e89730f0` | `AGENTS.md`; `doc/01-project-status-and-development-history.txt` | Read back; explicitly states process API fault tests are defined but not executed and retains the unresolved named-pipe wait edge |
+
+| CP-11 | Record owner-run Release Build and process-fault test execution | `a74baad7306a916cf9d9848971cf524d73e41335` | `doc/01-project-status-and-development-history.txt`; `doc/07-build-test-and-deployment-guide.txt`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/17-process-isolation-architecture-EN.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Owner-reported full Release Build PASS; focused CaptureWorker 4/4 PASS; full Release CTest 41/41 PASS on `6741d78`; AV and process API failure/recovery tests executed in CTest #19/#17; GUI lifecycle was pending at this checkpoint |
+| CP-12 | Close ENG-R18 and return owner-reported GUI lifecycle evidence to canonical documents | `9ad5065fe2fc662782c9c85eb0f81526f5d75018` | `AGENTS.md`; `doc/01-project-status-and-development-history.txt`; `doc/07-build-test-and-deployment-guide.txt`; `doc/10-technical-decisions-and-open-issues.txt`; `doc/11-prioritized-remediation-and-verification-plan-EN.txt`; `doc/17-process-isolation-architecture-EN.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Seven changed paths read back from `develop`; ENG-R18 removed from active backlog and closed; owner-reported GUI matrix recorded; PID-level process retirement assertion retained separately under ENG-R26-PI |
+| CP-13 | Final repository-status reconciliation and mandatory AGENTS.md readback | `e262e99542446ed6fefef1c8e3bd77ed96c69696` | `AGENTS.md`; `doc/DEVELOPMENT-BACKLOG.txt` | Reconciled ENG-R22 backend-qualification wording, recorded CP-12 commit, and verified the final `develop` head and all canonical closeout documents by readback |
+| CP-15 | Close ENG-R26-PI after final PID-order and named-pipe lifetime validation | `b02ee21fbb3c7d57eb1c3d282cf473ca3efcec97` | `AGENTS.md`; `doc/DEVELOPMENT-BACKLOG.txt`; docs 01, 02, 07, 10, 12, 14, 17, and README | Owner-reported all-target Debug/Release Builds PASS; focused CTest 3/3 in each configuration; ENG-R26-PI marked Completed; separate ENG-R22/21/28 and clean-machine package work retained |
+
+| CP-17 | Reconcile historical ENG-R22/ENG-R26-PI process-fault test status | `dbf8140f74b5f2cf4230a6b1448e4abd7a615ede` | `doc/DEVELOPMENT-BACKLOG.txt`; docs 01, 02, 10, 17; ENG-R22 Work Log | Historical "not executed" snapshots retained as chronology and explicitly superseded by owner-reported CP-11/CP-15 validation; ENG-R26-PI remains completed; ENG-R22 backend qualification remains open; G1-04 translation decision still pending. Readback verified; documentation-only; no Build/CTest/GUI/hardware/Actions run |
+| CP-16 | Record ENG-R28 projective primitive owner validation | `7c076c61fc71bb4ebf808dc7e37fc231ce4a1957` | `doc/DEVELOPMENT-BACKLOG.txt`; docs 01, 02, 07, 10, 12, 14, 17 | Owner-reported Configure PASS and focused Debug/Release target Build + CTest PASS 1/1 each on `128fbd0`; stale Debug target Object resolved by target-local Object/TLog removal; ENG-R28 remains OPEN |
+
+### Execution notes and stop conditions
+
+- Review work is read-only until a concrete, bounded change is justified.
+- Do not invent backend cancellation guarantees or desktop-coordinate mappings. Distinguish current implementation, accepted design, proposal, test definition, and executed evidence.
+- A child-process crash test may be added only if it can deterministically verify the worker's abnormal exit without risking the parent process or hanging the test runner.
+- Do not add a termination/reap failure seam unless its design preserves all potentially live process, pipe, event, buffer, and OVERLAPPED storage until completion is confirmed. If that cannot be demonstrated from current abstractions, record the limitation and stop that implementation item.
+- Do not run Build, CTest, GUI, hardware, package, Page Heap, GitHub Actions, or other CI/cloud validation without the applicable explicit owner request. For CP-09, tests were initially defined but unexecuted; CP-15 later records the Project Owner's Debug/Release Build and focused CTest execution evidence.
+- Do not begin ENG-R19 runtime integration, ALG-2B Phase 2, CV-EVAL, AUTO-R07/hosted CI, clean-machine package acceptance, or other approval-gated scope.
+- If a material architecture/product decision or new permission is required, record the exact blocker and stop only the affected item; continue independent safe GitHub-side work.
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.
+ 
+
+**CI stabilization update — 2026-12-05:** Run #699 evidence and the freeze decision are recorded in doc/11 Section 15.7, doc/10 Section 26.85, and doc/01 Section 93. AUTO-R08 is PAUSED: instrumentation is implemented; further tuning is deferred absent a concrete regression. AUTO-R07 remains OPEN / ACCEPTANCE only for the separate Windows Automation Tests workflow and owner-run clean-machine Release launch. The current application workflow has already passed 86/86 tests on Run #699.

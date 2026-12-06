@@ -123,8 +123,15 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
 {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    if (!pending_ || pending_->capturedAt > now)
+    if (!pending_)
+    {
         return false;
+    }
+
+    if (pending_->capturedAt > now)
+    {
+        return false;
+    }
 
     const auto interval = frameInterval();
     const auto intervalClock = std::chrono::duration_cast<Clock::duration>(interval);
@@ -149,12 +156,14 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
         if (intervalClock > Clock::duration::zero())
         {
             if (!nextFixedIntervalAt_ || now < *nextFixedIntervalAt_)
+            {
                 return false;
+            }
         }
         break;
     }
-
     output = std::move(*pending_);
+
     pending_.reset();
     ++stats_.delivered;
     stats_.hasPendingFrame = false;
@@ -176,7 +185,6 @@ bool TemporalController::tryGetNext(NormalizedFrame& output, TimePoint now)
         const auto skippedIntervals = elapsed / intervalClock + 1;
         *nextFixedIntervalAt_ += intervalClock * skippedIntervals;
     }
-
     return true;
 }
 

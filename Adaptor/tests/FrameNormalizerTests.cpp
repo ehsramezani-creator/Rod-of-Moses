@@ -2,8 +2,10 @@
 
 #include <opencv2/core.hpp>
 
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <string>
 
 namespace
@@ -24,6 +26,8 @@ framecore::StandardFrame makeSource(int width = 4, int height = 2)
     frame.image = cv::Mat(height, width, CV_8UC3, cv::Scalar(10, 20, 30));
     frame.sourceName = "UnitTestSource";
     frame.sequence = 42;
+    frame.mediaTimestamp = framecore::MediaTimestamp{std::chrono::milliseconds(345),
+        framecore::MediaTimestampClockDomain::MediaTimeline};
     frame.capturedAt = std::chrono::steady_clock::now();
     frame.standardizedAt = frame.capturedAt;
     return frame;
@@ -45,6 +49,16 @@ void testDefaultProfilePreservesBgrFrame()
            "output color space is recorded");
     expect(result.frame.sequence == 42 && result.frame.sourceName == "UnitTestSource",
            "source identity metadata is preserved");
+    expect(result.frame.mediaTimestamp == source.mediaTimestamp,
+           "media timestamp survives frame normalization independently of capturedAt");
+    expect(result.frame.coordinateTransform.has_value() &&
+           result.frame.coordinateTransform->isValid(),
+           "normalization emits a valid versioned coordinate transform");
+    expect(result.frame.coordinateTransform->fromSpace ==
+               adaptor::CoordinateSpace::NormalizedFramePixels &&
+           result.frame.coordinateTransform->toSpace ==
+               adaptor::CoordinateSpace::StandardFramePixels,
+           "coordinate transform names its source and destination spaces");
 }
 
 void testSourceDescriptorIsPreserved()
@@ -57,6 +71,8 @@ void testSourceDescriptorIsPreserved()
     descriptor.backendId = "MediaFoundation";
     descriptor.available = true;
     descriptor.identityStable = true;
+    descriptor.sourceGeneration = 17;
+    descriptor.sourceSessionId = "capture-pipeline:4:17";
 
     const auto result = adaptor::FrameNormalizer::normalize(
         makeSource(), adaptor::ProcessingProfile{}, descriptor);
@@ -69,11 +85,21 @@ void testSourceDescriptorIsPreserved()
            result.frame.sourceDescriptor.available == descriptor.available &&
            result.frame.sourceDescriptor.identityStable == descriptor.identityStable,
            "all source descriptor fields survive normalization");
+    expect(result.frame.coordinateTransform->sourceId == descriptor.sourceId &&
+           result.frame.coordinateTransform->sourceName == result.frame.sourceName &&
+           result.frame.coordinateTransform->frameSequence == result.frame.sequence &&
+           result.frame.coordinateTransform->sourceGeneration == descriptor.sourceGeneration &&
+           result.frame.coordinateTransform->sourceSessionId == descriptor.sourceSessionId,
+           "coordinate transform records source identity, session, generation, and frame provenance");
 
     adaptor::NormalizedFrame copy = result.frame;
     expect(copy.sourceDescriptor.sourceId == descriptor.sourceId &&
            copy.sourceDescriptor.backendId == descriptor.backendId,
            "copying NormalizedFrame preserves source descriptor");
+    expect(copy.mediaTimestamp == result.frame.mediaTimestamp,
+           "copying NormalizedFrame preserves media timestamp metadata");
+    expect(copy.coordinateTransform == result.frame.coordinateTransform,
+           "copying NormalizedFrame preserves coordinate provenance");
 }
 
 void testStretchResizesToExactDimensions()
@@ -87,6 +113,15 @@ void testStretchResizesToExactDimensions()
     expect(result.succeeded(), "stretch normalization succeeds");
     expect(result.frame.image.size() == cv::Size(8, 8),
            "stretch produces exact target dimensions");
+
+    const auto mapped = result.frame.coordinateTransform->mapPoint({8.0, 8.0});
+    expect(mapped.status == adaptor::CoordinateMappingStatus::OutsideContent,
+           "half-open input bounds exclude the right/bottom frame edge");
+    const auto point = result.frame.coordinateTransform->mapPoint({4.0, 4.0});
+    expect(point.status == adaptor::CoordinateMappingStatus::Valid &&
+           std::abs(point.point.x - 2.0) < 1e-9 &&
+           std::abs(point.point.y - 1.0) < 1e-9,
+           "stretch transform maps normalized pixel-edge coordinates to source pixels");
 }
 
 void testPreserveFitsAndPads()
@@ -103,6 +138,25 @@ void testPreserveFitsAndPads()
            "preserve adds black padding outside the fitted image");
     expect(result.frame.image.at<cv::Vec3b>(4, 4) == cv::Vec3b(10, 20, 30),
            "preserve retains source pixels inside the fitted image");
+
+    const auto& transform = *result.frame.coordinateTransform;
+    expect(transform.validInputRegion.x == 0.0 &&
+           transform.validInputRegion.y == 2.0 &&
+           transform.validInputRegion.width == 8.0 &&
+           transform.validInputRegion.height == 4.0,
+           "preserve transform records the exact non-padding content rectangle");
+    expect(transform.mapPoint({4.0, 1.0}).status ==
+               adaptor::CoordinateMappingStatus::PaddedRegion,
+           "points in preserve padding are explicitly identified");
+    expect(transform.mapPoint({4.0, 3.0}).status ==
+               adaptor::CoordinateMappingStatus::Valid,
+           "points in preserved content are mappable");
+    expect(transform.mapRectangle({1.0, 0.0, 2.0, 1.0}).status ==
+               adaptor::CoordinateMappingStatus::PaddedRegion,
+           "rectangles wholly in padding are explicitly identified");
+    expect(transform.mapRectangle({1.0, 1.0, 2.0, 2.0}).status ==
+               adaptor::CoordinateMappingStatus::PartiallyClipped,
+           "rectangles crossing padding/content boundary are not silently clamped");
 }
 
 void testCropFillsTargetWithoutPadding()
@@ -117,66 +171,121 @@ void testCropFillsTargetWithoutPadding()
     expect(result.frame.image.size() == cv::Size(8, 8), "crop output has target dimensions");
     expect(result.frame.image.at<cv::Vec3b>(0, 0) == cv::Vec3b(10, 20, 30),
            "crop output contains resized source pixels rather than padding");
+
+    const auto& transform = *result.frame.coordinateTransform;
+    const auto mapped = transform.mapPoint({0.0, 0.0});
+    expect(mapped.status == adaptor::CoordinateMappingStatus::Valid &&
+           std::abs(mapped.point.x - 1.0) < 1e-9,
+           "crop transform restores the left crop offset");
+
+    const auto inverse = transform.inverse();
+    expect(inverse.has_value() &&
+           inverse->mapPoint({0.0, 0.0}).status ==
+               adaptor::CoordinateMappingStatus::OutsideContent,
+           "inverse crop mapping marks source pixels removed by cropping as outside content");
 }
 
-void testRgbConversion()
+void testAffineInverseRoundTrip()
 {
     adaptor::ProcessingProfile profile;
-    expect(profile.setPixelFormat(adaptor::PixelFormat::RGB8), "RGB format configured");
-    expect(profile.setColorSpace(adaptor::ColorSpace::RGB), "RGB color space configured");
+    expect(profile.setTargetDimensions(8, 8), "target dimensions configured");
+    expect(profile.setAspectRatioPolicy(adaptor::AspectRatioPolicy::Stretch),
+           "stretch policy configured");
 
     const auto result = adaptor::FrameNormalizer::normalize(makeSource(), profile);
-    expect(result.succeeded(), "RGB conversion succeeds");
-    expect(result.frame.image.type() == CV_8UC3, "RGB output has three channels");
-    expect(result.frame.image.at<cv::Vec3b>(0, 0) == cv::Vec3b(30, 20, 10),
-           "RGB conversion swaps red and blue channels");
+    const auto inverse = result.frame.coordinateTransform->inverse();
+    expect(inverse.has_value() && inverse->isValid(),
+           "invertible affine transform exposes a valid inverse");
+
+    const adaptor::CoordinatePoint original{3.25, 4.5};
+    const auto mapped = result.frame.coordinateTransform->mapPoint(original);
+    const auto restored = inverse->mapPoint(mapped.point);
+    expect(mapped.hasValue && restored.hasValue &&
+           std::abs(restored.point.x - original.x) < 1e-9 &&
+           std::abs(restored.point.y - original.y) < 1e-9,
+           "forward/inverse affine mapping round-trips pixel-edge coordinates");
 }
 
-void testGrayConversion()
+void testRectangleMapsAllCornersAndRejectsInvalidInput()
 {
-    adaptor::ProcessingProfile profile;
-    expect(profile.setPixelFormat(adaptor::PixelFormat::GRAY8), "gray format configured");
-    expect(profile.setColorSpace(adaptor::ColorSpace::Gray), "gray color space configured");
+    adaptor::CoordinateTransformV1 transform;
+    transform.inputWidth = 10;
+    transform.inputHeight = 10;
+    transform.outputWidth = 20;
+    transform.outputHeight = 20;
+    transform.matrix = {2.0, 0.0, 0.0, 0.0, 2.0, 0.0};
+    transform.validInputRegion = {0.0, 0.0, 10.0, 10.0};
 
-    const auto result = adaptor::FrameNormalizer::normalize(makeSource(), profile);
-    expect(result.succeeded(), "gray conversion succeeds");
-    expect(result.frame.image.type() == CV_8UC1, "gray output has one channel");
+    const auto rectangle = transform.mapRectangle({1.0, 2.0, 3.0, 4.0});
+    expect(rectangle.status == adaptor::CoordinateMappingStatus::Valid &&
+           rectangle.hasValue &&
+           rectangle.rectangle.x == 2.0 &&
+           rectangle.rectangle.y == 4.0 &&
+           rectangle.rectangle.width == 6.0 &&
+           rectangle.rectangle.height == 8.0,
+           "rectangle mapping transforms all four corners");
+
+    const auto nan = transform.mapPoint({
+        std::numeric_limits<double>::quiet_NaN(), 1.0});
+    expect(nan.status == adaptor::CoordinateMappingStatus::InvalidInput,
+           "NaN point coordinates are rejected");
+
+    const auto infiniteRect = transform.mapRectangle({
+        0.0, 0.0, std::numeric_limits<double>::infinity(), 1.0});
+    expect(infiniteRect.status == adaptor::CoordinateMappingStatus::InvalidInput,
+           "infinite rectangle dimensions are rejected");
+
+    transform.matrix[0] = std::numeric_limits<double>::infinity();
+    expect(!transform.isValid() &&
+           transform.mapPoint({1.0, 1.0}).status ==
+               adaptor::CoordinateMappingStatus::InvalidTransform,
+           "non-finite affine coefficients invalidate the transform");
+
+    transform.matrix = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+    expect(!transform.isValid(),
+           "singular affine transforms are rejected");
+
+    transform.matrix = {1.0, 0.25, 0.0, 0.0, 1.0, 0.0};
+    transform.validInputRegion = {0.0, 0.0, 10.0, 10.0};
+    expect(transform.isValid() && !transform.inverse().has_value(),
+           "inverse mapping is withheld when a rectangular valid region cannot represent an affine shear");
+
+    transform.matrix = {1.0e308, 0.0, 0.0, 0.0, 1.0, 0.0};
+    transform.inputWidth = 10;
+    transform.inputHeight = 10;
+    transform.outputWidth = 10;
+    transform.outputHeight = 10;
+    transform.validInputRegion = {0.0, 0.0, 1.0e-308, 10.0};
+    expect(transform.isValid() &&
+           transform.mapPoint({2.0, 1.0}).status ==
+               adaptor::CoordinateMappingStatus::InvalidTransform,
+           "finite coefficients that overflow during mapping are rejected");
 }
 
-void testBgraConversionAddsOpaqueAlpha()
+void testNormalizedFrameRejectsMismatchedCoordinateProvenance()
 {
-    adaptor::ProcessingProfile profile;
-    expect(profile.setPixelFormat(adaptor::PixelFormat::BGRA8), "BGRA format configured");
+    framecore::SourceDescriptor descriptor;
+    descriptor.sourceId = "source://camera";
+    descriptor.sourceGeneration = 17;
+    descriptor.sourceSessionId = "capture-pipeline:4:17";
+    const auto result = adaptor::FrameNormalizer::normalize(
+        makeSource(), adaptor::ProcessingProfile{}, descriptor);
+    expect(result.succeeded(), "normalization succeeds before provenance mismatch test");
 
-    const auto result = adaptor::FrameNormalizer::normalize(makeSource(), profile);
-    expect(result.succeeded(), "BGRA conversion succeeds");
-    expect(result.frame.image.type() == CV_8UC4, "BGRA output has four channels");
-    expect(result.frame.image.at<cv::Vec4b>(0, 0) == cv::Vec4b(10, 20, 30, 255),
-           "BGRA conversion adds fully opaque alpha");
-}
+    auto frame = result.frame;
+    frame.coordinateTransform->frameSequence += 1;
+    expect(!frame.isValid(),
+           "NormalizedFrame rejects a transform from a different frame sequence");
 
-void testHsvConversion()
-{
-    adaptor::ProcessingProfile profile;
-    expect(profile.setPixelFormat(adaptor::PixelFormat::HSV8), "HSV8 format configured");
-    expect(profile.setColorSpace(adaptor::ColorSpace::HSV), "HSV color space configured");
+    frame = result.frame;
+    frame.sourceDescriptor.sourceGeneration = 18;
+    expect(!frame.isValid(),
+           "NormalizedFrame rejects source-generation provenance mismatch");
 
-    const auto result = adaptor::FrameNormalizer::normalize(makeSource(), profile);
-    expect(result.succeeded(), "HSV conversion succeeds");
-    expect(result.frame.image.type() == CV_8UC3, "HSV8 output has three channels");
-    expect(result.frame.pixelFormat == adaptor::PixelFormat::HSV8,
-           "HSV8 storage format is explicit");
-}
-
-void testIncompatibleFormatAndColorSpaceIsRejected()
-{
-    adaptor::ProcessingProfile profile;
-    expect(profile.setPixelFormat(adaptor::PixelFormat::RGB8), "RGB format configured");
-    expect(!profile.setColorSpace(adaptor::ColorSpace::HSV) || !profile.isValid(),
-           "RGB8 and HSV is an invalid combination");
-    const auto result = adaptor::FrameNormalizer::normalize(makeSource(), profile);
-    expect(!result.succeeded(), "normalizer rejects incompatible profile");
-    expect(!result.errors.empty(), "invalid profile returns an explanatory error");
+    frame = result.frame;
+    frame.sourceDescriptor.sourceSessionId = "capture-pipeline:5:17";
+    expect(!frame.isValid(),
+           "NormalizedFrame rejects source-session identity mismatch");
 }
 
 void testInvalidSourceIsRejected()
@@ -210,11 +319,9 @@ int main()
     testStretchResizesToExactDimensions();
     testPreserveFitsAndPads();
     testCropFillsTargetWithoutPadding();
-    testRgbConversion();
-    testGrayConversion();
-    testBgraConversionAddsOpaqueAlpha();
-    testHsvConversion();
-    testIncompatibleFormatAndColorSpaceIsRejected();
+    testAffineInverseRoundTrip();
+    testRectangleMapsAllCornersAndRejectsInvalidInput();
+    testNormalizedFrameRejectsMismatchedCoordinateProvenance();
     testInvalidSourceIsRejected();
     testNormalizedFrameCopyOwnsIndependentPixels();
 

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 #include <filesystem>
+#include <limits>
 
 namespace recorded
 {
@@ -43,14 +44,17 @@ bool RecordedFrameSource::open()
 bool RecordedFrameSource::read(framecore::RawFrame& frame)
 {
     frame.image.release();
+    frame.mediaTimestamp.reset();
 
     if (!capture_.isOpened())
         return false;
 
     // Only emit frames inside the configured half-open range [start, end).
-    const double currentPosition = positionMilliseconds();
+    // This pre-read position is the next decode position and remains the
+    // boundary check for the half-open range.
+    const double positionBeforeRead = positionMilliseconds();
     if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
-        currentPosition >= rangeEndMilliseconds_)
+        positionBeforeRead >= rangeEndMilliseconds_)
     {
         return false;
     }
@@ -62,6 +66,33 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
     frame.image = capturedImage.clone();
     if (frame.image.empty())
         return false;
+
+    // Query after a successful decode: several OpenCV backends expose the
+    // decoded frame's media position only after read(). The pre-read position
+    // can remain stale across consecutive frames. This remains backend-reported
+    // media time, not a guarantee of exact container PTS.
+    const double decodedFramePosition = positionMilliseconds();
+    // Some backends report a pre-read position that lags the decoded frame.
+    // Enforce the half-open range against the post-decode media position too,
+    // so a frame at/after the exclusive end is never delivered.
+    if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
+        std::isfinite(decodedFramePosition) &&
+        decodedFramePosition >= rangeEndMilliseconds_)
+    {
+        frame.image.release();
+        return false;
+    }
+
+    if (std::isfinite(decodedFramePosition) && decodedFramePosition >= 0.0 &&
+        decodedFramePosition <= static_cast<double>(
+            std::numeric_limits<std::int64_t>::max()) / 1'000'000.0)
+    {
+        frame.mediaTimestamp = framecore::MediaTimestamp{
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::duration<double, std::milli>(decodedFramePosition)),
+            framecore::MediaTimestampClockDomain::MediaTimeline
+        };
+    }
 
     frame.capturedAt = std::chrono::steady_clock::now();
     return true;
@@ -93,6 +124,9 @@ framecore::SourceDescriptor RecordedFrameSource::descriptor() const
     result.sourceKind = framecore::SourceKind::RecordedFile;
     result.connectionKind = framecore::ConnectionKind::File;
     result.backendId = "OpenCV.VideoCapture";
+    const double nominalFps = fps();
+    result.nominalFps = std::isfinite(nominalFps) && nominalFps > 0.0
+        ? nominalFps : 0.0;
     result.available = capture_.isOpened();
     result.identityStable = false;
     return result;
@@ -138,6 +172,13 @@ double RecordedFrameSource::durationSeconds() const
     return frameCount / frameRate;
 }
 
+std::uint64_t RecordedFrameSource::frameCount() const
+{
+    if (!capture_.isOpened()) return 0;
+    const double count = capture_.get(cv::CAP_PROP_FRAME_COUNT);
+    return std::isfinite(count) && count > 0.0 ? static_cast<std::uint64_t>(count) : 0;
+}
+
 double RecordedFrameSource::positionMilliseconds() const
 {
     return capture_.isOpened()
@@ -181,7 +222,51 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
     if (duration > 0.0)
         milliseconds = std::min(milliseconds, duration * 1000.0);
 
-    return capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds);
+    const double frameRate = fps();
+    if (!std::isfinite(frameRate) || frameRate <= 0.0)
+        return false;
+
+    const double framePosition = std::ceil(
+        milliseconds * frameRate / 1000.0 - 1.0e-9);
+    if (!std::isfinite(framePosition) || framePosition < 0.0)
+        return false;
+
+    // Some OpenCV backends return true from CAP_PROP_POS_MSEC after EOF
+    // without actually resetting their decoder. Detect the exhausted position
+    // and reopen before attempting the seek; a successful set() alone is not
+    // sufficient evidence that the next Read will produce a frame.
+    const double frameCount = capture_.get(cv::CAP_PROP_FRAME_COUNT);
+    const double nextFrame = capture_.get(cv::CAP_PROP_POS_FRAMES);
+    const double currentPosition = positionMilliseconds();
+    const bool reachedEnd =
+        (std::isfinite(frameCount) && frameCount > 0.0 &&
+         std::isfinite(nextFrame) && nextFrame >= frameCount - 0.5) ||
+        (duration > 0.0 && std::isfinite(currentPosition) &&
+         currentPosition >= duration * 1000.0 - 0.5);
+
+    if (reachedEnd)
+    {
+        capture_.release();
+        if (!capture_.open(filePath_))
+            return false;
+        return capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
+    }
+
+    if (capture_.set(cv::CAP_PROP_POS_MSEC, milliseconds))
+        return true;
+
+    // If millisecond seeking is unsupported, use a frame-index seek. Round
+    // upward so the first decoded frame is not earlier than the target.
+    if (capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition))
+        return true;
+
+    // A backend may reject both seek properties. Reopen to reset its decoder
+    // state, then retry using the frame index.
+    capture_.release();
+    if (!capture_.open(filePath_))
+        return false;
+
+    return capture_.set(cv::CAP_PROP_POS_FRAMES, framePosition);
 }
 
 bool RecordedFrameSource::setRangeMilliseconds(

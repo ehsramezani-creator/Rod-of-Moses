@@ -109,7 +109,7 @@ void testOpenReadCloseAndReopenSameFile()
         if (!writer.isOpened())
             return;
 
-        for (int index = 0; index < 3; ++index)
+        for (int index = 0; index < 8; ++index)
         {
             cv::Mat image(48, 64, CV_8UC3,
                           cv::Scalar(index * 40, 80, 120));
@@ -123,20 +123,82 @@ void testOpenReadCloseAndReopenSameFile()
 
     check(source.open(), "Valid recorded file opens");
     check(source.isOpened(), "Source reports opened after first open");
+    const auto openedDescriptor = source.descriptor();
+    check(openedDescriptor.nominalFps > 9.9 && openedDescriptor.nominalFps < 10.1,
+          "Descriptor exposes the recorded file nominal FPS after open");
     check(source.read(frame) && !frame.image.empty(),
           "A frame can be read after first open");
+    const auto firstMediaTime = frame.mediaTimestamp;
+    const auto firstMediaTimeValue = firstMediaTime.value_or(framecore::MediaTimestamp{});
+    const auto firstArrivalTime = frame.capturedAt;
+    check(firstMediaTime.has_value() && firstMediaTime->isValid() &&
+          firstMediaTime->clockDomain == framecore::MediaTimestampClockDomain::MediaTimeline &&
+          firstMediaTimeValue.value == std::chrono::nanoseconds::zero(),
+          "First decoded frame carries a valid zero-based media timeline timestamp");
     check(source.currentFrameNumber() == 0,
           "Decoded frame position starts at zero-based frame 0");
     check(source.read(frame) && !frame.image.empty(),
           "A second frame can be read");
+    check(frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value > firstMediaTimeValue.value,
+          "Media timestamp advances independently for the next recorded frame");
+    check(frame.capturedAt >= firstArrivalTime,
+          "Monotonic decode-arrival timestamp does not reverse with media time");
     check(source.currentFrameNumber() == 1,
           "Decoded frame position advances with the video");
     check(source.seekMilliseconds(0.0),
           "Seeking to the beginning succeeds");
     check(source.read(frame) && !frame.image.empty(),
           "A frame can be decoded again after seeking");
+    check(frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value == firstMediaTimeValue.value,
+          "Seeking backward restores the earlier media timestamp");
+    check(frame.capturedAt >= firstArrivalTime,
+          "Seeking backward does not reverse the monotonic arrival clock");
     check(source.currentFrameNumber() == 0,
           "Decoded frame position returns to frame 0 after replay");
+
+    check(source.setRangeMilliseconds(100.0, 500.0),
+          "A half-open media range can be selected");
+
+    int rangedFrames = 0;
+    std::chrono::nanoseconds previousRangeTimestamp{};
+    bool rangeTimestampsValid = true;
+    while (source.read(frame))
+    {
+        if (!frame.mediaTimestamp ||
+            frame.mediaTimestamp->value < std::chrono::milliseconds(100) ||
+            frame.mediaTimestamp->value >= std::chrono::milliseconds(500) ||
+            (rangedFrames > 0 &&
+             frame.mediaTimestamp->value <= previousRangeTimestamp))
+        {
+            rangeTimestampsValid = false;
+        }
+        if (frame.mediaTimestamp)
+            previousRangeTimestamp = frame.mediaTimestamp->value;
+        ++rangedFrames;
+    }
+
+    check(rangedFrames >= 2 && rangeTimestampsValid,
+          "Selected range emits increasing backend-reported timestamps inside its half-open bounds");
+    check(!frame.mediaTimestamp.has_value(),
+          "Range end and failed reads clear stale media timestamps");
+
+    const double fullDurationMilliseconds = source.durationSeconds() * 1000.0;
+    check(source.setRangeMilliseconds(0.0, fullDurationMilliseconds),
+          "Full media range can be selected before EOF replay regression");
+    while (source.read(frame))
+    {
+    }
+    check(source.setRangeMilliseconds(0.0, fullDurationMilliseconds),
+          "Full media range can be reapplied after EOF");
+    check(source.read(frame) && !frame.image.empty(),
+          "A frame can be decoded after reapplying the full range at EOF");
+    check(frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value == firstMediaTimeValue.value,
+          "Seeking to the beginning after EOF restores the media timeline origin");
+    check(source.currentFrameNumber() == 0,
+          "EOF replay restarts at zero-based frame 0");
 
     source.close();
     check(!source.isOpened(), "Source closes after first playback");
@@ -145,6 +207,9 @@ void testOpenReadCloseAndReopenSameFile()
     check(source.isOpened(), "Source reports opened after reopening");
     check(source.read(frame) && !frame.image.empty(),
           "A frame can be read after reopening");
+    check(frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value == firstMediaTimeValue.value,
+          "Reopening and replaying preserves the media timeline origin");
 
     source.close();
     std::error_code removeError;

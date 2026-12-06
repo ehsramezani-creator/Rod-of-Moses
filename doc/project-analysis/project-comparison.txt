@@ -1,20 +1,20 @@
 # Cross-Project Comparison: World of Warcraft and Computer Vision
 
-Last updated: 2026-11-10
+Last updated: 2026-11-19
 Branch: develop
 
 ## Purpose and use
 
 This is the comparative index for the external projects reviewed under `doc/project-analysis/`. Read this file first to identify which project is the strongest research source for a selected Game Skill or Computer Vision capability. Then open that project's detailed analysis report for implementation evidence, source files, input/output details, limitations, dependencies, licensing, and follow-up questions.
 
-This is a comparative research aid, not a claim that any external project has been executed, independently validated, selected, or integrated into Rod-of-Moses. Unless a row explicitly says otherwise, the findings below come from initial static reviews only.
+This is a comparative research aid, not a claim that any external project has been executed, independently validated, selected, or integrated into Rod-of-Moses. Unless a row explicitly says otherwise, the findings below come from initial static reviews only. The English reports are present on develop; the Persian report paths listed in earlier versions are not currently present and are not linked as available resources.
 
 ## Reviewed projects
 
 | Project | Reviewed branch / source commit | Detailed report (English) | Detailed report (Persian) | Review status |
 |---|---|---|---|---|
-| doaneruby970-hub/wow-bot | `master` / `3ef5bf2dd73eaed300708ffb7473e2dfa46b484d` | [wow-bot.txt](wow-bot.txt) | [wow-bot-FA.txt](wow-bot-FA.txt) | Initial static review |
-| Bourn23/wow_bot | `main` / `d7f373c894a18779b5c5369ee3a5a161732ef67b` | [wow_bot.txt](wow_bot.txt) | [wow_bot-FA.txt](wow_bot-FA.txt) | Initial static review |
+| doaneruby970-hub/wow-bot | `master` / `3ef5bf2dd73eaed300708ffb7473e2dfa46b484d` | [wow-bot.txt](wow-bot.txt) | Not present on develop | Initial static review |
+| Bourn23/wow_bot | `main` / `d7f373c894a18779b5c5369ee3a5a161732ef67b` | [wow_bot.txt](wow_bot.txt) | Not present on develop | Initial static review |
 
 ## 1. Game Skills comparison
 
@@ -112,3 +112,15 @@ A possible normalized perception result for connector evaluation may include: `f
 
 ---
 End of cross-project comparison
+
+## Repository-wide local working-copy path rule (effective 2026-12-04)
+
+The Project Owner has designated exactly one authorized local working-copy root on the owner's computer:
+
+\`C:\Users\ehsra\Documents\GitHub\Rod-of-Moses\`
+
+All manual project work, source edits, repository-local documentation edits, Git operations, and local project commands that operate on the working copy must target this exact repository root (or paths beneath it). Do not use another clone, copied source tree, alternate checkout, Git worktree, mirror, or external directory as a project working root or editable source of truth. Do not manually edit generated copies or build-tree source snapshots.
+
+This is a repository-wide operating constraint, not a statement that the assistant can inspect or control the owner's computer. The path is the required local location; it does not authorize moving, copying, deleting, or recreating any local files. If the repository is absent from this exact path, stop and ask the Project Owner rather than silently using or creating an alternate location.
+
+Tool-managed build directories, caches, logs, reports, and generated source snapshots outside the repository root are not alternate working copies only when they are produced by the project's documented automation, remain generated artifacts, and are not manually edited or treated as the source of truth. Any command or automation that selects a repository root must verify this exact path before operating.

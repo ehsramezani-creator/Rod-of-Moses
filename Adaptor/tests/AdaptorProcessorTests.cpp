@@ -32,6 +32,8 @@ framecore::StandardFrame makeFrame(
     frame.image = cv::Mat(height, width, CV_8UC3, cv::Scalar(10, 20, 30));
     frame.sourceName = "test-source";
     frame.sequence = sequence;
+    frame.mediaTimestamp = framecore::MediaTimestamp{std::chrono::milliseconds(1234),
+        framecore::MediaTimestampClockDomain::MediaTimeline};
     frame.capturedAt = capturedAt;
     frame.standardizedAt = capturedAt;
     return frame;
@@ -40,17 +42,21 @@ framecore::StandardFrame makeFrame(
 void testEndToEndDefaultPipeline()
 {
     adaptor::AdaptorProcessor processor;
+
     const auto start = Clock::time_point{} + 10s;
-
-    const auto accepted = processor.submitFrame(
-        makeFrame(1, start), QStringLiteral("Direct"));
+    const auto input = makeFrame(1, start);
+    const auto accepted = processor.submitFrame(input, QStringLiteral("Direct"));
     expect(accepted.succeeded(), "valid standardized frame passes the full pipeline");
-
     adaptor::NormalizedFrame output;
-    expect(processor.tryGetNext(output, start), "normalized frame is available to downstream");
+    const bool available = processor.tryGetNext(output, start);
+    expect(available, "normalized frame is available to downstream");
     expect(output.isValid(), "pipeline output satisfies NormalizedFrame contract");
     expect(output.sequence == 1 && output.sourceName == "test-source",
            "pipeline preserves source identity and sequence");
+    expect(output.mediaTimestamp.has_value() &&
+           output.mediaTimestamp->value == std::chrono::milliseconds(1234) &&
+           output.mediaTimestamp->clockDomain == framecore::MediaTimestampClockDomain::MediaTimeline,
+           "algorithm-facing normalized frame preserves media time and its clock domain");
     expect(output.image.size() == cv::Size(4, 2),
            "default profile preserves source dimensions");
 }
@@ -66,8 +72,18 @@ void testSourceDescriptorPassesThroughProcessor()
     descriptor.sourceKind = framecore::SourceKind::RecordedFile;
     descriptor.connectionKind = framecore::ConnectionKind::File;
     descriptor.backendId = "OpenCV.VideoCapture";
+    descriptor.nominalFps = 60.0;
     descriptor.available = true;
     descriptor.identityStable = false;
+    descriptor.sourceGeneration = 7;
+    descriptor.sourceSessionId = "capture-pipeline:2:7";
+
+    adaptor::ProcessingProfile fpsProfile;
+    expect(fpsProfile.setTargetFps(30.0), "delivery cap configured");
+    adaptor::AlgorithmInputSpec fpsSpec;
+    expect(fpsSpec.setMinimumFps(25.0), "minimum source capability configured");
+    expect(processor.configure(fpsProfile, fpsSpec).succeeded(),
+           "60 FPS nominal source satisfies a 25 FPS capability requirement under a 30 FPS cap");
 
     const auto result = processor.submitFrame(
         makeFrame(5, start), descriptor, QStringLiteral("Recorded"));
@@ -82,14 +98,22 @@ void testSourceDescriptorPassesThroughProcessor()
            "connection kind reaches Adaptor input metadata");
     expect(info.backendId == QStringLiteral("OpenCV.VideoCapture"),
            "backend ID reaches Adaptor input metadata");
+    expect(info.nominalFps == 60.0,
+           "nominal source capability reaches Adaptor input metadata separately from measured FPS");
 
     adaptor::NormalizedFrame output;
     expect(processor.tryGetNext(output, start), "descriptor-bearing normalized output is delivered");
+    expect(output.mediaTimestamp.has_value() &&
+           output.mediaTimestamp->value == std::chrono::milliseconds(1234),
+           "media timestamp remains available at the algorithm-facing boundary");
     expect(output.sourceDescriptor.sourceId == descriptor.sourceId &&
            output.sourceDescriptor.displayName == descriptor.displayName &&
            output.sourceDescriptor.sourceKind == descriptor.sourceKind &&
            output.sourceDescriptor.connectionKind == descriptor.connectionKind &&
            output.sourceDescriptor.backendId == descriptor.backendId &&
+           output.sourceDescriptor.nominalFps == descriptor.nominalFps &&
+           output.sourceDescriptor.sourceGeneration == descriptor.sourceGeneration &&
+           output.sourceDescriptor.sourceSessionId == descriptor.sourceSessionId &&
            output.sourceDescriptor.available == descriptor.available &&
            output.sourceDescriptor.identityStable == descriptor.identityStable,
            "all descriptor fields reach the algorithm-facing normalized frame");
@@ -101,8 +125,13 @@ void testSourceDescriptorPassesThroughProcessor()
     expect(processor.tryGetNext(output, start), "reconfigured normalized output is delivered");
     expect(output.sourceDescriptor.sourceId == descriptor.sourceId &&
            output.sourceDescriptor.backendId == descriptor.backendId &&
-           output.sourceDescriptor.identityStable == descriptor.identityStable,
+           output.sourceDescriptor.identityStable == descriptor.identityStable &&
+           output.sourceDescriptor.sourceGeneration == descriptor.sourceGeneration &&
+           output.sourceDescriptor.sourceSessionId == descriptor.sourceSessionId,
            "source descriptor survives profile re-normalization");
+    expect(output.mediaTimestamp.has_value() &&
+           output.mediaTimestamp->value == std::chrono::milliseconds(1234),
+           "media timestamp survives profile re-normalization");
 }
 
 void testProfileControlsSpatialAndPixelNormalization()
@@ -265,6 +294,80 @@ void testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber()
            "Adaptor frame counter advances independently of the source sequence");
 }
 
+void testDirectWindowIdentityStartsFreshStream()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 80s;
+
+    framecore::SourceDescriptor firstWindow;
+    firstWindow.sourceId = "windows-hwnd:100:4096";
+    firstWindow.displayName = "Direct";
+    firstWindow.sourceKind = framecore::SourceKind::ScreenCapture;
+    firstWindow.connectionKind = framecore::ConnectionKind::LocalDevice;
+    firstWindow.backendId = "Windows.Graphics.Capture";
+    firstWindow.available = true;
+    firstWindow.identityStable = false;
+
+    expect(processor.submitFrame(
+        makeFrame(1, start), firstWindow, QStringLiteral("Direct")).succeeded(),
+        "first Direct window frame is accepted");
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start) && output.sequence == 1,
+        "first Direct window starts its sequence at one");
+
+    framecore::SourceDescriptor secondWindow = firstWindow;
+    secondWindow.sourceId = "windows-hwnd:200:8192";
+    expect(processor.submitFrame(
+        makeFrame(1, start + 1s), secondWindow, QStringLiteral("Direct")).succeeded(),
+        "a different Direct window is recognized as a new source despite the shared label");
+    expect(processor.tryGetNext(output, start + 1s),
+        "the first frame from the replacement Direct window is deliverable");
+    expect(output.sequence == 1,
+        "the replacement Direct window may restart its source sequence at one");
+    expect(output.sourceDescriptor.sourceId == secondWindow.sourceId,
+        "normalized output carries the replacement window identity");
+    expect(processor.temporalStats().droppedOutOfOrder == 0,
+        "the replacement window's first frame is not rejected as out of order");
+}
+
+void testReopenedSameSourceStartsFreshSessionStream()
+{
+    adaptor::AdaptorProcessor processor;
+    const auto start = Clock::time_point{} + 85s;
+
+    framecore::SourceDescriptor firstSession;
+    firstSession.sourceId = "camera://stable-device";
+    firstSession.sourceKind = framecore::SourceKind::Camera;
+    firstSession.sourceGeneration = 3;
+    firstSession.sourceSessionId = "capture-pipeline:10:3";
+
+    expect(processor.submitFrame(
+        makeFrame(1, start), firstSession, QStringLiteral("Webcam")).succeeded(),
+        "first worker session frame is accepted");
+    adaptor::NormalizedFrame output;
+    expect(processor.tryGetNext(output, start) && output.sequence == 1,
+        "first worker session starts at processing sequence one");
+
+    auto replacementSession = firstSession;
+    replacementSession.sourceGeneration = 4;
+    replacementSession.sourceSessionId = "capture-pipeline:11:4";
+    expect(processor.submitFrame(
+        makeFrame(1, start + 1s), replacementSession,
+        QStringLiteral("Webcam")).succeeded(),
+        "reopening the same physical device with a new session is accepted");
+    expect(processor.tryGetNext(output, start + 1s),
+        "first frame from replacement session is delivered");
+    expect(output.sequence == 1 &&
+           output.sourceDescriptor.sourceGeneration == 4 &&
+           output.sourceDescriptor.sourceSessionId == "capture-pipeline:11:4",
+        "replacement session provenance is preserved with a fresh temporal sequence");
+    expect(output.coordinateTransform->sourceGeneration == 4 &&
+           output.coordinateTransform->sourceSessionId == "capture-pipeline:11:4",
+        "coordinate transform is bound to the replacement worker session");
+    expect(processor.temporalStats().droppedOutOfOrder == 0,
+        "new session generation is not rejected as an out-of-order frame");
+}
+
 void testInvalidFrameDoesNotCorruptPendingOutput()
 {
     adaptor::AdaptorProcessor processor;
@@ -294,6 +397,8 @@ int main()
     testDisconnectClearsInputAndPendingOutput();
     testTemporaryForwardingPausePreservesAdaptorInput();
     testAdaptorFrameNumberCanBeIndependentFromSourceFrameNumber();
+    testDirectWindowIdentityStartsFreshStream();
+    testReopenedSameSourceStartsFreshSessionStream();
     testInvalidFrameDoesNotCorruptPendingOutput();
 
     std::cout << "All AdaptorProcessor tests passed.\n";

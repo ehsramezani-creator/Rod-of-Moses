@@ -3,12 +3,23 @@
 
 #include <opencv2/core.hpp>
 
-#include <cassert>
+#include <cstdlib>
 #include <chrono>
 #include <iostream>
 
 namespace
 {
+
+void check(bool condition, const char* expression, int line)
+{
+    if (condition)
+        return;
+
+    std::cerr << "[FAIL] Line " << line << ": " << expression << '\n';
+    std::abort();
+}
+
+#define CHECK(expression) check(static_cast<bool>(expression), #expression, __LINE__)
 
 framecore::StandardFrame makeFrame(
     std::uint64_t sequence,
@@ -30,17 +41,17 @@ void testSubmitFrameExposesFrameAndMetadata()
     auto frame = makeFrame(42, capturedAt);
     frame.displayFrameNumber = 77;
 
-    assert(adapter.submitFrame(frame, QStringLiteral("WEBCam"), true));
-    assert(adapter.hasFrame());
-    assert(adapter.latestFrame() != nullptr);
-    assert(adapter.latestFrame()->sequence == 42);
-    assert(adapter.latestInfo().frameNumber == 77);
-    assert(adapter.latestInfo().sourceName == QStringLiteral("WEBCam"));
-    assert(adapter.latestInfo().connectionStatus == QStringLiteral("Connected"));
-    assert(adapter.latestInfo().width == 320);
-    assert(adapter.latestInfo().height == 240);
-    assert(adapter.latestInfo().frameAvailable);
-    assert(adapter.latestInfo().pixelFormat == QStringLiteral("BGR8 (CV_8UC3)"));
+    CHECK(adapter.submitFrame(frame, QStringLiteral("WEBCam"), true));
+    CHECK(adapter.hasFrame());
+    CHECK(adapter.latestFrame() != nullptr);
+    CHECK(adapter.latestFrame()->sequence == 42);
+    CHECK(adapter.latestInfo().frameNumber == 77);
+    CHECK(adapter.latestInfo().sourceName == QStringLiteral("WEBCam"));
+    CHECK(adapter.latestInfo().connectionStatus == QStringLiteral("Connected"));
+    CHECK(adapter.latestInfo().width == 320);
+    CHECK(adapter.latestInfo().height == 240);
+    CHECK(adapter.latestInfo().frameAvailable);
+    CHECK(adapter.latestInfo().pixelFormat == QStringLiteral("BGR8 (CV_8UC3)"));
 }
 
 void testSourceDescriptorIsPreservedAsMetadata()
@@ -54,18 +65,21 @@ void testSourceDescriptorIsPreservedAsMetadata()
     descriptor.sourceKind = framecore::SourceKind::Camera;
     descriptor.connectionKind = framecore::ConnectionKind::USB;
     descriptor.backendId = "Media Foundation";
+    descriptor.nominalFps = 59.94;
     descriptor.available = true;
     descriptor.identityStable = true;
 
-    assert(adapter.submitFrame(
+    CHECK(adapter.submitFrame(
         frame, descriptor, QStringLiteral("WEBCam"), true));
 
     const auto& info = adapter.latestInfo();
-    assert(info.sourceId == QStringLiteral("camera://stable-device-42"));
-    assert(info.sourceKind == QStringLiteral("Camera"));
-    assert(info.connectionKind == QStringLiteral("USB"));
-    assert(info.backendId == QStringLiteral("Media Foundation"));
-    assert(info.identityStable);
+    CHECK(info.sourceId == QStringLiteral("camera://stable-device-42"));
+    CHECK(info.sourceKind == QStringLiteral("Camera"));
+    CHECK(info.connectionKind == QStringLiteral("USB"));
+    CHECK(info.backendId == QStringLiteral("Media Foundation"));
+    CHECK(info.nominalFps > 59.9 && info.nominalFps < 60.0);
+    CHECK(info.fps == 0.0); // nominal capability is not measured arrival rate
+    CHECK(info.identityStable);
 }
 
 void testDisconnectedSourceCanRetainLastValidFrame()
@@ -74,15 +88,15 @@ void testDisconnectedSourceCanRetainLastValidFrame()
     const auto capturedAt = std::chrono::steady_clock::now();
     const auto frame = makeFrame(7, capturedAt);
 
-    assert(adapter.submitFrame(frame, QStringLiteral("Direct"), false));
+    CHECK(adapter.submitFrame(frame, QStringLiteral("Direct"), false));
 
     // Connection state and frame validity are independent pieces of information.
-    assert(adapter.hasFrame());
-    assert(adapter.latestFrame() != nullptr);
-    assert(adapter.latestFrame()->sequence == 7);
-    assert(adapter.latestInfo().frameAvailable);
-    assert(adapter.latestInfo().connectionStatus == QStringLiteral("Disconnected"));
-    assert(adapter.latestInfo().sourceName == QStringLiteral("Direct"));
+    CHECK(adapter.hasFrame());
+    CHECK(adapter.latestFrame() != nullptr);
+    CHECK(adapter.latestFrame()->sequence == 7);
+    CHECK(adapter.latestInfo().frameAvailable);
+    CHECK(adapter.latestInfo().connectionStatus == QStringLiteral("Disconnected"));
+    CHECK(adapter.latestInfo().sourceName == QStringLiteral("Direct"));
 }
 
 void testSecondFrameUpdatesMeasuredFps()
@@ -90,17 +104,18 @@ void testSecondFrameUpdatesMeasuredFps()
     adaptor::InputFrameAdapter adapter;
     const auto start = std::chrono::steady_clock::now();
 
-    assert(adapter.submitFrame(
+    CHECK(adapter.submitFrame(
         makeFrame(1, start), QStringLiteral("Direct"), true));
-    assert(adapter.latestInfo().fps == 0.0);
+    CHECK(adapter.latestInfo().fps == 0.0);
 
-    assert(adapter.submitFrame(
+    CHECK(adapter.submitFrame(
         makeFrame(2, start + std::chrono::milliseconds(40)),
         QStringLiteral("Direct"), true));
 
-    assert(adapter.latestInfo().fps > 24.0);
-    assert(adapter.latestInfo().fps < 26.0);
-    assert(adapter.latestInfo().frameNumber == 2);
+    CHECK(adapter.latestInfo().nominalFps == 0.0);
+    CHECK(adapter.latestInfo().fps > 24.0);
+    CHECK(adapter.latestInfo().fps < 26.0);
+    CHECK(adapter.latestInfo().frameNumber == 2);
 }
 
 void testInvalidFrameIsRejected()
@@ -108,25 +123,25 @@ void testInvalidFrameIsRejected()
     adaptor::InputFrameAdapter adapter;
     framecore::StandardFrame invalid;
 
-    assert(!adapter.submitFrame(invalid, QStringLiteral("WEBCam"), true));
-    assert(!adapter.hasFrame());
-    assert(adapter.latestFrame() == nullptr);
+    CHECK(!adapter.submitFrame(invalid, QStringLiteral("WEBCam"), true));
+    CHECK(!adapter.hasFrame());
+    CHECK(adapter.latestFrame() == nullptr);
 }
 
 void testClearResetsAdapterState()
 {
     adaptor::InputFrameAdapter adapter;
-    assert(adapter.submitFrame(
+    CHECK(adapter.submitFrame(
         makeFrame(1, std::chrono::steady_clock::now()),
         QStringLiteral("Recorded"), true));
 
     adapter.clear();
 
-    assert(!adapter.hasFrame());
-    assert(adapter.latestFrame() == nullptr);
-    assert(!adapter.latestInfo().frameAvailable);
-    assert(adapter.latestInfo().sourceName == QStringLiteral("Unknown"));
-    assert(adapter.latestInfo().fps == 0.0);
+    CHECK(!adapter.hasFrame());
+    CHECK(adapter.latestFrame() == nullptr);
+    CHECK(!adapter.latestInfo().frameAvailable);
+    CHECK(adapter.latestInfo().sourceName == QStringLiteral("Unknown"));
+    CHECK(adapter.latestInfo().fps == 0.0);
 }
 
 void testAdapterOwnsIndependentImageData()
@@ -135,7 +150,7 @@ void testAdapterOwnsIndependentImageData()
     auto input = makeFrame(1, std::chrono::steady_clock::now());
     input.image.setTo(cv::Scalar(10, 20, 30));
 
-    assert(adapter.submitFrame(input, QStringLiteral("Direct"), true));
+    CHECK(adapter.submitFrame(input, QStringLiteral("Direct"), true));
 
     // Modifying the original image must not alter the adapter's copy.
     input.image.setTo(cv::Scalar(90, 80, 70));
@@ -143,9 +158,9 @@ void testAdapterOwnsIndependentImageData()
     const cv::Vec3b pixel =
         adapter.latestFrame()->image.at<cv::Vec3b>(0, 0);
 
-    assert(pixel[0] == 10);
-    assert(pixel[1] == 20);
-    assert(pixel[2] == 30);
+    CHECK(pixel[0] == 10);
+    CHECK(pixel[1] == 20);
+    CHECK(pixel[2] == 30);
 }
 
 } // namespace

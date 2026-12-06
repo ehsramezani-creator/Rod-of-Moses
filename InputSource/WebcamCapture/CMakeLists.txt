@@ -25,6 +25,7 @@ endif()
 
 # Reusable webcam capture library
 add_library(WebcamCapture STATIC
+    src/AsyncSourceReaderSession.cpp
     src/WebcamCapture.cpp
     src/WebcamFrameSource.cpp
     src/WindowsCameraDeviceProvider.cpp

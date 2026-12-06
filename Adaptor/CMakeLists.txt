@@ -14,6 +14,9 @@ if(NOT TARGET FrameCore)
 endif()
 
 add_library(Adaptor STATIC
+    include/Adaptor/FrameCoordinateTransform.h
+    include/Adaptor/ProjectiveCoordinateTransform.h
+    include/Adaptor/NormalizedFrame.h
     src/InputFrameAdapter.cpp
     src/ProcessingProfile.cpp
     src/AlgorithmInputSpec.cpp
@@ -133,6 +136,20 @@ if(BUILD_TESTING)
     add_test(
         NAME FrameNormalizerUnitTests
         COMMAND FrameNormalizerTests
+    )
+
+    # Projective mapping is a pure geometry contract and has no Qt/OpenCV dependency.
+    add_executable(ProjectiveCoordinateTransformTests
+        tests/ProjectiveCoordinateTransformTests.cpp
+    )
+    target_include_directories(ProjectiveCoordinateTransformTests
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_compile_features(ProjectiveCoordinateTransformTests PRIVATE cxx_std_20)
+    add_test(
+        NAME ProjectiveCoordinateTransformUnitTests
+        COMMAND ProjectiveCoordinateTransformTests
     )
 
     # TemporalController is deterministic and independent of Qt/capture sources.
