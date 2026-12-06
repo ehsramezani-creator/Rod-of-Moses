@@ -15,6 +15,14 @@ if(NOT TARGET FrameCore)
     )
 endif()
 
+if(NOT TARGET Threads::Threads)
+    message(FATAL_ERROR
+        "A-Webcam requires the platform thread target. "
+        "The parent InputSource build must call find_package(Threads REQUIRED) "
+        "before adding A-Webcam."
+    )
+endif()
+
 if(NOT OpenCV_FOUND)
     message(FATAL_ERROR
         "A-Webcam requires OpenCV 4. The parent InputSource build must call "
@@ -76,6 +84,8 @@ target_link_libraries(WebcamCapture
     PUBLIC
         FrameCore
         ${OpenCV_LIBS}
+    PRIVATE
+        Threads::Threads
 )
 
 if(WIN32)

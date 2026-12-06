@@ -16,7 +16,7 @@ namespace webcam_detail
 
 // Creates the private Source Reader callback with its initial COM reference.
 // The caller owns that reference and must call Release().
-IMFSourceReaderCallback* createAsyncSourceReaderCallback(
+[[nodiscard]] IMFSourceReaderCallback* createAsyncSourceReaderCallback(
     std::shared_ptr<AsyncFrameState> state) noexcept;
 
 } // namespace webcam_detail

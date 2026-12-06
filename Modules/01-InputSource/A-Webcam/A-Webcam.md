@@ -90,6 +90,7 @@ find_package(OpenCV 4 REQUIRED COMPONENTS
     imgproc
     videoio
 )
+find_package(Threads REQUIRED)
 ```
 
 OpenCV and FrameCore are public usage requirements because their types appear in the public Webcam interface.
@@ -113,7 +114,7 @@ Qt 6 is used by application/UI and pipeline layers, not this provider library. W
 
 ## 6. CMake integration contract
 
-The static target is `WebcamCapture`. The module CMake requires the parent to define `FrameCore` and discover OpenCV before adding A-Webcam. It does not create fallback shared targets, discover project-wide dependencies, add sibling directories, or create tests/demo executables.
+The static target is `WebcamCapture`. The module CMake requires the parent to define `FrameCore`, discover OpenCV and provide `Threads::Threads` before adding A-Webcam. It does not create fallback shared targets, discover project-wide dependencies, add sibling directories, or create tests/demo executables.
 
 On Windows, Media Foundation and COM import libraries are linked privately. FrameCore and OpenCV are public because public headers expose their types.
 
