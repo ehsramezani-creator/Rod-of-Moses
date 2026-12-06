@@ -19,9 +19,9 @@ public:
     RecordedFrameSource(const RecordedFrameSource&) = delete;
     RecordedFrameSource& operator=(const RecordedFrameSource&) = delete;
 
-    bool open() override;
-    bool read(framecore::RawFrame& frame) override;
-    bool isOpened() const override;
+    [[nodiscard]] bool open() override;
+    [[nodiscard]] bool read(framecore::RawFrame& frame) override;
+    [[nodiscard]] bool isOpened() const override;
     void close() noexcept override;
 
     std::string name() const override;
@@ -39,18 +39,18 @@ public:
     // Zero-based index of the most recently decoded frame; zero before first read.
     std::uint64_t currentFrameNumber() const;
 
-    bool seekMilliseconds(double milliseconds);
+    [[nodiscard]] bool seekMilliseconds(double milliseconds);
 
     // Configure the selected half-open media interval [start, end).
-    bool setRangeMilliseconds(double startMilliseconds,
+    [[nodiscard]] bool setRangeMilliseconds(double startMilliseconds,
                               double endMilliseconds);
 
     double rangeStartMilliseconds() const;
     double rangeEndMilliseconds() const;
 
 private:
-    bool seekMillisecondsInternal(double milliseconds);
-    bool reopenAndSeekFrame(double framePosition);
+    [[nodiscard]] bool seekMillisecondsInternal(double milliseconds);
+    [[nodiscard]] bool reopenAndSeekFrame(double framePosition);
 
     std::string filePath_;
     cv::VideoCapture capture_;
