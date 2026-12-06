@@ -1,6 +1,6 @@
 # Direct input-source module.
 #
-# This directory is included by Modules/InputSource/CMakeLists.txt.
+# This directory is included by the 01-InputSource module's CMakeLists.txt.
 # The parent InputSource module is responsible for defining shared targets
 # (including FrameCore) before adding this directory.
 
@@ -11,7 +11,7 @@ endif()
 if(NOT TARGET FrameCore)
     message(FATAL_ERROR
         "Direct requires the shared FrameCore target. "
-        "Add the Common/FrameCore dependency before adding Modules/InputSource/Direct."
+        "Define the FrameCore target before adding the A-Direct module."
     )
 endif()
 
