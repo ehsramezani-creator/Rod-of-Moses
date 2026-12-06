@@ -63,7 +63,12 @@ public:
         std::lock_guard lock(mutex_);
         readPending_ = false;
         if (!stopping_ && status < 0)
+        {
             lastError_ = status;
+            latestFrame_.release();
+            frameCapturedAt_ = {};
+            frameAvailable_ = false;
+        }
         condition_.notify_all();
     }
 
@@ -85,7 +90,12 @@ public:
         if (!stopping_)
         {
             if (status < 0)
+            {
                 lastError_ = status;
+                latestFrame_.release();
+                frameCapturedAt_ = {};
+                frameAvailable_ = false;
+            }
             else if (endOfStream)
                 endOfStream_ = true;
             else if (!frame.empty() && lastError_ >= 0)
@@ -117,6 +127,7 @@ public:
     void completeFlush()
     {
         std::lock_guard lock(mutex_);
+        assert(stopping_);
         readPending_ = false;
         flushCompleted_ = true;
         condition_.notify_all();
