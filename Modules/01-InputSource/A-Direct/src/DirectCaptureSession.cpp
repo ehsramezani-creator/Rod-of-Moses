@@ -10,6 +10,7 @@ namespace framecore
 {
 using namespace winrt;
 using namespace winrt::Windows::Graphics::Capture;
+using namespace winrt::Windows::Graphics;
 using namespace winrt::Windows::Graphics::DirectX;
 using namespace winrt::Windows::Graphics::DirectX::Direct3D11;
 
