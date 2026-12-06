@@ -305,3 +305,106 @@ The following work is deliberately deferred where it depends on the shared Input
 9. Perform real playback, forward/backward seeking, EOF, replay and Stop/source-switch scenarios.
 
 **Current disposition:** The source-level review corrections that can be made within A-Recorded are applied. The module remains unbuilt, untested and not runtime-qualified. Rule 3 still requires a documented exception until the decoder/allocation policy can be controlled or measured; Rule 7 needs a shared-contract decision to distinguish EOF, range completion and decode failure; Rule 10 remains unverified until the v3 build, tests and static analysis infrastructure exist.
+
+## 17. Deferred completion plan — after all three input-source modules
+
+The work below is intentionally **deferred**. It is to be resumed only after all three input-source provider modules — `A-Recorded`, `A-Webcam`, and `A-Direct` — have completed their module-level implementation and the shared architecture and infrastructure make the work possible.
+
+This section records the remaining work so it can be completed systematically later. It is a plan, not evidence that these tasks have already been performed. No additional directories or files are required by this plan at this stage.
+
+### 17.1 Finalize shared InputSource contracts
+
+After all three providers are ready, review and finalize the shared contracts they depend on:
+
+- `IFrameSource` and its lifecycle and operation semantics.
+- `RawFrame`, `SourceDescriptor`, and media/arrival timestamp definitions.
+- Error reporting, including distinct semantics where appropriate for EOF, range completion, unavailable source, and decode/read failure.
+- Frame ownership, lifetime, copying and move semantics across provider and consumer boundaries.
+- The division of responsibility between shared FrameCore, the three providers, and `B-Common`.
+
+The contracts must allow each provider to remain independent. `B-Common` is for common orchestration/integration responsibilities belonging specifically to the InputSource module; contracts shared more broadly must be placed in the appropriate shared core layer. The final placement is an architecture decision to be made during this deferred review.
+
+### 17.2 Complete shared build integration
+
+Once the shared contracts and their ownership are settled:
+
+- Establish the FrameCore target and its public headers in the architecture-approved location.
+- Establish the parent `Modules/01-InputSource/CMakeLists.txt`.
+- Integrate `A-Recorded`, `A-Webcam`, and `A-Direct` as child modules without duplicating shared targets.
+- Verify OpenCV component discovery, include propagation, library linkage and compiler settings.
+- Verify that each child target depends only on its declared contracts and required libraries.
+
+Do not create placeholder targets merely to make a child module appear buildable. The parent must define real shared dependencies before adding the provider subdirectories.
+
+### 17.3 Establish project-level Recorded tests
+
+Keep tests outside the runtime provider directory, in the project-level test structure selected for v3. Add focused regression coverage for at least:
+
+- Opening valid, missing, unsupported and damaged media files.
+- Reading sequential frames and checking output image validity.
+- EOF behavior and repeated reads after EOF.
+- Seeking to valid, invalid, before-range, and end-exclusive positions.
+- Setting, changing and rejecting invalid playback ranges.
+- Timestamp presence, absence, units, clock domain and consistency.
+- Frame number and metadata behavior when backend properties are unavailable.
+- Decode failures and exceptions.
+- Clearing stale image and timestamp output on every unsuccessful read.
+- Frame storage ownership and lifetime after the local decode buffer is destroyed.
+- Reopening, closing repeatedly, and recovery after EOF where supported.
+
+Use deterministic generated fixtures where practical; do not make tests depend on an unavailable external media file or a particular codec unless the test explicitly qualifies that backend.
+
+### 17.4 Complete the evidence-based Power of 10 review
+
+Revisit all ten rules against the final shared contracts and implementation of all three providers. For A-Recorded, explicitly close or document these outstanding points:
+
+- Rule 1: inspect call paths and verify the absence of recursion, not only the absence of explicit recursion syntax in one source file.
+- Rule 2: assess blocking behavior and lifecycle limits of OpenCV backend calls; do not claim bounded execution without enforceable evidence.
+- Rule 3: identify and measure or document allocations in OpenCV decoding, `cv::Mat`, and standard-library operations; record justified exceptions where allocation cannot be controlled.
+- Rule 4: run function-length and complexity measurements and review any outliers while preserving cohesive file responsibilities.
+- Rule 5: review meaningful invariants and assertions; do not add artificial assertions merely to meet a numeric density target.
+- Rule 6: review variable and object scope.
+- Rule 7: verify input validation, checked return values and the final shared error/EOF contract; ensure callers cannot silently discard important results.
+- Rule 8: review preprocessor use and conditional compilation.
+- Rule 9: review pointer use, ownership, lifetime and indirection.
+- Rule 10: run the selected compiler warnings and static-analysis tools and retain their actual reports.
+
+The result must distinguish verified rules, partial compliance, justified exceptions and items that remain unverified. Do not describe a source inspection as a formal proof or certification.
+
+### 17.5 Build, test and automate with GitHub Actions
+
+After parent build and test infrastructure exists:
+
+- Configure and build Debug.
+- Configure and build Release.
+- Run the project-level test suite in both configurations.
+- Run the selected static-analysis checks.
+- Retain compiler, test and analyzer logs/reports as workflow artifacts or equivalent reviewable outputs.
+- Verify the workflow run for the exact final commit and record its URL and result.
+
+A successful smoke check is not a substitute for a full provider build and test run. Report skipped or blocked checks explicitly.
+
+### 17.6 Perform real-media and integration qualification
+
+When the shared InputSource integration is available:
+
+- Exercise representative real media, codecs and backend configurations.
+- Verify playback, pause/stop behavior as applicable, seeking in both directions, range boundaries, EOF and replay.
+- Exercise damaged/truncated media and unavailable metadata.
+- Check behavior with slow storage and long-running playback.
+- Integrate through the shared InputSource composition/worker boundary without adding worker, GUI, or protocol responsibilities to A-Recorded.
+- Verify source switching and lifecycle behavior alongside A-Webcam and A-Direct.
+- Record the tested environment, media/backend coverage, observed limitations and exact results.
+
+### 17.7 Completion criteria
+
+A-Recorded's deferred work is complete only when:
+
+1. Shared contracts and responsibility boundaries are documented and accepted.
+2. The parent build configures and builds the three providers without placeholder dependencies.
+3. Project-level Recorded regression tests exist and pass.
+4. The Power of 10 assessment is updated with measurable evidence and explicit exceptions.
+5. Debug/Release CI, tests and static analysis have completed successfully for the reviewed commit, with any limitations disclosed.
+6. Real-media and cross-provider integration qualification has been performed and recorded.
+
+Until these conditions can be evaluated, retain the current disposition: **source-level corrections applied; full build, tests, static analysis and runtime qualification pending**.
