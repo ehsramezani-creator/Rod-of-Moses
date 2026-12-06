@@ -126,8 +126,15 @@ void DirectCaptureSession::unregisterFrameArrived() noexcept
 
     try
     {
-        detail::ScopedOperationTimer timer(diagnostics_->frameArrivedUnregister);
-        framePool_.FrameArrived(frameArrivedToken_);
+        if (diagnostics_)
+        {
+            detail::ScopedOperationTimer timer(diagnostics_->frameArrivedUnregister);
+            framePool_.FrameArrived(frameArrivedToken_);
+        }
+        else
+        {
+            framePool_.FrameArrived(frameArrivedToken_);
+        }
     }
     catch (const hresult_error& error)
     {
@@ -146,8 +153,15 @@ void DirectCaptureSession::closeSession() noexcept
 
     try
     {
-        detail::ScopedOperationTimer timer(diagnostics_->sessionClose);
-        session_.Close();
+        if (diagnostics_)
+        {
+            detail::ScopedOperationTimer timer(diagnostics_->sessionClose);
+            session_.Close();
+        }
+        else
+        {
+            session_.Close();
+        }
     }
     catch (const hresult_error& error)
     {
@@ -166,8 +180,15 @@ void DirectCaptureSession::closeFramePool() noexcept
 
     try
     {
-        detail::ScopedOperationTimer timer(diagnostics_->framePoolClose);
-        framePool_.Close();
+        if (diagnostics_)
+        {
+            detail::ScopedOperationTimer timer(diagnostics_->framePoolClose);
+            framePool_.Close();
+        }
+        else
+        {
+            framePool_.Close();
+        }
     }
     catch (const hresult_error& error)
     {
