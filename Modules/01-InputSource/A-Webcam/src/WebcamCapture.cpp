@@ -339,27 +339,19 @@ struct WebcamCapture::WindowsCapture
         close();
     }
 
-    void close()
+    void drainCallbacks()
     {
-        if (ownerThread != std::thread::id{} &&
-            ownerThread != std::this_thread::get_id())
-        {
-            // COM interfaces and CoUninitialize are apartment/thread-affine.
-            // Fail fast rather than releasing them from an invalid thread.
-            std::terminate();
-        }
-        std::lock_guard sessionLock(sessionMutex);
         if (session)
         {
-            // The session keeps the Source Reader adapter and callback state
-            // alive until Flush/read completion and callback quiescence.
             session->close();
             session.reset();
+            return;
         }
-        else if (reader && state)
+        if (!state)
+            return;
+
+        if (reader)
         {
-            // Open can fail before the injectable session is constructed.
-            // Preserve the same conservative callback-lifetime fallback.
             state->beginFlush();
             const HRESULT flushResult =
                 reader->Flush(MF_SOURCE_READER_ALL_STREAMS);
@@ -367,13 +359,15 @@ struct WebcamCapture::WindowsCapture
                 state->waitForFlush();
             else
                 state->waitForReadAndCallbacks();
-        }
-        else if (state)
-        {
-            state->stopWithoutFlush();
-            state->waitForReadAndCallbacks();
+            return;
         }
 
+        state->stopWithoutFlush();
+        state->waitForReadAndCallbacks();
+    }
+
+    void releaseMediaFoundationResources()
+    {
         if (reader)
         {
             reader->Release();
@@ -385,7 +379,7 @@ struct WebcamCapture::WindowsCapture
         {
             const HRESULT shutdownStatus = mediaSource->Shutdown();
             if (FAILED(shutdownStatus))
-                OutputDebugStringA("A-Webcam: IMFMediaSource::Shutdown failed.\n");
+                OutputDebugStringA("A-Webcam: IMFMediaSource::Shutdown failed.\\n");
             mediaSource->Release();
             mediaSource = nullptr;
         }
@@ -393,7 +387,7 @@ struct WebcamCapture::WindowsCapture
         {
             const HRESULT shutdownStatus = MFShutdown();
             if (FAILED(shutdownStatus))
-                OutputDebugStringA("A-Webcam: MFShutdown failed.\n");
+                OutputDebugStringA("A-Webcam: MFShutdown failed.\\n");
             mediaFoundationStarted = false;
         }
         if (ownsCom)
@@ -401,7 +395,19 @@ struct WebcamCapture::WindowsCapture
             CoUninitialize();
             ownsCom = false;
         }
+    }
 
+    void close()
+    {
+        if (ownerThread != std::thread::id{} &&
+            ownerThread != std::this_thread::get_id())
+        {
+            std::terminate();
+        }
+
+        std::lock_guard sessionLock(sessionMutex);
+        drainCallbacks();
+        releaseMediaFoundationResources();
         width = 0;
         height = 0;
         frameStride_ = 0;
@@ -506,7 +512,7 @@ struct WebcamCapture::WindowsCapture
         return hr;
     }
 
-    HRESULT configureReader()
+    HRESULT setRequestedMediaType()
     {
         if (!reader)
             return E_POINTER;
@@ -526,11 +532,13 @@ struct WebcamCapture::WindowsCapture
         }
         if (mediaType)
             mediaType->Release();
-        if (FAILED(hr))
-            return hr;
+        return hr;
+    }
 
+    HRESULT readFrameLayout()
+    {
         IMFMediaType* currentType = nullptr;
-        hr = reader->GetCurrentMediaType(
+        HRESULT hr = reader->GetCurrentMediaType(
             MF_SOURCE_READER_FIRST_VIDEO_STREAM, &currentType);
         if (FAILED(hr) || !currentType)
         {
@@ -575,7 +583,7 @@ struct WebcamCapture::WindowsCapture
             frameWidth > MaxFrameDimension || frameHeight > MaxFrameDimension ||
             frameWidth > static_cast<UINT32>(std::numeric_limits<int>::max()) ||
             frameHeight > static_cast<UINT32>(std::numeric_limits<int>::max()) ||
-            frameStride_ <= 0 ||
+            frameStride_ < static_cast<LONG>(frameWidth * 4U) ||
             frameStride_ > std::numeric_limits<int>::max() ||
             static_cast<std::size_t>(frameStride_) >
                 MaxFrameBufferBytes / static_cast<std::size_t>(frameHeight))
@@ -587,6 +595,14 @@ struct WebcamCapture::WindowsCapture
         height = static_cast<int>(frameHeight);
         state->setFrameSize(width, height, static_cast<int>(frameStride_));
         return S_OK;
+    }
+
+    HRESULT configureReader()
+    {
+        const HRESULT typeStatus = setRequestedMediaType();
+        if (FAILED(typeStatus))
+            return typeStatus;
+        return readFrameLayout();
     }
 
     bool startReader()
