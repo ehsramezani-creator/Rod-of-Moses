@@ -142,7 +142,7 @@ if(WIN32)
 
         add_executable(RecordedWorkerSessionTests
             ../src/RecordedWorkerSession.cpp
-            tests/RecordedWorkerSessionTests.cpp
+            ../tests/RecordedWorkerSessionTests.cpp
         )
         target_include_directories(RecordedWorkerSessionTests
             PRIVATE
