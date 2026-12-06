@@ -212,9 +212,9 @@ namespace
 
                 if (SUCCEEDED(sampleStatus) && sample && !endOfStream)
                 {
-                    const auto [width, height] = state_->frameSize();
+                    const auto [width, height, stride] = state_->frameSize();
                     sampleStatus = copySampleToBgr(
-                        sample, width, height, frameStride_, bgraScratch_, frame);
+                        sample, width, height, stride, bgraScratch_, frame);
                 }
             }
             catch (...)
@@ -501,8 +501,6 @@ struct WebcamCapture::WindowsCapture
             hr = MFGetAttributeSize(
                 currentType, MF_MT_FRAME_SIZE, &frameWidth, &frameHeight);
         }
-        if (currentType)
-            currentType->Release();
 
         constexpr UINT32 MaxFrameDimension = 16384U;
         constexpr std::size_t MaxFrameBufferBytes = 256U * 1024U * 1024U;
@@ -510,12 +508,15 @@ struct WebcamCapture::WindowsCapture
         if (SUCCEEDED(hr) && currentType &&
             SUCCEEDED(currentType->GetUINT32(MF_MT_DEFAULT_STRIDE, &strideAttribute)))
         {
-            frameStride_ = static_cast<LONG>(strideAttribute);
+            if (strideAttribute <= static_cast<UINT32>(std::numeric_limits<LONG>::max()))
+                frameStride_ = static_cast<LONG>(strideAttribute);
         }
         else if (frameWidth <= static_cast<UINT32>(std::numeric_limits<LONG>::max() / 4))
         {
             frameStride_ = static_cast<LONG>(frameWidth * 4U);
         }
+        if (currentType)
+            currentType->Release();
 
         if (FAILED(hr) || frameWidth == 0 || frameHeight == 0 ||
             frameWidth > MaxFrameDimension || frameHeight > MaxFrameDimension ||
@@ -530,7 +531,7 @@ struct WebcamCapture::WindowsCapture
 
         width = static_cast<int>(frameWidth);
         height = static_cast<int>(frameHeight);
-        state->setFrameSize(width, height);
+        state->setFrameSize(width, height, static_cast<int>(frameStride_));
 
         // The injectable session owns read scheduling and preserves the
         // Source Reader adapter until callback quiescence during close.
