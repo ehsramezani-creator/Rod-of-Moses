@@ -31,6 +31,28 @@ namespace webcam_detail
 {
 namespace
 {
+    class CallbackActivityGuard final
+    {
+    public:
+        explicit CallbackActivityGuard(
+            webcam_detail::AsyncFrameState& state) noexcept
+            : state_(state)
+        {
+            state_.beginCallback();
+        }
+
+        ~CallbackActivityGuard()
+        {
+            state_.endCallback();
+        }
+
+        CallbackActivityGuard(const CallbackActivityGuard&) = delete;
+        CallbackActivityGuard& operator=(const CallbackActivityGuard&) = delete;
+
+    private:
+        webcam_detail::AsyncFrameState& state_;
+    };
+
     HRESULT copySampleToBgr(
         IMFSample* sample,
         int width,
@@ -195,7 +217,7 @@ namespace
             LONGLONG,
             IMFSample* sample) override
         {
-            state_->beginCallback();
+            CallbackActivityGuard callbackGuard(*state_);
             const auto capturedAt = webcam_detail::AsyncFrameState::Clock::now();
             HRESULT sampleStatus = status;
             cv::Mat frame;
@@ -228,21 +250,19 @@ namespace
                 static_cast<std::int32_t>(sampleStatus),
                 endOfStream,
                 capturedAt);
-            state_->endCallback();
             return S_OK;
         }
 
         HRESULT STDMETHODCALLTYPE OnFlush(DWORD) override
         {
-            state_->beginCallback();
+            CallbackActivityGuard callbackGuard(*state_);
             state_->completeFlush();
-            state_->endCallback();
             return S_OK;
         }
 
         HRESULT STDMETHODCALLTYPE OnEvent(DWORD, IMFMediaEvent* event) override
         {
-            state_->beginCallback();
+            CallbackActivityGuard callbackGuard(*state_);
             HRESULT eventStatus = S_OK;
             if (!event)
             {
@@ -270,7 +290,6 @@ namespace
                 // source failure; Media Foundation distinguishes it from MEError.
             }
             state_->completeEventStatus(static_cast<std::int32_t>(eventStatus));
-            state_->endCallback();
             return S_OK;
         }
 
@@ -523,7 +542,9 @@ struct WebcamCapture::WindowsCapture
             frameWidth > static_cast<UINT32>(std::numeric_limits<int>::max()) ||
             frameHeight > static_cast<UINT32>(std::numeric_limits<int>::max()) ||
             frameStride_ <= 0 ||
-            static_cast<std::size_t>(frameStride_) * frameHeight > MaxFrameBufferBytes)
+            frameStride_ > std::numeric_limits<int>::max() ||
+            static_cast<std::size_t>(frameStride_) >
+                MaxFrameBufferBytes / static_cast<std::size_t>(frameHeight))
         {
             close();
             return false;
