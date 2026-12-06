@@ -1,0 +1,90 @@
+name: v3 InputSource Module Validation
+
+on:
+  push:
+    branches: [v3]
+    paths:
+      - "Modules/01-InputSource/**"
+      - ".github/workflows/v3-inputsource-module-validation.yml"
+      - "Documents/01-Power-of-10.md"
+  pull_request:
+    branches: [v3]
+    paths:
+      - "Modules/01-InputSource/**"
+      - ".github/workflows/v3-inputsource-module-validation.yml"
+      - "Documents/01-Power-of-10.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-inputsource-module-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  module-build-and-tests:
+    name: InputSource module (Windows / MSVC / ${{ matrix.build_type }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned vcpkg registry baseline
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/vcpkg
+          ref: a4f7741c53c97354fc43222fea17955c657dd549
+          path: vcpkg
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          $env:VCPKG_ROOT = "${{ github.workspace }}\vcpkg"
+          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed." }
+          "VCPKG_ROOT=$env:VCPKG_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure InputSource module
+        shell: pwsh
+        run: |
+          cmake -S Modules/01-InputSource -B build-inputsource -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          if ($LASTEXITCODE -ne 0) { throw "InputSource CMake configure failed." }
+
+      - name: Build all InputSource targets
+        shell: pwsh
+        run: |
+          cmake --build build-inputsource --config ${{ matrix.build_type }} --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "InputSource build failed." }
+
+      - name: Run InputSource tests
+        shell: pwsh
+        run: |
+          ctest --test-dir build-inputsource -C ${{ matrix.build_type }} --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw "InputSource CTest run failed." }
+
+      - name: Record application integration limitation
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            "# InputSource module validation",
+            "",
+            "Commit: $env:GITHUB_SHA",
+            "Configuration: ${{ matrix.build_type }}",
+            "",
+            "The module build validates FrameCore, provider libraries, B-Common process isolation, worker executable, and registered unit/integration tests.",
+            "The Qt application target is intentionally conditional on external Adaptor and AlgorithmManagementUi targets; this standalone module workflow does not claim to validate that application integration."
+          ) | Set-Content inputsource-validation-note.md
+
+      - name: Upload validation note
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inputsource-validation-note-${{ matrix.build_type }}
+          path: inputsource-validation-note.md
+          if-no-files-found: warn
