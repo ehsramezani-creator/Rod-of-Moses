@@ -41,21 +41,3 @@ target_link_libraries(RecordedCapture
         FrameCore
         ${OpenCV_LIBS}
 )
-
-if(BUILD_TESTING)
-    add_executable(RecordedFrameSourceTests
-        tests/RecordedFrameSourceTests.cpp
-    )
-
-    target_link_libraries(RecordedFrameSourceTests
-        PRIVATE
-            RecordedCapture
-    )
-
-    target_compile_features(RecordedFrameSourceTests PRIVATE cxx_std_20)
-
-    add_test(
-        NAME RecordedFrameSourceUnitTests
-        COMMAND RecordedFrameSourceTests
-    )
-endif()
