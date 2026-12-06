@@ -35,6 +35,18 @@ jobs:
       - name: Configure MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Initialize validation report
+        shell: pwsh
+        run: |
+          @(
+            "# v3 A-Direct validation report",
+            "",
+            "Commit: $env:GITHUB_SHA",
+            "",
+            "Workflow run: $env:GITHUB_RUN_ID",
+            ""
+          ) | Set-Content validation-report.md
+
       - name: Compile OperationTiming header smoke test
         shell: pwsh
         run: |
@@ -50,7 +62,7 @@ jobs:
           }
           '@
           Set-Content -Path timing_smoke.cpp -Value $probe -Encoding ascii
-          cl.exe /nologo /std:c++20 /W4 /WX /c timing_smoke.cpp /I "Modules/01-InputSource/A-Direct/include" /Fo:timing_smoke.obj
+          cl.exe /nologo /std:c++20 /EHsc /W4 /WX /c timing_smoke.cpp /I "Modules/01-InputSource/A-Direct/include" /Fo:timing_smoke.obj
           if ($LASTEXITCODE -ne 0) { throw "OperationTiming MSVC compile failed." }
 
       - name: Run lightweight Power of 10 source checks
