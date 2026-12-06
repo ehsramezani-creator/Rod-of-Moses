@@ -21,17 +21,21 @@ inline void recordOperationDuration(
 
     auto observed = timing.maxDurationNanoseconds.load(std::memory_order_relaxed);
 
-    // This is a monotonic atomic-maximum update. A strong compare/exchange
-    // avoids spurious retries; retries occur only when another caller has
-    // published a larger maximum. The number of retries is contention-
-    // dependent, so this telemetry update is an explicit Rule 2 exception.
-    while (observed < durationNanoseconds &&
-           !timing.maxDurationNanoseconds.compare_exchange_strong(
-               observed,
-               durationNanoseconds,
-               std::memory_order_relaxed,
-               std::memory_order_relaxed))
+    // Keep telemetry work bounded. Under sustained contention, a peak update
+    // may be missed; this counter is diagnostic telemetry, not control state.
+    constexpr int MaxCompareExchangeAttempts = 4;
+    for (int attempt = 0;
+         attempt < MaxCompareExchangeAttempts && observed < durationNanoseconds;
+         ++attempt)
     {
+        if (timing.maxDurationNanoseconds.compare_exchange_weak(
+                observed,
+                durationNanoseconds,
+                std::memory_order_relaxed,
+                std::memory_order_relaxed))
+        {
+            return;
+        }
     }
 }
 
