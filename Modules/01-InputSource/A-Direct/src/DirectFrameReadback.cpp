@@ -13,6 +13,41 @@
 
 namespace framecore
 {
+namespace
+{
+bool copyMappedFrame(
+    const D3D11_MAPPED_SUBRESOURCE& mapped,
+    UINT width,
+    UINT height,
+    RawFrame& frame,
+    DirectDiagnostics& diagnostics)
+{
+    const std::uint64_t minimumRowPitch =
+        static_cast<std::uint64_t>(width) * 4U;
+    if (!mapped.pData ||
+        static_cast<std::uint64_t>(mapped.RowPitch) < minimumRowPitch)
+    {
+        diagnostics.lastError.store(E_UNEXPECTED, std::memory_order_relaxed);
+        return false;
+    }
+
+    cv::Mat mappedBgra(
+        static_cast<int>(height),
+        static_cast<int>(width),
+        CV_8UC4,
+        mapped.pData,
+        static_cast<std::size_t>(mapped.RowPitch));
+    mappedBgra.copyTo(frame.image);
+    if (frame.image.empty())
+    {
+        diagnostics.lastError.store(E_FAIL, std::memory_order_relaxed);
+        return false;
+    }
+
+    frame.capturedAt = std::chrono::steady_clock::now();
+    return true;
+}
+}
 
 bool DirectFrameReadback::ensureSlot(
     ID3D11Device* device,
@@ -141,30 +176,8 @@ bool DirectFrameReadback::consumeSlot(
             [] { return true; },
             [&]
             {
-                const std::uint64_t minimumRowPitch =
-                    static_cast<std::uint64_t>(slot.width) * 4U;
-                if (!mapped.pData ||
-                    static_cast<std::uint64_t>(mapped.RowPitch) < minimumRowPitch)
-                {
-                    diagnostics.lastError.store(E_UNEXPECTED, std::memory_order_relaxed);
-                    return false;
-                }
-
-                cv::Mat mappedBgra(
-                    static_cast<int>(slot.height),
-                    static_cast<int>(slot.width),
-                    CV_8UC4,
-                    mapped.pData,
-                    static_cast<std::size_t>(mapped.RowPitch));
-                mappedBgra.copyTo(frame.image);
-                if (frame.image.empty())
-                {
-                    diagnostics.lastError.store(E_FAIL, std::memory_order_relaxed);
-                    return false;
-                }
-
-                frame.capturedAt = std::chrono::steady_clock::now();
-                return true;
+                return copyMappedFrame(
+                    mapped, slot.width, slot.height, frame, diagnostics);
             },
             &diagnostics.unmap);
     }
