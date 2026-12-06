@@ -71,7 +71,7 @@ private:
 
     bool ensureStagingTexture(ReadbackSlot& slot, ID3D11Texture2D* sourceTexture);
     bool consumePendingReadback(RawFrame& frame);
-    bool queueNextFrameReadback();
+    void queueNextFrameReadback();
     void resetReadbackSlots() noexcept;
 
     HWND window_ = nullptr;
