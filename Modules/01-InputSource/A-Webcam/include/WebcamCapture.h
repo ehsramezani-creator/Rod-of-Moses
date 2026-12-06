@@ -6,6 +6,10 @@
 #include <chrono>
 #include <memory>
 #include <string>
+
+// WebcamCapture is not thread-safe. On Windows, open/read/release and
+// destruction of an opened capture must occur on the same thread because
+// Media Foundation COM interfaces are apartment/thread-affine.
 #include <vector>
 
 class WebcamCapture
