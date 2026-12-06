@@ -133,10 +133,10 @@ This is a source-level review against `Documents/01-Power-of-10.md`, not a forma
 | 1 — Simple control flow | Partial | No explicit `goto`, `setjmp` or `longjmp`; full call-graph/indirect-recursion analysis not run. |
 | 2 — Bounded loops | Partial; shutdown exception | Device processing/probing capped at 64; COM activation cleanup follows the count returned by the OS API; pixel-copy loop is bounded by validated frame height and frame-size limits. Backend calls/callbacks are external. Flush and callback-drain waits remain unbounded because releasing COM callback state on timeout would risk use-after-free; bounded containment requires a parent process boundary. |
 | 3 — Dynamic allocation | Exception required | BGRA scratch storage is reused within the callback; the owned BGR output, OpenCV conversion internals, vectors, strings, `make_shared` and `make_unique` may still allocate. Windows input buffer size is capped at 256 MiB and exceptions in sample conversion are converted to failure. OpenCV allocator behavior and peak process memory are not measured. |
-| 4 — Short/cohesive functions | Partial | `WindowsCapture::open` is now an orchestration function delegating COM startup, source creation, reader creation and media-type configuration to cohesive helpers. `copySampleToBgr`, `WindowsCapture::close` and discovery still need a full complexity/line-count review. |
+| 4 — Short/cohesive functions | Partial; substantially improved | `WindowsCapture::open`, `close`, sample conversion and camera discovery now delegate to cohesive helpers. Most reviewed functions are at or below the approximate 60-line guide; `readFrameLayout` remains near the threshold. No automated complexity metric has run. |
 | 5 — Assertions | Partial | Frame-layout preconditions and callback-count invariants are asserted, with runtime validation/recovery kept separate. The complete function-by-function assertion review remains open; no meaningless two-assertions-per-function padding was added. |
 | 6 — Smallest scope | Source-level improvement | Mutable capture/callback state is instance-owned. WebcamCapture is explicitly non-thread-safe; an opened Windows capture enforces same-thread open/read/release/destruction to preserve COM apartment ownership. The host must honor that contract. |
-| 7 — Inputs/results | Improved; API exception remains | Frame dimensions, stride, buffer lengths and Media Foundation object creation results are checked. COM memory is released through RAII and shutdown HRESULT failures are sent to the Windows debug output. The shared bool read API still conflates no-frame and failure states. |
+| 7 — Inputs/results | Improved; API exception remains | Frame dimensions, stride, buffer lengths and Media Foundation object creation results are checked. COM-allocated strings and activation arrays use RAII; other COM interfaces use explicit release paths. Shutdown HRESULT failures are sent to Windows debug output. The shared bool read API still conflates no-frame and failure states. |
 | 8 — Preprocessor | Platform branches localized | Windows-specific implementation is isolated behind `_WIN32`; no project-specific macro metaprogramming. |
 | 9 — Pointers/ownership | Explicit platform exception | COM interface pointers and the COM callback are required by Media Foundation and remain localized in `src`. The Source Reader owns callback references; the module retains state/session resources until callback drain. |
 | 10 — Diagnostics/static analysis | Partially automated | A project-level standalone async-core test target and GitHub Actions Debug/Release workflow were added. The workflow does not compile the Windows Media Foundation implementation or the complete FrameCore-linked module. Static analysis and real-camera qualification remain pending. |
@@ -164,7 +164,7 @@ COM initialization and Media Foundation interface use are thread-affine. An open
 ### Not verified
 
 - Full v3 Debug/Release module configure/build (the parent FrameCore target is absent).
-- Execution result of the newly added GitHub Actions test workflow.
+- Latest Debug/Release GitHub Actions result for the most recent test commit.
 - Windows Media Foundation compile and real-camera tests.
 - Windows Media Foundation on supported Windows versions/drivers.
 - Non-Windows OpenCV backends or Windows OpenCV fallback.
