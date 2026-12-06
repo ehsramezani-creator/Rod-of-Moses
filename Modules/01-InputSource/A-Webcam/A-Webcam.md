@@ -18,11 +18,6 @@ A-Webcam/
 ├── include/
 │   ├── WebcamCapture.h
 │   ├── WebcamFrameSource.h
-│   ├── WindowsCameraDeviceProvider.h
-│   └── detail/
-│       ├── AsyncFrameState.h
-│       ├── AsyncSourceReaderCallback.h
-│       └── AsyncSourceReaderSession.h
 └── src/
     ├── AsyncSourceReaderSession.cpp
     ├── WebcamCapture.cpp
@@ -33,11 +28,11 @@ A-Webcam/
 | File | Responsibility |
 |---|---|
 | `WebcamCapture.h/.cpp` | Discover/open/read/release a camera and select its capture backend |
-| `WindowsCameraDeviceProvider.h/.cpp` | Enumerate Windows cameras and retrieve friendly names and symbolic-link identities |
+| `WindowsCameraDeviceProvider.h/.cpp` | Private Windows camera enumeration and device identity implementation |
 | `WebcamFrameSource.h/.cpp` | Adapt a selected camera to the shared FrameCore source contract |
-| `detail/AsyncFrameState.h` | Synchronize pending reads, latest-frame mailbox, callbacks, errors and flush state |
-| `detail/AsyncSourceReaderCallback.h` | Declare construction of the private COM Source Reader callback |
-| `detail/AsyncSourceReaderSession.h/.cpp` | Schedule asynchronous Source Reader reads and coordinate flush/callback draining |
+| `detail/AsyncFrameState.h` | Private synchronization for pending reads, latest-frame mailbox, callbacks, errors and flush state |
+| `detail/AsyncSourceReaderCallback.h` | Private declaration for constructing the COM Source Reader callback |
+| `detail/AsyncSourceReaderSession.h/.cpp` | Private scheduling of asynchronous Source Reader reads and flush/callback draining |
 
 The old `InputSource/WebcamCapture/main.cpp`, standalone `app/main.cpp`, `app/WebcamFrameIntegrationTest.cpp` and module-local tests are intentionally not copied. They are legacy/demo/test assets, not runtime provider responsibilities. Tests are deferred to the project-level test structure selected for v3.
 
@@ -114,7 +109,7 @@ Qt 6 is used by application/UI and pipeline layers, not this provider library. W
 
 ## 6. CMake integration contract
 
-The static target is `WebcamCapture`. The module CMake requires the parent to define `FrameCore`, discover OpenCV and provide `Threads::Threads` before adding A-Webcam. It does not create fallback shared targets, discover project-wide dependencies, add sibling directories, or create tests/demo executables.
+The static target is `WebcamCapture`. Private implementation headers are stored under `src/` and are not exposed through the public include directory. The module CMake requires the parent to define `FrameCore`, discover OpenCV and provide `Threads::Threads` before adding A-Webcam. It does not create fallback shared targets, discover project-wide dependencies, add sibling directories, or create tests/demo executables.
 
 On Windows, Media Foundation and COM import libraries are linked privately. FrameCore and OpenCV are public because public headers expose their types.
 

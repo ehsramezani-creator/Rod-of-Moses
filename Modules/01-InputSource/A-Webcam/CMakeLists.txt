@@ -53,12 +53,12 @@ add_library(WebcamCapture STATIC
 
     include/WebcamCapture.h
     include/WebcamFrameSource.h
-    include/WindowsCameraDeviceProvider.h
 
-    # Internal implementation headers; not module-level contracts.
-    include/detail/AsyncFrameState.h
-    include/detail/AsyncSourceReaderCallback.h
-    include/detail/AsyncSourceReaderSession.h
+    # Private implementation headers; not module-level contracts.
+    src/WindowsCameraDeviceProvider.h
+    src/detail/AsyncFrameState.h
+    src/detail/AsyncSourceReaderCallback.h
+    src/detail/AsyncSourceReaderSession.h
 )
 
 target_compile_features(WebcamCapture
