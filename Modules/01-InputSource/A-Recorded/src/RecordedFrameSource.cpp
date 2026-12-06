@@ -78,7 +78,7 @@ std::string fileNameFromPath(const std::string& path)
     return path.substr(separator + 1U);
 }
 
-void clearFrameOutput(framecore::RawFrame& frame) noexcept
+void clearFrameOutput(framecore::RawFrame& frame)
 {
     frame.image.release();
     frame.mediaTimestamp.reset();
