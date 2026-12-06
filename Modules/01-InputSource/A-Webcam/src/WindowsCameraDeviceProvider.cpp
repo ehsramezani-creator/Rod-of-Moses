@@ -143,10 +143,12 @@ WindowsCameraDeviceProvider::enumerate()
 
     attributes->Release();
 
-    if (FAILED(enumResult) || !activations)
+    if (!activations)
         return devices;
 
     ComPointerArray activationArray(activations, count);
+    if (FAILED(enumResult))
+        return devices;
 
     constexpr UINT32 MaxEnumeratedDevices = 64U;
     const UINT32 boundedCount = std::min(count, MaxEnumeratedDevices);
