@@ -2,6 +2,8 @@
 #include "detail/AsyncSourceReaderSession.h"
 
 #include <cstdlib>
+#include <future>
+#include <thread>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -65,6 +67,35 @@ namespace
         std::shared_ptr<webcam_detail::AsyncFrameState> state_;
     };
 
+    class SignaledFlushOperations final
+        : public webcam_detail::IAsyncSourceReaderOperations
+    {
+    public:
+        SignaledFlushOperations(
+            std::shared_ptr<webcam_detail::AsyncFrameState> state,
+            std::promise<void>& flushSignal) noexcept
+            : state_(std::move(state)),
+              flushSignal_(flushSignal)
+        {
+        }
+
+        [[nodiscard]] std::int32_t readSample() noexcept override
+        {
+            return 0;
+        }
+
+        [[nodiscard]] std::int32_t flush() noexcept override
+        {
+            state_->completeFlush();
+            flushSignal_.set_value();
+            return 0;
+        }
+
+    private:
+        std::shared_ptr<webcam_detail::AsyncFrameState> state_;
+        std::promise<void>& flushSignal_;
+    };
+
     void testFrameDelivery()
     {
         webcam_detail::AsyncFrameState state;
@@ -79,17 +110,17 @@ namespace
 
         cv::Mat actual;
         webcam_detail::AsyncFrameState::Clock::time_point actualTime{};
-        assert(state.takeFrame(actual, actualTime));
-        assert(actual.rows == 2);
-        assert(actual.cols == 2);
-        assert(actualTime == capturedAt);
+        require(state.takeFrame(actual, actualTime));
+        require(actual.rows == 2);
+        require(actual.cols == 2);
+        require(actualTime == capturedAt);
     }
 
     void testFaultDiscardsPendingFrame()
     {
         webcam_detail::AsyncFrameState state;
         state.setFrameSize(2, 2, 8);
-        assert(state.beginRead());
+        require(state.beginRead());
 
         cv::Mat frame(2, 2, CV_8UC3);
         state.completeRead(
@@ -99,10 +130,10 @@ namespace
 
         cv::Mat actual;
         webcam_detail::AsyncFrameState::Clock::time_point capturedAt{};
-        assert(!state.takeFrame(actual, capturedAt));
-        assert(actual.empty());
-        assert(capturedAt == webcam_detail::AsyncFrameState::Clock::time_point{});
-        assert(state.hasError());
+        require(!state.takeFrame(actual, capturedAt));
+        require(actual.empty());
+        require(capturedAt == webcam_detail::AsyncFrameState::Clock::time_point{});
+        require(state.hasError());
     }
 
     void testSessionFlushAndClose()
@@ -112,7 +143,7 @@ namespace
         webcam_detail::AsyncSourceReaderSession session(
             state, std::move(operations));
 
-        assert(session.start());
+        require(session.start());
         state->beginCallback();
         cv::Mat frame(2, 2, CV_8UC3);
         state->completeRead(
@@ -122,12 +153,36 @@ namespace
 
         cv::Mat received;
         webcam_detail::AsyncFrameState::Clock::time_point capturedAt{};
-        assert(session.read(received, capturedAt));
-        assert(!received.empty());
-        assert(session.isOpened());
+        require(session.read(received, capturedAt));
+        require(!received.empty());
+        require(session.isOpened());
 
         session.close();
-        assert(!session.isOpened());
+        require(!session.isOpened());
+    }
+
+    void testCloseWaitsForActiveCallback()
+    {
+        auto state = std::make_shared<webcam_detail::AsyncFrameState>();
+        std::promise<void> flushSignal;
+        auto flushStarted = flushSignal.get_future();
+        auto operations = std::make_unique<SignaledFlushOperations>(
+            state, flushSignal);
+        webcam_detail::AsyncSourceReaderSession session(
+            state, std::move(operations));
+
+        require(session.start());
+        state->beginCallback();
+
+        std::thread closeThread([&session]
+        {
+            session.close();
+        });
+
+        flushStarted.wait();
+        state->endCallback();
+        closeThread.join();
+        require(!session.isOpened());
     }
 
     void testFailedFlushDrainsOutstandingRead()
@@ -137,10 +192,10 @@ namespace
         webcam_detail::AsyncSourceReaderSession session(
             state, std::move(operations));
 
-        assert(session.start());
+        require(session.start());
         session.close();
-        assert(!session.isOpened());
-        assert(state->isStopping());
+        require(!session.isOpened());
+        require(state->isStopping());
     }
 }
 
@@ -150,5 +205,6 @@ int main()
     testFaultDiscardsPendingFrame();
     testSessionFlushAndClose();
     testFailedFlushDrainsOutstandingRead();
+    testCloseWaitsForActiveCallback();
     return 0;
 }
