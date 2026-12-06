@@ -46,6 +46,7 @@ bool DirectFrameSource::open()
     diagnostics_->lastReadStage.store(0, std::memory_order_relaxed);
     diagnostics_->lastError.store(S_OK, std::memory_order_relaxed);
     diagnostics_->lastOpenError.store(S_OK, std::memory_order_relaxed);
+    diagnostics_->lastCleanupError.store(S_OK, std::memory_order_relaxed);
 
     if (!window_ || !IsWindow(window_))
     {
@@ -150,7 +151,10 @@ void DirectFrameSource::queueNextFrameReadback()
     diagnostics_->lastReadStage.store(2, std::memory_order_relaxed);
     const auto contentSize = capturedFrame.ContentSize();
     if (contentSize.Width <= 0 || contentSize.Height <= 0)
+    {
+        diagnostics_->lastError.store(E_INVALIDARG, std::memory_order_relaxed);
         return;
+    }
 
     if (contentSize.Width != framePoolWidth_ ||
         contentSize.Height != framePoolHeight_)
@@ -174,7 +178,7 @@ void DirectFrameSource::queueNextFrameReadback()
 
     std::size_t slotIndex = 0;
     if (!readback_.ensureSlot(
-            deviceManager_.nativeDevice(), sourceTexture.get(), slotIndex))
+            deviceManager_.nativeDevice(), sourceTexture.get(), slotIndex, *diagnostics_))
     {
         return;
     }
