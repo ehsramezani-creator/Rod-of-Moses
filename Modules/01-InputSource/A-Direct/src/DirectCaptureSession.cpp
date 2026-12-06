@@ -3,6 +3,7 @@
 #ifdef _WIN32
 
 #include <windows.graphics.capture.interop.h>
+#include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Capture.h>
 #include <winrt/Windows.Graphics.DirectX.h>
 
