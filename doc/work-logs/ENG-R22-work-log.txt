@@ -47,7 +47,7 @@ Do not infer a hard-real-time guarantee or a numeric shutdown bound from a fake 
 
 ### Permission and environment boundaries
 
-- All Git writes for this task are restricted to `develop`. Never write to `main`, `master`, `hardstone`, or any other branch.
+- Ordinary project/documentation writes use permanent branch `develop`. Do not make direct development edits or commits on permanent stable branch `master`; a stable transfer from `develop` requires explicit Project Owner approval. A temporary branch may be created from `develop` only for isolated task work/testing and must be deleted after completion and safe integration/recording of its useful result, with no needed work left only on that temporary branch. `main` and `hardstone` references in this historical work log do not establish current branch roles.
 - Do not delete files or replace the owner’s local working copy.
 - The only authorized local project working-copy root is `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses`. No alternate clone/worktree is permitted.
 - Assistant-side GitHub inspection and edits do not execute Windows builds, CTest, GUI workflows, physical-device tests, profiling, Page Heap, or package launch.

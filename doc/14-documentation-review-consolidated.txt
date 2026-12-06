@@ -314,13 +314,15 @@ A headless CI build does not prove interactive GUI or physical webcam behavior.
 
 ## 9. Development and Git workflow
 
-### 9.1 Intended branch roles
+### 9.1 Current branch roles — Project Owner decision, 2026-12-06
 
-- `develop`: active development and integration branch.
-- `hardstone`: stable, verified promotion branch.
-- `master`: final/release branch; promotion is a separate decision requiring explicit authorization.
+- 'develop': only permanent development and integration branch; all ordinary project development and documentation edits occur here.
+- 'master': permanent stable branch; no direct development edits or commits are made there. A reviewed stable state may be transferred from 'develop' only with explicit Project Owner approval.
+- Temporary branches: may be created from 'develop' for isolated side development or temporary tests. They are non-permanent and are deleted after completion and safe integration/recording of useful results, provided no needed work remains only on the temporary branch.
 
-The observed branch topology in the 2026-11-18 audit did not match equivalent source trees: develop was a documentation-only tree, hardstone held the application/tools tree, and GitHub reported substantial divergence. The recorded counts and commit IDs are a historical snapshot, not live branch facts. The intended long-term topology remains an owner decision.
+The former 'hardstone' promotion role is historical, not current.
+
+The observed branch topology in the 2026-11-18 audit did not match equivalent source trees: develop was a documentation-only tree, hardstone held the application/tools tree, and GitHub reported substantial divergence. The recorded counts and commit IDs are a historical snapshot, not live branch facts. The 2026-12-06 Project Owner decision supersedes the earlier open topology question; the divergence observation and commit IDs remain historical evidence.
 
 Until that decision is made, do not merge, synchronize, reset, rebase, force-push, recreate, or delete branches, and do not promote implementation changes. Documentation work in this phase is confined to develop.
 
@@ -416,7 +418,7 @@ This list is a status summary, not authorization to resume automation implementa
 | R-08 | Closed — migrated | Research/context material is maintained in the current Game Agent topic and research workspace. |
 | R-09 | Closed — superseded rules reconciled | Later explicit instructions supersede older session-specific restrictions while durable safeguards remain. |
 | R-10 | **Open — owner decision** | Historical AI-tooling experiment is not a current adoption mandate. |
-| R-11 | **Resolved for current work scope** | Use develop only; hardstone and master remain read-only. This does not authorize synchronization or promotion. See document 10, Section 20. |
+| R-11 | **Resolved by Project Owner (2026-12-06)** | 'develop' is the permanent development branch; 'master' is the permanent stable branch with no direct development edits; temporary task branches may be created from 'develop' and deleted after completion and safe result integration/recording. Former 'hardstone' divergence and promotion records remain historical. See document 10. |
 | R-12 | Closed for tested scenarios | Local Debug/Release builds, 24/24 CTest in each, and user-confirmed manual source/session checks close only the scenarios tested. |
 | R-13 | Closed — documentation provenance reconciled | Current paths and branch-specific historical locations have been distinguished. |
 | R-14 | **Open — owner/maintenance decision** | Decide whether shared automation settings should be reintegrated or deliberately deferred. |
@@ -497,7 +499,7 @@ The user's latest local Debug/Release build and 24/24 CTest results were execute
 
 ### 15.3 Evidence and change boundary
 
-- Keep the documentation work on `develop`; do not change `hardstone` or `master`.
+- Perform documentation work on 'develop'. Do not make direct development edits on 'master'; update it only through an explicitly owner-approved stable transfer. Temporary branches are task-scoped and must be deleted after completion and safe result integration/recording.
 - Keep application-code validation evidence tied to the exact branch and commit that was actually tested.
 - Preserve the distinction between static inspection, automated tests, user-reported manual checks, and unverified implementation.
 - The automation workstream remains paused. Its open items are not permission to modify scripts, workflows, settings, or trigger cloud runs.

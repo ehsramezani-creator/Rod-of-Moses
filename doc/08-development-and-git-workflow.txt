@@ -3,13 +3,13 @@
 **Status:** Consolidated operating workflow; check for later user instructions before each session  
 **Created:** 2026-11-18
 
-## 1. Branch responsibilities
+## 1. Current branch responsibilities
 
-- `develop`: active development and integration branch.
-- `hardstone`: stable, verified promotion branch. Changes should arrive through reviewed promotion from develop after applicable validation.
-- `master`: final/release branch. Do not promote directly from develop; any release decision requires explicit authorization.
+- 'develop': the only permanent development branch. Perform all ongoing project development, integration, and ordinary documentation edits here.
+- 'master': the permanent stable branch. Do not develop, edit files, or make direct commits on this branch. Transfer a reviewed stable state from 'develop' only with explicit Project Owner approval.
+- **Temporary branches:** create from 'develop' only when an isolated side-development task or temporary test benefits from separation. They are non-permanent. When the task is complete, integrate or record its useful result on 'develop', verify no needed work remains only on the temporary branch, and delete it. Keep unfinished or unintegrated temporary work intact.
 
-The Project Owner's current direction (2026-11-23) is to work only on `develop`. Treat `hardstone` and `master` as read-only unless the owner separately authorizes a specific operation on them.
+These responsibilities are the Project Owner's current policy as of 2026-12-06. Historical branch names and topologies below are chronology only; they do not define the current workflow.
 
 ### Historical branch topology observation — 2026-11-18
 
@@ -23,15 +23,14 @@ The feature branch remained present at the integration checkpoint; its deletion 
 ## 2. Session workflow
 
 1. Inspect the current branch, HEAD, working tree, upstreams, and relevant history.
-2. Review the latest verified hardstone baseline and compare with develop where relevant; do not synchronize automatically.
+2. Use 'develop' as the current source of truth for active project work. Consult dated historical branch baselines only when the task specifically requires historical comparison; do not treat them as current development targets.
 3. Define a focused task and acceptance criteria.
 4. Read root `AGENTS.md` as the single repository instruction source. Use `doc/DEVELOPMENT-BACKLOG.txt` for all active/paused development task tracking. Durable project history belongs in document 01, review dispositions in document 10, and automation architecture and operating boundaries in document 09.
 5. Perform authorized changes on develop.
 6. Validate the changed material at the appropriate level.
 7. Review the exact diff and source references.
 8. Record verified results, unresolved questions, and remaining work.
-9. Promote to hardstone only through the approved review/validation path and explicit authorization.
-10. Treat master promotion as a separate release decision.
+9. If a stable release is required, transfer the reviewed state from 'develop' to 'master' only after explicit Project Owner approval. Do not use a former intermediate branch.
 
 ## 3. Change size and validation
 
@@ -49,9 +48,9 @@ For application changes, build/test and manual requirements remain separate; doc
 ## 4. Git safety
 
 - Inspect state before operations that can change refs or files.
-- Do not delete or rewrite branches, worktrees, stashes, or unrelated files.
+- Do not delete permanent branches, worktrees, stashes, or unrelated files. Delete a temporary task branch only after its work is complete, useful results are integrated or recorded on 'develop', and no needed work remains on it.
 - Do not use destructive operations (reset, clean, force-push, history rewrite) without explicit authorization.
-- Do not modify master or hardstone during this develop-only documentation phase.
+- Do not make direct development edits or commits on 'master'. The only permitted update is an explicitly owner-approved transfer of a reviewed stable state from 'develop'.
 - Preserve unrelated tracked files. Explicit owner-authorized additions, updates, or deletions within the active task scope are permitted.
 - Keep unrelated changes out of a task commit.
 - Never report a commit or validation as successful without observing the result.

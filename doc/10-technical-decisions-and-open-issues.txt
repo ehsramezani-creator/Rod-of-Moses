@@ -179,7 +179,7 @@ This crosswalk is the canonical current disposition of every R-item. Detailed ev
 | R-08 | **CLOSED — migrated** | Comparative-game notes, research links, caveats, and the research method/template references are represented in document 04 and the project-analysis workspace. The old source file is retired from develop and retained only as a provenance identity. |
 | R-09 | **CLOSED — superseded rules reconciled** | The old one-command-at-a-time and pause-after-checkpoint restrictions were superseded by later explicit user instructions. Durable safety, scope, preservation, and validation rules remain. |
 | R-10 | **DEFERRED BY OWNER (2026-11-24)** | The owner selected defer. The OpenCode/Ollama/model setup remains a dated experiment, not an adopted project toolchain; no installation, model selection/download, account connection, or pilot is authorized. Reopen only after a new explicit adoption decision. |
-| R-11 | **OPEN — owner decision required** | Develop/hardstone remain diverged with different tree roles. The intended long-term branch topology must be decided before code-development/promotion or implementation synchronization. |
+| R-11 | **CLOSED — superseded by owner decision (2026-12-06)** | Permanent branches are 'develop' (development) and 'master' (stable); temporary task branches may be created from 'develop' and deleted after completion and safe result integration/recording. Earlier develop/hardstone divergence is historical evidence only. |
 | R-12 | **CLOSED FOR TESTED SCENARIOS; NEW R-18 PATH OPEN** | Local Debug/Release builds, 24/24 CTest in each, and user-confirmed manual Direct/Recorded/Webcam lifecycle checks close the scenarios tested. A separate deactivate/change/reactivate path was identified by later static review and is tracked as R-18. This is not exhaustive race proof or automated GUI integration coverage. |
 | R-13 | **CLOSED — documentation provenance reconciled** | Current develop paths, historical hardstone source locations, and branch-specific checklist references are distinguished. |
 | R-14 | **OPEN — owner/maintenance decision** | Shared automation-settings integration was added and later removed. Decide whether to reintegrate it or leave it deferred; no active broken integration is asserted. |
@@ -275,7 +275,7 @@ A source section or file may be retired only when every durable fact, decision, 
 
 ## 18. Detailed automation review items and current handoff — 2026-11-19
 
-**Owner-directed status (updated 2026-12-01):** `develop` is the sole authorized write branch. The Project Owner authorizes task-scoped application source/module, automation, and documentation changes on `develop`, subject to the active backlog and architecture approval gates. `hardstone` and `master` remain read-only; `auto` is absent from the current branch list and must not be recreated. The Project Owner has authorized one bounded public `windows-latest` GitHub Actions validation cycle for AUTO-R07, including corrective reruns for defects discovered within that cycle. Use only standard public runners; no larger runners, paid fallback, quota/account/security-setting changes, GUI/hardware checks, clean-machine package acceptance, unrelated/future CI runs, or additional cloud spend. Preserve the $0 additional-cloud-spend constraint. See document 09, Sections 27.12–27.13 and the central backlog.
+**Owner-directed status (updated 2026-12-06):** 'develop' is the only permanent development branch; perform ordinary development, integration, and documentation edits there. 'master' is the permanent stable branch and must not receive direct development edits or commits; transfer a reviewed stable state from 'develop' only with explicit Project Owner approval. Temporary branches may be created from 'develop' for isolated side development or temporary tests and must be deleted after completion and safe integration/recording of useful results, provided no needed work remains only on the temporary branch. Historical 'hardstone'/'auto' references do not define current topology. The separate historical AUTO-R07 cloud authorization is not renewed by this branch-policy update; follow the current backlog and explicit validation permissions for any Actions run. Preserve the $0 additional-cloud-spend constraint.
 
 This section is the authoritative technical specification and evidence record for automation review items. Active task status and lifecycle are tracked in `doc/DEVELOPMENT-BACKLOG.txt` (AUTO-R07, AUTO-R10, AUTO-R14, AUTO-R15, and AUTO-R16). Section 15 remains the concise technical disposition crosswalk; this section provides requirements and evidence boundaries. Document 09 owns the broader automation architecture and historical technical analysis.
 
@@ -301,7 +301,7 @@ The following entries preserve the technical requirements and evidence boundarie
 - The staged future plan is in `doc/13-ai-agent-roadmap-EN.txt`. Developer Agent and Reviewer Agent roles, permission boundaries, model evaluation, and a limited reversible pilot remain unimplemented.
 - Reopen only after a new explicit owner decision to adopt. Additional cloud spend remains $0.
 
-#### R-11 — develop/hardstone branch topology — OPEN (owner decision; implementation prerequisite)
+#### R-11 — develop/hardstone branch topology — HISTORICAL OPEN ITEM (superseded by 2026-12-06 owner decision)
 
 - At the reviewed checkpoint, `develop` was a documentation-only tree (40 paths) and `hardstone` held the application/tools tree (244 paths); GitHub reported 125 commits of divergence.
 - The Project Owner must decide whether this split is intentional or whether application source was unintentionally removed/left behind, and define the intended integration topology.
@@ -453,7 +453,7 @@ The detailed dependency order, implementation tasks, acceptance criteria, cross-
 
 ### Branch-topology item
 
-**R-11 — RESOLVED for current work scope, not a branch synchronization claim.** The remediation integration made develop a full application/source/tools branch rather than the documentation-only tree observed on 2026-11-18. The Project Owner has directed that only develop be used; hardstone and master remain read-only. Historical divergence remains, and no promotion or synchronization is authorized.
+**R-11 — RESOLVED by the Project Owner's 2026-12-06 branch policy.** 'develop' is the permanent development branch and 'master' is the permanent stable branch; no direct development edits are made on 'master'. Temporary task branches may be created from 'develop' and deleted after their work is complete and useful results are integrated or recorded. The former 'hardstone' topology and its divergence are historical; they are not current branches or promotion steps.
 
 The automation items R-07, R-10, R-14, R-15, and R-16 remain OPEN and paused under the 2026-11-19 owner direction; their detailed records remain in document 09. The six engineering items R-18, R-19, R-21, R-22, R-27, and R-28 are tracked centrally in `doc/DEVELOPMENT-BACKLOG.txt` as ENG tasks. Older sections above are dated review evidence and must be read with this later disposition.
 
@@ -477,7 +477,7 @@ This document remains authoritative for technical decisions, issue evidence, and
 
 On 2026-11-24 the Project Owner temporarily authorized non-Windows automation investigation, documentation, and tooling changes on `auto` only, with application-source/module changes and Windows/cloud execution excluded. That scoped direction superseded the earlier develop-only direction at that time.
 
-The Project Owner's 2026-11-28 direction now supersedes the temporary scope: `develop` is the sole authorized write branch, and task-scoped application source/module, automation, and documentation changes are authorized there. `hardstone` and `master` remain read-only; the remote `auto` branch is no longer listed as of 2026-11-28. Do not recreate it or alter any residual local ref without owner direction. This does not authorize branch promotion, synchronization, deletion, or history rewriting.
+The Project Owner's 2026-12-06 branch policy supersedes this dated 2026-11-28 direction: 'develop' is the permanent development branch; 'master' is the permanent stable branch and receives no direct development edits; temporary task branches may be created from 'develop' and deleted after completion and safe integration/recording. The former 'hardstone' and 'auto' references in this dated review remain historical. The policy does not authorize a specific stable transfer or history rewrite.
 
 The technical decisions and acceptance gates for AUTO-R07, AUTO-R10, AUTO-R14, AUTO-R15, and AUTO-R16 remain in force as recorded in the backlog and document 09. In particular, Windows validation, hosted CI/cloud execution, account/security-setting changes, additional spend, and AI-tool adoption remain separately gated. Additional cloud spend remains $0.
 
@@ -530,7 +530,7 @@ This section supersedes older status summaries in Sections 8, 15, 18, and 20–2
 - **Engineering work:** ENG-R18, ENG-R19, ENG-R21, ENG-R22, ENG-R27, and ENG-R28 remain in the central backlog with their individual acceptance and approval gates. R-20, R-23, R-24, R-25, and R-26 are recorded as completed/implemented in Section 20 and must not be listed as remaining tasks without new evidence.
 - **Other gated work:** CV-EVAL and ALG-2B remain approval-gated; REL-VER and REL-DBG remain optional/non-blocking.
 
-`doc/DEVELOPMENT-BACKLOG.txt` is the sole authority for active task status, sequencing, blockers, and acceptance criteria. This section is a concise technical cross-reference, not a duplicate checklist. `develop` remains the sole authorized write branch; `hardstone` and `master` remain read-only. No branch promotion/synchronization, hosted CI/cloud action, account/security-setting change, or additional spend is authorized here.
+`doc/DEVELOPMENT-BACKLOG.txt` is the sole authority for active task status, sequencing, blockers, and acceptance criteria. This section is a concise technical cross-reference, not a duplicate checklist. 'develop' remains the permanent development branch; 'master' remains the permanent stable branch with no direct development edits. Temporary task branches follow the lifecycle stated in the current branch policy. No branch promotion/synchronization, hosted CI/cloud action, account/security-setting change, or additional spend is authorized here.
 
 ## 25. ENG-R19 architecture decision — ACCEPTED 2026-11-29
 

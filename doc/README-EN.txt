@@ -5,6 +5,16 @@
 **Branch:** develop  
 **Documentation baseline before this audit:** fdbc06c8b4c94f0bd9797b28dc2be221617543ac  
 **Historical application source baseline:** hardstone c71a3a0ea2c08f0c136bf80ed1b437a38753ab30
+
+## Current branch policy — 2026-12-06
+
+The repository has two permanent branches and may use task-scoped temporary branches. This policy supersedes earlier dated branch-topology descriptions in this document:
+
+- **'develop' — permanent development branch:** all ongoing project development, integration, and ordinary documentation edits are made here.
+- **'master' — permanent stable branch:** it preserves the stable project state. Do not develop, edit files, or make direct commits on 'master'. A stable, reviewed state may be transferred from 'develop' to 'master' only through an explicitly owner-approved promotion.
+- **Temporary branches — non-permanent task branches:** when an isolated side-development task or temporary test is useful, create a temporary branch from 'develop'. It is not a third permanent branch. After the task is complete, integrate or record its useful result on 'develop', verify that no needed work remains only on the temporary branch, and then delete that temporary branch. Preserve any temporary branch with unfinished or unintegrated work.
+
+Historical references to 'hardstone', 'auto', 'feature/*', 'promotion/*', or other former branches describe earlier repository states and must remain identifiable as history; they are not current permanent branch roles. References to branches in external repositories are outside this policy.
 **Pre-renaming develop baseline:** `a9a175c1d5c60ba754e963e6d36e91812a01e0a6`  
 **Scope:** Ten canonical topic documents (01–10), supporting remediation/AI-agent/process-isolation/diagnostics designs (11, 13, 16–18), and historical/supplemental records (12, 14–15), plus the external project-analysis workspace under doc/.
 
@@ -117,7 +127,7 @@ External sources listed in individual documents were consulted on 2026-11-18. Th
 - **Full chronology retained:** `doc/12-development-history-archive.txt` (original source identity: `doc/history.txt`).
 - **Review crosswalk:** `doc/10-technical-decisions-and-open-issues.txt`, Sections 14–19.
 
-The historical path inventory in `doc/15-historical-repository-tree-map.txt` was compared against the hardstone source tree, not the documentation-only develop tree. The develop/hardstone branch-topology decision remains open in document 10. The user-reported source-session manual checks remain valid for the scenarios tested, but a later static review found a distinct deactivate/change/reactivate generation risk (R-18). See documents 01, 02, 07, and 10.
+The historical path inventory in `doc/15-historical-repository-tree-map.txt` was compared against the hardstone source tree, not the documentation-only develop tree. The develop/hardstone topology described here is a historical audit context; the Project Owner resolved the current branch policy on 2026-12-06 as documented at the beginning of this README and in root AGENTS.md. The user-reported source-session manual checks remain valid for the scenarios tested, but a later static review found a distinct deactivate/change/reactivate generation risk (R-18). See documents 01, 02, 07, and 10.
 
 
 ## 9. Original-source disposition and retirement acceptance
@@ -159,7 +169,7 @@ The supplemental automation report has been fully distributed and retired. Its d
 
 ## 11. Prioritized remediation and verification plan — 2026-11-19
 
-`doc/11-prioritized-remediation-and-verification-plan-EN.txt` converts findings R-18 through R-30 into a dependency-ordered engineering plan, with implementation tasks, acceptance criteria, a cross-phase verification matrix, and a definition of done. It is a planning artifact, not authorization to change application code. Its first recommended implementation batch is R-20, R-18/R-29, R-23, R-30, and R-25. Application-code review remains anchored to the stated `hardstone` commit; all canonical plan maintenance occurs on `develop`.
+`doc/11-prioritized-remediation-and-verification-plan-EN.txt` converts findings R-18 through R-30 into a dependency-ordered engineering plan, with implementation tasks, acceptance criteria, a cross-phase verification matrix, and a definition of done. It is a planning artifact, not authorization to change application code. Its first recommended implementation batch is R-20, R-18/R-29, R-23, R-30, and R-25. That plan's original application-code review baseline is the stated historical `hardstone` commit; current source review and all canonical plan maintenance use `develop`.
 
 
 ## 12. Documentation maintenance checkpoint — 2026-11-20

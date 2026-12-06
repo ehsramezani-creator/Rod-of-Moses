@@ -7,6 +7,16 @@
 
 This document consolidates automation infrastructure, local development tooling plans, AI-assisted engineering policy, and safety controls. These tools support development; they must remain independent of the runtime application and its modules.
 
+## Current branch policy — 2026-12-06
+
+The repository has two permanent branches and may use task-scoped temporary branches. This policy supersedes earlier dated branch-topology descriptions in this document:
+
+- **'develop' — permanent development branch:** all ongoing project development, integration, and ordinary documentation edits are made here.
+- **'master' — permanent stable branch:** it preserves the stable project state. Do not develop, edit files, or make direct commits on 'master'. A stable, reviewed state may be transferred from 'develop' to 'master' only through an explicitly owner-approved promotion.
+- **Temporary branches — non-permanent task branches:** when an isolated side-development task or temporary test is useful, create a temporary branch from 'develop'. It is not a third permanent branch. After the task is complete, integrate or record its useful result on 'develop', verify that no needed work remains only on the temporary branch, and then delete that temporary branch. Preserve any temporary branch with unfinished or unintegrated work.
+
+Historical references to 'hardstone', 'auto', 'feature/*', 'promotion/*', or other former branches describe earlier repository states and must remain identifiable as history; they are not current permanent branch roles. References to branches in external repositories are outside this policy.
+
 ## 2. Cloud and local automation architecture
 
 The roadmap in `doc/adm.txt` originally proposed one coordinated workflow for:
@@ -124,7 +134,7 @@ This section records the latest automation-related dispositions from document 10
 
 - **R-07 — OPEN:** the failed cloud Windows CI runs `42486233737` and `44133290850` have no retrievable step logs, so their causes remain unknown. Local application Debug/Release builds and 24/24 CTest results reported on 2026-11-19 do not establish hosted CI, current automation-report integration, or clean-machine package validation.
 - **R-10 — OPEN:** the historical OpenCode/Ollama/model experiment is documented in this topic, but current adoption as the project's operating toolchain has not been reaffirmed by the project owner.
-- **R-11 — OPEN:** the develop/hardstone branch-topology decision remains with the project owner. No synchronization or implementation promotion is implied.
+- **R-11 — SUPERSEDED / CLOSED FOR CURRENT POLICY (2026-12-06):** the Project Owner has defined the permanent topology as 'develop' (development) and 'master' (stable), with temporary task branches created from 'develop' and deleted after completion and safe result integration/recording. Historical develop/hardstone divergence and promotion records remain chronology only.
 - **R-14 — OPEN:** shared-settings helper/configuration history is understood; whether to reintegrate or deliberately defer it remains an owner/maintenance decision. No active broken integration is claimed.
 - **R-15 — OPEN:** the current Native LDM path has a unique source snapshot but reuses the default build directory. CMake 4.3.1's source/cache identity check makes a second sequential Configure against that same build tree statically incompatible; runtime reproduction and the owner decision between per-run build trees and a stable source path remain outstanding. Validate two sequential and overlapping Windows runs after a design is approved.
 - **R-16 — OPEN:** the historical CMake 4.3.1 JUnit shape is established: root `testsuite`, `name="Win32-MSBuild"`, no aggregate `errors`, and an aggregate `disabled` count. The current parser's required `errors` attribute and missing `disabled` handling need a deliberate compatible correction; preserve unknown Errors as null, expose Disabled, and retain generic JUnit support. Fresh current-version Windows Debug/Release XML and regression coverage are still required.
@@ -152,11 +162,10 @@ Items described in the source documents as proposals or plans are not presented 
 
 - **Authoritative local repository path:** `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses` is the only approved active local working copy. All PowerShell examples, scripts, and automation instructions that refer to the repository root must use this exact path. The former path `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-active` is historical only and must never be used as an active project directory. Keep independent tool/dependency roots, build/package directories, and isolated test workspaces separate.
 - GitHub is the source of truth for code history, branches, change reviews, and CI execution.
-- The develop branch is used for active development and testing.
-- The hardstone branch is the stable, validated branch.
-- The master branch is the final/release branch; promotion to it is a separate decision requiring explicit approval.
-- The normal promotion path is: develop → Pull Request → hardstone.
-- Promotion from hardstone to master requires an explicit release decision.
+- 'develop' is the only permanent development branch and is used for active development, integration, testing, and ordinary documentation edits.
+- 'master' is the permanent stable branch. It receives no direct development edits; transfer a reviewed stable state from 'develop' only with explicit Project Owner approval.
+- Temporary task branches may be created from 'develop' for isolated side development or temporary tests. They are not permanent and are deleted after completion and after useful results are integrated or recorded on 'develop', provided no needed work remains only on the temporary branch.
+- The former 'hardstone' promotion path is historical and is not part of the current branch workflow.
 - No branch is to be synchronized automatically without first inspecting its differences.
 - Destructive operations or operations that alter branch/history state—including reset, clean, force-push, branch deletion, worktree deletion, and stash mutation—must not be performed without explicit authorization.
 - Pushes, final merges, and sensitive architectural changes require the project owner's approval.
@@ -900,7 +909,7 @@ This current-state note supersedes older OPEN/PAUSED summaries in Sections 4, 12
 - **AUTO-R14 — DEFERRED BY OWNER:** shared-settings helper/configuration pair remains preserved; resume only after the Windows gate and explicit owner reopening.
 - **AUTO-MAINT — OPEN / READ-ONLY:** periodic review only; no dependency merges or repository/security-setting changes.
 
-The 2026-11-28 branch direction makes `develop` the sole write branch and `hardstone`/`master` read-only. This does not authorize branch promotion/synchronization or hosted/cloud execution. `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task/status register; do not maintain a duplicate checklist here.
+The 2026-11-28 develop-only direction is superseded by the Project Owner's explicit 2026-12-06 branch policy: 'develop' is the permanent development branch; 'master' is the permanent stable branch with no direct development edits; temporary task branches may be created from 'develop' and deleted after completion and safe integration/recording. This policy does not itself authorize a particular stable transfer or hosted/cloud execution. 'doc/DEVELOPMENT-BACKLOG.txt' is the sole active task/status register; do not maintain a duplicate checklist here.
 
 
 ## 27.11 AUTO-MAINT read-only refresh — 2026-12-01

@@ -8,7 +8,17 @@
 
 Rod-of-Moses is a modular C++20 / CMake / Qt 6 Windows application intended to acquire image frames from multiple sources and prepare them for computer-vision algorithms. The target game context is World of Warcraft: Wrath of the Lich King 3.3.5a.
 
-The current application infrastructure must not be described as a completed autonomous WoW agent. The Game Agent capabilities and components in document 04 are a target/conceptual architecture, not a list of implemented Rod-of-Moses features. The hardstone code does include an experimental OpenCV Template Matching connector integrated into the GUI/dispatcher path; this is not semantic WoW perception or an autonomous agent.
+The current application infrastructure must not be described as a completed autonomous WoW agent.
+
+## Current branch policy — 2026-12-06
+
+The repository has two permanent branches and may use task-scoped temporary branches. This policy supersedes earlier dated branch-topology descriptions in this document:
+
+- **'develop' — permanent development branch:** all ongoing project development, integration, and ordinary documentation edits are made here.
+- **'master' — permanent stable branch:** it preserves the stable project state. Do not develop, edit files, or make direct commits on 'master'. A stable, reviewed state may be transferred from 'develop' to 'master' only through an explicitly owner-approved promotion.
+- **Temporary branches — non-permanent task branches:** when an isolated side-development task or temporary test is useful, create a temporary branch from 'develop'. It is not a third permanent branch. After the task is complete, integrate or record its useful result on 'develop', verify that no needed work remains only on the temporary branch, and then delete that temporary branch. Preserve any temporary branch with unfinished or unintegrated work.
+
+Historical references to 'hardstone', 'auto', 'feature/*', 'promotion/*', or other former branches describe earlier repository states and must remain identifiable as history; they are not current permanent branch roles. References to branches in external repositories are outside this policy. The Game Agent capabilities and components in document 04 are a target/conceptual architecture, not a list of implemented Rod-of-Moses features. At the historical 'hardstone' source baseline cited in this document, the code included an experimental OpenCV Template Matching connector integrated into the GUI/dispatcher path; this is not semantic WoW perception or an autonomous agent.
 
 ## 2. Source-of-truth hierarchy for status
 
@@ -1585,3 +1595,8 @@ The Project Owner removed DS-01 from deferral and authorized preparation of a co
 The proposal separates parent-side request/Stop/transport/termination/reap/pipe/pipeline telemetry from worker-side source/backend metrics. It defines operation correlation, typed outcome/cancellation classifications, QPC timing semantics, bounded snapshots, privacy constraints, protocol compatibility, Direct/WGC stage timings, Recorded/OpenCV operation timings, and Webcam/MF ReadSample/Flush/callback-quiescence/COM release evidence. Webcam OpenCV fallback remains a separate support and qualification case.
 
 This is design preparation only. The current worker protocol remains 1.2; no source, test, CMake, protocol, or workflow implementation was made. The proposed optional FrameCore diagnostics provider and protocol 1.3 extension are material cross-module contracts and require explicit Project Owner approval before implementation. No Build, CTest, GitHub Actions, GUI, physical-device, profiling, or package validation was performed for this checkpoint. ENG-R22 remains IN PROGRESS; all active backends remain Containment-only and not Bounded-qualified.
+
+
+## Current branch state — 2026-12-06
+
+GitHub currently reports exactly two permanent branches: 'develop' and 'master'. The Project Owner's current policy is defined at the beginning of this document and in root AGENTS.md: develop is the permanent development branch; master is the permanent stable branch and receives no direct development edits; temporary task branches may be created from develop and are deleted after completion and safe integration/recording of their results. Earlier counts and references to hardstone/auto/feature/promotion branches in the dated sections above are historical snapshots, not current branch inventory or current workflow instructions.
