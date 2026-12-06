@@ -302,6 +302,4 @@ The following work is deliberately deferred where it depends on the shared Input
 8. Integrate the module through the shared source factory and worker boundary without adding worker/protocol responsibilities to A-Recorded.
 9. Perform real playback, forward/backward seeking, EOF, replay and Stop/source-switch scenarios.
 
-
-
-**Current disposition:** A-Recorded has an initial v3 provider implementation and focused test definition. It is not yet build-validated, runtime-qualified, or Bounded-qualified.
+**Current disposition:** The source-level review and limited corrections are complete. A-Recorded remains unbuilt, untested and not runtime-qualified. Rules 3 and 5 require documented exceptions/follow-up, and Rule 10 has not been verified.
