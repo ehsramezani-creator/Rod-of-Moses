@@ -1,0 +1,48 @@
+name: v3 Webcam Core Tests
+
+on:
+  push:
+    branches: [v3]
+    paths:
+      - "Modules/01-InputSource/A-Webcam/**"
+      - "Tests/01-InputSource/A-Webcam/**"
+      - ".github/workflows/v3-webcam-core-tests.yml"
+  pull_request:
+    branches: [v3]
+    paths:
+      - "Modules/01-InputSource/A-Webcam/**"
+      - "Tests/01-InputSource/A-Webcam/**"
+      - ".github/workflows/v3-webcam-core-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  webcam-core-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake ninja-build libopencv-dev
+
+      - name: Configure
+        run: >
+          cmake -S Tests/01-InputSource/A-Webcam
+          -B build-webcam-tests
+          -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+
+      - name: Build
+        run: cmake --build build-webcam-tests --parallel 2
+
+      - name: Test
+        run: ctest --test-dir build-webcam-tests --output-on-failure
