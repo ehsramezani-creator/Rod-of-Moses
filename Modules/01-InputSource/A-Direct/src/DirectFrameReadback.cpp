@@ -17,10 +17,14 @@ namespace framecore
 bool DirectFrameReadback::ensureSlot(
     ID3D11Device* device,
     ID3D11Texture2D* sourceTexture,
-    std::size_t& slotIndex)
+    std::size_t& slotIndex,
+    DirectDiagnostics& diagnostics)
 {
     if (!device || !sourceTexture)
+    {
+        diagnostics.lastError.store(E_INVALIDARG, std::memory_order_relaxed);
         return false;
+    }
 
     const auto freeSlot = std::find_if(
         slots_.begin(), slots_.end(),
@@ -42,6 +46,7 @@ bool DirectFrameReadback::ensureSlot(
         description.MipLevels != 1 ||
         description.ArraySize != 1)
     {
+        diagnostics.lastError.store(DXGI_ERROR_UNSUPPORTED, std::memory_order_relaxed);
         return false;
     }
 
@@ -128,6 +133,7 @@ bool DirectFrameReadback::consumePending(
                     if (!mapped.pData ||
                         static_cast<std::uint64_t>(mapped.RowPitch) < minimumRowPitch)
                     {
+                        diagnostics.lastError.store(E_UNEXPECTED, std::memory_order_relaxed);
                         return false;
                     }
 
@@ -139,7 +145,10 @@ bool DirectFrameReadback::consumePending(
                         static_cast<std::size_t>(mapped.RowPitch));
                     mappedBgra.copyTo(frame.image);
                     if (frame.image.empty())
+                    {
+                        diagnostics.lastError.store(E_FAIL, std::memory_order_relaxed);
                         return false;
+                    }
 
                     frame.capturedAt = std::chrono::steady_clock::now();
                     return true;
