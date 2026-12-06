@@ -47,27 +47,26 @@ The historical \`RecordedPlayerWindow\` is a GUI consumer of the recorded source
 
 ## 3. Directory and file structure
 
-\`\`\`text
+```text
 A-Recorded/
 ├── A-Recorded.md
 ├── CMakeLists.txt
 ├── include/
 │   └── RecordedFrameSource.h
-├── src/
-│   └── RecordedFrameSource.cpp
-└── tests/
-    └── RecordedFrameSourceTests.cpp
-\`\`\`
+└── src/
+    └── RecordedFrameSource.cpp
+```
 
 | File | Single cohesive responsibility |
 |---|---|
-| \`CMakeLists.txt\` | Defines the RecordedCapture library and its focused test target |
-| \`include/RecordedFrameSource.h\` | Declares the public Recorded source API and its owned state |
-| \`src/RecordedFrameSource.cpp\` | Implements the OpenCV-backed recorded-file source lifecycle |
-| \`tests/RecordedFrameSourceTests.cpp\` | Exercises source metadata, frame ownership, seeking, range playback and lifecycle |
-| \`A-Recorded.md\` | Explains the module's design, behavior, boundaries and verification status |
+| `CMakeLists.txt` | Defines the reusable RecordedCapture library target |
+| `include/RecordedFrameSource.h` | Declares the public Recorded source API and its owned state |
+| `src/RecordedFrameSource.cpp` | Implements the OpenCV-backed recorded-file source lifecycle |
+| `A-Recorded.md` | Explains the module's design, behavior, boundaries and verification status |
 
-A file may contain multiple related functions. The implementation methods in \`RecordedFrameSource.cpp\` collectively implement one responsibility: the Recorded source provider. The code is not split into one file per function.
+There is deliberately no module-local test executable or test directory. Development tests are not runtime files and must be maintained outside this provider module if/when a central test location is established.
+
+A file may contain multiple related functions. The implementation methods in `RecordedFrameSource.cpp` collectively implement one responsibility: the Recorded source provider. The code is not split into one file per function.
 
 ## 4. Public contract
 
@@ -127,19 +126,21 @@ The module does not pre-read a frame during Open. A successful Open means the se
 
 ## 7. Frame-read flow
 
-For each call to \`read()\`:
+For each call to `read()`:
 
-1. Release the caller's previous output image and clear its previous media timestamp.
+1. Release the caller's previous output image and clear its previous media timestamp and arrival timestamp.
 2. Reject the operation if the capture is not open.
-3. Query the backend's pre-read media position.
-4. If the current position is known and has reached the exclusive range end, return false.
-5. Ask OpenCV to decode one frame into a local \`cv::Mat\`.
-6. Reject failed or empty decode output.
-7. Query the backend-reported post-decode media position.
-8. If that position is known and at/after the exclusive range end, discard the decoded frame.
-9. Move the decoded image into \`RawFrame::image\`.
-10. Attach a media timestamp only if the reported position is finite, nonnegative and safely representable in nanoseconds.
-11. Record \`capturedAt\` using \`std::chrono::steady_clock\`.
+3. Query the backend's pre-read media position. If the query throws or is unavailable, decoding may continue without a position-based boundary check.
+4. When a range is active and the pre-read position is known, reject a position before the inclusive start or at/after the exclusive end.
+5. Ask OpenCV to decode one frame into a local `cv::Mat`. A failed read, empty frame, or thrown exception returns false.
+6. Query the backend-reported post-decode media position. Failure to query it does not invalidate an otherwise decoded frame.
+7. Move the decoded image into `RawFrame::image`.
+8. Attach a media timestamp only if the reported position is finite, nonnegative and safely representable in nanoseconds.
+9. Record `capturedAt` using `std::chrono::steady_clock` only after a successful decode.
+
+The range is checked against the position reported before decoding. The post-decode position is not used to reject the frame because some backends report the decoder cursor after the frame; using that value as the frame's position can incorrectly discard the final frame inside a half-open range.
+
+If the backend cannot report a usable pre-read position, the provider cannot independently prove the range boundary for that read. Successful Seek acceptance is not proof of exact decoder positioning.
 
 A false return can mean EOF, range completion, a closed source, or a decode failure. The worker integration historically distinguishes Recorded EOF at its source-command boundary; the provider's bool interface itself does not encode those separate outcomes.
 
@@ -147,32 +148,35 @@ A false return can mean EOF, range completion, a closed source, or a decode fail
 
 Two different clocks are deliberately kept separate:
 
-- \`mediaTimestamp\`: a backend-reported position in the media timeline, converted to nanoseconds and marked \`MediaTimeline\`.
-- \`capturedAt\`: a monotonic steady-clock timestamp for the successful decode/arrival operation.
+- `mediaTimestamp`: a backend-reported position in the media timeline, converted to nanoseconds and marked `MediaTimeline`. It is sampled after decoding and may be approximate or represent the decoder cursor rather than exact frame PTS.
+- `capturedAt`: a monotonic steady-clock timestamp for the successful decode/arrival operation.
 
-The media timestamp is not guaranteed to be an exact container presentation timestamp (PTS). OpenCV backend behavior varies: some backends expose the decoded frame position after Read, while others may report a lagging or approximate position. A missing/invalid backend position produces no media timestamp; it is not fabricated as a valid zero timestamp.
+The media timestamp is not guaranteed to be an exact container presentation timestamp (PTS). OpenCV backend behavior varies. A missing/invalid backend position produces no media timestamp; it is not fabricated as a valid zero timestamp.
 
 ## 8. Seeking
 
-\`seekMilliseconds()\`:
+`seekMilliseconds()`:
 
 1. Requires an open capture and a finite, nonnegative target.
-2. Clamps the target to the reported duration when duration is known.
-3. Requires a finite positive nominal frame rate to derive a frame index.
-4. Calculates a frame index rounded upward so the selected frame is not intentionally earlier than the requested time.
-5. Detects a likely exhausted decoder using the reported frame count/position.
-6. If at EOF, reopens the file and seeks by frame index.
-7. Otherwise tries \`CAP_PROP_POS_MSEC\`, then \`CAP_PROP_POS_FRAMES\`, then a reopen-and-frame-seek fallback.
+2. When a range is active, rejects targets before its inclusive start or at/after its exclusive end.
+3. Clamps the target to the reported media duration when duration is known.
+4. Requires a finite positive nominal frame rate to derive a frame index.
+5. Calculates a frame index rounded upward so the selected frame is not intentionally earlier than the requested time.
+6. Detects a likely exhausted decoder using the reported frame count/position.
+7. If at EOF, reopens the file and seeks by frame index.
+8. Otherwise tries `CAP_PROP_POS_MSEC`, then `CAP_PROP_POS_FRAMES`, then a reopen-and-frame-seek fallback.
 
-A successful \`VideoCapture::set()\` is only the backend's acceptance signal. It is not proof that the next decoded frame has the exact requested timestamp. Codec, container, keyframe spacing, backend, and variable-frame-rate behavior can affect seek precision.
+The private `seekMillisecondsInternal()` performs the backend operation without applying the currently active range. It is used by `setRangeMilliseconds()` to seek to a proposed new start before committing the new interval.
+
+A successful `VideoCapture::set()` is only the backend's acceptance signal. It is not proof that the next decoded frame has the exact requested timestamp. Codec, container, keyframe spacing, backend, and variable-frame-rate behavior can affect seek precision.
 
 ## 9. Range selection
 
-\`setRangeMilliseconds(start, end)\` configures the half-open interval:
+`setRangeMilliseconds(start, end)` configures the half-open interval:
 
-\`\`\`text
+```text
 [startMilliseconds, endMilliseconds)
-\`\`\`
+```
 
 Validation requires:
 
@@ -183,9 +187,11 @@ Validation requires:
 - A known positive duration.
 - Start before duration and end no later than duration.
 
-The decoder is asked to seek to the new start before the stored range is updated. An invalid range or rejected seek does not commit the new range values. A backend may nevertheless have changed its internal decoder position while attempting a seek; callers should treat a failed seek as an unsuccessful operation, not as a guarantee that decoder position is unchanged.
+The decoder is asked to seek to the proposed start before the stored range is updated. The active range is committed only after the backend accepts that seek. Public `seekMilliseconds()` subsequently rejects targets outside the active interval.
 
-The read path checks both the pre-read and post-read backend-reported positions. Because those values are backend-dependent, exact boundary behavior must be qualified against each supported backend and media type.
+During reads, a known pre-read position outside the interval is rejected before decoding. If the backend does not report a usable position, exact range enforcement cannot be guaranteed by this provider. Backend-specific boundary behavior therefore remains a runtime qualification requirement.
+
+A failed seek does not guarantee that the backend decoder position is unchanged. Callers must treat a failed operation as failure and must not infer that the previous decoder position was preserved.
 
 ## 10. EOF, close and replay
 
@@ -220,42 +226,40 @@ The historical protocol was version 1.2. No protocol change is part of this modu
 
 The module defines the static library target:
 
-\`\`\`text
+```text
 RecordedCapture
-\`\`\`
+```
 
 Required dependencies:
 
 - C++20
-- Shared \`FrameCore\` target
-- OpenCV 4 components \`core\` and \`videoio\`
+- Shared `FrameCore` target, supplied by the future parent InputSource build
+- OpenCV 4 components `core` and `videoio`, configured by the parent build
 
-The CMake file intentionally fails if \`FrameCore\` has not already been defined by the parent project. It does not fabricate a placeholder target or silently create a second copy of shared contracts.
+The CMake file intentionally fails if `FrameCore` has not already been defined. It does not fabricate a placeholder target or silently create a second copy of shared contracts.
 
-When \`BUILD_TESTING\` is enabled, CMake registers:
-
-\`\`\`text
-RecordedFrameSourceUnitTests
-\`\`\`
+The module CMake file does not create a standalone player or test executable. It expects the parent build to have configured OpenCV and to expose the OpenCV include directories through the appropriate public dependency target. The parent InputSource/FrameCore build integration is intentionally not being implemented at this stage.
 
 There is no standalone GUI executable in this module. GUI composition is outside the provider's responsibility.
 
 ## 13. Power of 10 review
 
-This is a practical C++ review, not a formal certification or proof of compliance.
+This is a source-level assessment against `Documents/01-Power-of-10.md`, not a formal certification or proof of compliance. The original rules were primarily written for C; the repository document defines the project's practical C++ interpretation.
 
-| Rule | Current assessment |
-|---|---|
-| 1 — Simple control flow | No project-owned goto, setjmp/longjmp or recursion is introduced. RAII owns OpenCV capture lifetime. |
-| 2 — Bounded loops | The module has no explicit loops. OpenCV decoder internals and synchronous backend calls are outside the module's ability to bound. |
-| 3 — Dynamic allocation | The explicit per-frame \`clone()\` was removed. OpenCV decode/storage and downstream conversions may still allocate; no allocation-free claim is made. |
-| 4 — Short, cohesive functions | The source implementation is split into related lifecycle/metadata/seek/range methods. The source file retains one cohesive provider responsibility. |
-| 5 — Assertions | No artificial assertions were added. External media/backend values are checked through normal validation paths. |
-| 6 — Smallest scope | Local decode/metadata values are scoped to the operations that use them. |
-| 7 — Return values and inputs | OpenCV open/read/set results and metadata bounds are checked. Backend property semantics remain a qualification concern. |
-| 8 — Preprocessor | No project-specific preprocessor branching or complex macro system is introduced. |
-| 9 — Pointers | No raw pointer ownership or function-pointer dispatch is introduced in the provider. OpenCV owns its internal resources. |
-| 10 — Warnings and analysis | CMake enables strong compiler warnings. Actual MSVC build, warning review and static analysis have not yet run on v3. |
+| Rule | Assessment | Evidence and remaining gap |
+|---|---|---|
+| 1 — Simple control flow | Applicable — source-level pass | No project-owned `goto`, `setjmp`, `longjmp`, or recursive call path is present in the inspected provider. |
+| 2 — Bounded loops | Applicable — no explicit loops; backend limitation | The provider source contains no explicit loop. OpenCV open/read/seek/release calls are synchronous library operations with no proven maximum blocking time. No bounded-lifecycle claim is made. |
+| 3 — Dynamic allocation | Exception required | OpenCV decoding and `cv::Mat` storage may allocate during reads. `std::string` construction/copy/substr and returned metadata strings may also allocate. Their exact frequency, size bounds and failure behavior have not been established. Removing the explicit per-frame `clone()` does not make the path allocation-free. |
+| 4 — Short, cohesive functions | Applicable — source-level pass with review caveat | Methods have cohesive provider responsibilities and the file is not split per function. The implementation should still be checked with automated function-length/complexity metrics; no metric run is claimed. |
+| 5 — Assertions | Exception required / not demonstrated | The provider currently has no assertions. Runtime input and backend failures are checked through normal error paths, but that does not satisfy the original assertion-density target. No meaningless assertions should be added; meaningful internal invariants need a deliberate follow-up review. |
+| 6 — Smallest scope | Applicable — source-level pass | Temporary values are local to the operation that uses them. Persistent mutable state is limited to the file path, capture object and active range, owned by the source instance. |
+| 7 — Return values and inputs | Applicable — source-level pass with interface limitation | Public numeric inputs are validated; OpenCV open/read/set results are checked; backend property values are checked before conversion; read exceptions are caught. The bool read API still conflates EOF, range completion and decode failure. |
+| 8 — Preprocessor | Applicable — source-level pass | The module uses only `#pragma once` and ordinary includes; no project-specific macro or conditional-compilation logic is introduced. |
+| 9 — Pointers and indirection | Applicable — source-level pass with interface dispatch | No raw pointer ownership or function-pointer dispatch is introduced. The class uses the required virtual `IFrameSource` interface and OpenCV value/RAII types. |
+| 10 — Diagnostics and static analysis | Not verified | CMake enables `/W4 /permissive-` on MSVC and `-Wall -Wextra -Wpedantic` elsewhere. No v3 build, zero-warning result, static-analysis run or runtime test has been performed. |
+
+The most important remaining source-level limitations are dynamic allocation inside OpenCV, missing assertions for internal invariants, the ambiguous bool read result, backend-dependent media-position semantics, and the absence of build/static-analysis evidence.
 
 ### Lifecycle qualification
 
@@ -263,49 +267,41 @@ The source intentionally does not advertise bounded lifecycle. OpenCV \`open()\`
 
 Worker-process termination is containment, not proof of cooperative cancellation inside an OpenCV call. A sampled maximum duration is not a contractual upper bound.
 
-## 14. Tests
+## 14. Tests and test-file placement
 
-The focused test source creates a temporary eight-frame MJPEG AVI fixture and checks:
+The module-local `tests/` directory and its standalone test executable have been removed as requested. No test source is currently stored inside A-Recorded, and the module CMake file does not register tests.
 
-- Construction and source descriptor.
-- Empty and nonexistent paths.
-- Open, metadata, read and close.
-- Zero-based frame numbering.
-- Media timeline and monotonic arrival timestamps.
-- Retained frame ownership across a later read.
-- Seek to the beginning.
-- Half-open range playback.
-- Clearing stale image/timestamp output on a failed read.
-- Rejection of an invalid range without replacing the stored range.
-- Replay after EOF and reopen after close.
-- Temporary fixture cleanup.
-
-The test fixture depends on the OpenCV build exposing the MJPEG writer backend. A failure to create that fixture is a test-environment/dependency failure and must not be hidden.
+This does not mean the implementation has passed tests. A future project-level test location and test integration have not been established in v3. Until then, unit-test execution and regression coverage remain outstanding; the absence of tests must not be reported as a pass.
 
 ## 15. Current v3 verification status
 
-At the time this document was prepared:
+At the time of this review:
 
-- The source, header, CMake definition and focused test have been added to the v3 module.
-- Source-level review has been performed.
-- The v3 repository still has no root \`CMakeLists.txt\`.
-- The v3 repository still has no \`Modules/01-InputSource/CMakeLists.txt\`.
-- The v3 repository still has no v3 \`FrameCore\` target or shared \`FrameSource.h\` contract.
-- Consequently, the complete RecordedCapture target cannot yet be configured/built from v3.
-- No v3 Recorded unit test, integration test, hosted Actions run, static analysis, GUI test or real-media acceptance run is claimed.
+- The source, public header and reusable library CMake definition exist in the v3 module.
+- The module-local test directory and test executable are absent, as requested.
+- The source has received a focused Power of 10 review and limited corrections for seek-range handling, stale output timestamps and decode exceptions.
+- The v3 repository still has no root `CMakeLists.txt`.
+- The v3 repository still has no `Modules/01-InputSource/CMakeLists.txt`.
+- The v3 repository still has no v3 `FrameCore` target or shared `FrameSource.h` contract.
+- Consequently, the complete `RecordedCapture` target cannot yet be configured or built from v3.
+- No v3 unit test, integration test, hosted Actions run, static analysis, GUI test or real-media acceptance run is claimed.
 
-The historical \`develop\` implementation and its owner-reported normal playback/seek/EOF/replay observations are reference material only. They are not validation evidence for the new v3 source files.
+The historical `develop` implementation and any previous observations are reference material only. They are not validation evidence for these v3 source files.
 
 ## 16. Work required before full acceptance
 
-1. Establish the v3 shared FrameCore contract and parent CMake integration.
-2. Configure and build RecordedCapture with the supported Windows/MSVC and OpenCV dependency set.
-3. Run \`RecordedFrameSourceUnitTests\` in Debug and Release.
-4. Validate representative MP4/AVI media, multiple codecs, variable-frame-rate media, long-GOP seeking, damaged/truncated files and slow storage.
-5. Measure Open, Read, Seek and Close behavior separately.
+The following work is deliberately deferred where it depends on the shared InputSource architecture; this review does not implement FrameCore or the parent CMake structure.
+
+1. Establish a project-level test location and restore focused Recorded regression coverage outside the runtime module.
+2. Build the module when the shared FrameCore contract and parent CMake integration are introduced.
+3. Run Debug and Release builds with zero warnings.
+4. Run an applicable static analyzer and record its exact result.
+5. Validate representative MP4/AVI media, multiple codecs, variable-frame-rate media, long-GOP seeking, damaged/truncated files and slow storage.
 6. Verify range boundaries against actual decoded media timestamps for each supported backend.
-7. Integrate the module through the shared source factory and worker boundary without adding worker/protocol responsibilities to A-Recorded.
-8. Perform real GUI playback, forward/backward seeking, EOF, replay and Stop/source-switch scenarios.
-9. Keep the module Containment-only until backend-specific cancellation, teardown and stop-to-return evidence supports any stronger lifecycle claim.
+7. Measure Open, Read, Seek and Close behavior separately; do not claim bounded lifecycle without backend-specific evidence.
+8. Integrate the module through the shared source factory and worker boundary without adding worker/protocol responsibilities to A-Recorded.
+9. Perform real playback, forward/backward seeking, EOF, replay and Stop/source-switch scenarios.
+
+
 
 **Current disposition:** A-Recorded has an initial v3 provider implementation and focused test definition. It is not yet build-validated, runtime-qualified, or Bounded-qualified.
