@@ -9,13 +9,12 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cassert>
-#include <exception>
-#include <thread>
 #include <cstring>
+#include <exception>
 #include <limits>
 #include <mutex>
 #include <new>
+#include <thread>
 #include <utility>
 
 #ifdef _WIN32
@@ -665,6 +664,47 @@ struct WebcamCapture::WindowsCapture
 struct WebcamCapture::WindowsCapture {};
 #endif
 
+#ifndef _WIN32
+namespace
+{
+    void discoverOpenCvBackend(
+        int backendId,
+        int maxIndex,
+        std::vector<WebcamCapture::CameraInfo>& cameras)
+    {
+        for (int index = 0; index < maxIndex; ++index)
+        {
+            const auto existingIndex = std::find_if(
+                cameras.begin(), cameras.end(),
+                [index](const WebcamCapture::CameraInfo& existing)
+                {
+                    return existing.index == index;
+                });
+            if (existingIndex != cameras.end())
+                continue;
+
+            cv::VideoCapture probe;
+            if (!probe.open(index, backendId))
+                continue;
+
+            cv::Mat frame;
+            if (probe.read(frame) && !frame.empty())
+            {
+                WebcamCapture::CameraInfo info;
+                info.index = index;
+                info.backend = backendId;
+                info.backendName = probe.getBackendName();
+                info.width = frame.cols;
+                info.height = frame.rows;
+                info.displayName = "Camera " + std::to_string(index);
+                cameras.push_back(std::move(info));
+            }
+            probe.release();
+        }
+    }
+}
+#endif
+
 WebcamCapture::WebcamCapture() = default;
 
 WebcamCapture::~WebcamCapture()
@@ -700,40 +740,10 @@ WebcamCapture::discover(int maxIndex)
     }
 #else
     const auto backends = cv::videoio_registry::getCameraBackends();
-
     for (const auto backend : backends)
     {
-        const int backendId = static_cast<int>(backend);
-
-        for (int index = 0; index < boundedMaxIndex; ++index)
-        {
-            const auto existingIndex = std::find_if(
-                cameras.begin(), cameras.end(),
-                [index](const CameraInfo& existing)
-                {
-                    return existing.index == index;
-                });
-            if (existingIndex != cameras.end())
-                continue;
-
-            cv::VideoCapture probe;
-            if (!probe.open(index, backendId))
-                continue;
-
-            cv::Mat frame;
-            if (probe.read(frame) && !frame.empty())
-            {
-                CameraInfo info;
-                info.index = index;
-                info.backend = backendId;
-                info.backendName = probe.getBackendName();
-                info.width = frame.cols;
-                info.height = frame.rows;
-                info.displayName = "Camera " + std::to_string(index);
-                cameras.push_back(std::move(info));
-            }
-            probe.release();
-        }
+        discoverOpenCvBackend(
+            static_cast<int>(backend), boundedMaxIndex, cameras);
     }
 #endif
 
