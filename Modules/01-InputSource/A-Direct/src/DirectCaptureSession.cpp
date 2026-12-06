@@ -55,7 +55,8 @@ void DirectCaptureSession::open(
     frameArrivedToken_ = framePool_.FrameArrived(
         [diagnosticsSnapshot](const auto&, const auto&) noexcept
         {
-            diagnosticsSnapshot->framesArrived.fetch_add(1, std::memory_order_relaxed);
+            (void)diagnosticsSnapshot->framesArrived.fetch_add(
+                1, std::memory_order_relaxed);
         });
 
     session_ = framePool_.CreateCaptureSession(item_);
