@@ -18,18 +18,17 @@ on:
 permissions:
   contents: read
 
+# Use a new concurrency group for the cache-enabled workflow. This deliberately
+# does not cancel the already-running validation that uses the previous group.
 concurrency:
-  group: v3-inputsource-module-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: v3-inputsource-module-validation-cache-v1-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   module-build-and-tests:
-    name: InputSource module (Windows / MSVC / ${{ matrix.build_type }})
+    name: InputSource module (Windows / MSVC)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        build_type: [Debug, Release]
+    timeout-minutes: 180
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,8 +40,44 @@ jobs:
           ref: a4f7741c53c97354fc43222fea17955c657dd549
           path: vcpkg
 
+      # This manifest is byte-for-byte identical to develop's InputSource/vcpkg.json.
+      # The default-branch preparation workflow has already populated the matching
+      # binary/download cache; GitHub permits v3 to restore default-branch caches.
+      - name: Restore prepared vcpkg binary and download caches
+        id: vcpkg-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          key: vcpkg-windows-latest-x64-v1-${{ hashFiles('Modules/01-InputSource/vcpkg.json') }}-build-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-windows-latest-x64-v1-${{ hashFiles('Modules/01-InputSource/vcpkg.json') }}-
+
+      - name: Report vcpkg cache match details
+        shell: pwsh
+        env:
+          VCPKG_CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          VCPKG_CACHE_PRIMARY_KEY: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          VCPKG_CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
+        run: |
+          Write-Host "Exact cache-key hit: '$env:VCPKG_CACHE_EXACT_HIT'"
+          Write-Host "Primary cache key: '$env:VCPKG_CACHE_PRIMARY_KEY'"
+          Write-Host "Matched cache key: '$env:VCPKG_CACHE_MATCHED_KEY'"
+          if ($env:VCPKG_CACHE_EXACT_HIT -eq 'true') {
+            Write-Host 'Cache classification: EXACT_HIT'
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:VCPKG_CACHE_MATCHED_KEY)) {
+            Write-Host 'Cache classification: PREFIX_RESTORE'
+          } else {
+            Write-Host 'Cache classification: MISS'
+          }
+
       - name: Bootstrap vcpkg
         shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
         run: |
           $env:VCPKG_ROOT = "${{ github.workspace }}\vcpkg"
           & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
@@ -51,21 +86,49 @@ jobs:
 
       - name: Configure InputSource module
         shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
+          VCPKG_CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          VCPKG_CACHE_PRIMARY_KEY: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          VCPKG_CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
         run: |
-          cmake -S Modules/01-InputSource -B build-inputsource -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          Write-Host "Runner image: $env:ImageOS / $env:ImageVersion"
+          Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
+          git --version
+          cmake --version
+          & "$env:VCPKG_ROOT\vcpkg.exe" version
+          $manifest = Get-FileHash -LiteralPath "Modules/01-InputSource/vcpkg.json" -Algorithm SHA256
+          Write-Host "vcpkg manifest SHA-256: $($manifest.Hash)"
+          cmake -S Modules/01-InputSource -B build-inputsource -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
           if ($LASTEXITCODE -ne 0) { throw "InputSource CMake configure failed." }
 
-      - name: Build all InputSource targets
+      # Visual Studio is a multi-configuration generator: configure once, then
+      # build and test both configurations from the same generated build tree.
+      - name: Build Debug
         shell: pwsh
         run: |
-          cmake --build build-inputsource --config ${{ matrix.build_type }} --parallel 2
-          if ($LASTEXITCODE -ne 0) { throw "InputSource build failed." }
+          cmake --build build-inputsource --config Debug --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "InputSource Debug build failed." }
 
-      - name: Run InputSource tests
+      - name: Test Debug
         shell: pwsh
         run: |
-          ctest --test-dir build-inputsource -C ${{ matrix.build_type }} --output-on-failure
-          if ($LASTEXITCODE -ne 0) { throw "InputSource CTest run failed." }
+          ctest --test-dir build-inputsource -C Debug --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw "InputSource Debug CTest run failed." }
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          cmake --build build-inputsource --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "InputSource Release build failed." }
+
+      - name: Test Release
+        shell: pwsh
+        run: |
+          ctest --test-dir build-inputsource -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw "InputSource Release CTest run failed." }
 
       - name: Record application integration limitation
         if: always()
@@ -75,7 +138,7 @@ jobs:
             "# InputSource module validation",
             "",
             "Commit: $env:GITHUB_SHA",
-            "Configuration: ${{ matrix.build_type }}",
+            "Configurations: Debug and Release",
             "",
             "The module build validates FrameCore, provider libraries, B-Common process isolation, worker executable, and registered unit/integration tests.",
             "The Qt application target is intentionally conditional on external Adaptor and AlgorithmManagementUi targets; this standalone module workflow does not claim to validate that application integration."
@@ -85,6 +148,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: inputsource-validation-note-${{ matrix.build_type }}
+          name: inputsource-validation-note
           path: inputsource-validation-note.md
           if-no-files-found: warn
