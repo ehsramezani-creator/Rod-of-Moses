@@ -139,7 +139,7 @@ This is a source-level review against `Documents/01-Power-of-10.md`, not a forma
 | 7 — Inputs/results | Improved; API exception remains | Frame dimensions, stride, buffer lengths and Media Foundation object creation results are checked. COM-allocated strings and activation arrays use RAII; other COM interfaces use explicit release paths. Shutdown HRESULT failures are sent to Windows debug output. The shared bool read API still conflates no-frame and failure states. |
 | 8 — Preprocessor | Platform branches localized | Windows-specific implementation is isolated behind `_WIN32`; no project-specific macro metaprogramming. |
 | 9 — Pointers/ownership | Explicit platform exception | COM interface pointers and the COM callback are required by Media Foundation and remain localized in `src`. The Source Reader owns callback references; the module retains state/session resources until callback drain. |
-| 10 — Diagnostics/static analysis | Partially automated | A project-level standalone async-core test target and GitHub Actions Debug/Release workflow were added. The workflow does not compile the Windows Media Foundation implementation or the complete FrameCore-linked module. Static analysis and real-camera qualification remain pending. |
+| 10 — Diagnostics/static analysis | Partially automated | GitHub Actions builds/tests the standalone async core in Debug and Release and runs Clang Static Analyzer checks on `AsyncSourceReaderSession.cpp` and its test executable. The Windows Media Foundation implementation and complete FrameCore-linked module are not compiled or analyzed by this workflow. |
 
 ### Lifecycle and threading limitations
 
@@ -163,7 +163,7 @@ COM initialization and Media Foundation interface use are thread-affine. An open
 
 ### Verified
 
-- GitHub Actions run [47694392912](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47694392912): standalone async-core CMake configure, build and CTest passed in both Debug and Release.
+- GitHub Actions run [47694552254](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/47694552254): standalone async-core CMake configure, build and CTest passed in both Debug and Release; the Clang Static Analyzer job also passed for the session implementation and test executable.
 
 ### Not verified
 
@@ -172,7 +172,7 @@ COM initialization and Media Foundation interface use are thread-affine. An open
 - Windows Media Foundation on supported Windows versions/drivers.
 - Non-Windows OpenCV backends or Windows OpenCV fallback.
 - Callback race/lifetime stress, disconnect/reconnect and device removal.
-- Zero-warning build or static analysis.
+- Full-module zero-warning build and static analysis of the Windows Media Foundation path.
 - Bounded Open/Read/Close behavior.
 
 ### Deferred completion
@@ -187,4 +187,4 @@ Resume after A-Recorded, A-Webcam and A-Direct have all completed module-level i
 6. Validate real cameras on Windows and representative OpenCV backends on non-Windows; separately qualify any Windows OpenCV fallback.
 7. Revisit all ten rules with call-graph, complexity, allocation and lifecycle evidence.
 
-**Current disposition:** The focused asynchronous state/session test target passed in Debug and Release in GitHub Actions run `47694392912`. The complete A-Webcam target remains unbuilt because v3 lacks parent FrameCore/CMake integration; Windows Media Foundation and real-camera behavior remain unqualified. Full Power of 10 compliance and bounded Close are not claimed.
+**Current disposition:** The focused asynchronous state/session test target passed in Debug and Release, and the Clang Static Analyzer job passed for the generic async-core files, in GitHub Actions run `47694552254`. The complete A-Webcam target remains unbuilt because v3 lacks parent FrameCore/CMake integration; Windows Media Foundation and real-camera behavior remain unqualified. Full Power of 10 compliance and bounded Close are not claimed.
