@@ -42,6 +42,11 @@ bool DirectFrameSource::open()
     if (opened_)
         return true;
 
+    // A previous failed session must not poison a newly opened session.
+    diagnostics_->lastReadStage.store(0, std::memory_order_relaxed);
+    diagnostics_->lastError.store(S_OK, std::memory_order_relaxed);
+    diagnostics_->lastOpenError.store(S_OK, std::memory_order_relaxed);
+
     if (!window_ || !IsWindow(window_))
     {
         diagnostics_->lastOpenError.store(E_INVALIDARG, std::memory_order_relaxed);
@@ -51,7 +56,16 @@ bool DirectFrameSource::open()
     try
     {
         deviceManager_.create();
+        if (!deviceManager_.nativeDevice() ||
+            !deviceManager_.immediateContext() ||
+            !deviceManager_.winrtDevice())
+        {
+            throw hresult_error(E_FAIL, L"Direct3D device initialization was incomplete.");
+        }
+
         captureSession_.open(window_, deviceManager_.winrtDevice(), diagnostics_);
+        if (!captureSession_.isOpen())
+            throw hresult_error(E_FAIL, L"Windows Graphics Capture session did not open.");
 
         const auto initialSize = captureSession_.size();
         if (initialSize.Width <= 0 || initialSize.Height <= 0)
@@ -63,8 +77,6 @@ bool DirectFrameSource::open()
             std::to_string(GetCurrentProcessId()) + ":" +
             std::to_string(nextCaptureSessionId.fetch_add(1, std::memory_order_relaxed));
 
-        diagnostics_->lastOpenError.store(S_OK, std::memory_order_relaxed);
-        diagnostics_->lastError.store(S_OK, std::memory_order_relaxed);
         opened_ = true;
         return true;
     }
@@ -88,6 +100,16 @@ bool DirectFrameSource::read(RawFrame& frame)
     frame.mediaTimestamp.reset();
     if (!opened_ || !IsWindow(window_))
         return false;
+
+    // These are invariants established by open(); fail safely if they are lost.
+    if (!captureSession_.isOpen() ||
+        !deviceManager_.nativeDevice() ||
+        !deviceManager_.immediateContext())
+    {
+        diagnostics_->lastError.store(E_UNEXPECTED, std::memory_order_relaxed);
+        diagnostics_->lastReadStage.store(7, std::memory_order_relaxed);
+        return false;
+    }
 
     diagnostics_->lastReadStage.store(1, std::memory_order_relaxed);
     try
@@ -196,7 +218,7 @@ SourceDescriptor DirectFrameSource::descriptor() const
         const int length = GetWindowTextLengthW(window_);
         if (length > 0)
         {
-            std::wstring title(static_cast<std::size_t>(length) + 1, L'\\0');
+            std::wstring title(static_cast<std::size_t>(length) + 1, L'\0');
             const int copied = GetWindowTextW(window_, title.data(), length + 1);
             if (copied > 0)
             {
@@ -205,7 +227,7 @@ SourceDescriptor DirectFrameSource::descriptor() const
                     CP_UTF8, 0, title.data(), copied, nullptr, 0, nullptr, nullptr);
                 if (bytes > 0)
                 {
-                    std::string converted(static_cast<std::size_t>(bytes), '\\0');
+                    std::string converted(static_cast<std::size_t>(bytes), '\0');
                     const int written = WideCharToMultiByte(
                         CP_UTF8,
                         0,
