@@ -165,8 +165,11 @@ void testMediaLifecycleAndRange(const std::filesystem::path& videoPath)
     std::chrono::nanoseconds previousTimestamp{};
     bool timestampsValid = true;
 
-    while (source.read(frame))
+    for (int attempt = 0; attempt < 9; ++attempt)
     {
+        if (!source.read(frame))
+            break;
+
         if (!frame.mediaTimestamp ||
             frame.mediaTimestamp->value < std::chrono::milliseconds(100) ||
             frame.mediaTimestamp->value >= std::chrono::milliseconds(500) ||

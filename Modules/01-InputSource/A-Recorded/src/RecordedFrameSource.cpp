@@ -94,9 +94,9 @@ bool RecordedFrameSource::open()
             return false;
         }
 
-        const double duration = durationSeconds();
-        if (isFinitePositive(duration))
-            rangeEndMilliseconds_ = duration * 1000.0;
+        const double durationMilliseconds = durationSeconds() * 1000.0;
+        if (isFinitePositive(durationMilliseconds))
+            rangeEndMilliseconds_ = durationMilliseconds;
 
         return capture_.isOpened();
     }
@@ -367,9 +367,9 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
 
     try
     {
-        const double duration = durationSeconds();
-        if (isFinitePositive(duration))
-            milliseconds = std::min(milliseconds, duration * 1000.0);
+        const double durationMilliseconds = durationSeconds() * 1000.0;
+        if (isFinitePositive(durationMilliseconds))
+            milliseconds = std::min(milliseconds, durationMilliseconds);
 
         const double frameRate = fps();
         if (!isFinitePositive(frameRate))
@@ -390,8 +390,9 @@ bool RecordedFrameSource::seekMilliseconds(double milliseconds)
         const bool reachedEnd =
             (isFinitePositive(count) && std::isfinite(nextFrame) &&
              nextFrame >= count - 0.5) ||
-            (isFinitePositive(duration) && std::isfinite(currentPosition) &&
-             currentPosition >= duration * 1000.0 - 0.5);
+            (isFinitePositive(durationMilliseconds) &&
+             std::isfinite(currentPosition) &&
+             currentPosition >= durationMilliseconds - 0.5);
 
         if (reachedEnd)
             return reopenAndSeekFrame(framePosition);
@@ -421,11 +422,10 @@ bool RecordedFrameSource::setRangeMilliseconds(
         return false;
     }
 
-    const double duration = durationSeconds();
-    if (!isFinitePositive(duration))
+    const double durationMilliseconds = durationSeconds() * 1000.0;
+    if (!isFinitePositive(durationMilliseconds))
         return false;
 
-    const double durationMilliseconds = duration * 1000.0;
     if (startMilliseconds >= durationMilliseconds ||
         endMilliseconds > durationMilliseconds)
     {
