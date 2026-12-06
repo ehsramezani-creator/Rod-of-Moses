@@ -1,31 +1,33 @@
 # B-FrameCore
 
-## Purpose
+## Responsibility
 
-This directory contains the FrameCore files owned by the `01-InputSource` module.
+B-FrameCore owns source-neutral frame contracts and shared frame operations used by A-Direct, A-Recorded, A-Webcam, and B-Common.
 
-B-FrameCore provides the source-neutral frame types and contracts shared by:
+## Contents
 
-- `A-Direct`
-- `A-Recorded`
-- `A-Webcam`
-- `B-Common`
+- `include/FrameSource.h`: shared source identity, timestamp, raw-frame, lifecycle, and `IFrameSource` contracts.
+- `include/StandardFrame.h`: owned standardized-frame representation.
+- `include/FrameManager.h` and `src/FrameManager.cpp`: pixel-format conversion to 8-bit, three-channel BGR.
+- `include/FramePipeline.h` and `src/FramePipeline.cpp`: bounded, thread-safe frame queue with an explicit oldest-frame drop policy.
+- `tests/FrameCoreTests.cpp`: unit tests for frame contracts and operations.
 
-## Architectural boundary
+## Processing boundary
 
-B-FrameCore owns shared frame-level contracts and frame data structures. It must not contain:
+FrameManager preserves the source's native width and height. It converts supported pixel formats to BGR but does not resize, crop, letterbox, or enforce an algorithm-specific resolution. Spatial normalization belongs to the downstream Adaptor.
 
-- Direct, Recorded, or Webcam capture implementations
-- Provider-selection UI or device discovery workflows
-- Worker-process orchestration, IPC, or source factory logic
-- Adaptor processing or algorithm-specific contracts
+FramePipeline is reusable shared infrastructure. Its presence does not imply that every capture route must use it; the Windows worker route currently transfers frames through the process protocol and parent session.
 
-The three A-* providers may depend on B-FrameCore. B-Common may depend on B-FrameCore and the provider public interfaces. B-FrameCore must not depend on any of those consumers.
+## Dependencies and direction
 
-## Planned organization
+B-FrameCore depends on OpenCV core/imgproc and the C++ standard library. It must not depend on provider implementations, Qt UI, process isolation, Adaptor, or algorithms.
 
-- `include/`: public FrameCore headers
-- `src/`: non-header FrameCore implementation
-- `tests/`: FrameCore unit tests
+Dependency direction:
 
-The existing FrameCore implementation on `develop` is a reference for migration, not an instruction to copy files without checking API compatibility with the v3 providers. Public contracts and implementation files will be placed here after that compatibility review.
+`A-Direct / A-Recorded / A-Webcam / B-Common → B-FrameCore`
+
+B-FrameCore must not depend on its consumers.
+
+## Validation status
+
+The source and tests were migrated from develop. This migration commit does not itself establish that the module has been configured, built, or tested on the v3 branch.
