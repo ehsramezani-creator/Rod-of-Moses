@@ -113,89 +113,79 @@ bool DirectCaptureSession::isOpen() const noexcept
     return static_cast<bool>(session_) && static_cast<bool>(framePool_);
 }
 
+void DirectCaptureSession::recordCleanupError(HRESULT error) noexcept
+{
+    if (diagnostics_)
+        diagnostics_->lastCleanupError.store(error, std::memory_order_relaxed);
+}
+
+void DirectCaptureSession::unregisterFrameArrived() noexcept
+{
+    if (!framePool_ || !frameArrivedToken_.value)
+        return;
+
+    try
+    {
+        detail::ScopedOperationTimer timer(diagnostics_->frameArrivedUnregister);
+        framePool_.FrameArrived(frameArrivedToken_);
+    }
+    catch (const hresult_error& error)
+    {
+        recordCleanupError(error.code().value);
+    }
+    catch (...)
+    {
+        recordCleanupError(E_FAIL);
+    }
+}
+
+void DirectCaptureSession::closeSession() noexcept
+{
+    if (!session_)
+        return;
+
+    try
+    {
+        detail::ScopedOperationTimer timer(diagnostics_->sessionClose);
+        session_.Close();
+    }
+    catch (const hresult_error& error)
+    {
+        recordCleanupError(error.code().value);
+    }
+    catch (...)
+    {
+        recordCleanupError(E_FAIL);
+    }
+}
+
+void DirectCaptureSession::closeFramePool() noexcept
+{
+    if (!framePool_)
+        return;
+
+    try
+    {
+        detail::ScopedOperationTimer timer(diagnostics_->framePoolClose);
+        framePool_.Close();
+    }
+    catch (const hresult_error& error)
+    {
+        recordCleanupError(error.code().value);
+    }
+    catch (...)
+    {
+        recordCleanupError(E_FAIL);
+    }
+}
+
 void DirectCaptureSession::close() noexcept
 {
-    if (framePool_ && frameArrivedToken_.value)
-    {
-        try
-        {
-            if (diagnostics_)
-            {
-                detail::ScopedOperationTimer timer(diagnostics_->frameArrivedUnregister);
-                framePool_.FrameArrived(frameArrivedToken_);
-            }
-            else
-            {
-                framePool_.FrameArrived(frameArrivedToken_);
-            }
-        }
-        catch (const hresult_error& error)
-        {
-            if (diagnostics_)
-                diagnostics_->lastCleanupError.store(
-                    error.code().value, std::memory_order_relaxed);
-        }
-        catch (...)
-        {
-            if (diagnostics_)
-                diagnostics_->lastCleanupError.store(E_FAIL, std::memory_order_relaxed);
-        }
-    }
+    unregisterFrameArrived();
     frameArrivedToken_ = {};
 
-    if (session_)
-    {
-        try
-        {
-            if (diagnostics_)
-            {
-                detail::ScopedOperationTimer timer(diagnostics_->sessionClose);
-                session_.Close();
-            }
-            else
-            {
-                session_.Close();
-            }
-        }
-        catch (const hresult_error& error)
-        {
-            if (diagnostics_)
-                diagnostics_->lastCleanupError.store(
-                    error.code().value, std::memory_order_relaxed);
-        }
-        catch (...)
-        {
-            if (diagnostics_)
-                diagnostics_->lastCleanupError.store(E_FAIL, std::memory_order_relaxed);
-        }
-    }
-
-    if (framePool_)
-    {
-        try
-        {
-            if (diagnostics_)
-            {
-                detail::ScopedOperationTimer timer(diagnostics_->framePoolClose);
-                framePool_.Close();
-            }
-            else
-            {
-                framePool_.Close();
-            }
-        }
-        catch (const hresult_error& error)
-        {
-            if (diagnostics_)
-                diagnostics_->lastCleanupError.store(
-                    error.code().value, std::memory_order_relaxed);
-        }
-        catch (...)
-        {
-            if (diagnostics_)
-                diagnostics_->lastCleanupError.store(E_FAIL, std::memory_order_relaxed);
-        }
-    }
+    closeSession();
+    closeFramePool();
 
     session_ = nullptr;
     framePool_ = nullptr;
