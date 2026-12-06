@@ -20,7 +20,15 @@ public:
 
     void setFrameSize(int width, int height, int stride)
     {
+        assert(width > 0 && height > 0 && stride >= width * 4);
         std::lock_guard lock(mutex_);
+        if (width <= 0 || height <= 0 || stride < width * 4)
+        {
+            width_ = 0;
+            height_ = 0;
+            stride_ = 0;
+            return;
+        }
         width_ = width;
         height_ = height;
         stride_ = stride;
