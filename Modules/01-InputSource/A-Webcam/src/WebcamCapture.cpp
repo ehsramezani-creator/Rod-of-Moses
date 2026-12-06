@@ -53,6 +53,57 @@ namespace
         webcam_detail::AsyncFrameState& state_;
     };
 
+    HRESULT copyLockedBufferToBgr(
+        BYTE* bytes,
+        DWORD maxLength,
+        DWORD currentLength,
+        int width,
+        int height,
+        LONG stride,
+        cv::Mat& bgraScratch,
+        cv::Mat& frame) noexcept
+    {
+        if (!bytes)
+            return E_POINTER;
+        if (width <= 0 || height <= 0 || stride <= 0)
+            return E_INVALIDARG;
+
+        const auto widthValue = static_cast<std::size_t>(width);
+        const auto heightValue = static_cast<std::size_t>(height);
+        const auto strideValue = static_cast<std::size_t>(stride);
+        if (widthValue > std::numeric_limits<std::size_t>::max() / 4U)
+            return E_INVALIDARG;
+
+        const std::size_t rowBytes = widthValue * 4U;
+        if (strideValue < rowBytes ||
+            heightValue > std::numeric_limits<std::size_t>::max() / strideValue)
+            return E_INVALIDARG;
+
+        const std::size_t requiredBytes = strideValue * heightValue;
+        if (requiredBytes > maxLength || requiredBytes > currentLength)
+            return E_FAIL;
+
+        try
+        {
+            bgraScratch.create(height, width, CV_8UC4);
+            for (int row = 0; row < height; ++row)
+            {
+                const std::size_t sourceOffset =
+                    static_cast<std::size_t>(row) * strideValue;
+                std::memcpy(
+                    bgraScratch.ptr(row), bytes + sourceOffset, rowBytes);
+            }
+            cv::cvtColor(bgraScratch, frame, cv::COLOR_BGRA2BGR);
+        }
+        catch (...)
+        {
+            frame.release();
+            return E_OUTOFMEMORY;
+        }
+
+        return S_OK;
+    }
+
     HRESULT copySampleToBgr(
         IMFSample* sample,
         int width,
@@ -74,53 +125,11 @@ namespace
         DWORD maxLength = 0;
         DWORD currentLength = 0;
         hr = buffer->Lock(&bytes, &maxLength, &currentLength);
-
         if (SUCCEEDED(hr))
         {
-            static_cast<void>(maxLength);
-            try
-            {
-                const auto widthValue = static_cast<std::size_t>(width);
-                const auto heightValue = static_cast<std::size_t>(height);
-                if (widthValue > std::numeric_limits<std::size_t>::max() / 4U)
-                    hr = E_INVALIDARG;
-                else
-                {
-                    const std::size_t rowBytes = widthValue * 4U;
-                    if (heightValue >
-                        std::numeric_limits<std::size_t>::max() / rowBytes)
-                    {
-                        hr = E_INVALIDARG;
-                    }
-                    else
-                    {
-                        const std::size_t required = rowBytes * heightValue;
-                        if (!bytes)
-                            hr = E_POINTER;
-                        else if (static_cast<std::size_t>(currentLength) < required)
-                            hr = E_FAIL;
-                        else
-                        {
-                            cv::Mat bgra(height, width, CV_8UC4);
-                            for (int row = 0; row < height; ++row)
-                            {
-                                std::memcpy(
-                                    bgra.ptr(row),
-                                    bytes + static_cast<std::size_t>(row) * rowBytes,
-                                    rowBytes);
-                            }
-                            cv::cvtColor(bgra, frame, cv::COLOR_BGRA2BGR);
-                        }
-                    }
-                }
-            }
-            catch (...)
-            {
-                hr = E_OUTOFMEMORY;
-                frame.release();
-            }
-
-            // Always unlock after a successful Lock, including conversion errors.
+            hr = copyLockedBufferToBgr(
+                bytes, maxLength, currentLength, width, height,
+                stride, bgraScratch, frame);
             const HRESULT unlockResult = buffer->Unlock();
             if (SUCCEEDED(hr) && FAILED(unlockResult))
                 hr = unlockResult;
