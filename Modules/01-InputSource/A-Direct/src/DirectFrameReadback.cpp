@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <limits>
 
 namespace framecore
 {
@@ -28,8 +30,20 @@ bool DirectFrameReadback::ensureSlot(
 
     D3D11_TEXTURE2D_DESC description{};
     sourceTexture->GetDesc(&description);
-    if (description.Width == 0 || description.Height == 0)
+
+    // RawFrame/OpenCV dimensions are signed int values. Reject unsupported
+    // resources before narrowing the D3D dimensions or allocating a staging texture.
+    if (description.Width == 0 ||
+        description.Height == 0 ||
+        description.Width > static_cast<UINT>(std::numeric_limits<int>::max()) ||
+        description.Height > static_cast<UINT>(std::numeric_limits<int>::max()) ||
+        description.Format != DXGI_FORMAT_B8G8R8A8_UNORM ||
+        description.SampleDesc.Count != 1 ||
+        description.MipLevels != 1 ||
+        description.ArraySize != 1)
+    {
         return false;
+    }
 
     if (!freeSlot->texture ||
         freeSlot->width != description.Width ||
@@ -88,13 +102,13 @@ bool DirectFrameReadback::consumePending(
             mapResult = detail::tryMapReadbackTexture(
                 context, slot.texture.get(), &mapped);
         }
-        diagnostics.lastError.store(mapResult, std::memory_order_relaxed);
 
         if (mapResult == DXGI_ERROR_WAS_STILL_DRAWING)
             continue;
 
         if (FAILED(mapResult))
         {
+            diagnostics.lastError.store(mapResult, std::memory_order_relaxed);
             slot.pending = false;
             diagnostics.lastReadStage.store(9, std::memory_order_relaxed);
             continue;
@@ -109,6 +123,14 @@ bool DirectFrameReadback::consumePending(
                 [] { return true; },
                 [&]
                 {
+                    const std::uint64_t minimumRowPitch =
+                        static_cast<std::uint64_t>(slot.width) * 4U;
+                    if (!mapped.pData ||
+                        static_cast<std::uint64_t>(mapped.RowPitch) < minimumRowPitch)
+                    {
+                        return false;
+                    }
+
                     cv::Mat mappedBgra(
                         static_cast<int>(slot.height),
                         static_cast<int>(slot.width),
@@ -126,6 +148,7 @@ bool DirectFrameReadback::consumePending(
         }
         catch (...)
         {
+            // A failed conversion cannot safely be retried from this slot.
             slot.pending = false;
             throw;
         }
