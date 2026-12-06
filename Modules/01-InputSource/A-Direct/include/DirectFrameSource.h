@@ -43,6 +43,7 @@ private:
     struct Diagnostics
     {
         std::atomic<std::uint64_t> framesArrived{0};
+        std::atomic<std::int32_t> lastOpenError{0};
         std::atomic<std::int32_t> lastError{0};
         std::atomic<int> lastReadStage{0};
         detail::OperationTiming open;
@@ -59,6 +60,7 @@ private:
     };
 
     void createD3DDevice();
+
     struct ReadbackSlot
     {
         winrt::com_ptr<ID3D11Texture2D> texture;
@@ -68,6 +70,9 @@ private:
     };
 
     bool ensureStagingTexture(ReadbackSlot& slot, ID3D11Texture2D* sourceTexture);
+    bool consumePendingReadback(RawFrame& frame);
+    bool queueNextFrameReadback();
+    void resetReadbackSlots() noexcept;
 
     HWND window_ = nullptr;
     bool opened_ = false;
