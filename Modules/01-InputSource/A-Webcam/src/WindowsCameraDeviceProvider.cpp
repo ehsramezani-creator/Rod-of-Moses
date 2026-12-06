@@ -65,7 +65,11 @@ namespace
         ~MfSession()
         {
             if (started_)
-                MFShutdown();
+            {
+                const HRESULT shutdownResult = MFShutdown();
+                if (FAILED(shutdownResult))
+                    OutputDebugStringA("A-Webcam: MFShutdown during enumeration failed.\n");
+            }
 
             if (ownsCom_)
                 CoUninitialize();
