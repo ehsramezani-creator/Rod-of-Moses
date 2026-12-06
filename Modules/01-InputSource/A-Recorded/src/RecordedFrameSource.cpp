@@ -78,6 +78,53 @@ std::string fileNameFromPath(const std::string& path)
     return path.substr(separator + 1U);
 }
 
+void clearFrameOutput(framecore::RawFrame& frame) noexcept
+{
+    frame.image.release();
+    frame.mediaTimestamp.reset();
+    frame.capturedAt = std::chrono::steady_clock::time_point{};
+}
+
+double readMediaPositionMilliseconds(cv::VideoCapture& capture) noexcept
+{
+    try
+    {
+        return capture.get(cv::CAP_PROP_POS_MSEC);
+    }
+    catch (...)
+    {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+}
+
+bool isOutsideActiveRange(double positionMilliseconds,
+                          double rangeStartMilliseconds,
+                          double rangeEndMilliseconds) noexcept
+{
+    assertValidRangeState(rangeStartMilliseconds, rangeEndMilliseconds);
+
+    if (rangeEndMilliseconds <= rangeStartMilliseconds ||
+        !std::isfinite(positionMilliseconds))
+    {
+        return false;
+    }
+
+    return positionMilliseconds < rangeStartMilliseconds ||
+           positionMilliseconds >= rangeEndMilliseconds;
+}
+
+bool decodeNextFrame(cv::VideoCapture& capture, cv::Mat& image) noexcept
+{
+    try
+    {
+        return capture.read(image) && !image.empty();
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
 } // namespace
 
 RecordedFrameSource::RecordedFrameSource(std::string filePath)
@@ -124,55 +171,30 @@ bool RecordedFrameSource::open()
 bool RecordedFrameSource::read(framecore::RawFrame& frame)
 {
     assertValidRangeState(rangeStartMilliseconds_, rangeEndMilliseconds_);
-    frame.image.release();
-    frame.mediaTimestamp.reset();
-    frame.capturedAt = std::chrono::steady_clock::time_point{};
+    clearFrameOutput(frame);
 
     if (!capture_.isOpened())
         return false;
 
-    double positionBeforeRead = std::numeric_limits<double>::quiet_NaN();
-    try
-    {
-        positionBeforeRead = capture_.get(cv::CAP_PROP_POS_MSEC);
-    }
-    catch (...)
-    {
-        // An unavailable media position does not invalidate frame decoding.
-    }
-
-    if (rangeEndMilliseconds_ > rangeStartMilliseconds_ &&
-        std::isfinite(positionBeforeRead) &&
-        (positionBeforeRead < rangeStartMilliseconds_ ||
-         positionBeforeRead >= rangeEndMilliseconds_))
+    const double positionBeforeRead =
+        readMediaPositionMilliseconds(capture_);
+    if (isOutsideActiveRange(positionBeforeRead,
+                             rangeStartMilliseconds_,
+                             rangeEndMilliseconds_))
     {
         return false;
     }
 
     cv::Mat capturedImage;
-    try
-    {
-        if (!capture_.read(capturedImage) || capturedImage.empty())
-            return false;
-    }
-    catch (...)
-    {
+    if (!decodeNextFrame(capture_, capturedImage))
         return false;
-    }
 
-    double decodedFramePosition = std::numeric_limits<double>::quiet_NaN();
-    try
-    {
-        decodedFramePosition = capture_.get(cv::CAP_PROP_POS_MSEC);
-    }
-    catch (...)
-    {
-        // The frame remains usable without a backend-reported media timestamp.
-    }
+    assert(!capturedImage.empty());
 
-    // Transfer the decoded Mat ownership instead of cloning every frame.
-    // The returned RawFrame therefore keeps its pixels alive independently
-    // of the local capturedImage variable.
+    const double decodedFramePosition =
+        readMediaPositionMilliseconds(capture_);
+
+    // Move the decoded Mat so RawFrame owns its pixels after this call.
     frame.image = std::move(capturedImage);
     if (frame.image.empty())
         return false;
