@@ -14,7 +14,7 @@ int main(){
  auto recorded=captureipc::createWorkerFrameSource(c,error);check(recorded!=nullptr,"factory creates Recorded backend");check(recorded->name()=="Recorded","factory returns RecordedFrameSource");
  captureipc::SourceConfiguration webcam;webcam.type=captureipc::WorkerSourceType::WebcamDevice;webcam.webcamSymbolicLinkUtf8="mf-device-symbolic-link";webcam.cameraBackend=1400;
  check(captureipc::encodeSourceConfiguration(webcam,wire)==captureipc::ProtocolError::None,"stable Webcam config accepted");
- auto camera=captureipc::createWorkerFrameSource(webcam,error);check(camera!=nullptr,"factory creates Webcam backend");check(camera->name()=="WEBCam","factory returns WebcamFrameSource");
+ auto camera=captureipc::createWorkerFrameSource(webcam,error);check(camera!=nullptr,"factory creates Webcam backend");check(camera->name()=="Webcam","factory returns WebcamFrameSource");
  webcam.webcamSymbolicLinkUtf8.clear();webcam.cameraIndex=2;check(captureipc::encodeSourceConfiguration(webcam,wire)==captureipc::ProtocolError::None,"unstable index Webcam config accepted");
 #ifdef _WIN32
  captureipc::SourceConfiguration direct;direct.type=captureipc::WorkerSourceType::DirectWindow;direct.windowHandle=0x1234;direct.targetProcessId=42;direct.processCreationTime=987654;direct.windowClassUtf8="TestWindowClass";
