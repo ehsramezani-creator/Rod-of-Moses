@@ -178,7 +178,7 @@ void testOpenReadCloseAndReopenSameFile()
               << ", frame_count=" << source.frameCount()
               << ", position_before_range_ms=" << source.positionMilliseconds()
               << ", frame_before_range=" << source.currentFrameNumber()
-              << '\\n';
+              << '\n';
 
     check(source.setRangeMilliseconds(100.0, 500.0),
           "A half-open media range can be selected");
@@ -186,7 +186,7 @@ void testOpenReadCloseAndReopenSameFile()
     std::cout << "[DIAG] Range=[100,500), position_after_seek_ms="
               << source.positionMilliseconds()
               << ", frame_after_seek=" << source.currentFrameNumber()
-              << '\\n';
+              << '\n';
 
     int rangedFrames = 0;
     std::chrono::nanoseconds previousRangeTimestamp{};
@@ -202,7 +202,7 @@ void testOpenReadCloseAndReopenSameFile()
                   << ", source_position_ms=" << source.positionMilliseconds()
                   << ", frame_number=" << source.currentFrameNumber()
                   << ", image=" << frame.image.cols << 'x' << frame.image.rows
-                  << '\\n';
+                  << '\n';
 
         if (!frame.mediaTimestamp ||
             frame.mediaTimestamp->value < std::chrono::milliseconds(100) ||
@@ -221,7 +221,7 @@ void testOpenReadCloseAndReopenSameFile()
               << ", timestamps_valid=" << rangeTimestampsValid
               << ", final_position_ms=" << source.positionMilliseconds()
               << ", final_frame=" << source.currentFrameNumber()
-              << '\\n';
+              << '\n';
 
     check(rangedFrames >= 2 && rangeTimestampsValid,
           "Selected range emits increasing backend-reported timestamps inside its half-open bounds");
