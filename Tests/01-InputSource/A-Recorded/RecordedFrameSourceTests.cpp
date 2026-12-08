@@ -200,6 +200,23 @@ void testOpenReadCloseAndReopenSameFile()
     check(source.currentFrameNumber() == 0,
           "EOF replay restarts at zero-based frame 0");
 
+    for (int index = 1; index < 8; ++index)
+    {
+        check(source.read(frame),
+              "Remaining fixture frame can be consumed before nonzero EOF seek");
+    }
+    check(!source.read(frame),
+          "Fixture reaches EOF before nonzero range seek");
+    check(source.setRangeMilliseconds(100.0, 300.0),
+          "Nonzero range can be selected after EOF");
+    check(source.read(frame) && !frame.image.empty(),
+          "First frame in nonzero range can be decoded after EOF");
+    check(frame.mediaTimestamp.has_value() &&
+          frame.mediaTimestamp->value >= std::chrono::milliseconds(100),
+          "Nonzero EOF seek returns a frame at or after the requested range start");
+    check(source.currentFrameNumber() == 1,
+          "Nonzero EOF seek returns the expected zero-based source frame");
+
     source.close();
     check(!source.isOpened(), "Source closes after first playback");
 
