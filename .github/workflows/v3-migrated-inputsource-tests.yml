@@ -1,0 +1,64 @@
+name: v3 Migrated InputSource Tests
+
+on:
+  pull_request:
+    branches: [v3]
+    paths:
+      - "Tests/01-InputSource/**"
+      - "Modules/01-InputSource/**"
+      - ".github/workflows/v3-migrated-inputsource-tests.yml"
+  push:
+    branches: [v3]
+    paths:
+      - "Tests/01-InputSource/**"
+      - "Modules/01-InputSource/**"
+      - ".github/workflows/v3-migrated-inputsource-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recorded-and-webcam:
+    name: Recorded and Webcam tests (Ubuntu)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake ninja-build libopencv-dev
+      - name: Configure Recorded tests
+        run: >
+          cmake -S Tests/01-InputSource/A-Recorded
+          -B build-recorded -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - name: Build Recorded tests
+        run: cmake --build build-recorded --parallel 2
+      - name: Run Recorded tests
+        run: ctest --test-dir build-recorded --output-on-failure
+      - name: Configure Webcam core tests
+        run: >
+          cmake -S Tests/01-InputSource/A-Webcam
+          -B build-webcam -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - name: Build Webcam core tests
+        run: cmake --build build-webcam --parallel 2
+      - name: Run Webcam core tests
+        run: ctest --test-dir build-webcam --output-on-failure
+
+  direct-resource:
+    name: Direct resource tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S Tests/01-InputSource/A-Direct -B build-direct -A x64
+      - name: Build
+        run: cmake --build build-direct --config Release --parallel 2
+      - name: Test
+        run: ctest --test-dir build-direct -C Release --output-on-failure
