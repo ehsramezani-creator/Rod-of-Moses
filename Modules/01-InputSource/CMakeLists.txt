@@ -26,6 +26,24 @@ endif()
 # B-Common composes providers and owns the worker/process boundary.
 add_subdirectory(B-Common)
 
+# Recorded provider regression tests live in the project-level Tests tree.
+if(BUILD_TESTING)
+    add_executable(RecordedFrameSourceTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../Tests/01-InputSource/A-Recorded/RecordedFrameSourceTests.cpp"
+    )
+    target_link_libraries(RecordedFrameSourceTests
+        PRIVATE RecordedCapture
+    )
+    target_compile_features(RecordedFrameSourceTests PRIVATE cxx_std_20)
+    add_test(
+        NAME RecordedFrameSourceUnitTests
+        COMMAND RecordedFrameSourceTests
+    )
+    set_tests_properties(RecordedFrameSourceUnitTests
+        PROPERTIES LABELS "inputsource;recorded;unit"
+    )
+endif()
+
 # The application is composed only when its external integration modules are
 # supplied by the containing project. This keeps 01-InputSource independently
 # understandable and prevents it from owning Adaptor or AlgorithmManager.
