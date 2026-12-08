@@ -1,0 +1,38 @@
+name: v3 Migration Build and Tests
+
+on:
+  pull_request:
+    branches:
+      - v3
+  push:
+    branches:
+      - migration/develop-code-copy-v3
+
+permissions:
+  contents: read
+
+jobs:
+  linux-build-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ qt6-base-dev libopencv-dev
+
+      - name: Configure
+        run: >
+          cmake -S Applications/CppThreeOptions
+          -B build-v3-migration
+          -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DBUILD_TESTING=ON
+
+      - name: Build all targets
+        run: cmake --build build-v3-migration --parallel 2
+
+      - name: Run all registered tests
+        run: ctest --test-dir build-v3-migration --output-on-failure

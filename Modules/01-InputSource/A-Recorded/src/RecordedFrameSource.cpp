@@ -97,9 +97,9 @@ double readMediaPositionMilliseconds(cv::VideoCapture& capture) noexcept
     }
 }
 
-bool isOutsideActiveRange(double positionMilliseconds,
-                          double rangeStartMilliseconds,
-                          double rangeEndMilliseconds) noexcept
+bool isAtOrBeyondActiveRangeEnd(double positionMilliseconds,
+                                  double rangeStartMilliseconds,
+                                  double rangeEndMilliseconds) noexcept
 {
     assertValidRangeState(rangeStartMilliseconds, rangeEndMilliseconds);
 
@@ -109,8 +109,7 @@ bool isOutsideActiveRange(double positionMilliseconds,
         return false;
     }
 
-    return positionMilliseconds < rangeStartMilliseconds ||
-           positionMilliseconds >= rangeEndMilliseconds;
+    return positionMilliseconds >= rangeEndMilliseconds;
 }
 
 bool decodeNextFrame(cv::VideoCapture& capture, cv::Mat& image) noexcept
@@ -178,9 +177,13 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
 
     const double positionBeforeRead =
         readMediaPositionMilliseconds(capture_);
-    if (isOutsideActiveRange(positionBeforeRead,
-                             rangeStartMilliseconds_,
-                             rangeEndMilliseconds_))
+    // After a successful seek, some OpenCV backends can temporarily report
+    // a stale pre-read position (for example, zero after reopening at a
+    // nonzero frame index). Use the pre-read position only for the exclusive
+    // upper boundary; validate the decoded position again after Read.
+    if (isAtOrBeyondActiveRangeEnd(positionBeforeRead,
+                                   rangeStartMilliseconds_,
+                                   rangeEndMilliseconds_))
     {
         return false;
     }
@@ -193,6 +196,13 @@ bool RecordedFrameSource::read(framecore::RawFrame& frame)
 
     const double decodedFramePosition =
         readMediaPositionMilliseconds(capture_);
+
+    if (isAtOrBeyondActiveRangeEnd(decodedFramePosition,
+                                   rangeStartMilliseconds_,
+                                   rangeEndMilliseconds_))
+    {
+        return false;
+    }
 
     // Move the decoded Mat so RawFrame owns its pixels after this call.
     frame.image = std::move(capturedImage);

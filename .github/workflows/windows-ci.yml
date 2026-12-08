@@ -1,0 +1,216 @@
+name: Windows Build and Test
+
+# Full application validation is manual. Automation fixtures and dependency preparation
+# are separate workflows so routine changes do not require a full application build.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/recovery/5902455-baseline'
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free disk space and report capacity
+        shell: pwsh
+        run: |
+          Write-Host "Disk space before cleanup:"
+          Get-PSDrive -Name C,D | Select-Object Name, Used, Free | Format-Table -AutoSize
+
+          $androidSdk = "C:\Program Files\Android"
+          if (Test-Path $androidSdk) {
+            Write-Host "Removing unused Android SDK to free runner disk space..."
+            Remove-Item -LiteralPath $androidSdk -Recurse -Force
+          }
+
+          Write-Host "Disk space after cleanup:"
+          Get-PSDrive -Name C,D | Select-Object Name, Used, Free | Format-Table -AutoSize
+
+      - name: Show toolchain and runner identity
+        shell: pwsh
+        run: |
+          Write-Host "Runner OS: $env:RUNNER_OS"
+          Write-Host "Runner architecture: $env:RUNNER_ARCH"
+          Write-Host "Runner image OS: $env:ImageOS"
+          Write-Host "Runner image version: $env:ImageVersion"
+          Write-Host "PowerShell version: $($PSVersionTable.PSVersion)"
+          git --version
+          cmake --version
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" version
+          $manifest = Get-FileHash -LiteralPath "InputSource/vcpkg.json" -Algorithm SHA256
+          Write-Host "vcpkg manifest SHA-256: $($manifest.Hash)"
+
+      - name: Restore vcpkg binary and download caches
+        id: vcpkg-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          key: vcpkg-windows-latest-x64-v1-${{ hashFiles('InputSource/vcpkg.json') }}-build-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-windows-latest-x64-v1-${{ hashFiles('InputSource/vcpkg.json') }}-
+
+      - name: Report vcpkg cache match details
+        shell: pwsh
+        env:
+          VCPKG_CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          VCPKG_CACHE_PRIMARY_KEY: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          VCPKG_CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
+        run: |
+          Write-Host "Exact cache-key hit: '$env:VCPKG_CACHE_EXACT_HIT'"
+          Write-Host "Primary cache key: '$env:VCPKG_CACHE_PRIMARY_KEY'"
+          Write-Host "Matched cache key: '$env:VCPKG_CACHE_MATCHED_KEY'"
+          if ($env:VCPKG_CACHE_EXACT_HIT -eq 'true') {
+            Write-Host 'Cache classification: EXACT_HIT'
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:VCPKG_CACHE_MATCHED_KEY)) {
+            Write-Host 'Cache classification: PREFIX_RESTORE'
+          } else {
+            Write-Host 'Cache classification: MISS'
+          }
+
+      - name: Synchronize vcpkg with manifest baseline
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $baseline = "a4f7741c53c97354fc43222fea17955c657dd549"
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if ([string]::IsNullOrWhiteSpace($vcpkgRoot) -or
+              -not (Test-Path -LiteralPath (Join-Path $vcpkgRoot 'vcpkg.exe') -PathType Leaf)) {
+            throw "VCPKG_INSTALLATION_ROOT is missing or does not contain vcpkg.exe."
+          }
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE,$env:VCPKG_DOWNLOADS | Out-Null
+
+          & git -C $vcpkgRoot fetch --no-tags origin $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline fetch failed with exit code $LASTEXITCODE" }
+
+          & git -C $vcpkgRoot checkout --detach $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline checkout failed with exit code $LASTEXITCODE" }
+
+          & "$vcpkgRoot\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed with exit code $LASTEXITCODE" }
+
+          $actual = & git -C $vcpkgRoot rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $baseline) {
+            throw "vcpkg checkout does not match manifest baseline. Expected $baseline, got $actual"
+          }
+
+          Write-Host "vcpkg baseline checkout: $actual"
+          & "$vcpkgRoot\vcpkg.exe" version
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg version query failed with exit code $LASTEXITCODE" }
+
+      - name: Run application Configure, Debug/Release Build and CTest
+        id: validate
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
+          ROD_VCPKG_CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          ROD_VCPKG_CACHE_PRIMARY_KEY: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          ROD_VCPKG_CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
+          ROD_CMAKE_PROFILE: "1"
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $key = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $root = Join-Path $env:RUNNER_TEMP "RodOfMoses"
+          $build = Join-Path $root "build\$key"
+          $reports = Join-Path $root "reports\$key"
+
+          New-Item -ItemType Directory -Force -Path $build,$reports | Out-Null
+
+          & pwsh -NoProfile -File "$env:GITHUB_WORKSPACE\tools\rod-dev.ps1" validate `
+            -RepoRoot "$env:GITHUB_WORKSPACE" `
+            -ExecutionMode GitHubActions `
+            -BuildDirectory $build `
+            -ReportDirectory $reports
+
+          $code = $LASTEXITCODE
+          "runner_exit_code=$code" >> $env:GITHUB_OUTPUT
+          exit $code
+
+      - name: Collect and validate runner report
+        id: collect
+        if: always()
+        env:
+          RUNNER_EXIT_CODE: ${{ steps.validate.outputs.runner_exit_code }}
+          VALIDATION_OUTCOME: ${{ steps.validate.outcome }}
+        shell: pwsh
+        run: |
+          $key = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $dir = Join-Path $env:RUNNER_TEMP "RodOfMoses\reports\$key"
+          if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+            if ($env:VALIDATION_OUTCOME -eq 'skipped') {
+              Write-Host 'LDM report collection skipped because application validation did not start.'
+              exit 0
+            }
+            throw "Runner report directory was not created: $dir"
+          }
+          $files = @(Get-ChildItem -LiteralPath $dir -Filter '*-summary.json' -File)
+
+          if ($files.Count -ne 1) {
+            throw "Expected exactly one runner summary; found $($files.Count)."
+          }
+
+          $report = Get-Content -LiteralPath $files[0].FullName -Raw | ConvertFrom-Json
+          if ($report.SchemaVersion -ne 2 -or $null -eq $report.Run) {
+            throw "Invalid or unsupported runner report schema."
+          }
+
+          if ($report.Run.Status -eq 'SUCCESS' -and
+              [int]$report.Run.ExitCode -eq 0 -and
+              $env:RUNNER_EXIT_CODE -eq '0') {
+            $snapshot = [string]$report.SourceSnapshotDirectory
+            if ([string]::IsNullOrWhiteSpace($snapshot) -or
+                -not (Test-Path -LiteralPath $snapshot -PathType Container)) {
+              throw "Successful report has no valid SourceSnapshotDirectory."
+            }
+
+            $package = Join-Path $snapshot "InputSource\build-package\Release"
+            foreach ($file in @(
+              "InputSourceApp.exe",
+              "InputSourceWorker.exe",
+              "qt.conf",
+              "platforms\qwindows.dll"
+            )) {
+              if (-not (Test-Path -LiteralPath (Join-Path $package $file) -PathType Leaf)) {
+                throw "Release package is incomplete: $file"
+              }
+            }
+
+            "package_dir=$package" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Upload Windows validation reports and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-Automation-Reports
+          path: ${{ runner.temp }}/RodOfMoses/reports/${{ github.run_id }}-${{ github.run_attempt }}/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload standalone Release package
+        if: ${{ success() && steps.collect.outputs.package_dir != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-InputSource-Windows-Release
+          path: ${{ steps.collect.outputs.package_dir }}
+          retention-days: 14
+          if-no-files-found: error
