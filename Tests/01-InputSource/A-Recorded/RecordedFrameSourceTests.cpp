@@ -158,14 +158,52 @@ void testOpenReadCloseAndReopenSameFile()
     check(source.currentFrameNumber() == 0,
           "Decoded frame position returns to frame 0 after replay");
 
+    cv::VideoCapture backendProbe(videoPath.string());
+    std::string backendName = "unavailable";
+    if (backendProbe.isOpened())
+    {
+        try
+        {
+            backendName = backendProbe.getBackendName();
+        }
+        catch (...)
+        {
+            backendName = "unknown";
+        }
+    }
+
+    std::cout << "[DIAG] Recorded backend=" << backendName
+              << ", fps=" << source.fps()
+              << ", duration_ms=" << source.durationSeconds() * 1000.0
+              << ", frame_count=" << source.frameCount()
+              << ", position_before_range_ms=" << source.positionMilliseconds()
+              << ", frame_before_range=" << source.currentFrameNumber()
+              << '\\n';
+
     check(source.setRangeMilliseconds(100.0, 500.0),
           "A half-open media range can be selected");
+
+    std::cout << "[DIAG] Range=[100,500), position_after_seek_ms="
+              << source.positionMilliseconds()
+              << ", frame_after_seek=" << source.currentFrameNumber()
+              << '\\n';
 
     int rangedFrames = 0;
     std::chrono::nanoseconds previousRangeTimestamp{};
     bool rangeTimestampsValid = true;
     while (source.read(frame))
     {
+        const double timestampMilliseconds = frame.mediaTimestamp
+            ? std::chrono::duration<double, std::milli>(
+                  frame.mediaTimestamp->value).count()
+            : -1.0;
+        std::cout << "[DIAG] Range frame " << rangedFrames
+                  << ": timestamp_ms=" << timestampMilliseconds
+                  << ", source_position_ms=" << source.positionMilliseconds()
+                  << ", frame_number=" << source.currentFrameNumber()
+                  << ", image=" << frame.image.cols << 'x' << frame.image.rows
+                  << '\\n';
+
         if (!frame.mediaTimestamp ||
             frame.mediaTimestamp->value < std::chrono::milliseconds(100) ||
             frame.mediaTimestamp->value >= std::chrono::milliseconds(500) ||
@@ -178,6 +216,12 @@ void testOpenReadCloseAndReopenSameFile()
             previousRangeTimestamp = frame.mediaTimestamp->value;
         ++rangedFrames;
     }
+
+    std::cout << "[DIAG] Range result: frames=" << rangedFrames
+              << ", timestamps_valid=" << rangeTimestampsValid
+              << ", final_position_ms=" << source.positionMilliseconds()
+              << ", final_frame=" << source.currentFrameNumber()
+              << '\\n';
 
     check(rangedFrames >= 2 && rangeTimestampsValid,
           "Selected range emits increasing backend-reported timestamps inside its half-open bounds");
