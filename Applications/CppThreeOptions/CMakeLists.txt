@@ -14,30 +14,10 @@ qt_standard_project_setup()
 # can be discovered from the main build directory.
 include(CTest)
 
-# Shared frame-processing and input modules.
-add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../InputSource/WebcamCapture"
-    "${CMAKE_CURRENT_BINARY_DIR}/webcam"
-)
-
-# Independent Adaptor module.
-add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../Adaptor"
-    "${CMAKE_CURRENT_BINARY_DIR}/adaptor"
-)
-
-add_subdirectory(
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../InputSource/RecordedCapture"
-    "${CMAKE_CURRENT_BINARY_DIR}/recorded"
-)
-
-# Windows Graphics Capture is Windows-only. Keep the GUI buildable on Linux.
-if(WIN32)
-    add_subdirectory(
-        "${CMAKE_CURRENT_SOURCE_DIR}/../../InputSource/DirectCapture"
-        "${CMAKE_CURRENT_BINARY_DIR}/directcapture"
-    )
-endif()
+# Compose modules in dependency order. InputSource defines FrameCore first.
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../Modules/01-InputSource" "${CMAKE_CURRENT_BINARY_DIR}/inputsource")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../Modules/02-Adaptor" "${CMAKE_CURRENT_BINARY_DIR}/adaptor")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../Modules/03-Algorithms" "${CMAKE_CURRENT_BINARY_DIR}/algorithms")
 
 qt_add_executable(CppThreeOptions
     main.cpp
