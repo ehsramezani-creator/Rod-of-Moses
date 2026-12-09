@@ -4,6 +4,12 @@ name: v3.1 Dependency Cache Performance Check
 # This workflow never builds dependencies from source: --only-binarycaching
 # makes a missing/incompatible binary package a fast failure instead.
 on:
+  push:
+    branches:
+      - v3.1
+    paths:
+      - '.github/workflows/v3.1-vcpkg-cache-check.yml'
+      - 'stages/s01-inputsource/vcpkg.json'
   workflow_dispatch:
 
 permissions:
