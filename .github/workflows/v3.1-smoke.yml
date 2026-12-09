@@ -1,0 +1,52 @@
+name: v3.1 Smoke Check
+
+on:
+  push:
+    branches:
+      - v3.1
+    paths:
+      - ".github/workflows/v3.1-smoke.yml"
+      - "gitauto/**"
+      - "documents/gitauto.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3.1-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Fast repository smoke check
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify target branch
+        run: |
+          test "${GITHUB_REF}" = "refs/heads/v3.1"
+
+      - name: Verify automation files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f documents/gitauto.md
+          test -f gitauto/README.md
+          test -f gitauto/tools/rod-dev.ps1
+          test -f gitauto/tools/rod-build.ps1
+          test -f gitauto/tools/automation-report.ps1
+          test -f gitauto/tools/automation-settings.ps1
+          test -f gitauto/tools/automation.settings.json
+          test -f gitauto/tools/tests/automation-all.tests.ps1
+          test -f gitauto/tools/tests/automation-report.tests.ps1
+          test -f gitauto/tools/tests/automation-runner.e2e.tests.ps1
+          test -f gitauto/workflows-reference/automation-ci.yml
+          test -f gitauto/workflows-reference/windows-dependencies.yml
+          test -f gitauto/workflows-reference/windows-ci.yml
+          test -f gitauto/workflows-reference/dependabot.yml
+          echo "All expected v3.1 automation files are present."
