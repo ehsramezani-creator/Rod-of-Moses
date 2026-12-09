@@ -1,0 +1,188 @@
+# Module Architecture and Relationship Rules
+
+## 1. Purpose
+
+This document defines what a module is, how modules may relate to one another, and how project-wide shared resources are organized.
+
+These rules complement [Stage Architecture and Information-Flow Rules](stages.md). A stage defines a phase of responsibility in the overall project. A module is a unit of responsibility within a stage, unless it is one of the project-wide Common Modules defined in this document.
+
+This document describes the approved organizational model. It does not claim that any module, shared component, dependency, or capability has been implemented or verified.
+
+## 2. Definition and Ownership of a Module
+
+1. A module is an independently identifiable unit that owns one primary responsibility.
+2. A module may consist of one source file or multiple files, as required by its responsibility.
+3. Files belonging to a module should be organized together under that module's directory.
+4. A module must have a clear responsibility and an identifiable boundary.
+5. A module must not take ownership of responsibilities assigned to another module.
+6. A module located inside a stage belongs to that stage and must serve the responsibility of that stage.
+7. A module's internal files and implementation are private to that module unless an explicit interface or contract makes selected functionality available to other modules.
+8. The presence of a module directory or placeholder file does not establish that the module is implemented.
+
+## 3. Relationships Between Modules Within Stages
+
+The relationships between modules within a stage are classified into the following three types.
+
+### 3.1 Parallel Relationship
+
+Two or more modules have a **Parallel** relationship when their responsibilities and operation are independent.
+
+The intended characteristics are:
+
+- A module does not require another parallel module's output, internal state, or execution result to perform its own responsibility.
+- A change to one module should not require a change to another parallel module, provided their separately defined external contracts remain unchanged.
+- Failure, pause, or unavailability of one module should not inherently prevent another parallel module from performing its independent responsibility.
+- Parallel modules may operate at the same time or at different times. The term describes independence, not a requirement for simultaneous execution.
+
+If modules exchange required information or depend on one another's internal state, they are not fully independent and must not be classified as Parallel.
+
+### 3.2 Serial Relationship
+
+Two modules have a **Serial** relationship when information produced by one module is used as input by another module.
+
+The intended characteristics are:
+
+- The upstream module produces a defined output.
+- The downstream module consumes that output as part or all of its input.
+- The information contract between them must be explicit.
+- The dependency establishes an order: the required output must be available before the dependent processing can use it.
+- Changes to the output's structure, meaning, format, timing, or guarantees require a compatibility review of the directly dependent module.
+
+A serial relationship describes information dependency and does not, by itself, prescribe a particular implementation mechanism.
+
+### 3.3 Common Module Relationship
+
+A **Common Module** provides shared code or third-party libraries that multiple modules can reuse.
+
+Common Modules are project-wide shared resources. They are located outside the `stages/` directory and are not stages in the stage sequence.
+
+The Common Module structure consists of exactly these two top-level parts:
+
+#### 3.3.1 Common Module Code
+
+`common-module-code/` contains project-authored code that is reusable by multiple modules.
+
+Its purpose is to:
+
+- Keep a single authoritative copy of reusable project code.
+- Prevent the same implementation from being copied into multiple modules.
+- Provide shared functionality through clearly defined interfaces.
+- Allow consuming modules to reuse the shared implementation instead of maintaining separate duplicate versions.
+
+Code should be placed here only when it is genuinely shared. Code that serves only one module belongs to that module.
+
+Common Module Code must remain independent of the private implementation and special requirements of its consumers. It must not depend on a stage-specific module in a way that creates a reverse or circular dependency.
+
+#### 3.3.2 Common Module Lib
+
+`common-module-lib/` contains ready-made third-party libraries and their required library files used by the project, rather than project-authored shared implementation.
+
+Examples include library files and runtime binaries supplied by external projects such as Qt and OpenCV, including DLL files where required by the supported application environment.
+
+Its purpose is to:
+
+- Keep the project's externally obtained library files in one designated location.
+- Avoid maintaining unnecessary duplicate copies of the same library files across modules.
+- Provide a consistent shared location from which modules and the application can use the required libraries.
+
+The use of a library from this directory does not transfer ownership of that library to the project. Its origin, version, license, platform/architecture compatibility, and applicable distribution requirements must be respected and documented where relevant.
+
+Do not place project-authored reusable code in Common Module Lib; that belongs in Common Module Code. Do not place third-party library binaries in Common Module Code.
+
+## 4. Common Module Usage and Dependency Rules
+
+1. Any module that needs an approved shared component may use it from the relevant Common Module part.
+2. A consuming module must use the shared canonical copy rather than creating and maintaining a duplicate implementation or library copy without a documented technical reason.
+3. Common Modules provide resources to consumers; they must not rely on the consumers' private implementation.
+4. Common Module Code must not depend on a stage-specific module or on a consumer in a way that creates a circular dependency.
+5. A Common Module is not an additional stage and does not receive or forward information as a stage in the `s01` through `s08` sequence.
+6. Use of a Common Module does not permit one stage to communicate directly with a non-adjacent stage. The adjacent-stage information-flow rules remain in force.
+7. Shared code must have a clear owner, documented interface, and compatibility expectations appropriate to its consumers.
+8. A shared library dependency must be identifiable by its source, version, and applicable license. Library loading and deployment requirements must be handled consistently with the project's supported environments.
+9. Changes to a Common Module must trigger a review of its direct consumers. Review further consumers only when an affected contract or behavior propagates to them.
+10. A Common Module must not become a general dumping ground. Each item must have a clear reuse purpose and belong to either Common Module Code or Common Module Lib.
+
+## 5. Module Interfaces and Internal Boundaries
+
+Modules should interact through explicit interfaces and documented contracts rather than by reaching into one another's private implementation.
+
+Where applicable, a module contract should identify:
+
+- The module's responsibility and ownership.
+- Inputs and outputs, including data structures, formats, units, and identifiers.
+- Required and optional dependencies.
+- Lifecycle and resource ownership.
+- Ordering, timing, and freshness expectations.
+- Error and failure representation.
+- Compatibility and versioning expectations.
+
+The contract should expose only what consumers need. Internal implementation details should remain changeable without forcing unrelated modules to change.
+
+## 6. Change Impact and Compatibility
+
+When a module changes:
+
+1. First contain the change within the module.
+2. Determine whether its published interface, output, behavior, or guarantees have changed.
+3. If a direct consumer is affected, update or adapt that consumer only as required for compatibility.
+4. Continue reviewing downstream consumers only when the changed consumer's own published output or contract is affected.
+5. Do not modify independent parallel modules without a demonstrated dependency or compatibility reason.
+6. For a change to Common Module Code or Common Module Lib, identify the modules that consume the changed shared item and review their compatibility.
+7. Do not use a shared-resource change to create a prohibited cross-stage connection or reverse information flow.
+
+A change to an internal file that does not alter a module's externally used behavior or contract should not automatically require changes to other modules.
+
+## 7. Relationship Classification
+
+Use the following definitions when documenting module relationships:
+
+| Relationship | Meaning | Dependency |
+|---|---|---|
+| Parallel | Modules perform independent responsibilities. | No required dependency on one another's output or private state. |
+| Serial | One module's output is consumed by another module. | Explicit information dependency and processing order. |
+| Common Module | Modules reuse project-authored shared code or third-party libraries held outside `stages/`. | Dependency on a shared resource, not a stage-to-stage communication path. |
+
+These classifications describe different architectural concerns. A module may, for example, be serially connected to one module while independently operating in parallel with another. Common Module usage may also coexist with either relationship.
+
+## 8. Repository Organization
+
+The intended high-level organization is:
+
+~~~text
+repository/
+├── documents/
+│   ├── stages.md
+│   └── modules.md
+├── common-module-code/
+├── common-module-lib/
+└── stages/
+    ├── s01-imagecapture/
+    ├── s02-frameprocessing/
+    ├── s03-algorithmintegration/
+    ├── s04-visualperception/
+    ├── s05-worldstate/
+    ├── s06-decisionplanning/
+    ├── s07-gamecontrol/
+    └── s08-learningevaluation/
+~~~
+
+This is the intended organizational model. It does not assert that the Common Module directories or any module implementation already exist.
+
+## 9. Architecture Change Control
+
+The following changes require explicit Project Owner approval before implementation:
+
+- Changing the definition or permitted relationship types of modules.
+- Moving a module's responsibility across stage boundaries.
+- Introducing a dependency that violates the stage communication or information-flow rules.
+- Changing the two-part Common Module structure or placing it inside the stage sequence.
+- Introducing a dependency from Common Module Code to a stage-specific module.
+- Changing a published module contract in a way that materially affects other modules.
+
+Proposals must identify the reason, affected modules and stages, dependency direction, contract impact, and migration approach.
+
+## 10. Implementation and Verification Status
+
+This document establishes architectural and organizational rules only. It does not establish that the directories shown above exist, that any module has been implemented, or that any dependency has been built, loaded, tested, or deployed.
+
+Record implementation and verification evidence against the actual files, relevant commit, and checks performed.
