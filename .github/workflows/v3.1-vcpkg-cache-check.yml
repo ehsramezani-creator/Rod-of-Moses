@@ -211,6 +211,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Rod-of-Moses-v3.1-Cache-Performance-Report
-          path: ${{ runner.temp }}/RodOfMoses-v3.1-cache-check/
+          path: ${{ runner.temp }}/RodOfMoses-v3.1-cache-check/cache-performance-report.json
           retention-days: 14
           if-no-files-found: warn
