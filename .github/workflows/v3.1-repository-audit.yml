@@ -47,7 +47,7 @@ jobs:
 
           root = pathlib.Path.cwd()
           raw_paths = subprocess.check_output(["git", "ls-files", "-z"])
-          paths = [p.decode("utf-8") for p in raw_paths.split(b"\\0") if p]
+          paths = [p.decode("utf-8") for p in raw_paths.split(b"\0") if p]
           records = []
           errors = []
 
@@ -135,7 +135,7 @@ jobs:
           out = root / "repository-audit-report"
           out.mkdir(exist_ok=True)
           (out / "repository-audit.json").write_text(
-              json.dumps(report, indent=2, ensure_ascii=False) + "\\n",
+              json.dumps(report, indent=2, ensure_ascii=False) + "\n",
               encoding="utf-8"
           )
           with (out / "repository-audit.csv").open(
