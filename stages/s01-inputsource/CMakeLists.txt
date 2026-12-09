@@ -14,12 +14,12 @@ if(MSVC AND ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS)
 endif()
 qt_standard_project_setup()
 if(BUILD_TESTING)
- add_executable(AdaptorForwardingGateTests a-sourcecoordinator/tests/AdaptorForwardingGateTests.cpp)
- target_include_directories(AdaptorForwardingGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/a-sourcecoordinator/src")
+ add_executable(AdaptorForwardingGateTests b-sourcecoordinator/tests/AdaptorForwardingGateTests.cpp)
+ target_include_directories(AdaptorForwardingGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src")
  target_compile_features(AdaptorForwardingGateTests PRIVATE cxx_std_20)
  add_test(NAME AdaptorForwardingGateUnitTests COMMAND AdaptorForwardingGateTests)
- add_executable(LifecycleTaskRunnerTests a-sourcecoordinator/tests/LifecycleTaskRunnerTests.cpp)
- target_include_directories(LifecycleTaskRunnerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/a-sourcecoordinator/src")
+ add_executable(LifecycleTaskRunnerTests b-sourcecoordinator/tests/LifecycleTaskRunnerTests.cpp)
+ target_include_directories(LifecycleTaskRunnerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src")
  target_link_libraries(LifecycleTaskRunnerTests PRIVATE Qt6::Core)
  target_compile_features(LifecycleTaskRunnerTests PRIVATE cxx_std_20)
  add_test(NAME LifecycleTaskRunnerUnitTests COMMAND LifecycleTaskRunnerTests)
@@ -30,15 +30,15 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/a-webcam" "${CMAKE_CURRENT_BINARY_
 if(WIN32)
  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/a-direct" "${CMAKE_CURRENT_BINARY_DIR}/DirectCapture")
 endif()
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/a-sourcecoordinator/process-isolation" "${CMAKE_CURRENT_BINARY_DIR}/ProcessIsolation")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation" "${CMAKE_CURRENT_BINARY_DIR}/ProcessIsolation")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor" "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Algorithms" "${CMAKE_CURRENT_BINARY_DIR}/Algorithms")
 if(WIN32)
- add_library(CapturePipeline STATIC a-sourcecoordinator/src/RecordedWorkerSession.cpp a-sourcecoordinator/src/CapturePipeline.cpp)
+ add_library(CapturePipeline STATIC b-sourcecoordinator/src/RecordedWorkerSession.cpp b-sourcecoordinator/src/CapturePipeline.cpp)
  target_include_directories(CapturePipeline PUBLIC
-  "${CMAKE_CURRENT_SOURCE_DIR}/a-sourcecoordinator/src"
+  "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/a-sourcecoordinator/process-isolation/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor/include"
   ${OpenCV_INCLUDE_DIRS})
  target_link_libraries(CapturePipeline PUBLIC
@@ -47,7 +47,7 @@ if(WIN32)
  target_compile_definitions(CapturePipeline PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
  if(BUILD_TESTING)
   add_executable(CapturePipelineIntegrationTests
-   a-sourcecoordinator/process-isolation/tests/CapturePipelineIntegrationTests.cpp)
+   b-sourcecoordinator/process-isolation/tests/CapturePipelineIntegrationTests.cpp)
   target_link_libraries(CapturePipelineIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
   target_compile_features(CapturePipelineIntegrationTests PRIVATE cxx_std_20)
   add_dependencies(CapturePipelineIntegrationTests InputSourceWorker)
@@ -60,7 +60,7 @@ if(WIN32)
   set_tests_properties(CapturePipelineIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 90)
 
   add_executable(CapturePipelineLifecycleIntegrationTests
-   a-sourcecoordinator/process-isolation/tests/CapturePipelineLifecycleIntegrationTests.cpp)
+   b-sourcecoordinator/process-isolation/tests/CapturePipelineLifecycleIntegrationTests.cpp)
   target_link_libraries(CapturePipelineLifecycleIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
   target_compile_features(CapturePipelineLifecycleIntegrationTests PRIVATE cxx_std_20)
   add_dependencies(CapturePipelineLifecycleIntegrationTests InputSourceWorker)
@@ -73,7 +73,7 @@ if(WIN32)
   set_tests_properties(CapturePipelineLifecycleIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 120)
 
   add_executable(CapturePipelineSchedulingIntegrationTests
-   a-sourcecoordinator/process-isolation/tests/CapturePipelineSchedulingIntegrationTests.cpp)
+   b-sourcecoordinator/process-isolation/tests/CapturePipelineSchedulingIntegrationTests.cpp)
   target_link_libraries(CapturePipelineSchedulingIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
   target_compile_features(CapturePipelineSchedulingIntegrationTests PRIVATE cxx_std_20)
   add_dependencies(CapturePipelineSchedulingIntegrationTests InputSourceWorker)
@@ -86,21 +86,21 @@ if(WIN32)
   set_tests_properties(CapturePipelineSchedulingIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 90)
 
   add_executable(CapturePipelineFailureInjectionTests
-   a-sourcecoordinator/process-isolation/tests/CapturePipelineFailureInjectionTests.cpp)
+   b-sourcecoordinator/process-isolation/tests/CapturePipelineFailureInjectionTests.cpp)
   target_link_libraries(CapturePipelineFailureInjectionTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
   target_compile_features(CapturePipelineFailureInjectionTests PRIVATE cxx_std_20)
   add_test(NAME CapturePipelineFailureInjectionTests COMMAND CapturePipelineFailureInjectionTests)
   set_tests_properties(CapturePipelineFailureInjectionTests PROPERTIES LABELS "windows;integration" TIMEOUT 30)
 
   add_executable(CapturePipelineNoFrameYetIntegrationTests
-   a-sourcecoordinator/process-isolation/tests/CapturePipelineNoFrameYetIntegrationTests.cpp)
+   b-sourcecoordinator/process-isolation/tests/CapturePipelineNoFrameYetIntegrationTests.cpp)
   target_link_libraries(CapturePipelineNoFrameYetIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
   target_compile_features(CapturePipelineNoFrameYetIntegrationTests PRIVATE cxx_std_20)
   add_test(NAME CapturePipelineNoFrameYetIntegrationTests COMMAND CapturePipelineNoFrameYetIntegrationTests)
   set_tests_properties(CapturePipelineNoFrameYetIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 30)
 
   add_executable(CapturePipelinePendingSeekEofIntegrationTests
-   a-sourcecoordinator/process-isolation/tests/CapturePipelinePendingSeekEofIntegrationTests.cpp)
+   b-sourcecoordinator/process-isolation/tests/CapturePipelinePendingSeekEofIntegrationTests.cpp)
   target_link_libraries(CapturePipelinePendingSeekEofIntegrationTests PRIVATE CapturePipeline Qt6::Core ${OpenCV_LIBS})
   target_compile_features(CapturePipelinePendingSeekEofIntegrationTests PRIVATE cxx_std_20)
   add_test(NAME CapturePipelinePendingSeekEofIntegrationTests COMMAND CapturePipelinePendingSeekEofIntegrationTests)
@@ -108,14 +108,14 @@ if(WIN32)
  endif()
 endif()
 if(BUILD_TESTING)
- add_executable(R26NonCooperativeLifecycleIntegrationTests a-sourcecoordinator/tests/R26NonCooperativeLifecycleIntegrationTests.cpp)
- target_include_directories(R26NonCooperativeLifecycleIntegrationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/a-sourcecoordinator/src" "${CMAKE_CURRENT_SOURCE_DIR}/../Algorithms/AlgorithmConnector/tests/support" ${OpenCV_INCLUDE_DIRS})
+ add_executable(R26NonCooperativeLifecycleIntegrationTests b-sourcecoordinator/tests/R26NonCooperativeLifecycleIntegrationTests.cpp)
+ target_include_directories(R26NonCooperativeLifecycleIntegrationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src" "${CMAKE_CURRENT_SOURCE_DIR}/../Algorithms/AlgorithmConnector/tests/support" ${OpenCV_INCLUDE_DIRS})
  target_link_libraries(R26NonCooperativeLifecycleIntegrationTests PRIVATE Qt6::Core AlgorithmConnector ${OpenCV_LIBS})
  target_compile_features(R26NonCooperativeLifecycleIntegrationTests PRIVATE cxx_std_20)
  add_test(NAME R26NonCooperativeLifecycleIntegrationTests COMMAND R26NonCooperativeLifecycleIntegrationTests)
 endif()
 qt_add_executable(InputSourceApp
- ../../gui/s01-inputsource/a-sourcecoordinator/main.cpp
+ ../../gui/s01-inputsource/b-sourcecoordinator/main.cpp
  ../../gui/s02-adaptor/a-adaptor/src/AdaptorWindow.cpp)
 target_compile_definitions(InputSourceApp PRIVATE INPUTSOURCE_APP_VERSION="${PROJECT_VERSION}")
 target_include_directories(InputSourceApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../gui/s02-adaptor/a-adaptor/include" "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-webcam/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-recorded/include" "${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor/include" ${OpenCV_INCLUDE_DIRS})
@@ -125,7 +125,7 @@ if(NOT WIN32)
 endif()
 if(WIN32)
   target_include_directories(InputSourceApp PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/a-sourcecoordinator/process-isolation/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation/include")
  target_link_libraries(InputSourceApp PRIVATE CapturePipeline)
  target_compile_definitions(InputSourceApp PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
  option(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT "Deploy standalone InputSourceApp package" ON)

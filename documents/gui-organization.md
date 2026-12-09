@@ -16,7 +16,7 @@ gui/
 │   │       ├── main.cpp
 │   │       ├── RecordedPlayerWindow.h
 │   │       └── RecordedPlayerWindow.cpp
-│   ├── a-sourcecoordinator/
+│   ├── b-sourcecoordinator/
 │   │   └── main.cpp
 │   └── a-webcam/
 │       ├── main.cpp
@@ -43,7 +43,7 @@ The following files use Qt Widgets or OpenCV HighGUI and were moved because they
 
 - Direct capture standalone window: `gui/s01-inputsource/a-direct/main.cpp`.
 - Recorded player window and launcher: `gui/s01-inputsource/a-recorded/app/`.
-- Main Input Source application window: `gui/s01-inputsource/a-sourcecoordinator/main.cpp`.
+- Main Input Source application window: `gui/s01-inputsource/b-sourcecoordinator/main.cpp`.
 - Webcam visual test/preview entry points: `gui/s01-inputsource/a-webcam/`.
 - Adaptor status panel: `gui/s02-adaptor/a-adaptor/include/Adaptor/AdaptorWindow.h` and `src/AdaptorWindow.cpp`.
 

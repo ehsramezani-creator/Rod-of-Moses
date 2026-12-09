@@ -19,6 +19,30 @@ This document describes the approved organizational model. It does not claim tha
 7. A module's internal files and implementation are private to that module unless an explicit interface or contract makes selected functionality available to other modules.
 8. The presence of a module directory or placeholder file does not establish that the module is implemented.
 
+### 2.1 Module Index and Dependency Tiers
+
+Module directory names use the form `<letter>-<module-name>`. The leading letter identifies the module's position in the stage's internal serial dependency flow.
+
+| Prefix | Position | Dependency rule |
+|---|---|---|
+| `a-` | Entry tier | The module has no required input from another stage-local module in this serial flow. Its output may be consumed by a later tier. |
+| `b-` | Second tier | The module consumes information or an output produced by one or more `a-` modules. |
+| `c-` | Third tier | The module consumes information or an output produced by one or more `b-` modules. |
+| `d-` and later | Subsequent tiers | Each tier consumes the relevant output of the immediately preceding serial tier. |
+
+The rules are:
+
+1. Modules with the same letter prefix are designated as parallel peers at the same dependency tier. They must not require one another's outputs, private state, or execution results.
+2. Multiple modules may share a tier and operate independently. Parallel describes dependency independence, not simultaneous execution.
+3. A later-letter module is serially downstream of the preceding tier when it consumes that tier's output. A downstream module may consume outputs from one or more parallel modules in the preceding tier.
+4. A module that consumes an earlier tier and then produces information for a later tier is named according to its own downstream position. For example, a module consuming `a-` outputs and publishing a new output for the next tier is a `b-` module.
+5. Assign letters from the actual dependency direction, not from file order, implementation language, or perceived importance. If source inspection shows a dependency between two modules with the same letter, their classification and names must be corrected.
+6. The letter identifies the module's tier within one stage; it does not replace the explicit input/output contract or prove that the implementation is complete.
+
+For `s01-inputsource`, `a-direct`, `a-recorded`, and `a-webcam` are the parallel input-source tier. `b-sourcecoordinator` is the downstream coordination tier: the current source factory and application wiring consume the selected source implementation. This does not mean all three sources are processed simultaneously; the selected source depends on the active input configuration.
+
+Common Modules are not assigned an `a-`, `b-`, or later stage-local prefix. They are shared resources outside `stages/`, not nodes in a stage's serial module flow.
+
 ## 3. Relationships Between Modules Within Stages
 
 The relationships between modules within a stage are classified into the following three types.
@@ -165,7 +189,7 @@ repository/
     │   ├── a-webcam/
     │   ├── a-recorded/
     │   ├── a-direct/
-    │   └── a-sourcecoordinator/ (provisional)
+    │   └── b-sourcecoordinator/ (provisional)
     ├── s02-adaptor/
     │   └── a-adaptor/
     ├── s03-algorithmintegration/

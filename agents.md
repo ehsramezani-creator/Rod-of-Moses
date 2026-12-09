@@ -53,7 +53,7 @@ v3.1/
 │   ├── s01-inputsource/
 │   │   ├── a-direct/
 │   │   ├── a-recorded/
-│   │   ├── a-sourcecoordinator/
+│   │   ├── b-sourcecoordinator/
 │   │   └── a-webcam/
 │   └── s02-adaptor/
 │       └── a-adaptor/
@@ -62,7 +62,7 @@ v3.1/
     │   ├── a-webcam/
     │   ├── a-recorded/
     │   ├── a-direct/
-    │   └── a-sourcecoordinator/ (provisional grouping)
+    │   └── b-sourcecoordinator/ (provisional grouping)
     ├── s02-adaptor/
     │   └── a-adaptor/
     ├── s03-algorithmintegration/

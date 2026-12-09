@@ -29,7 +29,7 @@ Record each module owned by this stage. Keep module responsibilities and interna
 | a-webcam | Webcam frame acquisition and source-specific lifecycle | Copied from develop; integration not verified | stages/s01-inputsource/a-webcam/; gui/s01-inputsource/a-webcam/ |
 | a-recorded | Recorded-media frame acquisition and source-specific lifecycle | Copied from develop; integration not verified | stages/s01-inputsource/a-recorded/; gui/s01-inputsource/a-recorded/ |
 | a-direct | Direct frame acquisition and source-specific lifecycle | Copied from develop; integration not verified | stages/s01-inputsource/a-direct/; gui/s01-inputsource/a-direct/ |
-| a-sourcecoordinator | Cross-source capture orchestration and process-isolation support; provisional grouping pending dependency review | Copied from develop; boundary not verified | stages/s01-inputsource/a-sourcecoordinator/; gui/s01-inputsource/a-sourcecoordinator/ |
+| b-sourcecoordinator | Downstream source coordination and process-isolation support; consumes the selected a-tier source implementation | Copied from develop; internal boundary and integration not verified | stages/s01-inputsource/b-sourcecoordinator/; gui/s01-inputsource/b-sourcecoordinator/ |
 
 The `stages/` paths contain capture/coordinator implementation. Related presentation and application entry points are stored in the matching `gui/` paths; the GUI directory does not transfer module ownership. Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
 

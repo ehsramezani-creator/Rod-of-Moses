@@ -17,9 +17,9 @@ This record tracks the first copy pass for the Input Source and Adaptor stages.
 | `InputSource/DirectCapture/**` | `stages/s01-inputsource/a-direct/**` | Copied verbatim |
 | `InputSource/RecordedCapture/**` | `stages/s01-inputsource/a-recorded/**` | Copied verbatim |
 | `InputSource/WebcamCapture/**` | `stages/s01-inputsource/a-webcam/**` | Copied verbatim |
-| `InputSource/src/**` | `stages/s01-inputsource/a-sourcecoordinator/src/**` | Copied verbatim; module boundary provisional |
-| `InputSource/tests/**` | `stages/s01-inputsource/a-sourcecoordinator/tests/**` | Copied verbatim; test registration pending |
-| `InputSource/ProcessIsolation/**` | `stages/s01-inputsource/a-sourcecoordinator/process-isolation/**` | Copied verbatim; dependency ownership pending |
+| `InputSource/src/**` | `stages/s01-inputsource/b-sourcecoordinator/src/**` | Copied verbatim; module boundary provisional |
+| `InputSource/tests/**` | `stages/s01-inputsource/b-sourcecoordinator/tests/**` | Copied verbatim; test registration pending |
+| `InputSource/ProcessIsolation/**` | `stages/s01-inputsource/b-sourcecoordinator/process-isolation/**` | Copied verbatim; dependency ownership pending |
 | `InputSource/FrameCore/**` | `comfile/common-module-code/frame-core/**` | Copied verbatim; internal split review pending |
 | `InputSource/CMakeLists.txt`, `DEPLOYMENT.md`, `cmake/**`, `vcpkg.json` | `stages/s01-inputsource/**` | Copied verbatim; paths not adapted |
 | `Adaptor/**` | `stages/s02-adaptor/a-adaptor/**` | Copied verbatim |
@@ -30,7 +30,7 @@ This record tracks the first copy pass for the Input Source and Adaptor stages.
 - s02 adapts acquired frames into a source-neutral image contract for s03.
 - s03 must not depend on whether a frame originated from Direct, Recorded, or Webcam.
 - FrameCore is provisionally placed in Common Module Code because source interfaces and frame transport are shared. Its frame-conversion responsibilities must be reviewed so generic preparation remains owned by s02.
-- `a-sourcecoordinator` is a provisional grouping for cross-source orchestration and process isolation. Its final module decomposition must be decided after include/dependency and CMake analysis.
+- `b-sourcecoordinator` is the downstream coordination tier because its source factory and application wiring consume the selected `a-` source implementation. Its final internal decomposition remains subject to include/dependency and CMake analysis.
 - Common Module Lib is created as an organizational location only; no third-party binaries are copied in this pass.
 
 ## Current limitations

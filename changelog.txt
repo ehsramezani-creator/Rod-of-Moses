@@ -117,3 +117,16 @@ v3.1 — Shared-resource and GUI folder organization — 2026-12-09
 - Documented legacy GUI entry points that still combine presentation with
   capture/orchestration logic. No responsibility refactor or validation is
   claimed in this folder-organization change.
+
+
+v3.1 — Module dependency-tier naming — 2026-12-09
+--------------------------------------------------
+- Defined the leading module-name letter as the module's serial dependency tier
+  within its owning stage.
+- Established that modules sharing a letter are parallel peers and must not
+  depend on one another's outputs or private state.
+- Classified a-webcam, a-recorded, and a-direct as the parallel entry tier.
+- Renamed a-sourcecoordinator to b-sourcecoordinator because it consumes and
+  coordinates the selected a-tier source implementation.
+- Updated the matching GUI directory, CMake paths, architecture documents,
+  stage inventory, migration map, and repository tree references.

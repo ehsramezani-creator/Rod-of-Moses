@@ -76,7 +76,7 @@ Responsible for acquiring frames from the approved input-source modules: Webcam,
 
 The outgoing handoff may preserve source/session identity, sequence identifiers, capture timestamps, connection/lifecycle state, validity, and acquisition errors as metadata. It must not perform Adaptor's generic image preparation or make the output contract depend on which source produced the frame.
 
-The initial source tree is organized as `a-webcam`, `a-recorded`, and `a-direct`. The additional `a-sourcecoordinator` grouping is provisional and must be confirmed during dependency/build-graph adaptation.
+The source modules `a-webcam`, `a-recorded`, and `a-direct` form the parallel entry tier. The downstream `b-sourcecoordinator` module consumes the selected source implementation and coordinates source operation. Its directory name reflects this serial dependency position; its complete internal boundary and build integration remain subject to verification.
 
 Its stage output is handed only to `s02-adaptor`.
 
