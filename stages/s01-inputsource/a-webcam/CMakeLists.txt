@@ -18,7 +18,7 @@ find_package(OpenCV 4 REQUIRED COMPONENTS
 # Add it here only when WebcamCapture is configured independently.
 if(NOT TARGET FrameCore)
     add_subdirectory(
-        "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../comfile/common-module-code/frame-core"
         "${CMAKE_CURRENT_BINARY_DIR}/FrameCore"
     )
 endif()
@@ -91,7 +91,7 @@ endif()
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 
     add_executable(WebcamTest
-        app/main.cpp
+        ../../../gui/s01-inputsource/a-webcam/app/main.cpp
     )
 
     target_link_libraries(WebcamTest
@@ -101,7 +101,7 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     )
 
     add_executable(WebcamFrameIntegrationTest
-        app/WebcamFrameIntegrationTest.cpp
+        ../../../gui/s01-inputsource/a-webcam/app/WebcamFrameIntegrationTest.cpp
     )
 
     target_link_libraries(WebcamFrameIntegrationTest

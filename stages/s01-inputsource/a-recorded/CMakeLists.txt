@@ -18,7 +18,7 @@ find_package(OpenCV 4 REQUIRED COMPONENTS
 # or another input module such as WebcamCapture.
 if(NOT TARGET FrameCore)
     add_subdirectory(
-        "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../comfile/common-module-code/frame-core"
         "${CMAKE_CURRENT_BINARY_DIR}/FrameCore"
     )
 endif()
@@ -31,7 +31,7 @@ add_library(RecordedCapture STATIC
 target_include_directories(RecordedCapture
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../comfile/common-module-code/frame-core/include"
         ${OpenCV_INCLUDE_DIRS}
 )
 
@@ -56,15 +56,15 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     qt_standard_project_setup()
 
     qt_add_executable(RecordedPlayer
-        app/main.cpp
-        app/RecordedPlayerWindow.h
-        app/RecordedPlayerWindow.cpp
+        ../../../gui/s01-inputsource/a-recorded/app/main.cpp
+        ../../../gui/s01-inputsource/a-recorded/app/RecordedPlayerWindow.h
+        ../../../gui/s01-inputsource/a-recorded/app/RecordedPlayerWindow.cpp
     )
 
     target_include_directories(RecordedPlayer
         PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/include"
-            "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../../comfile/common-module-code/frame-core/include"
             ${OpenCV_INCLUDE_DIRS}
     )
 

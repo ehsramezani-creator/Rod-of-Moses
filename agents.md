@@ -45,9 +45,18 @@ v3.1/
 ├── documents/
 │   ├── stages.md
 │   └── modules.md
-├── common-module-code/
-│   └── frame-core/
-├── common-module-lib/
+├── comfile/
+│   ├── common-module-code/
+│   │   └── frame-core/
+│   └── common-module-lib/
+├── gui/
+│   ├── s01-inputsource/
+│   │   ├── a-direct/
+│   │   ├── a-recorded/
+│   │   ├── a-sourcecoordinator/
+│   │   └── a-webcam/
+│   └── s02-adaptor/
+│       └── a-adaptor/
 └── stages/
     ├── s01-inputsource/
     │   ├── a-webcam/
@@ -64,7 +73,7 @@ v3.1/
     └── s08-learningevaluation/
 ```
 
-This tree describes the current organizational layout after the initial source-copy pass. The copied source files are not yet integrated into the new CMake/build graph; see `documents/source-migration-s01-s02.md`. A directory or copied source file does not prove that the reorganized stage builds or passes tests.
+This tree describes the current organizational layout. Stage implementation files remain under `stages/`; reusable project code and third-party libraries are grouped under `comfile/`; presentation and UI entry-point files are grouped under `gui/` by their owning stage/module. The copied source files are not yet fully integrated into the new CMake/build graph; see `documents/source-migration-s01-s02.md`. A directory or copied source file does not prove that the reorganized project builds or passes tests.
 
 ## 5. Repository layout and ownership
 
@@ -80,7 +89,15 @@ Contains repository-level documentation that explains the project structure, sha
 
 A document that defines the responsibilities or boundaries of multiple stages belongs here. Stage-specific implementation notes and contracts belong in the corresponding stage directory, unless a shared canonical document is explicitly designated.
 
-### 5.3 Root instruction and history files
+### 5.3 `comfile/`
+
+Contains the two shared-resource directories: `common-module-code/` for project-authored reusable code and `common-module-lib/` for third-party libraries. It is an organizational container, not a stage.
+
+### 5.4 `gui/`
+
+Contains GUI and visual-presentation source files, grouped by the stage and module they present. It is not a stage and does not change module ownership. GUI code should present state and forward user actions to the owning module; capture and processing responsibilities must remain in their owning modules. Some copied legacy entry points still combine presentation with operational logic and are marked for later separation in `documents/gui-organization.md`.
+
+### 5.5 Root instruction and history files
 
 - `agents.md`: operating instructions for agents and contributors.
 - `roles-catalog.txt`: role definitions and responsibilities.

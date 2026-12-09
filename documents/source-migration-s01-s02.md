@@ -20,7 +20,7 @@ This record tracks the first copy pass for the Input Source and Adaptor stages.
 | `InputSource/src/**` | `stages/s01-inputsource/a-sourcecoordinator/src/**` | Copied verbatim; module boundary provisional |
 | `InputSource/tests/**` | `stages/s01-inputsource/a-sourcecoordinator/tests/**` | Copied verbatim; test registration pending |
 | `InputSource/ProcessIsolation/**` | `stages/s01-inputsource/a-sourcecoordinator/process-isolation/**` | Copied verbatim; dependency ownership pending |
-| `InputSource/FrameCore/**` | `common-module-code/frame-core/**` | Copied verbatim; internal split review pending |
+| `InputSource/FrameCore/**` | `comfile/common-module-code/frame-core/**` | Copied verbatim; internal split review pending |
 | `InputSource/CMakeLists.txt`, `DEPLOYMENT.md`, `cmake/**`, `vcpkg.json` | `stages/s01-inputsource/**` | Copied verbatim; paths not adapted |
 | `Adaptor/**` | `stages/s02-adaptor/a-adaptor/**` | Copied verbatim |
 
@@ -43,3 +43,12 @@ This pass preserves source file contents and does not yet adapt:
 - any code that crosses the new module boundaries.
 
 No build, test, application launch, CI run, or hardware validation is claimed. Those checks are intentionally deferred to the integration phase.
+
+
+## GUI and shared-folder organization update
+
+The shared-code container was moved to `comfile/`:
+- `common-module-code/frame-core/**` → `comfile/common-module-code/frame-core/**`
+- `common-module-lib/**` → `comfile/common-module-lib/**`
+
+GUI and visual-presentation source files were moved under `gui/`, grouped by owning stage/module. The move is recorded in `documents/gui-organization.md`. Some legacy entry points still combine presentation with capture/orchestration logic; their relocation does not claim that those responsibilities have been separated.

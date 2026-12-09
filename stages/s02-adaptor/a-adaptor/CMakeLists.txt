@@ -6,11 +6,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core)
 
 if(NOT TARGET FrameCore)
     message(FATAL_ERROR
-        "Adaptor requires the FrameCore target. Add InputSource/FrameCore before Adaptor.")
+        "Adaptor requires the FrameCore target. Add comfile/common-module-code/frame-core before Adaptor.")
 endif()
 
 add_library(Adaptor STATIC
@@ -24,7 +24,7 @@ add_library(Adaptor STATIC
     src/FrameNormalizer.cpp
     src/TemporalController.cpp
     src/AdaptorProcessor.cpp
-    src/AdaptorWindow.cpp
+
 )
 
 target_include_directories(Adaptor
@@ -35,7 +35,7 @@ target_include_directories(Adaptor
 target_link_libraries(Adaptor
     PUBLIC
         Qt6::Core
-        Qt6::Widgets
+
         FrameCore
 )
 

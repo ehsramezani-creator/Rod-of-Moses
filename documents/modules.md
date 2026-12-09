@@ -54,13 +54,13 @@ A serial relationship describes information dependency and does not, by itself, 
 
 A **Common Module** provides shared code or third-party libraries that multiple modules can reuse.
 
-Common Modules are project-wide shared resources. They are located outside the `stages/` directory and are not stages in the stage sequence.
+Common Modules are project-wide shared resources. Their two directories are grouped under the top-level `comfile/` container, outside `stages/`; neither the container nor its children are stages in the stage sequence.
 
-The Common Module structure consists of exactly these two top-level parts:
+The `comfile/` container consists of exactly these two sibling parts:
 
 #### 3.3.1 Common Module Code
 
-`common-module-code/` contains project-authored code that is reusable by multiple modules.
+`comfile/common-module-code/` contains project-authored code that is reusable by multiple modules.
 
 Its purpose is to:
 
@@ -75,7 +75,7 @@ Common Module Code must remain independent of the private implementation and spe
 
 #### 3.3.2 Common Module Lib
 
-`common-module-lib/` contains ready-made third-party libraries and their required library files used by the project, rather than project-authored shared implementation.
+`comfile/common-module-lib/` contains ready-made third-party libraries and their required library files used by the project, rather than project-authored shared implementation.
 
 Examples include library files and runtime binaries supplied by external projects such as Qt and OpenCV, including DLL files where required by the supported application environment.
 
@@ -153,9 +153,13 @@ repository/
 ├── documents/
 │   ├── stages.md
 │   └── modules.md
-├── common-module-code/
-│   └── frame-core/
-├── common-module-lib/
+├── comfile/
+│   ├── common-module-code/
+│   │   └── frame-core/
+│   └── common-module-lib/
+├── gui/
+│   ├── s01-inputsource/
+│   └── s02-adaptor/
 └── stages/
     ├── s01-inputsource/
     │   ├── a-webcam/
@@ -172,7 +176,7 @@ repository/
     └── s08-learningevaluation/
 ~~~
 
-This is the current organizational model after the initial copy pass. `common-module-code/frame-core/` contains the copied FrameCore source inventory, while `common-module-lib/` currently contains only a placeholder; neither placement nor build integration has yet been validated.
+This is the current organizational model after the folder reorganization. `comfile/common-module-code/frame-core/` contains the copied FrameCore source inventory, while `comfile/common-module-lib/` currently contains only a placeholder. The `gui/` directory holds UI source files grouped by owning stage/module. Neither placement nor build integration has yet been validated.
 
 ## 9. Architecture Change Control
 

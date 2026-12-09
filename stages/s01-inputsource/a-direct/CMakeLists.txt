@@ -14,7 +14,7 @@ qt_standard_project_setup()
 if(NOT TARGET FrameCore)
     set(BUILD_TESTING OFF)
     add_subdirectory(
-        "${CMAKE_CURRENT_SOURCE_DIR}/../FrameCore"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../comfile/common-module-code/frame-core"
         "${CMAKE_CURRENT_BINARY_DIR}/FrameCore"
     )
 endif()
@@ -49,7 +49,7 @@ target_compile_definitions(DirectCapture
 # this module is included by GUI/CppThreeOptions.
 if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     qt_add_executable(WoWDirectCapture
-        main.cpp
+        ../../../gui/s01-inputsource/a-direct/main.cpp
     )
 
     target_link_libraries(WoWDirectCapture

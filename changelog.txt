@@ -105,3 +105,15 @@ v3.1 — Initial source migration — 2026-12-09
   placement; its internal responsibility split remains subject to review.
 - This is a source-copy/organization pass only. Build-system path adaptation,
   dependency validation, compilation, tests, and runtime validation are pending.
+
+
+v3.1 — Shared-resource and GUI folder organization — 2026-12-09
+-----------------------------------------------------------------
+- Grouped common-module-code and common-module-lib under the comfile/ container.
+- Moved Qt widget windows, GUI application entry points, and OpenCV HighGUI
+  preview utilities into gui/, grouped by owning stage/module.
+- Updated affected CMake source paths and removed AdaptorWindow from the
+  Adaptor processing library target; it is now compiled with the GUI app.
+- Documented legacy GUI entry points that still combine presentation with
+  capture/orchestration logic. No responsibility refactor or validation is
+  claimed in this folder-organization change.

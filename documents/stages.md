@@ -6,6 +6,8 @@ The `stages/` directory defines the ordered stages of the overall project proces
 
 These rules apply to every module and artifact placed within a stage. They are architectural constraints, not merely a suggested organizational convention.
 
+GUI source files are physically grouped under the repository-level `gui/` directory by their owning stage/module. This is a presentation-layer organization only: it does not create another stage, change stage ownership, or permit cross-stage communication. See [GUI Organization](gui-organization.md).
+
 ## 2. Stage Structure and Internal Modules
 
 1. Each directory directly under `stages/` represents one stage in the overall process.

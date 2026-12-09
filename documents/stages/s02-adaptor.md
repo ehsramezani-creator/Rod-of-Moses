@@ -26,9 +26,9 @@ Record each module owned by this stage. Keep module responsibilities and interna
 
 | Module | Responsibility | Status | Source path |
 |---|---|---|---|
-| a-adaptor | Generic frame adaptation, normalization, profile validation, temporal handling, and coordinate transformation | Copied from develop; integration not verified | stages/s02-adaptor/a-adaptor/ |
+| a-adaptor | Generic frame adaptation, normalization, profile validation, temporal handling, and coordinate transformation | Copied from develop; integration not verified | stages/s02-adaptor/a-adaptor/; gui/s02-adaptor/a-adaptor/ |
 
-Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
+The Adaptor processing implementation remains in `stages/`; its QWidget presentation component is stored in the matching `gui/` path. Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
 
 ## 5. Incoming handoff
 
