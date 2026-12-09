@@ -51,10 +51,10 @@ v3.1/
 │   └── common-module-lib/
 ├── gui/
 │   ├── s01-inputsource/
-│   │   ├── a-direct/
+│   │   ├── a-webcam/
 │   │   ├── a-recorded/
-│   │   ├── b-sourcecoordinator/
-│   │   └── a-webcam/
+│   │   ├── a-direct/
+│   │   └── b-sourcecoordinator/
 │   └── s02-adaptor/
 │       └── a-adaptor/
 └── stages/
@@ -62,7 +62,7 @@ v3.1/
     │   ├── a-webcam/
     │   ├── a-recorded/
     │   ├── a-direct/
-    │   └── b-sourcecoordinator/ (provisional grouping)
+    │   └── b-sourcecoordinator/ (downstream coordination tier)
     ├── s02-adaptor/
     │   └── a-adaptor/
     ├── s03-algorithmintegration/

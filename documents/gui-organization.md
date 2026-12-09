@@ -9,20 +9,20 @@ The directory is organized by the stage and module whose state or workflow the U
 ```text
 gui/
 ├── s01-inputsource/
-│   ├── a-direct/
-│   │   └── main.cpp
+│   ├── a-webcam/
+│   │   ├── main.cpp
+│   │   └── app/
+│   │       ├── main.cpp
+│   │       └── WebcamFrameIntegrationTest.cpp
 │   ├── a-recorded/
 │   │   └── app/
 │   │       ├── main.cpp
 │   │       ├── RecordedPlayerWindow.h
 │   │       └── RecordedPlayerWindow.cpp
-│   ├── b-sourcecoordinator/
+│   ├── a-direct/
 │   │   └── main.cpp
-│   └── a-webcam/
-│       ├── main.cpp
-│       └── app/
-│           ├── main.cpp
-│           └── WebcamFrameIntegrationTest.cpp
+│   └── b-sourcecoordinator/
+│       └── main.cpp
 └── s02-adaptor/
     └── a-adaptor/
         ├── include/Adaptor/AdaptorWindow.h

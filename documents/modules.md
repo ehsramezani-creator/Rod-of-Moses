@@ -189,7 +189,7 @@ repository/
     │   ├── a-webcam/
     │   ├── a-recorded/
     │   ├── a-direct/
-    │   └── b-sourcecoordinator/ (provisional)
+    │   └── b-sourcecoordinator/ (downstream coordination tier)
     ├── s02-adaptor/
     │   └── a-adaptor/
     ├── s03-algorithmintegration/
