@@ -66,9 +66,9 @@ jobs:
           path: |
             ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
             ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
-          key: vcpkg-windows-latest-x64-v1-${{ steps.manifest.outputs.manifest_sha256 }}-v3.1-check-${{ github.run_id }}-${{ github.run_attempt }}
+          key: vcpkg-windows-latest-x64-v1-${{ hashFiles('stages/s01-inputsource/vcpkg.json') }}-v3.1-check-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            vcpkg-windows-latest-x64-v1-${{ steps.manifest.outputs.manifest_sha256 }}-
+            vcpkg-windows-latest-x64-v1-${{ hashFiles('stages/s01-inputsource/vcpkg.json') }}-
 
       - name: Classify cache restore and protect against cold builds
         shell: pwsh
@@ -177,7 +177,7 @@ jobs:
         if: always()
         shell: pwsh
         env:
-          MANIFEST_SHA256: ${{ steps.manifest.outputs.manifest_sha256 }}
+          MANIFEST_SHA256: ${{ hashFiles('stages/s01-inputsource/vcpkg.json') }}
           CACHE_CLASSIFICATION: ${{ steps.vcpkg-cache.outputs.cache-matched-key != '' && steps.vcpkg-cache.outputs.cache-hit == 'true' && 'EXACT_HIT' || steps.vcpkg-cache.outputs.cache-matched-key != '' && 'PREFIX_RESTORE' || 'MISS' }}
           CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
           INSTALL_SECONDS: ${{ steps.verify.outputs.install_seconds }}
