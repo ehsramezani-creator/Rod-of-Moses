@@ -359,6 +359,48 @@ The full application workflow can publish:
 
 Inspect the archive contents and runtime dependencies separately from the workflow conclusion. A successful upload proves only that GitHub accepted the artifact. A clean-machine launch is a separate acceptance test.
 
+**Artifact-size rule:** upload only files that are useful for later inspection or acceptance, such as compact JSON reports, JUnit XML, concise logs, and explicitly requested release packages. Do not upload an entire dependency installation, build tree, cache directory, or runner temporary directory just because it contains the report. Select the exact report file (or a deliberately curated small directory) as the upload path. Before finalizing a workflow change, inspect the upload log for the number of files and bytes uploaded, then inspect the artifact metadata for its final size and retention. Keep large diagnostic payloads opt-in and time-limited.
+
+## 7.4 Dependency-cache performance check: v3.1 experimental evidence
+
+A dedicated workflow was added on v3.1 to verify that the dependency cache can be restored and consumed without allowing an expensive cold source build:
+
+.github/workflows/v3.1-vcpkg-cache-check.yml
+
+This is a focused cache verification workflow, not a full application Build/CTest workflow and not proof that the develop automation stack has been ported to v3.1.
+
+Recorded runs:
+
+| Run | Cache result | Install result | Artifact result | Interpretation |
+|---|---|---|---|---|
+| [#1](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48431780753) | MISS | Aborted before install | Diagnostic report uploaded | Safe fail-fast behavior; no cold source build was attempted |
+| [#2](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48431920546) | PREFIX_RESTORE | Binary-only install succeeded | Approximately 792 MB; upload took about 79 seconds | Cache worked, but the artifact path accidentally included the installed dependency tree and other files |
+| [#3](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48432729951) | PREFIX_RESTORE | Binary-only install succeeded | 647 bytes; upload completed in about one second | Corrected report-only artifact path; desired behavior |
+
+Run #3 details:
+- Branch: v3.1; tested commit: 348ff59694f3249cc6382ca77691a90915fff1f8.
+- Cache classification: PREFIX_RESTORE, matched against the prepared dependency cache key.
+- Cache archive restored: 1,582,537,183 bytes (about 1.51 GiB).
+- vcpkg reported 24 packages restored from binary cache; the resulting installation contained 57 package records.
+- Binary-cache-only manifest install duration measured by the workflow: 42.83 seconds. vcpkg's own completion summary reported 11 seconds for the installation operation; these measurements use different timing boundaries and must not be conflated.
+- The workflow explicitly used --only-binarycaching; source builds were not allowed. The log confirmed successful completion without building packages from source.
+- The uploaded artifact was exactly cache-performance-report.json, with a final size of 647 bytes. The artifact metadata confirmed the same size.
+
+### Reusable rules for future workflows
+
+1. **Keep cache and artifact purposes separate.** A large vcpkg cache is acceptable when it demonstrably avoids repeated dependency downloads/builds. A report artifact should not contain that cache or the installed dependency tree.
+2. **Upload by exact file path.** Prefer a path such as .../cache-performance-report.json, not the parent directory containing installed/, downloads, logs, temporary files, or build outputs.
+3. **Do not shrink a useful dependency cache merely because it is large.** The 1.51 GiB cache restore in Run #3 is the performance mechanism; the 647-byte artifact is only the evidence/report. They are different data flows.
+4. **Fail fast on a cache miss for cache-only verification.** If the purpose is to verify reuse, classify EXACT_HIT, PREFIX_RESTORE, and MISS separately. On MISS, stop before manifest installation rather than silently turning the check into a costly cold build.
+5. **For a binary-reuse test, prohibit source builds.** Use vcpkg's binary-cache-only mode (currently --only-binarycaching) and fail if required compatible binaries are unavailable. This makes the test measure cache reuse rather than an uncontrolled rebuild.
+6. **Report enough evidence to diagnose the result.** At minimum record branch/commit, manifest hash, baseline, triplet, cache classification, matched key, binary-only flag, source-build policy, install duration, installed package count, runner image, and outcome.
+7. **Verify the artifact after changing its upload path.** Check both the workflow log (number of files and uploaded bytes) and GitHub artifact metadata (final size, name, expiry). A successful workflow alone does not prove that the correct files were uploaded.
+8. **Avoid repeatedly uploading bulky logs.** Keep detailed logs in the workflow run where possible. If a log must be retained as an artifact for diagnosis, upload only that specific file and use an appropriate short retention period.
+9. **Do not claim an exact cache hit from a prefix restore.** Run #2 and Run #3 prove successful prefix restoration, not an EXACT_HIT. Preserve the distinction in reports and future performance comparisons.
+10. **Compare like with like.** Record cache archive size/restore time, package restoration/install time, total job duration, and artifact upload time as separate metrics. Do not attribute cache download time to vcpkg installation or artifact upload.
+
+This experiment establishes a useful workflow pattern: restore a known cache, classify the result, stop safely on a miss, enforce binary-only installation, emit a compact machine-readable report, and upload only that report. Reuse this pattern for future dependency-cache checks where the goal is to verify reuse without paying for a cold build.
+
 ## 8. Security and AI-assisted development
 
 AI tools are assistants, not authorities over project architecture or repository policy.
