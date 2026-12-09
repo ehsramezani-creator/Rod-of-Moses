@@ -1,0 +1,229 @@
+name: v3.1 Windows Build and Test
+
+on:
+  push:
+    branches:
+      - v3.1
+    paths:
+      - ".github/workflows/v3.1-build-test.yml"
+      - "stages/**"
+      - "comfile/**"
+      - "gui/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3.1-build-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-debug-build-test:
+    name: Windows x64 Debug configure, build and CTest
+    runs-on: windows-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout v3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify branch and toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF -ne 'refs/heads/v3.1') {
+            throw "This build must run on v3.1; actual ref: $env:GITHUB_REF"
+          }
+          cmake --version
+          if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
+          git --version
+          Write-Host "Runner image: $env:ImageOS / $env:ImageVersion"
+          Write-Host "vcpkg root: $env:VCPKG_INSTALLATION_ROOT"
+
+      - name: Restore vcpkg binary and download caches
+        id: vcpkg-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          key: vcpkg-windows-latest-x64-v1-${{ hashFiles('stages/s01-inputsource/vcpkg.json') }}-v3.1-build-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-windows-latest-x64-v1-${{ hashFiles('stages/s01-inputsource/vcpkg.json') }}-
+
+      - name: Require a reusable dependency cache
+        shell: pwsh
+        env:
+          CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Exact cache hit: $env:CACHE_EXACT_HIT"
+          Write-Host "Matched cache key: $env:CACHE_MATCHED_KEY"
+          if ([string]::IsNullOrWhiteSpace($env:CACHE_MATCHED_KEY)) {
+            throw 'No reusable vcpkg cache was restored. Aborting before dependency installation to avoid a cold source build.'
+          }
+
+      - name: Synchronize vcpkg baseline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseline = 'a4f7741c53c97354fc43222fea17955c657dd549'
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if ([string]::IsNullOrWhiteSpace($vcpkgRoot) -or
+              -not (Test-Path -LiteralPath (Join-Path $vcpkgRoot 'vcpkg.exe') -PathType Leaf)) {
+            throw 'VCPKG_INSTALLATION_ROOT is missing or does not contain vcpkg.exe.'
+          }
+          & git -C $vcpkgRoot fetch --no-tags origin $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline fetch failed: $LASTEXITCODE" }
+          & git -C $vcpkgRoot checkout --detach $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline checkout failed: $LASTEXITCODE" }
+          & "$vcpkgRoot\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed: $LASTEXITCODE" }
+          $actual = (& git -C $vcpkgRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $baseline) {
+            throw "vcpkg baseline mismatch. Expected $baseline; got $actual"
+          }
+          & "$vcpkgRoot\vcpkg.exe" version
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg version query failed: $LASTEXITCODE" }
+
+      - name: Install manifest dependencies from binary cache only
+        id: vcpkg-install
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifestRoot = Join-Path $env:GITHUB_WORKSPACE 'stages/s01-inputsource'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/installed'
+          New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+          $vcpkg = Join-Path $env:VCPKG_INSTALLATION_ROOT 'vcpkg.exe'
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & $vcpkg install "--x-manifest-root=$manifestRoot" "--x-install-root=$installRoot" --triplet x64-windows --only-binarycaching
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "install_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($exitCode -ne 0) {
+            throw "Binary-cache-only dependency installation failed: $exitCode. Source builds were not permitted."
+          }
+          $status = Join-Path $installRoot 'vcpkg/status'
+          if (-not (Test-Path -LiteralPath $status -PathType Leaf)) {
+            throw "vcpkg status file not found: $status"
+          }
+          $count = @((Select-String -Path $status -Pattern '^Package:' -AllMatches)).Count
+          "installed_package_count=$count" >> $env:GITHUB_OUTPUT
+          Write-Host "Installed package records: $count"
+          Write-Host "Binary-cache-only install time: $([Math]::Round($timer.Elapsed.TotalSeconds, 2)) seconds"
+
+      - name: Configure CMake
+        id: configure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $buildDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/build'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $source = Join-Path $env:GITHUB_WORKSPACE 'stages/s01-inputsource'
+          New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake -S $source -B $buildDir -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" "-DVCPKG_MANIFEST_MODE=OFF" -DBUILD_TESTING=ON -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "configure_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($exitCode -ne 0) { throw "CMake configure failed: $exitCode" }
+          "build_dir=$buildDir" >> $env:GITHUB_OUTPUT
+
+      - name: Build all configured targets
+        id: build
+        shell: pwsh
+        env:
+          BUILD_DIR: ${{ steps.configure.outputs.build_dir }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:BUILD_DIR)) { throw 'CMake build directory was not produced.' }
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake --build $env:BUILD_DIR --config Debug --parallel 2
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "build_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($exitCode -ne 0) { throw "CMake build failed: $exitCode" }
+
+      - name: Run CTest suite
+        id: ctest
+        shell: pwsh
+        env:
+          BUILD_DIR: ${{ steps.configure.outputs.build_dir }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:BUILD_DIR)) { throw 'CMake build directory was not produced.' }
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/installed'
+          $tripletRoot = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $tripletRoot 'bin');$(Join-Path $tripletRoot 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $tripletRoot 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & ctest --test-dir $env:BUILD_DIR -C Debug --output-on-failure --parallel 2 --output-junit (Join-Path $reportDir 'ctest-results.xml')
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($exitCode -ne 0) { throw "CTest failed: $exitCode" }
+
+      - name: Write build and test summary
+        if: always()
+        shell: pwsh
+        env:
+          CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
+          VCPKG_OUTCOME: ${{ steps.vcpkg-install.outcome }}
+          VCPKG_SECONDS: ${{ steps.vcpkg-install.outputs.install_seconds }}
+          PACKAGE_COUNT: ${{ steps.vcpkg-install.outputs.installed_package_count }}
+          CONFIGURE_OUTCOME: ${{ steps.configure.outcome }}
+          CONFIGURE_SECONDS: ${{ steps.configure.outputs.configure_seconds }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          BUILD_SECONDS: ${{ steps.build.outputs.build_seconds }}
+          CTEST_OUTCOME: ${{ steps.ctest.outcome }}
+          CTEST_SECONDS: ${{ steps.ctest.outputs.ctest_seconds }}
+        run: |
+          $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $report = [ordered]@{
+            schemaVersion = 1
+            workflow = 'v3.1 Windows Build and Test'
+            branch = $env:GITHUB_REF_NAME
+            commit = $env:GITHUB_SHA
+            configuration = 'Debug'
+            architecture = 'x64'
+            cacheExactHit = $env:CACHE_EXACT_HIT
+            cacheMatchedKey = $env:CACHE_MATCHED_KEY
+            vcpkgBinaryCacheOnly = $true
+            sourceBuildsAllowed = $false
+            installedPackageCount = $env:PACKAGE_COUNT
+            vcpkgInstallSeconds = $env:VCPKG_SECONDS
+            configureOutcome = $env:CONFIGURE_OUTCOME
+            configureSeconds = $env:CONFIGURE_SECONDS
+            buildOutcome = $env:BUILD_OUTCOME
+            buildSeconds = $env:BUILD_SECONDS
+            ctestOutcome = $env:CTEST_OUTCOME
+            ctestSeconds = $env:CTEST_SECONDS
+            deploymentPackagingEnabled = $false
+            generatedAtUtc = [DateTime]::UtcNow.ToString('o')
+          }
+          $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $reportDir 'build-test-report.json') -Encoding utf8
+
+      - name: Upload compact build and test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-v3.1-Windows-Debug-Build-Test
+          path: |
+            ${{ runner.temp }}/RodOfMoses-v3.1-build/report/build-test-report.json
+            ${{ runner.temp }}/RodOfMoses-v3.1-build/report/ctest-results.xml
+          if-no-files-found: warn
+          retention-days: 14
