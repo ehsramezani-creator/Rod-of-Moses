@@ -1,0 +1,178 @@
+name: v3.1 Full Repository Audit
+
+on:
+  push:
+    branches:
+      - v3.1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3.1-repository-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inventory-and-basic-validation:
+    name: Inventory all tracked files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout v3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify target branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF}" = "refs/heads/v3.1"
+          echo "Auditing commit: ${GITHUB_SHA}"
+
+      - name: Inventory and validate tracked files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import csv
+          import hashlib
+          import json
+          import pathlib
+          import subprocess
+          import sys
+          from collections import Counter
+
+          root = pathlib.Path.cwd()
+          raw_paths = subprocess.check_output(["git", "ls-files", "-z"])
+          paths = [p.decode("utf-8") for p in raw_paths.split(b"\\0") if p]
+          records = []
+          errors = []
+
+          source_ext = {".cpp", ".h", ".c", ".hpp", ".cc"}
+          doc_ext = {".md", ".txt", ".rst"}
+          automation_ext = {".ps1", ".sh", ".py"}
+          config_ext = {".json", ".yml", ".yaml", ".toml", ".ini"}
+          build_names = {"CMakeLists.txt", "Makefile", "CMakePresets.json"}
+          build_ext = {".cmake"}
+
+          for rel in sorted(paths):
+              path = root / rel
+              suffix = path.suffix.lower()
+              name = path.name
+              if name == ".gitkeep":
+                  category = "placeholder"
+              elif name in build_names or suffix in build_ext:
+                  category = "build"
+              elif suffix in source_ext:
+                  category = "source"
+              elif suffix in doc_ext:
+                  category = "documentation"
+              elif suffix in automation_ext:
+                  category = "automation"
+              elif suffix in config_ext or name == ".gitignore":
+                  category = "configuration"
+              else:
+                  category = "other"
+
+              status = "inventory_only"
+              size = 0
+              digest = ""
+              try:
+                  if not path.is_file():
+                      raise RuntimeError("tracked path is missing or not a regular file")
+                  data = path.read_bytes()
+                  size = len(data)
+                  digest = hashlib.sha256(data).hexdigest()
+                  if size == 0:
+                      status = "empty"
+                  elif suffix == ".json":
+                      json.loads(data.decode("utf-8-sig"))
+                      status = "valid_json"
+                  else:
+                      status = "present_hashed"
+              except Exception as exc:
+                  status = "error"
+                  errors.append({"path": rel, "error": str(exc)})
+
+              records.append({
+                  "path": rel,
+                  "category": category,
+                  "extension": suffix or "[none]",
+                  "size_bytes": size,
+                  "sha256": digest,
+                  "status": status,
+              })
+
+          counts = Counter(r["category"] for r in records)
+          statuses = Counter(r["status"] for r in records)
+          report = {
+              "schemaVersion": 1,
+              "workflow": "v3.1 Full Repository Audit",
+              "branch": "v3.1",
+              "commit": subprocess.check_output(
+                  ["git", "rev-parse", "HEAD"], text=True
+              ).strip(),
+              "trackedFileCount": len(records),
+              "categoryCounts": dict(sorted(counts.items())),
+              "statusCounts": dict(sorted(statuses.items())),
+              "errors": errors,
+              "files": records,
+              "scope": {
+                  "allTrackedFilesInventoried": True,
+                  "sha256Computed": True,
+                  "jsonSyntaxChecked": True,
+                  "cxxSyntaxChecked": False,
+                  "cmakeConfiguredOrBuilt": False,
+                  "powershellParsedOrExecuted": False,
+                  "yamlSemanticsChecked": False,
+                  "runtimeTestsExecuted": False
+              }
+          }
+
+          out = root / "repository-audit-report"
+          out.mkdir(exist_ok=True)
+          (out / "repository-audit.json").write_text(
+              json.dumps(report, indent=2, ensure_ascii=False) + "\\n",
+              encoding="utf-8"
+          )
+          with (out / "repository-audit.csv").open(
+              "w", newline="", encoding="utf-8"
+          ) as stream:
+              writer = csv.DictWriter(
+                  stream,
+                  fieldnames=[
+                      "path", "category", "extension",
+                      "size_bytes", "sha256", "status"
+                  ]
+              )
+              writer.writeheader()
+              writer.writerows(records)
+
+          print(f"Tracked files inventoried: {len(records)}")
+          print("Category counts:")
+          for key, value in sorted(counts.items()):
+              print(f"  {key}: {value}")
+          print("Status counts:")
+          for key, value in sorted(statuses.items()):
+              print(f"  {key}: {value}")
+          print(f"Validation errors: {len(errors)}")
+
+          if not records:
+              print("ERROR: no tracked files were found.", file=sys.stderr)
+              sys.exit(1)
+          if errors:
+              print(json.dumps(errors, indent=2), file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Upload repository audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-v3.1-Repository-Audit
+          path: repository-audit-report/
+          if-no-files-found: warn
+          retention-days: 14
