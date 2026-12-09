@@ -4,7 +4,7 @@
 
 This document is the stage-specific working record for **s03-algorithmintegration**. It describes intended responsibility and provides a place to record modules, contracts, implementation evidence, and decisions.
 
-**Status:** Organizational documentation only. The presence of this document or its stage directory does not prove that any module, contract, or capability is implemented or verified.
+**Status:** The internal AlgorithmConnector and AlgorithmManagement source sets have been copied from the master source snapshot into this stage. Their source presence and CMake registration are recorded below; compilation, tests, and runtime behavior have not yet been verified.
 
 ## 2. Responsibility
 
@@ -17,7 +17,7 @@ These are scope descriptions and potential concerns, not confirmed implementatio
 ## 3. Position in the stage sequence
 
 - **Stage number:** 03 of 08
-- **Preceding stage:** s02-frameprocessing
+- **Preceding stage:** s02-adaptor
 - **Following stage:** s04-visualperception
 
 ## 4. Internal module inventory
@@ -26,15 +26,16 @@ Record each module owned by this stage. Keep module responsibilities and interna
 
 | Module | Responsibility | Status | Source path |
 |---|---|---|---|
-| Not documented yet | Not documented yet | Not verified | Not assigned |
+| `a-algorithmconnector` | Algorithm-facing input/result contracts, bounded frame delivery, dispatch, worker lifecycle, and connector tests | Source migrated; build/test not verified | `stages/s03-algorithmintegration/a-algorithmconnector/` |
+| `b-algorithmmanagement` | Algorithm registry and manager foundation, module contracts, configuration interfaces, and frame-preparation services/tests | Source migrated; build/test not verified | `stages/s03-algorithmintegration/b-algorithmmanagement/` |
 
 Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
 
 ## 5. Incoming handoff
 
-The only permitted incoming stage is **s02-frameprocessing**. Document the receiving contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
+The only permitted incoming stage is **s02-adaptor**. Document the receiving contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
 
-**Current contract status:** Not defined or verified in this document.
+**Current contract status:** The migrated AlgorithmConnector compile-time interface consumes Adaptor's `NormalizedFrame` contract and FrameCore source/session contracts. This observed dependency is not yet a complete or runtime-verified stage handoff.
 
 ## 6. Outgoing handoff
 
@@ -70,10 +71,11 @@ Follow the canonical rules in [Stage Architecture and Information-Flow Rules](..
 
 | Item | Evidence / reference | Status | Date |
 |---|---|---|---|
-| Modules | None recorded | Not verified | — |
+| AlgorithmConnector and AlgorithmManagement source sets | Migrated from master commit `4f478f48497939e587d78c7c42cd778468f5e626` | Source copied; build/test not verified | 2026-12-10 |
 | Incoming contract | None recorded | Not verified | — |
 | Outgoing contract | None recorded | Not verified | — |
-| Tests and validation | None recorded | Not verified | — |
+| CMake integration | Stage CMake targets and s01 application references adapted to v3.1 paths | Static path adaptation only; configure/build not run | 2026-12-10 |
+| Tests and validation | 12 module unit-test targets registered in CMake; no execution evidence | Not run | 2026-12-10 |
 
 Record exact source paths, commit identifiers, test names, and results. Do not report a check unless it was actually performed.
 

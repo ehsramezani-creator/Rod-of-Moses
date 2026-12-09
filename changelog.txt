@@ -130,3 +130,22 @@ v3.1 — Module dependency-tier naming — 2026-12-09
   coordinates the selected a-tier source implementation.
 - Updated the matching GUI directory, CMake paths, architecture documents,
   stage inventory, migration map, and repository tree references.
+
+
+v3.1 — Algorithm integration source migration — 2026-12-10
+----------------------------------------------------------------
+- Copied the project-authored AlgorithmConnector and AlgorithmManagement
+  source, public headers, CMake definitions, and unit-test sources from the
+  master snapshot into s03-algorithmintegration.
+- Kept the two modules in serial dependency tiers: a-algorithmconnector and
+  b-algorithmmanagement.
+- Relocated the Algorithm Management window shell to gui/s03-algorithmintegration
+  and kept the management core independent of the window target.
+- Adapted the AlgorithmConnector Adaptor include path and the s01 CMake
+  references to the new s03 and GUI locations.
+- Placed the R-26 integration test's connector fixture beside its s01 test
+  consumer to avoid a dependency on another module's private test-support path.
+- Excluded TemplateMatching from this migration because its external source
+  provenance remains unresolved. No TemplateMatching files were copied.
+- Source/CMake organization only. No configure, build, CTest, application,
+  GUI, or hardware validation was run; those results remain unverified.

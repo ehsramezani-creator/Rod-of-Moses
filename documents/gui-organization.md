@@ -23,10 +23,14 @@ gui/
 │   │   └── main.cpp
 │   └── b-sourcecoordinator/
 │       └── main.cpp
-└── s02-adaptor/
-    └── a-adaptor/
-        ├── include/Adaptor/AdaptorWindow.h
-        └── src/AdaptorWindow.cpp
+├── s02-adaptor/
+│   └── a-adaptor/
+│       ├── include/Adaptor/AdaptorWindow.h
+│       └── src/AdaptorWindow.cpp
+└── s03-algorithmintegration/
+    └── b-algorithmmanagement/
+        ├── include/AlgorithmManagement/AlgorithmManagementWindow.h
+        └── src/AlgorithmManagementWindow.cpp
 ```
 
 ## Ownership and boundaries
@@ -46,6 +50,7 @@ The following files use Qt Widgets or OpenCV HighGUI and were moved because they
 - Main Input Source application window: `gui/s01-inputsource/b-sourcecoordinator/main.cpp`.
 - Webcam visual test/preview entry points: `gui/s01-inputsource/a-webcam/`.
 - Adaptor status panel: `gui/s02-adaptor/a-adaptor/include/Adaptor/AdaptorWindow.h` and `src/AdaptorWindow.cpp`.
+- Algorithm Management window shell: `gui/s03-algorithmintegration/b-algorithmmanagement/include/AlgorithmManagement/AlgorithmManagementWindow.h` and `src/AlgorithmManagementWindow.cpp`.
 
 The Webcam integration test remains a test utility; it is in `gui/` because it explicitly creates and drives an OpenCV preview window. The unreferenced `a-webcam/main.cpp` visual utility is retained and relocated, not deleted.
 
