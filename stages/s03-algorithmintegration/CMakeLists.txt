@@ -10,6 +10,8 @@ add_subdirectory(a-algorithmconnector
     "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmConnector")
 add_subdirectory(b-algorithmmanagement
     "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmManagement")
+add_subdirectory(c-templatematching
+    "${CMAKE_CURRENT_BINARY_DIR}/TemplateMatching")
 
 # Presentation-only window shell. Its source/header live under repository gui/.
 add_library(AlgorithmManagementUi STATIC
