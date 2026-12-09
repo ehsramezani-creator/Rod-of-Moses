@@ -556,3 +556,57 @@ When updating it:
 - verify all paths and branch-specific claims against the branch being documented.
 
 **End of guide.**
+
+## 7.5 Full repository audit: v3.1 baseline
+
+A lightweight GitHub Actions audit was added at:
+
+- Workflow: `.github/workflows/v3.1-repository-audit.yml`
+- Workflow run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48434808226
+- Workflow file: https://github.com/ehsramezani-creator/Rod-of-Moses/blob/v3.1/.github/workflows/v3.1-repository-audit.yml
+
+The successful run audited commit `3872f9aff4662b26a30088ee47410b9739f7fca9` and inventoried all 220 Git-tracked files.
+
+### Baseline inventory
+
+| Category | Files |
+|---|---:|
+| C++ source and headers | 162 |
+| Build definitions (`CMakeLists.txt` / CMake files) | 12 |
+| Automation scripts | 7 |
+| Configuration files | 10 |
+| Documentation | 21 |
+| Empty placeholders (`.gitkeep`) | 8 |
+| **Total** | **220** |
+
+The audit computed SHA-256 for every tracked file and checked JSON syntax for both JSON files. The resulting status counts were:
+
+- 210 non-empty files inventoried and hashed.
+- 2 JSON files parsed successfully.
+- 8 empty placeholder files; these are intentional `.gitkeep` entries, not missing-file failures.
+- 0 inventory or JSON validation errors.
+
+The same run parsed all 7 tracked PowerShell files using the PowerShell language parser and all 7 tracked YAML files using Ruby's YAML parser. Both checks passed.
+
+The workflow publishes `repository-audit.json` and `repository-audit.csv` as the `Rod-of-Moses-v3.1-Repository-Audit` artifact (14-day retention).
+
+### Scope and limitations
+
+This is the first repository-wide inventory and basic syntax-validation baseline. It does **not** establish that C++ code compiles, that CMake projects configure, that modules link, or that runtime tests pass. Specifically:
+
+- C++ syntax has not yet been checked.
+- CMake configure/build has not yet been run as part of this audit.
+- PowerShell files were parsed, not executed.
+- YAML syntax was parsed; GitHub Actions semantic behavior was not fully validated.
+- Runtime and cross-stage integration tests were not run.
+
+### Rules for extending the audit
+
+1. Keep the audit restricted to branch `v3.1`; do not change `master` or `develop`.
+2. Preserve the fast inventory job. It should remain independent of dependency installation and application builds.
+3. Add language- and module-specific checks as separate jobs so failures identify the responsible validation layer.
+4. Do not mark a file or module as fully validated merely because it was inventoried, hashed, or parsed.
+5. Record every validation layer separately in the report: inventory, syntax, configure, build, unit tests, integration tests, and runtime.
+6. Treat empty `.gitkeep` files as placeholders, not as errors.
+7. Keep expensive dependency and build checks separate from the fast audit; reuse the established vcpkg cache guidance in section 7.4.
+
