@@ -1,0 +1,106 @@
+name: Windows Dependency Cache Preparation
+
+# Run when the vcpkg cache is absent, dependencies change, or the runner/toolchain
+# cache epoch is intentionally advanced. This workflow does not build the app.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-dependencies-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare-vcpkg-cache:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore prior vcpkg binary and download caches
+        id: vcpkg-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          key: vcpkg-windows-latest-x64-v1-${{ hashFiles('InputSource/vcpkg.json') }}-prepare-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-windows-latest-x64-v1-${{ hashFiles('InputSource/vcpkg.json') }}-
+
+      - name: Report exact vcpkg cache-key match
+        shell: pwsh
+        env:
+          VCPKG_CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+        run: |
+          Write-Host "Exact cache-key hit: '$env:VCPKG_CACHE_EXACT_HIT'"
+          Write-Host "If this is not true, inspect the restore action log to distinguish a prefix restore from a complete miss."
+
+      - name: Synchronize vcpkg with manifest baseline
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $baseline = "a4f7741c53c97354fc43222fea17955c657dd549"
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if ([string]::IsNullOrWhiteSpace($vcpkgRoot) -or
+              -not (Test-Path -LiteralPath (Join-Path $vcpkgRoot 'vcpkg.exe') -PathType Leaf)) {
+            throw "VCPKG_INSTALLATION_ROOT is missing or does not contain vcpkg.exe."
+          }
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE,$env:VCPKG_DOWNLOADS | Out-Null
+
+          & git -C $vcpkgRoot fetch --no-tags origin $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline fetch failed with exit code $LASTEXITCODE" }
+
+          & git -C $vcpkgRoot checkout --detach $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline checkout failed with exit code $LASTEXITCODE" }
+
+          & "$vcpkgRoot\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed with exit code $LASTEXITCODE" }
+
+          $actual = & git -C $vcpkgRoot rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $baseline) {
+            throw "vcpkg checkout does not match manifest baseline. Expected $baseline, got $actual"
+          }
+
+          Write-Host "vcpkg baseline checkout: $actual"
+          & "$vcpkgRoot\vcpkg.exe" version
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg version query failed with exit code $LASTEXITCODE" }
+
+      - name: Prepare manifest dependencies
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $manifestRoot = Join-Path $env:GITHUB_WORKSPACE 'InputSource'
+          $vcpkg = Join-Path $env:VCPKG_INSTALLATION_ROOT 'vcpkg.exe'
+
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE,$env:VCPKG_DOWNLOADS | Out-Null
+
+          & $vcpkg install "--x-manifest-root=$manifestRoot" --triplet x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Write-Host "vcpkg dependency preparation completed for manifest: $manifestRoot"
+          Write-Host "Binary cache: $env:VCPKG_DEFAULT_BINARY_CACHE"
+          Write-Host "Download cache: $env:VCPKG_DOWNLOADS"
+
+      - name: Save prepared vcpkg binary and download caches
+        if: success()
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          key: vcpkg-windows-latest-x64-v1-${{ hashFiles('InputSource/vcpkg.json') }}-prepare-${{ github.run_id }}-${{ github.run_attempt }}
