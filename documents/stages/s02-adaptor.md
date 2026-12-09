@@ -1,23 +1,23 @@
-# s02-frameprocessing — Frame Processing
+# s02-adaptor — Adaptor
 
 ## 1. Purpose and status
 
-This document is the stage-specific working record for **s02-frameprocessing**. It describes intended responsibility and provides a place to record modules, contracts, implementation evidence, and decisions.
+This document is the stage-specific working record for **s02-adaptor**. It describes intended responsibility and provides a place to record modules, contracts, implementation evidence, and decisions.
 
 **Status:** Organizational documentation only. The presence of this document or its stage directory does not prove that any module, contract, or capability is implemented or verified.
 
 ## 2. Responsibility
 
-Prepare acquired frames for the next stage independently of the internal requirements or implementation of any particular algorithm.
+Accept acquired frames from s01-inputsource and prepare them for s03-algorithmintegration. The output image contract must be source-neutral: Direct, Recorded, and Webcam inputs that satisfy the same processing profile must produce the same declared output semantics. s03 must not need to know the original input-source type.
 
-Potential concerns: image dimensions, aspect ratio, color space, pixel format, normalization, frame timing, and validation of processing requirements.
+Potential concerns: image dimensions, aspect ratio, color space, pixel format, normalization, processing profiles, coordinate transforms, temporal handling, and validation of processing requirements. Source acquisition and source-specific lifecycle remain owned by s01.
 
 These are scope descriptions and potential concerns, not confirmed implementation features.
 
 ## 3. Position in the stage sequence
 
 - **Stage number:** 02 of 08
-- **Preceding stage:** s01-imagecapture
+- **Preceding stage:** s01-inputsource
 - **Following stage:** s03-algorithmintegration
 
 ## 4. Internal module inventory
@@ -26,13 +26,13 @@ Record each module owned by this stage. Keep module responsibilities and interna
 
 | Module | Responsibility | Status | Source path |
 |---|---|---|---|
-| Not documented yet | Not documented yet | Not verified | Not assigned |
+| a-adaptor | Generic frame adaptation, normalization, profile validation, temporal handling, and coordinate transformation | Copied from develop; integration not verified | stages/s02-adaptor/a-adaptor/ |
 
 Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
 
 ## 5. Incoming handoff
 
-The only permitted incoming stage is **s01-imagecapture**. Document the receiving contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
+The only permitted incoming stage is **s01-inputsource**. Document the receiving contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
 
 **Current contract status:** Not defined or verified in this document.
 

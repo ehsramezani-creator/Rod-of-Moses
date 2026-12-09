@@ -92,3 +92,16 @@ Next planned work — not included in 2.0.0
 - Live PreparedFrame connector migration remains separately gated and is not
   implied by the Slice 2B work above.
 - Promotion/synchronization with hardstone has not been performed.
+
+
+v3.1 — Initial source migration — 2026-12-09
+---------------------------------------------
+- Renamed stage 01 to s01-inputsource and stage 02 to s02-adaptor.
+- Split the input-source layout into a-webcam, a-recorded, and a-direct.
+- Added a provisional a-sourcecoordinator grouping for shared capture orchestration
+  and process-isolation implementation pending dependency review.
+- Copied the InputSource and Adaptor source inventories from develop into v3.1.
+- Moved FrameCore into common-module-code/frame-core as the initial shared-code
+  placement; its internal responsibility split remains subject to review.
+- This is a source-copy/organization pass only. Build-system path adaptation,
+  dependency validation, compilation, tests, and runtime validation are pending.

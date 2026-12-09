@@ -154,10 +154,16 @@ repository/
 │   ├── stages.md
 │   └── modules.md
 ├── common-module-code/
+│   └── frame-core/
 ├── common-module-lib/
 └── stages/
-    ├── s01-imagecapture/
-    ├── s02-frameprocessing/
+    ├── s01-inputsource/
+    │   ├── a-webcam/
+    │   ├── a-recorded/
+    │   ├── a-direct/
+    │   └── a-sourcecoordinator/ (provisional)
+    ├── s02-adaptor/
+    │   └── a-adaptor/
     ├── s03-algorithmintegration/
     ├── s04-visualperception/
     ├── s05-worldstate/
@@ -166,7 +172,7 @@ repository/
     └── s08-learningevaluation/
 ~~~
 
-This is the intended organizational model. It does not assert that the Common Module directories or any module implementation already exist.
+This is the current organizational model after the initial copy pass. `common-module-code/frame-core/` contains the copied FrameCore source inventory, while `common-module-lib/` currently contains only a placeholder; neither placement nor build integration has yet been validated.
 
 ## 9. Architecture Change Control
 
@@ -183,6 +189,6 @@ Proposals must identify the reason, affected modules and stages, dependency dire
 
 ## 10. Implementation and Verification Status
 
-This document establishes architectural and organizational rules only. It does not establish that the directories shown above exist, that any module has been implemented, or that any dependency has been built, loaded, tested, or deployed.
+This document establishes architectural and organizational rules. The directories shown above now exist and the initial s01/s02 source files have been copied into them, but this does not establish that the reorganized modules build, that their dependencies are correctly wired, or that any capability has been tested or deployed.
 
 Record implementation and verification evidence against the actual files, relevant commit, and checks performed.

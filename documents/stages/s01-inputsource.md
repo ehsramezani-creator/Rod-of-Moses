@@ -1,16 +1,16 @@
-# s01-imagecapture — Image Capture
+# s01-inputsource — Input Source
 
 ## 1. Purpose and status
 
-This document is the stage-specific working record for **s01-imagecapture**. It describes intended responsibility and provides a place to record modules, contracts, implementation evidence, and decisions.
+This document is the stage-specific working record for **s01-inputsource**. It describes intended responsibility and provides a place to record modules, contracts, implementation evidence, and decisions.
 
 **Status:** Organizational documentation only. The presence of this document or its stage directory does not prove that any module, contract, or capability is implemented or verified.
 
 ## 2. Responsibility
 
-Acquire image frames from approved input sources and provide the information required by s02-frameprocessing.
+Acquire frames from the approved input sources and provide a source-neutral acquired-frame handoff to s02-adaptor. Source-specific acquisition and lifecycle behavior remains inside the corresponding source module. Generic image preparation belongs to s02-adaptor.
 
-Potential concerns: input-source lifecycle, frame acquisition, frame sequence identifiers, capture timestamps, source-session identity, connection state, and acquisition errors.
+Potential concerns: source lifecycle, frame acquisition, sequence identifiers, capture timestamps, source-session identity, connection state, and acquisition errors. The frame payload and handoff semantics must not force s03 to know whether the source was Direct, Recorded, or Webcam.
 
 These are scope descriptions and potential concerns, not confirmed implementation features.
 
@@ -18,7 +18,7 @@ These are scope descriptions and potential concerns, not confirmed implementatio
 
 - **Stage number:** 01 of 08
 - **Preceding stage:** None within this stage sequence; this is the entry stage.
-- **Following stage:** s02-frameprocessing
+- **Following stage:** s02-adaptor
 
 ## 4. Internal module inventory
 
@@ -26,7 +26,10 @@ Record each module owned by this stage. Keep module responsibilities and interna
 
 | Module | Responsibility | Status | Source path |
 |---|---|---|---|
-| Not documented yet | Not documented yet | Not verified | Not assigned |
+| a-webcam | Webcam frame acquisition and source-specific lifecycle | Copied from develop; integration not verified | stages/s01-inputsource/a-webcam/ |
+| a-recorded | Recorded-media frame acquisition and source-specific lifecycle | Copied from develop; integration not verified | stages/s01-inputsource/a-recorded/ |
+| a-direct | Direct frame acquisition and source-specific lifecycle | Copied from develop; integration not verified | stages/s01-inputsource/a-direct/ |
+| a-sourcecoordinator | Cross-source capture orchestration and process-isolation support; provisional grouping pending dependency review | Copied from develop; boundary not verified | stages/s01-inputsource/a-sourcecoordinator/ |
 
 Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
 
@@ -38,7 +41,7 @@ This is the first stage in the defined sequence; it has no incoming handoff from
 
 ## 6. Outgoing handoff
 
-The only permitted receiving stage is **s02-frameprocessing**. Document the published output contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
+The only permitted receiving stage is **s02-adaptor**. The outgoing contract must carry the acquired image and the necessary source/session, sequence, timestamp, validity, and error metadata. It must not apply algorithm-specific preparation. The exact data structures, units, ordering, freshness, ownership, and version compatibility remain to be documented from the source implementation.
 
 **Current contract status:** Not defined or verified in this document.
 

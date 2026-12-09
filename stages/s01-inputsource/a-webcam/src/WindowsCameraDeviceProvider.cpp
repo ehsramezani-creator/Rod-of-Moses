@@ -1,0 +1,168 @@
+#include "WindowsCameraDeviceProvider.h"
+
+#ifdef _WIN32
+
+#include <Windows.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfobjects.h>
+#include <mferror.h>
+
+#include <memory>
+#include <string>
+#include <utility>
+
+namespace
+{
+    class ComPointerArray
+    {
+    public:
+        explicit ComPointerArray(IMFActivate** values = nullptr)
+            : values_(values)
+        {
+        }
+
+        ~ComPointerArray()
+        {
+            if (!values_)
+                return;
+
+            // MFEnumDeviceSources returns one reference per activation object.
+            // The caller knows the count and releases each object separately.
+            CoTaskMemFree(values_);
+        }
+
+        ComPointerArray(const ComPointerArray&) = delete;
+        ComPointerArray& operator=(const ComPointerArray&) = delete;
+
+    private:
+        IMFActivate** values_;
+    };
+
+    class MfSession
+    {
+    public:
+        MfSession()
+        {
+            const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            ownsCom_ = (comResult == S_OK || comResult == S_FALSE);
+
+            if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE)
+                return;
+
+            const HRESULT startupResult = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+            started_ = SUCCEEDED(startupResult);
+        }
+
+        ~MfSession()
+        {
+            if (started_)
+                MFShutdown();
+
+            if (ownsCom_)
+                CoUninitialize();
+        }
+
+        bool valid() const { return started_; }
+
+    private:
+        bool ownsCom_ = false;
+        bool started_ = false;
+    };
+
+    std::string toUtf8(const wchar_t* text, UINT length)
+    {
+        if (!text || length == 0)
+            return {};
+
+        const int required = WideCharToMultiByte(
+            CP_UTF8, 0, text, static_cast<int>(length),
+            nullptr, 0, nullptr, nullptr);
+
+        if (required <= 0)
+            return {};
+
+        std::string result(static_cast<std::size_t>(required), '\0');
+        const int written = WideCharToMultiByte(
+            CP_UTF8, 0, text, static_cast<int>(length),
+            result.data(), required, nullptr, nullptr);
+
+        if (written != required)
+            return {};
+
+        return result;
+    }
+
+    std::string readAttribute(IMFActivate* device, REFGUID key)
+    {
+        wchar_t* value = nullptr;
+        UINT32 length = 0;
+
+        if (FAILED(device->GetAllocatedString(key, &value, &length)) || !value)
+            return {};
+
+        const std::string result = toUtf8(value, length);
+        CoTaskMemFree(value);
+        return result;
+    }
+}
+
+#endif
+
+std::vector<WindowsCameraDeviceProvider::Device>
+WindowsCameraDeviceProvider::enumerate()
+{
+    std::vector<Device> devices;
+
+#ifdef _WIN32
+    MfSession session;
+    if (!session.valid())
+        return devices;
+
+    IMFAttributes* attributes = nullptr;
+    if (FAILED(MFCreateAttributes(&attributes, 1)) || !attributes)
+        return devices;
+
+    const HRESULT setResult = attributes->SetGUID(
+        MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+        MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
+
+    IMFActivate** activations = nullptr;
+    UINT32 count = 0;
+    const HRESULT enumResult = SUCCEEDED(setResult)
+        ? MFEnumDeviceSources(attributes, &activations, &count)
+        : E_FAIL;
+
+    attributes->Release();
+
+    if (FAILED(enumResult) || !activations)
+        return devices;
+
+    ComPointerArray activationArray(activations);
+
+    for (UINT32 i = 0; i < count; ++i)
+    {
+        if (!activations[i])
+            continue;
+
+        Device device;
+        device.displayName = readAttribute(
+            activations[i], MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME);
+        device.symbolicLink = readAttribute(
+            activations[i],
+            MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK);
+
+        if (!device.symbolicLink.empty())
+        {
+            if (device.displayName.empty())
+                device.displayName = "Camera device";
+
+            devices.push_back(std::move(device));
+        }
+
+        activations[i]->Release();
+    }
+#endif
+
+    return devices;
+}

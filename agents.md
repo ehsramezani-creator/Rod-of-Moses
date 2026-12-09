@@ -43,10 +43,19 @@ v3.1/
 ├── changelog.txt
 ├── roles-catalog.txt
 ├── documents/
-│   └── stages.md
+│   ├── stages.md
+│   └── modules.md
+├── common-module-code/
+│   └── frame-core/
+├── common-module-lib/
 └── stages/
-    ├── s01-imagecapture/
-    ├── s02-frameprocessing/
+    ├── s01-inputsource/
+    │   ├── a-webcam/
+    │   ├── a-recorded/
+    │   ├── a-direct/
+    │   └── a-sourcecoordinator/ (provisional grouping)
+    ├── s02-adaptor/
+    │   └── a-adaptor/
     ├── s03-algorithmintegration/
     ├── s04-visualperception/
     ├── s05-worldstate/
@@ -55,7 +64,7 @@ v3.1/
     └── s08-learningevaluation/
 ```
 
-This tree describes the intended organization, not implementation status. A directory or placeholder file does not prove that its stage has been implemented.
+This tree describes the current organizational layout after the initial source-copy pass. The copied source files are not yet integrated into the new CMake/build graph; see `documents/source-migration-s01-s02.md`. A directory or copied source file does not prove that the reorganized stage builds or passes tests.
 
 ## 5. Repository layout and ownership
 

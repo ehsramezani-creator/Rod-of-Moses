@@ -17,8 +17,8 @@ These rules apply to every module and artifact placed within a stage. They are a
 
 The current stage sequence is:
 
-1. `s01-imagecapture` — Image Capture
-2. `s02-frameprocessing` — Frame Processing
+1. `s01-inputsource` — Input Source
+2. `s02-adaptor` — Adaptor
 3. `s03-algorithmintegration` — Algorithm Integration
 4. `s04-visualperception` — Visual Perception
 5. `s05-worldstate` — World State
@@ -68,21 +68,23 @@ Stage `s01` is the beginning of this stage sequence and has no preceding stage w
 
 The following descriptions identify the intended responsibility of each stage. They describe architectural scope and do not claim that the corresponding functionality has already been implemented.
 
-### 5.1 `s01-imagecapture/` — Image Capture
+### 5.1 `s01-inputsource/` — Input Source
 
-Responsible for acquiring image frames from approved input sources and producing the information required by the next stage.
+Responsible for acquiring frames from the approved input-source modules: Webcam, Recorded, and Direct. Each source module owns its source-specific acquisition and lifecycle implementation. The stage coordinates those modules and publishes source-neutral acquired-frame information to the next stage.
 
-Potential concerns include input-source lifecycle, frame acquisition, frame sequence identifiers, capture timestamps, source-session identity, connection state, and acquisition errors.
+The outgoing handoff may preserve source/session identity, sequence identifiers, capture timestamps, connection/lifecycle state, validity, and acquisition errors as metadata. It must not perform Adaptor's generic image preparation or make the output contract depend on which source produced the frame.
 
-Its stage output is handed only to `s02-frameprocessing`.
+The initial source tree is organized as `a-webcam`, `a-recorded`, and `a-direct`. The additional `a-sourcecoordinator` grouping is provisional and must be confirmed during dependency/build-graph adaptation.
 
-### 5.2 `s02-frameprocessing/` — Frame Processing
+Its stage output is handed only to `s02-adaptor`.
 
-Responsible for preparing acquired frames for the next stage, independently of the internal requirements or implementation of any particular algorithm.
+### 5.2 `s02-adaptor/` — Adaptor
 
-Potential concerns include image dimensions, aspect ratio, color space, pixel format, normalization, frame timing, and validation of processing requirements.
+Responsible for accepting the source-neutral frame handoff from s01 and preparing image data for s03. The prepared image contract must be independent of whether the original frame came from Direct, Recorded, or Webcam.
 
-It receives information only from `s01-imagecapture` and hands its output only to `s03-algorithmintegration`.
+Potential concerns include dimensions, aspect ratio, color space, pixel format, normalization, profile validation, temporal handling, coordinate transforms, and validation of processing requirements. Source-specific acquisition behavior belongs to s01 and must not leak into s03's input contract.
+
+It receives information only from `s01-inputsource` and hands its prepared, source-neutral output only to `s03-algorithmintegration`.
 
 ### 5.3 `s03-algorithmintegration/` — Algorithm Integration
 
@@ -90,7 +92,7 @@ Responsible for integrating and operating algorithm modules through explicit, st
 
 Potential concerns include algorithm input/output specifications, adapters, configuration, lifecycle management, error handling, and version compatibility.
 
-It receives information only from `s02-frameprocessing` and hands its output only to `s04-visualperception`.
+It receives information only from `s02-adaptor` and hands its output only to `s04-visualperception`.
 
 ### 5.4 `s04-visualperception/` — Visual Perception
 
