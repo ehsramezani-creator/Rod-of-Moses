@@ -15,8 +15,8 @@ TemplateMatchingConnector::TemplateMatchingConnector(TemplateMatchingConfig conf
     descriptor_.id = "opencv.template-matching";
     descriptor_.displayName = "OpenCV Template Matching";
     descriptor_.version = "1.0";
-    descriptor_.acceptedPixelFormats = {rod::contracts::s02s03::PixelFormatV1::BGR8};
-    descriptor_.acceptedColorSpaces = {rod::contracts::s02s03::ColorSpaceV1::BGR};
+    descriptor_.acceptedPixelFormats = {adaptor::PixelFormat::BGR8};
+    descriptor_.acceptedColorSpaces = {adaptor::ColorSpace::BGR};
 }
 
 const algorithm_connector::AlgorithmDescriptor&
@@ -81,8 +81,8 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
         algorithm_connector::AlgorithmState::Ready)
         return failure("Template Matching connector is not initialized");
 
-    if (!input.isValid() || input.frame->pixelFormat != rod::contracts::s02s03::PixelFormatV1::BGR8 ||
-        input.frame->colorSpace != rod::contracts::s02s03::ColorSpaceV1::BGR ||
+    if (!input.isValid() || input.frame->pixelFormat != adaptor::PixelFormat::BGR8 ||
+        input.frame->colorSpace != adaptor::ColorSpace::BGR ||
         input.frame->image.type() != CV_8UC3)
         return failure("Template Matching requires a valid BGR8 normalized frame");
 
@@ -118,6 +118,7 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
 
         auto frameTransform = input.frame->coordinateTransform;
         if (frameTransform)
+            frameTransform->sourceGeneration = input.generation;
 
         execution.output = std::make_shared<const TemplateMatchingOutputV2>(
             matched ? TemplateMatchState::Matched : TemplateMatchState::NoMatch,

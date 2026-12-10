@@ -32,22 +32,22 @@ cv::Mat makeTemplate()
 
 algorithm_connector::AlgorithmInput makeInput(const cv::Mat& image)
 {
-    auto frame = std::make_shared<adaptor::NormalizedFrame>();
+    auto frame = std::make_shared<rod::contracts::s02s03::FrameV1>();
     frame->image = image.clone();
-    frame->sourceName = "synthetic-test";
+    frame->sessionId = "test-session";
     frame->sequence = 73;
-    frame->pixelFormat = adaptor::PixelFormat::BGR8;
-    frame->colorSpace = adaptor::ColorSpace::BGR;
+    frame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
+    frame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;
 
-    adaptor::CoordinateTransformV1 transform;
+    rod::contracts::s02s03::CoordinateTransformV1 transform;
     transform.inputWidth = image.cols;
     transform.inputHeight = image.rows;
     transform.outputWidth = image.cols;
     transform.outputHeight = image.rows;
     transform.validInputRegion = {
         0.0, 0.0, static_cast<double>(image.cols), static_cast<double>(image.rows)};
-    transform.sourceName = frame->sourceName;
-    transform.frameSequence = frame->sequence;
+
+
     frame->coordinateTransform = transform;
 
     return {frame, {}, std::chrono::steady_clock::now(), 1};
@@ -78,7 +78,7 @@ int main()
     check(output->rectangle == cv::Rect(9, 7, templ.cols, templ.rows),
           "match rectangle uses normalized-frame coordinates");
     check(output->coordinateSpace ==
-              adaptor::CoordinateSpace::NormalizedFramePixels,
+              rod::contracts::s02s03::CoordinateSpaceV1::NormalizedFramePixels,
           "output declares its coordinate space explicitly");
     check(output->frameSequence == 73 && output->sourceGeneration == 1 &&
           output->coordinateTransform.has_value() &&

@@ -51,13 +51,13 @@ private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
 };
 
-std::shared_ptr<const rod::contracts::s02s03::FrameV1> makeFrame()
+std::shared_ptr<const adaptor::NormalizedFrame> makeFrame()
 {
-    auto frame = std::make_shared<rod::contracts::s02s03::FrameV1>();
+    auto frame = std::make_shared<adaptor::NormalizedFrame>();
     frame->image = cv::Mat(2, 2, CV_8UC3, cv::Scalar(0, 0, 0));
-    frame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
-    frame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;
-    frame->sessionId = "test-session";
+    frame->pixelFormat = adaptor::PixelFormat::BGR8;
+    frame->colorSpace = adaptor::ColorSpace::BGR;
+    frame->sourceName = "ReplacementTest";
     frame->sequence = 1;
     return frame;
 }
