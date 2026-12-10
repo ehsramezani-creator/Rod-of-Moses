@@ -610,3 +610,49 @@ This is the first repository-wide inventory and basic syntax-validation baseline
 6. Treat empty `.gitkeep` files as placeholders, not as errors.
 7. Keep expensive dependency and build checks separate from the fast audit; reuse the established vcpkg cache guidance in section 7.4.
 
+
+
+## 7.6 Windows Debug/Release and isolated-stage validation (2026-12-10)
+
+### Full Windows build and test
+
+- Workflow: `.github/workflows/v3.1-build-test.yml`
+- Run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48436612145
+- Validation commit: `df8c802486e8281065b10db753f551692c60d7c1`
+- x64 Windows, Debug and Release configurations.
+- CMake configure, all configured targets, and CTest succeeded in both configurations.
+- CTest: 43/43 passed in Debug and 43/43 passed in Release (86 successful test executions; zero failures).
+- Measured durations: vcpkg binary-cache-only install 41.62 s; CMake configure 22.62 s; Debug build 136.73 s; Debug CTest 4.73 s; Release build 156.81 s; Release CTest 2.99 s.
+- 57 installed package records; binary-cache-only policy was enforced and no source builds were allowed. The restored cache was a prefix match, not an exact cache hit.
+- Artifact: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48436612145/artifacts/16350148789
+
+### Isolated stage build/test
+
+- Workflow: `.github/workflows/v3.1-stage-isolation.yml`
+- Successful run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48437606904
+- Workflow commit: `64e53c78d03734487646fbd12d6ebf2ac59871f8`
+- S01 source modules (Recorded, Webcam, Direct, and process isolation): 13/13 CTest passed; configure 14.58 s; build 59.64 s.
+- S02 Adaptor with FrameCore prerequisite: 10/10 CTest passed; configure 5.93 s; build 23.06 s.
+- S03 Algorithm Integration with S02 and FrameCore prerequisites: 23/23 CTest passed; configure 5.84 s; build 49.43 s.
+- All three isolated builds used the binary-cache-only dependency policy.
+- Artifact: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48437606904/artifacts/16350506900
+- S04 through S08 currently contain only placeholders and have no implementation targets to build or test.
+
+### Extended compile coverage and harness correction
+
+- The isolated workflow was extended to compile standalone GUI utility sources that are excluded by their modules' parent-project CMake conditions, plus one unreferenced legacy Webcam probe. These executables are built only; they are not launched and no camera is accessed.
+- The first extended attempt (run https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438408949, commit `b64bf7b836924f376c31b45392eaf53c7d536e6e`) exposed two harness configuration issues: a temporary target did not inherit C++20, and the standalone DirectCapture GUI target needed the MSVC-specified `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` compatibility definition.
+- The workflow-only correction is commit `cb1fb0d046d3baee0ab88f50f2b4be8ecb018f21`: the S01 harness now explicitly sets C++20 and the DirectCapture compile-only target receives the documented MSVC compatibility definition. Revalidation run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978522 (status must be checked before treating extended compile coverage as passed).
+- No project source files were changed to address these harness findings.
+
+### Architecture review finding (not changed)
+
+- The S01 root CMake file directly adds `stages/s03-algorithmintegration` and links the S03 `AlgorithmManagementUi` target.
+- The S01 GUI entry point also includes and instantiates `AlgorithmManagementWindow`. This is a direct build/UI control dependency from S01 to non-adjacent S03, while the stage architecture rules in `documents/stages.md` restrict stage-to-stage exchange to adjacent stages.
+- The inspected code showed UI composition/control rather than a direct algorithm-data handoff; the S03 window is still a placeholder. This distinction does not erase the direct dependency. It remains an architecture review item; no code or CMake boundary was changed during validation.
+
+### Repository audit
+
+- Audit run after adding the isolated workflow: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978398
+- 222 tracked files inventoried; 162 categorized as source files, 8 empty placeholders; zero inventory/validation errors. All tracked YAML and PowerShell files passed syntax parsing.
+- This inventory/syntax result is not a claim that every file has runtime coverage. The extended compile-only targets are intended to cover standalone C++ translation units omitted from the main build; their latest run is linked above and must be checked separately.
