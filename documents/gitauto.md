@@ -660,3 +660,23 @@ This is the first repository-wide inventory and basic syntax-validation baseline
 - Audit run after adding the isolated workflow: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978398 (the subsequent documentation-only commit was also audited in run https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48439447564)
 - 222 tracked files inventoried; 162 categorized as source files, 8 empty placeholders; zero inventory/validation errors. All tracked YAML and PowerShell files passed syntax parsing.
 - This inventory/syntax result is not a claim that every file has runtime coverage. All 83 tracked C++ translation units now have compile coverage, but standalone GUI utilities were built only and not executed; S04-S08 have no implementation targets.
+
+
+## 7.7 Static stage-boundary dependency audit (2026-12-10)
+
+- Workflow: `.github/workflows/v3.1-stage-boundary-audit.yml`
+- Scanner: `.github/scripts/audit-stage-boundaries.py`
+- Final run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48440253054
+- Scanner correction commit: `1a07154d04d876bf87b37ba38fb2109215727391`; it resolves `CMAKE_CURRENT_SOURCE_DIR` and `CMAKE_CURRENT_LIST_DIR` when evaluating `add_subdirectory` paths.
+- The report scanned 224 tracked files and 12 CMake files, finding 19 cross-stage dependency edges. Six edges are non-adjacent S01-to-S03 dependencies.
+- The six reported edges are:
+  1. S01 `add_subdirectory` directly includes S03.
+  2. S01 `InputSourceApp` links S03 `AlgorithmManagementUi`.
+  3. S01 `R26NonCooperativeLifecycleIntegrationTests` links S03 `AlgorithmConnector`.
+  4. S01 GUI entry point includes S03 `AlgorithmManagementWindow.h`.
+  5. S01 R26 integration test includes S03 `AlgorithmDispatcher.h`.
+  6. The R26 support connector includes S03 `IAlgorithmConnector.h`.
+- Adjacent dependencies such as S01-to-S02 (`CapturePipeline`/Adaptor) and S03-to-S02 (Adaptor contracts) are not classified as violations.
+- The workflow is intentionally report-only: it succeeds and uploads JSON even when non-adjacent dependencies are found. It does not change code or block product builds.
+- These findings match the strict rule in `documents/stages.md` that a stage must not communicate directly with a non-adjacent stage. The GUI composition root and R26 integration test are candidates for relocation to an application-level shell or project-level integration-test area, respectively. No implementation change was made; owner review is required before changing stage boundaries.
+- Artifact: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48440253054/artifacts/16352691004
