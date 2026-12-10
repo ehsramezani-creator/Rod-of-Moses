@@ -217,11 +217,38 @@ S01ToS02ConsumerResult S01ToS02ContractConsumer::endSession(
     return accepted();
 }
 
+S01ToS02ConsumerResult S01ToS02ContractConsumer::resetStream()
+{
+    if (!impl_)
+        return rejected("The S01-to-S02 consumer has been moved from.");
+
+    std::lock_guard<std::mutex> lock(impl_->eventMutex);
+    if (!impl_->validator.hasActiveSession())
+        return rejected("Cannot reset the stream without an active contract session.");
+
+    impl_->processor.disconnectSource();
+    return accepted();
+}
+
 bool S01ToS02ContractConsumer::tryGetNext(
     NormalizedFrame& output,
     std::chrono::steady_clock::time_point now)
 {
     return impl_ && impl_->processor.tryGetNext(output, now);
+}
+
+S01ToS02ConsumerStatus S01ToS02ContractConsumer::status() const
+{
+    S01ToS02ConsumerStatus snapshot;
+    if (!impl_)
+        return snapshot;
+
+    std::lock_guard<std::mutex> lock(impl_->eventMutex);
+    snapshot.activeSession = impl_->validator.hasActiveSession();
+    snapshot.hasInputFrame = impl_->processor.hasInputFrame();
+    snapshot.inputInfo = impl_->processor.inputInfo();
+    snapshot.temporalStats = impl_->processor.temporalStats();
+    return snapshot;
 }
 
 bool S01ToS02ContractConsumer::hasActiveSession() const noexcept

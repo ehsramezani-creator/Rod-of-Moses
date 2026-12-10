@@ -76,6 +76,20 @@ void testExclusiveSessionAndFrameDelivery()
     expect(consumer.acceptFrame(frame).succeeded(),
            "contract frame is accepted by the S02 consumer");
 
+    const auto status = consumer.status();
+    expect(status.activeSession && status.hasInputFrame,
+           "status snapshot reports active session and accepted input");
+    expect(status.inputInfo.sourceName == QStringLiteral("Recorded"),
+           "status snapshot preserves source name");
+    expect(status.inputInfo.sourceDisplayName == QStringLiteral("sample.mp4"),
+           "status snapshot preserves source display name");
+    expect(status.inputInfo.frameNumber == 41,
+           "status snapshot preserves source display-frame number");
+    expect(status.inputInfo.nominalFps == 30.0,
+           "status snapshot preserves nominal source FPS");
+    expect(status.temporalStats.submitted == 1,
+           "status snapshot exposes temporal submission statistics");
+
     adaptor::NormalizedFrame output;
     expect(consumer.tryGetNext(output, start),
            "normalized output is available");
@@ -163,8 +177,12 @@ void testIndependentConsumersCanHoldIndependentSessions()
 {
     adaptor::S01ToS02ContractConsumer firstConsumer;
     adaptor::S01ToS02ContractConsumer secondConsumer;
-    const auto first = makeSession("direct-stream", 1);
-    const auto second = makeSession("webcam-stream", 1);
+    auto first = makeSession("direct-stream", 1);
+    auto second = makeSession("webcam-stream", 1);
+    first.source.sourceName = "Direct";
+    first.source.sourceKind = SourceKindV1::ScreenCapture;
+    second.source.sourceName = "Webcam";
+    second.source.sourceKind = SourceKindV1::Camera;
 
     expect(firstConsumer.beginSession(first).succeeded(),
            "first consumer accepts its independent producer session");
@@ -183,9 +201,9 @@ void testIndependentConsumersCanHoldIndependentSessions()
            "first producer output is independently available");
     expect(secondConsumer.tryGetNext(secondOutput, start),
            "second producer output is independently available");
-    expect(firstOutput.sourceName == "Recorded" &&
-           secondOutput.sourceName == "Recorded",
-           "independent consumer instances retain their own source context");
+    expect(firstOutput.sourceName == "Direct" &&
+           secondOutput.sourceName == "Webcam",
+           "independent consumer instances retain distinct source contexts");
 }
 
 void testGenerationMustIncreaseAfterReplacement()
@@ -208,6 +226,37 @@ void testGenerationMustIncreaseAfterReplacement()
            "strictly newer generation is accepted");
 }
 
+void testResetClearsProcessingButPreservesSessionSequence()
+{
+    adaptor::S01ToS02ContractConsumer consumer;
+    const auto session = makeSession("reset-session", 12);
+    const auto start = std::chrono::steady_clock::time_point{} + 40s;
+
+    expect(!consumer.resetStream().succeeded(),
+           "reset is rejected when there is no active session");
+    expect(consumer.beginSession(session).succeeded(),
+           "session starts before stream reset");
+    expect(consumer.acceptFrame(makeFrame(session, 7, 100, start)).succeeded(),
+           "first frame is accepted before reset");
+
+    expect(consumer.resetStream().succeeded(),
+           "active stream can be reset");
+    const auto resetStatus = consumer.status();
+    expect(resetStatus.activeSession && !resetStatus.hasInputFrame,
+           "reset clears processing input while retaining contract session");
+
+    expect(!consumer.acceptFrame(makeFrame(session, 7, 101, start + 1s)).succeeded(),
+           "reset does not permit sequence reuse");
+    expect(consumer.acceptFrame(makeFrame(session, 8, 102, start + 1s)).succeeded(),
+           "same session resumes with the next increasing sequence");
+
+    const auto resumedStatus = consumer.status();
+    expect(resumedStatus.activeSession && resumedStatus.hasInputFrame,
+           "status reflects resumed input after reset");
+    expect(resumedStatus.inputInfo.frameNumber == 102,
+           "resumed status reflects the new source-position frame number");
+}
+
 } // namespace
 
 int main()
@@ -217,6 +266,7 @@ int main()
     testStaleAndOutOfSessionFramesAreRejected();
     testIndependentConsumersCanHoldIndependentSessions();
     testGenerationMustIncreaseAfterReplacement();
+    testResetClearsProcessingButPreservesSessionSequence();
 
     std::cout << "All S01-to-S02 contract consumer tests passed.\n";
     return EXIT_SUCCESS;
