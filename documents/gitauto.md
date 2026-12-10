@@ -680,3 +680,53 @@ This is the first repository-wide inventory and basic syntax-validation baseline
 - The workflow is intentionally report-only: it succeeds and uploads JSON even when non-adjacent dependencies are found. It does not change code or block product builds.
 - These findings match the strict rule in `documents/stages.md` that a stage must not communicate directly with a non-adjacent stage. The GUI composition root and R26 integration test are candidates for relocation to an application-level shell or project-level integration-test area, respectively. No implementation change was made; owner review is required before changing stage boundaries.
 - Artifact: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48440253054/artifacts/16352691004
+
+
+## 7.8 C++ static analysis and stage-boundary review (2026-12-10)
+
+### Cppcheck baseline
+
+- Workflow: `.github/workflows/v3.1-cpp-static-analysis.yml`
+- Runner: Ubuntu 24.04; Cppcheck 2.13.0.
+- Scanner: `.github/scripts/run-cppcheck-audit.py`
+- Final run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48442534164
+- Artifact: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48442534164/artifacts/16351857577
+- The final invocation explicitly forces C++ language mode, C++20, and a Win64 platform model. It analyzed 162 tracked C/C++ source/header files and supplied 18 repository include directories.
+- Final report: 5 findings — 4 performance suggestions and 1 cross-translation-unit ODR diagnostic. The first analyzer attempt treated header files as C and produced invalid syntax diagnostics; that configuration was corrected with `--language=c++`. Do not use the first attempt's 61 syntax diagnostics as project defects.
+- The ODR diagnostic reports a global `WindowEntry` definition in both `gui/s01-inputsource/a-direct/main.cpp` and `gui/s01-inputsource/b-sourcecoordinator/main.cpp`. These files are compiled into separate executable targets (`DirectCaptureStandaloneCompileOnly` and `InputSourceApp`), not linked into one binary. This is a Cppcheck whole-repository/target-awareness false positive, not evidence of an ODR violation in the current build.
+- Performance findings:
+  1. `CaptureProcessAsyncController::open(SourceConfiguration, Completion)`: the configuration contains strings and is serialized synchronously without being captured by the asynchronous task. Passing by const reference is a plausible copy-reduction improvement; no code change was made.
+  2. `CapturePipeline::processFrame(Frame)`: the caller passes `std::move(*outcome.frame)`; pass-by-value intentionally receives ownership. Do not change based on this diagnostic alone.
+  3. `AlgorithmDispatcher(AlgorithmDispatcherLimits)`: the limits are a small scalar configuration value; pass-by-value provides a local snapshot and is reasonable.
+  4. `FramePreparationService(FramePreparationLimits)`: likewise a small scalar configuration value; pass-by-value is reasonable.
+- Cppcheck is report-only. Missing third-party/system includes are suppressed, so some dependent code paths may be partially analyzed. This is not a compiler/linker run, and findings require human review.
+
+### Six non-adjacent S01-to-S03 edges: root-cause review
+
+The mandatory rules in `documents/stages.md` §3–4 prohibit S01 from communicating directly with S03. `documents/gui-organization.md` also says the GUI must not create dependencies between non-adjacent stages.
+
+The six scanner edges reduce to three root causes:
+
+1. **S01 is currently acting as the whole-project CMake entry point.**
+   - `stages/s01-inputsource/CMakeLists.txt` adds S02 (adjacent, permitted) and also adds `../s03-algorithmintegration` (non-adjacent, not permitted).
+   - It links `InputSourceApp` to S03's `AlgorithmManagementUi`.
+   - The repository root currently has no `CMakeLists.txt`; the build is rooted inside S01. This build-aggregation responsibility is the structural reason S01 knows how to build S03.
+
+2. **The S01 GUI file is also the application composition root.**
+   - `gui/s01-inputsource/b-sourcecoordinator/main.cpp` includes `AlgorithmManagement/AlgorithmManagementWindow.h`, stores an `AlgorithmManagementWindow*`, creates the S03 window, and opens it from the S01 main window.
+   - The S03 window is presently only a placeholder shell; no algorithm data exchange is performed in the inspected implementation. Nevertheless, the compile-time include, target link, and direct object construction are real non-adjacent dependencies and conflict with the GUI organization rule.
+   - The composition of independently owned stage windows belongs at an application-level shell outside S01/S03, not inside S01.
+
+3. **R26 is a cross-stage integration test placed inside S01.**
+   - `R26NonCooperativeLifecycleIntegrationTests.cpp` instantiates S03 `AlgorithmDispatcher`, while its fixture `R26NonCooperativeConnector.h` implements S03 `IAlgorithmConnector`.
+   - The test also creates an S02 `adaptor::NormalizedFrame` and exercises S01 `LifecycleTaskRunner` while the S03 worker is blocked. It intentionally tests a three-stage lifecycle interaction; it is not an S01 unit test.
+   - The test and its support fixture should be owned by a repository-level integration-test area, outside all individual stages. Its CMake target should be created by the application/repository test aggregator.
+
+### Recommended migration sequence (not implemented)
+
+1. Introduce a repository-level CMake entry point/application build aggregator. It should configure S01 and its adjacent S02 dependency, then S03 after its S02 contracts are available. S01 may retain its S01-to-S02 dependency; it must no longer add or link S03.
+2. Move application composition out of `gui/s01-inputsource/b-sourcecoordinator/main.cpp` into an application-level desktop shell. Keep stage-owned GUI and service interfaces in their owning stage; the application shell may compose those public interfaces and windows. This requires separating app composition from the large existing S01 window implementation rather than merely changing an include path.
+3. Move the R26 integration test and its connector fixture into a top-level integration-test directory, then register it from the repository-level CMake test aggregator. Preserve its existing lifecycle assertions and test coverage.
+4. Re-run Debug and Release builds/tests, the three isolated-stage builds/tests, the 83-translation-unit compile-coverage checks, the repository audit, and the stage-boundary audit. The non-adjacent dependency count should become zero without weakening the adjacent-stage rule.
+
+No product source, CMake stage boundary, test location, or architecture rule was changed during this review. The only changes in this section are analysis tooling and documentation. Any migration must preserve the existing public contracts and be performed in small, verifiable steps.
