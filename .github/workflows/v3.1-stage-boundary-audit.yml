@@ -7,6 +7,9 @@ on:
     paths:
       - ".github/scripts/audit-stage-boundaries.py"
       - ".github/workflows/v3.1-stage-boundary-audit.yml"
+      - "CMakeLists.txt"
+      - "app/**"
+      - "contracts/**"
       - "stages/**"
       - "gui/**"
       - "comfile/**"
