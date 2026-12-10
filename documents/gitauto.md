@@ -776,3 +776,9 @@ Key finding: the CMake boundary scan's zero non-adjacent edges does not prove co
 The existing S02→S03 `NormalizedFrame`/`AlgorithmInput` path is a useful starting point, but `NormalizedFrame` exposes S01 `SourceDescriptor` metadata and lacks an explicit top-level schema version and fully specified pixel-buffer immutability/lifetime contract. The S03→S04 typed-output base (`IAlgorithmOutput::typeId/schemaVersion`) exists, but an S04 receiving contract/consumer is not yet established.
 
 Recommended order: (1) specify and test S01→S02 contract, (2) remove S02 implementation/UI ownership from S01 and compose at root, (3) unify Windows/non-Windows handoff, (4) harden S02→S03 metadata/version/ownership, (5) define S03→S04 receiver contract when S04 begins. Continue only on `v3.1`; keep R26 parked.
+
+## 7.12 Proposed S01→S02 acquired-frame contract V1 (2026-12-10)
+
+Created `documents/contracts/s01-to-s02-acquired-frame-v1.md` as the first concrete contract design following the source audit. It defines an ordered `SessionStartedV1` / `FrameAcquiredV1` / `SessionEndedV1` event stream, BGR8 image semantics, monotonic capture time versus optional media time, opaque session identity/generation, per-session sequence, ownership, failure semantics, bounded delivery, contract tests, and migration acceptance criteria.
+
+This is a proposal only; no runtime code was changed and the contract is not yet accepted as implemented. The next code checkpoint should add the public contract type and isolated contract tests, then migrate S01 and the root composition in small steps while preserving capture scheduling and UI behavior.
