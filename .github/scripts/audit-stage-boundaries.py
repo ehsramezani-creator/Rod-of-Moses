@@ -192,7 +192,7 @@ def main() -> int:
         "stageBoundaryAssessment": (
             "warning" if non_adjacent or s01_to_s02_implementation else "pass"
         ),
-        "result": "warning" if non_adjacent else "pass",
+        "result": "warning" if non_adjacent or s01_to_s02_implementation else "pass",
         "reportOnly": True,
         "edges": unique_edges,
         "adjacentDependencies": adjacent,
