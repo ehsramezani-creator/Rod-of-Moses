@@ -5,6 +5,7 @@
 #include "Adaptor/ProcessingProfile.h"
 #include "RodOfMoses/Contracts/S01ToS02/AcquiredFrameV1.h"
 
+#include <chrono>
 #include <memory>
 #include <string>
 
@@ -58,7 +59,7 @@ public:
 
     [[nodiscard]] bool tryGetNext(
         NormalizedFrame& output,
-        NormalizedFrame::Clock::time_point now = NormalizedFrame::Clock::now());
+        std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
 
     [[nodiscard]] bool hasActiveSession() const noexcept;
 
