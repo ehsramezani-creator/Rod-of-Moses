@@ -8,6 +8,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 qt_standard_project_setup()
 
 add_subdirectory(stages/s01-inputsource)
+add_subdirectory(contracts/s02-to-s03)
 add_subdirectory(stages/s02-adaptor/a-adaptor)
 add_subdirectory(app/runtime-bridge)
 add_subdirectory(stages/s03-algorithmintegration)
