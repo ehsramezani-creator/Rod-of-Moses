@@ -10,8 +10,8 @@ inline constexpr const char* TemplateMatchingModuleId = "opencv.template-matchin
 class TemplateMatchingConfiguration final : public algorithm_management::IAlgorithmConfiguration
 {
 public:
-    explicit TemplateMatchingConfiguration(cv::Mat image, int method = cv::TM_CCOEFF_NORMED,
-                                           double threshold = 0.8)
+    explicit TemplateMatchingConfiguration(cv::Mat image, int method = cv::TM_SQDIFF_NORMED,
+                                           double threshold = 0.05)
         : templateImage(image.clone()), method(method), acceptanceThreshold(threshold) {}
 
     std::string_view typeId() const noexcept override { return TemplateMatchingModuleId; }
