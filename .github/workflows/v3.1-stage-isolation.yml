@@ -129,6 +129,26 @@ jobs:
           & ctest --test-dir $build -C Debug --output-on-failure --output-junit (Join-Path $report 's01-s02-contract-ctest.xml')
           if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 contract CTest failed: $LASTEXITCODE" }
 
+      - name: Build and test S01-to-S02 runtime bridge integration
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $build = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/s01-s02-runtime-bridge'
+          & cmake -S (Join-Path $env:GITHUB_WORKSPACE 'contracts/s01-to-s02') -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON -DROD_BUILD_S01_S02_RUNTIME_BRIDGE_TESTS=ON
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 runtime bridge configure failed: $LASTEXITCODE" }
+          & cmake --build $build --config Debug --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 runtime bridge build failed: $LASTEXITCODE" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $triplet 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          & ctest --test-dir $build -C Debug --output-on-failure --output-junit (Join-Path $report 's01-s02-runtime-bridge-ctest.xml')
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 runtime bridge CTest failed: $LASTEXITCODE" }
+
       - name: Configure, build and test isolated S01 modules
         id: s01
         shell: pwsh
