@@ -1,0 +1,65 @@
+name: v3.1 C++ Static Analysis
+
+on:
+  push:
+    branches:
+      - v3.1
+    paths:
+      - ".github/scripts/run-cppcheck-audit.py"
+      - ".github/workflows/v3.1-cpp-static-analysis.yml"
+      - "stages/**"
+      - "gui/**"
+      - "comfile/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3.1-cpp-static-analysis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cppcheck:
+    name: Cppcheck report (C++20 / Windows model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout v3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify branch and Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/v3.1"
+          python3 --version
+          python3 -m py_compile .github/scripts/run-cppcheck-audit.py
+
+      - name: Install Cppcheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends cppcheck
+          cppcheck --version
+
+      - name: Analyze tracked C and C++ files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/run-cppcheck-audit.py --output-dir "$RUNNER_TEMP/cppcheck-report"
+
+      - name: Upload Cppcheck reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-v3.1-Cppcheck-Report
+          path: |
+            ${{ runner.temp }}/cppcheck-report/cppcheck-report.xml
+            ${{ runner.temp }}/cppcheck-report/cppcheck-summary.json
+          if-no-files-found: warn
+          retention-days: 14
