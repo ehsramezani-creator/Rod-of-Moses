@@ -172,6 +172,11 @@ jobs:
           $env:QT_QPA_PLATFORM = 'offscreen'
           $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $testList = & ctest --test-dir $env:BUILD_DIR -C Debug --show-only
+          if ($LASTEXITCODE -ne 0) { throw 'CTest test discovery failed.' }
+          $testCount = @($testList | Where-Object { $_ -match '^\s*Test\s+#\d+:' }).Count
+          if ($testCount -le 0) { throw 'CTest discovered zero Debug tests.' }
+          Write-Host "Discovered Debug CTest tests: $testCount"
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
           & ctest --test-dir $env:BUILD_DIR -C Debug --output-on-failure --parallel 2 --output-junit (Join-Path $reportDir 'ctest-results.xml')
           $exitCode = $LASTEXITCODE
@@ -209,6 +214,11 @@ jobs:
           $env:QT_QPA_PLATFORM = 'offscreen'
           $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $testList = & ctest --test-dir $env:BUILD_DIR -C Release --show-only
+          if ($LASTEXITCODE -ne 0) { throw 'Release CTest test discovery failed.' }
+          $testCount = @($testList | Where-Object { $_ -match '^\s*Test\s+#\d+:' }).Count
+          if ($testCount -le 0) { throw 'CTest discovered zero Release tests.' }
+          Write-Host "Discovered Release CTest tests: $testCount"
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
           & ctest --test-dir $env:BUILD_DIR -C Release --output-on-failure --parallel 2 --output-junit (Join-Path $reportDir 'ctest-results-release.xml')
           $exitCode = $LASTEXITCODE

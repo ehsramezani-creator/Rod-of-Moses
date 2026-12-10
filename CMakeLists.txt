@@ -4,6 +4,8 @@ cmake_minimum_required(VERSION 3.25)
 # Stages expose their own targets and do not construct non-adjacent Stages.
 project(RodOfMosesV31 VERSION 3.1.0 LANGUAGES CXX)
 
+include(CTest)
+
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 qt_standard_project_setup()
 
