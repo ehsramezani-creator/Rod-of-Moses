@@ -10,6 +10,15 @@ on:
       - "stages/**"
       - "gui/**"
       - "comfile/**"
+  pull_request:
+    branches:
+      - v3.1
+    paths:
+      - ".github/scripts/run-cppcheck-audit.py"
+      - ".github/workflows/v3.1-cpp-static-analysis.yml"
+      - "stages/**"
+      - "gui/**"
+      - "comfile/**"
   workflow_dispatch:
 
 permissions:
@@ -26,16 +35,20 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Checkout v3.1
+      - name: Checkout v3.1 or pull request merge commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Verify branch and Python
+      - name: Verify target and Python
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = "refs/heads/v3.1"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            test "$GITHUB_BASE_REF" = "v3.1"
+          else
+            test "$GITHUB_REF" = "refs/heads/v3.1"
+          fi
           python3 --version
           python3 -m py_compile .github/scripts/run-cppcheck-audit.py
 
