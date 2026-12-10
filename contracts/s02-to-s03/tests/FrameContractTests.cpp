@@ -40,5 +40,19 @@ int main()
     if (transform.isValid())
         return EXIT_FAILURE;
 
+    transform.matrix = {1.0, 0.0, 10.0, 0.0, 1.0, 0.0};
+    if (transform.isValid())
+        return EXIT_FAILURE;
+
+    transform.matrix = {1.0, 0.0, 0.0, 0.0, 1.0, 0.0};
+    transform.fromSpace = static_cast<CoordinateSpaceV1>(255);
+    if (transform.isValid())
+        return EXIT_FAILURE;
+
+    transform.fromSpace = CoordinateSpaceV1::NormalizedFramePixels;
+    transform.operation = static_cast<CoordinateTransformOperationV1>(255);
+    if (transform.isValid())
+        return EXIT_FAILURE;
+
     return EXIT_SUCCESS;
 }
