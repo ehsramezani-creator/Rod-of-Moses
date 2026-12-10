@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 REQUIRED COMPONENTS Core)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 
 if(NOT TARGET FrameCore)
     message(FATAL_ERROR
@@ -40,6 +40,23 @@ target_link_libraries(Adaptor
 )
 
 target_compile_features(Adaptor PUBLIC cxx_std_20)
+
+# The Adaptor presentation belongs to S02. Consumers depend on this public UI
+# target rather than compiling S02-owned GUI sources inside another Stage.
+add_library(AdaptorUi STATIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../gui/s02-adaptor/a-adaptor/src/AdaptorWindow.cpp"
+)
+target_include_directories(AdaptorUi
+    PUBLIC
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../../../gui/s02-adaptor/a-adaptor/include>"
+)
+target_link_libraries(AdaptorUi
+    PUBLIC
+        Adaptor
+        Qt6::Widgets
+)
+target_compile_features(AdaptorUi PUBLIC cxx_std_20)
+
 
 include(CTest)
 if(BUILD_TESTING)
