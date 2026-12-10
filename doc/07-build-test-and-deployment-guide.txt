@@ -28,7 +28,7 @@ Recorded toolchain snapshot:
 - Recorded vcpkg baseline: `a4f7741c53c97354fc43222fea17955c657dd549`.
 
 Recorded vcpkg roots:
-- `VCPKG_ROOT=C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741`
+- `VCPKG_ROOT=C:\Users\ehsra\Documents\GitHub\vcpkg`
 - `VCPKG_DOWNLOADS=C:\Users\ehsra\Documents\GitHub\vcpkg\downloads`
 
 The downloads cache is stored under the active vcpkg checkout; it is a cache directory, not a separate vcpkg toolchain checkout.
@@ -61,7 +61,7 @@ if (Test-Path $cache) {
 
 Set the recorded environment only if it still matches the machine:
 ```powershell
-$env:VCPKG_ROOT = 'C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741'
+$env:VCPKG_ROOT = 'C:\Users\ehsra\Documents\GitHub\vcpkg'
 $env:VCPKG_DOWNLOADS = 'C:\Users\ehsra\Documents\GitHub\vcpkg\downloads'
 
 cmake -S '.\InputSource' -B '.\InputSource\build-validation-v2-baseline' -G 'Visual Studio 18 2026' -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
@@ -140,7 +140,7 @@ The project history records that CMakePresets.json was evaluated and intentional
 
 ## 9. Later local validation checkpoint — 2026-11-19
 
-A subsequent Windows validation used `InputSource/build-validation-v2-baseline` with Visual Studio 18 2026, x64-windows, and the pinned `vcpkg-baseline-a4f7741` toolchain:
+A subsequent Windows validation used `InputSource/build-validation-v2-baseline` with Visual Studio 18 2026, x64-windows, and the pinned `pinned vcpkg baseline` toolchain:
 
 - Debug build succeeded; Debug CTest: **24/24 passed**.
 - Release build succeeded; Release CTest: **24/24 passed**.
