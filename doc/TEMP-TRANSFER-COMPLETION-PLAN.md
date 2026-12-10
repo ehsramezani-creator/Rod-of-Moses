@@ -29,17 +29,28 @@ Implement the real Application Runtime Bridge between the S01 Producer and S02 C
 ### Stage 3 — Migrate Windows and Non-Windows runtime paths
 Move both runtime paths to the new contract, remove direct S02 ownership/dependencies from S01, and preserve Direct, Recorded, and Webcam operation.
 
-**Status:** Complete. The Windows `CapturePipeline` and non-Windows S01 runtime both publish through `S01ToS02ContractPublisher`. Application Composition creates the S02 consumer, runtime bridge, and S02 panel; S01 receives the panel only as an opaque widget. S01 has no direct S02 build/link dependency. Independent Stage GUI ownership remains in Stage 4. CI run 48485802167 succeeded: actual S01 Publisher → Runtime Bridge → S02 Consumer integration; isolated S01, S02, and S03 builds; Windows application composition build; 7/7 handoff/CapturePipeline tests; and Linux non-Windows application build.
+**Status:** Complete. The Windows `CapturePipeline` and non-Windows S01 runtime both publish through `S01ToS02ContractPublisher`. Application Composition creates the S02 consumer, runtime bridge, and S02 panel; S01 receives no S02 GUI object. S01 has no direct S02 build/link dependency. CI run [48485802167](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48485802167) succeeded: actual S01 Publisher → Runtime Bridge → S02 Consumer integration; isolated S01, S02, and S03 builds; Windows application composition build; 7/7 handoff/CapturePipeline tests; and Linux non-Windows application build.
 
 ### Stage 4 — Correct GUI boundaries
 Make each Stage GUI independent and move coordination between windows into Application Composition, while keeping source-selection locking owned by S01.
 
-**Status:** In progress. S01 MainWindow no longer embeds or depends on the S02 GUI; it exposes only generic handoff-state and reset operations. Application Composition creates and manages independent S01, S02, and S03 windows, connects the S02 reset control to the generic S01 reset API, and owns the application window lifecycle. S01 remains the owner of the exclusive source-selection lock. CI validation is pending.
+**Status:** Complete. S01 MainWindow no longer embeds or depends on the S02 GUI; it exposes only generic handoff-state and reset operations. Application Composition creates and manages independent S01, S02, and S03 windows, connects the S02 reset control to the generic S01 reset API, and owns the application window lifecycle. S01 remains the owner of the exclusive source-selection lock. GitHub Actions run [48487781934](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48487781934) completed successfully: Linux application composition build passed; Windows x64 isolated S01, S02, and S03 builds passed; all 7 Windows CapturePipeline/handoff integration tests passed.
 
 ### Stage 5 — Final dependency and transfer audit
 Audit executable files, CMake configuration, include/link dependencies, and remaining old or parallel runtime paths.
 
-**Status:** Not started.
+**Status:** Complete. The target branch was inspected at commit `bac08b410fecfbd28219b1afd38524f121869704`.
+
+Audit findings:
+- The root CMake target is the application composition layer. It constructs/links the S01 UI, S02 consumer/UI, S03 UI, and application runtime bridge; cross-window composition is not owned by an individual Stage.
+- S01 CMake builds its source modules, publisher, and capture/process-isolation components. It does not add the S02 directory, link S02 implementation/UI targets, or include S02 implementation headers. S01 publishes through the neutral S01-to-S02 contract.
+- S02 owns the Adaptor implementation, contract consumer, and Adaptor UI. Its dependencies on FrameCore and the neutral S01-to-S02 contract do not introduce a dependency on S01 implementation.
+- S03 consumes the adjacent S02 public normalized-frame interface and FrameCore. This is an S02-to-S03 adjacent-stage dependency; no S03-to-S01 or other non-adjacent implementation dependency was found in the reviewed CMake composition. The separate S02-to-S03 metadata/contract redesign remains explicitly deferred.
+- GUI implementation files remain under `gui/s01-inputsource`, `gui/s02-adaptor`, and `gui/s03-algorithmintegration`, with Stage-specific ownership and separate CMake UI targets. They are not a shared or embedded cross-Stage GUI.
+- `comfile/common-module-code/frame-core` remains a shared FrameCore foundation consumed by multiple Stages. It is common infrastructure, not an alternative S01/S02/S03 runtime path or a Stage implementation dependency.
+- The repository tree contains no separate root-level legacy `InputSource/`, `Adaptor/`, or `Algorithms/` application source trees. The other executable scripts under `gitauto/tools` are automation tooling, not application runtime code.
+
+No source or CMake restructuring was justified by this audit. The existing `.github/scripts/audit-stage-boundaries.py` remains report-only, and its dedicated workflow is configured for `v3.1` push events or manual dispatch. A report from that scanner for this working branch has not yet been produced; executing and evaluating the automated architecture checks is retained for Stage 6 rather than being represented as a passed result here.
 
 ### Stage 6 — Acceptance tests and completion declaration
 Run the required CI, real integration, input-source regression, and automated architecture-rule checks; prepare the final report and declare transfer completion when all five completion criteria are satisfied.
