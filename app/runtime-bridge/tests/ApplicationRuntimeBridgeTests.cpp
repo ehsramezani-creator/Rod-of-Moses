@@ -3,8 +3,10 @@
 #include <opencv2/core.hpp>
 
 #include <cassert>
+#include <condition_variable>
 #include <cstdint>
 #include <iostream>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -154,6 +156,51 @@ void testCloseRejectsNewEventsButAllowsDrain()
     assert(bridge.isDrained());
 }
 
+void testIsDrainedRemainsFalseWhileConsumerDispatchIsInFlight()
+{
+    std::mutex gateMutex;
+    std::condition_variable gate;
+    bool consumerEntered = false;
+    bool releaseConsumer = false;
+
+    ApplicationRuntimeBridge bridge(
+        [&](const S01ToS02Event&)
+        {
+            std::unique_lock<std::mutex> lock(gateMutex);
+            consumerEntered = true;
+            gate.notify_one();
+            gate.wait(lock, [&] { return releaseConsumer; });
+            return ConsumerDispatchResult::success();
+        });
+
+    const auto publish = bridge.producerHandler();
+    publish(makeSessionStarted());
+    bridge.close();
+
+    std::thread dispatcher([&bridge]
+    {
+        const auto report = bridge.dispatchPending();
+        assert(report.dispatched == 1);
+        assert(!report.blocked);
+    });
+
+    {
+        std::unique_lock<std::mutex> lock(gateMutex);
+        gate.wait(lock, [&] { return consumerEntered; });
+    }
+
+    assert(!bridge.isDrained());
+
+    {
+        std::lock_guard<std::mutex> lock(gateMutex);
+        releaseConsumer = true;
+    }
+    gate.notify_one();
+    dispatcher.join();
+
+    assert(bridge.isDrained());
+}
+
 void testRetainedProducerHandlerIsSafeAfterBridgeDestruction()
 {
     ApplicationRuntimeBridge::ProducerHandler retainedHandler;
@@ -176,6 +223,7 @@ int main()
     testProducerEventsAreDispatchedInFifoOrder();
     testRejectedEventRemainsAtFrontAndBlocksLaterEvents();
     testCloseRejectsNewEventsButAllowsDrain();
+    testIsDrainedRemainsFalseWhileConsumerDispatchIsInFlight();
     testRetainedProducerHandlerIsSafeAfterBridgeDestruction();
 
     std::cout << "ApplicationRuntimeBridgeTests passed\n";

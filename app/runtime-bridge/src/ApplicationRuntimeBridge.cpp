@@ -163,8 +163,17 @@ bool ApplicationRuntimeBridge::isDrained() const noexcept
     if (!state)
         return true;
 
-    std::lock_guard<std::mutex> lock(state->queueMutex);
-    return !state->accepting && state->pending.empty();
+    {
+        std::lock_guard<std::mutex> lock(state->queueMutex);
+        if (state->accepting || !state->pending.empty())
+            return false;
+    }
+
+    // An event may already have been removed from the queue and still be
+    // inside the consumer callback. Do not report drained until dispatch ends.
+    std::unique_lock<std::mutex> dispatchLock(
+        state->dispatchMutex, std::try_to_lock);
+    return dispatchLock.owns_lock();
 }
 
 } // namespace application::runtime
