@@ -158,6 +158,24 @@ def main() -> int:
         edge for edge in unique_edges
         if abs(int(edge["from_stage"]) - int(edge["to_stage"])) > 1
     ]
+
+    adjacent = [
+        edge for edge in unique_edges
+        if abs(int(edge["from_stage"]) - int(edge["to_stage"])) == 1
+    ]
+    # S01 must publish the acquired-frame contract; it must not compile or link
+    # against S02 implementation/UI types. These edges are adjacent by number,
+    # but still violate the intended ownership boundary.
+    s01_to_s02_implementation = [
+        edge for edge in unique_edges
+        if int(edge["from_stage"]) == 1
+        and int(edge["to_stage"]) == 2
+        and edge["kind"] in {
+            "add_subdirectory",
+            "target_link_libraries",
+            "cross_stage_include",
+        }
+    ]
     report = {
         "schemaVersion": 1,
         "branch": subprocess.run(
@@ -168,11 +186,18 @@ def main() -> int:
         "cmakeFileCount": len(cmake_paths),
         "stageDependencyRule": "Only adjacent stages may have direct dependencies.",
         "edgeCount": len(unique_edges),
+        "adjacentDependencyCount": len(adjacent),
         "nonAdjacentDependencyCount": len(non_adjacent),
+        "s01ToS02ImplementationCouplingCount": len(s01_to_s02_implementation),
+        "stageBoundaryAssessment": (
+            "warning" if non_adjacent or s01_to_s02_implementation else "pass"
+        ),
         "result": "warning" if non_adjacent else "pass",
         "reportOnly": True,
         "edges": unique_edges,
+        "adjacentDependencies": adjacent,
         "nonAdjacentDependencies": non_adjacent,
+        "s01ToS02ImplementationCoupling": s01_to_s02_implementation,
     }
 
     output = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "stage-boundary-report.json"
@@ -182,12 +207,22 @@ def main() -> int:
     print(f"Tracked files: {len(paths)}")
     print(f"CMake files scanned: {len(cmake_paths)}")
     print(f"Cross-stage dependency edges: {len(unique_edges)}")
+    print(f"Adjacent dependency edges: {len(adjacent)}")
     print(f"Non-adjacent dependency edges: {len(non_adjacent)}")
+    print(
+        "S01-to-S02 implementation-coupling edges: "
+        f"{len(s01_to_s02_implementation)}"
+    )
     for edge in non_adjacent:
         print(
             "WARNING: "
             f"S{edge['from_stage']:02d} -> S{edge['to_stage']:02d} "
             f"({edge['kind']}) in {edge['source_file']}"
+        )
+    for edge in s01_to_s02_implementation:
+        print(
+            "BOUNDARY WARNING: S01 must not depend on S02 implementation: "
+            f"{edge['kind']} in {edge['source_file']}"
         )
     print(f"Report: {output}")
     print("This audit is report-only; it does not modify or block project builds.")
