@@ -112,10 +112,20 @@ def main() -> int:
         severity = str(finding["severity"])
         counts[severity] = counts.get(severity, 0) + 1
 
+    version_result = subprocess.run(
+        ["cppcheck", "--version"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    tool_version = version_result.stdout.strip()
+
     report = {
         "schemaVersion": 1,
         "tool": "Cppcheck",
-        "toolVersion": document.attrib.get("version"),
+        "toolVersion": tool_version,
+        "cppcheckXmlSchemaVersion": document.attrib.get("version"),
         "branch": subprocess.run(
             ["git", "branch", "--show-current"],
             cwd=root,
@@ -151,6 +161,9 @@ def main() -> int:
     print(f"Findings: {len(findings)}")
     for severity, count in sorted(counts.items()):
         print(f"  {severity}: {count}")
+    for finding in findings:
+        location = f"{finding['file']}:{finding['line']}" if finding.get("file") else "(no location)"
+        print(f"FINDING [{finding['severity']}] {finding['id']} {location}: {finding['message']}")
     print(f"XML report: {xml_path}")
     print(f"JSON summary: {json_path}")
     print("Report-only: findings do not fail this workflow.")
