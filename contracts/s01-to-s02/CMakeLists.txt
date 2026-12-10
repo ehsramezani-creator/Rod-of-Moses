@@ -52,6 +52,9 @@ if(BUILD_TESTING AND ROD_BUILD_S01_S02_RUNTIME_BRIDGE_TESTS)
     add_subdirectory(
         "${CMAKE_CURRENT_SOURCE_DIR}/../../stages/s02-adaptor/a-adaptor"
         "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
+    add_subdirectory(
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../app/runtime-bridge"
+        "${CMAKE_CURRENT_BINARY_DIR}/ApplicationRuntimeBridge")
     add_executable(S01S02RuntimeBridgeIntegrationTests
         tests/S01S02RuntimeBridgeIntegrationTests.cpp)
     target_link_libraries(S01S02RuntimeBridgeIntegrationTests PRIVATE
