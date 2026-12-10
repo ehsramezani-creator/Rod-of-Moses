@@ -752,3 +752,17 @@ Restore and run R26 only after:
 4. Debug and Release CI can run the test as a separately identified integration-test layer.
 
 Until those conditions are met, keep the parked files unchanged and do not include R26 in routine stage validation.
+
+## 7.10 S01/S02/S03 application composition boundary (2026-12-10)
+
+The first application-composition refactor is implemented on v3.1. This section supersedes the proposed application-boundary steps in section 7.8; the R26 suspension and restoration conditions in section 7.9 remain in force.
+
+- The repository-root `CMakeLists.txt` is the application composition layer. It configures S01 (which may consume adjacent S02), then S03, and creates the `InputSourceApp` executable.
+- S01 now exports the `InputSourceUi` target. Its main-window implementation no longer includes, constructs, or stores an S03 `AlgorithmManagementWindow`.
+- S01 exposes `input_source_ui::createMainWindow(std::function<void()>)`. The callback is an application-level UI request; the root desktop entry point supplies the implementation and owns the S03 window. The existing Adaptor-active gate remains in S01, so the callback is only invoked when forwarding is active.
+- S02 now owns the `AdaptorUi` target and compiles its own `AdaptorWindow.cpp`. Consumers link `AdaptorUi`; they must not compile S02 GUI implementation files inside another Stage.
+- S03 continues to own `AlgorithmManagementUi`. The root application links the public S01 and S03 UI targets without making S01 depend on S03.
+- Windows deployment remains enabled through the root `InputSourceApp` target. The deployment script remains under `stages/s01-inputsource/cmake/DeployWindows.cmake`; its invocation and package destination are now configured at the root.
+- The Stage boundary audit for commit `e0803784d4e61329bc666115f670520369c557a0` scanned 13 CMake files and reported 14 cross-stage dependency edges, with zero non-adjacent edges. The audit is report-only; full Debug/Release and isolated-stage build/test results must be recorded separately.
+
+R26 remains parked under `tests/experimental/r26` and is not part of this refactor.
