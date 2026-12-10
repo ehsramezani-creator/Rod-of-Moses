@@ -73,6 +73,7 @@ void testRejectInvalidImages()
     require(validator.accept(SessionStartedV1{1, "session", 1}).accepted(),
         "session should start");
     auto empty = makeFrame();
+    empty.sessionId = "session";
     empty.image = cv::Mat{};
     require(empty.image.empty(),
         "empty-image test fixture must contain an actually empty matrix");
@@ -80,6 +81,7 @@ void testRejectInvalidImages()
         "empty image should be rejected");
 
     auto wrongType = makeFrame();
+    wrongType.sessionId = "session";
     wrongType.image = cv::Mat(3, 5, CV_8UC1, cv::Scalar(1));
     require(validator.accept(wrongType).code == ContractValidationCode::InvalidImage,
         "non-BGR8 image should be rejected");
