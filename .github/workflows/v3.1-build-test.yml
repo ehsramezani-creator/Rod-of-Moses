@@ -11,6 +11,9 @@ on:
       - "stages/**"
       - "comfile/**"
       - "gui/**"
+  pull_request:
+    branches:
+      - v3.1
   workflow_dispatch:
 
 permissions:
@@ -36,8 +39,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REF -ne 'refs/heads/v3.1') {
-            throw "This build must run on v3.1; actual ref: $env:GITHUB_REF"
+          $isV31Push = $env:GITHUB_REF -eq 'refs/heads/v3.1'
+          $isV31PullRequest = $env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:GITHUB_BASE_REF -eq 'v3.1'
+          if (-not ($isV31Push -or $isV31PullRequest)) {
+            throw "This build must run on v3.1 or a pull request targeting v3.1; ref: $env:GITHUB_REF base: $env:GITHUB_BASE_REF"
           }
           cmake --version
           if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
