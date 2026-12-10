@@ -225,3 +225,38 @@ The existing S01S02RuntimeBridgeIntegrationTests remains a useful mapping probe,
 ### 8.5 Scope guard
 
 This checkpoint changes no S02-to-S03 contract or metadata behavior. It records only the S01-to-S02 production seam and the application/GUI ownership needed to connect it.
+
+
+## 9. Parallel-module execution models
+
+The architecture distinguishes two different forms of parallelism. They must not be collapsed into one runtime policy.
+
+### 9.1 Exclusive producer selection (current S01 source modules)
+
+Direct, Recorded, and Webcam are independent source modules and may coexist in the same Stage, but the current S01-to-S02 flow is exclusive:
+
+- At a given time, exactly one selected source module may publish acquired-frame events to S02.
+- The other source modules remain independent and may be available/idle, but they do not publish frames or session events into the active S01-to-S02 stream.
+- S01 owns source selection/arbitration and guarantees that there is at most one active producer session on this boundary.
+- A source replacement is an ordered lifecycle transition: end/retire the previous session, then start the next session with a strictly newer generation. Late events from the previous source must be rejected.
+- This is not a requirement that every source module be destroyed or serialized internally; it is an exclusive output-publication rule.
+
+The S02 contract consumer being introduced in this phase therefore represents one ordered producer stream and accepts at most one active session at a time.
+
+### 9.2 Concurrent fan-out/fan-in (future multi-module stages)
+
+A future Stage such as S03 may contain multiple independent modules that run simultaneously. Each module may publish its own output to one or more downstream modules, and a downstream module may receive inputs from multiple upstream modules.
+
+That model requires explicit routing and isolation semantics, not the single-active-session rule used by S01-to-S02:
+
+- Each producer has an independent identity and output stream/session sequence.
+- Routing is many-to-many: one producer may have multiple subscribers, and one consumer may subscribe to multiple producers.
+- A slow or failed consumer must not silently block unrelated producers or consumers; queue capacity, delivery guarantees, ordering scope, and backpressure policy must be explicit per route/stream.
+- Ordering and stale-event checks apply per producer stream, not through one global sequence counter.
+- Lifecycle and failure of one module must not implicitly stop other independent modules unless an explicit dependency policy says so.
+
+Do not implement this future S03 execution graph as part of the current S01-to-S02 migration. For now, record it as an architectural requirement and avoid hard-coding the application bridge as a globally exclusive or one-to-one transport abstraction. The current S01-to-S02 adapter may enforce one active S01 source stream while the higher-level application routing design remains extensible.
+
+### 9.3 Scope and terminology
+
+"Parallel modules" describes independent module availability/execution, not necessarily simultaneous publication. The current S01 source set uses exclusive publication; future concurrent stages may use simultaneous publication and many-to-many routing. CI and architecture documentation must state which mode applies to each boundary rather than treating all sibling modules as interchangeable instances of one policy.
