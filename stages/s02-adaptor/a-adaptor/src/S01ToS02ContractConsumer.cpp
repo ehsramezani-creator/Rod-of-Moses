@@ -48,7 +48,6 @@ framecore::ConnectionKind toFrameCore(ConnectionKindV1 value)
     case ConnectionKindV1::VirtualDevice: return framecore::ConnectionKind::VirtualDevice;
     case ConnectionKindV1::LocalDevice: return framecore::ConnectionKind::LocalDevice;
     case ConnectionKindV1::File: return framecore::ConnectionKind::File;
-    case ConnectionKindV1::LocalDevice: return framecore::ConnectionKind::LocalDevice;
     case ConnectionKindV1::Unknown:
     default: return framecore::ConnectionKind::Unknown;
     }
