@@ -1,4 +1,3 @@
-#include <QApplication>
 #include <QFileInfo>
 #include <QWidget>
 #include <QVBoxLayout>
@@ -44,8 +43,8 @@
 #include "Adaptor/AlgorithmInputSpec.h"
 #include "Adaptor/ProcessingProfile.h"
 #include "Adaptor/AdaptorWindow.h"
-#include "AlgorithmManagement/AlgorithmManagementWindow.h"
 #include "AdaptorForwardingGate.h"
+#include "InputSource/MainWindowFactory.h"
 #ifdef _WIN32
 #include "CapturePipeline.h"
 #include <QThread>
@@ -274,8 +273,8 @@ static BOOL CALLBACK enumerateTopLevelWindows(HWND hwnd, LPARAM parameter)
 class MainWindow final : public QWidget
 {
 public:
-    explicit MainWindow(QWidget* parent = nullptr)
-        : QWidget(parent)
+    explicit MainWindow(std::function<void()> onOpenAlgorithmManager, QWidget* parent = nullptr)
+        : QWidget(parent), onOpenAlgorithmManager_(std::move(onOpenAlgorithmManager))
     {
         setWindowTitle(QStringLiteral("Rod of Moses — v") + QString::fromLatin1(INPUTSOURCE_APP_VERSION));
         resize(1000, 800);
@@ -693,7 +692,7 @@ private:
     QLabel* onlineIconLabel_ = nullptr;
     QCheckBox* livePreviewCheckBox_ = nullptr;
     QTimer* statusRefreshTimer_ = nullptr;
-    algorithm_management::AlgorithmManagementWindow* algorithmManagementWindow_ = nullptr;
+    std::function<void()> onOpenAlgorithmManager_;
     QPushButton* algorithmManagerButton_ = nullptr;
     QLabel* adaptorStatusLabel_ = nullptr;
     std::uint64_t adaptorFramesPrepared_ = 0;
@@ -1351,16 +1350,10 @@ private:
 
     void openAlgorithmManagerWindow()
     {
-        if (!adaptorIsActive())
+        if (!adaptorIsActive() || !onOpenAlgorithmManager_)
             return;
 
-        if (!algorithmManagementWindow_)
-            algorithmManagementWindow_ =
-                new algorithm_management::AlgorithmManagementWindow(this);
-
-        algorithmManagementWindow_->show();
-        algorithmManagementWindow_->raise();
-        algorithmManagementWindow_->activateWindow();
+        onOpenAlgorithmManager_();
     }
 
     double positionToMilliseconds(int sliderPosition) const
@@ -2324,10 +2317,12 @@ private:
     }
 };
 
-int main(int argc, char* argv[])
+namespace input_source_ui
 {
-    QApplication app(argc, argv);
-    MainWindow window;
-    window.show();
-    return app.exec();
+
+QWidget* createMainWindow(std::function<void()> onOpenAlgorithmManager)
+{
+    return new MainWindow(std::move(onOpenAlgorithmManager));
 }
+
+} // namespace input_source_ui

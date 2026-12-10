@@ -32,7 +32,6 @@ if(WIN32)
 endif()
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation" "${CMAKE_CURRENT_BINARY_DIR}/ProcessIsolation")
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor" "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../s03-algorithmintegration" "${CMAKE_CURRENT_BINARY_DIR}/AlgorithmIntegration")
 if(WIN32)
  add_library(CapturePipeline STATIC b-sourcecoordinator/src/RecordedWorkerSession.cpp b-sourcecoordinator/src/CapturePipeline.cpp)
  target_include_directories(CapturePipeline PUBLIC
@@ -107,32 +106,36 @@ if(WIN32)
   set_tests_properties(CapturePipelinePendingSeekEofIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 30)
  endif()
 endif()
-qt_add_executable(InputSourceApp
- ../../gui/s01-inputsource/b-sourcecoordinator/main.cpp)
-target_compile_definitions(InputSourceApp PRIVATE INPUTSOURCE_APP_VERSION="${PROJECT_VERSION}")
-target_include_directories(InputSourceApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../gui/s03-algorithmintegration/b-algorithmmanagement/include" "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-webcam/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-recorded/include" "${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor/include" ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(InputSourceApp PRIVATE Qt6::Widgets FrameCore WebcamCapture Adaptor AdaptorUi AlgorithmManagementUi ${OpenCV_LIBS})
+add_library(InputSourceUi STATIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../gui/s01-inputsource/b-sourcecoordinator/main.cpp"
+)
+target_compile_definitions(InputSourceUi PRIVATE INPUTSOURCE_APP_VERSION="${PROJECT_VERSION}")
+target_include_directories(InputSourceUi
+    PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../gui/s01-inputsource/b-sourcecoordinator/include"
+    PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/a-webcam/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/a-recorded/include"
+        ${OpenCV_INCLUDE_DIRS}
+)
+target_link_libraries(InputSourceUi
+    PUBLIC
+        Qt6::Widgets
+        FrameCore
+        WebcamCapture
+        Adaptor
+        AdaptorUi
+        ${OpenCV_LIBS}
+)
 if(NOT WIN32)
- target_link_libraries(InputSourceApp PRIVATE RecordedCapture)
+    target_link_libraries(InputSourceUi PUBLIC RecordedCapture)
 endif()
 if(WIN32)
-  target_include_directories(InputSourceApp PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation/include")
- target_link_libraries(InputSourceApp PRIVATE CapturePipeline)
- target_compile_definitions(InputSourceApp PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
- option(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT "Deploy standalone InputSourceApp package" ON)
- if(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT)
-  add_dependencies(InputSourceApp InputSourceWorker)
-  set(INPUTSOURCE_DEPLOY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build-package/$<CONFIG>")
-  # Pass the selected Visual Studio instance and toolset to the post-build
-  # deployment script; cmake -P runs in a separate process and does not inherit
-  # CMake configure-time variables automatically.
-  set(INPUTSOURCE_VS_INSTALLATION_DIR "${CMAKE_GENERATOR_INSTANCE}")
-  if(INPUTSOURCE_VS_INSTALLATION_DIR MATCHES "^([^,]+)")
-   set(INPUTSOURCE_VS_INSTALLATION_DIR "${CMAKE_MATCH_1}")
-  endif()
-  add_custom_command(TARGET InputSourceApp POST_BUILD
-   COMMAND "${CMAKE_COMMAND}" "-DAPP_DIR=$<TARGET_FILE_DIR:InputSourceApp>" "-DWORKER_SOURCE=$<TARGET_FILE:InputSourceWorker>" "-DPACKAGE_DIR=${INPUTSOURCE_DEPLOY_DIR}" "-DCONFIG=$<CONFIG>" "-DVS_INSTALLATION_DIR=${INPUTSOURCE_VS_INSTALLATION_DIR}" "-DVS_PLATFORM_TOOLSET=${CMAKE_VS_PLATFORM_TOOLSET}" "-DQT_PLUGIN_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/,>Qt6/plugins" "-DQT_DLL_DIR=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/$<IF:$<CONFIG:Debug>,debug/bin,bin>" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DeployWindows.cmake"
-   VERBATIM COMMENT "Deploying standalone InputSourceApp and InputSourceWorker")
- endif()
+    target_include_directories(InputSourceUi PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation/include"
+    )
+    target_link_libraries(InputSourceUi PUBLIC CapturePipeline)
+    target_compile_definitions(InputSourceUi PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 endif()
+target_compile_features(InputSourceUi PUBLIC cxx_std_20)
