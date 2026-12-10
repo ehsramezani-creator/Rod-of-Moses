@@ -124,13 +124,44 @@ jobs:
           find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
           find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs highgui videoio)
           include(CTest)
+          qt_standard_project_setup()
           add_subdirectory("__ROOT__/comfile/common-module-code/frame-core" FrameCore)
           add_subdirectory("__ROOT__/stages/s01-inputsource/a-recorded" Recorded)
           add_subdirectory("__ROOT__/stages/s01-inputsource/a-webcam" Webcam)
           add_subdirectory("__ROOT__/stages/s01-inputsource/a-direct" Direct)
           add_subdirectory("__ROOT__/stages/s01-inputsource/b-sourcecoordinator/process-isolation" ProcessIsolation)
-          add_library(LegacyWebcamProbeCompileOnly OBJECT "__ROOT__/gui/s01-inputsource/a-webcam/main.cpp")
-          target_include_directories(LegacyWebcamProbeCompileOnly PRIVATE ${OpenCV_INCLUDE_DIRS})
+
+          # Compile standalone GUI utilities that are conditionally excluded when
+          # their modules are added beneath the main S01 CMake project. None are run.
+          qt_add_executable(DirectCaptureStandaloneCompileOnly
+              "__ROOT__/gui/s01-inputsource/a-direct/main.cpp")
+          target_link_libraries(DirectCaptureStandaloneCompileOnly PRIVATE
+              Qt6::Widgets DirectCapture FrameCore windowsapp d3d11 dxgi)
+          target_compile_definitions(DirectCaptureStandaloneCompileOnly PRIVATE
+              WIN32_LEAN_AND_MEAN NOMINMAX)
+
+          qt_add_executable(RecordedPlayerStandaloneCompileOnly
+              "__ROOT__/gui/s01-inputsource/a-recorded/app/main.cpp"
+              "__ROOT__/gui/s01-inputsource/a-recorded/app/RecordedPlayerWindow.h"
+              "__ROOT__/gui/s01-inputsource/a-recorded/app/RecordedPlayerWindow.cpp")
+          target_link_libraries(RecordedPlayerStandaloneCompileOnly PRIVATE
+              Qt6::Widgets RecordedCapture ${OpenCV_LIBS})
+
+          add_executable(WebcamStandaloneCompileOnly
+              "__ROOT__/gui/s01-inputsource/a-webcam/app/main.cpp")
+          target_link_libraries(WebcamStandaloneCompileOnly PRIVATE
+              WebcamCapture ${OpenCV_LIBS})
+
+          add_executable(WebcamFrameIntegrationStandaloneCompileOnly
+              "__ROOT__/gui/s01-inputsource/a-webcam/app/WebcamFrameIntegrationTest.cpp")
+          target_link_libraries(WebcamFrameIntegrationStandaloneCompileOnly PRIVATE
+              WebcamCapture FrameCore ${OpenCV_LIBS})
+
+          # This older probe is not referenced by any current CMakeLists.txt.
+          add_library(LegacyWebcamProbeCompileOnly OBJECT
+              "__ROOT__/gui/s01-inputsource/a-webcam/main.cpp")
+          target_include_directories(LegacyWebcamProbeCompileOnly PRIVATE
+              ${OpenCV_INCLUDE_DIRS})
           target_compile_features(LegacyWebcamProbeCompileOnly PRIVATE cxx_std_20)
           '@
           $cmakeText = $cmakeText.Replace('__ROOT__', $root)
@@ -285,7 +316,7 @@ jobs:
             commit = $env:GITHUB_SHA
             dependencyPolicy = 'vcpkg binary-cache-only; no source builds'
             stages = [ordered]@{
-              s01 = @{ outcome = $env:S01_OUTCOME; configureSeconds = $env:S01_CONFIGURE; buildSeconds = $env:S01_BUILD; ctestSeconds = $env:S01_CTEST; scope = 'Recorded, Webcam, Direct, process-isolation modules; legacy webcam source compile-only' }
+              s01 = @{ outcome = $env:S01_OUTCOME; configureSeconds = $env:S01_CONFIGURE; buildSeconds = $env:S01_BUILD; ctestSeconds = $env:S01_CTEST; scope = 'Recorded, Webcam, Direct and process-isolation modules; standalone GUI utilities built but not run; legacy webcam probe compile-only' }
               s02 = @{ outcome = $env:S02_OUTCOME; configureSeconds = $env:S02_CONFIGURE; buildSeconds = $env:S02_BUILD; ctestSeconds = $env:S02_CTEST; scope = 'Adaptor with FrameCore prerequisite' }
               s03 = @{ outcome = $env:S03_OUTCOME; configureSeconds = $env:S03_CONFIGURE; buildSeconds = $env:S03_BUILD; ctestSeconds = $env:S03_CTEST; scope = 'Algorithm Integration with S02 Adaptor and FrameCore prerequisites' }
             }
