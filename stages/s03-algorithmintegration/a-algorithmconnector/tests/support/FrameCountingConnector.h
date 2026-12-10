@@ -19,8 +19,8 @@ public:
         descriptor_.id = "diagnostic.frame-counter";
         descriptor_.displayName = "Diagnostic Frame Counter";
         descriptor_.version = "1.0";
-        descriptor_.acceptedPixelFormats = {adaptor::PixelFormat::BGR8};
-        descriptor_.acceptedColorSpaces = {adaptor::ColorSpace::BGR};
+        descriptor_.acceptedPixelFormats = {rod::contracts::s02s03::PixelFormatV1::BGR8};
+        descriptor_.acceptedColorSpaces = {rod::contracts::s02s03::ColorSpaceV1::BGR};
     }
 
     const algorithm_connector::AlgorithmDescriptor& descriptor() const noexcept override

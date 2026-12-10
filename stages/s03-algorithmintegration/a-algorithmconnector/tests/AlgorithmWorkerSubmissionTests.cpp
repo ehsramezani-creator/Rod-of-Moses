@@ -21,8 +21,8 @@ public:
     {
         descriptor_.id = "submission.test";
         descriptor_.displayName = "Submission Test";
-        descriptor_.acceptedPixelFormats = {adaptor::PixelFormat::BGR8};
-        descriptor_.acceptedColorSpaces = {adaptor::ColorSpace::BGR};
+        descriptor_.acceptedPixelFormats = {rod::contracts::s02s03::PixelFormatV1::BGR8};
+        descriptor_.acceptedColorSpaces = {rod::contracts::s02s03::ColorSpaceV1::BGR};
     }
 
     const algorithm_connector::AlgorithmDescriptor& descriptor() const noexcept override
@@ -39,16 +39,16 @@ private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
 };
 
-std::shared_ptr<const adaptor::NormalizedFrame> makeFrame(
+std::shared_ptr<const rod::contracts::s02s03::FrameV1> makeFrame(
     std::uint64_t sequence,
-    adaptor::PixelFormat format = adaptor::PixelFormat::BGR8,
-    adaptor::ColorSpace color = adaptor::ColorSpace::BGR)
+    rod::contracts::s02s03::PixelFormatV1 format = rod::contracts::s02s03::PixelFormatV1::BGR8,
+    rod::contracts::s02s03::ColorSpaceV1 color = rod::contracts::s02s03::ColorSpaceV1::BGR)
 {
-    auto frame = std::make_shared<adaptor::NormalizedFrame>();
+    auto frame = std::make_shared<rod::contracts::s02s03::FrameV1>();
     frame->image = cv::Mat(2, 2, CV_8UC3, cv::Scalar(0, 0, 0));
     frame->pixelFormat = format;
     frame->colorSpace = color;
-    frame->sourceName = "WorkerSubmissionTest";
+    frame->sessionId = "test-session";
     frame->sequence = sequence;
     return frame;
 }
@@ -60,7 +60,7 @@ void testFormatRejectionAndMetrics()
     const auto now = std::chrono::steady_clock::now();
 
     check(!algorithm_connector::submitFrameToWorker(
-        worker, makeFrame(1, adaptor::PixelFormat::RGB8, adaptor::ColorSpace::RGB),
+        worker, makeFrame(1, rod::contracts::s02s03::PixelFormatV1::RGB8, rod::contracts::s02s03::ColorSpaceV1::RGB),
         now, 4));
     const auto metrics = worker.metrics.snapshot(
         worker.queue.highWaterMark(), worker.queue.size(), worker.queue.capacity());
