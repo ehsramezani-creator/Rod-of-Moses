@@ -1,0 +1,79 @@
+# v3.1 Windows Local Validation Report — 2026-12-10
+
+## Scope and source baseline
+
+The Project Owner completed a local Windows x64 validation of the v3.1 code in:
+
+- Repository working copy: `C:\Users\ehsra\Documents\GitHub\Rod-of-Moses-v3.1`
+- Tested branch: `fix/v3.1-ctest-linux-validation`
+- Tested source commit: `c27a96f48f18e73c35d78797aafce078e1ccd583`
+- Pull request: [#15 — Fix v3.1 CTest discovery and enable Linux validation](https://github.com/ehsramezani-creator/Rod-of-Moses/pull/15)
+- At report time, PR #15 is open and targets `v3.1`; this report does not imply that it has been merged.
+
+## Local toolchain and dependency baseline
+
+- Windows x64, Visual Studio 18 2026.
+- MSVC toolset: 14.51.36231; compiler 19.51.36257.
+- CMake: 4.3.1-msvc1.
+- Windows SDK: 10.0.28000.0.
+- vcpkg checkout: `C:\Users\ehsra\Documents\GitHub\vcpkg`.
+- vcpkg HEAD: `a4f7741c53c97354fc43222fea17955c657dd549`, matching the manifest builtin baseline.
+- vcpkg triplet: `x64-windows`.
+- Installed dependencies: Qt 6.11.3 and OpenCV 4.14.0.
+- Install root: `%LOCALAPPDATA%\RodOfMoses-v3.1-build\installed`.
+- CMake build directory: `%LOCALAPPDATA%\RodOfMoses-v3.1-build\build`.
+
+The dependency installation and CMake configure/generate completed successfully.
+
+## Build and automated test results
+
+| Stage | Result | Details |
+|---|---|---|
+| CMake Configure/Generate | PASS | Visual Studio 18 2026, x64 |
+| Debug Build | PASS | All configured targets, including application and worker |
+| Debug CTest | PASS | 46/46 passed; 0 failed; 23.86 s |
+| Release Build | PASS | All configured targets, including application and worker |
+| Release CTest | PASS | 46/46 passed; 0 failed; 30.99 s |
+
+Aggregate: **92 successful CTest executions across Debug and Release**.
+
+During an initial Debug run with parallel execution, `CaptureProcessSupervisorUnitTests` failed once. The test passed when run individually, and the complete Debug suite subsequently passed 46/46 with `--parallel 1`. The transient failure's root cause was not established; sequential execution is the verified result recorded here.
+
+The Release CTest suite passed 46/46 with `--parallel 1`.
+
+## Standalone Release package
+
+The deployed package was checked at:
+
+`stages/s01-inputsource/build-package/Release`
+
+Verified package contents included:
+
+- `InputSourceApp.exe`
+- `InputSourceWorker.exe`
+- Qt 6 and OpenCV runtime DLLs
+- MSVC runtime DLLs
+- `platforms/qwindows.dll`
+
+The first launch attempt exited with code `-1073740791` (`0xC0000409`). A subsequent launch with the inherited `QT_PLUGIN_PATH` and `QT_QPA_PLATFORM` variables temporarily removed remained running. Qt diagnostic output confirmed that the package-local `platforms/qwindows.dll` was found and loaded.
+
+The application was then exercised successfully. The reason for the initial launch failure was not conclusively determined; the successful clean-environment launch is the accepted package result.
+
+## Owner-reported manual GUI and source validation
+
+The Project Owner confirmed that all expected application behavior was tested successfully, including:
+
+- Direct input.
+- Recorded video input.
+- Webcam input.
+- Adaptor integration and expected application behavior.
+
+These are owner-reported interactive Windows GUI/device results. They are separate from headless CTest evidence and are not represented as independently executed by the assistant.
+
+## Overall conclusion
+
+The tested v3.1 source commit `c27a96f` passed local Windows configuration, Debug and Release builds, all 46 registered CTests in each configuration, standalone Release package launch, and the Project Owner's manual GUI/source checks.
+
+This report is specific to the tested commit and this Windows machine. It does not claim Linux validation or resolve the separate Linux `RecordedFrameSourceUnitTests` issue previously observed in CI. It also does not claim that PR #15 has been merged.
+
+**Overall local Windows validation: PASS**, with the two recorded qualifications: the intermittent parallel Debug test failure was not root-caused, and the initial standalone launch failure was not root-caused.
