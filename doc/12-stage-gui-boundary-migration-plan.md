@@ -173,3 +173,55 @@ The separate S02-to-S03 metadata leakage / normalized-frame contract redesign is
 - Work in small, reviewable commits with a passing checkpoint before each structural move.
 - Do not remove the old runtime path until the replacement path is covered by tests.
 - Do not claim a boundary is fixed based only on a green report-only audit; require zero forbidden edges and passing build/runtime regressions.
+
+
+## 8. Phase B design checkpoint — production runtime seam
+
+Status: Source audit complete; production extraction not started.
+
+The follow-up audit of the current branch confirms that the platform split is not limited to where the processor is stored:
+
+- Windows CapturePipeline both owns AdaptorProcessor and includes Adaptor state in its capture event. It also acknowledges a frame only after the S01 GUI has presented it.
+- Non-Windows MainWindow owns AdaptorProcessor, AdaptorForwardingGate, and the embedded AdaptorWindow; it submits frames directly from the GUI's preview path.
+- MainWindow currently owns the Adaptor activation/deactivation action, source-selection lock, reset action, and Algorithm Management enablement.
+- The root application entry point does not yet construct an S02 service or window.
+
+These paths must converge on one S01 output seam before removing the old ownership. A Windows-only extraction would leave the non-Windows implementation coupled, and vice versa.
+
+### 8.1 Runtime ownership decision
+
+Use three production responsibilities:
+
+1. **S01 producer boundary:** S01 maps its internal acquired-frame/source values to SessionStartedV1, FrameAcquiredV1, and SessionEndedV1. It publishes only these contract values to the outside. S01 retains capture, source lifecycle, and source-selection policy.
+2. **S02 consumer service:** S02 exposes a small service facade that accepts the three contract events, validates session/lifecycle ordering, maps contract values to S02's internal input representation, and owns AdaptorProcessor. It exposes S02-owned status/output snapshots without exposing S02 implementation types to S01.
+3. **Application-owned runtime bridge:** the application composition layer connects the S01 producer callback to the S02 consumer service, owns their lifetime/order, and routes application-level activation/reset/navigation requests. The bridge must not implement capture or normalization algorithms.
+
+The event transport should initially be an in-process, ordered callback/queue. Its dispatch thread and object lifetime must be explicit. The bridge must not require S01 to include an S02 header or link an S02 target.
+
+### 8.2 S01 source-lock policy
+
+The current lock is a source-selection policy, not an Adaptor algorithm. Keep that policy in S01, but remove Adaptor-specific names and dependencies from it.
+
+The application bridge should request/release a generic S01 downstream-handoff lease. S01 decides whether source selection, stop, and replacement are allowed while that lease is active. The S01 API must not mention AdaptorProcessor, AdaptorWindow, or S02 types. The user-visible activation control and cross-window coordination belong to application composition, not the S01 GUI.
+
+### 8.3 Frame and lifecycle semantics that must not regress
+
+- Preserve the acquired-frame sequence and displayFrameNumber as separate values. AdaptorForwardingGate currently stamps both with a second forwarding counter; that behavior must not be copied into the contract producer. Contract sequence gaps are valid, and display frame number is source-position metadata.
+- Allocate the contract generation monotonically at the S01 session boundary. Do not copy a worker/backend-local generation into the contract, because that value may restart when a worker is replaced. Keep backend generation separately for stale-worker rejection inside S01.
+- Emit one session-start event before its frames and one matching session-end event on stop, EOF, source loss, failed open, or replacement. Preserve session ID/generation checks and reject late events from retired sessions.
+- Keep S01 presentation acknowledgement independent from S02 consumption. On Windows, the current capture pipeline waits for the S01 GUI's presentation acknowledgement. Moving S02 processing must not make S02 completion a prerequisite for that acknowledgement or accidentally stall preview/capture. Any downstream queue/backpressure policy must be explicit and tested separately.
+- Do not silently drop source lifecycle events when frames are coalesced or a bounded frame queue is full. If frame delivery is throttled, sequence gaps must remain observable and lifecycle ordering must remain intact.
+
+### 8.4 First implementation increments
+
+1. Add and test the S02 contract-consumer service facade, with tests for start/frame/end ordering, invalid metadata, stale generation, replacement, and reset. Keep AdaptorProcessor private to S02.
+2. Add the S01 producer-side contract mapper and tests for metadata mapping, sequence/display-frame preservation, timestamp mapping, and monotonic session generation. Keep FrameCore-to-contract mapping private to S01.
+3. Add the application-owned bridge and test it with fake producer/consumer endpoints, including ordered dispatch and teardown.
+4. Only after these seams pass, redirect the Windows and non-Windows runtime paths one at a time; retain the old processing path until each platform's regression suite passes.
+5. Remove S02 target/header references from S01 CMake/source only after both platform paths use the production bridge.
+
+The existing S01S02RuntimeBridgeIntegrationTests remains a useful mapping probe, but its test-only adapters do not prove that the production runtime uses the contract. Its current linkage to both FrameCore and Adaptor also means it is not a compile-time Stage-isolation test.
+
+### 8.5 Scope guard
+
+This checkpoint changes no S02-to-S03 contract or metadata behavior. It records only the S01-to-S02 production seam and the application/GUI ownership needed to connect it.
