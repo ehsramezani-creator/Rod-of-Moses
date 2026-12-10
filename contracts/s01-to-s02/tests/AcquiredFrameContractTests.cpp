@@ -73,7 +73,9 @@ void testRejectInvalidImages()
     require(validator.accept(SessionStartedV1{1, "session", 1}).accepted(),
         "session should start");
     auto empty = makeFrame();
-    empty.image.release();
+    empty.image = cv::Mat{};
+    require(empty.image.empty(),
+        "empty-image test fixture must contain an actually empty matrix");
     require(validator.accept(empty).code == ContractValidationCode::InvalidImage,
         "empty image should be rejected");
 
