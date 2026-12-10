@@ -2,7 +2,7 @@
 
 - **Audited branch:** `v3.1`
 - **Audited source baseline:** `869e744b2c2a7791d51027929286bcc237733e32`
-- **Revalidated current branch:** `v3.1` at `5a9337669189208ce4847a54293a822543803ad8`
+- **Revalidated current branch:** `v3.1` at `bc184f27c0a8546cf45154cadebff7a17ed840cf`
 - **Audit date:** 2026-12-10
 - **Scope:** Implemented source and build composition for S01→S02, S02→S03, and S03→S04.
 - **Method:** Source inspection of public headers, implementation call sites, stage CMake files, and stage documentation. This is a static architecture review, not a runtime integration test.
@@ -127,6 +127,11 @@ The source and build files were rechecked on `v3.1` at commit `5a9337669189208ce
 - The new contract is not yet used by `CapturePipeline` or the root application. S01 still includes and owns `adaptor::AdaptorProcessor`; its event still exposes Adaptor types; S01 CMake still adds S02 and links `CapturePipeline`/ `InputSourceUi` to `Adaptor` and `AdaptorUi`.
 - The S01 GUI still constructs the Adaptor window. The root entry point creates the S01 main window and Algorithm Management window, but does not yet own a single S01→S02 frame bridge.
 - `adaptor::NormalizedFrame` still embeds `framecore::SourceDescriptor` and `sourceName`; the top-level normalized-frame schema remains unversioned. `shared_ptr<const NormalizedFrame>` is a read-only convention, not a mechanical guarantee that the underlying `cv::Mat` storage cannot be mutated.
-- The current boundary scanner reports non-adjacent CMake/include edges. It does not enforce clean adjacent-stage contracts, detect all source-level implementation leakage, or block the build; its report is explicitly report-only.
+- The enhanced boundary scanner now reports adjacent and non-adjacent CMake/include edges and explicitly counts S01→S02 implementation-coupling edges. On run `48470963871` (commit `bc184f27c0a8546cf45154cadebff7a17ed840cf`), it found 14 cross-stage edges: 14 adjacent, 0 non-adjacent, and 11 S01→S02 implementation-coupling edges. The workflow completed successfully because the scan is report-only; the architecture assessment is still a warning. The scanner does not detect every possible source-level or runtime information path and does not block the build.
 
 Therefore, the S01→S02 and S02→S03 boundaries remain **not architecturally accepted**. The next implementation work is to integrate the existing contract through one root-owned bridge, remove S01's S02 implementation/UI dependencies, and then harden the S02→S03 payload. Preserve source-selection locking, capture scheduling, frame acknowledgement, playback, seek, and source retirement while doing so.
+
+
+### 8.1 Boundary scan evidence
+
+The expanded report distinguishes the rule "no non-adjacent stage dependencies" from the stronger ownership rule that S01 must not depend on S02 implementation/UI. The latest report therefore does **not** mean the architecture passed: it records zero non-adjacent edges while explicitly identifying eleven S01→S02 implementation-coupling edges. See workflow run [48470963871](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48470963871).
