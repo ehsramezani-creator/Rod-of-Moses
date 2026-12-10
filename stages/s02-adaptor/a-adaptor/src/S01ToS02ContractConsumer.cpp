@@ -6,6 +6,7 @@
 
 #include <QString>
 
+#include <mutex>
 #include <utility>
 
 namespace adaptor
@@ -103,6 +104,7 @@ framecore::StandardFrame toFrameCore(
 class S01ToS02ContractConsumer::Impl final
 {
 public:
+    mutable std::mutex eventMutex;
     AdaptorProcessor processor;
     AcquiredFrameStreamValidatorV1 validator;
     SourceMetadataV1 activeSource;
@@ -150,6 +152,8 @@ S01ToS02ConsumerResult S01ToS02ContractConsumer::beginSession(
     if (!impl_)
         return rejected("The S01-to-S02 consumer has been moved from.");
 
+    std::lock_guard<std::mutex> lock(impl_->eventMutex);
+    std::lock_guard<std::mutex> lock(impl_->eventMutex);
     const auto validation = impl_->validator.accept(event);
     if (!validation.accepted())
         return rejected(validation.message);
@@ -167,6 +171,7 @@ S01ToS02ConsumerResult S01ToS02ContractConsumer::acceptFrame(
     if (!impl_)
         return rejected("The S01-to-S02 consumer has been moved from.");
 
+    std::lock_guard<std::mutex> lock(impl_->eventMutex);
     const auto validation = impl_->validator.accept(event);
     if (!validation.accepted())
         return rejected(validation.message);
@@ -221,7 +226,10 @@ bool S01ToS02ContractConsumer::tryGetNext(
 
 bool S01ToS02ContractConsumer::hasActiveSession() const noexcept
 {
-    return impl_ && impl_->validator.hasActiveSession();
+    if (!impl_)
+        return false;
+    std::lock_guard<std::mutex> lock(impl_->eventMutex);
+    return impl_->validator.hasActiveSession();
 }
 
 } // namespace adaptor
