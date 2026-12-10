@@ -1,6 +1,6 @@
 # S01→S02 Acquired Frame Handoff — Contract Proposal V1
 
-- **Status:** Proposed design; not yet implemented or accepted as a runtime contract.
+- **Status:** Proposed runtime design. A standalone C++ contract type, validator, CMake target, and contract tests now exist under `contracts/s01-to-s02/`; they are not yet connected to the live S01→S02 data path, and the proposal is not accepted as the production runtime contract.
 - **Direction:** s01-inputsource → s02-adaptor only.
 - **Prepared against:** `v3.1`, source baseline `869e744b2c2a7791d51027929286bcc237733e32`.
 - **Purpose:** Replace S01's direct calls to Adaptor implementation with a source-neutral acquired-frame/session handoff.
