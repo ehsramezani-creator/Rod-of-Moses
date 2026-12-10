@@ -730,3 +730,25 @@ The six scanner edges reduce to three root causes:
 4. Re-run Debug and Release builds/tests, the three isolated-stage builds/tests, the 83-translation-unit compile-coverage checks, the repository audit, and the stage-boundary audit. The non-adjacent dependency count should become zero without weakening the adjacent-stage rule.
 
 No product source, CMake stage boundary, test location, or architecture rule was changed during this review. The only changes in this section are analysis tooling and documentation. Any migration must preserve the existing public contracts and be performed in small, verifiable steps.
+
+
+## 7.9 R26 experimental integration test parked (2026-12-10)
+
+The R26 non-cooperative lifecycle test is temporarily excluded from the normal v3.1 build and CTest path while the stage architecture and application build boundaries are stabilized.
+
+- The test source is preserved at `tests/experimental/r26/R26NonCooperativeLifecycleIntegrationTests.cpp`.
+- Its connector fixture is preserved at `tests/experimental/r26/support/R26NonCooperativeConnector.h`.
+- The files were moved out of S01 because the test intentionally combines S01 lifecycle behavior, S02 normalized-frame types, and S03 algorithm-dispatcher/connector contracts. It is a cross-stage integration test, not an S01-owned test.
+- The R26 executable and CTest registration have been removed from `stages/s01-inputsource/CMakeLists.txt`. The parked source and fixture are not compiled or executed by the standard build.
+- No R26 test logic or fixture implementation was changed. The files are retained for later restoration as a repository-level integration test.
+- This is a temporary suspension, not a deletion, pass, or failure of R26 validation.
+
+### Conditions for restoring R26
+
+Restore and run R26 only after:
+1. The v3.1 stage build boundaries and application composition are stable.
+2. A repository-level integration-test CMake owner exists outside individual stages.
+3. The test target explicitly declares its S01, S02, and S03 public-contract dependencies without introducing a stage-to-stage shortcut.
+4. Debug and Release CI can run the test as a separately identified integration-test layer.
+
+Until those conditions are met, keep the parked files unchanged and do not include R26 in routine stage validation.
