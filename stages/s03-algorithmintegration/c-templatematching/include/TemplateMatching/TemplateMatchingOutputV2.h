@@ -1,7 +1,7 @@
 #pragma once
 
 #include "TemplateMatching/TemplateMatchingOutputV1.h"
-#include "Adaptor/FrameCoordinateTransform.h"
+#include "RodOfMoses/Contracts/S02ToS03/FrameV1.h"
 
 #include <optional>
 #include <utility>
@@ -18,7 +18,7 @@ public:
         TemplateMatchState matchState, double rawScore, int matchingMethod,
         cv::Rect matchRectangle, std::uint64_t sourceSequence,
         std::uint64_t sourceGeneration,
-        std::optional<adaptor::CoordinateTransformV1> frameTransform)
+        std::optional<rod::contracts::s02s03::CoordinateTransformV1> frameTransform)
         : state(matchState), score(rawScore), method(matchingMethod),
           rectangle(matchRectangle), frameSequence(sourceSequence),
           sourceGeneration(sourceGeneration),
@@ -35,11 +35,11 @@ public:
     const double score;
     const int method;
     const cv::Rect rectangle;
-    const adaptor::CoordinateSpace coordinateSpace =
-        adaptor::CoordinateSpace::NormalizedFramePixels;
+    const rod::contracts::s02s03::CoordinateSpaceV1 coordinateSpace =
+        rod::contracts::s02s03::CoordinateSpaceV1::NormalizedFramePixels;
     const std::uint64_t frameSequence;
     const std::uint64_t sourceGeneration;
-    const std::optional<adaptor::CoordinateTransformV1> coordinateTransform;
+    const std::optional<rod::contracts::s02s03::CoordinateTransformV1> coordinateTransform;
 };
 
 } // namespace templatematching

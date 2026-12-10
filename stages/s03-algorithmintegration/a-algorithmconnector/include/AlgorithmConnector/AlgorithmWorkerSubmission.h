@@ -16,7 +16,7 @@ namespace algorithm_connector
 // format checks, target-FPS schedule, bounded-queue policy, and metrics.
 inline bool submitFrameToWorker(
     AlgorithmWorker& worker,
-    std::shared_ptr<const adaptor::NormalizedFrame> frame,
+    std::shared_ptr<const rod::contracts::s02s03::FrameV1> frame,
     std::chrono::steady_clock::time_point deliveredAt,
     std::uint64_t generation,
     std::uint64_t configurationEpoch = 1,

@@ -6,19 +6,17 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# The connector contract consumes Adaptor's NormalizedFrame and FrameCore's
-# source descriptor contract, without linking to Adaptor or capture backends.
+# The connector contract consumes only the versioned S02->S03 data contract.
 add_library(AlgorithmConnector INTERFACE)
 
 target_include_directories(AlgorithmConnector
     INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../s02-adaptor/a-adaptor/include
 )
 
 target_link_libraries(AlgorithmConnector
     INTERFACE
-        FrameCore
+        S02ToS03FrameContract
 )
 
 target_compile_features(AlgorithmConnector INTERFACE cxx_std_20)

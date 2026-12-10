@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <limits>
 #include <utility>
 
 namespace templatematching
@@ -15,8 +16,8 @@ TemplateMatchingConnector::TemplateMatchingConnector(TemplateMatchingConfig conf
     descriptor_.id = "opencv.template-matching";
     descriptor_.displayName = "OpenCV Template Matching";
     descriptor_.version = "1.0";
-    descriptor_.acceptedPixelFormats = {adaptor::PixelFormat::BGR8};
-    descriptor_.acceptedColorSpaces = {adaptor::ColorSpace::BGR};
+    descriptor_.acceptedPixelFormats = {rod::contracts::s02s03::PixelFormatV1::BGR8};
+    descriptor_.acceptedColorSpaces = {rod::contracts::s02s03::ColorSpaceV1::BGR};
 }
 
 const algorithm_connector::AlgorithmDescriptor&
@@ -70,6 +71,14 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
     return process(input, algorithm_connector::AlgorithmExecutionContext{});
 }
 
+bool TemplateMatchingConnector::supportsCooperativeCancellation() const noexcept
+{
+    // OpenCV's monolithic matchTemplate call cannot be interrupted. The
+    // managed worker path is therefore enabled only for the row/position
+    // polled SQDIFF_NORMED implementation below.
+    return config_.method == cv::TM_SQDIFF_NORMED;
+}
+
 algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
     const algorithm_connector::AlgorithmInput& input,
     const algorithm_connector::AlgorithmExecutionContext& context)
@@ -81,8 +90,8 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
         algorithm_connector::AlgorithmState::Ready)
         return failure("Template Matching connector is not initialized");
 
-    if (!input.isValid() || input.frame->pixelFormat != adaptor::PixelFormat::BGR8 ||
-        input.frame->colorSpace != adaptor::ColorSpace::BGR ||
+    if (!input.isValid() || input.frame->pixelFormat != rod::contracts::s02s03::PixelFormatV1::BGR8 ||
+        input.frame->colorSpace != rod::contracts::s02s03::ColorSpaceV1::BGR ||
         input.frame->image.type() != CV_8UC3)
         return failure("Template Matching requires a valid BGR8 normalized frame");
 
@@ -97,15 +106,49 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
 
     try
     {
-        cv::Mat scores;
-        cv::matchTemplate(input.frame->image, templateImage_, scores, config_.method);
-        if (context.shouldStop())
-            return failure("Template Matching execution cancelled");
         double minimum = 0.0;
         double maximum = 0.0;
         cv::Point minimumLocation;
         cv::Point maximumLocation;
-        cv::minMaxLoc(scores, &minimum, &maximum, &minimumLocation, &maximumLocation);
+
+        if (config_.method == cv::TM_SQDIFF_NORMED)
+        {
+            // Cooperative normalized-SQDIFF implementation. Poll at every
+            // candidate location so stop requests do not wait for a full
+            // frame-wide OpenCV matchTemplate call.
+            const double templateEnergy = cv::norm(templateImage_, cv::NORM_L2SQR);
+            minimum = std::numeric_limits<double>::infinity();
+            for (int y = 0; y <= input.frame->image.rows - templateImage_.rows; ++y)
+            {
+                for (int x = 0; x <= input.frame->image.cols - templateImage_.cols; ++x)
+                {
+                    if (context.shouldStop())
+                        return failure("Template Matching execution cancelled");
+                    const cv::Mat candidate = input.frame->image(
+                        cv::Rect(x, y, templateImage_.cols, templateImage_.rows));
+                    const double candidateEnergy = cv::norm(candidate, cv::NORM_L2SQR);
+                    const double denominator = std::sqrt(templateEnergy * candidateEnergy);
+                    const double difference = cv::norm(candidate, templateImage_, cv::NORM_L2SQR);
+                    const double scoreAtLocation = denominator > 0.0
+                        ? difference / denominator : (difference == 0.0 ? 0.0 : 1.0);
+                    if (scoreAtLocation < minimum)
+                    {
+                        minimum = scoreAtLocation;
+                        minimumLocation = cv::Point(x, y);
+                    }
+                }
+            }
+            maximum = minimum;
+            maximumLocation = minimumLocation;
+        }
+        else
+        {
+            cv::Mat scores;
+            cv::matchTemplate(input.frame->image, templateImage_, scores, config_.method);
+            if (context.shouldStop())
+                return failure("Template Matching execution cancelled");
+            cv::minMaxLoc(scores, &minimum, &maximum, &minimumLocation, &maximumLocation);
+        }
 
         const bool lowerIsBetter = isLowerScoreBetter(config_.method);
         const double score = lowerIsBetter ? minimum : maximum;
@@ -117,9 +160,6 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
             ? cv::Rect(location, templateImage_.size()) : cv::Rect{};
 
         auto frameTransform = input.frame->coordinateTransform;
-        if (frameTransform)
-            frameTransform->sourceGeneration = input.generation;
-
         execution.output = std::make_shared<const TemplateMatchingOutputV2>(
             matched ? TemplateMatchState::Matched : TemplateMatchState::NoMatch,
             score, config_.method, rectangle, input.frame->sequence,

@@ -5,6 +5,7 @@ on:
     branches:
       - v3.1
       - architecture/stage-gui-boundaries
+      - architecture/v3.1-s02-s03-contract
     paths:
       - ".github/scripts/audit-stage-boundaries.py"
       - ".github/workflows/v3.1-stage-boundary-audit.yml"
@@ -40,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$GITHUB_REF" in
-            refs/heads/v3.1|refs/heads/architecture/stage-gui-boundaries) ;;
+            refs/heads/v3.1|refs/heads/architecture/stage-gui-boundaries|refs/heads/architecture/v3.1-s02-s03-contract) ;;
             *) echo "Unsupported audit branch: $GITHUB_REF"; exit 1 ;;
           esac
           python3 --version

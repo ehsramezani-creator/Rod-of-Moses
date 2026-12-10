@@ -207,7 +207,7 @@ public:
         return it == workers_.end() ? 0 : it->second->configurationEpoch;
     }
 
-    std::size_t submit(std::shared_ptr<const adaptor::NormalizedFrame> frame)
+    std::size_t submit(std::shared_ptr<const rod::contracts::s02s03::FrameV1> frame)
     {
         if (!frame || !frame->isValid()) return 0;
         std::shared_lock generationLock(sessionGate_.processingMutex());
@@ -251,7 +251,7 @@ public:
 
         // Alias the frame through the lease control block so connectors that
         // retain a shared frame reference also retain its byte reservation.
-        const std::shared_ptr<const adaptor::NormalizedFrame> budgetedFrame(
+        const std::shared_ptr<const rod::contracts::s02s03::FrameV1> budgetedFrame(
             lease, frame.get());
 
         const auto now = std::chrono::steady_clock::now();

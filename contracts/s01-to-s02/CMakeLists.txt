@@ -58,6 +58,9 @@ if(BUILD_TESTING AND ROD_BUILD_S01_S02_RUNTIME_BRIDGE_TESTS)
         FrameCore S01ToS02AcquiredFrameContract)
     target_compile_features(S01ToS02ContractPublisher PUBLIC cxx_std_20)
     add_subdirectory(
+        "${CMAKE_CURRENT_SOURCE_DIR}/../s02-to-s03"
+        "${CMAKE_CURRENT_BINARY_DIR}/S02ToS03Contract")
+    add_subdirectory(
         "${CMAKE_CURRENT_SOURCE_DIR}/../../stages/s02-adaptor/a-adaptor"
         "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
     add_subdirectory(

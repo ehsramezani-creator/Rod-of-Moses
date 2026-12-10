@@ -1,16 +1,18 @@
 #pragma once
 
 #include <QWidget>
+#include <memory>
 
 namespace algorithm_management
 {
-
-// Independent management-window shell. AlgorithmManager lifetime is owned by
-// the application/service composition root, never by this window.
+class AlgorithmManager;
 class AlgorithmManagementWindow final : public QWidget
 {
 public:
-    explicit AlgorithmManagementWindow(QWidget* parent = nullptr);
+    explicit AlgorithmManagementWindow(AlgorithmManager& manager, QWidget* parent = nullptr);
+    ~AlgorithmManagementWindow() override;
+private:
+    class Private;
+    std::unique_ptr<Private> d_;
 };
-
 } // namespace algorithm_management
