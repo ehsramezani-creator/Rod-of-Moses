@@ -24,8 +24,8 @@ struct AlgorithmDescriptor final
         return !id.empty() && !displayName.empty();
     }
 
-    bool accepts(adaptor::PixelFormat format,
-                 adaptor::ColorSpace colorSpace) const noexcept
+    bool accepts(rod::contracts::s02s03::PixelFormatV1 format,
+                 rod::contracts::s02s03::ColorSpaceV1 colorSpace) const noexcept
     {
         bool formatAccepted = acceptedPixelFormats.empty();
         for (const auto candidate : acceptedPixelFormats)

@@ -34,7 +34,7 @@ public:
     FrameMemoryLease& operator=(const FrameMemoryLease&) = delete;
 
 private:
-    std::shared_ptr<const adaptor::NormalizedFrame> frameOwner_;
+    std::shared_ptr<const rod::contracts::s02s03::FrameV1> frameOwner_;
     std::shared_ptr<std::atomic<std::size_t>> usage_;
     std::size_t bytes_ = 0;
 };
@@ -44,7 +44,7 @@ private:
 // Connectors must not modify the frame or its image storage.
 struct AlgorithmInput final
 {
-    std::shared_ptr<const adaptor::NormalizedFrame> frame;
+    std::shared_ptr<const rod::contracts::s02s03::FrameV1> frame;
     std::shared_ptr<const FrameMemoryLease> memoryLease;
     // Media time, when present on frame, is independent of deliveredAt and the
     // frame's steady_clock capture/processing timestamps. Temporal connectors

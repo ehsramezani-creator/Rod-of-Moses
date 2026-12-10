@@ -67,16 +67,6 @@ target_compile_features(AdaptorContractConsumer PUBLIC cxx_std_20)
 
 # The Adaptor presentation belongs to S02. Consumers depend on this public UI
 # target rather than compiling S02-owned GUI sources inside another Stage.
-# S02-owned producer adapter: converts Adaptor internals into the versioned S02->S03 contract.
-add_library(S02ToS03FramePublisher STATIC
-    src/S02ToS03FramePublisher.cpp
-    include/Adaptor/S02ToS03FramePublisher.h
-)
-target_include_directories(S02ToS03FramePublisher PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(S02ToS03FramePublisher PUBLIC Adaptor S02ToS03FrameContract)
-target_compile_features(S02ToS03FramePublisher PUBLIC cxx_std_20)
-
 add_library(AdaptorUi STATIC
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../gui/s02-adaptor/a-adaptor/src/AdaptorWindow.cpp"
 )

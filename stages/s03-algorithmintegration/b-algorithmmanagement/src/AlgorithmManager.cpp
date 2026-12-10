@@ -500,7 +500,7 @@ bool AlgorithmManager::reconfigure(
 }
 
 std::size_t AlgorithmManager::submit(
-    std::shared_ptr<const rod::contracts::s02s03::FrameV1> frame)
+    std::shared_ptr<const adaptor::NormalizedFrame> frame)
 {
     return dispatcher_.submit(std::move(frame));
 }

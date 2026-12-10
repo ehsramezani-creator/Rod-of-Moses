@@ -19,8 +19,8 @@ public:
     {
         descriptor_.id = "test.metadata";
         descriptor_.displayName = "Metadata test";
-        descriptor_.acceptedPixelFormats = {adaptor::PixelFormat::BGR8};
-        descriptor_.acceptedColorSpaces = {adaptor::ColorSpace::BGR};
+        descriptor_.acceptedPixelFormats = {rod::contracts::s02s03::PixelFormatV1::BGR8};
+        descriptor_.acceptedColorSpaces = {rod::contracts::s02s03::ColorSpaceV1::BGR};
     }
 
     const algorithm_connector::AlgorithmDescriptor& descriptor() const noexcept override
@@ -59,11 +59,11 @@ void testDispatcherOwnsCorrelationMetadata()
     check(dispatcher.start());
     const auto generation = dispatcher.beginSourceSession();
 
-    auto frame = std::make_shared<adaptor::NormalizedFrame>();
+    auto frame = std::make_shared<rod::contracts::s02s03::FrameV1>();
     frame->image = cv::Mat(2, 2, CV_8UC3, cv::Scalar(0, 0, 0));
-    frame->pixelFormat = adaptor::PixelFormat::BGR8;
-    frame->colorSpace = adaptor::ColorSpace::BGR;
-    frame->sourceName = "ExecutionMetadataTest";
+    frame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
+    frame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;
+    frame->sessionId = "test-session";
     frame->sequence = 42;
     frame->capturedAt = std::chrono::steady_clock::time_point{} +
                         std::chrono::milliseconds(123);

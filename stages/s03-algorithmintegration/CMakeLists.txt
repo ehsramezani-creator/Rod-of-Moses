@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
 
-# S03 consumes only the versioned cross-stage contract, never S02 implementation targets.
-if(NOT TARGET S02ToS03FrameContract)
-    message(FATAL_ERROR "Algorithm integration requires the S02ToS03FrameContract target.")
+# Algorithm integration consumes the public Adaptor and FrameCore contracts.
+if(NOT TARGET FrameCore OR NOT TARGET Adaptor)
+    message(FATAL_ERROR
+        "Algorithm integration requires FrameCore and Adaptor targets from s01/s02.")
 endif()
 
 add_subdirectory(a-algorithmconnector

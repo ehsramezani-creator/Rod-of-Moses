@@ -26,13 +26,13 @@ void check(bool value, const std::source_location location = std::source_locatio
     }
 }
 
-std::shared_ptr<const adaptor::NormalizedFrame> makeFrame(std::uint64_t sequence)
+std::shared_ptr<const rod::contracts::s02s03::FrameV1> makeFrame(std::uint64_t sequence)
 {
-    auto frame = std::make_shared<adaptor::NormalizedFrame>();
+    auto frame = std::make_shared<rod::contracts::s02s03::FrameV1>();
     frame->image = cv::Mat(2, 2, CV_8UC3, cv::Scalar(0, 0, 0));
-    frame->pixelFormat = adaptor::PixelFormat::BGR8;
-    frame->colorSpace = adaptor::ColorSpace::BGR;
-    frame->sourceName = "DispatcherTest";
+    frame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
+    frame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;
+    frame->sessionId = "test-session";
     frame->sequence = sequence;
     return frame;
 }
@@ -89,7 +89,7 @@ public:
     std::atomic<bool> initialized{false};
     std::atomic<bool> stopped{false};
     std::atomic<std::uint64_t> processed{0};
-    std::shared_ptr<const adaptor::NormalizedFrame> retainedFrame;
+    std::shared_ptr<const rod::contracts::s02s03::FrameV1> retainedFrame;
 
 private:
     algorithm_connector::AlgorithmDescriptor descriptor_;
@@ -788,12 +788,12 @@ void testMemoryBudgetUsesBackingAllocationAndRejectsExternalStorage()
 
     // The visible 10x10 ROI is 3,000 bytes by rows*step, but its
     // 100x100 parent allocation is 30,000 bytes and must be budgeted.
-    auto roiFrame = std::make_shared<adaptor::NormalizedFrame>();
+    auto roiFrame = std::make_shared<rod::contracts::s02s03::FrameV1>();
     cv::Mat parent(100, 100, CV_8UC3, cv::Scalar(0, 0, 0));
     roiFrame->image = parent(cv::Rect(0, 0, 10, 10));
-    roiFrame->pixelFormat = adaptor::PixelFormat::BGR8;
-    roiFrame->colorSpace = adaptor::ColorSpace::BGR;
-    roiFrame->sourceName = "DispatcherROI";
+    roiFrame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
+    roiFrame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;
+    roiFrame->sessionId = "test-session";
     roiFrame->sequence = 1;
     check(roiFrame->isValid());
     check(dispatcher.submit(roiFrame) == 0);
@@ -803,11 +803,11 @@ void testMemoryBudgetUsesBackingAllocationAndRejectsExternalStorage()
     // OpenCV cannot report the backing allocation size for externally-owned
     // memory (u == nullptr); accepting it would make the hard budget unverifiable.
     std::vector<std::uint8_t> externalPixels(2U * 2U * 3U);
-    auto externalFrame = std::make_shared<adaptor::NormalizedFrame>();
+    auto externalFrame = std::make_shared<rod::contracts::s02s03::FrameV1>();
     externalFrame->image = cv::Mat(2, 2, CV_8UC3, externalPixels.data());
-    externalFrame->pixelFormat = adaptor::PixelFormat::BGR8;
-    externalFrame->colorSpace = adaptor::ColorSpace::BGR;
-    externalFrame->sourceName = "DispatcherExternal";
+    externalFrame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
+    externalFrame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;
+    externalFrame->sessionId = "test-session";
     externalFrame->sequence = 2;
     check(externalFrame->isValid());
     check(dispatcher.submit(externalFrame) == 0);
