@@ -260,3 +260,24 @@ Do not implement this future S03 execution graph as part of the current S01-to-S
 ### 9.3 Scope and terminology
 
 "Parallel modules" describes independent module availability/execution, not necessarily simultaneous publication. The current S01 source set uses exclusive publication; future concurrent stages may use simultaneous publication and many-to-many routing. CI and architecture documentation must state which mode applies to each boundary rather than treating all sibling modules as interchangeable instances of one policy.
+
+
+## 10. Phase A implementation checkpoint — S02 contract consumer
+
+Status: Initial S02 consumer facade and unit tests added; GitHub Actions validation pending.
+
+The S02 target now contains an AdaptorContractConsumer component with a public S01ToS02ContractConsumer facade. The facade:
+
+- Accepts only the versioned S01-to-S02 session-start, acquired-frame, and session-end contract values.
+- Keeps AdaptorProcessor behind a private implementation boundary.
+- Validates one ordered active session per consumer instance, including strictly increasing generations and frame sequences.
+- Maps contract-owned source metadata and timestamps to S02's internal FrameCore representation inside S02.
+- Preserves frame sequence and display-frame number independently.
+- Clears pending S02 input/output when the matching session ends.
+- Serializes lifecycle/frame event handling within each consumer instance.
+
+The unit tests cover successful frame normalization, metadata/timestamp mapping, exclusive session replacement, stale/out-of-session rejection, monotonic generation, and two independent consumer instances holding separate sessions concurrently.
+
+This is an S02-side production component, but it is not yet connected to the live S01 producer or application composition layer. Therefore the production runtime still uses its previous direct S01-to-AdaptorProcessor path until the later bridge migration is complete. A passing S02 consumer test proves the facade and mapping behavior only; it does not prove end-to-end production integration or Stage isolation.
+
+The current implementation is intentionally one consumer instance per logical producer stream. The S01 application will use one instance because S01 currently publishes from exactly one selected source. Future concurrent stages can use multiple independent instances and explicit routing, but a many-to-many graph, fan-out/fan-in delivery guarantees, and per-route backpressure remain future work outside this migration.
