@@ -40,8 +40,8 @@ if(BUILD_TESTING)
 endif()
 
 
-# Opt-in cross-stage probe; the contract library and its unit tests remain
-# independently buildable when this option is disabled.
+# Opt-in cross-stage probe and application-owned runtime-bridge tests. The
+# contract library and its unit tests remain independently buildable when this option is disabled.
 option(ROD_BUILD_S01_S02_RUNTIME_BRIDGE_TESTS
     "Build the test-only S01-to-S02 runtime bridge integration test" OFF)
 if(BUILD_TESTING AND ROD_BUILD_S01_S02_RUNTIME_BRIDGE_TESTS)
