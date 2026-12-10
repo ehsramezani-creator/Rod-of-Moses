@@ -254,4 +254,13 @@ if(BUILD_TESTING)
         NAME AdaptorProcessorUnitTests
         COMMAND AdaptorProcessorTests
     )
+
+    add_executable(S02ToS03FramePublisherTests
+        tests/S02ToS03FramePublisherTests.cpp
+    )
+    target_link_libraries(S02ToS03FramePublisherTests PRIVATE S02ToS03FramePublisher)
+    add_test(
+        NAME S02ToS03FramePublisherUnitTests
+        COMMAND S02ToS03FramePublisherTests
+    )
 endif()
