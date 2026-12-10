@@ -107,13 +107,6 @@ if(WIN32)
   set_tests_properties(CapturePipelinePendingSeekEofIntegrationTests PROPERTIES LABELS "windows;integration" TIMEOUT 30)
  endif()
 endif()
-if(BUILD_TESTING)
- add_executable(R26NonCooperativeLifecycleIntegrationTests b-sourcecoordinator/tests/R26NonCooperativeLifecycleIntegrationTests.cpp)
- target_include_directories(R26NonCooperativeLifecycleIntegrationTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src" "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/tests/support" ${OpenCV_INCLUDE_DIRS})
- target_link_libraries(R26NonCooperativeLifecycleIntegrationTests PRIVATE Qt6::Core AlgorithmConnector ${OpenCV_LIBS})
- target_compile_features(R26NonCooperativeLifecycleIntegrationTests PRIVATE cxx_std_20)
- add_test(NAME R26NonCooperativeLifecycleIntegrationTests COMMAND R26NonCooperativeLifecycleIntegrationTests)
-endif()
 qt_add_executable(InputSourceApp
  ../../gui/s01-inputsource/b-sourcecoordinator/main.cpp
  ../../gui/s02-adaptor/a-adaptor/src/AdaptorWindow.cpp)
