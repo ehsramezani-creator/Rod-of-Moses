@@ -15,7 +15,7 @@ inline constexpr std::uint32_t FrameContractVersionV1 = 1;
 
 enum class PixelFormatV1 : std::uint8_t { BGR8, RGB8, GRAY8, BGRA8, HSV8 };
 enum class ColorSpaceV1 : std::uint8_t { BGR, RGB, Gray, HSV };
-enum class MediaClockDomainV1 : std::uint8_t { Unknown, SourcePresentationTime, SourceDecodeTime };
+enum class MediaClockDomainV1 : std::uint8_t { Unknown, MediaTimeline };
 struct MediaTimestampV1 { std::int64_t nanoseconds = 0; MediaClockDomainV1 clockDomain = MediaClockDomainV1::Unknown; };
 
 enum class CoordinateSpaceV1 : std::uint8_t { AlgorithmOutputPixels, NormalizedFramePixels, StandardFramePixels, SourceClientPixels, WindowPixels, DesktopPixels };

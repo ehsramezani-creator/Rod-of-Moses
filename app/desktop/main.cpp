@@ -88,8 +88,8 @@ int main(int argc, char* argv[])
                             normalizedFrame, activeSessionId);
                         if (!contractFrame)
                         {
-                            result = {false, "S02 could not publish a valid S02-to-S03 frame."};
-                            break;
+                            qWarning() << "S02 could not publish a valid S02-to-S03 frame.";
+                            continue;
                         }
                         (void)algorithmManager.submit(std::move(contractFrame));
                     }

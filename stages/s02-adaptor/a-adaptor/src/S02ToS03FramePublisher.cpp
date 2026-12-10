@@ -26,8 +26,9 @@ S02ToS03FramePublisher::publish(const NormalizedFrame& source, std::string sessi
     result->sequence=source.sequence;
     if(source.mediaTimestamp) {
         result->mediaTimestamp=MediaTimestampV1{
-            source.mediaTimestamp->nanoseconds,
-            static_cast<MediaClockDomainV1>(source.mediaTimestamp->clockDomain)};
+            source.mediaTimestamp->value.count(),
+            source.mediaTimestamp->clockDomain == framecore::MediaTimestampClockDomain::MediaTimeline
+                ? MediaClockDomainV1::MediaTimeline : MediaClockDomainV1::Unknown};
     }
     if(source.coordinateTransform) {
         const auto& from=*source.coordinateTransform;

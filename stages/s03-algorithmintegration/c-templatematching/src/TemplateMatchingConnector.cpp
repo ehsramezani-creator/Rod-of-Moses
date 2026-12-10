@@ -117,8 +117,6 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
             ? cv::Rect(location, templateImage_.size()) : cv::Rect{};
 
         auto frameTransform = input.frame->coordinateTransform;
-        if (frameTransform)
-
         execution.output = std::make_shared<const TemplateMatchingOutputV2>(
             matched ? TemplateMatchState::Matched : TemplateMatchState::NoMatch,
             score, config_.method, rectangle, input.frame->sequence,

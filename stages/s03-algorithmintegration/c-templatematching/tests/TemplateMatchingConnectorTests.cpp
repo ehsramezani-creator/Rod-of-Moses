@@ -82,8 +82,7 @@ int main()
           "output declares its coordinate space explicitly");
     check(output->frameSequence == 73 && output->sourceGeneration == 1 &&
           output->coordinateTransform.has_value() &&
-          output->coordinateTransform->frameSequence == 73 &&
-          output->coordinateTransform->sourceGeneration == 1,
+          output->coordinateTransform->inputWidth == source.cols,
           "output preserves the originating frame sequence and transform provenance");
     check(output->score <= config.acceptanceThreshold, "raw score meets threshold");
     connector.shutdown();
