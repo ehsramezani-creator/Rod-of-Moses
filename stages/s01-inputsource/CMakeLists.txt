@@ -31,6 +31,26 @@ if(WIN32)
  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/a-direct" "${CMAKE_CURRENT_BINARY_DIR}/DirectCapture")
 endif()
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation" "${CMAKE_CURRENT_BINARY_DIR}/ProcessIsolation")
+
+# S01-owned producer boundary: depends on FrameCore and the neutral contract,
+# never on S02 implementation targets or headers.
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../contracts/s01-to-s02" "${CMAKE_CURRENT_BINARY_DIR}/S01ToS02Contract")
+add_library(S01ToS02ContractPublisher STATIC
+ b-sourcecoordinator/contract-publisher/src/S01ToS02ContractPublisher.cpp)
+target_include_directories(S01ToS02ContractPublisher PUBLIC
+ "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/contract-publisher/include"
+ "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include")
+target_link_libraries(S01ToS02ContractPublisher PUBLIC
+ FrameCore S01ToS02AcquiredFrameContract)
+target_compile_features(S01ToS02ContractPublisher PUBLIC cxx_std_20)
+if(BUILD_TESTING)
+ add_executable(S01ToS02ContractPublisherTests
+  b-sourcecoordinator/contract-publisher/tests/S01ToS02ContractPublisherTests.cpp)
+ target_link_libraries(S01ToS02ContractPublisherTests PRIVATE S01ToS02ContractPublisher)
+ target_compile_features(S01ToS02ContractPublisherTests PRIVATE cxx_std_20)
+ add_test(NAME S01ToS02ContractPublisherUnitTests COMMAND S01ToS02ContractPublisherTests)
+endif()
+
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor" "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
 if(WIN32)
  add_library(CapturePipeline STATIC b-sourcecoordinator/src/RecordedWorkerSession.cpp b-sourcecoordinator/src/CapturePipeline.cpp)

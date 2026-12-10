@@ -264,7 +264,7 @@ Do not implement this future S03 execution graph as part of the current S01-to-S
 
 ## 10. Phase A implementation checkpoint — S02 contract consumer
 
-Status: Initial S02 consumer facade and unit tests added; GitHub Actions validation pending.
+Status: S02 consumer facade is CI-validated. The S01 producer-side mapper/publisher and focused unit tests have now been added; production capture paths and application bridge are still not migrated.
 
 The S02 target now contains an AdaptorContractConsumer component with a public S01ToS02ContractConsumer facade. The facade:
 
@@ -281,3 +281,10 @@ The unit tests cover successful frame normalization, metadata/timestamp mapping,
 This is an S02-side production component, but it is not yet connected to the live S01 producer or application composition layer. Therefore the production runtime still uses its previous direct S01-to-AdaptorProcessor path until the later bridge migration is complete. A passing S02 consumer test proves the facade and mapping behavior only; it does not prove end-to-end production integration or Stage isolation.
 
 The current implementation is intentionally one consumer instance per logical producer stream. The S01 application will use one instance because S01 currently publishes from exactly one selected source. Future concurrent stages can use multiple independent instances and explicit routing, but a many-to-many graph, fan-out/fan-in delivery guarantees, and per-route backpressure remain future work outside this migration.
+
+
+## 11. Phase A implementation checkpoint — S01 contract publisher
+
+The S01-owned `S01ToS02ContractPublisher` component has been added under `b-sourcecoordinator/contract-publisher`. It maps FrameCore source metadata and StandardFrame values to the neutral S01-to-S02 contract without including or linking S02 implementation code. It allocates a monotonically increasing contract generation per publisher instance, keeps the worker generation separate for stale-worker rejection, preserves processing sequence and display frame number independently, and emits ordered session-start/frame/session-end events. The publisher rejects nested starts, missing sessions, stale worker frames, invalid frames, and non-increasing sequence values while allowing sequence gaps.
+
+Focused tests cover metadata mapping, timestamp mapping, sequence/display-number preservation, stale worker rejection, sequence gaps, and end-before-replacement lifecycle ordering. The publisher is currently built and tested as an S01 component, but it is not yet wired into either production capture path. The existing direct S01-to-S02 runtime coupling remains until the Application bridge and both platform migrations are completed. The event handler contract is intentionally enqueue-and-return; a production application bridge must provide ordered dispatch and explicit lifetime management.
