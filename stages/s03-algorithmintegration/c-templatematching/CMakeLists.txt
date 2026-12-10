@@ -1,3 +1,5 @@
+find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc)
+
 add_library(TemplateMatching STATIC
     include/TemplateMatching/TemplateMatchingOutputV2.h
     src/TemplateMatchingConnector.cpp
