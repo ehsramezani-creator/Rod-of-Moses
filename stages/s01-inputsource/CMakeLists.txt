@@ -108,12 +108,10 @@ if(WIN32)
  endif()
 endif()
 qt_add_executable(InputSourceApp
- ../../gui/s01-inputsource/b-sourcecoordinator/main.cpp
- ../../gui/s02-adaptor/a-adaptor/src/AdaptorWindow.cpp)
+ ../../gui/s01-inputsource/b-sourcecoordinator/main.cpp)
 target_compile_definitions(InputSourceApp PRIVATE INPUTSOURCE_APP_VERSION="${PROJECT_VERSION}")
-target_include_directories(InputSourceApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../gui/s02-adaptor/a-adaptor/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../../gui/s03-algorithmintegration/b-algorithmmanagement/include" "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-webcam/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-recorded/include" "${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor/include" ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(InputSourceApp PRIVATE Qt6::Widgets FrameCore WebcamCapture Adaptor AlgorithmManagementUi ${OpenCV_LIBS})
+target_include_directories(InputSourceApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../gui/s03-algorithmintegration/b-algorithmmanagement/include" "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-webcam/include" "${CMAKE_CURRENT_SOURCE_DIR}/a-recorded/include" "${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor/include" ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(InputSourceApp PRIVATE Qt6::Widgets FrameCore WebcamCapture Adaptor AdaptorUi AlgorithmManagementUi ${OpenCV_LIBS})
 if(NOT WIN32)
  target_link_libraries(InputSourceApp PRIVATE RecordedCapture)
 endif()
