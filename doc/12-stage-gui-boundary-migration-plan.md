@@ -57,6 +57,8 @@ The repository contains `contracts/s01-to-s02` with `SessionStartedV1`, `FrameAc
 
 However, current S01 runtime code still passes `framecore::StandardFrame` and `framecore::SourceDescriptor` directly to `AdaptorProcessor::submitFrame`. The new contract must not be described as integrated or production-accepted until the live producer/consumer path uses it and the integration tests prove lifecycle behavior.
 
+The initial contract payload also omitted source metadata currently required by S02's input adapter and presentation model. The migration branch therefore extends the contract with neutral source kind/connection kind, source/display names, optional source ID/backend ID, identity stability, availability, nominal FPS, and source-position frame number. These are contract-owned values; S01/FrameCore enums must be mapped at the producer boundary rather than imported by S02. The extension is still only a contract implementation and unit-test change until a runtime producer/consumer path is connected.
+
 ## 3. Target ownership model
 
 ### S01 — InputSource
