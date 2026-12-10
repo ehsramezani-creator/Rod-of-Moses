@@ -1,3 +1,4 @@
+#include <QApplication>
 #include <QFileInfo>
 #include <QWidget>
 #include <QVBoxLayout>
