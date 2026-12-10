@@ -755,6 +755,7 @@ private:
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
     bool downstreamHandoffActive_ = false;
+    bool downstreamHandoffStatusActive_ = false;
     std::optional<framecore::StandardFrame> latestSourceFrame_;
     framecore::SourceDescriptor latestSourceDescriptor_;
     QString latestSourceLabel_;
@@ -1204,14 +1205,14 @@ private:
     void updateDownstreamHandoffStatusWidgets()
     {
         if (offlineStatusWidget_)
-            offlineStatusWidget_->setVisible(!downstreamHandoffActive_);
+            offlineStatusWidget_->setVisible(!downstreamHandoffStatusActive_);
         if (onlineStatusWidget_)
-            onlineStatusWidget_->setVisible(downstreamHandoffActive_);
+            onlineStatusWidget_->setVisible(downstreamHandoffStatusActive_);
     }
 
     void updateDownstreamHandoffStatus(bool active)
     {
-        downstreamHandoffActive_ = active;
+        downstreamHandoffStatusActive_ = active;
         updateDownstreamHandoffStatusWidgets();
     }
 
