@@ -719,6 +719,7 @@ private:
     TimeRangeSlider* timelineSlider_ = nullptr;
     QTimer* frameTimer_ = nullptr;
     std::vector<WebcamCapture::CameraInfo> cameras_;
+    bool pipelineLocked_ = false;
 #ifdef _WIN32
     QThread pipelineThread_;
     inputsource::CapturePipeline* capturePipeline_ = nullptr;
@@ -726,7 +727,6 @@ private:
     bool pipelineSourceActive_ = false;
     bool pipelineSourceOpen_ = false;
     bool pipelineShutdownComplete_ = false;
-    bool pipelineLocked_ = false;
     bool closeAfterPipelineShutdown_ = false;
     bool sourcePlaying_ = false;
     bool startPlaybackAfterSeek_ = false;

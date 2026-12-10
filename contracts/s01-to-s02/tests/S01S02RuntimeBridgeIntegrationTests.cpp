@@ -40,12 +40,16 @@ void testActualS01PublisherBridgeAndS02Consumer()
 
     std::optional<adaptor::InputFrameInfo> observedInput;
     std::optional<adaptor::NormalizedFrame> normalizedOutput;
+    std::uint64_t contractGeneration = 0;
+    std::string contractSessionId;
 
     ApplicationRuntimeBridge bridge(
         [&](const S01ToS02Event& event)
         {
             if (const auto* started = std::get_if<SessionStartedV1>(&event))
             {
+                contractGeneration = started->generation;
+                contractSessionId = started->sessionId;
                 const auto result = consumer.beginSession(*started);
                 if (!result.succeeded())
                     return ConsumerDispatchResult::failure(result.message);
@@ -100,8 +104,8 @@ void testActualS01PublisherBridgeAndS02Consumer()
         std::chrono::milliseconds(4000),
         framecore::MediaTimestampClockDomain::MediaTimeline};
 
-    require(publisher.beginSession(source, "Recorded", workerGeneration).succeeded(),
-        "S01 publisher should start a contract session");
+    const auto startResult = publisher.beginSession(source, "Recorded", workerGeneration);
+    require(startResult.succeeded(), "S01 publisher should start a contract session");
     require(publisher.publishFrame(frame, source).succeeded(),
         "S01 publisher should publish the acquired frame");
     require(publisher.endSession(SessionEndReasonV1::UserStopped).succeeded(),
@@ -130,9 +134,13 @@ void testActualS01PublisherBridgeAndS02Consumer()
     require(normalizedOutput->sequence == 9 &&
         normalizedOutput->image.size() == cv::Size(6, 4),
         "processing sequence and normalized dimensions should be preserved");
-    require(normalizedOutput->sourceDescriptor.sourceGeneration == workerGeneration &&
-        normalizedOutput->sourceDescriptor.sourceSessionId == "capture-session-17",
-        "source generation and session provenance should reach S02");
+    require(contractGeneration == startResult.generation &&
+        normalizedOutput->sourceDescriptor.sourceGeneration == contractGeneration &&
+        normalizedOutput->sourceDescriptor.sourceSessionId == contractSessionId,
+        "contract generation and session identity should reach S02");
+    require(contractGeneration != workerGeneration &&
+        contractSessionId != source.sourceSessionId,
+        "internal worker generation and session identity must not leak into the S02 contract");
     require(normalizedOutput->mediaTimestamp.has_value() &&
         normalizedOutput->mediaTimestamp->value == std::chrono::milliseconds(4000),
         "media timestamp should survive the complete producer/bridge/consumer path");
