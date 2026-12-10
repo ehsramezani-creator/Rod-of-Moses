@@ -55,7 +55,7 @@ No source or CMake restructuring was justified by this audit. The existing `.git
 ### Stage 6 — Acceptance tests and completion declaration
 Run the required CI, real integration, input-source regression, and automated architecture-rule checks; prepare the final report and declare transfer completion when all five completion criteria are satisfied.
 
-**Status:** Not started.
+**Status:** In progress. The Stage Boundary audit is being changed from report-only to an enforced CI check and enabled for this working branch. The existing successful Stage Isolation run 48487781934 remains the acceptance evidence for the unchanged application source; the new enforced architecture scan must pass before this stage can close.
 
 ## Stop rule
 
