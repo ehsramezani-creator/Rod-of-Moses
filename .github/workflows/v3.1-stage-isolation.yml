@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - v3.1
+      - architecture/stage-gui-boundaries
     paths:
       - ".github/workflows/v3.1-stage-isolation.yml"
       - "stages/**"
@@ -35,8 +36,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REF -ne 'refs/heads/v3.1') {
-            throw "This validation must run on v3.1; actual ref: $env:GITHUB_REF"
+          $allowedRefs = @('refs/heads/v3.1', 'refs/heads/architecture/stage-gui-boundaries')
+          if ($env:GITHUB_REF -notin $allowedRefs) {
+            throw "This validation must run on v3.1 or architecture/stage-gui-boundaries; actual ref: $env:GITHUB_REF"
           }
           cmake --version
           if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
