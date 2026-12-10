@@ -419,7 +419,7 @@ jobs:
 
   nonwindows-application-build:
     name: Linux non-Windows application composition build
-    if: github.ref == 'refs/heads/architecture/stage-gui-boundaries'
+    if: github.ref == 'refs/heads/v3.1' || github.ref == 'refs/heads/architecture/stage-gui-boundaries'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -438,9 +438,35 @@ jobs:
         run: |
           cmake -S . -B "$RUNNER_TEMP/rod-of-moses-linux" -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DBUILD_TESTING=OFF \
+            -DBUILD_TESTING=ON \
             -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
 
       - name: Build non-Windows application composition
         run: |
           cmake --build "$RUNNER_TEMP/rod-of-moses-linux" --target InputSourceApp --parallel 2
+
+      - name: Run Linux CTest suite and reject empty discovery
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          junit="$RUNNER_TEMP/rod-of-moses-linux/ctest-results-linux.xml"
+          ctest --test-dir "$RUNNER_TEMP/rod-of-moses-linux" --output-on-failure --parallel 2 --output-junit "$junit"
+          python3 - "$junit" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1]).getroot()
+          count = len(root.findall(".//testsuite/testcase"))
+          if count < 1:
+              raise SystemExit("CTest discovered zero Linux tests.")
+          print(f"Linux CTest registered tests: {count}")
+          PY
+
+      - name: Upload Linux CTest report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-v3.1-Linux-CTest-Report
+          path: ${{ runner.temp }}/rod-of-moses-linux/ctest-results-linux.xml
+          if-no-files-found: warn
+          retention-days: 14
