@@ -11,6 +11,9 @@ on:
       - "stages/**"
       - "comfile/**"
       - "gui/**"
+  pull_request:
+    branches:
+      - v3.1
   workflow_dispatch:
 
 permissions:
@@ -36,8 +39,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REF -ne 'refs/heads/v3.1') {
-            throw "This build must run on v3.1; actual ref: $env:GITHUB_REF"
+          $isV31Push = $env:GITHUB_REF -eq 'refs/heads/v3.1'
+          $isV31PullRequest = $env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:GITHUB_BASE_REF -eq 'v3.1'
+          if (-not ($isV31Push -or $isV31PullRequest)) {
+            throw "This build must run on v3.1 or a pull request targeting v3.1; ref: $env:GITHUB_REF base: $env:GITHUB_BASE_REF"
           }
           cmake --version
           if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
@@ -171,11 +176,18 @@ jobs:
           $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          & ctest --test-dir $env:BUILD_DIR -C Debug --output-on-failure --parallel 2 --output-junit (Join-Path $reportDir 'ctest-results.xml')
+          $junitPath = Join-Path $reportDir 'ctest-results.xml'
+          & ctest --test-dir $env:BUILD_DIR -C Debug --output-on-failure --parallel 2 --output-junit $junitPath
           $exitCode = $LASTEXITCODE
           $timer.Stop()
           "ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
           if ($exitCode -ne 0) { throw "CTest failed: $exitCode" }
+          if (-not (Test-Path -LiteralPath $junitPath -PathType Leaf)) { throw "CTest did not produce its JUnit report: $junitPath" }
+          [xml]$junit = Get-Content -LiteralPath $junitPath -Raw
+          $testCount = @($junit.SelectNodes('//testsuite/testcase')).Count
+          if ($testCount -lt 1) { throw 'CTest discovered zero tests in Debug configuration.' }
+          "ctest_test_count=$testCount" >> $env:GITHUB_OUTPUT
+          Write-Host "Debug CTest registered tests: $testCount"
 
       - name: Build all configured targets (Release)
         id: release-build
@@ -208,11 +220,18 @@ jobs:
           $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          & ctest --test-dir $env:BUILD_DIR -C Release --output-on-failure --parallel 2 --output-junit (Join-Path $reportDir 'ctest-results-release.xml')
+          $junitPath = Join-Path $reportDir 'ctest-results-release.xml'
+          & ctest --test-dir $env:BUILD_DIR -C Release --output-on-failure --parallel 2 --output-junit $junitPath
           $exitCode = $LASTEXITCODE
           $timer.Stop()
           "release_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
           if ($exitCode -ne 0) { throw "Release CTest failed: $exitCode" }
+          if (-not (Test-Path -LiteralPath $junitPath -PathType Leaf)) { throw "CTest did not produce its JUnit report: $junitPath" }
+          [xml]$junit = Get-Content -LiteralPath $junitPath -Raw
+          $testCount = @($junit.SelectNodes('//testsuite/testcase')).Count
+          if ($testCount -lt 1) { throw 'CTest discovered zero tests in Release configuration.' }
+          "release_ctest_test_count=$testCount" >> $env:GITHUB_OUTPUT
+          Write-Host "Release CTest registered tests: $testCount"
 
       - name: Validate standalone Windows runtime package
         id: runtime-smoke
@@ -280,10 +299,12 @@ jobs:
           BUILD_SECONDS: ${{ steps.build.outputs.build_seconds }}
           CTEST_OUTCOME: ${{ steps.ctest.outcome }}
           CTEST_SECONDS: ${{ steps.ctest.outputs.ctest_seconds }}
+          CTEST_TEST_COUNT: ${{ steps.ctest.outputs.ctest_test_count }}
           RELEASE_BUILD_OUTCOME: ${{ steps.release-build.outcome }}
           RELEASE_BUILD_SECONDS: ${{ steps.release-build.outputs.release_build_seconds }}
           RELEASE_CTEST_OUTCOME: ${{ steps.release-ctest.outcome }}
           RELEASE_CTEST_SECONDS: ${{ steps.release-ctest.outputs.release_ctest_seconds }}
+          RELEASE_CTEST_TEST_COUNT: ${{ steps.release-ctest.outputs.release_ctest_test_count }}
           RUNTIME_SMOKE_OUTCOME: ${{ steps.runtime-smoke.outcome }}
         run: |
           $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
@@ -307,10 +328,12 @@ jobs:
             buildSeconds = $env:BUILD_SECONDS
             ctestOutcome = $env:CTEST_OUTCOME
             ctestSeconds = $env:CTEST_SECONDS
+            ctestTestCount = $env:CTEST_TEST_COUNT
             releaseBuildOutcome = $env:RELEASE_BUILD_OUTCOME
             releaseBuildSeconds = $env:RELEASE_BUILD_SECONDS
             releaseCtestOutcome = $env:RELEASE_CTEST_OUTCOME
             releaseCtestSeconds = $env:RELEASE_CTEST_SECONDS
+            releaseCtestTestCount = $env:RELEASE_CTEST_TEST_COUNT
             deploymentPackagingEnabled = $true
             runtimeSmokeOutcome = $env:RUNTIME_SMOKE_OUTCOME
             generatedAtUtc = [DateTime]::UtcNow.ToString('o')
