@@ -1,7 +1,8 @@
 # Stage Boundary Contract Audit — v3.1
 
 - **Audited branch:** `v3.1`
-- **Audited commit:** `869e744b2c2a7791d51027929286bcc237733e32`
+- **Audited source baseline:** `869e744b2c2a7791d51027929286bcc237733e32`
+- **Revalidated current branch:** `v3.1` at `5a9337669189208ce4847a54293a822543803ad8`
 - **Audit date:** 2026-12-10
 - **Scope:** Implemented source and build composition for S01→S02, S02→S03, and S03→S04.
 - **Method:** Source inspection of public headers, implementation call sites, stage CMake files, and stage documentation. This is a static architecture review, not a runtime integration test.
@@ -116,3 +117,16 @@ Each step should be a small checkpoint on `v3.1`, followed by the applicable Git
 The successful Windows Debug/Release and Stage Isolation workflows on commit `869e744b2c2a7791d51027929286bcc237733e32` establish that the current code builds and its registered tests pass in CI. They do not establish that these stage handoffs are architecturally independent or that the S01→S02 and S02→S03 contracts are complete.
 
 The Stage Boundary Dependency Audit is a CMake dependency scan. A zero count of non-adjacent CMake edges must not be interpreted as proof that concrete implementation coupling, data leakage, reverse control paths, or ownership violations are absent.
+
+
+## 8. Revalidation after the standalone S01→S02 contract (2026-12-10)
+
+The source and build files were rechecked on `v3.1` at commit `5a9337669189208ce4847a54293a822543803ad8`. The findings below remain open:
+
+- The standalone contract now exists at `contracts/s01-to-s02/`, with a validator, CMake target, and contract tests. Its isolated test passed in Stage Isolation run `48467703871` on commit `ba8c7b4d12ae1521de6a17770e593b030b6ee517`.
+- The new contract is not yet used by `CapturePipeline` or the root application. S01 still includes and owns `adaptor::AdaptorProcessor`; its event still exposes Adaptor types; S01 CMake still adds S02 and links `CapturePipeline`/ `InputSourceUi` to `Adaptor` and `AdaptorUi`.
+- The S01 GUI still constructs the Adaptor window. The root entry point creates the S01 main window and Algorithm Management window, but does not yet own a single S01→S02 frame bridge.
+- `adaptor::NormalizedFrame` still embeds `framecore::SourceDescriptor` and `sourceName`; the top-level normalized-frame schema remains unversioned. `shared_ptr<const NormalizedFrame>` is a read-only convention, not a mechanical guarantee that the underlying `cv::Mat` storage cannot be mutated.
+- The current boundary scanner reports non-adjacent CMake/include edges. It does not enforce clean adjacent-stage contracts, detect all source-level implementation leakage, or block the build; its report is explicitly report-only.
+
+Therefore, the S01→S02 and S02→S03 boundaries remain **not architecturally accepted**. The next implementation work is to integrate the existing contract through one root-owned bridge, remove S01's S02 implementation/UI dependencies, and then harden the S02→S03 payload. Preserve source-selection locking, capture scheduling, frame acknowledgement, playback, seek, and source retirement while doing so.
