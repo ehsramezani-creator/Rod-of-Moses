@@ -5,6 +5,7 @@ on:
     branches:
       - v3.1
       - architecture/stage-gui-boundaries
+      - architecture/v3.1-s02-s03-contract
     paths:
       - ".github/workflows/v3.1-stage-isolation.yml"
       - "stages/**"
@@ -38,9 +39,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $allowedRefs = @('refs/heads/v3.1', 'refs/heads/architecture/stage-gui-boundaries')
+          $allowedRefs = @('refs/heads/v3.1', 'refs/heads/architecture/stage-gui-boundaries', 'refs/heads/architecture/v3.1-s02-s03-contract')
           if ($env:GITHUB_REF -notin $allowedRefs) {
-            throw "This validation must run on v3.1 or architecture/stage-gui-boundaries; actual ref: $env:GITHUB_REF"
+            throw "This validation must run on an approved v3.1 architecture branch; actual ref: $env:GITHUB_REF"
           }
           cmake --version
           if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
@@ -272,6 +273,7 @@ jobs:
           find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc)
           include(CTest)
           add_subdirectory("__ROOT__/comfile/common-module-code/frame-core" FrameCore)
+          add_subdirectory("__ROOT__/contracts/s02-to-s03" S02ToS03Contract)
           add_subdirectory("__ROOT__/stages/s02-adaptor/a-adaptor" Adaptor)
           '@
           $cmakeText = $cmakeText.Replace('__ROOT__', $root)
@@ -320,7 +322,7 @@ jobs:
           find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc)
           include(CTest)
           add_subdirectory("__ROOT__/comfile/common-module-code/frame-core" FrameCore)
-          add_subdirectory("__ROOT__/stages/s02-adaptor/a-adaptor" Adaptor)
+          add_subdirectory("__ROOT__/contracts/s02-to-s03" S02ToS03Contract)
           add_subdirectory("__ROOT__/stages/s03-algorithmintegration" AlgorithmIntegration)
           '@
           $cmakeText = $cmakeText.Replace('__ROOT__', $root)
@@ -401,7 +403,7 @@ jobs:
             stages = [ordered]@{
               s01 = @{ outcome = $env:S01_OUTCOME; configureSeconds = $env:S01_CONFIGURE; buildSeconds = $env:S01_BUILD; ctestSeconds = $env:S01_CTEST; scope = 'Recorded, Webcam, Direct and process-isolation modules; standalone GUI utilities built but not run; legacy webcam probe compile-only' }
               s02 = @{ outcome = $env:S02_OUTCOME; configureSeconds = $env:S02_CONFIGURE; buildSeconds = $env:S02_BUILD; ctestSeconds = $env:S02_CTEST; scope = 'Adaptor with FrameCore prerequisite' }
-              s03 = @{ outcome = $env:S03_OUTCOME; configureSeconds = $env:S03_CONFIGURE; buildSeconds = $env:S03_BUILD; ctestSeconds = $env:S03_CTEST; scope = 'Algorithm Integration with S02 Adaptor and FrameCore prerequisites' }
+              s03 = @{ outcome = $env:S03_OUTCOME; configureSeconds = $env:S03_CONFIGURE; buildSeconds = $env:S03_BUILD; ctestSeconds = $env:S03_CTEST; scope = 'Algorithm Integration with S02-to-S03 contract and FrameCore common module; no S02 target' }
             }
             s04ThroughS08 = 'No implementation sources or CMake targets; placeholder-only'
             generatedAtUtc = [DateTime]::UtcNow.ToString('o')
