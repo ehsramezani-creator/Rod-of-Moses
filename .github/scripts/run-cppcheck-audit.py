@@ -48,6 +48,7 @@ def main() -> int:
     command = [
         "cppcheck",
         "--enable=warning,performance,portability",
+        "--language=c++",
         "--std=c++20",
         "--platform=win64",
         "--inline-suppr",
