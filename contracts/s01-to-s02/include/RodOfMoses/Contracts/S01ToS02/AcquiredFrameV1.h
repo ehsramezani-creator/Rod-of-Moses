@@ -100,6 +100,7 @@ struct FrameAcquiredV1
           sessionId(other.sessionId),
           generation(other.generation),
           sequence(other.sequence),
+          displayFrameNumber(other.displayFrameNumber),
           image(other.image.clone()),
           capturedAt(other.capturedAt),
           mediaTimestamp(other.mediaTimestamp)
@@ -115,6 +116,7 @@ struct FrameAcquiredV1
             sessionId = other.sessionId;
             generation = other.generation;
             sequence = other.sequence;
+            displayFrameNumber = other.displayFrameNumber;
             image = std::move(independentImage);
             capturedAt = other.capturedAt;
             mediaTimestamp = other.mediaTimestamp;
