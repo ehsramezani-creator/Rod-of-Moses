@@ -32,6 +32,19 @@ target_link_libraries(InputSourceApp
         TemplateMatching
 )
 
+if(BUILD_TESTING)
+    add_executable(S02ToS03TemplateMatchingIntegrationTests
+        tests/integration/S02ToS03TemplateMatchingTests.cpp
+    )
+    target_link_libraries(S02ToS03TemplateMatchingIntegrationTests
+        PRIVATE S02ToS03FramePublisher TemplateMatching
+    )
+    add_test(
+        NAME S02ToS03TemplateMatchingIntegrationTests
+        COMMAND S02ToS03TemplateMatchingIntegrationTests
+    )
+endif()
+
 if(WIN32)
     target_compile_definitions(InputSourceApp PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     option(INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT "Deploy standalone InputSourceApp package" ON)
