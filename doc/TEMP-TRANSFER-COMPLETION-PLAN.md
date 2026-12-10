@@ -24,7 +24,7 @@ Confirm the S01 producer contract and its behavior, including the agreed source-
 ### Stage 2 — Connect Producer and Consumer
 Implement the real Application Runtime Bridge between the S01 Producer and S02 Consumer, including event ordering and lifetime management.
 
-**Status:** In progress. The application-owned bridge and its FIFO, rejection, close/drain, and producer-handler lifetime tests were added in commit `bc123ccb223b4c3a063fb446a0f08c3eb0a69624`; GitHub Actions run [48480726797](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48480726797) passed, including `ApplicationRuntimeBridgeUnitTests`. A follow-up correction to `isDrained()` and an in-flight dispatch test were committed in `25dda6c77004f8805e8837ee556dd1176b53eb67`; validation of that follow-up is pending.
+**Status:** Complete. The application-owned bridge, FIFO delivery, consumer-rejection retention, close/drain behavior, and producer-handler lifetime protection are implemented. The follow-up correction ensures `isDrained()` remains false while a consumer callback is still executing. GitHub Actions run [48481673178](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48481673178) succeeded for commit `49310147f34d832a689f0294d6605946c4c3ed2c`; `ApplicationRuntimeBridgeUnitTests` and the isolated S01, S02, and S03 test suites all passed.
 
 ### Stage 3 — Migrate Windows and Non-Windows runtime paths
 Move both runtime paths to the new contract, remove direct S02 ownership/dependencies from S01, and preserve Direct, Recorded, and Webcam operation.
