@@ -773,7 +773,7 @@ Static source review was first recorded against `869e744b2c2a7791d51027929286bcc
 
 The central findings remain open: S01 directly configures, invokes, resets, and presents S02 Adaptor functionality; S01 CMake adds/links S02 targets; Windows and non-Windows have separate Adaptor forwarding paths. The S02→S03 normalized-frame input still carries S01 `SourceDescriptor` metadata and lacks an explicit top-level schema version and complete pixel-buffer mutation/lifetime guarantees. S03→S04 still has no established receiver contract/consumer.
 
-A standalone S01→S02 contract and tests have since been added. They pass independently, but the live application does not yet use them. A zero non-adjacent edge count from the current static scanner is not proof of adjacent-stage contract isolation; the scanner is report-only and does not detect all implementation leakage.
+A standalone S01→S02 contract and tests have since been added. They pass independently, but the live application does not yet use them. The expanded scanner now distinguishes adjacent from non-adjacent edges and reports S01→S02 implementation coupling separately. Run `48470963871` on `bc184f27c0a8546cf45154cadebff7a17ed840cf` found 14 edges (14 adjacent, 0 non-adjacent) and 11 S01→S02 implementation-coupling edges. The workflow is green because it is report-only; the architecture assessment is a warning, not an acceptance.
 
 Continue only on `v3.1`; keep R26 parked. Do not mark the stage boundaries accepted until the source-level dependencies are removed and the runtime handoff is verified.
 
