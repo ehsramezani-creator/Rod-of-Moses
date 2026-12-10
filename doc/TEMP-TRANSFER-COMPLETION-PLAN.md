@@ -34,7 +34,7 @@ Move both runtime paths to the new contract, remove direct S02 ownership/depende
 ### Stage 4 — Correct GUI boundaries
 Make each Stage GUI independent and move coordination between windows into Application Composition, while keeping source-selection locking owned by S01.
 
-**Status:** Not started.
+**Status:** In progress. S01 MainWindow no longer embeds or depends on the S02 GUI; it exposes only generic handoff-state and reset operations. Application Composition creates and manages independent S01, S02, and S03 windows, connects the S02 reset control to the generic S01 reset API, and owns the application window lifecycle. S01 remains the owner of the exclusive source-selection lock. CI validation is pending.
 
 ### Stage 5 — Final dependency and transfer audit
 Audit executable files, CMake configuration, include/link dependencies, and remaining old or parallel runtime paths.

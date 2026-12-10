@@ -32,7 +32,7 @@
 #include <QPen>
 #include <QRect>
 #include <QPoint>
-#include <QScrollArea>
+#include <QPointer>
 #include <QCheckBox>
 #include <QPointF>
 #include <optional>
@@ -273,15 +273,13 @@ class MainWindow final : public QWidget
 public:
     explicit MainWindow(
         std::function<void()> onOpenAlgorithmManager,
-        QWidget* downstreamPanel,
-        QPushButton* downstreamResetButton,
+        std::function<void(bool)> onDownstreamHandoffChanged,
         inputsource::S01ToS02ContractPublisher::EventHandler publishEvent,
         QWidget* parent = nullptr)
         : QWidget(parent),
           onOpenAlgorithmManager_(std::move(onOpenAlgorithmManager)),
-          contractPublisher_(std::move(publishEvent)),
-          downstreamPanel_(downstreamPanel),
-          downstreamResetButton_(downstreamResetButton)
+          onDownstreamHandoffChanged_(std::move(onDownstreamHandoffChanged)),
+          contractPublisher_(std::move(publishEvent))
     {
         setWindowTitle(QStringLiteral("Rod of Moses — v") + QString::fromLatin1(INPUTSOURCE_APP_VERSION));
         resize(1000, 800);
@@ -410,23 +408,7 @@ public:
         livePreviewCheckBox_->setToolTip(
             "When disabled, skip preview image conversion and rendering while input processing continues.");
 
-        if (downstreamPanel_)
-        {
-            auto* adaptorScrollArea = new QScrollArea(this);
-            adaptorScrollArea->setWidgetResizable(true);
-            adaptorScrollArea->setMinimumWidth(340);
-            adaptorScrollArea->setWidget(downstreamPanel_);
-            auto* contentLayout = new QHBoxLayout();
-            contentLayout->addWidget(previewPanel, 3);
-            contentLayout->addWidget(adaptorScrollArea, 2);
-            mainLayout->addLayout(contentLayout, 1);
-        }
-        else
-        {
-            auto* contentLayout = new QHBoxLayout();
-            contentLayout->addWidget(previewPanel, 1);
-            mainLayout->addLayout(contentLayout, 1);
-        }
+        mainLayout->addWidget(previewPanel, 1);
 
         statusLabel_ = new QLabel("Ready");
         mainLayout->addWidget(statusLabel_);
@@ -517,9 +499,6 @@ public:
 #ifndef _WIN32
         connect(frameTimer_, &QTimer::timeout, this, [this]() { updatePreview(); });
 #endif
-        if (downstreamResetButton_)
-            connect(downstreamResetButton_, &QPushButton::clicked,
-                    this, [this]() { resetDownstreamHandoff(); });
         connect(livePreviewCheckBox_, &QCheckBox::toggled, this, [this](bool enabled)
         {
             if (!enabled)
@@ -640,6 +619,11 @@ public:
 #endif
     }
 
+    void resetDownstreamHandoffFromApplication()
+    {
+        resetDownstreamHandoff();
+    }
+
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
@@ -704,9 +688,8 @@ private:
     QCheckBox* livePreviewCheckBox_ = nullptr;
     QTimer* statusRefreshTimer_ = nullptr;
     std::function<void()> onOpenAlgorithmManager_;
+    std::function<void(bool)> onDownstreamHandoffChanged_;
     inputsource::S01ToS02ContractPublisher contractPublisher_;
-    QWidget* downstreamPanel_ = nullptr;
-    QPushButton* downstreamResetButton_ = nullptr;
     QPushButton* algorithmManagerButton_ = nullptr;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
@@ -769,6 +752,12 @@ private:
 #else
         return downstreamHandoffGate_.isActive();
 #endif
+    }
+
+    void notifyDownstreamHandoffStateChanged()
+    {
+        if (onDownstreamHandoffChanged_)
+            onDownstreamHandoffChanged_(downstreamHandoffIsActive());
     }
 
     bool canStopSource() const { return !downstreamHandoffIsActive() && !pipelineLocked_; }
@@ -1058,7 +1047,10 @@ private:
                     }
                 }
             }
+            const bool previousHandoffState = downstreamHandoffActive_;
             downstreamHandoffActive_ = event.downstreamHandoffActive;
+            if (previousHandoffState != downstreamHandoffActive_)
+                notifyDownstreamHandoffStateChanged();
             setSourceSelectionEnabled(!downstreamHandoffActive_);
             if (!event.message.isEmpty())
                 statusLabel_->setText(QStringLiteral("Adaptor: ") + event.message);
@@ -1137,7 +1129,12 @@ private:
 
         case inputsource::CapturePipeline::EventType::ShutdownFailed:
             pipelineLocked_ = true;
-            downstreamHandoffActive_ = event.downstreamHandoffActive;
+            {
+                const bool previousHandoffState = downstreamHandoffActive_;
+                downstreamHandoffActive_ = event.downstreamHandoffActive;
+                if (previousHandoffState != downstreamHandoffActive_)
+                    notifyDownstreamHandoffStateChanged();
+            }
             statusLabel_->setText(QString("Capture worker shutdown failed; source access remains locked: %1")
                 .arg(event.message));
             pipelineShutdownComplete_ = false;
@@ -1148,13 +1145,18 @@ private:
             break;
 
         case inputsource::CapturePipeline::EventType::DownstreamHandoffUpdated:
+        {
+            const bool previousHandoffState = downstreamHandoffActive_;
             downstreamHandoffActive_ = event.downstreamHandoffActive;
+            if (previousHandoffState != downstreamHandoffActive_)
+                notifyDownstreamHandoffStateChanged();
             setSourceSelectionEnabled(!downstreamHandoffActive_);
             if (!event.message.isEmpty())
                 statusLabel_->setText(event.message);
             updateDownstreamHandoffStatusFromPlayback();
             updateDownstreamHandoffButtonState();
             break;
+        }
         }
     }
 #endif
@@ -1350,6 +1352,7 @@ private:
             setSourceSelectionEnabled(true);
             updateDownstreamHandoffButtonState();
             updateDownstreamHandoffStatusFromPlayback();
+            notifyDownstreamHandoffStateChanged();
             statusLabel_->setText("Downstream handoff paused. Source selection is unlocked; previously received data is retained.");
             return;
         }
@@ -1366,6 +1369,7 @@ private:
         setSourceSelectionEnabled(false);
         updateDownstreamHandoffButtonState();
         updateDownstreamHandoffStatusFromPlayback();
+        notifyDownstreamHandoffStateChanged();
         statusLabel_->setText("Downstream handoff active. Deactivate it before changing the source.");
 #else
         if (downstreamHandoffGate_.isActive())
@@ -1376,6 +1380,7 @@ private:
             setSourceSelectionEnabled(true);
             updateDownstreamHandoffButtonState();
             updateDownstreamHandoffStatusFromPlayback();
+            notifyDownstreamHandoffStateChanged();
             statusLabel_->setText("Downstream handoff paused. Source selection is unlocked; previously received data is retained.");
             return;
         }
@@ -1391,6 +1396,7 @@ private:
         submitLatestFrameToDownstream();
         updateDownstreamHandoffButtonState();
         updateDownstreamHandoffStatusFromPlayback();
+        notifyDownstreamHandoffStateChanged();
         statusLabel_->setText("Downstream handoff active. Deactivate it before changing the source.");
 #endif
     }
@@ -2313,17 +2319,25 @@ private:
 namespace input_source_ui
 {
 
-QWidget* createMainWindow(
+MainWindowHandle createMainWindow(
     std::function<void()> onOpenAlgorithmManager,
-    QWidget* downstreamPanel,
-    QPushButton* downstreamResetButton,
+    std::function<void(bool)> onDownstreamHandoffChanged,
     inputsource::S01ToS02ContractPublisher::EventHandler publishEvent)
 {
-    return new MainWindow(
+    auto* window = new MainWindow(
         std::move(onOpenAlgorithmManager),
-        downstreamPanel,
-        downstreamResetButton,
+        std::move(onDownstreamHandoffChanged),
         std::move(publishEvent));
+    QPointer<MainWindow> windowGuard(window);
+
+    MainWindowHandle handle;
+    handle.window = window;
+    handle.resetDownstreamHandoff = [windowGuard]()
+    {
+        if (windowGuard)
+            windowGuard->resetDownstreamHandoffFromApplication();
+    };
+    return handle;
 }
 
 } // namespace input_source_ui

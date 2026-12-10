@@ -16,7 +16,7 @@ class AdaptorWindow final : public QWidget
 public:
     explicit AdaptorWindow(QWidget* parent = nullptr);
 
-    // Embeddable Adaptor panel displaying metadata prepared by InputFrameAdapter.
+    // Independent Stage GUI displaying metadata prepared by InputFrameAdapter.
     void setInputFrameInfo(const InputFrameInfo& info);
     void setTemporalStats(const TemporalController::Stats& stats);
     void clearInputFrameInfo();

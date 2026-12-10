@@ -3,8 +3,11 @@
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QPointer>
+#include <QPushButton>
 #include <QThread>
 #include <QTimer>
+
+#include <memory>
 
 #include "Adaptor/AdaptorWindow.h"
 #include "Adaptor/S01ToS02ContractConsumer.h"
@@ -31,7 +34,8 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    auto* adaptorPanel = new adaptor::AdaptorWindow();
+    auto adaptorPanelOwner = std::make_unique<adaptor::AdaptorWindow>();
+    auto* adaptorPanel = adaptorPanelOwner.get();
     QPointer<adaptor::AdaptorWindow> adaptorPanelGuard(adaptorPanel);
 
     application::runtime::ApplicationRuntimeBridge runtimeBridge(
@@ -147,24 +151,63 @@ int main(int argc, char* argv[])
     bridgeThread.start();
 
     QWidget* inputSourceWindow = nullptr;
+    std::unique_ptr<algorithm_management::AlgorithmManagementWindow> algorithmWindowOwner;
     QPointer<algorithm_management::AlgorithmManagementWindow> algorithmWindow;
 
-    inputSourceWindow = input_source_ui::createMainWindow(
+    auto inputSourceHandle = input_source_ui::createMainWindow(
         [&]()
         {
             if (!algorithmWindow)
-                algorithmWindow =
-                    new algorithm_management::AlgorithmManagementWindow(inputSourceWindow);
+            {
+                algorithmWindowOwner =
+                    std::make_unique<algorithm_management::AlgorithmManagementWindow>();
+                algorithmWindow = algorithmWindowOwner.get();
+            }
 
             algorithmWindow->show();
             algorithmWindow->raise();
             algorithmWindow->activateWindow();
         },
-        adaptorPanel,
-        adaptorPanel->resetButton(),
+        [adaptorPanelGuard](bool active)
+        {
+            if (!adaptorPanelGuard)
+                return;
+
+            if (auto* resetButton = adaptorPanelGuard->resetButton())
+                resetButton->setEnabled(active);
+
+            if (active)
+            {
+                adaptorPanelGuard->show();
+                adaptorPanelGuard->raise();
+                adaptorPanelGuard->activateWindow();
+            }
+            else
+            {
+                adaptorPanelGuard->clearInputFrameInfo();
+            }
+        },
         runtimeBridge.producerHandler());
 
+    inputSourceWindow = inputSourceHandle.window;
+    inputSourceWindow->setAttribute(Qt::WA_DeleteOnClose);
+    QObject::connect(
+        inputSourceWindow,
+        &QObject::destroyed,
+        &app,
+        [&app]() { app.quit(); });
+    QObject::connect(
+        adaptorPanel->resetButton(),
+        &QPushButton::clicked,
+        inputSourceWindow,
+        [reset = inputSourceHandle.resetDownstreamHandoff]()
+        {
+            if (reset)
+                reset();
+        });
+
     inputSourceWindow->show();
+    adaptorPanel->show();
     const int exitCode = app.exec();
 
     if (bridgeThread.isRunning())
