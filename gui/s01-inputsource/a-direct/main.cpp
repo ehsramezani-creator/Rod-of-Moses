@@ -41,7 +41,7 @@ using namespace winrt::Windows::Graphics::Capture;
 using namespace winrt::Windows::Graphics::DirectX;
 using namespace winrt::Windows::Graphics::DirectX::Direct3D11;
 
-struct WindowEntry
+struct DirectCaptureWindowEntry
 {
     HWND handle;
     QString title;
@@ -50,7 +50,7 @@ struct WindowEntry
 static BOOL CALLBACK enumerateWindows(HWND hwnd, LPARAM parameter)
 {
     auto *windows =
-        reinterpret_cast<std::vector<WindowEntry> *>(parameter);
+        reinterpret_cast<std::vector<DirectCaptureWindowEntry> *>(parameter);
 
     if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) != nullptr)
         return TRUE;
@@ -223,7 +223,7 @@ private:
     {
         m_windowCombo->clear();
 
-        std::vector<WindowEntry> windows;
+        std::vector<DirectCaptureWindowEntry> windows;
 
         EnumWindows(
             enumerateWindows,

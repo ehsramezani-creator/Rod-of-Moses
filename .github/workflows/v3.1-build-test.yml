@@ -13,6 +13,17 @@ on:
       - "stages/**"
       - "comfile/**"
       - "gui/**"
+  pull_request:
+    branches:
+      - v3.1
+    paths:
+      - ".github/workflows/v3.1-build-test.yml"
+      - "CMakeLists.txt"
+      - "app/**"
+      - "contracts/**"
+      - "stages/**"
+      - "comfile/**"
+      - "gui/**"
   workflow_dispatch:
 
 permissions:
@@ -29,16 +40,21 @@ jobs:
     timeout-minutes: 35
 
     steps:
-      - name: Checkout v3.1
+      - name: Checkout v3.1 or pull request merge commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Verify branch and toolchain
+      - name: Verify target and toolchain
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REF -notin @('refs/heads/v3.1', 'refs/heads/architecture/v3.1-s02-s03-contract')) {
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            if ($env:GITHUB_BASE_REF -ne 'v3.1') {
+              throw "This build only validates pull requests targeting v3.1; actual base: $env:GITHUB_BASE_REF"
+            }
+          }
+          elseif ($env:GITHUB_REF -notin @('refs/heads/v3.1', 'refs/heads/architecture/v3.1-s02-s03-contract')) {
             throw "This build must run on v3.1 or the S02-S03 validation branch; actual ref: $env:GITHUB_REF"
           }
           cmake --version
