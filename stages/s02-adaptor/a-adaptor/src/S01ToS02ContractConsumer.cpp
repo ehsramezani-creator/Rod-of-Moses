@@ -214,7 +214,7 @@ S01ToS02ConsumerResult S01ToS02ContractConsumer::endSession(
 
 bool S01ToS02ContractConsumer::tryGetNext(
     NormalizedFrame& output,
-    NormalizedFrame::Clock::time_point now)
+    std::chrono::steady_clock::time_point now)
 {
     return impl_ && impl_->processor.tryGetNext(output, now);
 }
