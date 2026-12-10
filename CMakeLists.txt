@@ -29,6 +29,7 @@ target_link_libraries(InputSourceApp
         AdaptorUi
         S02ToS03FramePublisher
         AlgorithmManagement
+        TemplateMatching
 )
 
 if(WIN32)

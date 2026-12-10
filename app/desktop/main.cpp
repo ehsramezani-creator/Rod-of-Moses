@@ -16,6 +16,7 @@
 #include "AlgorithmManagement/AlgorithmManagementWindow.h"
 #include "AlgorithmManagement/AlgorithmManager.h"
 #include "AlgorithmManagement/AlgorithmRegistry.h"
+#include "TemplateMatching/TemplateMatchingModule.h"
 #include "ApplicationRuntimeBridge.h"
 #include "InputSource/MainWindowFactory.h"
 
@@ -27,6 +28,14 @@ int main(int argc, char* argv[])
 
     adaptor::S01ToS02ContractConsumer s02Consumer;
     auto algorithmRegistry = std::make_shared<algorithm_management::AlgorithmRegistry>();
+    std::string registrationError;
+    if (!algorithmRegistry->registerModule(
+            std::make_shared<templatematching::TemplateMatchingModule>(), registrationError))
+    {
+        QMessageBox::critical(nullptr, QStringLiteral("Algorithm registration failed"),
+                              QString::fromStdString(registrationError));
+        return 1;
+    }
     algorithm_management::AlgorithmManager algorithmManager(algorithmRegistry);
     std::string activeSessionId;
     const auto configured = s02Consumer.configure(
@@ -185,7 +194,7 @@ int main(int argc, char* argv[])
             if (!algorithmWindow)
             {
                 algorithmWindowOwner =
-                    std::make_unique<algorithm_management::AlgorithmManagementWindow>();
+                    std::make_unique<algorithm_management::AlgorithmManagementWindow>(algorithmManager);
                 algorithmWindow = algorithmWindowOwner.get();
             }
 
