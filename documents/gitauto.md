@@ -642,8 +642,12 @@ This is the first repository-wide inventory and basic syntax-validation baseline
 
 - The isolated workflow was extended to compile standalone GUI utility sources that are excluded by their modules' parent-project CMake conditions, plus one unreferenced legacy Webcam probe. These executables are built only; they are not launched and no camera is accessed.
 - The first extended attempt (run https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438408949, commit `b64bf7b836924f376c31b45392eaf53c7d536e6e`) exposed two harness configuration issues: a temporary target did not inherit C++20, and the standalone DirectCapture GUI target needed the MSVC-specified `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` compatibility definition.
-- The workflow-only correction is commit `cb1fb0d046d3baee0ab88f50f2b4be8ecb018f21`: the S01 harness now explicitly sets C++20 and the DirectCapture compile-only target receives the documented MSVC compatibility definition. Revalidation run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978522 (status must be checked before treating extended compile coverage as passed).
-- No project source files were changed to address these harness findings.
+- The workflow-only correction is commit `cb1fb0d046d3baee0ab88f50f2b4be8ecb018f21`: the S01 harness explicitly sets C++20 and the DirectCapture compile-only target receives the documented MSVC compatibility definition.
+- Final revalidation run: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978522 — succeeded. The additional standalone targets for DirectCapture, RecordedPlayer, Webcam, and WebcamFrameIntegration built successfully; the unreferenced legacy Webcam probe also compiled successfully. These programs were not launched and no camera was accessed.
+- The repository contains 83 tracked C++ translation units. The main Debug/Release build plus isolated compile-only targets now provide compile coverage for all 83/83 translation units. This is compile coverage, not runtime coverage of every standalone utility.
+- Isolated final CTest results remained successful: S01 13/13, S02 10/10, S03 23/23.
+- Final report artifact: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978522/artifacts/16352715183
+- No project source files were changed to address the harness findings.
 
 ### Architecture review finding (not changed)
 
@@ -653,6 +657,6 @@ This is the first repository-wide inventory and basic syntax-validation baseline
 
 ### Repository audit
 
-- Audit run after adding the isolated workflow: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978398
+- Audit run after adding the isolated workflow: https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48438978398 (the subsequent documentation-only commit was also audited in run https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48439447564)
 - 222 tracked files inventoried; 162 categorized as source files, 8 empty placeholders; zero inventory/validation errors. All tracked YAML and PowerShell files passed syntax parsing.
-- This inventory/syntax result is not a claim that every file has runtime coverage. The extended compile-only targets are intended to cover standalone C++ translation units omitted from the main build; their latest run is linked above and must be checked separately.
+- This inventory/syntax result is not a claim that every file has runtime coverage. All 83 tracked C++ translation units now have compile coverage, but standalone GUI utilities were built only and not executed; S04-S08 have no implementation targets.
