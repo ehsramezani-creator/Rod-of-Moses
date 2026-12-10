@@ -18,11 +18,14 @@ void require(bool condition, const char* message)
     }
 }
 
-FrameAcquiredV1 makeFrame(std::uint64_t sequence = 1)
+FrameAcquiredV1 makeFrame(
+    std::uint64_t sequence = 1,
+    std::uint64_t generation = 1,
+    std::string sessionId = "opaque-session-a")
 {
     FrameAcquiredV1 frame;
-    frame.sessionId = "opaque-session-a";
-    frame.generation = 1;
+    frame.sessionId = std::move(sessionId);
+    frame.generation = generation;
     frame.sequence = sequence;
     frame.image = cv::Mat(3, 5, CV_8UC3, cv::Scalar(10, 20, 30)).clone();
     frame.capturedAt = std::chrono::steady_clock::now();
@@ -92,14 +95,14 @@ void testRejectSequenceAndStaleFrames()
     AcquiredFrameStreamValidatorV1 validator;
     require(validator.accept(SessionStartedV1{1, "session", 3}).accepted(),
         "session should start");
-    require(validator.accept(makeFrame(2)).accepted(), "sequence 2 should be accepted");
-    require(validator.accept(makeFrame(2)).code == ContractValidationCode::InvalidSequence,
+    require(validator.accept(makeFrame(2, 3, "session")).accepted(), "sequence 2 should be accepted");
+    require(validator.accept(makeFrame(2, 3, "session")).code == ContractValidationCode::InvalidSequence,
         "duplicate sequence should be rejected");
-    auto stale = makeFrame(3);
+    auto stale = makeFrame(3, 3, "session");
     stale.generation = 2;
     require(validator.accept(stale).code == ContractValidationCode::StaleGeneration,
         "stale generation should be rejected");
-    auto wrongSession = makeFrame(3);
+    auto wrongSession = makeFrame(3, 3, "different-session");
     wrongSession.sessionId = "different-session";
     require(validator.accept(wrongSession).code == ContractValidationCode::SessionMismatch,
         "different session should be rejected");
