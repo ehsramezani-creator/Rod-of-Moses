@@ -23,7 +23,7 @@ LINK_CALL = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 ADD_SUBDIRECTORY = re.compile(
-    r"\badd_subdirectory\s*\(\s*([^\"'\s)]+)",
+    r'\badd_subdirectory\s*\(\s*"?([^"\s)]+)',
     re.IGNORECASE,
 )
 INCLUDE_DIRECTIVE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.MULTILINE)
@@ -77,9 +77,11 @@ def main() -> int:
 
         for match in ADD_SUBDIRECTORY.finditer(text):
             raw = match.group(1).replace("\\", "/")
-            if "$" in raw or raw.startswith("/"):
+            raw = raw.replace("${CMAKE_CURRENT_SOURCE_DIR}", parent)
+            raw = raw.replace("${CMAKE_CURRENT_LIST_DIR}", parent)
+            if "${" in raw or raw.startswith("/"):
                 continue
-            resolved = posixpath.normpath(posixpath.join(parent, raw))
+            resolved = posixpath.normpath(raw if raw.startswith(parent + "/") else posixpath.join(parent, raw))
             dependency = stage_number(resolved + "/CMakeLists.txt")
             if dependency is not None and dependency != owner:
                 edges.append({
