@@ -1,0 +1,54 @@
+name: v3.1 Stage Boundary Dependency Audit
+
+on:
+  push:
+    branches:
+      - v3.1
+    paths:
+      - ".github/scripts/audit-stage-boundaries.py"
+      - ".github/workflows/v3.1-stage-boundary-audit.yml"
+      - "stages/**"
+      - "gui/**"
+      - "comfile/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3.1-stage-boundary-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Static stage dependency boundary scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout v3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify branch and Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/v3.1"
+          python3 --version
+
+      - name: Scan direct stage dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/audit-stage-boundaries.py "$RUNNER_TEMP/stage-boundary-report.json"
+
+      - name: Upload stage boundary report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-v3.1-Stage-Boundary-Report
+          path: ${{ runner.temp }}/stage-boundary-report.json
+          if-no-files-found: warn
+          retention-days: 14
