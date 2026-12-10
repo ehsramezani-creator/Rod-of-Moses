@@ -29,7 +29,7 @@ Implement the real Application Runtime Bridge between the S01 Producer and S02 C
 ### Stage 3 — Migrate Windows and Non-Windows runtime paths
 Move both runtime paths to the new contract, remove direct S02 ownership/dependencies from S01, and preserve Direct, Recorded, and Webcam operation.
 
-**Status:** In progress. Both runtime paths are being redirected through the S01 contract publisher. Application Composition now owns the S02 consumer, runtime bridge, and S02 panel; direct S02 links and processor ownership are being removed from S01. Windows application/CapturePipeline tests and the Linux application build are included in CI validation for this migration.
+**Status:** Complete. The Windows `CapturePipeline` and non-Windows S01 runtime both publish through `S01ToS02ContractPublisher`. Application Composition creates the S02 consumer, runtime bridge, and S02 panel; S01 receives the panel only as an opaque widget. S01 has no direct S02 build/link dependency. Independent Stage GUI ownership remains in Stage 4. CI run 48485802167 succeeded: actual S01 Publisher → Runtime Bridge → S02 Consumer integration; isolated S01, S02, and S03 builds; Windows application composition build; 7/7 handoff/CapturePipeline tests; and Linux non-Windows application build.
 
 ### Stage 4 — Correct GUI boundaries
 Make each Stage GUI independent and move coordination between windows into Application Composition, while keeping source-selection locking owned by S01.
