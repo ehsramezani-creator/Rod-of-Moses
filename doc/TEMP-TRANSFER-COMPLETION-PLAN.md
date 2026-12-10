@@ -55,7 +55,13 @@ No source or CMake restructuring was justified by this audit. The existing `.git
 ### Stage 6 — Acceptance tests and completion declaration
 Run the required CI, real integration, input-source regression, and automated architecture-rule checks; prepare the final report and declare transfer completion when all five completion criteria are satisfied.
 
-**Status:** In progress. The Stage Boundary audit is being changed from report-only to an enforced CI check and enabled for this working branch. The existing successful Stage Isolation run 48487781934 remains the acceptance evidence for the unchanged application source; the new enforced architecture scan must pass before this stage can close.
+**Status:** Complete. The required acceptance evidence is:
+
+- Stage Isolation run [48487781934](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48487781934) succeeded on the Stage 4 implementation commit. Windows isolated builds and tests passed for S01 (15/15), S02 (12/12), and S03 (25/25); the independent S01-to-S02 contract test passed (1/1); the runtime-bridge integration suite passed (14/14); and the CapturePipeline/handoff regression suite passed (7/7). The Linux non-Windows application composition build also succeeded.
+- Earlier production-component integration run [48485802167](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48485802167) succeeded. Its S01 Publisher → Application Runtime Bridge → S02 Consumer integration test passed, alongside the isolated Stage suites and application builds.
+- The Stage Boundary Dependency Audit run [48493677295](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48493677295) succeeded on commit `9608ff1bd86a3ef88bd3e84bbf5f3c39b8c937d5`. It scanned 249 tracked files and 15 CMake files; found 3 adjacent dependency edges, 0 non-adjacent edges, and 0 forbidden S01-to-S02 implementation-coupling edges. The scanner now fails CI if either forbidden category is detected and runs on this working branch.
+
+The acceptance checks establish the Stage-based software transfer, the production publisher/bridge/consumer path, the independent GUI composition build, and the required automated regressions. CI compiles standalone source GUI utilities but does not operate physical capture devices; hardware-specific camera/device behavior is not claimed as proven by CI. This limitation does not leave an outstanding code-transfer or architecture task in the six-stage scope.
 
 ## Stop rule
 
