@@ -12,6 +12,11 @@ namespace adaptor
 AdaptorWindow::AdaptorWindow(QWidget* parent)
     : QWidget(parent)
 {
+    setWindowFlag(Qt::Window, true);
+    setWindowTitle(QStringLiteral("Adaptor"));
+    resize(520, 720);
+    setMinimumSize(420, 520);
+
     auto* mainLayout = new QVBoxLayout(this);
 
     auto* titleLabel = new QLabel("Video Stream Adaptor", this);

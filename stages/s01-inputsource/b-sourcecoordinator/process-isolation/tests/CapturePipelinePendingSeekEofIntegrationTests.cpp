@@ -196,7 +196,7 @@ int main(int argc, char** argv)
 
             case inputsource::CapturePipeline::EventType::Stopped:
             case inputsource::CapturePipeline::EventType::SourceLost:
-            case inputsource::CapturePipeline::EventType::AdaptorUpdated:
+            case inputsource::CapturePipeline::EventType::Initialized:
                 break;
             }
         },

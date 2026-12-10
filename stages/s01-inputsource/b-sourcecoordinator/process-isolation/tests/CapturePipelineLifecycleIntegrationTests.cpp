@@ -148,7 +148,7 @@ int main(int argc, char** argv)
             callbackAffinity = callbackAffinity &&
                 QThread::currentThread() == application.thread();
 
-            if (event.type != inputsource::CapturePipeline::EventType::AdaptorUpdated &&
+            if (event.type != inputsource::CapturePipeline::EventType::Initialized &&
                 event.epoch != expectedEpoch)
             {
                 ++staleEvents;
@@ -372,7 +372,7 @@ int main(int argc, char** argv)
                 }
                 break;
 
-            case inputsource::CapturePipeline::EventType::AdaptorUpdated:
+            case inputsource::CapturePipeline::EventType::Initialized:
                 break;
             }
         },

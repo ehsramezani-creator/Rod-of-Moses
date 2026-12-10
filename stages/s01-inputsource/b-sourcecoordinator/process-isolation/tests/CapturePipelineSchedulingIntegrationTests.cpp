@@ -159,7 +159,7 @@ int main(int argc, char** argv)
 
             case inputsource::CapturePipeline::EventType::Stopped:
             case inputsource::CapturePipeline::EventType::SeekCompleted:
-            case inputsource::CapturePipeline::EventType::AdaptorUpdated:
+            case inputsource::CapturePipeline::EventType::Initialized:
                 break;
             }
         });

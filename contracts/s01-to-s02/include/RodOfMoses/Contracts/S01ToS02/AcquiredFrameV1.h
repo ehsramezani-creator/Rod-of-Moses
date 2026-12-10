@@ -36,11 +36,47 @@ enum class SessionEndReasonV1 : std::uint8_t
     Replaced = 6
 };
 
+enum class SourceKindV1 : std::uint8_t
+{
+    Unknown = 0,
+    Camera = 1,
+    ScreenCapture = 2,
+    RecordedFile = 3,
+    NetworkStream = 4
+};
+
+enum class ConnectionKindV1 : std::uint8_t
+{
+    Unknown = 0,
+    USB = 1,
+    WiFi = 2,
+    Network = 3,
+    VirtualDevice = 4,
+    LocalDevice = 5,
+    File = 6
+};
+
+// Source facts required by S02, expressed without importing S01/FrameCore types.
+// These values describe the active session and remain stable for its lifetime.
+struct SourceMetadataV1
+{
+    std::string sourceName = "Unknown";
+    std::string displayName = "Unknown";
+    std::string sourceId;
+    SourceKindV1 sourceKind = SourceKindV1::Unknown;
+    ConnectionKindV1 connectionKind = ConnectionKindV1::Unknown;
+    std::string backendId;
+    bool available = true;
+    bool identityStable = false;
+    double nominalFps = 0.0;
+};
+
 struct SessionStartedV1
 {
     std::uint32_t contractVersion = AcquiredFrameContractVersion;
     std::string sessionId;
     std::uint64_t generation = 0;
+    SourceMetadataV1 source;
 };
 
 struct FrameAcquiredV1
@@ -49,6 +85,8 @@ struct FrameAcquiredV1
     std::string sessionId;
     std::uint64_t generation = 0;
     std::uint64_t sequence = 0;
+    // Optional source-position frame number; zero means use sequence.
+    std::uint64_t displayFrameNumber = 0;
     cv::Mat image;
     std::chrono::steady_clock::time_point capturedAt{};
     std::optional<MediaTimestampV1> mediaTimestamp;
@@ -62,6 +100,7 @@ struct FrameAcquiredV1
           sessionId(other.sessionId),
           generation(other.generation),
           sequence(other.sequence),
+          displayFrameNumber(other.displayFrameNumber),
           image(other.image.clone()),
           capturedAt(other.capturedAt),
           mediaTimestamp(other.mediaTimestamp)
@@ -77,6 +116,7 @@ struct FrameAcquiredV1
             sessionId = other.sessionId;
             generation = other.generation;
             sequence = other.sequence;
+            displayFrameNumber = other.displayFrameNumber;
             image = std::move(independentImage);
             capturedAt = other.capturedAt;
             mediaTimestamp = other.mediaTimestamp;
@@ -109,6 +149,7 @@ enum class ContractValidationCode
     StaleGeneration,
     InvalidImage,
     InvalidSequence,
+    InvalidSourceMetadata,
     InvalidEndReason
 };
 

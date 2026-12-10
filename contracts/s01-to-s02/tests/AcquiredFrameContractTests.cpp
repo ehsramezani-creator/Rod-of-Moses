@@ -49,6 +49,48 @@ void testValidLifecycleAndSequenceGaps()
     require(!validator.hasActiveSession(), "session should be inactive after end");
 }
 
+void testSourceMetadataAndDisplayFrameNumber()
+{
+    AcquiredFrameStreamValidatorV1 validator;
+    SessionStartedV1 start{1, "recorded-session", 1};
+    start.source.sourceName = "Recorded";
+    start.source.displayName = "sample.mp4";
+    start.source.sourceId = "media/sample.mp4";
+    start.source.sourceKind = SourceKindV1::RecordedFile;
+    start.source.connectionKind = ConnectionKindV1::File;
+    start.source.backendId = "OpenCV.VideoCapture";
+    start.source.available = true;
+    start.source.identityStable = true;
+    start.source.nominalFps = 29.97;
+
+    require(validator.accept(start).accepted(),
+        "valid source metadata should be accepted");
+
+    auto frame = makeFrame(1, 1, "recorded-session");
+    frame.displayFrameNumber = 120;
+    require(validator.accept(frame).accepted(),
+        "frame with source-position number should be accepted");
+
+    auto copied = frame;
+    require(copied.displayFrameNumber == 120,
+        "display frame number must survive contract value copies");
+}
+
+void testRejectInvalidSourceMetadata()
+{
+    AcquiredFrameStreamValidatorV1 validator;
+    SessionStartedV1 start{1, "session", 1};
+    start.source.sourceName.clear();
+    require(validator.accept(start).code == ContractValidationCode::InvalidSourceMetadata,
+        "empty source name should be rejected");
+
+    AcquiredFrameStreamValidatorV1 fpsValidator;
+    SessionStartedV1 invalidFps{1, "session", 1};
+    invalidFps.source.nominalFps = -1.0;
+    require(fpsValidator.accept(invalidFps).code == ContractValidationCode::InvalidSourceMetadata,
+        "negative nominal FPS should be rejected");
+}
+
 void testRejectUnsupportedVersion()
 {
     AcquiredFrameStreamValidatorV1 validator;
@@ -156,6 +198,8 @@ void testMediaTimestampIsSeparate()
 int main()
 {
     testValidLifecycleAndSequenceGaps();
+    testSourceMetadataAndDisplayFrameNumber();
+    testRejectInvalidSourceMetadata();
     testRejectUnsupportedVersion();
     testRejectInvalidStartAndNestedStart();
     testRejectInvalidImages();

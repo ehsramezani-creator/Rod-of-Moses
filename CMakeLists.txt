@@ -8,6 +8,8 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 qt_standard_project_setup()
 
 add_subdirectory(stages/s01-inputsource)
+add_subdirectory(stages/s02-adaptor/a-adaptor)
+add_subdirectory(app/runtime-bridge)
 add_subdirectory(stages/s03-algorithmintegration)
 
 qt_add_executable(InputSourceApp
@@ -19,6 +21,9 @@ target_link_libraries(InputSourceApp
         Qt6::Widgets
         InputSourceUi
         AlgorithmManagementUi
+        ApplicationRuntimeBridge
+        AdaptorContractConsumer
+        AdaptorUi
 )
 
 if(WIN32)

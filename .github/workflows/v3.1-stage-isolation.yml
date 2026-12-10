@@ -4,12 +4,15 @@ on:
   push:
     branches:
       - v3.1
+      - architecture/stage-gui-boundaries
     paths:
       - ".github/workflows/v3.1-stage-isolation.yml"
       - "stages/**"
       - "comfile/**"
       - "gui/**"
       - "contracts/**"
+      - "app/**"
+      - "CMakeLists.txt"
   workflow_dispatch:
 
 permissions:
@@ -35,8 +38,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REF -ne 'refs/heads/v3.1') {
-            throw "This validation must run on v3.1; actual ref: $env:GITHUB_REF"
+          $allowedRefs = @('refs/heads/v3.1', 'refs/heads/architecture/stage-gui-boundaries')
+          if ($env:GITHUB_REF -notin $allowedRefs) {
+            throw "This validation must run on v3.1 or architecture/stage-gui-boundaries; actual ref: $env:GITHUB_REF"
           }
           cmake --version
           if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
@@ -127,6 +131,26 @@ jobs:
           & ctest --test-dir $build -C Debug --output-on-failure --output-junit (Join-Path $report 's01-s02-contract-ctest.xml')
           if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 contract CTest failed: $LASTEXITCODE" }
 
+      - name: Build and test S01-to-S02 runtime bridge integration
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $build = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/s01-s02-runtime-bridge'
+          & cmake -S (Join-Path $env:GITHUB_WORKSPACE 'contracts/s01-to-s02') -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON -DROD_BUILD_S01_S02_RUNTIME_BRIDGE_TESTS=ON
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 runtime bridge configure failed: $LASTEXITCODE" }
+          & cmake --build $build --config Debug --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 runtime bridge build failed: $LASTEXITCODE" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $triplet 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          & ctest --test-dir $build -C Debug --output-on-failure --output-junit (Join-Path $report 's01-s02-runtime-bridge-ctest.xml')
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 runtime bridge CTest failed: $LASTEXITCODE" }
+
       - name: Configure, build and test isolated S01 modules
         id: s01
         shell: pwsh
@@ -152,6 +176,21 @@ jobs:
           add_subdirectory("__ROOT__/stages/s01-inputsource/a-webcam" Webcam)
           add_subdirectory("__ROOT__/stages/s01-inputsource/a-direct" Direct)
           add_subdirectory("__ROOT__/stages/s01-inputsource/b-sourcecoordinator/process-isolation" ProcessIsolation)
+
+          add_subdirectory("__ROOT__/contracts/s01-to-s02" S01ToS02Contract)
+          add_library(S01ToS02ContractPublisher STATIC
+              "__ROOT__/stages/s01-inputsource/b-sourcecoordinator/contract-publisher/src/S01ToS02ContractPublisher.cpp")
+          target_include_directories(S01ToS02ContractPublisher PUBLIC
+              "__ROOT__/stages/s01-inputsource/b-sourcecoordinator/contract-publisher/include"
+              "__ROOT__/comfile/common-module-code/frame-core/include")
+          target_link_libraries(S01ToS02ContractPublisher PUBLIC
+              FrameCore S01ToS02AcquiredFrameContract)
+          target_compile_features(S01ToS02ContractPublisher PUBLIC cxx_std_20)
+          add_executable(S01ToS02ContractPublisherTests
+              "__ROOT__/stages/s01-inputsource/b-sourcecoordinator/contract-publisher/tests/S01ToS02ContractPublisherTests.cpp")
+          target_link_libraries(S01ToS02ContractPublisherTests PRIVATE S01ToS02ContractPublisher)
+          target_compile_features(S01ToS02ContractPublisherTests PRIVATE cxx_std_20)
+          add_test(NAME S01ToS02ContractPublisherUnitTests COMMAND S01ToS02ContractPublisherTests)
 
           # Compile standalone GUI utilities that are conditionally excluded when
           # their modules are added beneath the main S01 CMake project. None are run.
@@ -313,6 +352,27 @@ jobs:
           "s03_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
           if ($code -ne 0) { throw "S03 isolated CTest failed: $code" }
 
+      - name: Configure and build composed Windows application and CapturePipeline tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $build = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/application-windows'
+          & cmake -S $env:GITHUB_WORKSPACE -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
+          if ($LASTEXITCODE -ne 0) { throw "Application composition configure failed: $LASTEXITCODE" }
+          & cmake --build $build --config Debug --target InputSourceApp DownstreamHandoffGateTests CapturePipelineIntegrationTests CapturePipelineLifecycleIntegrationTests CapturePipelineSchedulingIntegrationTests CapturePipelineFailureInjectionTests CapturePipelineNoFrameYetIntegrationTests CapturePipelinePendingSeekEofIntegrationTests --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "Application composition/CapturePipeline build failed: $LASTEXITCODE" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $triplet 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          $s01Build = Join-Path $build 'stages/s01-inputsource'
+          & ctest --test-dir $s01Build -C Debug -R '^(CapturePipeline|DownstreamHandoffGate)' --output-on-failure --parallel 2 --output-junit (Join-Path $report 'capture-pipeline-ctest.xml')
+          if ($LASTEXITCODE -ne 0) { throw "CapturePipeline CTest failed: $LASTEXITCODE" }
+
       - name: Write stage-isolation summary
         if: always()
         shell: pwsh
@@ -356,3 +416,31 @@ jobs:
           path: ${{ runner.temp }}/RodOfMoses-v3.1-stage-isolation/reports/
           if-no-files-found: warn
           retention-days: 14
+
+  nonwindows-application-build:
+    name: Linux non-Windows application composition build
+    if: github.ref == 'refs/heads/architecture/stage-gui-boundaries'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout v3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Qt and OpenCV build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev libopencv-dev ninja-build
+
+      - name: Configure non-Windows application composition
+        run: |
+          cmake -S . -B "$RUNNER_TEMP/rod-of-moses-linux" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=OFF \
+            -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
+
+      - name: Build non-Windows application composition
+        run: |
+          cmake --build "$RUNNER_TEMP/rod-of-moses-linux" --target InputSourceApp --parallel 2

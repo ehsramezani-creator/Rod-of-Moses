@@ -14,10 +14,10 @@ if(MSVC AND ROD_ENABLE_RELEASE_DIAGNOSTIC_SYMBOLS)
 endif()
 qt_standard_project_setup()
 if(BUILD_TESTING)
- add_executable(AdaptorForwardingGateTests b-sourcecoordinator/tests/AdaptorForwardingGateTests.cpp)
- target_include_directories(AdaptorForwardingGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src")
- target_compile_features(AdaptorForwardingGateTests PRIVATE cxx_std_20)
- add_test(NAME AdaptorForwardingGateUnitTests COMMAND AdaptorForwardingGateTests)
+ add_executable(DownstreamHandoffGateTests b-sourcecoordinator/tests/AdaptorForwardingGateTests.cpp)
+ target_include_directories(DownstreamHandoffGateTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src")
+ target_compile_features(DownstreamHandoffGateTests PRIVATE cxx_std_20)
+ add_test(NAME DownstreamHandoffGateUnitTests COMMAND DownstreamHandoffGateTests)
  add_executable(LifecycleTaskRunnerTests b-sourcecoordinator/tests/LifecycleTaskRunnerTests.cpp)
  target_include_directories(LifecycleTaskRunnerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src")
  target_link_libraries(LifecycleTaskRunnerTests PRIVATE Qt6::Core)
@@ -31,17 +31,35 @@ if(WIN32)
  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/a-direct" "${CMAKE_CURRENT_BINARY_DIR}/DirectCapture")
 endif()
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation" "${CMAKE_CURRENT_BINARY_DIR}/ProcessIsolation")
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor" "${CMAKE_CURRENT_BINARY_DIR}/Adaptor")
+
+# S01-owned producer boundary: depends on FrameCore and the neutral contract,
+# never on S02 implementation targets or headers.
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../contracts/s01-to-s02" "${CMAKE_CURRENT_BINARY_DIR}/S01ToS02Contract")
+add_library(S01ToS02ContractPublisher STATIC
+ b-sourcecoordinator/contract-publisher/src/S01ToS02ContractPublisher.cpp)
+target_include_directories(S01ToS02ContractPublisher PUBLIC
+ "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/contract-publisher/include"
+ "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include")
+target_link_libraries(S01ToS02ContractPublisher PUBLIC
+ FrameCore S01ToS02AcquiredFrameContract)
+target_compile_features(S01ToS02ContractPublisher PUBLIC cxx_std_20)
+if(BUILD_TESTING)
+ add_executable(S01ToS02ContractPublisherTests
+  b-sourcecoordinator/contract-publisher/tests/S01ToS02ContractPublisherTests.cpp)
+ target_link_libraries(S01ToS02ContractPublisherTests PRIVATE S01ToS02ContractPublisher)
+ target_compile_features(S01ToS02ContractPublisherTests PRIVATE cxx_std_20)
+ add_test(NAME S01ToS02ContractPublisherUnitTests COMMAND S01ToS02ContractPublisherTests)
+endif()
+
 if(WIN32)
  add_library(CapturePipeline STATIC b-sourcecoordinator/src/RecordedWorkerSession.cpp b-sourcecoordinator/src/CapturePipeline.cpp)
  target_include_directories(CapturePipeline PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/process-isolation/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../s02-adaptor/a-adaptor/include"
   ${OpenCV_INCLUDE_DIRS})
  target_link_libraries(CapturePipeline PUBLIC
-  Qt6::Core FrameCore Adaptor CaptureWorkerAsyncController ${OpenCV_LIBS})
+  Qt6::Core FrameCore S01ToS02ContractPublisher CaptureWorkerAsyncController ${OpenCV_LIBS})
  target_compile_features(CapturePipeline PUBLIC cxx_std_20)
  target_compile_definitions(CapturePipeline PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
  if(BUILD_TESTING)
@@ -117,6 +135,7 @@ target_include_directories(InputSourceUi
         "${CMAKE_CURRENT_SOURCE_DIR}/../../comfile/common-module-code/frame-core/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/a-webcam/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/a-recorded/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/b-sourcecoordinator/src"
         ${OpenCV_INCLUDE_DIRS}
 )
 target_link_libraries(InputSourceUi
@@ -124,8 +143,7 @@ target_link_libraries(InputSourceUi
         Qt6::Widgets
         FrameCore
         WebcamCapture
-        Adaptor
-        AdaptorUi
+        S01ToS02ContractPublisher
         ${OpenCV_LIBS}
 )
 if(NOT WIN32)

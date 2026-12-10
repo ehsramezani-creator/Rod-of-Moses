@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report-only audit of direct dependencies between non-adjacent stages."""
+"""Enforced audit of forbidden dependencies between implementation stages."""
 
 from __future__ import annotations
 
@@ -189,11 +189,12 @@ def main() -> int:
         "adjacentDependencyCount": len(adjacent),
         "nonAdjacentDependencyCount": len(non_adjacent),
         "s01ToS02ImplementationCouplingCount": len(s01_to_s02_implementation),
+        "forbiddenDependencyCount": len(non_adjacent) + len(s01_to_s02_implementation),
         "stageBoundaryAssessment": (
-            "warning" if non_adjacent or s01_to_s02_implementation else "pass"
+            "fail" if non_adjacent or s01_to_s02_implementation else "pass"
         ),
         "result": "warning" if non_adjacent or s01_to_s02_implementation else "pass",
-        "reportOnly": True,
+        "reportOnly": False,
         "edges": unique_edges,
         "adjacentDependencies": adjacent,
         "nonAdjacentDependencies": non_adjacent,
@@ -225,7 +226,10 @@ def main() -> int:
             f"{edge['kind']} in {edge['source_file']}"
         )
     print(f"Report: {output}")
-    print("This audit is report-only; it does not modify or block project builds.")
+    if non_adjacent or s01_to_s02_implementation:
+        print("FAIL: forbidden Stage implementation dependencies were detected.")
+        return 1
+    print("PASS: no forbidden Stage implementation dependencies were detected.")
     return 0
 
 

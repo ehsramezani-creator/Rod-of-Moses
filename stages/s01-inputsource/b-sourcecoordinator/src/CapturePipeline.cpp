@@ -2,7 +2,7 @@
 
 #ifdef _WIN32
 
-#include "AdaptorForwardingGate.h"
+#include "DownstreamHandoffGate.h"
 
 #include <QMetaObject>
 #include <QTimer>
@@ -56,11 +56,12 @@ framecore::SourceDescriptor descriptorFor(
 } // namespace
 
 CapturePipeline::CapturePipeline(QObject* presentationContext, EventHandler handler,
-    SessionFactory sessionFactory)
+    SessionFactory sessionFactory, S01ToS02ContractPublisher* contractPublisher)
     : QObject(nullptr),
       presentationContext_(presentationContext),
       eventHandler_(std::move(handler)),
-      sessionFactory_(std::move(sessionFactory))
+      sessionFactory_(std::move(sessionFactory)),
+      contractPublisher_(contractPublisher)
 {
     if (!sessionFactory_)
         sessionFactory_ = [] { return std::make_unique<CaptureWorkerSession>(); };
@@ -103,25 +104,12 @@ void CapturePipeline::initialize()
         timer_->setTimerType(Qt::PreciseTimer);
         QObject::connect(timer_.get(), &QTimer::timeout, this,
             [this] { requestFrameOnThread(); });
-        forwardingGate_ = std::make_unique<AdaptorForwardingGate>();
-        adaptor::ProcessingProfile profile;
-        adaptor::AlgorithmInputSpec inputSpec;
-        const auto configured = adaptorProcessor_.configure(profile, inputSpec);
-        initialized_ = configured.succeeded();
+        downstreamHandoffGate_ = std::make_unique<DownstreamHandoffGate>();
+        initialized_ = true;
+
         Event event;
-        event.epoch = epoch_;
-        if (!initialized_)
-        {
-            event.type = EventType::Error;
-            event.message = configured.errors.empty()
-                ? QStringLiteral("Adaptor pipeline initialization failed.")
-                : QString::fromStdString(configured.errors.front());
-        }
-        else
-        {
-            event.type = EventType::AdaptorUpdated;
-            event.message = QStringLiteral("Adaptor pipeline initialized.");
-        }
+        event.type = EventType::Initialized;
+        event.message = QStringLiteral("Capture pipeline initialized.");
         publish(std::move(event));
     });
 }
@@ -169,6 +157,15 @@ void CapturePipeline::openOnThread(
         publish(std::move(event));
         return;
     }
+    if (downstreamHandoffGate_ && downstreamHandoffGate_->isActive())
+    {
+        downstreamHandoffGate_->deactivate();
+        endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::Replaced);
+        publishDownstreamHandoffState();
+    }
+    else
+        endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::Replaced);
+
     playbackActive_ = false;
     if (timer_)
         timer_->stop();
@@ -232,6 +229,7 @@ void CapturePipeline::beginPendingOpen()
             if (!outcome.succeeded || !outcome.openInfo)
             {
                 Event event;
+                endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::SourceLost);
                 event.type = EventType::Error;
                 event.epoch = requestEpoch;
                 event.sourceLabel = sourceLabel;
@@ -335,6 +333,7 @@ void CapturePipeline::requestFrameOnThread()
                 if (timer_)
                     timer_->stop();
                 Event event;
+                endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::EndOfStream);
                 event.type = EventType::EndOfStream;
                 event.epoch = requestEpoch;
                 event.sourceLabel = latestSourceLabel_;
@@ -349,6 +348,7 @@ void CapturePipeline::requestFrameOnThread()
                 if (timer_)
                     timer_->stop();
                 Event event;
+                endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::SourceLost);
                 event.type = EventType::SourceLost;
                 event.epoch = requestEpoch;
                 event.sourceLabel = latestSourceLabel_;
@@ -368,6 +368,7 @@ void CapturePipeline::requestFrameOnThread()
                 if (timer_)
                     timer_->stop();
                 Event event;
+                endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::SourceLost);
                 event.type = EventType::Error;
                 event.epoch = requestEpoch;
                 event.sourceLabel = latestSourceLabel_;
@@ -382,6 +383,7 @@ void CapturePipeline::requestFrameOnThread()
             if (outcome.frame->descriptor.sourceGeneration != sourceGeneration_)
             {
                 pendingSeek_.reset();
+                endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::SourceLost);
                 Event event;
                 event.type = EventType::Error;
                 event.epoch = requestEpoch;
@@ -396,6 +398,7 @@ void CapturePipeline::requestFrameOnThread()
         }))
     {
         readPending_ = false;
+        endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::SourceLost);
         Event event;
         event.type = EventType::Error;
         event.epoch = requestEpoch;
@@ -436,49 +439,23 @@ void CapturePipeline::processFrame(CaptureWorkerSession::Frame frame)
         event.type = EventType::Frame;
         event.epoch = epoch_;
         event.sourceLabel = latestSourceLabel_;
-        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
+        event.downstreamHandoffActive = downstreamHandoffGate_ && downstreamHandoffGate_->isActive();
         event.frame = std::move(standardFrame);
         event.sourceDescriptor = latestSourceDescriptor_;
 
-        if (forwardingGate_ && forwardingGate_->isActive())
+        if (downstreamHandoffGate_ && downstreamHandoffGate_->isActive())
         {
-            std::uint64_t streamSequence = 0;
-            if (forwardingGate_->nextSequence(streamSequence))
-            {
-                framecore::StandardFrame adaptorFrame = *latestFrame_;
-                forwardingGate_->stampFrame(adaptorFrame, streamSequence);
-                const auto submitted = adaptorProcessor_.submitFrame(
-                    adaptorFrame, latestSourceDescriptor_, latestSourceLabel_, true);
-                if (submitted.succeeded())
-                {
-                    adaptor::NormalizedFrame normalized;
-                    while (adaptorProcessor_.tryGetNext(normalized))
-                        ++adaptorFramesPrepared_;
-                    event.adaptorInputInfo = adaptorProcessor_.inputInfo();
-                    event.adaptorStats = adaptorProcessor_.temporalStats();
-                    event.adaptorFramesPrepared = adaptorFramesPrepared_;
-                    event.adaptorForwarding = true;
-                }
-                else
-                {
-                    forwardingGate_->rollbackSequence(streamSequence);
-                    event.message = submitted.errors.empty()
-                        ? QStringLiteral("Adaptor rejected the source frame.")
-                        : QString::fromStdString(submitted.errors.front());
-                }
-            }
-            else
-            {
-                forwardingGate_->deactivate();
-                event.message = QStringLiteral("Adaptor sequence exhausted; forwarding paused.");
-            }
+            QString handoffError;
+            if (!publishFrameToDownstream(*latestFrame_, &handoffError))
+                event.message = std::move(handoffError);
         }
-        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
-        event.adaptorFramesPrepared = adaptorFramesPrepared_;
+        event.downstreamHandoffActive =
+            downstreamHandoffGate_ && downstreamHandoffGate_->isActive();
         publish(std::move(event));
     }
     catch (const std::exception& error)
     {
+        endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::SourceLost);
         Event event;
         event.type = EventType::Error;
         event.epoch = epoch_;
@@ -591,110 +568,141 @@ void CapturePipeline::dispatchPendingSeek()
     }
 }
 
-void CapturePipeline::setAdaptorActive(bool active)
+void CapturePipeline::setDownstreamHandoffActive(bool active)
 {
     post([this, active]
     {
-        if (!forwardingGate_)
+        if (!downstreamHandoffGate_)
             return;
+
+        QString message;
         if (active)
         {
             if (lockedAfterUnconfirmedShutdown_)
                 return;
-            if (latestFrame_)
+            if (!downstreamHandoffGate_->isActive())
+                downstreamHandoffGate_->activate();
+            if (downstreamHandoffGate_->isActive() && latestFrame_ &&
+                !submitLatestFrameToDownstream(&message))
             {
-                if (!forwardingGate_->isActive())
-                    forwardingGate_->activate();
-                if (forwardingGate_->isActive())
-                    submitLatestFrameToAdaptor();
+                if (message.isEmpty())
+                    message = QStringLiteral("Could not start downstream handoff.");
             }
         }
         else
         {
-            forwardingGate_->deactivate();
+            downstreamHandoffGate_->deactivate();
+            endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
         }
 
-        Event event;
-        event.type = EventType::AdaptorUpdated;
-        event.epoch = epoch_;
-        event.sourceLabel = latestSourceLabel_;
-        event.adaptorForwarding = forwardingGate_->isActive();
-        event.adaptorFramesPrepared = adaptorFramesPrepared_;
-        if (adaptorProcessor_.hasInputFrame())
-        {
-            event.adaptorInputInfo = adaptorProcessor_.inputInfo();
-            event.adaptorStats = adaptorProcessor_.temporalStats();
-        }
-        publish(std::move(event));
+        publishDownstreamHandoffState(std::move(message));
     });
 }
 
-void CapturePipeline::submitLatestFrameToAdaptor()
+bool CapturePipeline::beginDownstreamSession(QString* errorMessage)
 {
-    if (!latestFrame_ || !forwardingGate_ || !forwardingGate_->isActive())
-        return;
-    std::uint64_t streamSequence = 0;
-    if (!forwardingGate_->nextSequence(streamSequence))
-        return;
+    if (!contractPublisher_)
+    {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("S01 contract publisher is unavailable.");
+        return false;
+    }
+    if (contractPublisher_->hasActiveSession())
+        return true;
 
-    framecore::StandardFrame frame = *latestFrame_;
-    forwardingGate_->stampFrame(frame, streamSequence);
-    const auto result = adaptorProcessor_.submitFrame(
-        frame, latestSourceDescriptor_, latestSourceLabel_, true);
+    const auto result = contractPublisher_->beginSession(
+        latestSourceDescriptor_, latestSourceLabel_.toStdString(), sourceGeneration_);
     if (!result.succeeded())
     {
-        forwardingGate_->rollbackSequence(streamSequence);
-        Event event;
-        event.type = EventType::Error;
-        event.epoch = epoch_;
-        event.sourceLabel = latestSourceLabel_;
-        event.message = result.errors.empty()
-            ? QStringLiteral("Adaptor rejected the latest source frame.")
-            : QString::fromStdString(result.errors.front());
-        publish(std::move(event));
-        return;
+        if (errorMessage)
+            *errorMessage = QString::fromStdString(result.message);
+        return false;
+    }
+    return true;
+}
+
+void CapturePipeline::endDownstreamSession(
+    rod::contracts::s01s02::SessionEndReasonV1 reason)
+{
+    if (contractPublisher_ && contractPublisher_->hasActiveSession())
+        (void)contractPublisher_->endSession(reason);
+}
+
+bool CapturePipeline::publishFrameToDownstream(
+    const framecore::StandardFrame& sourceFrame,
+    QString* errorMessage)
+{
+    if (!downstreamHandoffGate_ || !downstreamHandoffGate_->isActive())
+        return false;
+    if (!beginDownstreamSession(errorMessage))
+    {
+        downstreamHandoffGate_->deactivate();
+        return false;
     }
 
-    adaptor::NormalizedFrame normalized;
-    while (adaptorProcessor_.tryGetNext(normalized))
-        ++adaptorFramesPrepared_;
+    std::uint64_t streamSequence = 0;
+    if (!downstreamHandoffGate_->nextSequence(streamSequence))
+    {
+        downstreamHandoffGate_->deactivate();
+        endDownstreamSession(
+            rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
+        if (errorMessage)
+            *errorMessage = QStringLiteral("Downstream sequence exhausted; handoff paused.");
+        return false;
+    }
 
+    framecore::StandardFrame forwardedFrame = sourceFrame;
+    downstreamHandoffGate_->stampFrame(forwardedFrame, streamSequence);
+    const auto result = contractPublisher_->publishFrame(
+        forwardedFrame, latestSourceDescriptor_);
+    if (!result.succeeded())
+    {
+        downstreamHandoffGate_->rollbackSequence(streamSequence);
+        if (errorMessage)
+            *errorMessage = QString::fromStdString(result.message);
+        return false;
+    }
+    return true;
+}
+
+bool CapturePipeline::submitLatestFrameToDownstream(QString* errorMessage)
+{
+    if (!latestFrame_ || !downstreamHandoffGate_ ||
+        !downstreamHandoffGate_->isActive())
+        return false;
+    return publishFrameToDownstream(*latestFrame_, errorMessage);
+}
+
+void CapturePipeline::publishDownstreamHandoffState(QString message)
+{
     Event event;
-    event.type = EventType::AdaptorUpdated;
+    event.type = EventType::DownstreamHandoffUpdated;
     event.epoch = epoch_;
     event.sourceLabel = latestSourceLabel_;
-    event.adaptorForwarding = true;
-    event.adaptorFramesPrepared = adaptorFramesPrepared_;
-    event.adaptorInputInfo = adaptorProcessor_.inputInfo();
-    event.adaptorStats = adaptorProcessor_.temporalStats();
+    event.message = std::move(message);
+    event.downstreamHandoffActive =
+        downstreamHandoffGate_ && downstreamHandoffGate_->isActive();
     publish(std::move(event));
 }
 
-void CapturePipeline::resetAdaptor()
+void CapturePipeline::resetDownstreamHandoff()
 {
     post([this]
     {
-        if (!forwardingGate_)
+        if (!downstreamHandoffGate_)
             return;
-        const bool wasActive = forwardingGate_->isActive();
-        adaptorProcessor_.disconnectSource();
-        adaptorFramesPrepared_ = 0;
-        forwardingGate_->resetSequence();
-        if (wasActive && latestFrame_)
-            submitLatestFrameToAdaptor();
 
-        Event event;
-        event.type = EventType::AdaptorUpdated;
-        event.epoch = epoch_;
-        event.sourceLabel = latestSourceLabel_;
-        event.adaptorForwarding = forwardingGate_->isActive();
-        event.adaptorFramesPrepared = adaptorFramesPrepared_;
-        if (adaptorProcessor_.hasInputFrame())
-        {
-            event.adaptorInputInfo = adaptorProcessor_.inputInfo();
-            event.adaptorStats = adaptorProcessor_.temporalStats();
-        }
-        publish(std::move(event));
+        const bool wasActive = downstreamHandoffGate_->isActive();
+        if (wasActive)
+            endDownstreamSession(
+                rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
+        downstreamHandoffGate_->resetSequence();
+
+        QString message;
+        if (wasActive && latestFrame_ &&
+            !submitLatestFrameToDownstream(&message) && message.isEmpty())
+            message = QStringLiteral("Could not restart the downstream stream.");
+        publishDownstreamHandoffState(std::move(message));
     });
 }
 
@@ -715,6 +723,12 @@ std::uint64_t CapturePipeline::shutdown()
 void CapturePipeline::stopOnThread(bool shuttingDown, std::uint64_t requestEpoch)
 {
     epoch_ = requestEpoch;
+    endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
+    if (downstreamHandoffGate_ && downstreamHandoffGate_->isActive())
+    {
+        downstreamHandoffGate_->deactivate();
+        publishDownstreamHandoffState();
+    }
     pendingOpen_.reset();
     pendingSeek_.reset();
     awaitingPresentationAck_ = false;
@@ -763,14 +777,14 @@ void CapturePipeline::retireCurrentSession()
     {
         retirementPending_ = false;
         lockedAfterUnconfirmedShutdown_ = true;
+        endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::RetirementFailed);
         pendingOpen_.reset();
         Event event;
         event.type = EventType::ShutdownFailed;
         event.epoch = epoch_;
         event.sourceLabel = latestSourceLabel_;
         event.message = QStringLiteral("Capture worker rejected shutdown; the session remains retained and source access is locked.");
-        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
-        event.adaptorFramesPrepared = adaptorFramesPrepared_;
+        event.downstreamHandoffActive = downstreamHandoffGate_ && downstreamHandoffGate_->isActive();
         publish(std::move(event));
     }
 }
@@ -781,6 +795,7 @@ void CapturePipeline::completeRetirement(CaptureWorkerSession::Outcome outcome)
     if (!outcome.succeeded)
     {
         lockedAfterUnconfirmedShutdown_ = true;
+        endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::RetirementFailed);
         Event event;
         event.type = EventType::ShutdownFailed;
         event.epoch = epoch_;
@@ -788,8 +803,7 @@ void CapturePipeline::completeRetirement(CaptureWorkerSession::Outcome outcome)
         event.message = QString::fromStdString(outcome.error.empty()
             ? "Capture worker termination was not confirmed; session state is retained."
             : outcome.error);
-        event.adaptorForwarding = forwardingGate_ && forwardingGate_->isActive();
-        event.adaptorFramesPrepared = adaptorFramesPrepared_;
+        event.downstreamHandoffActive = downstreamHandoffGate_ && downstreamHandoffGate_->isActive();
         publish(std::move(event));
         pendingOpen_.reset();
         return;

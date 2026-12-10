@@ -13,6 +13,12 @@ if(NOT TARGET FrameCore)
         "Adaptor requires the FrameCore target. Add comfile/common-module-code/frame-core before Adaptor.")
 endif()
 
+if(NOT TARGET S01ToS02AcquiredFrameContract)
+    add_subdirectory(
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../contracts/s01-to-s02"
+        "${CMAKE_CURRENT_BINARY_DIR}/S01ToS02Contract")
+endif()
+
 add_library(Adaptor STATIC
     include/Adaptor/FrameCoordinateTransform.h
     include/Adaptor/ProjectiveCoordinateTransform.h
@@ -41,6 +47,24 @@ target_link_libraries(Adaptor
 
 target_compile_features(Adaptor PUBLIC cxx_std_20)
 
+
+# The contract consumer is the S02-owned boundary adapter. It translates
+# contract values into S02's internal FrameCore representation and keeps
+# AdaptorProcessor private from the producer Stage.
+add_library(AdaptorContractConsumer STATIC
+    src/S01ToS02ContractConsumer.cpp
+)
+target_include_directories(AdaptorContractConsumer
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+target_link_libraries(AdaptorContractConsumer
+    PUBLIC
+        Adaptor
+        S01ToS02AcquiredFrameContract
+)
+target_compile_features(AdaptorContractConsumer PUBLIC cxx_std_20)
+
 # The Adaptor presentation belongs to S02. Consumers depend on this public UI
 # target rather than compiling S02-owned GUI sources inside another Stage.
 add_library(AdaptorUi STATIC
@@ -60,6 +84,21 @@ target_compile_features(AdaptorUi PUBLIC cxx_std_20)
 
 include(CTest)
 if(BUILD_TESTING)
+
+    add_executable(S01ToS02ContractConsumerTests
+        tests/S01ToS02ContractConsumerTests.cpp
+    )
+    target_link_libraries(S01ToS02ContractConsumerTests
+        PRIVATE
+            AdaptorContractConsumer
+            FrameCore
+    )
+    target_compile_features(S01ToS02ContractConsumerTests PRIVATE cxx_std_20)
+    add_test(
+        NAME S01ToS02ContractConsumerUnitTests
+        COMMAND S01ToS02ContractConsumerTests
+    )
+
     add_executable(InputFrameAdapterTests
         tests/InputFrameAdapterTests.cpp
     )
