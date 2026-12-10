@@ -121,6 +121,9 @@ jobs:
           $cmakeText = @'
           cmake_minimum_required(VERSION 3.25)
           project(RodOfMosesS01Isolation LANGUAGES CXX)
+          set(CMAKE_CXX_STANDARD 20)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          set(CMAKE_CXX_EXTENSIONS OFF)
           find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
           find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs highgui videoio)
           include(CTest)
@@ -138,7 +141,8 @@ jobs:
           target_link_libraries(DirectCaptureStandaloneCompileOnly PRIVATE
               Qt6::Widgets DirectCapture FrameCore windowsapp d3d11 dxgi)
           target_compile_definitions(DirectCaptureStandaloneCompileOnly PRIVATE
-              WIN32_LEAN_AND_MEAN NOMINMAX)
+              WIN32_LEAN_AND_MEAN NOMINMAX
+              _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 
           qt_add_executable(RecordedPlayerStandaloneCompileOnly
               "__ROOT__/gui/s01-inputsource/a-recorded/app/main.cpp"
