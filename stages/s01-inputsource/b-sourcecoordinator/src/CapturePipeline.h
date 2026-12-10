@@ -2,10 +2,8 @@
 
 #ifdef _WIN32
 
-#include "Adaptor/AdaptorProcessor.h"
-#include "AdaptorForwardingGate.h"
-#include "Adaptor/InputFrameInfo.h"
-#include "Adaptor/TemporalController.h"
+#include "DownstreamHandoffGate.h"
+#include "S01ToS02ContractPublisher.h"
 #include "FrameManager.h"
 #include "RecordedWorkerSession.h"
 
@@ -37,7 +35,8 @@ public:
         Stopped,
         ShutdownComplete,
         ShutdownFailed,
-        AdaptorUpdated
+        Initialized,
+        DownstreamHandoffUpdated
     };
 
     struct Event final
@@ -53,17 +52,15 @@ public:
         std::uint64_t seekRangeEndNanoseconds = 0;
         std::optional<framecore::StandardFrame> frame;
         framecore::SourceDescriptor sourceDescriptor;
-        std::optional<adaptor::InputFrameInfo> adaptorInputInfo;
-        adaptor::TemporalController::Stats adaptorStats;
-        std::uint64_t adaptorFramesPrepared = 0;
-        bool adaptorForwarding = false;
+        bool downstreamHandoffActive = false;
     };
 
     using EventHandler = std::function<void(Event)>;
     using SessionFactory = std::function<std::unique_ptr<CaptureWorkerSession>()>;
 
     CapturePipeline(QObject* presentationContext, EventHandler handler,
-                    SessionFactory sessionFactory = {});
+                    SessionFactory sessionFactory = {},
+                    S01ToS02ContractPublisher* contractPublisher = nullptr);
     ~CapturePipeline() override;
 
     CapturePipeline(const CapturePipeline&) = delete;
@@ -80,8 +77,8 @@ public:
               std::uint64_t rangeStartNanoseconds,
               std::uint64_t rangeEndNanoseconds,
               bool readAfter);
-    void setAdaptorActive(bool active);
-    void resetAdaptor();
+    void setDownstreamHandoffActive(bool active);
+    void resetDownstreamHandoff();
     std::uint64_t stop();
     std::uint64_t shutdown();
 
@@ -110,7 +107,12 @@ private:
     void requestFrameOnThread();
     void dispatchPendingSeek();
     void processFrame(CaptureWorkerSession::Frame frame);
-    void submitLatestFrameToAdaptor();
+    bool beginDownstreamSession(QString* errorMessage = nullptr);
+    void endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1 reason);
+    bool publishFrameToDownstream(const framecore::StandardFrame& frame,
+                                  QString* errorMessage = nullptr);
+    bool submitLatestFrameToDownstream(QString* errorMessage = nullptr);
+    void publishDownstreamHandoffState(QString message = {});
     void stopOnThread(bool shuttingDown, std::uint64_t requestEpoch);
     void completeRetirement(CaptureWorkerSession::Outcome outcome);
 
@@ -120,8 +122,8 @@ private:
     std::unique_ptr<CaptureWorkerSession> session_;
     std::unique_ptr<QTimer> timer_;
     framecore::FrameManager frameManager_;
-    adaptor::AdaptorProcessor adaptorProcessor_;
-    std::unique_ptr<AdaptorForwardingGate> forwardingGate_;
+    S01ToS02ContractPublisher* contractPublisher_ = nullptr;
+    std::unique_ptr<DownstreamHandoffGate> downstreamHandoffGate_;
     std::optional<framecore::StandardFrame> latestFrame_;
     framecore::SourceDescriptor latestSourceDescriptor_;
     QString latestSourceLabel_;
@@ -132,7 +134,6 @@ private:
     std::uint64_t sourceGeneration_ = 0;
     double nominalFps_ = 0.0;
     std::uint64_t processingSequence_ = 0;
-    std::uint64_t adaptorFramesPrepared_ = 0;
     bool initialized_ = false;
     bool readPending_ = false;
     bool awaitingPresentationAck_ = false;

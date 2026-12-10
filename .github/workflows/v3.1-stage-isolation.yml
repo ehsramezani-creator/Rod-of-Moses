@@ -11,6 +11,8 @@ on:
       - "comfile/**"
       - "gui/**"
       - "contracts/**"
+      - "app/**"
+      - "CMakeLists.txt"
   workflow_dispatch:
 
 permissions:
@@ -350,6 +352,27 @@ jobs:
           "s03_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
           if ($code -ne 0) { throw "S03 isolated CTest failed: $code" }
 
+      - name: Configure and build composed Windows application and CapturePipeline tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $build = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/application-windows'
+          & cmake -S $env:GITHUB_WORKSPACE -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
+          if ($LASTEXITCODE -ne 0) { throw "Application composition configure failed: $LASTEXITCODE" }
+          & cmake --build $build --config Debug --target InputSourceApp DownstreamHandoffGateTests CapturePipelineIntegrationTests CapturePipelineLifecycleIntegrationTests CapturePipelineSchedulingIntegrationTests CapturePipelineFailureInjectionTests CapturePipelineNoFrameYetIntegrationTests CapturePipelinePendingSeekEofIntegrationTests --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "Application composition/CapturePipeline build failed: $LASTEXITCODE" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $triplet 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          $s01Build = Join-Path $build 'stages/s01-inputsource'
+          & ctest --test-dir $s01Build -C Debug -R '^(CapturePipeline|DownstreamHandoffGate)' --output-on-failure --parallel 2 --output-junit (Join-Path $report 'capture-pipeline-ctest.xml')
+          if ($LASTEXITCODE -ne 0) { throw "CapturePipeline CTest failed: $LASTEXITCODE" }
+
       - name: Write stage-isolation summary
         if: always()
         shell: pwsh
@@ -393,3 +416,31 @@ jobs:
           path: ${{ runner.temp }}/RodOfMoses-v3.1-stage-isolation/reports/
           if-no-files-found: warn
           retention-days: 14
+
+  nonwindows-application-build:
+    name: Linux non-Windows application composition build
+    if: github.ref == 'refs/heads/architecture/stage-gui-boundaries'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout v3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Qt and OpenCV build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qt6-base-dev libopencv-dev ninja-build
+
+      - name: Configure non-Windows application composition
+        run: |
+          cmake -S . -B "$RUNNER_TEMP/rod-of-moses-linux" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=OFF \
+            -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
+
+      - name: Build non-Windows application composition
+        run: |
+          cmake --build "$RUNNER_TEMP/rod-of-moses-linux" --target InputSourceApp --parallel 2

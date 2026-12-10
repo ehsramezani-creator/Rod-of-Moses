@@ -40,11 +40,8 @@
 #include "WebcamFrameSource.h"
 #include "RecordedFrameSource.h"
 #include "FrameManager.h"
-#include "Adaptor/AdaptorProcessor.h"
-#include "Adaptor/AlgorithmInputSpec.h"
-#include "Adaptor/ProcessingProfile.h"
-#include "Adaptor/AdaptorWindow.h"
-#include "AdaptorForwardingGate.h"
+#include "DownstreamHandoffGate.h"
+#include "S01ToS02ContractPublisher.h"
 #include "InputSource/MainWindowFactory.h"
 #ifdef _WIN32
 #include "CapturePipeline.h"
@@ -274,8 +271,17 @@ static BOOL CALLBACK enumerateTopLevelWindows(HWND hwnd, LPARAM parameter)
 class MainWindow final : public QWidget
 {
 public:
-    explicit MainWindow(std::function<void()> onOpenAlgorithmManager, QWidget* parent = nullptr)
-        : QWidget(parent), onOpenAlgorithmManager_(std::move(onOpenAlgorithmManager))
+    explicit MainWindow(
+        std::function<void()> onOpenAlgorithmManager,
+        QWidget* downstreamPanel,
+        QPushButton* downstreamResetButton,
+        inputsource::S01ToS02ContractPublisher::EventHandler publishEvent,
+        QWidget* parent = nullptr)
+        : QWidget(parent),
+          onOpenAlgorithmManager_(std::move(onOpenAlgorithmManager)),
+          contractPublisher_(std::move(publishEvent)),
+          downstreamPanel_(downstreamPanel),
+          downstreamResetButton_(downstreamResetButton)
     {
         setWindowTitle(QStringLiteral("Rod of Moses — v") + QString::fromLatin1(INPUTSOURCE_APP_VERSION));
         resize(1000, 800);
@@ -404,21 +410,26 @@ public:
         livePreviewCheckBox_->setToolTip(
             "When disabled, skip preview image conversion and rendering while input processing continues.");
 
-        adaptorWindow_ = new adaptor::AdaptorWindow(this);
-        auto* adaptorScrollArea = new QScrollArea(this);
-        adaptorScrollArea->setWidgetResizable(true);
-        adaptorScrollArea->setMinimumWidth(340);
-        adaptorScrollArea->setWidget(adaptorWindow_);
-
-        auto* contentLayout = new QHBoxLayout();
-        contentLayout->addWidget(previewPanel, 3);
-        contentLayout->addWidget(adaptorScrollArea, 2);
-        mainLayout->addLayout(contentLayout, 1);
+        if (downstreamPanel_)
+        {
+            auto* adaptorScrollArea = new QScrollArea(this);
+            adaptorScrollArea->setWidgetResizable(true);
+            adaptorScrollArea->setMinimumWidth(340);
+            adaptorScrollArea->setWidget(downstreamPanel_);
+            auto* contentLayout = new QHBoxLayout();
+            contentLayout->addWidget(previewPanel, 3);
+            contentLayout->addWidget(adaptorScrollArea, 2);
+            mainLayout->addLayout(contentLayout, 1);
+        }
+        else
+        {
+            auto* contentLayout = new QHBoxLayout();
+            contentLayout->addWidget(previewPanel, 1);
+            mainLayout->addLayout(contentLayout, 1);
+        }
 
         statusLabel_ = new QLabel("Ready");
         mainLayout->addWidget(statusLabel_);
-        adaptorStatusLabel_ = new QLabel("Adaptor: initializing");
-        mainLayout->addWidget(adaptorStatusLabel_);
         auto* buttonLayout = new QHBoxLayout();
         algorithmManagerButton_ = new QPushButton("AlgorithmManager");
         algorithmManagerButton_->setEnabled(false);
@@ -443,11 +454,10 @@ public:
         statusRefreshTimer_->setInterval(500);
         connect(statusRefreshTimer_, &QTimer::timeout, this, [this]()
         {
-            updateAdaptorForwardingStatusWidgets();
+            updateDownstreamHandoffStatusWidgets();
         });
         statusRefreshTimer_->start();
         frameTimer_->setTimerType(Qt::PreciseTimer);
-        initializeAdaptor();
 
         startTimeSpinBox_->installEventFilter(this);
         endTimeSpinBox_->installEventFilter(this);
@@ -479,7 +489,7 @@ public:
         connect(algorithmManagerButton_, &QPushButton::clicked,
                 this, [this]() { openAlgorithmManagerWindow(); });
         connect(confirmButton_, &QPushButton::clicked,
-                this, [this]() { toggleAdaptorForwarding(); });
+                this, [this]() { toggleDownstreamHandoff(); });
         connect(browseVideoButton_, &QPushButton::clicked,
                 this, [this]() { browseRecorded(); });
         connect(stopButton_, &QPushButton::clicked, this, [this]()
@@ -501,14 +511,15 @@ public:
             }
 
             setSourceSelectionEnabled(true);
-            updateAdaptorButtonState();
+            updateDownstreamHandoffButtonState();
             statusLabel_->setText("Input source stopped. Adaptor data and results are retained.");
         });
 #ifndef _WIN32
         connect(frameTimer_, &QTimer::timeout, this, [this]() { updatePreview(); });
 #endif
-        connect(adaptorWindow_->resetButton(), &QPushButton::clicked,
-                this, [this]() { resetAdaptorStream(); });
+        if (downstreamResetButton_)
+            connect(downstreamResetButton_, &QPushButton::clicked,
+                    this, [this]() { resetDownstreamHandoff(); });
         connect(livePreviewCheckBox_, &QCheckBox::toggled, this, [this](bool enabled)
         {
             if (!enabled)
@@ -535,7 +546,7 @@ public:
             // Pause playback while the user scrubs so the preview follows the cursor.
             pauseSourcePlayback();
             playPauseButton_->setText("Play");
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
         });
         connect(timelineSlider_, &QSlider::sliderMoved, this, [this](int position)
         {
@@ -589,8 +600,8 @@ public:
         directWindowCombo_->setEnabled(false);
         refreshWindowsButton_->setEnabled(false);
         setRecordedControlsEnabled(false);
-        updateAdaptorForwardingStatus(false);
-        updateAdaptorButtonState();
+        updateDownstreamHandoffStatus(false);
+        updateDownstreamHandoffButtonState();
         discoverCameras();
 #ifdef _WIN32
         discoverWindows();
@@ -602,7 +613,7 @@ public:
             this, [this](inputsource::CapturePipeline::Event event)
             {
                 handlePipelineEvent(std::move(event));
-            });
+            }, {}, &contractPublisher_);
         capturePipeline_->moveToThread(&pipelineThread_);
         QObject::connect(&pipelineThread_, &QThread::finished,
             capturePipeline_, &QObject::deleteLater);
@@ -638,7 +649,7 @@ protected:
         {
             pauseSourcePlayback();
             playPauseButton_->setText("Play");
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
             activeRangeSpinBox_ = qobject_cast<QDoubleSpinBox*>(watched);
             setSliderToEndpoint(activeRangeSpinBox_->value() * 1000.0);
             updateTimelineMarkers();
@@ -651,7 +662,7 @@ protected:
 private:
     void closeEvent(QCloseEvent* event) override
     {
-        if (adaptorIsActive())
+        if (downstreamHandoffIsActive())
         {
             QMessageBox::information(this, "Adaptor Active",
                 "Deactivate Adaptor before closing the application.");
@@ -686,7 +697,6 @@ private:
     QPushButton* refreshCamerasButton_ = nullptr;
     QPushButton* confirmButton_ = nullptr;
     QPushButton* stopButton_ = nullptr;
-    adaptor::AdaptorWindow* adaptorWindow_ = nullptr;
     QWidget* offlineStatusWidget_ = nullptr;
     QWidget* onlineStatusWidget_ = nullptr;
     QLabel* offlineIconLabel_ = nullptr;
@@ -694,9 +704,10 @@ private:
     QCheckBox* livePreviewCheckBox_ = nullptr;
     QTimer* statusRefreshTimer_ = nullptr;
     std::function<void()> onOpenAlgorithmManager_;
+    inputsource::S01ToS02ContractPublisher contractPublisher_;
+    QWidget* downstreamPanel_ = nullptr;
+    QPushButton* downstreamResetButton_ = nullptr;
     QPushButton* algorithmManagerButton_ = nullptr;
-    QLabel* adaptorStatusLabel_ = nullptr;
-    std::uint64_t adaptorFramesPrepared_ = 0;
     QPushButton* playPauseButton_ = nullptr;
     QPushButton* browseVideoButton_ = nullptr;
     QPushButton* applyRangeButton_ = nullptr;
@@ -739,29 +750,28 @@ private:
     std::unique_ptr<recorded::RecordedFrameSource> recordedSource_;
     framecore::FrameManager frameManager_;
     std::uint64_t frameSequence_ = 0;
-    adaptor::AdaptorProcessor adaptorProcessor_;
-    inputsource::AdaptorForwardingGate adaptorForwardingGate_;
+    inputsource::DownstreamHandoffGate downstreamHandoffGate_;
 #endif
     QDoubleSpinBox* activeRangeSpinBox_ = nullptr;
     bool isSeeking_ = false;
-    bool adaptorForwardingActive_ = false;
+    bool downstreamHandoffActive_ = false;
     std::optional<framecore::StandardFrame> latestSourceFrame_;
     framecore::SourceDescriptor latestSourceDescriptor_;
     QString latestSourceLabel_;
     bool latestSourceConnected_ = false;
     std::uint64_t latestRecordedVideoFrameNumber_ = 0;
 
-    bool adaptorIsActive() const
+    bool downstreamHandoffIsActive() const
     {
 #ifdef _WIN32
-        return adaptorForwardingActive_;
+        return downstreamHandoffActive_;
 #else
-        return adaptorForwardingGate_.isActive();
+        return downstreamHandoffGate_.isActive();
 #endif
     }
 
-    bool canStopSource() const { return !adaptorIsActive() && !pipelineLocked_; }
-    bool canChangeSource() const { return !adaptorIsActive() && !pipelineLocked_; }
+    bool canStopSource() const { return !downstreamHandoffIsActive() && !pipelineLocked_; }
+    bool canChangeSource() const { return !downstreamHandoffIsActive() && !pipelineLocked_; }
 
     bool sourcePlaybackActive() const
     {
@@ -908,10 +918,13 @@ private:
 
     void handlePipelineEvent(inputsource::CapturePipeline::Event event)
     {
-        const bool pipelineInitializationEvent = event.epoch == 0 &&
-            (event.type == inputsource::CapturePipeline::EventType::AdaptorUpdated ||
-             event.type == inputsource::CapturePipeline::EventType::Error);
-        if (!pipelineInitializationEvent && event.epoch != pipelineRequestEpoch_)
+        if (event.type == inputsource::CapturePipeline::EventType::Initialized)
+        {
+            if (!event.message.isEmpty())
+                statusLabel_->setText(event.message);
+            return;
+        }
+        if (event.epoch != pipelineRequestEpoch_)
             return;
 
         switch (event.type)
@@ -971,7 +984,7 @@ private:
             refreshWindowsButton_->setEnabled(false);
             updateStopButtonState();
             updatePlaybackButtonState();
-            updateAdaptorButtonState();
+            updateDownstreamHandoffButtonState();
             break;
 
         case inputsource::CapturePipeline::EventType::SeekCompleted:
@@ -999,7 +1012,7 @@ private:
                     static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000);
                 startSourcePlayback(interval);
                 playPauseButton_->setText("Pause");
-                updateAdaptorForwardingStatusFromPlayback();
+                updateDownstreamHandoffStatusFromPlayback();
             }
             break;
 
@@ -1044,18 +1057,12 @@ private:
                     }
                 }
             }
-            adaptorForwardingActive_ = event.adaptorForwarding;
-            if (event.adaptorInputInfo)
-            {
-                adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
-                adaptorWindow_->setTemporalStats(event.adaptorStats);
-            }
-            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
-            setSourceSelectionEnabled(!adaptorForwardingActive_);
+            downstreamHandoffActive_ = event.downstreamHandoffActive;
+            setSourceSelectionEnabled(!downstreamHandoffActive_);
             if (!event.message.isEmpty())
-                adaptorStatusLabel_->setText(QStringLiteral("Adaptor: ") + event.message);
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
+                statusLabel_->setText(QStringLiteral("Adaptor: ") + event.message);
+            updateDownstreamHandoffButtonState();
+            updateDownstreamHandoffStatusFromPlayback();
             updatePlaybackButtonState();
             if (capturePipeline_ && presentationSequence != 0)
                 capturePipeline_->acknowledgeFrame(event.epoch, presentationSequence);
@@ -1067,7 +1074,7 @@ private:
             pauseSourcePlayback();
             playPauseButton_->setText("Play");
             setSliderToCurrentPosition();
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
             updatePlaybackButtonState();
             updateStopButtonState();
             statusLabel_->setText("End of selected video range. Press Play to replay the range.");
@@ -1104,7 +1111,7 @@ private:
             latestSourceDescriptor_ = {};
             latestSourceLabel_.clear();
             latestRecordedVideoFrameNumber_ = 0;
-            updateAdaptorButtonState();
+            updateDownstreamHandoffButtonState();
             setRecordedControlsEnabled(false);
             timelineSlider_->setValue(0);
             startTimeSpinBox_->setRange(0.0, 0.0);
@@ -1116,7 +1123,7 @@ private:
             setSourceSelectionEnabled(true);
             updatePlaybackButtonState();
             updateStopButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
             previewLabel_->setPixmap(QPixmap());
             previewLabel_->setText("Select an input source. Use Browse to load a recorded video.");
             statusLabel_->setText("Input source stopped. Adaptor data and results are retained.");
@@ -1129,30 +1136,23 @@ private:
 
         case inputsource::CapturePipeline::EventType::ShutdownFailed:
             pipelineLocked_ = true;
-            adaptorForwardingActive_ = event.adaptorForwarding;
-            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
+            downstreamHandoffActive_ = event.downstreamHandoffActive;
             statusLabel_->setText(QString("Capture worker shutdown failed; source access remains locked: %1")
                 .arg(event.message));
             pipelineShutdownComplete_ = false;
             setSourceSelectionEnabled(false);
-            updateAdaptorButtonState();
+            updateDownstreamHandoffButtonState();
             updatePlaybackButtonState();
             updateStopButtonState();
             break;
 
-        case inputsource::CapturePipeline::EventType::AdaptorUpdated:
-            if (!event.message.isEmpty() &&
-                event.message == QStringLiteral("Adaptor pipeline initialized."))
-                adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
-            adaptorForwardingActive_ = event.adaptorForwarding;
-            if (event.adaptorInputInfo)
-            {
-                adaptorWindow_->setInputFrameInfo(*event.adaptorInputInfo);
-                adaptorWindow_->setTemporalStats(event.adaptorStats);
-            }
-            adaptorFramesPrepared_ = event.adaptorFramesPrepared;
-            updateAdaptorForwardingStatusFromPlayback();
-            updateAdaptorButtonState();
+        case inputsource::CapturePipeline::EventType::DownstreamHandoffUpdated:
+            downstreamHandoffActive_ = event.downstreamHandoffActive;
+            setSourceSelectionEnabled(!downstreamHandoffActive_);
+            if (!event.message.isEmpty())
+                statusLabel_->setText(event.message);
+            updateDownstreamHandoffStatusFromPlayback();
+            updateDownstreamHandoffButtonState();
             break;
         }
     }
@@ -1196,34 +1196,34 @@ private:
         cameraCombo_->setEnabled(enabled && webcamOption_->isChecked() && !cameras_.empty());
         refreshCamerasButton_->setEnabled(enabled && webcamOption_->isChecked());
         browseVideoButton_->setEnabled(enabled && recordedOption_->isChecked() && !anySourceActive());
-        updateAdaptorButtonState();
+        updateDownstreamHandoffButtonState();
         updatePlaybackButtonState();
         updateStopButtonState();
     }
 
-    void updateAdaptorForwardingStatusWidgets()
+    void updateDownstreamHandoffStatusWidgets()
     {
         if (offlineStatusWidget_)
-            offlineStatusWidget_->setVisible(!adaptorForwardingActive_);
+            offlineStatusWidget_->setVisible(!downstreamHandoffActive_);
         if (onlineStatusWidget_)
-            onlineStatusWidget_->setVisible(adaptorForwardingActive_);
+            onlineStatusWidget_->setVisible(downstreamHandoffActive_);
     }
 
-    void updateAdaptorForwardingStatus(bool active)
+    void updateDownstreamHandoffStatus(bool active)
     {
-        adaptorForwardingActive_ = active;
-        updateAdaptorForwardingStatusWidgets();
+        downstreamHandoffActive_ = active;
+        updateDownstreamHandoffStatusWidgets();
     }
 
-    void updateAdaptorForwardingStatusFromPlayback()
+    void updateDownstreamHandoffStatusFromPlayback()
     {
-        updateAdaptorForwardingStatus(adaptorIsActive() && sourcePlaybackActive());
+        updateDownstreamHandoffStatus(downstreamHandoffIsActive() && sourcePlaybackActive());
     }
 
-    void updateAdaptorButtonState()
+    void updateDownstreamHandoffButtonState()
     {
         if (!confirmButton_) return;
-        const bool forwarding = adaptorIsActive();
+        const bool forwarding = downstreamHandoffIsActive();
         confirmButton_->setText(forwarding ? "Deactivate Adaptor" : "Active Adaptor");
         confirmButton_->setToolTip(forwarding
             ? "Temporarily stop sending new frames to Adaptor; previously received data and results are retained."
@@ -1262,96 +1262,141 @@ private:
         playPauseButton_->setText(sourcePlaybackActive() ? "Pause" : "Play");
     }
 
-    void submitLatestFrameToAdaptor()
+#ifndef _WIN32
+    bool beginDownstreamSession()
+    {
+        if (contractPublisher_.hasActiveSession())
+            return true;
+        const auto result = contractPublisher_.beginSession(
+            latestSourceDescriptor_, latestSourceLabel_.toStdString());
+        if (!result.succeeded())
+        {
+            statusLabel_->setText(QStringLiteral("Downstream handoff could not start: %1")
+                .arg(QString::fromStdString(result.message)));
+            return false;
+        }
+        return true;
+    }
+
+    void endDownstreamSession(
+        rod::contracts::s01s02::SessionEndReasonV1 reason)
+    {
+        if (contractPublisher_.hasActiveSession())
+            (void)contractPublisher_.endSession(reason);
+    }
+
+    bool publishFrameToDownstream(
+        const framecore::StandardFrame& sourceFrame,
+        const framecore::SourceDescriptor& sourceDescriptor)
+    {
+        if (!downstreamHandoffGate_.isActive() || !beginDownstreamSession())
+            return false;
+
+        std::uint64_t streamSequence = 0;
+        if (!downstreamHandoffGate_.nextSequence(streamSequence))
+        {
+            downstreamHandoffGate_.deactivate();
+            endDownstreamSession(
+                rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
+            setSourceSelectionEnabled(true);
+            updateDownstreamHandoffButtonState();
+            updateDownstreamHandoffStatus(false);
+            statusLabel_->setText("Downstream sequence exhausted; handoff paused.");
+            return false;
+        }
+
+        framecore::StandardFrame forwardedFrame = sourceFrame;
+        downstreamHandoffGate_.stampFrame(forwardedFrame, streamSequence);
+        const auto result = contractPublisher_.publishFrame(
+            forwardedFrame, sourceDescriptor);
+        if (!result.succeeded())
+        {
+            downstreamHandoffGate_.rollbackSequence(streamSequence);
+            statusLabel_->setText(QStringLiteral("Downstream frame was rejected: %1")
+                .arg(QString::fromStdString(result.message)));
+            return false;
+        }
+        return true;
+    }
+#endif
+
+    void submitLatestFrameToDownstream()
     {
 #ifdef _WIN32
         if (capturePipeline_ && latestSourceFrame_ && latestSourceConnected_)
-            capturePipeline_->setAdaptorActive(true);
+            capturePipeline_->setDownstreamHandoffActive(true);
 #else
-        if (!latestSourceFrame_ || !latestSourceConnected_ ||
-            !adaptorForwardingGate_.isActive())
-            return;
-        std::uint64_t streamSequence = 0;
-        if (!adaptorForwardingGate_.nextSequence(streamSequence))
-        {
-            adaptorForwardingGate_.deactivate();
-            setSourceSelectionEnabled(true);
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatus(false);
-            adaptorStatusLabel_->setText("Adaptor: sequence exhausted; forwarding paused");
-            return;
-        }
-        framecore::StandardFrame streamFrame = *latestSourceFrame_;
-        adaptorForwardingGate_.stampFrame(streamFrame, streamSequence);
-        if (!submitFrameToAdaptor(
-                streamFrame, latestSourceDescriptor_, latestSourceLabel_, latestSourceConnected_))
-            adaptorForwardingGate_.rollbackSequence(streamSequence);
+        if (latestSourceFrame_ && latestSourceConnected_ &&
+            downstreamHandoffGate_.isActive())
+            (void)publishFrameToDownstream(*latestSourceFrame_, latestSourceDescriptor_);
 #endif
     }
 
-    void toggleAdaptorForwarding()
+    void toggleDownstreamHandoff()
     {
 #ifdef _WIN32
-        if (pipelineLocked_ && !adaptorIsActive())
+        if (pipelineLocked_ && !downstreamHandoffIsActive())
         {
             QMessageBox::warning(this, "Capture Worker Locked",
-                "The previous worker could not be confirmed terminated. New capture and Adaptor activation are disabled.");
+                "The previous worker could not be confirmed terminated. New capture and downstream handoff activation are disabled.");
             return;
         }
-        if (adaptorIsActive())
+        if (downstreamHandoffIsActive())
         {
             if (capturePipeline_)
-                capturePipeline_->setAdaptorActive(false);
-            adaptorForwardingActive_ = false;
+                capturePipeline_->setDownstreamHandoffActive(false);
+            downstreamHandoffActive_ = false;
             setSourceSelectionEnabled(true);
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
-            statusLabel_->setText("Adaptor forwarding paused. Source selection is unlocked; previous Adaptor data and results are retained.");
+            updateDownstreamHandoffButtonState();
+            updateDownstreamHandoffStatusFromPlayback();
+            statusLabel_->setText("Downstream handoff paused. Source selection is unlocked; previously received data is retained.");
             return;
         }
         if (!latestSourceFrame_ || !latestSourceConnected_)
         {
-            QMessageBox::information(this, "Adaptor Input",
-                "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
+            QMessageBox::information(this, "Downstream Input",
+                "Start the selected source and wait for its first preview frame before activating downstream handoff.");
             return;
         }
         if (!capturePipeline_)
             return;
-        capturePipeline_->setAdaptorActive(true);
-        adaptorForwardingActive_ = true;
+        capturePipeline_->setDownstreamHandoffActive(true);
+        downstreamHandoffActive_ = true;
         setSourceSelectionEnabled(false);
-        updateAdaptorButtonState();
-        updateAdaptorForwardingStatusFromPlayback();
-        statusLabel_->setText("Adaptor forwarding active. Press Deactivate Adaptor to pause delivery.");
+        updateDownstreamHandoffButtonState();
+        updateDownstreamHandoffStatusFromPlayback();
+        statusLabel_->setText("Downstream handoff active. Deactivate it before changing the source.");
 #else
-        if (adaptorForwardingGate_.isActive())
+        if (downstreamHandoffGate_.isActive())
         {
-            adaptorForwardingGate_.deactivate();
+            downstreamHandoffGate_.deactivate();
+            endDownstreamSession(
+                rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
             setSourceSelectionEnabled(true);
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
-            statusLabel_->setText("Adaptor forwarding paused. Source selection is unlocked; previous Adaptor data and results are retained.");
+            updateDownstreamHandoffButtonState();
+            updateDownstreamHandoffStatusFromPlayback();
+            statusLabel_->setText("Downstream handoff paused. Source selection is unlocked; previously received data is retained.");
             return;
         }
         if (!latestSourceFrame_ || !latestSourceConnected_)
         {
-            QMessageBox::information(this, "Adaptor Input",
-                "Start the selected source with Play and wait for its first preview frame before activating Adaptor.");
+            QMessageBox::information(this, "Downstream Input",
+                "Start the selected source and wait for its first preview frame before activating downstream handoff.");
             return;
         }
-        if (!adaptorForwardingGate_.activate()) return;
+        if (!downstreamHandoffGate_.activate())
+            return;
         setSourceSelectionEnabled(false);
-        submitLatestFrameToAdaptor();
-        updateAdaptorButtonState();
-        updateAdaptorForwardingStatusFromPlayback();
-        statusLabel_->setText(
-            "Adaptor forwarding active. Press Deactivate Adaptor to pause delivery without clearing prior data.");
+        submitLatestFrameToDownstream();
+        updateDownstreamHandoffButtonState();
+        updateDownstreamHandoffStatusFromPlayback();
+        statusLabel_->setText("Downstream handoff active. Deactivate it before changing the source.");
 #endif
     }
 
     void openAlgorithmManagerWindow()
     {
-        if (!adaptorIsActive() || !onOpenAlgorithmManager_)
+        if (!downstreamHandoffIsActive() || !onOpenAlgorithmManager_)
             return;
 
         onOpenAlgorithmManager_();
@@ -1489,7 +1534,7 @@ private:
             playPauseButton_->setText("Pause");
             updateStopButtonState();
             updatePlaybackButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
             statusLabel_->setText("WEBCam preview running.");
             return;
         }
@@ -1532,7 +1577,7 @@ private:
             startSourcePlayback(30);
             playPauseButton_->setText("Pause");
             updatePlaybackButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
         }
         catch (const std::exception& error)
         {
@@ -1713,7 +1758,7 @@ private:
             playPauseButton_->setText("Play");
             showNextRecordedFrame();
             updateStopButtonState();
-            updateAdaptorForwardingStatus(false);
+            updateDownstreamHandoffStatus(false);
             updatePlaybackButtonState();
             statusLabel_->setText(
                 "Recorded video loaded and paused. Press Play for preview; Active Adaptor starts forwarding.");
@@ -1739,7 +1784,7 @@ private:
         {
             pauseSourcePlayback();
             playPauseButton_->setText("Play");
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
             statusLabel_->setText("Input source paused.");
             updatePlaybackButtonState();
             updateStopButtonState();
@@ -1753,7 +1798,7 @@ private:
             {
                 startSourcePlayback(30);
                 playPauseButton_->setText("Pause");
-                updateAdaptorForwardingStatusFromPlayback();
+                updateDownstreamHandoffStatusFromPlayback();
             }
             else
                 startDirect();
@@ -1793,7 +1838,7 @@ private:
                 static_cast<int>(std::lround(1000.0 / validatedRecordedFps())), 1, 1000));
             playPauseButton_->setText("Pause");
             updateStopButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
             statusLabel_->setText("Recorded preview playing.");
             updatePlaybackButtonState();
             return;
@@ -1802,7 +1847,7 @@ private:
             {
                 startSourcePlayback(30);
                 playPauseButton_->setText("Pause");
-                updateAdaptorForwardingStatusFromPlayback();
+                updateDownstreamHandoffStatusFromPlayback();
             }
             else
                 startCamera();
@@ -1827,7 +1872,7 @@ private:
         }
         pauseSourcePlayback();
         playPauseButton_->setText("Play");
-        updateAdaptorForwardingStatusFromPlayback();
+        updateDownstreamHandoffStatusFromPlayback();
         activeRangeSpinBox_ = nullptr;
 #ifdef _WIN32
         requestRecordedSeek(startMs, startMs, endMs, true, true);
@@ -1884,7 +1929,7 @@ private:
             return;
         pauseSourcePlayback();
         playPauseButton_->setText("Play");
-        updateAdaptorForwardingStatusFromPlayback();
+        updateDownstreamHandoffStatusFromPlayback();
         const double targetMs = std::clamp(positionToMilliseconds(sliderPosition),
             recordedRangeStartMilliseconds(), std::max(recordedRangeStartMilliseconds(),
                 recordedRangeEndMilliseconds() - 0.001));
@@ -1954,7 +1999,8 @@ private:
         if (recordedSource_) { showNextRecordedFrame(); return; }
         if (!webcamSource_ || !webcamSource_->isOpened())
         {
-            updateAdaptorForwardingStatus(false);
+            endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::SourceLost);
+            updateDownstreamHandoffStatus(false);
             stopCamera();
             statusLabel_->setText("Camera is not available.");
             return;
@@ -1973,8 +2019,8 @@ private:
             }
             showFrame(standardFrame, webcamSource_->descriptor(), "WEBCam", webcamSource_->isOpened());
             latestSourceFrame_ = std::move(standardFrame);
-            updateAdaptorButtonState();
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffButtonState();
+            updateDownstreamHandoffStatusFromPlayback();
         }
         catch (const std::exception& error)
         {
@@ -2003,10 +2049,11 @@ private:
             framecore::RawFrame rawFrame;
             if (!recordedSource_->read(rawFrame))
             {
+                endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::EndOfStream);
                 frameTimer_->stop();
                 playPauseButton_->setText("Play");
                 setSliderToCurrentPosition();
-                updateAdaptorForwardingStatusFromPlayback();
+                updateDownstreamHandoffStatusFromPlayback();
                 updatePlaybackButtonState();
                 updateStopButtonState();
                 statusLabel_->setText("End of selected video range. Press Play to replay the range.");
@@ -2023,7 +2070,7 @@ private:
             }
             showFrame(standardFrame, recordedSource_->descriptor(), "Recorded", recordedSource_->isOpened());
             latestSourceFrame_ = std::move(standardFrame);
-            updateAdaptorButtonState();
+            updateDownstreamHandoffButtonState();
             if (!isSeeking_ && !activeRangeSpinBox_)
                 setSliderToCurrentPosition();
             const double pos = recordedSource_->positionMilliseconds() / 1000.0;
@@ -2032,63 +2079,19 @@ private:
                 .arg(recordedSource_->rangeStartMilliseconds() / 1000.0, 0, 'f', 3)
                 .arg(recordedSource_->rangeEndMilliseconds() / 1000.0, 0, 'f', 3)
                 .arg(latestRecordedVideoFrameNumber_));
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
         }
         catch (const std::exception& error)
         {
             frameTimer_->stop();
             playPauseButton_->setText("Play");
-            updateAdaptorForwardingStatusFromPlayback();
+            updateDownstreamHandoffStatusFromPlayback();
             updatePlaybackButtonState();
             QMessageBox::critical(this, "Video Error",
                 QString("Could not process recorded video frame:\n%1").arg(QString::fromLocal8Bit(error.what())));
         }
 #endif
     }
-
-    void initializeAdaptor()
-    {
-#ifdef _WIN32
-        adaptorStatusLabel_->setText("Adaptor: initializing on the capture pipeline thread");
-#else
-        adaptor::ProcessingProfile profile;
-        adaptor::AlgorithmInputSpec inputSpec;
-        const auto configured = adaptorProcessor_.configure(profile, inputSpec);
-        if (!configured.succeeded())
-        {
-            adaptorStatusLabel_->setText("Adaptor: configuration failed");
-            return;
-        }
-
-        adaptorStatusLabel_->setText("Adaptor: ready; activate to process normalized frames");
-#endif
-    }
-
-#ifndef _WIN32
-    bool submitFrameToAdaptor(
-        const framecore::StandardFrame& frame,
-        const framecore::SourceDescriptor& sourceDescriptor,
-        const QString& sourceLabel,
-        bool sourceConnected)
-    {
-        const auto adaptorResult = adaptorProcessor_.submitFrame(
-            frame, sourceDescriptor, sourceLabel, sourceConnected);
-        if (adaptorResult.succeeded())
-        {
-            adaptorWindow_->setInputFrameInfo(adaptorProcessor_.inputInfo());
-            adaptor::NormalizedFrame normalizedFrame;
-            while (adaptorProcessor_.tryGetNext(normalizedFrame))
-                ++adaptorFramesPrepared_;
-            adaptorWindow_->setTemporalStats(adaptorProcessor_.temporalStats());
-            adaptorStatusLabel_->setText(QString("Adaptor: %1 normalized frame(s) prepared")
-                .arg(adaptorFramesPrepared_));
-            return true;
-        }
-
-        adaptorStatusLabel_->setText("Adaptor: rejected input frame");
-        return false;
-    }
-#endif
 
     void renderPreviewFrame(const framecore::StandardFrame& frame)
     {
@@ -2112,26 +2115,9 @@ private:
         latestSourceLabel_ = sourceLabel;
         latestSourceConnected_ = sourceConnected;
 #ifndef _WIN32
-        if (adaptorForwardingGate_.isActive())
-        {
-            std::uint64_t streamSequence = 0;
-            if (adaptorForwardingGate_.nextSequence(streamSequence))
-            {
-                framecore::StandardFrame adaptorFrame = standardFrame;
-                adaptorForwardingGate_.stampFrame(adaptorFrame, streamSequence);
-                if (!submitFrameToAdaptor(
-                        adaptorFrame, sourceDescriptor, sourceLabel, sourceConnected))
-                    adaptorForwardingGate_.rollbackSequence(streamSequence);
-            }
-            else
-            {
-                adaptorForwardingGate_.deactivate();
-                setSourceSelectionEnabled(true);
-                updateAdaptorButtonState();
-                updateAdaptorForwardingStatus(false);
-                adaptorStatusLabel_->setText("Adaptor: sequence exhausted; forwarding paused");
-            }
-        }
+        if (downstreamHandoffGate_.isActive() &&
+            !publishFrameToDownstream(standardFrame, sourceDescriptor))
+            updateDownstreamHandoffButtonState();
 #endif
         renderPreviewFrame(standardFrame);
         if (sourceLabel != "Recorded")
@@ -2144,39 +2130,42 @@ private:
 
 
 
-    void completeAdaptorStreamReset(bool wasForwarding, bool resumeForwarding = true)
+    void completeDownstreamHandoffReset(bool wasForwarding, bool resumeForwarding = true)
     {
 #ifdef _WIN32
         if (capturePipeline_)
-            capturePipeline_->resetAdaptor();
-        adaptorWindow_->clearInputFrameInfo();
-        adaptorFramesPrepared_ = 0;
-        updateAdaptorButtonState();
-        updateAdaptorForwardingStatusFromPlayback();
-        adaptorStatusLabel_->setText(wasForwarding && resumeForwarding
-            ? "Adaptor: stream reset; forwarding resumed from sequence 1"
-            : "Adaptor: input reset; forwarding remains inactive");
+            capturePipeline_->resetDownstreamHandoff();
+        updateDownstreamHandoffButtonState();
+        updateDownstreamHandoffStatusFromPlayback();
+        statusLabel_->setText(wasForwarding && resumeForwarding
+            ? "Downstream stream reset; forwarding resumed from sequence 1"
+            : "Downstream input reset; forwarding remains inactive");
 #else
-        setSourceSelectionEnabled(!adaptorForwardingGate_.isActive());
-        adaptorProcessor_.disconnectSource();
-        adaptorWindow_->clearInputFrameInfo();
-        adaptorFramesPrepared_ = 0;
-        adaptorForwardingGate_.resetSequence();
+        if (wasForwarding)
+            endDownstreamSession(
+                rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
+        downstreamHandoffGate_.resetSequence();
         if (resumeForwarding && wasForwarding &&
             latestSourceFrame_ && latestSourceConnected_)
-            submitLatestFrameToAdaptor();
-        updateAdaptorButtonState();
-        updateAdaptorForwardingStatusFromPlayback();
-        adaptorStatusLabel_->setText(wasForwarding && resumeForwarding
-            ? "Adaptor: stream reset; forwarding resumed from sequence 1"
-            : "Adaptor: input reset; forwarding remains inactive");
+        {
+            if (!beginDownstreamSession() ||
+                !publishFrameToDownstream(*latestSourceFrame_, latestSourceDescriptor_))
+                statusLabel_->setText("Downstream stream reset could not be completed.");
+        }
+        setSourceSelectionEnabled(!downstreamHandoffGate_.isActive());
+        updateDownstreamHandoffButtonState();
+        updateDownstreamHandoffStatusFromPlayback();
+        if (wasForwarding && resumeForwarding)
+            statusLabel_->setText("Downstream stream reset; forwarding resumed from sequence 1");
+        else
+            statusLabel_->setText("Downstream input reset; forwarding remains inactive");
 #endif
     }
 
-    void resetAdaptorStream()
+    void resetDownstreamHandoff()
     {
-        const bool wasForwarding = adaptorIsActive();
-        completeAdaptorStreamReset(wasForwarding);
+        const bool wasForwarding = downstreamHandoffIsActive();
+        completeDownstreamHandoffReset(wasForwarding);
     }
 
     void stopCamera()
@@ -2191,6 +2180,7 @@ private:
 #else
         if (webcamSource_)
         {
+            endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
             webcamSource_->close();
             webcamSource_.reset();
         }
@@ -2203,7 +2193,7 @@ private:
         {
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
-            updateAdaptorButtonState();
+            updateDownstreamHandoffButtonState();
             if (previewLabel_)
             {
                 previewLabel_->setPixmap(QPixmap());
@@ -2213,7 +2203,7 @@ private:
             if (statusLabel_) statusLabel_->setText("Ready");
         }
         if (playPauseButton_) { playPauseButton_->setText("Play"); updatePlaybackButtonState(); }
-        updateAdaptorForwardingStatusFromPlayback();
+        updateDownstreamHandoffStatusFromPlayback();
 #endif
     }
 
@@ -2223,7 +2213,7 @@ private:
         if (playPauseButton_) playPauseButton_->setText("Play");
         updatePlaybackButtonState();
         updateStopButtonState();
-        updateAdaptorForwardingStatusFromPlayback();
+        updateDownstreamHandoffStatusFromPlayback();
         statusLabel_->setText(
             "Recorded playback stopped. The loaded video, preview position and Adaptor data are retained.");
     }
@@ -2240,13 +2230,14 @@ private:
 #else
         if (recordedSource_)
         {
+            endDownstreamSession(rod::contracts::s01s02::SessionEndReasonV1::UserStopped);
             recordedSource_->close();
             recordedSource_.reset();
         }
         if (frameTimer_ && !webcamSource_ && !directSourceActive()) frameTimer_->stop();
         latestSourceFrame_.reset();
         latestSourceConnected_ = false;
-        updateAdaptorButtonState();
+        updateDownstreamHandoffButtonState();
         latestSourceDescriptor_ = {};
         latestSourceLabel_.clear();
         latestRecordedVideoFrameNumber_ = 0;
@@ -2278,7 +2269,7 @@ private:
         }
         if (statusLabel_ && !webcamSource_ && !directSourceActive()) statusLabel_->setText("Ready");
         updatePlaybackButtonState();
-        updateAdaptorForwardingStatusFromPlayback();
+        updateDownstreamHandoffStatusFromPlayback();
 #endif
     }
 
@@ -2302,7 +2293,7 @@ private:
         {
             latestSourceFrame_.reset();
             latestSourceConnected_ = false;
-            updateAdaptorButtonState();
+            updateDownstreamHandoffButtonState();
             if (previewLabel_)
             {
                 previewLabel_->setPixmap(QPixmap());
@@ -2313,7 +2304,7 @@ private:
             if (statusLabel_) statusLabel_->setText("Ready");
         }
         if (playPauseButton_) { playPauseButton_->setText("Play"); updatePlaybackButtonState(); }
-        updateAdaptorForwardingStatusFromPlayback();
+        updateDownstreamHandoffStatusFromPlayback();
 #endif
     }
 };
@@ -2321,9 +2312,17 @@ private:
 namespace input_source_ui
 {
 
-QWidget* createMainWindow(std::function<void()> onOpenAlgorithmManager)
+QWidget* createMainWindow(
+    std::function<void()> onOpenAlgorithmManager,
+    QWidget* downstreamPanel,
+    QPushButton* downstreamResetButton,
+    inputsource::S01ToS02ContractPublisher::EventHandler publishEvent)
 {
-    return new MainWindow(std::move(onOpenAlgorithmManager));
+    return new MainWindow(
+        std::move(onOpenAlgorithmManager),
+        downstreamPanel,
+        downstreamResetButton,
+        std::move(publishEvent));
 }
 
 } // namespace input_source_ui
