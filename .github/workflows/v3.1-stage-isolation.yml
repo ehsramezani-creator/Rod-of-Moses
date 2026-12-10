@@ -9,6 +9,7 @@ on:
       - "stages/**"
       - "comfile/**"
       - "gui/**"
+      - "contracts/**"
   workflow_dispatch:
 
 permissions:
@@ -107,6 +108,24 @@ jobs:
             throw "vcpkg status file not found: $status"
           }
           Write-Host "Installed package records: $(@((Select-String -Path $status -Pattern '^Package:' -AllMatches)).Count)"
+
+      - name: Configure, build and test independent S01-to-S02 contract
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $build = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/s01-s02-contract'
+          & cmake -S (Join-Path $env:GITHUB_WORKSPACE 'contracts/s01-to-s02') -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 contract configure failed: $LASTEXITCODE" }
+          & cmake --build $build --config Debug --parallel 2
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 contract build failed: $LASTEXITCODE" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          & ctest --test-dir $build -C Debug --output-on-failure --output-junit (Join-Path $report 's01-s02-contract-ctest.xml')
+          if ($LASTEXITCODE -ne 0) { throw "S01-to-S02 contract CTest failed: $LASTEXITCODE" }
 
       - name: Configure, build and test isolated S01 modules
         id: s01
