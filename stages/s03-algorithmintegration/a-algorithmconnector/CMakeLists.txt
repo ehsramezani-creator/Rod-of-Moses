@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# AlgorithmConnector depends only on the versioned S02->S03 data contract.
+# The connector contract consumes only the versioned S02->S03 data contract.
 add_library(AlgorithmConnector INTERFACE)
 
 target_include_directories(AlgorithmConnector

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AlgorithmConnector/AlgorithmDispatcher.h"
+#include "RodOfMoses/Contracts/S02ToS03/FrameV1.h"
 #include "AlgorithmManagement/AlgorithmRegistry.h"
 
 #include <atomic>
