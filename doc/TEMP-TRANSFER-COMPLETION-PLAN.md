@@ -24,7 +24,7 @@ Confirm the S01 producer contract and its behavior, including the agreed source-
 ### Stage 2 — Connect Producer and Consumer
 Implement the real Application Runtime Bridge between the S01 Producer and S02 Consumer, including event ordering and lifetime management.
 
-**Status:** Not started.
+**Status:** In progress. The application-owned bridge and its FIFO, rejection, close/drain, and producer-handler lifetime tests were added in commit `bc123ccb223b4c3a063fb446a0f08c3eb0a69624`; GitHub Actions run [48480726797](https://github.com/ehsramezani-creator/Rod-of-Moses/actions/runs/48480726797) passed, including `ApplicationRuntimeBridgeUnitTests`. A follow-up correction to `isDrained()` and an in-flight dispatch test were committed in `25dda6c77004f8805e8837ee556dd1176b53eb67`; validation of that follow-up is pending.
 
 ### Stage 3 — Migrate Windows and Non-Windows runtime paths
 Move both runtime paths to the new contract, remove direct S02 ownership/dependencies from S01, and preserve Direct, Recorded, and Webcam operation.
