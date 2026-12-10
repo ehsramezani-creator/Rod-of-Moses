@@ -175,6 +175,43 @@ jobs:
           "ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
           if ($exitCode -ne 0) { throw "CTest failed: $exitCode" }
 
+      - name: Build all configured targets (Release)
+        id: release-build
+        shell: pwsh
+        env:
+          BUILD_DIR: ${{ steps.configure.outputs.build_dir }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:BUILD_DIR)) { throw 'CMake build directory was not produced.' }
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake --build $env:BUILD_DIR --config Release --parallel 2
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "release_build_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($exitCode -ne 0) { throw "Release CMake build failed: $exitCode" }
+
+      - name: Run CTest suite (Release)
+        id: release-ctest
+        shell: pwsh
+        env:
+          BUILD_DIR: ${{ steps.configure.outputs.build_dir }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:BUILD_DIR)) { throw 'CMake build directory was not produced.' }
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/installed'
+          $tripletRoot = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $tripletRoot 'bin');$(Join-Path $tripletRoot 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $tripletRoot 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & ctest --test-dir $env:BUILD_DIR -C Release --output-on-failure --parallel 2 --output-junit (Join-Path $reportDir 'ctest-results-release.xml')
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "release_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($exitCode -ne 0) { throw "Release CTest failed: $exitCode" }
+
       - name: Write build and test summary
         if: always()
         shell: pwsh
@@ -190,6 +227,10 @@ jobs:
           BUILD_SECONDS: ${{ steps.build.outputs.build_seconds }}
           CTEST_OUTCOME: ${{ steps.ctest.outcome }}
           CTEST_SECONDS: ${{ steps.ctest.outputs.ctest_seconds }}
+          RELEASE_BUILD_OUTCOME: ${{ steps.release-build.outcome }}
+          RELEASE_BUILD_SECONDS: ${{ steps.release-build.outputs.release_build_seconds }}
+          RELEASE_CTEST_OUTCOME: ${{ steps.release-ctest.outcome }}
+          RELEASE_CTEST_SECONDS: ${{ steps.release-ctest.outputs.release_ctest_seconds }}
         run: |
           $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
@@ -198,7 +239,7 @@ jobs:
             workflow = 'v3.1 Windows Build and Test'
             branch = $env:GITHUB_REF_NAME
             commit = $env:GITHUB_SHA
-            configuration = 'Debug'
+            configuration = 'Debug+Release'
             architecture = 'x64'
             cacheExactHit = $env:CACHE_EXACT_HIT
             cacheMatchedKey = $env:CACHE_MATCHED_KEY
@@ -212,6 +253,10 @@ jobs:
             buildSeconds = $env:BUILD_SECONDS
             ctestOutcome = $env:CTEST_OUTCOME
             ctestSeconds = $env:CTEST_SECONDS
+            releaseBuildOutcome = $env:RELEASE_BUILD_OUTCOME
+            releaseBuildSeconds = $env:RELEASE_BUILD_SECONDS
+            releaseCtestOutcome = $env:RELEASE_CTEST_OUTCOME
+            releaseCtestSeconds = $env:RELEASE_CTEST_SECONDS
             deploymentPackagingEnabled = $false
             generatedAtUtc = [DateTime]::UtcNow.ToString('o')
           }
@@ -225,5 +270,6 @@ jobs:
           path: |
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/build-test-report.json
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/ctest-results.xml
+            ${{ runner.temp }}/RodOfMoses-v3.1-build/report/ctest-results-release.xml
           if-no-files-found: warn
           retention-days: 14
