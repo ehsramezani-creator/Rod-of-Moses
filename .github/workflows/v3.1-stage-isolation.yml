@@ -175,6 +175,21 @@ jobs:
           add_subdirectory("__ROOT__/stages/s01-inputsource/a-direct" Direct)
           add_subdirectory("__ROOT__/stages/s01-inputsource/b-sourcecoordinator/process-isolation" ProcessIsolation)
 
+          add_subdirectory("__ROOT__/contracts/s01-to-s02" S01ToS02Contract)
+          add_library(S01ToS02ContractPublisher STATIC
+              "__ROOT__/stages/s01-inputsource/b-sourcecoordinator/contract-publisher/src/S01ToS02ContractPublisher.cpp")
+          target_include_directories(S01ToS02ContractPublisher PUBLIC
+              "__ROOT__/stages/s01-inputsource/b-sourcecoordinator/contract-publisher/include"
+              "__ROOT__/comfile/common-module-code/frame-core/include")
+          target_link_libraries(S01ToS02ContractPublisher PUBLIC
+              FrameCore S01ToS02AcquiredFrameContract)
+          target_compile_features(S01ToS02ContractPublisher PUBLIC cxx_std_20)
+          add_executable(S01ToS02ContractPublisherTests
+              "__ROOT__/stages/s01-inputsource/b-sourcecoordinator/contract-publisher/tests/S01ToS02ContractPublisherTests.cpp")
+          target_link_libraries(S01ToS02ContractPublisherTests PRIVATE S01ToS02ContractPublisher)
+          target_compile_features(S01ToS02ContractPublisherTests PRIVATE cxx_std_20)
+          add_test(NAME S01ToS02ContractPublisherUnitTests COMMAND S01ToS02ContractPublisherTests)
+
           # Compile standalone GUI utilities that are conditionally excluded when
           # their modules are added beneath the main S01 CMake project. None are run.
           qt_add_executable(DirectCaptureStandaloneCompileOnly

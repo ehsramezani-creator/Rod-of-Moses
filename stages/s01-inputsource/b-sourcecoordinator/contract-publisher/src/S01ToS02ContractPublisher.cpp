@@ -1,5 +1,6 @@
 #include "S01ToS02ContractPublisher.h"
 
+#include <limits>
 #include <utility>
 
 namespace inputsource
@@ -61,7 +62,7 @@ ContractPublishResult S01ToS02ContractPublisher::beginSession(
         return reject(activeGeneration_, "End the active session before starting a replacement.");
     if (sourceName.empty())
         return reject(lastGeneration_, "Source name must not be empty.");
-    if (lastGeneration_ == UINT64_MAX)
+    if (lastGeneration_ == std::numeric_limits<std::uint64_t>::max())
         return reject(lastGeneration_, "S01 contract generation space is exhausted.");
 
     const auto generation = ++lastGeneration_;

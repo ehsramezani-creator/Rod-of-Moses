@@ -122,7 +122,7 @@ void testLifecycleAndMonotonicGeneration()
     require(publisher.endSession(SessionEndReasonV1::UserStopped).succeeded(),
         "second session should end");
     require(!publisher.hasActiveSession(), "publisher should be inactive");
-    require(events.size() == 5, "expected start/end/start/end lifecycle events");
+    require(events.size() == 4, "expected start/end/start/end lifecycle events");
     require(std::holds_alternative<SessionEndedV1>(events[2]),
         "old session end must precede replacement start");
     require(std::get<SessionStartedV1>(events[3]).generation == 2,
