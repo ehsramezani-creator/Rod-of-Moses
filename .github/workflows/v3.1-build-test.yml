@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/v3.1-build-test.yml"
       - "CMakeLists.txt"
+      - "app/**"
       - "stages/**"
       - "comfile/**"
       - "gui/**"
@@ -132,7 +133,7 @@ jobs:
           $source = $env:GITHUB_WORKSPACE
           New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          & cmake -S $source -B $buildDir -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" "-DVCPKG_MANIFEST_MODE=OFF" -DBUILD_TESTING=ON -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF
+          & cmake -S $source -B $buildDir -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" "-DVCPKG_MANIFEST_MODE=OFF" -DBUILD_TESTING=ON -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=ON
           $exitCode = $LASTEXITCODE
           $timer.Stop()
           "configure_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
@@ -213,6 +214,57 @@ jobs:
           "release_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
           if ($exitCode -ne 0) { throw "Release CTest failed: $exitCode" }
 
+      - name: Validate standalone Windows runtime package
+        id: runtime-smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:GITHUB_WORKSPACE 'stages/s01-inputsource/build-package/Release'
+          $required = @(
+            'InputSourceApp.exe',
+            'InputSourceWorker.exe',
+            'Qt6Core.dll',
+            'Qt6Gui.dll',
+            'qt.conf',
+            'platforms/qwindows.dll'
+          )
+          foreach ($relative in $required) {
+            $candidate = Join-Path $package $relative
+            if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+              throw "Standalone package is missing required file: $relative"
+            }
+          }
+
+          $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $log = Join-Path $reportDir 'windows-runtime-smoke.log'
+          $app = Join-Path $package 'InputSourceApp.exe'
+
+          # Do not let the runner's vcpkg/Qt installation mask missing package DLLs.
+          $env:PATH = "$package;$env:SystemRoot\System32;$env:SystemRoot"
+          $env:QT_QPA_PLATFORM = 'windows'
+          Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
+          Remove-Item Env:QT_QPA_PLATFORM_PLUGIN_PATH -ErrorAction SilentlyContinue
+
+          $process = Start-Process -FilePath $app -WorkingDirectory $package -PassThru -RedirectStandardError $log
+          if (-not $process.WaitForExit(15000)) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            "runtime_smoke=passed" >> $env:GITHUB_OUTPUT
+            Write-Host 'Packaged GUI process remained alive for 15 seconds.'
+          }
+          else {
+            $details = if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Raw } else { '(no stderr output)' }
+            throw "Packaged GUI exited during startup with code $($process.ExitCode). $details"
+          }
+
+          $zip = Join-Path $reportDir 'RodOfMoses-v3.1-Windows-x64-Release.zip'
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $package '*') -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path -Leaf $zip)" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+          "package_zip=$zip" >> $env:GITHUB_OUTPUT
+          Write-Host "Packaged runtime smoke test passed. SHA256: $hash"
+
       - name: Write build and test summary
         if: always()
         shell: pwsh
@@ -232,6 +284,7 @@ jobs:
           RELEASE_BUILD_SECONDS: ${{ steps.release-build.outputs.release_build_seconds }}
           RELEASE_CTEST_OUTCOME: ${{ steps.release-ctest.outcome }}
           RELEASE_CTEST_SECONDS: ${{ steps.release-ctest.outputs.release_ctest_seconds }}
+          RUNTIME_SMOKE_OUTCOME: ${{ steps.runtime-smoke.outcome }}
         run: |
           $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
           New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
@@ -258,7 +311,8 @@ jobs:
             releaseBuildSeconds = $env:RELEASE_BUILD_SECONDS
             releaseCtestOutcome = $env:RELEASE_CTEST_OUTCOME
             releaseCtestSeconds = $env:RELEASE_CTEST_SECONDS
-            deploymentPackagingEnabled = $false
+            deploymentPackagingEnabled = $true
+            runtimeSmokeOutcome = $env:RUNTIME_SMOKE_OUTCOME
             generatedAtUtc = [DateTime]::UtcNow.ToString('o')
           }
           $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $reportDir 'build-test-report.json') -Encoding utf8
@@ -272,5 +326,8 @@ jobs:
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/build-test-report.json
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/ctest-results.xml
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/ctest-results-release.xml
+            ${{ runner.temp }}/RodOfMoses-v3.1-build/report/RodOfMoses-v3.1-Windows-x64-Release.zip
+            ${{ runner.temp }}/RodOfMoses-v3.1-build/report/RodOfMoses-v3.1-Windows-x64-Release.zip.sha256
+            ${{ runner.temp }}/RodOfMoses-v3.1-build/report/windows-runtime-smoke.log
           if-no-files-found: warn
           retention-days: 14
