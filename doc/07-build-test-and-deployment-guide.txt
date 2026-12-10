@@ -31,7 +31,7 @@ Recorded vcpkg roots:
 - `VCPKG_ROOT=C:\Users\ehsra\Documents\GitHub\vcpkg-baseline-a4f7741`
 - `VCPKG_DOWNLOADS=C:\Users\ehsra\Documents\GitHub\vcpkg\downloads`
 
-The source document warns not to substitute the downloads checkout for the validated vcpkg baseline root.
+The downloads cache is stored under the active vcpkg checkout; it is a cache directory, not a separate vcpkg toolchain checkout.
 
 ## 3. Safe preflight
 
