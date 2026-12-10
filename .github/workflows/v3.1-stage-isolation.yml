@@ -1,0 +1,304 @@
+name: v3.1 Stage Isolation Build and Test
+
+on:
+  push:
+    branches:
+      - v3.1
+    paths:
+      - ".github/workflows/v3.1-stage-isolation.yml"
+      - "stages/**"
+      - "comfile/**"
+      - "gui/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3.1-stage-isolation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-stage-builds:
+    name: Windows x64 isolated S01, S02 and S03 builds
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout v3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify branch and toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF -ne 'refs/heads/v3.1') {
+            throw "This validation must run on v3.1; actual ref: $env:GITHUB_REF"
+          }
+          cmake --version
+          if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
+          Write-Host "Runner image: $env:ImageOS / $env:ImageVersion"
+
+      - name: Restore vcpkg binary and download caches
+        id: vcpkg-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+            ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          key: vcpkg-windows-latest-x64-v1-${{ hashFiles('stages/s01-inputsource/vcpkg.json') }}-v3.1-stage-isolation-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-windows-latest-x64-v1-${{ hashFiles('stages/s01-inputsource/vcpkg.json') }}-
+
+      - name: Require a reusable dependency cache
+        shell: pwsh
+        env:
+          CACHE_EXACT_HIT: ${{ steps.vcpkg-cache.outputs.cache-hit }}
+          CACHE_MATCHED_KEY: ${{ steps.vcpkg-cache.outputs.cache-matched-key }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "Exact cache hit: $env:CACHE_EXACT_HIT"
+          Write-Host "Matched cache key: $env:CACHE_MATCHED_KEY"
+          if ([string]::IsNullOrWhiteSpace($env:CACHE_MATCHED_KEY)) {
+            throw 'No reusable vcpkg cache was restored. Aborting before dependency installation.'
+          }
+
+      - name: Synchronize vcpkg baseline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseline = 'a4f7741c53c97354fc43222fea17955c657dd549'
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if ([string]::IsNullOrWhiteSpace($vcpkgRoot) -or
+              -not (Test-Path -LiteralPath (Join-Path $vcpkgRoot 'vcpkg.exe') -PathType Leaf)) {
+            throw 'VCPKG_INSTALLATION_ROOT is missing or does not contain vcpkg.exe.'
+          }
+          & git -C $vcpkgRoot fetch --no-tags origin $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline fetch failed: $LASTEXITCODE" }
+          & git -C $vcpkgRoot checkout --detach $baseline
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg baseline checkout failed: $LASTEXITCODE" }
+          & "$vcpkgRoot\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap failed: $LASTEXITCODE" }
+          $actual = (& git -C $vcpkgRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $baseline) {
+            throw "vcpkg baseline mismatch. Expected $baseline; got $actual"
+          }
+
+      - name: Install manifest dependencies from binary cache only
+        shell: pwsh
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\binary
+          VCPKG_DOWNLOADS: ${{ runner.temp }}\RodOfMoses-vcpkg-cache\downloads
+          VCPKG_DISABLE_METRICS: "1"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifestRoot = Join-Path $env:GITHUB_WORKSPACE 'stages/s01-inputsource'
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+          $vcpkg = Join-Path $env:VCPKG_INSTALLATION_ROOT 'vcpkg.exe'
+          & $vcpkg install "--x-manifest-root=$manifestRoot" "--x-install-root=$installRoot" --triplet x64-windows --only-binarycaching
+          if ($LASTEXITCODE -ne 0) {
+            throw "Binary-cache-only dependency installation failed: $LASTEXITCODE"
+          }
+          $status = Join-Path $installRoot 'vcpkg/status'
+          if (-not (Test-Path -LiteralPath $status -PathType Leaf)) {
+            throw "vcpkg status file not found: $status"
+          }
+          Write-Host "Installed package records: $(@((Select-String -Path $status -Pattern '^Package:' -AllMatches)).Count)"
+
+      - name: Configure, build and test isolated S01 modules
+        id: s01
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE.Replace('\', '/')
+          $work = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/s01'
+          $source = Join-Path $work 'source'
+          $build = Join-Path $work 'build'
+          New-Item -ItemType Directory -Force -Path $source, $build | Out-Null
+          $cmakeText = @'
+          cmake_minimum_required(VERSION 3.25)
+          project(RodOfMosesS01Isolation LANGUAGES CXX)
+          find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+          find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs highgui videoio)
+          include(CTest)
+          add_subdirectory("__ROOT__/comfile/common-module-code/frame-core" FrameCore)
+          add_subdirectory("__ROOT__/stages/s01-inputsource/a-recorded" Recorded)
+          add_subdirectory("__ROOT__/stages/s01-inputsource/a-webcam" Webcam)
+          add_subdirectory("__ROOT__/stages/s01-inputsource/a-direct" Direct)
+          add_subdirectory("__ROOT__/stages/s01-inputsource/b-sourcecoordinator/process-isolation" ProcessIsolation)
+          add_library(LegacyWebcamProbeCompileOnly OBJECT "__ROOT__/gui/s01-inputsource/a-webcam/main.cpp")
+          target_include_directories(LegacyWebcamProbeCompileOnly PRIVATE ${OpenCV_INCLUDE_DIRS})
+          target_compile_features(LegacyWebcamProbeCompileOnly PRIVATE cxx_std_20)
+          '@
+          $cmakeText = $cmakeText.Replace('__ROOT__', $root)
+          Set-Content -LiteralPath (Join-Path $source 'CMakeLists.txt') -Value $cmakeText -Encoding utf8NoBOM
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake -S $source -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s01_configure_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S01 isolated configure failed: $code" }
+          $timer.Restart()
+          & cmake --build $build --config Debug --parallel 2
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s01_build_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S01 isolated build failed: $code" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $triplet 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          $timer.Restart()
+          & ctest --test-dir $build -C Debug --output-on-failure --parallel 2 --output-junit (Join-Path $report 's01-ctest.xml')
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s01_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S01 isolated CTest failed: $code" }
+
+      - name: Configure, build and test isolated S02 Adaptor
+        id: s02
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE.Replace('\', '/')
+          $work = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/s02'
+          $source = Join-Path $work 'source'
+          $build = Join-Path $work 'build'
+          New-Item -ItemType Directory -Force -Path $source, $build | Out-Null
+          $cmakeText = @'
+          cmake_minimum_required(VERSION 3.25)
+          project(RodOfMosesS02Isolation LANGUAGES CXX)
+          find_package(Qt6 REQUIRED COMPONENTS Core)
+          find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc)
+          include(CTest)
+          add_subdirectory("__ROOT__/comfile/common-module-code/frame-core" FrameCore)
+          add_subdirectory("__ROOT__/stages/s02-adaptor/a-adaptor" Adaptor)
+          '@
+          $cmakeText = $cmakeText.Replace('__ROOT__', $root)
+          Set-Content -LiteralPath (Join-Path $source 'CMakeLists.txt') -Value $cmakeText -Encoding utf8NoBOM
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake -S $source -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s02_configure_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S02 isolated configure failed: $code" }
+          $timer.Restart()
+          & cmake --build $build --config Debug --parallel 2
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s02_build_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S02 isolated build failed: $code" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $triplet 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          $timer.Restart()
+          & ctest --test-dir $build -C Debug --output-on-failure --parallel 2 --output-junit (Join-Path $report 's02-ctest.xml')
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s02_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S02 isolated CTest failed: $code" }
+
+      - name: Configure, build and test isolated S03 Algorithm Integration
+        id: s03
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE.Replace('\', '/')
+          $work = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/s03'
+          $source = Join-Path $work 'source'
+          $build = Join-Path $work 'build'
+          New-Item -ItemType Directory -Force -Path $source, $build | Out-Null
+          $cmakeText = @'
+          cmake_minimum_required(VERSION 3.25)
+          project(RodOfMosesS03Isolation LANGUAGES CXX)
+          find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+          find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc)
+          include(CTest)
+          add_subdirectory("__ROOT__/comfile/common-module-code/frame-core" FrameCore)
+          add_subdirectory("__ROOT__/stages/s02-adaptor/a-adaptor" Adaptor)
+          add_subdirectory("__ROOT__/stages/s03-algorithmintegration" AlgorithmIntegration)
+          '@
+          $cmakeText = $cmakeText.Replace('__ROOT__', $root)
+          Set-Content -LiteralPath (Join-Path $source 'CMakeLists.txt') -Value $cmakeText -Encoding utf8NoBOM
+          $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/installed'
+          $toolchain = Join-Path $env:VCPKG_INSTALLATION_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake -S $source -B $build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DVCPKG_TARGET_TRIPLET=x64-windows" "-DVCPKG_INSTALLED_DIR=$installRoot" -DVCPKG_MANIFEST_MODE=OFF -DBUILD_TESTING=ON
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s03_configure_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S03 isolated configure failed: $code" }
+          $timer.Restart()
+          & cmake --build $build --config Debug --parallel 2
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s03_build_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S03 isolated build failed: $code" }
+          $triplet = Join-Path $installRoot 'x64-windows'
+          $env:PATH = "$(Join-Path $triplet 'bin');$(Join-Path $triplet 'debug/bin');$env:PATH"
+          $env:QT_PLUGIN_PATH = Join-Path $triplet 'plugins'
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          $timer.Restart()
+          & ctest --test-dir $build -C Debug --output-on-failure --parallel 2 --output-junit (Join-Path $report 's03-ctest.xml')
+          $code = $LASTEXITCODE
+          $timer.Stop()
+          "s03_ctest_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if ($code -ne 0) { throw "S03 isolated CTest failed: $code" }
+
+      - name: Write stage-isolation summary
+        if: always()
+        shell: pwsh
+        env:
+          S01_OUTCOME: ${{ steps.s01.outcome }}
+          S01_CONFIGURE: ${{ steps.s01.outputs.s01_configure_seconds }}
+          S01_BUILD: ${{ steps.s01.outputs.s01_build_seconds }}
+          S01_CTEST: ${{ steps.s01.outputs.s01_ctest_seconds }}
+          S02_OUTCOME: ${{ steps.s02.outcome }}
+          S02_CONFIGURE: ${{ steps.s02.outputs.s02_configure_seconds }}
+          S02_BUILD: ${{ steps.s02.outputs.s02_build_seconds }}
+          S02_CTEST: ${{ steps.s02.outputs.s02_ctest_seconds }}
+          S03_OUTCOME: ${{ steps.s03.outcome }}
+          S03_CONFIGURE: ${{ steps.s03.outputs.s03_configure_seconds }}
+          S03_BUILD: ${{ steps.s03.outputs.s03_build_seconds }}
+          S03_CTEST: ${{ steps.s03.outputs.s03_ctest_seconds }}
+        run: |
+          $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-stage-isolation/reports'
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $report = [ordered]@{
+            schemaVersion = 1
+            workflow = 'v3.1 Stage Isolation Build and Test'
+            branch = $env:GITHUB_REF_NAME
+            commit = $env:GITHUB_SHA
+            dependencyPolicy = 'vcpkg binary-cache-only; no source builds'
+            stages = [ordered]@{
+              s01 = @{ outcome = $env:S01_OUTCOME; configureSeconds = $env:S01_CONFIGURE; buildSeconds = $env:S01_BUILD; ctestSeconds = $env:S01_CTEST; scope = 'Recorded, Webcam, Direct, process-isolation modules; legacy webcam source compile-only' }
+              s02 = @{ outcome = $env:S02_OUTCOME; configureSeconds = $env:S02_CONFIGURE; buildSeconds = $env:S02_BUILD; ctestSeconds = $env:S02_CTEST; scope = 'Adaptor with FrameCore prerequisite' }
+              s03 = @{ outcome = $env:S03_OUTCOME; configureSeconds = $env:S03_CONFIGURE; buildSeconds = $env:S03_BUILD; ctestSeconds = $env:S03_CTEST; scope = 'Algorithm Integration with S02 Adaptor and FrameCore prerequisites' }
+            }
+            s04ThroughS08 = 'No implementation sources or CMake targets; placeholder-only'
+            generatedAtUtc = [DateTime]::UtcNow.ToString('o')
+          }
+          $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $reportDir 'stage-isolation-report.json') -Encoding utf8
+
+      - name: Upload stage-isolation reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-v3.1-Stage-Isolation-Reports
+          path: ${{ runner.temp }}/RodOfMoses-v3.1-stage-isolation/reports/
+          if-no-files-found: warn
+          retention-days: 14
