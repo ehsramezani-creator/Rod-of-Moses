@@ -153,7 +153,6 @@ S01ToS02ConsumerResult S01ToS02ContractConsumer::beginSession(
         return rejected("The S01-to-S02 consumer has been moved from.");
 
     std::lock_guard<std::mutex> lock(impl_->eventMutex);
-    std::lock_guard<std::mutex> lock(impl_->eventMutex);
     const auto validation = impl_->validator.accept(event);
     if (!validation.accepted())
         return rejected(validation.message);
@@ -206,6 +205,7 @@ S01ToS02ConsumerResult S01ToS02ContractConsumer::endSession(
     if (!impl_)
         return rejected("The S01-to-S02 consumer has been moved from.");
 
+    std::lock_guard<std::mutex> lock(impl_->eventMutex);
     const auto validation = impl_->validator.accept(event);
     if (!validation.accepted())
         return rejected(validation.message);
