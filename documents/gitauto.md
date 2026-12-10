@@ -766,3 +766,13 @@ The first application-composition refactor is implemented on v3.1. This section 
 - The Stage boundary audit for commit `e0803784d4e61329bc666115f670520369c557a0` scanned 13 CMake files and reported 14 cross-stage dependency edges, with zero non-adjacent edges. The audit is report-only; full Debug/Release and isolated-stage build/test results must be recorded separately.
 
 R26 remains parked under `tests/experimental/r26` and is not part of this refactor.
+
+## 7.11 Stage contract audit — v3.1 (2026-12-10)
+
+Static source review was recorded in `documents/stage-contract-audit-v3.1.md` against commit `869e744b2c2a7791d51027929286bcc237733e32`. The audit does not change code.
+
+Key finding: the CMake boundary scan's zero non-adjacent edges does not prove contract isolation. S01 currently configures, invokes, resets, and displays S02 Adaptor functionality directly in `CapturePipeline` and the S01 GUI; Windows and non-Windows also contain separate Adaptor handoff paths. The S01 CMake target adds/links S02 targets. This must be removed by defining a source-neutral S01→S02 acquired-frame/session contract and moving stage composition and S02 UI ownership to the repository-root application layer.
+
+The existing S02→S03 `NormalizedFrame`/`AlgorithmInput` path is a useful starting point, but `NormalizedFrame` exposes S01 `SourceDescriptor` metadata and lacks an explicit top-level schema version and fully specified pixel-buffer immutability/lifetime contract. The S03→S04 typed-output base (`IAlgorithmOutput::typeId/schemaVersion`) exists, but an S04 receiving contract/consumer is not yet established.
+
+Recommended order: (1) specify and test S01→S02 contract, (2) remove S02 implementation/UI ownership from S01 and compose at root, (3) unify Windows/non-Windows handoff, (4) harden S02→S03 metadata/version/ownership, (5) define S03→S04 receiver contract when S04 begins. Continue only on `v3.1`; keep R26 parked.
