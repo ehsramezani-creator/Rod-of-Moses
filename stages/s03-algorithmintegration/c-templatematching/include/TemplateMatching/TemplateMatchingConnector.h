@@ -17,7 +17,6 @@ public:
 
     const algorithm_connector::AlgorithmDescriptor& descriptor() const noexcept override;
     bool initialize() override;
-    bool supportsCooperativeCancellation() const noexcept override;
     algorithm_connector::AlgorithmExecution process(
         const algorithm_connector::AlgorithmInput& input) override;
     algorithm_connector::AlgorithmExecution process(

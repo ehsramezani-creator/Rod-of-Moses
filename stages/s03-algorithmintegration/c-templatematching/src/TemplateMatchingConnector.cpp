@@ -118,16 +118,12 @@ algorithm_connector::AlgorithmExecution TemplateMatchingConnector::process(
             // frame-wide OpenCV matchTemplate call.
             const double templateEnergy = cv::norm(templateImage_, cv::NORM_L2SQR);
             minimum = std::numeric_limits<double>::infinity();
-            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(10);
             for (int y = 0; y <= input.frame->image.rows - templateImage_.rows; ++y)
             {
                 for (int x = 0; x <= input.frame->image.cols - templateImage_.cols; ++x)
                 {
-                    if (context.shouldStop() || std::chrono::steady_clock::now() >= deadline)
-                    {
-                        if (context.shouldStop())
-                            return failure("Template Matching execution cancelled");
-                    }
+                    if (context.shouldStop())
+                        return failure("Template Matching execution cancelled");
                     const cv::Mat candidate = input.frame->image(
                         cv::Rect(x, y, templateImage_.cols, templateImage_.rows));
                     const double candidateEnergy = cv::norm(candidate, cv::NORM_L2SQR);
