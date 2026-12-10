@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AlgorithmConnector/AlgorithmDispatcher.h"
+#include "RodOfMoses/Contracts/S02ToS03/FrameV1.h"
 #include "AlgorithmManagement/AlgorithmRegistry.h"
 
 #include <atomic>
@@ -55,7 +56,7 @@ public:
         std::string& error);
 
     std::size_t submit(
-        std::shared_ptr<const adaptor::NormalizedFrame> frame);
+        std::shared_ptr<const rod::contracts::s02s03::FrameV1> frame);
 
     // Logical activation is distinct from worker health: a Faulted worker
     // remains enabled until explicitly disabled. Use status() to inspect

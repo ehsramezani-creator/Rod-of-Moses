@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Adaptor/NormalizedFrame.h"
+#include "RodOfMoses/Contracts/S02ToS03/FrameV1.h"
 
 #include <atomic>
 #include <chrono>
@@ -18,7 +18,7 @@ class FrameMemoryLease final
 {
 public:
     FrameMemoryLease(
-        std::shared_ptr<const adaptor::NormalizedFrame> frameOwner,
+        std::shared_ptr<const rod::contracts::s02s03::FrameV1> frameOwner,
         std::shared_ptr<std::atomic<std::size_t>> usage,
         std::size_t bytes) noexcept
         : frameOwner_(std::move(frameOwner)),

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Adaptor/ProcessingProfile.h"
+#include "RodOfMoses/Contracts/S02ToS03/FrameV1.h"
 
 #include <string>
 #include <vector>
@@ -16,8 +16,8 @@ struct AlgorithmDescriptor final
     std::string displayName;
     std::string version;
 
-    std::vector<adaptor::PixelFormat> acceptedPixelFormats;
-    std::vector<adaptor::ColorSpace> acceptedColorSpaces;
+    std::vector<rod::contracts::s02s03::PixelFormatV1> acceptedPixelFormats;
+    std::vector<rod::contracts::s02s03::ColorSpaceV1> acceptedColorSpaces;
 
     bool isValid() const noexcept
     {
