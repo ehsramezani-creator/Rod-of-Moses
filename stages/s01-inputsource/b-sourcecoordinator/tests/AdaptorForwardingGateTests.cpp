@@ -37,8 +37,8 @@ int main() {
     gate.stampFrame(adaptorFrame, sequence);
     check(sourceFrame.sequence == 9001 && sourceFrame.displayFrameNumber == 400,
           "stamping Adaptor metadata does not mutate source-frame counters");
-    check(adaptorFrame.sequence == 2 && adaptorFrame.displayFrameNumber == 2,
-          "Adaptor frame identity and display counter use the independent stream sequence");
+    check(adaptorFrame.sequence == 2 && adaptorFrame.displayFrameNumber == 400,
+          "Adaptor stream sequence must not overwrite the source display frame number");
     gate.resetSequence();
     check(gate.isActive(), "sequence reset does not change activation state");
     check(gate.nextSequence(sequence) && sequence == 1, "reset starts the active stream at sequence 1");

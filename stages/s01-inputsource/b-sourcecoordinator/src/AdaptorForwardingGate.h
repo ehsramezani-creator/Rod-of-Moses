@@ -12,7 +12,6 @@ public:
     template <typename Frame>
     void stampFrame(Frame& frame, std::uint64_t sequence) const noexcept {
         frame.sequence = sequence;
-        frame.displayFrameNumber = sequence;
     }
     bool rollbackSequence(std::uint64_t sequence) noexcept {
         if (sequence_ == 0 || sequence_ != sequence) return false;
