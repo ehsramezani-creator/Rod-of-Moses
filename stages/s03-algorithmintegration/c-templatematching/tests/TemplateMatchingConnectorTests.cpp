@@ -34,7 +34,7 @@ algorithm_connector::AlgorithmInput makeInput(const cv::Mat& image)
 {
     auto frame = std::make_shared<rod::contracts::s02s03::FrameV1>();
     frame->image = image.clone();
-    frame->sessionId = "test-session";
+    frame->sessionId = "synthetic-test";
     frame->sequence = 73;
     frame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
     frame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;

@@ -165,7 +165,7 @@ std::shared_ptr<const rod::contracts::s02s03::FrameV1> makeFrame(std::uint64_t s
     frame->image = cv::Mat(2, 2, CV_8UC3, cv::Scalar(0, 0, 0));
     frame->pixelFormat = rod::contracts::s02s03::PixelFormatV1::BGR8;
     frame->colorSpace = rod::contracts::s02s03::ColorSpaceV1::BGR;
-    frame->sessionId = "test-session";
+    frame->sessionId = "AlgorithmManagerTest";
     frame->sequence = sequence;
     return frame;
 }
