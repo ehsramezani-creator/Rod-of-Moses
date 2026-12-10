@@ -769,16 +769,33 @@ R26 remains parked under `tests/experimental/r26` and is not part of this refact
 
 ## 7.11 Stage contract audit — v3.1 (2026-12-10)
 
-Static source review was recorded in `documents/stage-contract-audit-v3.1.md` against commit `869e744b2c2a7791d51027929286bcc237733e32`. The audit does not change code.
+Static source review was first recorded against `869e744b2c2a7791d51027929286bcc237733e32` and revalidated against current `v3.1` commit `5a9337669189208ce4847a54293a822543803ad8`. See `documents/stage-contract-audit-v3.1.md` for current evidence.
 
-Key finding: the CMake boundary scan's zero non-adjacent edges does not prove contract isolation. S01 currently configures, invokes, resets, and displays S02 Adaptor functionality directly in `CapturePipeline` and the S01 GUI; Windows and non-Windows also contain separate Adaptor handoff paths. The S01 CMake target adds/links S02 targets. This must be removed by defining a source-neutral S01→S02 acquired-frame/session contract and moving stage composition and S02 UI ownership to the repository-root application layer.
+The central findings remain open: S01 directly configures, invokes, resets, and presents S02 Adaptor functionality; S01 CMake adds/links S02 targets; Windows and non-Windows have separate Adaptor forwarding paths. The S02→S03 normalized-frame input still carries S01 `SourceDescriptor` metadata and lacks an explicit top-level schema version and complete pixel-buffer mutation/lifetime guarantees. S03→S04 still has no established receiver contract/consumer.
 
-The existing S02→S03 `NormalizedFrame`/`AlgorithmInput` path is a useful starting point, but `NormalizedFrame` exposes S01 `SourceDescriptor` metadata and lacks an explicit top-level schema version and fully specified pixel-buffer immutability/lifetime contract. The S03→S04 typed-output base (`IAlgorithmOutput::typeId/schemaVersion`) exists, but an S04 receiving contract/consumer is not yet established.
+A standalone S01→S02 contract and tests have since been added. They pass independently, but the live application does not yet use them. A zero non-adjacent edge count from the current static scanner is not proof of adjacent-stage contract isolation; the scanner is report-only and does not detect all implementation leakage.
 
-Recommended order: (1) specify and test S01→S02 contract, (2) remove S02 implementation/UI ownership from S01 and compose at root, (3) unify Windows/non-Windows handoff, (4) harden S02→S03 metadata/version/ownership, (5) define S03→S04 receiver contract when S04 begins. Continue only on `v3.1`; keep R26 parked.
+Continue only on `v3.1`; keep R26 parked. Do not mark the stage boundaries accepted until the source-level dependencies are removed and the runtime handoff is verified.
 
 ## 7.12 Proposed S01→S02 acquired-frame contract V1 (2026-12-10)
 
-Created `documents/contracts/s01-to-s02-acquired-frame-v1.md` as the first concrete contract design following the source audit. It defines an ordered `SessionStartedV1` / `FrameAcquiredV1` / `SessionEndedV1` event stream, BGR8 image semantics, monotonic capture time versus optional media time, opaque session identity/generation, per-session sequence, ownership, failure semantics, bounded delivery, contract tests, and migration acceptance criteria.
+Created `documents/contracts/s01-to-s02-acquired-frame-v1.md` as the contract design. A standalone C++ implementation and test target now also exist under `contracts/s01-to-s02/`:
 
-This is a proposal only; no runtime code was changed and the contract is not yet accepted as implemented. The next code checkpoint should add the public contract type and isolated contract tests, then migrate S01 and the root composition in small steps while preserving capture scheduling and UI behavior.
+- `AcquiredFrameV1.h/.cpp` defines the versioned session/frame/end events and stateful validator.
+- `AcquiredFrameContractTests.cpp` covers lifecycle, invalid/stale frames, sequence gaps, deep-copy behavior, and capture/media clock separation.
+- The isolated contract test passed in Stage Isolation run `48467703871` on commit `ba8c7b4d12ae1521de6a17770e593b030b6ee517`.
+
+This is a tested standalone contract artifact, **not yet the live runtime contract**. S01's current `CapturePipeline` still calls Adaptor implementation directly, so the migration and full acceptance criteria in the contract document remain outstanding.
+
+## 7.13 Windows Runtime Validation — initial CI implementation (2026-12-10)
+
+The existing `v3.1 Windows Build and Test` workflow previously configured CMake with `INPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF`; its successful Debug/Release builds therefore did not validate the standalone Windows package.
+
+Commit `5a9337669189208ce4847a54293a822543803ad8` enables the existing CMake deployment step and adds a Release package smoke check:
+
+1. Verify the app executable, worker executable, Qt runtime DLLs, `qt.conf`, and Windows platform plugin are present.
+2. Launch the packaged application with a restricted `PATH` containing only the package and Windows system directories, so the runner's vcpkg installation cannot hide missing runtime DLLs.
+3. Require the GUI process to remain alive for 15 seconds; early exit is a failure.
+4. Create a portable ZIP and SHA-256 file and upload them with the CTest/runtime logs.
+
+This first check is a startup smoke test, not full UI interaction, hardware validation, or proof of behavior on every user PC. Its result remains pending until workflow run `48470780807` completes. The package must not be described as validated before that result is inspected.
