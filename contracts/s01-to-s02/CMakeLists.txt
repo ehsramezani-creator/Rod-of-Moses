@@ -15,6 +15,7 @@ add_library(S01ToS02AcquiredFrameContract STATIC
 target_include_directories(S01ToS02AcquiredFrameContract
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        ${OpenCV_INCLUDE_DIRS}
 )
 
 target_link_libraries(S01ToS02AcquiredFrameContract
