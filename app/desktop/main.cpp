@@ -12,7 +12,10 @@
 
 #include "Adaptor/AdaptorWindow.h"
 #include "Adaptor/S01ToS02ContractConsumer.h"
+#include "Adaptor/S02ToS03FramePublisher.h"
 #include "AlgorithmManagement/AlgorithmManagementWindow.h"
+#include "AlgorithmManagement/AlgorithmManager.h"
+#include "AlgorithmManagement/AlgorithmRegistry.h"
 #include "ApplicationRuntimeBridge.h"
 #include "InputSource/MainWindowFactory.h"
 
@@ -23,6 +26,9 @@ int main(int argc, char* argv[])
     QApplication app(argc, argv);
 
     adaptor::S01ToS02ContractConsumer s02Consumer;
+    auto algorithmRegistry = std::make_shared<algorithm_management::AlgorithmRegistry>();
+    algorithm_management::AlgorithmManager algorithmManager(algorithmRegistry);
+    std::string activeSessionId;
     const auto configured = s02Consumer.configure(
         adaptor::ProcessingProfile{},
         adaptor::AlgorithmInputSpec{});
@@ -40,7 +46,7 @@ int main(int argc, char* argv[])
     QPointer<adaptor::AdaptorWindow> adaptorPanelGuard(adaptorPanel);
 
     application::runtime::ApplicationRuntimeBridge runtimeBridge(
-        [&s02Consumer, adaptorPanelGuard](
+        [&s02Consumer, &algorithmManager, &activeSessionId, adaptorPanelGuard](
             const application::runtime::S01ToS02Event& event)
         {
             adaptor::S01ToS02ConsumerResult result;
@@ -49,6 +55,11 @@ int main(int argc, char* argv[])
                     std::get_if<adaptor::S01ToS02ContractConsumer::SessionStarted>(&event))
             {
                 result = s02Consumer.beginSession(*started);
+                if (result.succeeded())
+                {
+                    activeSessionId = started->sessionId;
+                    (void)algorithmManager.beginSourceSession();
+                }
                 if (result.succeeded() && adaptorPanelGuard)
                 {
                     QMetaObject::invokeMethod(
@@ -70,9 +81,17 @@ int main(int argc, char* argv[])
                     adaptor::NormalizedFrame normalizedFrame;
                     while (s02Consumer.tryGetNext(normalizedFrame))
                     {
-                        // S02 owns normalization and output production. The
-                        // application composition drains the current output
-                        // queue until the S02-to-S03 contract is introduced.
+                        // S02 owns normalization. Its publisher is the only
+                        // adapter that converts Adaptor internals into the
+                        // source-neutral S02-to-S03 contract consumed by S03.
+                        auto contractFrame = adaptor::S02ToS03FramePublisher::publish(
+                            normalizedFrame, activeSessionId);
+                        if (!contractFrame)
+                        {
+                            result = {false, "S02 could not publish a valid S02-to-S03 frame."};
+                            break;
+                        }
+                        (void)algorithmManager.submit(std::move(contractFrame));
                     }
                 }
             }
@@ -80,6 +99,11 @@ int main(int argc, char* argv[])
                          std::get_if<adaptor::S01ToS02ContractConsumer::SessionEnded>(&event))
             {
                 result = s02Consumer.endSession(*ended);
+                if (result.succeeded())
+                {
+                    (void)algorithmManager.endSourceSession();
+                    activeSessionId.clear();
+                }
                 if (result.succeeded() && adaptorPanelGuard)
                 {
                     QMetaObject::invokeMethod(
