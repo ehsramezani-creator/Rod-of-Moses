@@ -8,6 +8,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <string>
 
 #include "Adaptor/AdaptorWindow.h"
 #include "Adaptor/S01ToS02ContractConsumer.h"

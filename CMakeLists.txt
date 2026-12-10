@@ -25,6 +25,8 @@ target_link_libraries(InputSourceApp
         ApplicationRuntimeBridge
         AdaptorContractConsumer
         AdaptorUi
+        S02ToS03FramePublisher
+        AlgorithmManagement
 )
 
 if(WIN32)
