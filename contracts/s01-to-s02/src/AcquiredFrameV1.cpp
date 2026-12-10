@@ -1,5 +1,6 @@
 #include "RodOfMoses/Contracts/S01ToS02/AcquiredFrameV1.h"
 
+#include <cmath>
 #include <utility>
 
 namespace rod::contracts::s01s02
@@ -10,6 +11,46 @@ namespace
 ContractValidationResult reject(ContractValidationCode code, const char* message)
 {
     return {code, message};
+}
+
+bool isValidSourceKind(SourceKindV1 kind)
+{
+    switch (kind)
+    {
+    case SourceKindV1::Unknown:
+    case SourceKindV1::Camera:
+    case SourceKindV1::ScreenCapture:
+    case SourceKindV1::RecordedFile:
+    case SourceKindV1::NetworkStream:
+        return true;
+    }
+    return false;
+}
+
+bool isValidConnectionKind(ConnectionKindV1 kind)
+{
+    switch (kind)
+    {
+    case ConnectionKindV1::Unknown:
+    case ConnectionKindV1::USB:
+    case ConnectionKindV1::WiFi:
+    case ConnectionKindV1::Network:
+    case ConnectionKindV1::VirtualDevice:
+    case ConnectionKindV1::LocalDevice:
+    case ConnectionKindV1::File:
+        return true;
+    }
+    return false;
+}
+
+bool isValidSourceMetadata(const SourceMetadataV1& source)
+{
+    return !source.sourceName.empty()
+        && !source.displayName.empty()
+        && std::isfinite(source.nominalFps)
+        && source.nominalFps >= 0.0
+        && isValidSourceKind(source.sourceKind)
+        && isValidConnectionKind(source.connectionKind);
 }
 
 bool isValidEndReason(SessionEndReasonV1 reason)
@@ -41,6 +82,9 @@ ContractValidationResult AcquiredFrameStreamValidatorV1::accept(
     if (event.generation == 0)
         return reject(ContractValidationCode::InvalidGeneration,
             "Session generation must be greater than zero.");
+    if (!isValidSourceMetadata(event.source))
+        return reject(ContractValidationCode::InvalidSourceMetadata,
+            "Session source metadata is incomplete or contains invalid values.");
     if (active_)
         return reject(ContractValidationCode::SessionAlreadyActive,
             "A session is already active; end it before starting another.");
