@@ -159,7 +159,36 @@ void testStaleAndOutOfSessionFramesAreRejected()
            "valid frame remains acceptable after rejected events");
 }
 
-void testIndependentConsumersCanHoldIndependentSessions()\n{\n    adaptor::S01ToS02ContractConsumer firstConsumer;\n    adaptor::S01ToS02ContractConsumer secondConsumer;\n    const auto first = makeSession("direct-stream", 1);\n    const auto second = makeSession("webcam-stream", 1);\n\n    expect(firstConsumer.beginSession(first).succeeded(),\n           "first consumer accepts its independent producer session");\n    expect(secondConsumer.beginSession(second).succeeded(),\n           "second consumer accepts a simultaneous independent producer session");\n\n    const auto start = std::chrono::steady_clock::time_point{} + 30s;\n    expect(firstConsumer.acceptFrame(makeFrame(first, 1, 1, start)).succeeded(),\n           "first producer frame is accepted independently");\n    expect(secondConsumer.acceptFrame(makeFrame(second, 1, 1, start)).succeeded(),\n           "second producer frame is accepted independently");\n\n    adaptor::NormalizedFrame firstOutput;\n    adaptor::NormalizedFrame secondOutput;\n    expect(firstConsumer.tryGetNext(firstOutput, start),\n           "first producer output is independently available");\n    expect(secondConsumer.tryGetNext(secondOutput, start),\n           "second producer output is independently available");\n    expect(firstOutput.sourceName == "Recorded" &&\n           secondOutput.sourceName == "Recorded",\n           "independent consumer instances retain their own source context");\n}\n\nvoid testGenerationMustIncreaseAfterReplacement()
+void testIndependentConsumersCanHoldIndependentSessions()
+{
+    adaptor::S01ToS02ContractConsumer firstConsumer;
+    adaptor::S01ToS02ContractConsumer secondConsumer;
+    const auto first = makeSession("direct-stream", 1);
+    const auto second = makeSession("webcam-stream", 1);
+
+    expect(firstConsumer.beginSession(first).succeeded(),
+           "first consumer accepts its independent producer session");
+    expect(secondConsumer.beginSession(second).succeeded(),
+           "second consumer accepts a simultaneous independent producer session");
+
+    const auto start = std::chrono::steady_clock::time_point{} + 30s;
+    expect(firstConsumer.acceptFrame(makeFrame(first, 1, 1, start)).succeeded(),
+           "first producer frame is accepted independently");
+    expect(secondConsumer.acceptFrame(makeFrame(second, 1, 1, start)).succeeded(),
+           "second producer frame is accepted independently");
+
+    adaptor::NormalizedFrame firstOutput;
+    adaptor::NormalizedFrame secondOutput;
+    expect(firstConsumer.tryGetNext(firstOutput, start),
+           "first producer output is independently available");
+    expect(secondConsumer.tryGetNext(secondOutput, start),
+           "second producer output is independently available");
+    expect(firstOutput.sourceName == "Recorded" &&
+           secondOutput.sourceName == "Recorded",
+           "independent consumer instances retain their own source context");
+}
+
+void testGenerationMustIncreaseAfterReplacement()
 {
     adaptor::S01ToS02ContractConsumer consumer;
     const auto first = makeSession("first", 8);
@@ -186,7 +215,8 @@ int main()
     testExclusiveSessionAndFrameDelivery();
     testOnlyOneSourceSessionMayBeActive();
     testStaleAndOutOfSessionFramesAreRejected();
-    testIndependentConsumersCanHoldIndependentSessions();\n    testGenerationMustIncreaseAfterReplacement();
+    testIndependentConsumersCanHoldIndependentSessions();
+    testGenerationMustIncreaseAfterReplacement();
 
     std::cout << "All S01-to-S02 contract consumer tests passed.\n";
     return EXIT_SUCCESS;
