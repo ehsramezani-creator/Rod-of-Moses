@@ -81,7 +81,13 @@ public:
     explicit TimeRangeSlider(QWidget* parent = nullptr)
         : QSlider(Qt::Horizontal, parent)
     {
-        setMinimumHeight(24);
+        setMinimumHeight(66);
+    }
+
+    void setTimelineDuration(double seconds)
+    {
+        timelineDurationSeconds_ = std::isfinite(seconds) ? std::max(0.0, seconds) : 0.0;
+        update();
     }
 
     void setRangeMarkers(double startFraction, double endFraction, int activeMarker)
@@ -103,15 +109,71 @@ protected:
         initStyleOption(&option);
         const QRect groove = style()->subControlRect(
             QStyle::CC_Slider, &option, QStyle::SC_SliderGroove, this);
+        const QRect handle = style()->subControlRect(
+            QStyle::CC_Slider, &option, QStyle::SC_SliderHandle, this);
         if (groove.width() <= 1)
             return;
 
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
+        const int left = groove.left();
+        const int right = groove.right();
+        const int width = right - left;
+        const int rulerY = 9;
+        const int majorTickHeight = 12;
+        const int minorTickHeight = 6;
+        const double duration = timelineDurationSeconds_;
+
+        if (duration > 0.0)
+        {
+            double majorStep = 10.0;
+            while (duration / majorStep > 12.0)
+                majorStep *= 2.0;
+            while (duration / majorStep < 4.0 && majorStep > 1.0)
+                majorStep /= 2.0;
+            const double minorStep = majorStep / 5.0;
+
+            painter.setPen(QPen(palette().color(QPalette::Mid), 1));
+            for (double seconds = 0.0; seconds <= duration + minorStep * 0.25;
+                 seconds += minorStep)
+            {
+                const int x = left + static_cast<int>(
+                    std::lround((seconds / duration) * width));
+                const bool major = std::abs(std::remainder(seconds, majorStep)) < 0.001 ||
+                                   std::abs(seconds - duration) < 0.001;
+                painter.drawLine(x, rulerY,
+                    x, rulerY + (major ? majorTickHeight : minorTickHeight));
+                if (major)
+                {
+                    const QString label = QString::number(seconds, 'f',
+                        seconds < 10.0 && std::floor(seconds) == seconds ? 0 : 0) + QStringLiteral("s");
+                    const int labelWidth = painter.fontMetrics().horizontalAdvance(label);
+                    const int labelX = std::clamp(x - labelWidth / 2,
+                        left, std::max(left, right - labelWidth));
+                    painter.drawText(labelX, rulerY - 1, labelWidth, 12,
+                        Qt::AlignHCenter | Qt::AlignBottom, label);
+                }
+            }
+        }
+
+        // Replace the native rectangular handle with a vertically elongated diamond.
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(palette().color(QPalette::Window));
+        painter.drawRect(handle.adjusted(-2, -2, 2, 2));
+        const int currentX = handle.center().x();
+        const int centerY = groove.center().y();
+        QPolygon diamond;
+        diamond << QPoint(currentX, centerY - 12)
+                << QPoint(currentX + 5, centerY)
+                << QPoint(currentX, centerY + 12)
+                << QPoint(currentX - 5, centerY);
+        painter.setPen(QPen(QColor(35, 35, 35), 1));
+        painter.setBrush(QColor(255, 205, 45));
+        painter.drawPolygon(diamond);
+
         const auto drawMarker = [&](double fraction, const QColor& color, bool active)
         {
-            const int x = groove.left() + static_cast<int>(
-                std::lround(fraction * (groove.width() - 1)));
+            const int x = left + static_cast<int>(std::lround(fraction * width));
             const int tipY = groove.center().y() + 1;
             QPolygon triangle;
             triangle << QPoint(x, tipY) << QPoint(x - 6, tipY - 9)
@@ -123,11 +185,27 @@ protected:
         };
         drawMarker(startFraction_, QColor(40, 190, 100), activeMarker_ == 1);
         drawMarker(endFraction_, QColor(235, 75, 75), activeMarker_ == 2);
+
+        if (duration > 0.0)
+        {
+            const double currentSeconds = duration *
+                static_cast<double>(value() - minimum()) /
+                std::max(1, maximum() - minimum());
+            const QString currentLabel = QString::number(currentSeconds, 'f', 3) +
+                QStringLiteral("s");
+            const int labelWidth = painter.fontMetrics().horizontalAdvance(currentLabel) + 8;
+            const int labelX = std::clamp(currentX - labelWidth / 2,
+                0, std::max(0, width() - labelWidth));
+            painter.setPen(palette().color(QPalette::Text));
+            painter.drawText(labelX, groove.bottom() + 22, labelWidth, 16,
+                Qt::AlignHCenter | Qt::AlignVCenter, currentLabel);
+        }
     }
 
 private:
     double startFraction_ = 0.0;
     double endFraction_ = 1.0;
+    double timelineDurationSeconds_ = 0.0;
     int activeMarker_ = 0;
 };
 }
@@ -955,6 +1033,7 @@ private:
                     .arg(recordedFps_, 0, 'f', 2)
                     .arg(recordedDurationSeconds_, 0, 'f', 2));
                 timelineSlider_->setValue(0);
+                timelineSlider_->setTimelineDuration(recordedDurationSeconds_);
                 updateTimelineMarkers();
                 setRecordedControlsEnabled(recordedOption_->isChecked());
                 capturePipeline_->requestFrame();
@@ -2251,7 +2330,7 @@ private:
         activeRangeSpinBox_ = nullptr;
         isSeeking_ = false;
         if (playPauseButton_) playPauseButton_->setText("Play");
-        if (timelineSlider_) { timelineSlider_->setEnabled(false); timelineSlider_->setValue(0); }
+        if (timelineSlider_) { timelineSlider_->setEnabled(false); timelineSlider_->setValue(0); timelineSlider_->setTimelineDuration(0.0); }
         if (startTimeSpinBox_)
         {
             startTimeSpinBox_->setEnabled(false);
