@@ -194,8 +194,21 @@ protected:
             const QString currentLabel = QString::number(currentSeconds, 'f', 3) +
                 QStringLiteral("s");
             const int labelWidth = painter.fontMetrics().horizontalAdvance(currentLabel) + 8;
-            const int labelX = qBound(0, currentX - labelWidth / 2,
-                qMax(0, width() - labelWidth));
+            int maxLabelX = width() - labelWidth;
+            if (maxLabelX < 0)
+            {
+                maxLabelX = 0;
+            }
+
+            int labelX = currentX - labelWidth / 2;
+            if (labelX < 0)
+            {
+                labelX = 0;
+            }
+            if (labelX > maxLabelX)
+            {
+                labelX = maxLabelX;
+            }
             painter.setPen(palette().color(QPalette::Text));
             painter.drawText(labelX, groove.bottom() + 22, labelWidth, 16,
                 Qt::AlignHCenter | Qt::AlignVCenter, currentLabel);
