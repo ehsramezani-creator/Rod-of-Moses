@@ -194,8 +194,8 @@ protected:
             const QString currentLabel = QString::number(currentSeconds, 'f', 3) +
                 QStringLiteral("s");
             const int labelWidth = painter.fontMetrics().horizontalAdvance(currentLabel) + 8;
-            const int labelX = std::clamp(currentX - labelWidth / 2,
-                0, std::max(0, width() - labelWidth));
+            const int labelX = qBound(0, currentX - labelWidth / 2,
+                qMax(0, width() - labelWidth));
             painter.setPen(palette().color(QPalette::Text));
             painter.drawText(labelX, groove.bottom() + 22, labelWidth, 16,
                 Qt::AlignHCenter | Qt::AlignVCenter, currentLabel);
