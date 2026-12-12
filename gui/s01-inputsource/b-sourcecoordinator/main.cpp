@@ -194,7 +194,7 @@ protected:
             const QString currentLabel = QString::number(currentSeconds, 'f', 3) +
                 QStringLiteral("s");
             const int labelWidth = painter.fontMetrics().horizontalAdvance(currentLabel) + 8;
-            int maxLabelX = width() - labelWidth;
+            int maxLabelX = this->width() - labelWidth;
             if (maxLabelX < 0)
             {
                 maxLabelX = 0;
