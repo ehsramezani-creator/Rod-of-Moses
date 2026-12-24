@@ -57,11 +57,44 @@ jobs:
           elseif ($env:GITHUB_REF -notin @('refs/heads/v3.1', 'refs/heads/architecture/v3.1-s02-s03-contract')) {
             throw "This build must run on v3.1 or the S02-S03 validation branch; actual ref: $env:GITHUB_REF"
           }
+          Write-Host "Runner image: $env:ImageOS / $env:ImageVersion"
+          Write-Host "OS version: $([System.Environment]::OSVersion.VersionString)"
+          Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
+          Write-Host "PowerShell edition: $($PSVersionTable.PSEdition)"
+          Write-Host "vcpkg root: $env:VCPKG_INSTALLATION_ROOT"
+          Write-Host '--- CMake ---'
           cmake --version
           if ($LASTEXITCODE -ne 0) { throw 'CMake is unavailable.' }
+          Write-Host '--- Git ---'
           git --version
-          Write-Host "Runner image: $env:ImageOS / $env:ImageVersion"
-          Write-Host "vcpkg root: $env:VCPKG_INSTALLATION_ROOT"
+          if ($LASTEXITCODE -ne 0) { throw 'Git is unavailable.' }
+          Write-Host '--- Visual Studio / MSVC ---'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+            $vsPath = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+            if ($vsPath) {
+              Write-Host "Visual Studio installation: $vsPath"
+              $toolsetFile = Join-Path $vsPath 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt'
+              if (Test-Path -LiteralPath $toolsetFile -PathType Leaf) {
+                $toolset = (Get-Content -LiteralPath $toolsetFile -Raw).Trim()
+                $cl = Join-Path $vsPath "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
+                Write-Host "MSVC toolset: $toolset"
+                if (Test-Path -LiteralPath $cl -PathType Leaf) {
+                  $clInfo = (Get-Item -LiteralPath $cl).VersionInfo
+                  Write-Host "MSVC compiler file version: $($clInfo.FileVersion)"
+                  Write-Host "MSVC compiler product version: $($clInfo.ProductVersion)"
+                }
+              }
+            }
+          }
+          else {
+            Write-Host "vswhere not found: $vswhere"
+          }
+          Write-Host '--- Relevant vcpkg environment (non-secret variables only) ---'
+          foreach ($name in @('VCPKG_DEFAULT_TRIPLET','VCPKG_DEFAULT_HOST_TRIPLET','VCPKG_FEATURE_FLAGS','VCPKG_KEEP_ENV_VARS','VCPKG_OVERLAY_PORTS','VCPKG_OVERLAY_TRIPLETS','VCPKG_VISUAL_STUDIO_PATH','VCPKG_FORCE_SYSTEM_BINARIES','VCPKG_CHAINLOAD_TOOLCHAIN_FILE')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if (-not [string]::IsNullOrWhiteSpace($value)) { Write-Host "$name=$value" }
+          }
 
       - name: Restore vcpkg binary and download caches
         id: vcpkg-cache
@@ -123,13 +156,28 @@ jobs:
           $installRoot = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/installed'
           New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
           $vcpkg = Join-Path $env:VCPKG_INSTALLATION_ROOT 'vcpkg.exe'
+          $reportDir = Join-Path $env:RUNNER_TEMP 'RodOfMoses-v3.1-build/report'
+          New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
+          $debugLog = Join-Path $reportDir 'vcpkg-install-debug.log'
+          Write-Host "vcpkg debug log: $debugLog"
+          Write-Host 'Starting binary-cache-only install with vcpkg debug diagnostics.'
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          & $vcpkg install "--x-manifest-root=$manifestRoot" "--x-install-root=$installRoot" --triplet x64-windows --only-binarycaching
+          & $vcpkg install "--x-manifest-root=$manifestRoot" "--x-install-root=$installRoot" --triplet x64-windows --only-binarycaching --debug *> $debugLog
           $exitCode = $LASTEXITCODE
           $timer.Stop()
           "install_seconds=$([Math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_OUTPUT
+          if (Test-Path -LiteralPath $debugLog -PathType Leaf) {
+            Write-Host '--- Relevant vcpkg diagnostic lines ---'
+            Select-String -Path $debugLog -Pattern 'package ABI|Restored [0-9]+ package|binary cache|BinaryCache|Compiler found|Visual Studio|CMAKE|PowerShell|error:|failed|Failed|ABI' |
+              Select-Object -First 160 |
+              ForEach-Object { Write-Host $_.Line }
+          }
           if ($exitCode -ne 0) {
-            throw "Binary-cache-only dependency installation failed: $exitCode. Source builds were not permitted."
+            if (Test-Path -LiteralPath $debugLog -PathType Leaf) {
+              Write-Host '--- Last 100 lines of vcpkg diagnostic log ---'
+              Get-Content -LiteralPath $debugLog -Tail 100
+            }
+            throw "Binary-cache-only dependency installation failed: $exitCode. Source builds were not permitted. Full vcpkg diagnostics are attached as vcpkg-install-debug.log."
           }
           $status = Join-Path $installRoot 'vcpkg/status'
           if (-not (Test-Path -LiteralPath $status -PathType Leaf)) {
@@ -352,6 +400,7 @@ jobs:
           name: Rod-of-Moses-v3.1-Windows-Debug-Build-Test
           path: |
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/build-test-report.json
+            ${{ runner.temp }}/RodOfMoses-v3.1-build/report/vcpkg-install-debug.log
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/ctest-results.xml
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/ctest-results-release.xml
             ${{ runner.temp }}/RodOfMoses-v3.1-build/report/RodOfMoses-v3.1-Windows-x64-Release.zip
