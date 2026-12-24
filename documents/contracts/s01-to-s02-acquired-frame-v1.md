@@ -1,13 +1,14 @@
-> **Historical design note:** The material below records the original proposal and migration plan, not the final V1 schema. It contains requirements that differ from the implemented contract (notably the proposed omission of source metadata). For current field names, validation rules, and runtime behavior, the authoritative sources are `contracts/s01-to-s02/`, `stages/s01-inputsource/b-sourcecoordinator/contract-publisher/`, `stages/s02-adaptor/a-adaptor/src/S01ToS02ContractConsumer.cpp`, and `app/runtime-bridge/`. Do not treat the proposal tables or acceptance checklist below as a specification of the shipped V1 API. The source-metadata design question is tracked in [the S01 stage record](../stages/s01-inputsource.md#11-open-questions-and-decisions).
+> **Historical design note:** The material below records the original proposal and migration plan, not the final V1 schema. It contains requirements that differ from the implemented contract (notably the proposed omission of source metadata). For current field names, validation rules, and runtime behavior, the authoritative sources are `contracts/s01-to-s02/`, `stages/s01-inputsource/b-sourcecoordinator/contract-publisher/`, `stages/s02-adaptor/a-adaptor/src/S01ToS02ContractConsumer.cpp`, and `app/runtime-bridge/`. Do not treat the proposal tables or acceptance checklist below as a specification of the shipped V1 API. The final source-metadata decision is recorded in [the S01 stage record](../stages/s01-inputsource.md#11-s01s02-source-metadata-decision).
 
-> **Status update (2026-12-24):** This document began as a contract proposal and migration plan. The S01→S02 contract is now implemented and connected to the runtime. The proposal text below is retained as design history; where it conflicts with the actual public types, implementation and tests under `contracts/s01-to-s02/`, `stages/s01-inputsource/`, `stages/s02-adaptor/`, and `app/runtime-bridge/` are authoritative. Do not treat the former acceptance checklist as still outstanding. This source review did not freshly execute CI or CTest.
+> **Status update (2026-12-24):** The S01→S02 contract is implemented and connected to the runtime. Contract V1 retains the bounded `SourceMetadataV1` fields because S02 maps them into its internal source descriptor and input status. The metadata terminates at S02; the S02→S03 algorithm contract remains source-neutral. The proposal text below is retained as design history, and its conflicting no-source-metadata requirement is superseded by the implemented V1 schema and the decision in the S01 stage record. This source review did not freshly execute CI or CTest.
 
-# S01→S02 Acquired Frame Handoff — Contract Proposal V1
+# S01→S02 Acquired Frame Handoff — Historical Contract Proposal V1
 
-- **Status:** Proposed runtime design. A standalone C++ contract type, validator, CMake target, and contract tests now exist under `contracts/s01-to-s02/`; they are not yet connected to the live S01→S02 data path, and the proposal is not accepted as the production runtime contract.
+- **Status:** Historical proposal; not the final V1 schema. The implemented contract types, publisher, consumer, and runtime bridge are authoritative.
 - **Direction:** s01-inputsource → s02-adaptor only.
 - **Prepared against:** `v3.1`, source baseline `869e744b2c2a7791d51027929286bcc237733e32`.
-- **Purpose:** Replace S01's direct calls to Adaptor implementation with a source-neutral acquired-frame/session handoff.
+- **Purpose:** Replace S01's direct calls to Adaptor implementation with a versioned acquired-frame/session handoff.
+
 
 ## 1. Boundary rule
 
