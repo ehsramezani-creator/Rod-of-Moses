@@ -233,7 +233,7 @@ jobs:
             throw 'The vcpkg manifest does not declare builtin-baseline.'
           }
 
-          $vswhere = Join-Path $env:ProgramFiles(x86) 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
             throw "vswhere.exe was not found: $vswhere"
           }
@@ -320,6 +320,7 @@ jobs:
           key: vcpkg-mini-downloads-${{ steps.vcpkg-setup.outputs.VCPKG_MANIFEST_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             vcpkg-mini-downloads-${{ steps.vcpkg-setup.outputs.VCPKG_MANIFEST_SHA }}-
+            vcpkg-windows-latest-x64-v1-
 
       - name: Install Qt and OpenCV dependencies with cache
         id: vcpkg-install
