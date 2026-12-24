@@ -176,14 +176,25 @@ The intended high-level organization is:
 repository/
 ├── documents/
 │   ├── stages.md
-│   └── modules.md
+│   ├── modules.md
+│   ├── stages/
+│   └── contracts/
+├── contracts/
+│   ├── s01-to-s02/
+│   └── s02-to-s03/
+├── app/
+│   ├── desktop/
+│   └── runtime-bridge/
+├── tests/
+│   └── integration/
 ├── comfile/
 │   ├── common-module-code/
 │   │   └── frame-core/
 │   └── common-module-lib/
 ├── gui/
 │   ├── s01-inputsource/
-│   └── s02-adaptor/
+│   ├── s02-adaptor/
+│   └── s03-algorithmintegration/
 └── stages/
     ├── s01-inputsource/
     │   ├── a-webcam/
@@ -200,7 +211,7 @@ repository/
     └── s08-learningevaluation/
 ~~~
 
-This is the current organizational model after the folder reorganization. `comfile/common-module-code/frame-core/` contains the copied FrameCore source inventory, while `comfile/common-module-lib/` currently contains only a placeholder. The `gui/` directory holds UI source files grouped by owning stage/module. Neither placement nor build integration has yet been validated.
+This is a high-level organizational map, not an exhaustive file listing. `contracts/` contains adjacent-stage public contracts; `app/` contains root application composition and the runtime bridge; `tests/` contains cross-module integration tests. `comfile/common-module-code/frame-core/` contains shared FrameCore code, while `comfile/common-module-lib/` is reserved for third-party libraries. The `gui/` directory holds UI source files grouped by owning stage/module. Current CMake wiring is present, but a fresh build/test result is not claimed here.
 
 ## 9. Architecture Change Control
 
@@ -217,7 +228,7 @@ Proposals must identify the reason, affected modules and stages, dependency dire
 
 ## 10. Implementation and Verification Status
 
-This document establishes architectural and organizational rules. The directories shown above now exist and the initial s01/s02 source files have been copied into them, but this does not establish that the reorganized modules build, that their dependencies are correctly wired, or that any capability has been tested or deployed.
+This document establishes architectural and organizational rules. Current source and CMake evidence for S01-S03 is summarized in the implementation snapshot below. That evidence does not establish that the latest branch HEAD builds or that all registered tests pass; use commit-specific CI or a freshly executed local check.
 
 Record implementation and verification evidence against the actual files, relevant commit, and checks performed.
 
