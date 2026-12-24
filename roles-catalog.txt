@@ -11,7 +11,7 @@ CONTENTS AND PRESERVATION
 -------------------------
 Every tracked file formerly under roles/ is included below in full. Each section preserves its original relative path, original Git blob SHA, and complete file body. The source bodies are copied without intentional edits. The README/index is included as the first section and contains the authority model, role-selection matrix, workflow, evidence discipline, security boundaries, and role maintenance guidance.
 
-After verifying this consolidated document, the original roles/ files and directory are removed from the develop tree. This file becomes the canonical role catalog. All role guidance remains subordinate to root agents.md, the Project Owner's latest explicit instructions, and the central development backlog.
+After verifying this consolidated document, the original roles/ files and directory are removed from the develop tree. This file becomes the canonical role catalog. Role guidance is subordinate to the current branch's root `agents.md` and the Project Owner's latest explicit instructions. Any backlog references in the archived role bodies are branch-specific historical references, not proof that a backlog file exists on this branch.
 
 POST-CONSOLIDATION OPERATIONAL ADDENDUM — 2026-12-03
 ----------------------------------------------------
