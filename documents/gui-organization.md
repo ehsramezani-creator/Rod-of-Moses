@@ -48,11 +48,11 @@ The following files use Qt Widgets or OpenCV HighGUI and were moved because they
 - Direct capture standalone window: `gui/s01-inputsource/a-direct/main.cpp`.
 - Recorded player window and launcher: `gui/s01-inputsource/a-recorded/app/`.
 - Main Input Source application window: `gui/s01-inputsource/b-sourcecoordinator/main.cpp`.
-- Webcam visual test/preview entry points: `gui/s01-inputsource/a-webcam/`.
+- Webcam preview/visual utility entry points: `gui/s01-inputsource/a-webcam/`.
 - Adaptor status panel: `gui/s02-adaptor/a-adaptor/include/Adaptor/AdaptorWindow.h` and `src/AdaptorWindow.cpp`.
 - Algorithm Management window shell: `gui/s03-algorithmintegration/b-algorithmmanagement/include/AlgorithmManagement/AlgorithmManagementWindow.h` and `src/AlgorithmManagementWindow.cpp`.
 
-The Webcam integration test remains a test utility; it is in `gui/` because it explicitly creates and drives an OpenCV preview window. The unreferenced `a-webcam/main.cpp` visual utility is retained and relocated, not deleted.
+`WebcamFrameIntegrationTest.cpp` was a test utility on `v3.1` and has been removed from `mini`. The `a-webcam/main.cpp` visual utility remains under `gui/` because it creates and drives an OpenCV preview window.
 
 ## Legacy mixed-responsibility files
 
@@ -61,7 +61,7 @@ This operation relocates UI-related files; it does not refactor their internal r
 - The Direct standalone `main.cpp` contains both a Qt window and Direct capture implementation.
 - The Input Source application `main.cpp` contains the main Qt window and substantial source orchestration.
 - The Recorded player window interacts directly with `RecordedFrameSource`.
-- Webcam preview utilities combine capture/test loops with display code.
+- Webcam preview utilities combine capture loops with display code. Test-only sources are excluded from `mini`.
 
 These are not examples of the desired final separation. Future refactoring should extract presentation from capture/orchestration behind explicit module interfaces. Do not move capture or processing logic into a generic GUI module merely because its current source file contains widgets.
 

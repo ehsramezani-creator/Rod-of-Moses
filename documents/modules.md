@@ -235,14 +235,13 @@ Record implementation and verification evidence against the actual files, releva
 
 ## 6. Implementation snapshot — v3.1
 
-The rules above describe the architecture; this snapshot records what is present
-in the repository at the v3.1 source revision reviewed on 2026-12-24.
+The rules above describe the architecture; this snapshot records the source state on the v3.1 revision reviewed on 2026-12-24. The `mini` branch retains production source but intentionally removes test source files and CTest registrations; test-related status in this historical snapshot must not be read as active on `mini`.
 
 | Stage | Source evidence | Repository status |
 |---|---|---|
-| S01 — InputSource | Direct, Recorded, Webcam, source coordinator, process-isolation components, and S01→S02 publisher | Implemented source and registered tests |
-| S02 — Adaptor | Contract consumer, processing/profile validation, frame normalization, temporal controller, coordinate transforms, S02→S03 publisher | Implemented source and registered tests |
-| S03 — Algorithm Integration | AlgorithmConnector, AlgorithmManagement, TemplateMatching module, S02→S03 integration test | Implemented source and registered tests |
+| S01 — InputSource | Direct, Recorded, Webcam, source coordinator, process-isolation components, and S01→S02 publisher | Production source retained; test assets removed from mini |
+| S02 — Adaptor | Contract consumer, processing/profile validation, frame normalization, temporal controller, coordinate transforms, S02→S03 publisher | Production source retained; test assets removed from mini |
+| S03 — Algorithm Integration | AlgorithmConnector, AlgorithmManagement, TemplateMatching module | Production source retained; test assets removed from mini |
 | S04 — Visual Perception | Stage directory contains only `.gitkeep` | No implementation source observed |
 | S05 — World State | Stage directory contains only `.gitkeep` | No implementation source observed |
 | S06 — Decision Planning | Stage directory contains only `.gitkeep` | No implementation source observed |

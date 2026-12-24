@@ -27,7 +27,7 @@ Record each module owned by this stage. Keep module responsibilities and interna
 | Module | Responsibility | Status | Source path |
 |---|---|---|---|
 | `a-algorithmconnector` | Algorithm-facing input/result contracts, bounded frame delivery, dispatch, and worker lifecycle | Source migrated; build/test not verified | `stages/s03-algorithmintegration/a-algorithmconnector/` |
-| `b-algorithmmanagement` | Algorithm registry and manager, module contracts, configuration interfaces, frame-preparation services | Implemented; test targets registered | `stages/s03-algorithmintegration/b-algorithmmanagement/` |
+| `b-algorithmmanagement` | Algorithm registry and manager, module contracts, configuration interfaces, frame-preparation services | Implemented; test targets removed from mini | `stages/s03-algorithmintegration/b-algorithmmanagement/` |
 | `c-templatematching` | OpenCV Template Matching module, connector, and typed outputs | Implemented; included by S03 CMake and application composition | `stages/s03-algorithmintegration/c-templatematching/` |
 
 Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
@@ -36,7 +36,7 @@ Do not list a proposed module as implemented. Add rows only when there is eviden
 
 The only permitted incoming stage is **s02-adaptor**. Document the receiving contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
 
-**Current contract status:** A versioned S02→S03 contract (`contracts/s02-to-s03/`) is consumed by S03. S02 publishes it through `S02ToS03FramePublisher`; the root application submits the published frame to `AlgorithmManager`. The integration test `tests/integration/S02ToS03TemplateMatchingTests.cpp` exercises this path at test level.
+**Current contract status:** A versioned S02→S03 contract (`contracts/s02-to-s03/`) is consumed by S03. S02 publishes it through `S02ToS03FramePublisher`; the root application submits the published frame to `AlgorithmManager`. The v3.1 integration test `tests/integration/S02ToS03TemplateMatchingTests.cpp` exercised this path; its source and CTest registration are removed from `mini`.
 
 ## 6. Outgoing handoff
 
@@ -72,11 +72,11 @@ Follow the canonical rules in [Stage Architecture and Information-Flow Rules](..
 
 | Item | Evidence / reference | Status | Date |
 |---|---|---|---|
-| AlgorithmConnector and AlgorithmManagement | Stage source and CMake targets | Implemented; unit-test targets registered | 2026-12-24 |
-| TemplateMatching | `c-templatematching/`, root application registration, connector tests | Implemented and application-registered | 2026-12-24 |
-| Incoming S02→S03 contract | `contracts/s02-to-s03/`, S02 publisher, S03 consumer | Versioned runtime path and integration test present | 2026-12-24 |
+| AlgorithmConnector and AlgorithmManagement | Stage source and production CMake targets | Implemented; test targets removed from mini | 2026-12-24 |
+| TemplateMatching | `c-templatematching/`, root application registration | Implemented and application-registered; test source removed from mini | 2026-12-24 |
+| Incoming S02→S03 contract | `contracts/s02-to-s03/`, S02 publisher, S03 consumer | Versioned runtime path present; integration-test source removed from mini | 2026-12-24 |
 | S03→S04 contract | No S04 consumer/source observed | Not implemented | 2026-12-24 |
-| Tests | Module tests and `tests/integration/S02ToS03TemplateMatchingTests.cpp` | Registered; not freshly executed in this review | 2026-12-24 |
+| Test assets | v3.1 module and integration-test sources | Removed from mini; no CTest registrations remain | 2026-12-24 |
 
 Record exact source paths, commit identifiers, test names, and results. Do not report a check unless it was actually performed.
 

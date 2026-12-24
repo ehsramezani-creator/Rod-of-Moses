@@ -732,15 +732,15 @@ The six scanner edges reduce to three root causes:
 No product source, CMake stage boundary, test location, or architecture rule was changed during this review. The only changes in this section are analysis tooling and documentation. Any migration must preserve the existing public contracts and be performed in small, verifiable steps.
 
 
-## 7.9 R26 experimental integration test parked (2026-12-10)
+## 7.9 R26 experimental integration test — historical v3.1 record (2026-12-10)
 
-The R26 non-cooperative lifecycle test is temporarily excluded from the normal v3.1 build and CTest path while the stage architecture and application build boundaries are stabilized.
+This section preserves the historical v3.1 decision to park the R26 non-cooperative lifecycle test. Its source and fixture were subsequently removed from the `mini` branch; none of the paths below is an active file in `mini`.
 
-- The test source is preserved at `tests/experimental/r26/R26NonCooperativeLifecycleIntegrationTests.cpp`.
-- Its connector fixture is preserved at `tests/experimental/r26/support/R26NonCooperativeConnector.h`.
+- At the time of the v3.1 record, the test source was preserved at `tests/experimental/r26/R26NonCooperativeLifecycleIntegrationTests.cpp`; it is absent from `mini`.
+- At the time of the v3.1 record, its connector fixture was preserved at `tests/experimental/r26/support/R26NonCooperativeConnector.h`; it is absent from `mini`.
 - The files were moved out of S01 because the test intentionally combines S01 lifecycle behavior, S02 normalized-frame types, and S03 algorithm-dispatcher/connector contracts. It is a cross-stage integration test, not an S01-owned test.
 - The R26 executable and CTest registration have been removed from `stages/s01-inputsource/CMakeLists.txt`. The parked source and fixture are not compiled or executed by the standard build.
-- No R26 test logic or fixture implementation was changed. The files are retained for later restoration as a repository-level integration test.
+- No R26 test logic or fixture implementation was changed in the historical parking operation. The files were later removed from `mini`; this guide does not claim they remain available on that branch.
 - This is a temporary suspension, not a deletion, pass, or failure of R26 validation.
 
 ### Conditions for restoring R26
@@ -765,7 +765,7 @@ The first application-composition refactor is implemented on v3.1. This section 
 - Windows deployment remains enabled through the root `InputSourceApp` target. The deployment script remains under `stages/s01-inputsource/cmake/DeployWindows.cmake`; its invocation and package destination are now configured at the root.
 - The Stage boundary audit for commit `e0803784d4e61329bc666115f670520369c557a0` scanned 13 CMake files and reported 14 cross-stage dependency edges, with zero non-adjacent edges. The audit is report-only; full Debug/Release and isolated-stage build/test results must be recorded separately.
 
-R26 remains parked under `tests/experimental/r26` and is not part of this refactor.
+R26 was historically parked under `tests/experimental/r26` on v3.1; those files are not present on `mini` and are not part of this refactor.
 
 ## 7.11 Stage contract audit — v3.1 (2026-12-10)
 
