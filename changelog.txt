@@ -149,3 +149,23 @@ v3.1 — Algorithm integration source migration — 2026-12-10
   provenance remains unresolved. No TemplateMatching files were copied.
 - Source/CMake organization only. No configure, build, CTest, application,
   GUI, or hardware validation was run; those results remain unverified.
+
+
+v3.1 — Runtime boundary and initial S03 algorithm integration
+--------------------------------------------------------------
+- Connected the S01→S02 acquired-frame/session contract to the live application
+  through the application-owned Runtime Bridge. S01 publishes; S02 consumes.
+- Moved cross-stage window composition into `app/desktop/main.cpp`; S01 no
+  longer owns the S02 presentation or processing implementation.
+- Added the versioned S02→S03 `FrameV1` contract and the S02-owned
+  `S02ToS03FramePublisher`.
+- Added the S03 Template Matching module and registered it in the application.
+- Added an S02→S03 Template Matching integration test that checks the published
+  frame can be consumed by the algorithm manager and produces the expected
+  match location.
+- S02 now contains real processing functionality: input contract consumption,
+  profile validation, normalization, temporal handling, and coordinate
+  transformation. The former placeholder-only Adaptor description is obsolete.
+- This entry records source/CMake/test implementation visible on the v3.1
+  branch. It does not claim that Build, CTest, GUI, or hardware checks were run
+  against every later commit; use commit-specific CI evidence for validation.
