@@ -238,18 +238,18 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-binary-cache
-          key: mini-vcpkg-binary-${{ runner.os }}-x64-windows-v1-${{ hashFiles('.github/workflows/mini-windows-build.yml', 'CMakeLists.txt', 'stages/**/CMakeLists.txt', '**/*.cmake') }}
+          key: vcpkg-windows-latest-x64-v1-mini-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            mini-vcpkg-binary-${{ runner.os }}-x64-windows-v1-
+            vcpkg-windows-latest-x64-v1-
 
       - name: Restore vcpkg source-download cache
         id: vcpkg-download-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-downloads
-          key: mini-vcpkg-downloads-${{ runner.os }}-v1-${{ hashFiles('.github/workflows/mini-windows-build.yml', 'CMakeLists.txt', 'stages/**/CMakeLists.txt', '**/*.cmake') }}
+          key: vcpkg-windows-latest-x64-v1-mini-downloads-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            mini-vcpkg-downloads-${{ runner.os }}-
+            vcpkg-windows-latest-x64-v1-
 
       - name: Install Qt and OpenCV dependencies with cache
         id: vcpkg-install
@@ -270,15 +270,32 @@ jobs:
             throw "vcpkg dependency installation failed with exit code $exitCode"
           }
 
-      - name: Save vcpkg compiled-package cache
-        if: success() && steps.vcpkg-binary-cache.outputs.cache-hit != 'true'
+      - name: Check partial vcpkg cache contents
+        id: vcpkg-cache-content
+        if: ${{ !cancelled() && steps.vcpkg-setup.outcome == 'success' && steps.vcpkg-install.outcome != 'skipped' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $binary = Join-Path $env:RUNNER_TEMP 'vcpkg-binary-cache'
+          $downloads = Join-Path $env:RUNNER_TEMP 'vcpkg-downloads'
+          $binaryCount = @(Get-ChildItem -LiteralPath $binary -File -Recurse -ErrorAction SilentlyContinue).Count
+          $downloadCount = @(Get-ChildItem -LiteralPath $downloads -File -Recurse -ErrorAction SilentlyContinue).Count
+          $binaryAvailable = if ($binaryCount -gt 0) { 'true' } else { 'false' }
+          $downloadsAvailable = if ($downloadCount -gt 0) { 'true' } else { 'false' }
+          "binary=$binaryAvailable" >> $env:GITHUB_OUTPUT
+          "downloads=$downloadsAvailable" >> $env:GITHUB_OUTPUT
+          Write-Host "Binary cache files available: $binaryCount"
+          Write-Host "Source-download cache files available: $downloadCount"
+
+      - name: Save vcpkg compiled packages (including partial results)
+        if: ${{ !cancelled() && steps.vcpkg-cache-content.outputs.binary == 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-binary-cache
           key: ${{ steps.vcpkg-binary-cache.outputs.cache-primary-key }}
 
-      - name: Save vcpkg source-download cache
-        if: success() && steps.vcpkg-download-cache.outputs.cache-hit != 'true'
+      - name: Save vcpkg source downloads (including partial results)
+        if: ${{ !cancelled() && steps.vcpkg-cache-content.outputs.downloads == 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-downloads
