@@ -136,7 +136,7 @@ jobs:
               or pathlib.Path(p).suffix.lower() == ".cmake"
           ]
           forbidden_cmake_tokens = re.compile(
-              r"\b(include\s*\\(\s*CTest|enable_testing|add_test|BUILD_TESTING)\b",
+              r"(?im)^\s*(?:include\s*\(\s*CTest\b|enable_testing\s*\(|add_test\s*\(|set\s*\(\s*BUILD_TESTING\b)",
               re.IGNORECASE,
           )
           cmake_hits = []
