@@ -19,8 +19,8 @@ The source sections below preserve the former role files as an auditable archive
 
 - This root `roles-catalog.txt` is the only current role catalog. Select a role by its `ROLE:` section heading and read that section in this file; do not attempt to open the retired `roles/` directory.
 - Root `agents.md` is the mandatory repository entry point and defines current permissions, branch restrictions, workflow, and canonical document map.
-- `doc/DEVELOPMENT-BACKLOG.txt` is the sole active task register. The owning documents under `doc/` remain authoritative for technical design, dated evidence, decisions, and architecture.
-- Current source facts and current validation boundaries must be taken from `agents.md`, the central backlog, and the latest dated sections of the owning documents, not from older baseline statements preserved in the archived role bodies.
+- The archived role bodies below may refer to `doc/DEVELOPMENT-BACKLOG.txt` and other files that are not present on this `v3.1` branch. Those references are historical and must not be treated as active instructions or task registers.
+- No active central backlog is identified in the current `v3.1` tree. Use the Project Owner's current request, `agents.md`, current source, and current stage/contract documents. Technical decisions and validation claims must be tied to the exact branch commit and evidence.
 - Role descriptions confer expertise and responsibilities only; they do not grant file, branch, tool, validation, CI, cloud, or approval permissions.
 
 
