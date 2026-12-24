@@ -1,3 +1,5 @@
+> **Status update (2026-12-24):** This document began as a contract proposal and migration plan. The S01→S02 contract is now implemented and connected to the runtime. The proposal text below is retained as design history; where it conflicts with the actual public types, implementation and tests under `contracts/s01-to-s02/`, `stages/s01-inputsource/`, `stages/s02-adaptor/`, and `app/runtime-bridge/` are authoritative. Do not treat the former acceptance checklist as still outstanding. This source review did not freshly execute CI or CTest.
+
 # S01→S02 Acquired Frame Handoff — Contract Proposal V1
 
 - **Status:** Proposed runtime design. A standalone C++ contract type, validator, CMake target, and contract tests now exist under `contracts/s01-to-s02/`; they are not yet connected to the live S01→S02 data path, and the proposal is not accepted as the production runtime contract.
