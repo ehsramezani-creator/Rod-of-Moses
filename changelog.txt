@@ -1,3 +1,17 @@
+v3.1 — Documentation consistency audit — 2026-12-24
+----------------------------------------------------------
+- Reconciled the agent guide and role catalog with the current v3.1
+  repository layout and branch-specific operating rules.
+- Updated the stage architecture and module inventory with the source-visible
+  implementation status of S01-S08 and the current S01→S02/S02→S03 boundaries.
+- Replaced the stale S01 stage guide with current publisher, runtime-bridge,
+  and source-module evidence; recorded the source-metadata design question.
+- Marked the original S01→S02 proposal, initial source-migration record, GUI
+  relocation note, and temporary transfer plan as historical where later
+  implementation superseded their earlier status statements.
+- No application source or CMake files were changed. No build or test run is
+  claimed by this documentation-only audit.
+
 Rod of Moses — Changelog
 ========================
 
