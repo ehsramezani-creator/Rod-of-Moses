@@ -1,3 +1,5 @@
+> **Current-status notice (2026-12-24):** This document records the initial copy-only migration and its limitations at that time. Those limitations are historical, not the current branch status. Subsequent v3.1 work adapted the CMake graph, added the S01→S02 contract publisher and root-owned Runtime Bridge, connected the S02 consumer, and separated S01/S02 GUI composition. S02→S03 versioned publishing and S03 TemplateMatching integration were also added. For the current source inventory use [stage architecture](stages.md), [S01](stages/s01-inputsource.md), [S02](stages/s02-adaptor.md), and [S03](stages/s03-algorithmintegration.md). No fresh build or test result is implied by this notice.
+
 # Initial Source Migration: develop to v3.1
 
 ## Scope and source snapshot
