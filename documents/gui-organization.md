@@ -13,7 +13,6 @@ gui/
 │   │   ├── main.cpp
 │   │   └── app/
 │   │       ├── main.cpp
-│   │       └── WebcamFrameIntegrationTest.cpp
 │   ├── a-recorded/
 │   │   └── app/
 │   │       ├── main.cpp
