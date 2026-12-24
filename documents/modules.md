@@ -220,3 +220,29 @@ Proposals must identify the reason, affected modules and stages, dependency dire
 This document establishes architectural and organizational rules. The directories shown above now exist and the initial s01/s02 source files have been copied into them, but this does not establish that the reorganized modules build, that their dependencies are correctly wired, or that any capability has been tested or deployed.
 
 Record implementation and verification evidence against the actual files, relevant commit, and checks performed.
+
+
+## 6. Implementation snapshot — v3.1
+
+The rules above describe the architecture; this snapshot records what is present
+in the repository at the v3.1 source revision reviewed on 2026-12-24.
+
+| Stage | Source evidence | Repository status |
+|---|---|---|
+| S01 — InputSource | Direct, Recorded, Webcam, source coordinator, process-isolation components, and S01→S02 publisher | Implemented source and registered tests |
+| S02 — Adaptor | Contract consumer, processing/profile validation, frame normalization, temporal controller, coordinate transforms, S02→S03 publisher | Implemented source and registered tests |
+| S03 — Algorithm Integration | AlgorithmConnector, AlgorithmManagement, TemplateMatching module, S02→S03 integration test | Implemented source and registered tests |
+| S04 — Visual Perception | Stage directory contains only `.gitkeep` | No implementation source observed |
+| S05 — World State | Stage directory contains only `.gitkeep` | No implementation source observed |
+| S06 — Decision Planning | Stage directory contains only `.gitkeep` | No implementation source observed |
+| S07 — Game Control | Stage directory contains only `.gitkeep` | No implementation source observed |
+| S08 — Learning Evaluation | Stage directory contains only `.gitkeep` | No implementation source observed |
+
+The root application composition connects the S01→S02 producer/consumer path
+through `ApplicationRuntimeBridge`. S02 publishes normalized frames through
+the versioned `S02ToS03FrameV1` contract, which is consumed by S03. This
+snapshot is based on source/CMake inspection; it is not a claim that the current
+branch was freshly built or that all registered tests were executed.
+
+This section is an implementation inventory, not a change to the normative
+stage or module dependency rules.
