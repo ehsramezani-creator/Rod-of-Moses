@@ -4,7 +4,7 @@
 
 This document is the stage-specific working record for **s02-adaptor**. It describes intended responsibility and provides a place to record modules, contracts, implementation evidence, and decisions.
 
-**Status:** Organizational documentation only. The presence of this document or its stage directory does not prove that any module, contract, or capability is implemented or verified.
+**Status (source review, 2026-12-24):** S02 processing is implemented in the current v3.1 source. Source inspection is not equivalent to a fresh build or test run.
 
 ## 2. Responsibility
 
@@ -26,7 +26,7 @@ Record each module owned by this stage. Keep module responsibilities and interna
 
 | Module | Responsibility | Status | Source path |
 |---|---|---|---|
-| a-adaptor | Generic frame adaptation, normalization, profile validation, temporal handling, and coordinate transformation | Copied from develop; integration not verified | stages/s02-adaptor/a-adaptor/; gui/s02-adaptor/a-adaptor/ |
+| a-adaptor | Contract consumption, profile/input validation, spatial and pixel normalization, temporal handling, coordinate transforms, and normalized-frame production | Implemented; unit-test targets registered | `stages/s02-adaptor/a-adaptor/` and `gui/s02-adaptor/a-adaptor/` |
 
 The Adaptor processing implementation remains in `stages/`; its QWidget presentation component is stored in the matching `gui/` path. Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
 
@@ -34,13 +34,13 @@ The Adaptor processing implementation remains in `stages/`; its QWidget presenta
 
 The only permitted incoming stage is **s01-inputsource**. Document the receiving contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
 
-**Current contract status:** Not defined or verified in this document.
+**Current contract status:** Implemented. S02 consumes the versioned S01→S02 contract through `S01ToS02ContractConsumer`; the root application connects the producer and consumer through `ApplicationRuntimeBridge`. See `contracts/s01-to-s02/` and `app/runtime-bridge/`.
 
 ## 6. Outgoing handoff
 
 The only permitted receiving stage is **s03-algorithmintegration**. Document the published output contract here, including data structures, identifiers, units, timestamps, ordering, freshness, validity, errors, ownership, and version compatibility.
 
-**Current contract status:** Not defined or verified in this document.
+**Current contract status:** Implemented. S02 publishes `rod::contracts::s02s03::FrameV1` through `S02ToS03FramePublisher`; S03 consumes the public versioned contract. See `contracts/s02-to-s03/` and `stages/s02-adaptor/a-adaptor/src/S02ToS03FramePublisher.cpp`.
 
 ## 7. Internal dependencies and boundaries
 
@@ -53,7 +53,7 @@ The only permitted receiving stage is **s03-algorithmintegration**. Document the
 
 Document lifecycle states, resource ownership, cancellation, recovery, error representation, data validity, timing, freshness, sequence identity, and uncertainty where relevant to this stage.
 
-**Current evidence:** Not documented yet.
+**Current evidence:** `AdaptorProcessor`, `FrameNormalizer`, `TemporalController`, profile validation, and coordinate-transform implementation are present under `stages/s02-adaptor/a-adaptor/src/`; corresponding unit-test targets are registered in its CMake configuration.
 
 ## 9. Change impact
 
@@ -70,10 +70,10 @@ Follow the canonical rules in [Stage Architecture and Information-Flow Rules](..
 
 | Item | Evidence / reference | Status | Date |
 |---|---|---|---|
-| Modules | None recorded | Not verified | — |
-| Incoming contract | None recorded | Not verified | — |
-| Outgoing contract | None recorded | Not verified | — |
-| Tests and validation | None recorded | Not verified | — |
+| Processing module | `stages/s02-adaptor/a-adaptor/` | Source implemented; tests registered | 2026-12-24 |
+| Incoming S01→S02 contract | `S01ToS02ContractConsumer` and root `ApplicationRuntimeBridge` | Connected in application source | 2026-12-24 |
+| Outgoing S02→S03 contract | `S02ToS03FramePublisher` and `contracts/s02-to-s03/` | Versioned publisher implemented | 2026-12-24 |
+| Tests | S02 unit-test targets, including consumer and publisher tests | Registered; not freshly executed in this review | 2026-12-24 |
 
 Record exact source paths, commit identifiers, test names, and results. Do not report a check unless it was actually performed.
 
