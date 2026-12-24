@@ -67,4 +67,4 @@ These are not examples of the desired final separation. Future refactoring shoul
 
 ## Build integration
 
-The affected CMake files were updated to reference the relocated GUI sources. This is a path-level integration only. The wider v3.1 CMake graph still requires a separate complete adaptation and validation pass. No build, test, application launch, or GUI check is claimed by this document.
+The current v3.1 CMake graph references the relocated GUI sources through stage-owned UI targets and the root application composition. The root application composes the S01, S02, and S03 windows; the S01 window does not own the S02 or S03 windows. This describes the current CMake/source wiring only. A fresh build, test run, application launch, and GUI check are not claimed by this document.
