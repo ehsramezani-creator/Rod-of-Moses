@@ -10,7 +10,7 @@ This document records the current source-visible status of **s01-inputsource** o
 
 Acquire frames from the approved input sources and publish acquired-frame/session events to s02-adaptor. Source-specific acquisition and lifecycle behavior remains inside the corresponding source module. Generic image preparation belongs to s02-adaptor.
 
-The S01→S02 public contract carries session/generation/sequence information, capture and optional media timestamps, image data, and source metadata. S02 must not use that metadata to make the S02→S03 image contract depend on the originating source. The current source metadata fields and their necessity are an explicit contract-design review item; see section 11.
+The S01→S02 public contract carries session/generation/sequence information, capture and optional media timestamps, image data, and the bounded source metadata defined in section 11. S02 may use that metadata internally, but must not pass source-specific metadata into the S02→S03 algorithm input contract.
 
 ## 3. Position in the stage sequence
 
@@ -53,6 +53,7 @@ The S01 producer enforces active-session and generation rules and publishes clon
 - Application composition owns producer/consumer wiring and cross-window composition.
 - S01 must not depend on S03 or any non-adjacent stage.
 - Cross-stage exchange must use the single permitted adjacent handoff.
+- S01→S02 source metadata is consumed and contained within S02. It must not be forwarded as source-specific fields to S03.
 
 ## 8. Lifecycle, failure handling, and data semantics
 
@@ -74,8 +75,31 @@ Follow [Stage Architecture and Information-Flow Rules](../stages.md).
 | Root runtime bridge | `app/runtime-bridge/` and `app/desktop/main.cpp` | Connected in application source | 2026-12-24 |
 | Tests | S01 publisher and CapturePipeline test targets in CMake | Registered; not freshly executed in this review | 2026-12-24 |
 
-## 11. Open questions and decisions
+## 11. S01→S02 source-metadata decision
 
-1. Review whether all fields in `SourceMetadataV1` (including source name/ID, kind, connection kind, and backend ID) are required at the S01→S02 boundary, and document which are operational metadata versus source-specific details. The S02→S03 contract must remain source-neutral.
-2. Complete the lifecycle/error-semantics documentation from the current implementation.
-3. Record fresh build/CTest and hardware validation separately when performed.
+**Decision for contract V1: retain the complete, bounded `SourceMetadataV1` structure. Do not remove or rename its fields in V1.** This resolves the earlier open question without changing the implemented public contract.
+
+The decision is based on the actual S02 consumer mapping and its tests: the metadata is translated into S02's internal `FrameCore::SourceDescriptor` and input status. The fields have these roles:
+
+| Field | V1 decision | Boundary meaning |
+|---|---|---|
+| `sourceName` | Retain | Operational/presentation label used by S02 input status and frame context. |
+| `displayName` | Retain | Human-readable selected-source label used by S02 input information. |
+| `sourceId` | Retain | Opaque source identity/provenance for S02's internal descriptor; not an algorithm input. |
+| `sourceKind` | Retain | Source category needed to describe the selected input inside S02. |
+| `connectionKind` | Retain | Connection classification retained in S02's internal source descriptor. |
+| `available` | Retain | Operational availability state supplied to S02 when submitting a frame. |
+| `identityStable` | Retain | Qualifies the stability of the source identity in S02's internal descriptor. |
+| `nominalFps` | Retain | Source timing metadata used by S02 input information/temporal handling. |
+| `backendId` | Retain as opaque metadata | Backend provenance carried into S02's internal descriptor. S02 must not branch on backend-specific implementation details; no backend ID or backend type is part of the S02→S03 contract. |
+
+These fields are metadata about the active input session, not S01 implementation objects or backend handles. The contract does not expose capture classes, device pointers, HWNDs, process IDs, or backend-specific interfaces. Metadata is session-scoped and is not repeated in each frame event.
+
+**Downstream isolation rule:** S02 may use source metadata for input identity, status, presentation, and source-context bookkeeping. The S02→S03 handoff remains source-neutral: S03 receives the normalized algorithm input and only the generic timing/session information explicitly defined by that separate contract. It must not receive `SourceMetadataV1`, `SourceDescriptor`, `sourceName`, `sourceId`, `sourceKind`, `connectionKind`, or `backendId`.
+
+The historical proposal in `documents/contracts/s01-to-s02-acquired-frame-v1.md` that omitted all source metadata is superseded by this V1 decision and the implemented schema. A future removal or semantic change requires a new contract version and coordinated producer/consumer migration.
+
+## 12. Remaining verification work
+
+1. Complete the lifecycle/error-semantics documentation from the current implementation.
+2. Record fresh build/CTest and hardware validation separately when performed.
