@@ -1,3 +1,5 @@
+> **Historical design note:** The material below records the original proposal and migration plan, not the final V1 schema. It contains requirements that differ from the implemented contract (notably the proposed omission of source metadata). For current field names, validation rules, and runtime behavior, the authoritative sources are `contracts/s01-to-s02/`, `stages/s01-inputsource/b-sourcecoordinator/contract-publisher/`, `stages/s02-adaptor/a-adaptor/src/S01ToS02ContractConsumer.cpp`, and `app/runtime-bridge/`. Do not treat the proposal tables or acceptance checklist below as a specification of the shipped V1 API. The source-metadata design question is tracked in [the S01 stage record](../stages/s01-inputsource.md#11-open-questions-and-decisions).
+
 > **Status update (2026-12-24):** This document began as a contract proposal and migration plan. The S01→S02 contract is now implemented and connected to the runtime. The proposal text below is retained as design history; where it conflicts with the actual public types, implementation and tests under `contracts/s01-to-s02/`, `stages/s01-inputsource/`, `stages/s02-adaptor/`, and `app/runtime-bridge/` are authoritative. Do not treat the former acceptance checklist as still outstanding. This source review did not freshly execute CI or CTest.
 
 # S01→S02 Acquired Frame Handoff — Contract Proposal V1
@@ -15,7 +17,7 @@ S01 must not know or include `AdaptorProcessor`, `ProcessingProfile`, `Algorithm
 
 The application composition layer may connect the producer and consumer. It must not move either Stage's implementation into the other Stage.
 
-## 2. Proposed event model
+## 2. Historical proposed event model
 
 The handoff is an ordered stream of versioned events:
 
@@ -27,7 +29,7 @@ The handoff is an ordered stream of versioned events:
 
 The event stream is strictly ordered for each session. A frame cannot precede its matching start event or follow its end event. A new session receives a new opaque ID and a strictly newer generation within the lifetime of the producer process. Frame sequence starts at 1 and increases monotonically within that session. Sequence is not a physical media frame number; media position is carried separately.
 
-## 3. Frame payload
+## 3. Historical proposed frame payload
 
 V1 deliberately uses the standardized image already produced by S01's FrameManager:
 
@@ -40,7 +42,7 @@ V1 deliberately uses the standardized image already produced by S01's FrameManag
 
 V1 fixes BGR8 to keep the boundary small and match the current FrameManager output. Supporting other input layouts requires a deliberate contract revision rather than silently changing the meaning of V1.
 
-## 4. Ownership and mutation
+## 4. Historical ownership and mutation proposal
 
 The producer must deliver pixel storage whose lifetime is independent of the capture worker's temporary buffers. If the preview/UI retains its own copy, that copy must not alias storage that the consumer may mutate.
 
@@ -48,7 +50,7 @@ The handoff value owns its image storage for as long as the consumer retains the
 
 The contract must not rely on borrowed pointers into worker-process or capture-backend memory.
 
-## 5. Lifecycle and failure semantics
+## 5. Historical lifecycle and failure proposal
 
 - `SessionStartedV1` is published only after S01 has accepted and opened the source session.
 - `SessionEndedV1` is published for normal end-of-stream, user stop, source loss, or failed/aborted session retirement. The reason is a stable enum; free-form text is diagnostic only.
@@ -57,7 +59,7 @@ The contract must not rely on borrowed pointers into worker-process or capture-b
 - A new session supersedes the old one only after S01 has established the new session according to its own lifecycle rules.
 - S02 processing/configuration errors are not sent backward as Stage data. The application composition layer may report them in S02's UI/logging, but S01's acquisition contract remains independent of Adaptor internals.
 
-## 6. Backpressure and ordering
+## 6. Historical backpressure and ordering proposal
 
 The event producer must preserve sequence order. The application composition layer is responsible for connecting the producer to S02 and choosing a bounded delivery policy. It must not create an unbounded queue.
 
@@ -65,7 +67,7 @@ If a frame is dropped before S02 accepts it, the sequence gap remains visible; t
 
 The first implementation should retain the current practical behavior of one outstanding capture/read and bounded presentation acknowledgement. Any change to that scheduling behavior requires dedicated tests and must not be bundled into the contract extraction.
 
-## 7. Contract validation requirements
+## 7. Original proposed contract validation checklist
 
 The first contract test suite must cover:
 
@@ -80,7 +82,7 @@ The first contract test suite must cover:
 9. Explicit handling of sequence gaps without silent renumbering.
 10. No source-specific acquisition fields in the public handoff type.
 
-## 8. Composition and migration
+## 8. Historical composition and migration plan
 
 The target migration is:
 
