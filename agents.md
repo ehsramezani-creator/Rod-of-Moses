@@ -27,8 +27,8 @@ If instructions conflict in a way that affects permissions, scope, architecture,
 ## 3. Branch context
 
 - The branch being organized here is `v3.1`.
-- The repository-wide branch policy is governed by the authoritative instructions on `develop`.
-- Do not assume that `v3.1` is a permanent branch merely because it exists or is being edited.
+- This task is explicitly scoped to the `v3.1` branch. The Project Owner's current instruction and this branch's current contents govern this task.
+- Do not infer permissions or branch policy from archived role text copied from other branches.
 - Do not merge, promote, rebase, reset, force-push, rewrite history, or change branch topology without the Project Owner's explicit authorization.
 - Do not make changes to `develop` or `master` as part of work scoped to this branch.
 
@@ -44,7 +44,17 @@ v3.1/
 ├── roles-catalog.txt
 ├── documents/
 │   ├── stages.md
-│   └── modules.md
+│   ├── modules.md
+│   ├── stages/
+│   └── contracts/
+├── contracts/
+│   ├── s01-to-s02/
+│   └── s02-to-s03/
+├── app/
+│   ├── desktop/
+│   └── runtime-bridge/
+├── tests/
+│   └── integration/
 ├── comfile/
 │   ├── common-module-code/
 │   │   └── frame-core/
@@ -73,7 +83,7 @@ v3.1/
     └── s08-learningevaluation/
 ```
 
-This tree describes the current organizational layout. Stage implementation files remain under `stages/`; reusable project code and third-party libraries are grouped under `comfile/`; presentation and UI entry-point files are grouped under `gui/` by their owning stage/module. The copied source files are not yet fully integrated into the new CMake/build graph; see `documents/source-migration-s01-s02.md`. A directory or copied source file does not prove that the reorganized project builds or passes tests.
+This tree is a concise map, not an exhaustive inventory. Stage implementation remains under `stages/`; adjacent-stage public contracts are under `contracts/`; root application composition and the runtime bridge are under `app/`; integration tests are under `tests/`; reusable project code and third-party libraries are grouped under `comfile/`; presentation files are under `gui/`. S01→S02 and S02→S03 runtime paths are present in source. Build/test status must be established from commit-specific CI or an explicitly executed local check; source presence and CMake test registration alone do not prove a passing build or test run. `documents/source-migration-s01-s02.md` is a historical record of the initial copy pass, not the current integration status.
 
 ## 5. Repository layout and ownership
 
