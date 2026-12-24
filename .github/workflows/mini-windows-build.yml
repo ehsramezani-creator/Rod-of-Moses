@@ -206,7 +206,7 @@ jobs:
           }
           if ($files.Count -eq 0) { Write-Host 'No tracked PowerShell files found.' }
 
-      - name: Verify vcpkg and configure persistent cache directories
+      - name: Verify vcpkg and fingerprint the build environment
         id: vcpkg-setup
         shell: pwsh
         run: |
@@ -219,37 +219,107 @@ jobs:
           if (-not (Test-Path -LiteralPath $vcpkg -PathType Leaf)) {
             throw "vcpkg.exe was not found: $vcpkg"
           }
-          & $vcpkg version
+          $vcpkgVersion = (& $vcpkg version 2>&1 | Out-String).Trim()
           if ($LASTEXITCODE -ne 0) { throw "vcpkg version query failed: $LASTEXITCODE" }
+
+          $manifestPath = Join-Path $env:GITHUB_WORKSPACE 'stages/s01-inputsource/vcpkg.json'
+          if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            throw "vcpkg manifest was not found: $manifestPath"
+          }
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+          $manifestHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $baseline = [string]$manifest.'builtin-baseline'
+          if ([string]::IsNullOrWhiteSpace($baseline)) {
+            throw 'The vcpkg manifest does not declare builtin-baseline.'
+          }
+
+          $vswhere = Join-Path $env:ProgramFiles(x86) 'Microsoft Visual Studio/Installer/vswhere.exe'
+          if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+            throw "vswhere.exe was not found: $vswhere"
+          }
+          $vsInstall = (& $vswhere -latest -products '*' -property installationPath | Select-Object -First 1)
+          if ([string]::IsNullOrWhiteSpace($vsInstall)) { throw 'Visual Studio installation was not found.' }
+          $toolsetFile = Join-Path $vsInstall 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt'
+          if (-not (Test-Path -LiteralPath $toolsetFile -PathType Leaf)) {
+            throw "MSVC toolset version file was not found: $toolsetFile"
+          }
+          $toolset = (Get-Content -LiteralPath $toolsetFile -Raw).Trim()
+          $compiler = Join-Path $vsInstall "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
+          if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
+            throw "MSVC compiler was not found: $compiler"
+          }
+          $compilerVersion = (Get-Item -LiteralPath $compiler).VersionInfo.FileVersion
+
+          $powershellVersion = $PSVersionTable.PSVersion.ToString()
+          $cmakeVersion = (& cmake --version | Select-Object -First 1).Trim()
+          $gitVersion = (& git --version | Select-Object -First 1).Trim()
+          $runnerImage = "$env:ImageOS/$env:ImageVersion"
+          $fingerprintInput = @(
+            "os=$env:RUNNER_OS"
+            "image=$runnerImage"
+            "powershell=$powershellVersion"
+            "msvc_toolset=$toolset"
+            "msvc_compiler=$compilerVersion"
+            "cmake=$cmakeVersion"
+            "git=$gitVersion"
+            "vcpkg=$vcpkgVersion"
+            "baseline=$baseline"
+            "manifest_sha256=$manifestHash"
+            "triplet=x64-windows"
+          ) -join "\`n"
+          $sha = [System.Security.Cryptography.SHA256]::Create()
+          try {
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($fingerprintInput)
+            $cacheEpoch = ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant().Substring(0, 20)
+          } finally {
+            $sha.Dispose()
+          }
 
           $binaryCache = Join-Path $env:RUNNER_TEMP 'vcpkg-binary-cache'
           $downloads = Join-Path $env:RUNNER_TEMP 'vcpkg-downloads'
-          New-Item -ItemType Directory -Force -Path $binaryCache, $downloads | Out-Null
+          $installed = Join-Path $env:RUNNER_TEMP 'RodOfMoses-mini-vcpkg-installed'
+          New-Item -ItemType Directory -Force -Path $binaryCache, $downloads, $installed | Out-Null
           "VCPKG_ROOT=$vcpkgRoot" >> $env:GITHUB_ENV
           "VCPKG_DEFAULT_BINARY_CACHE=$binaryCache" >> $env:GITHUB_ENV
           "VCPKG_DOWNLOADS=$downloads" >> $env:GITHUB_ENV
+          "VCPKG_INSTALLED_DIR=$installed" >> $env:GITHUB_ENV
           "VCPKG_DISABLE_METRICS=1" >> $env:GITHUB_ENV
           "VCPKG_DEFAULT_TRIPLET=x64-windows" >> $env:GITHUB_ENV
+          "VCPKG_CACHE_EPOCH=$cacheEpoch" >> $env:GITHUB_OUTPUT
+          "VCPKG_MANIFEST_SHA=$manifestHash" >> $env:GITHUB_OUTPUT
           "VCPKG_BINARY_CACHE_DIR=$binaryCache" >> $env:GITHUB_OUTPUT
           "VCPKG_DOWNLOADS_DIR=$downloads" >> $env:GITHUB_OUTPUT
+          @(
+            "### vcpkg cache identity"
+            "- Runner image: $runnerImage"
+            "- PowerShell: $powershellVersion"
+            "- MSVC toolset: $toolset"
+            "- MSVC compiler: $compilerVersion"
+            "- CMake: $cmakeVersion"
+            "- Git: $gitVersion"
+            "- vcpkg: $vcpkgVersion"
+            "- Manifest baseline: $baseline"
+            "- Manifest SHA-256: $manifestHash"
+            "- Binary cache epoch: $cacheEpoch"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Restore vcpkg compiled-package cache
         id: vcpkg-binary-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-binary-cache
-          key: vcpkg-windows-latest-x64-v1-mini-${{ github.run_id }}-${{ github.run_attempt }}
+          key: vcpkg-mini-binary-${{ steps.vcpkg-setup.outputs.VCPKG_CACHE_EPOCH }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            vcpkg-windows-latest-x64-v1-
+            vcpkg-mini-binary-${{ steps.vcpkg-setup.outputs.VCPKG_CACHE_EPOCH }}-
 
       - name: Restore vcpkg source-download cache
         id: vcpkg-download-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/vcpkg-downloads
-          key: vcpkg-windows-latest-x64-v1-mini-downloads-${{ github.run_id }}-${{ github.run_attempt }}
+          key: vcpkg-mini-downloads-${{ steps.vcpkg-setup.outputs.VCPKG_MANIFEST_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            vcpkg-windows-latest-x64-v1-
+            vcpkg-mini-downloads-${{ steps.vcpkg-setup.outputs.VCPKG_MANIFEST_SHA }}-
 
       - name: Install Qt and OpenCV dependencies with cache
         id: vcpkg-install
@@ -257,9 +327,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $vcpkg = Join-Path $env:VCPKG_ROOT 'vcpkg.exe'
+          $manifestRoot = Join-Path $env:GITHUB_WORKSPACE 'stages/s01-inputsource'
           $log = Join-Path $env:REPORT_DIR 'vcpkg-install.log'
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          & $vcpkg install 'qtbase[widgets]' 'opencv[highgui,msmf]' --triplet x64-windows 2>&1 |
+          & $vcpkg install "--x-manifest-root=$manifestRoot" "--x-install-root=$env:VCPKG_INSTALLED_DIR" --triplet x64-windows 2>&1 |
             Tee-Object -FilePath $log
           $exitCode = $LASTEXITCODE
           $timer.Stop()
@@ -312,6 +383,7 @@ jobs:
           & cmake -S $env:GITHUB_WORKSPACE -B $build -G 'Visual Studio 17 2022' `
             "-DCMAKE_TOOLCHAIN_FILE=$toolchain" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
+            "-DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED_DIR" `
             -DVCPKG_MANIFEST_MODE=OFF `
             -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF 2>&1 |
             Tee-Object -FilePath $log
