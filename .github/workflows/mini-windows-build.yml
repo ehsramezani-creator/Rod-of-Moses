@@ -280,8 +280,10 @@ jobs:
           $downloads = Join-Path $env:RUNNER_TEMP 'vcpkg-downloads'
           $binaryCount = @(Get-ChildItem -LiteralPath $binary -File -Recurse -ErrorAction SilentlyContinue).Count
           $downloadCount = @(Get-ChildItem -LiteralPath $downloads -File -Recurse -ErrorAction SilentlyContinue).Count
-          "binary=$([string]($binaryCount -gt 0).ToLowerInvariant())" >> $env:GITHUB_OUTPUT
-          "downloads=$([string]($downloadCount -gt 0).ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          $binaryAvailable = if ($binaryCount -gt 0) { 'true' } else { 'false' }
+          $downloadsAvailable = if ($downloadCount -gt 0) { 'true' } else { 'false' }
+          "binary=$binaryAvailable" >> $env:GITHUB_OUTPUT
+          "downloads=$downloadsAvailable" >> $env:GITHUB_OUTPUT
           Write-Host "Binary cache files available: $binaryCount"
           Write-Host "Source-download cache files available: $downloadCount"
 
