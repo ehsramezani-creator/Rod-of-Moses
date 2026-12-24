@@ -7,8 +7,6 @@ on:
     paths:
       - ".github/workflows/vcpkg-abi-powershell-diagnostic.yml"
   workflow_dispatch:
-    branches:
-      - diagnostics/vcpkg-abi-powershell
 
 permissions:
   contents: read
