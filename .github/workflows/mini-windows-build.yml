@@ -74,7 +74,7 @@ jobs:
 
           paths = [
               item.decode("utf-8")
-              for item in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\\0")
+              for item in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
               if item
           ]
           errors = []
@@ -94,7 +94,7 @@ jobs:
           print(f"Tracked files checked: {len(paths)}")
           print(f"JSON files checked: {json_count}")
           if not paths or errors:
-              print("\\n".join(errors), file=sys.stderr)
+              print("\n".join(errors), file=sys.stderr)
               sys.exit(1)
           print("PASS: tracked-file and JSON validation")
           PY
@@ -122,11 +122,11 @@ jobs:
 
           paths = [
               item.decode("utf-8")
-              for item in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\\0")
+              for item in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
               if item
           ]
           path_pattern = re.compile(
-              r"(^|/)(tests?|__tests__)(/|$)|(?:^|/)[^/]*(?:Test|Tests)\\.(?:cpp|cc|cxx|h|hpp)$",
+              r"(^|/)(tests?|__tests__)(/|$)|(?:^|/)[^/]*(?:Test|Tests)\.(?:cpp|cc|cxx|h|hpp)$",
               re.IGNORECASE,
           )
           forbidden_paths = [p for p in paths if path_pattern.search(p)]
@@ -136,7 +136,7 @@ jobs:
               or pathlib.Path(p).suffix.lower() == ".cmake"
           ]
           forbidden_cmake_tokens = re.compile(
-              r"\\b(include\\s*\\(\\s*CTest|enable_testing|add_test|BUILD_TESTING)\\b",
+              r"\b(include\s*\(\s*CTest|enable_testing|add_test|BUILD_TESTING)\b",
               re.IGNORECASE,
           )
           cmake_hits = []
