@@ -13,10 +13,6 @@ gitauto/
 │   ├── automation-report.ps1
 │   ├── automation-settings.ps1
 │   ├── automation.settings.json
-│   └── tests/
-│       ├── automation-all.tests.ps1
-│       ├── automation-report.tests.ps1
-│       └── automation-runner.e2e.tests.ps1
 └── workflows-reference/
     ├── automation-ci.yml
     ├── windows-dependencies.yml
@@ -26,13 +22,13 @@ gitauto/
 
 ## Source and provenance
 
-All files above were copied without intentional content changes from the corresponding paths on `develop` as inspected on 2026-12-10. The copies preserve the source implementations and workflow definitions; they are not a claim that the old project layout is already compatible with `v3.1`.
+The PowerShell tools and workflow references shown above were copied from the corresponding paths on `develop` as inspected on 2026-12-10. Test fixture scripts from that source branch are not included in `mini`. These remaining copies are references only; they are not a claim that the old project layout is already compatible with `v3.1`.
 
 ## Important integration boundaries
 
 1. **These are reference copies, not active GitHub Actions workflows.** GitHub only discovers workflow definitions under `.github/workflows/`. The files under `workflows-reference/` are deliberately stored here for review and future adaptation. Do not expect them to run from this directory.
 2. **The PowerShell tools are not yet ported to the v3.1 layout.** The current `rod-dev.ps1` validates the legacy `InputSource/CMakeLists.txt` project root and snapshots the legacy `InputSource`, `Adaptor`, and `Algorithms` directories. The current v3.1 stage layout is different. Do not treat these scripts as a ready-to-run v3.1 automation entry point.
-3. **The copied workflow YAML assumes the legacy paths**, including `tools/rod-dev.ps1`, `tools/tests/automation-all.tests.ps1`, and `InputSource/vcpkg.json`. It must be deliberately adapted before activation in v3.1.
+3. **The copied workflow YAML assumes the legacy paths**, including `tools/rod-dev.ps1` and `InputSource/vcpkg.json`. The develop-only fixture test scripts are not present in this branch. It must be deliberately adapted before activation in v3.1.
 4. Keep this reference set intact while designing the v3.1 equivalent. Prefer a separate reviewed port/adaptation over silently editing the copied baseline.
 5. The current CI performance design and its freeze decision are documented in [`../documents/gitauto.md`](../documents/gitauto.md), with detailed measurements in the linked Configure performance investigation on `develop`.
 

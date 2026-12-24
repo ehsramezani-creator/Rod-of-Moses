@@ -13,17 +13,3 @@ target_link_libraries(ApplicationRuntimeBridge
 )
 
 target_compile_features(ApplicationRuntimeBridge PUBLIC cxx_std_20)
-
-if(BUILD_TESTING)
-    add_executable(ApplicationRuntimeBridgeTests
-        tests/ApplicationRuntimeBridgeTests.cpp
-    )
-    target_link_libraries(ApplicationRuntimeBridgeTests
-        PRIVATE ApplicationRuntimeBridge
-    )
-    target_compile_features(ApplicationRuntimeBridgeTests PRIVATE cxx_std_20)
-    add_test(
-        NAME ApplicationRuntimeBridgeUnitTests
-        COMMAND ApplicationRuntimeBridgeTests
-    )
-endif()

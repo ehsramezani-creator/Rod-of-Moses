@@ -16,9 +16,3 @@ target_link_libraries(TemplateMatching PUBLIC
     ${OpenCV_LIBS}
 )
 target_compile_features(TemplateMatching PUBLIC cxx_std_20)
-
-if(BUILD_TESTING)
-    add_executable(TemplateMatchingConnectorTests tests/TemplateMatchingConnectorTests.cpp)
-    target_link_libraries(TemplateMatchingConnectorTests PRIVATE TemplateMatching)
-    add_test(NAME TemplateMatchingConnectorUnitTests COMMAND TemplateMatchingConnectorTests)
-endif()

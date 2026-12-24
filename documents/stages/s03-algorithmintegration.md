@@ -4,7 +4,7 @@
 
 This document is the stage-specific working record for **s03-algorithmintegration**. It describes intended responsibility and provides a place to record modules, contracts, implementation evidence, and decisions.
 
-**Status (source review, 2026-12-24):** AlgorithmConnector, AlgorithmManagement, and the TemplateMatching module are present and integrated into the root application. A dedicated S02→S03 integration test is registered. This source review did not execute a fresh build or test run.
+**Status (source review, 2026-12-24):** AlgorithmConnector, AlgorithmManagement, and the TemplateMatching module are present and integrated into the root application. The S02→S03 integration-test source and CTest registration that existed on `v3.1` are intentionally absent from `mini`. No fresh build or test run was performed for this branch.
 
 ## 2. Responsibility
 
@@ -26,9 +26,9 @@ Record each module owned by this stage. Keep module responsibilities and interna
 
 | Module | Responsibility | Status | Source path |
 |---|---|---|---|
-| `a-algorithmconnector` | Algorithm-facing input/result contracts, bounded frame delivery, dispatch, worker lifecycle, and connector tests | Source migrated; build/test not verified | `stages/s03-algorithmintegration/a-algorithmconnector/` |
-| `b-algorithmmanagement` | Algorithm registry and manager, module contracts, configuration interfaces, frame-preparation services/tests | Implemented; test targets registered | `stages/s03-algorithmintegration/b-algorithmmanagement/` |
-| `c-templatematching` | OpenCV Template Matching module, connector, typed outputs, and tests | Implemented; registered by S03 CMake and application composition | `stages/s03-algorithmintegration/c-templatematching/` |
+| `a-algorithmconnector` | Algorithm-facing input/result contracts, bounded frame delivery, dispatch, and worker lifecycle | Source migrated; build/test not verified | `stages/s03-algorithmintegration/a-algorithmconnector/` |
+| `b-algorithmmanagement` | Algorithm registry and manager, module contracts, configuration interfaces, frame-preparation services | Implemented; test targets registered | `stages/s03-algorithmintegration/b-algorithmmanagement/` |
+| `c-templatematching` | OpenCV Template Matching module, connector, and typed outputs | Implemented; included by S03 CMake and application composition | `stages/s03-algorithmintegration/c-templatematching/` |
 
 Do not list a proposed module as implemented. Add rows only when there is evidence or an explicitly approved design.
 

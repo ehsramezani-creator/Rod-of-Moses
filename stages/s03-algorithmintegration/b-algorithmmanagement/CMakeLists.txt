@@ -19,32 +19,3 @@ target_link_libraries(AlgorithmManagement
 )
 
 target_compile_features(AlgorithmManagement PUBLIC cxx_std_20)
-
-if(BUILD_TESTING)
-    add_executable(AlgorithmRegistryTests
-        tests/AlgorithmRegistryTests.cpp
-    )
-    target_link_libraries(AlgorithmRegistryTests PRIVATE AlgorithmManagement)
-    add_test(
-        NAME AlgorithmRegistryUnitTests
-        COMMAND AlgorithmRegistryTests
-    )
-
-    add_executable(AlgorithmManagerTests
-        tests/AlgorithmManagerTests.cpp
-    )
-    target_link_libraries(AlgorithmManagerTests PRIVATE AlgorithmManagement)
-    add_test(
-        NAME AlgorithmManagerUnitTests
-        COMMAND AlgorithmManagerTests
-    )
-
-    add_executable(FramePreparationTests
-        tests/FramePreparationTests.cpp
-    )
-    target_link_libraries(FramePreparationTests PRIVATE AlgorithmManagement)
-    add_test(
-        NAME FramePreparationUnitTests
-        COMMAND FramePreparationTests
-    )
-endif()

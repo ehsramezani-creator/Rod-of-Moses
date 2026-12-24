@@ -4,11 +4,6 @@ cmake_minimum_required(VERSION 3.25)
 # Stages expose their own targets and do not construct non-adjacent Stages.
 project(RodOfMosesV31 VERSION 3.1.0 LANGUAGES CXX)
 
-include(CTest)
-
-# This temporary branch removes test sources and disables all test targets.
-set(BUILD_TESTING OFF CACHE BOOL "Disable tests on the mini cleanup branch" FORCE)
-
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 qt_standard_project_setup()
 
@@ -34,19 +29,6 @@ target_link_libraries(InputSourceApp
         AlgorithmManagement
         TemplateMatching
 )
-
-if(BUILD_TESTING)
-    add_executable(S02ToS03TemplateMatchingIntegrationTests
-        tests/integration/S02ToS03TemplateMatchingTests.cpp
-    )
-    target_link_libraries(S02ToS03TemplateMatchingIntegrationTests
-        PRIVATE S02ToS03FramePublisher TemplateMatching
-    )
-    add_test(
-        NAME S02ToS03TemplateMatchingIntegrationTests
-        COMMAND S02ToS03TemplateMatchingIntegrationTests
-    )
-endif()
 
 if(WIN32)
     target_compile_definitions(InputSourceApp PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

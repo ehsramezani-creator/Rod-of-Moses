@@ -6,8 +6,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-include(CTest)
-
 find_package(OpenCV 4 REQUIRED COMPONENTS
     core
     imgproc
@@ -82,20 +80,4 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
                 NOMINMAX
         )
     endif()
-endif()
-
-if(BUILD_TESTING)
-    add_executable(RecordedFrameSourceTests
-        tests/RecordedFrameSourceTests.cpp
-    )
-
-    target_link_libraries(RecordedFrameSourceTests
-        PRIVATE
-            RecordedCapture
-    )
-
-    add_test(
-        NAME RecordedFrameSourceUnitTests
-        COMMAND RecordedFrameSourceTests
-    )
 endif()

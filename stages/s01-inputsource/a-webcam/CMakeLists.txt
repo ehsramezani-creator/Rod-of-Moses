@@ -6,8 +6,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-include(CTest)
-
 find_package(OpenCV 4 REQUIRED COMPONENTS
     core
     highgui
@@ -58,31 +56,6 @@ if(WIN32)
             mfreadwrite
             mfuuid
             ole32
-    )
-endif()
-
-# Camera-independent library tests
-if(BUILD_TESTING)
-    add_executable(WebcamCaptureTests
-        tests/WebcamCaptureTests.cpp
-    )
-
-    target_link_libraries(WebcamCaptureTests
-        PRIVATE
-            WebcamCapture
-    )
-
-    if(WIN32)
-        target_compile_definitions(WebcamCaptureTests
-            PRIVATE
-                WIN32_LEAN_AND_MEAN
-                NOMINMAX
-        )
-    endif()
-
-    add_test(
-        NAME WebcamCaptureUnitTests
-        COMMAND WebcamCaptureTests
     )
 endif()
 

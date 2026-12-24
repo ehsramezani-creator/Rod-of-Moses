@@ -1,7 +1,9 @@
 # Rod-of-Moses — Agent Instructions
 
+> **mini branch profile:** This branch intentionally excludes test source files, test-only helpers, CTest registration, and test-execution workflows. Test-related statements retained elsewhere are historical records or general engineering policy; they do not describe active test assets in `mini`.
+
 > **Document type:** Repository operating instructions  
-> **Scope:** The `v3.1` branch  
+> **Scope:** The `mini` branch  
 > **Encoding:** UTF-8  
 > **Format:** Markdown  
 > **Last reviewed:** 2026-12-09
@@ -53,8 +55,6 @@ v3.1/
 ├── app/
 │   ├── desktop/
 │   └── runtime-bridge/
-├── tests/
-│   └── integration/
 ├── comfile/
 │   ├── common-module-code/
 │   │   └── frame-core/
@@ -83,7 +83,7 @@ v3.1/
     └── s08-learningevaluation/
 ```
 
-This tree is a concise map, not an exhaustive inventory. Stage implementation remains under `stages/`; adjacent-stage public contracts are under `contracts/`; root application composition and the runtime bridge are under `app/`; integration tests are under `tests/`; reusable project code and third-party libraries are grouped under `comfile/`; presentation files are under `gui/`. S01→S02 and S02→S03 runtime paths are present in source. Build/test status must be established from commit-specific CI or an explicitly executed local check; source presence and CMake test registration alone do not prove a passing build or test run. `documents/source-migration-s01-s02.md` is a historical record of the initial copy pass, not the current integration status.
+This tree is a concise map, not an exhaustive inventory. Stage implementation remains under `stages/`; adjacent-stage public contracts are under `contracts/`; root application composition and the runtime bridge are under `app/`; this branch contains no test-source tree or registered CTest targets; reusable project code and third-party libraries are grouped under `comfile/`; presentation files are under `gui/`. S01→S02 and S02→S03 runtime paths are present in source. Build/test status must be established from commit-specific CI or an explicitly executed local check; source presence and CMake test registration alone do not prove a passing build or test run. `documents/source-migration-s01-s02.md` is a historical record of the initial copy pass, not the current integration status.
 
 ## 5. Repository layout and ownership
 

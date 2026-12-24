@@ -9,10 +9,3 @@ target_include_directories(S02ToS03FrameContract INTERFACE
     ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(S02ToS03FrameContract INTERFACE ${OpenCV_LIBS})
 target_compile_features(S02ToS03FrameContract INTERFACE cxx_std_20)
-
-include(CTest)
-if(BUILD_TESTING)
-    add_executable(S02ToS03FrameContractTests tests/FrameContractTests.cpp)
-    target_link_libraries(S02ToS03FrameContractTests PRIVATE S02ToS03FrameContract)
-    add_test(NAME S02ToS03FrameContractUnitTests COMMAND S02ToS03FrameContractTests)
-endif()

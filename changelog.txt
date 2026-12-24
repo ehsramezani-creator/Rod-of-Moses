@@ -1,3 +1,11 @@
+mini — Test asset cleanup — 2026-12-24
+--------------------------------------
+- Removed all remaining CTest registrations and test-only CMake targets from the mini branch.
+- Removed the test-only build, stage-isolation, and smoke GitHub Actions workflows.
+- Updated branch guidance and module READMEs to distinguish retained historical validation records from active mini assets.
+- Removed obsolete FrameCore test instructions and corrected the gitauto reference inventory.
+- No production source implementation was intentionally changed. Build and CTest were not run.
+
 v3.1 — Documentation consistency audit — 2026-12-24
 ----------------------------------------------------------
 - Reconciled the agent guide and role catalog with the current v3.1
