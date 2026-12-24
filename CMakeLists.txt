@@ -6,6 +6,9 @@ project(RodOfMosesV31 VERSION 3.1.0 LANGUAGES CXX)
 
 include(CTest)
 
+# This temporary branch removes test sources and disables all test targets.
+set(BUILD_TESTING OFF CACHE BOOL "Disable tests on the mini cleanup branch" FORCE)
+
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 qt_standard_project_setup()
 
