@@ -1,3 +1,5 @@
+> **Historical audit — superseded for current runtime status.** This report describes the source state revalidated at commit `bc184f27c0a8546cf45154cadebff7a17ed840cf` on 2026-12-10. It must not be used as a description of the current v3.1 runtime. Subsequent commits connected the S01→S02 contract through the root-owned Application Runtime Bridge, removed S01's direct S02 implementation/UI dependencies, and added the versioned S02→S03 `FrameV1` publisher/consumer path. TemplateMatching was also added to S03. The findings below are retained as historical audit evidence, not current open defects. For the later transfer acceptance evidence, see [TEMP-TRANSFER-COMPLETION-PLAN.md](../doc/TEMP-TRANSFER-COMPLETION-PLAN.md). The current S02→S03 implementation still warrants its own contract/code review; this notice does not claim that every design recommendation in this historical audit has been fulfilled.
+
 # Stage Boundary Contract Audit — v3.1
 
 - **Audited branch:** `v3.1`
