@@ -28,6 +28,23 @@ The current stage sequence is:
 7. `s07-gamecontrol` — Game Control
 8. `s08-learningevaluation` — Learning and Evaluation
 
+## 2.1 Current v3.1 implementation snapshot
+
+Static source and CMake inspection of branch `v3.1` on 2026-12-24 found the following. This is an implementation inventory, not a claim that a fresh build, test run, GUI session, or hardware check was performed.
+
+| Stage | Source status observed | Boundary status observed |
+|---|---|---|
+| S01 Input Source | Direct, Recorded, Webcam, source coordinator, and publisher source present | S01→S02 contract and root-owned runtime bridge are present |
+| S02 Adaptor | Contract consumer, processing, normalization, temporal handling, coordinate transforms, and publisher present | Consumes S01→S02 and publishes versioned S02→S03 |
+| S03 Algorithm Integration | AlgorithmConnector, AlgorithmManagement, and TemplateMatching source present; TemplateMatching is registered by the application | Consumes S02→S03; no implemented S03→S04 receiver/contract was identified |
+| S04 Visual Perception | No implementation source identified; placeholder only | Not implemented |
+| S05 World State | No implementation source identified; placeholder only | Not implemented |
+| S06 Decision and Planning | No implementation source identified; placeholder only | Not implemented |
+| S07 Game Control | No implementation source identified; placeholder only | Not implemented |
+| S08 Learning and Evaluation | No implementation source identified; placeholder only | Not implemented |
+
+CMake test targets are registered for parts of S01-S03. Registration is not evidence that those tests currently pass. Use commit-specific CI evidence or an explicitly executed local test run for verification claims. The current stage-specific records are [S01](stages/s01-inputsource.md), [S02](stages/s02-adaptor.md), and [S03](stages/s03-algorithmintegration.md).
+
 ## 3. Strict Adjacent-Stage Communication
 
 Communication between stages is restricted to immediately adjacent stages.
@@ -76,7 +93,7 @@ Responsible for acquiring frames from the approved input-source modules: Webcam,
 
 The outgoing handoff may preserve source/session identity, sequence identifiers, capture timestamps, connection/lifecycle state, validity, and acquisition errors as metadata. It must not perform Adaptor's generic image preparation or make the output contract depend on which source produced the frame.
 
-The source modules `a-webcam`, `a-recorded`, and `a-direct` form the parallel entry tier. The downstream `b-sourcecoordinator` module consumes the selected source implementation and coordinates source operation. Its directory name reflects this serial dependency position; its complete internal boundary and build integration remain subject to verification.
+The source modules `a-webcam`, `a-recorded`, and `a-direct` form the parallel entry tier. The downstream `b-sourcecoordinator` module consumes the selected source implementation and coordinates source operation. Its directory name reflects this serial dependency position; its source and CMake integration are present; build and runtime behavior require separate verification.
 
 Its stage output is handed only to `s02-adaptor`.
 
