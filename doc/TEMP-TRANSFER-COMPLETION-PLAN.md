@@ -1,6 +1,8 @@
+> **Status notice (2026-12-24):** This temporary plan records the transfer work and its acceptance evidence. The six transfer stages below are historical and complete according to the CI evidence cited in the document. The later v3.1 source state additionally implements the versioned S02→S03 `FrameV1` publisher path and S03 TemplateMatching integration; therefore statements below that describe S02→S03 redesign as deferred are superseded for current source status. This plan is not the active task register and does not replace the current stage records. The notice does not claim that the latest branch HEAD has been freshly built or tested.
+
 # Temporary Transfer Completion Plan
 
-> Temporary working document. This document is the sole scope and completion checklist for the current transfer work.
+> Temporary working document. This document preserves the scope and completion checklist used for the historical transfer work.
 
 ## Completion criteria
 
@@ -45,7 +47,7 @@ Audit findings:
 - The root CMake target is the application composition layer. It constructs/links the S01 UI, S02 consumer/UI, S03 UI, and application runtime bridge; cross-window composition is not owned by an individual Stage.
 - S01 CMake builds its source modules, publisher, and capture/process-isolation components. It does not add the S02 directory, link S02 implementation/UI targets, or include S02 implementation headers. S01 publishes through the neutral S01-to-S02 contract.
 - S02 owns the Adaptor implementation, contract consumer, and Adaptor UI. Its dependencies on FrameCore and the neutral S01-to-S02 contract do not introduce a dependency on S01 implementation.
-- S03 consumes the adjacent S02 public normalized-frame interface and FrameCore. This is an S02-to-S03 adjacent-stage dependency; no S03-to-S01 or other non-adjacent implementation dependency was found in the reviewed CMake composition. The separate S02-to-S03 metadata/contract redesign remains explicitly deferred.
+- S03 consumes the adjacent S02 public normalized-frame interface and FrameCore. This is an S02-to-S03 adjacent-stage dependency; no S03-to-S01 or other non-adjacent implementation dependency was found in the reviewed CMake composition. At the time of this historical audit, the separate S02-to-S03 metadata/contract redesign was deferred; subsequent v3.1 commits added the versioned S02→S03 FrameV1 contract and publisher. Review the current contract and source rather than treating this historical sentence as current status.
 - GUI implementation files remain under `gui/s01-inputsource`, `gui/s02-adaptor`, and `gui/s03-algorithmintegration`, with Stage-specific ownership and separate CMake UI targets. They are not a shared or embedded cross-Stage GUI.
 - `comfile/common-module-code/frame-core` remains a shared FrameCore foundation consumed by multiple Stages. It is common infrastructure, not an alternative S01/S02/S03 runtime path or a Stage implementation dependency.
 - The repository tree contains no separate root-level legacy `InputSource/`, `Adaptor/`, or `Algorithms/` application source trees. The other executable scripts under `gitauto/tools` are automation tooling, not application runtime code.
