@@ -6,15 +6,17 @@
 
 ## 1. Evidence and source snapshots
 
-The following branch heads were inspected directly through GitHub's branch and recursive-tree APIs:
+The GitHub branch list was enumerated first. It contained six branches: `develop`, `diagnostics/vcpkg-abi-powershell`, `master`, `mini`, `v3.1-backup` and `v3.1`. The five branches other than the authorized target `mini` were inspected using their branch heads and recursive Git trees:
 
 | Source branch | Inspected commit |
 |---|---|
 | `develop` | `2e69d212025a4d101ce75a044b9f3eff60c1e2b3` |
+| `diagnostics/vcpkg-abi-powershell` | `db17802dcdf533e856ad6a745fa512750f455200` |
 | `master` | `4f478f48497939e587d78c7c42cd778468f5e626` |
+| `v3.1-backup` | `9a292cfc8023740b39d50bf3895a312e6ce30c95` |
 | `v3.1` | `7a9d035e409de9cde9a2fa57d96ee5fdaac3d019` |
 
-A total of **31 source files** were copied byte-for-byte by reusing their existing Git blob objects. Their destination paths are under `gitauto/archive/<branch>/`. The archive contains documents and workflow YAML snapshots; it does not activate archived workflows. The exact source commit, path, and blob SHA are recorded in the archive commit/tree history.
+A total of **52 source files** were copied byte-for-byte by reusing their existing Git blob objects. Their destination paths are under `gitauto/archive/<branch>/`. The archive contains documents and workflow YAML snapshots; it does not activate archived workflows. The exact source commit, path, and blob SHA are recorded in the archive commit/tree history.
 
 The archive is a historical evidence set, not a merged automation implementation. It intentionally does not copy PowerShell implementation code or test fixtures into the mini runtime/build tree.
 
@@ -49,6 +51,16 @@ The archive is a historical evidence set, not a merged automation implementation
 - `doc/42-v3.1-windows-local-validation-2026-12-10.txt`
 - `gitauto/README.md`
 - All seven v3.1 workflow definitions: build-test, cpp-static-analysis, repository-audit, smoke, stage-boundary-audit, stage-isolation and vcpkg-cache-check.
+
+### diagnostics/vcpkg-abi-powershell — 11 files
+
+- The same three v3.1 automation/vcpkg guide files and seven v3.1 workflow snapshots listed above.
+- `.github/workflows/vcpkg-abi-powershell-diagnostic.yml`, a branch-specific diagnostic workflow that compares runner-default PowerShell with pinned PowerShell 7.6.10, restores a historical vcpkg cache read-only, refuses to proceed without a matched cache key, and runs vcpkg with `--only-binarycaching` so source builds are prohibited. It is not part of mini's active build pipeline.
+
+### v3.1-backup — 10 files
+
+- `documents/gitauto.md`, `doc/19-vcpkg-environment.md` and `gitauto/README.md`.
+- All seven v3.1 workflow definitions. This branch is archived separately because several workflow blobs differ from the current `v3.1` branch even though the three copied documentation blobs are identical.
 
 ## 3. Findings and discrepancies
 
@@ -118,6 +130,14 @@ Run #13 (`51664635965`) successfully installed the dependencies and saved binary
 Run #14 (`51690550268`) completed repository validation, dependency installation, cache save steps, CMake configure and Release build successfully on commit `35fb4473fccb0dc297779eb5a51115f69e6ff52d`. Its success proves the configured workflow and Release build completed. The evidence currently recorded for this review does not establish a positive vcpkg binary-package restore count for Run #14.
 
 A future naturally occurring run should be inspected for the vcpkg message `Restored N package(s)`, plus package-level ABI decisions. A separate run solely to test cache restore is not required.
+
+
+### 3.8 Additional branch-history findings
+
+The full branch enumeration found two additional source branches beyond develop, master and v3.1:
+
+- `diagnostics/vcpkg-abi-powershell`: its three copied guide/document blobs and seven v3.1 workflow blobs are identical to the corresponding v3.1 files. It adds the unique `vcpkg-abi-powershell-diagnostic.yml` workflow described in the inventory above. That diagnostic is branch-specific and read-only with respect to the restored cache; it is not an active mini workflow.
+- `v3.1-backup`: its copied `documents/gitauto.md`, `doc/19-vcpkg-environment.md` and `gitauto/README.md` blobs are identical to v3.1. Its workflow history is not identical: build-test, cpp-static-analysis, stage-boundary-audit and stage-isolation have different blob SHAs from current v3.1; repository-audit, smoke and vcpkg-cache-check are identical. These differences are why the backup snapshots were preserved separately rather than deduplicated or replaced with current v3.1 copies.
 
 ## 4. Current source-of-truth order for mini
 
