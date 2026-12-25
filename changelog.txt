@@ -1,3 +1,24 @@
+mini — Cross-branch automation archive and reconciliation — 2026-12-25
+----------------------------------------------------------------------------
+- Inspected recursive repository trees and automation-related documents/workflows
+  on develop, master, v3.1 and mini.
+- Copied 31 exact source files from develop (12), master (8), and v3.1 (11)
+  into gitauto/archive/<branch>/ using their existing Git blob objects.
+- Kept archived workflow YAMLs below gitauto/archive; none were activated.
+- Added gitauto/RECONCILIATION.md and gitauto/archive/README.md.
+- Compared branch policies, three-workflow historical design, mini workflow
+  generator, retained v3.1 branch-guarded audits, test-workflow removal,
+  vcpkg baseline and cache evidence.
+- Recorded the stale develop mini-workflow generator (VS2022) versus the
+  active mini generator (VS2026), Run #13 failure, and Run #14 success.
+- Clarified that Run #14 does not by itself prove a positive vcpkg binary
+  package restore count.
+- Updated the mini automation README and guide to link the archive and
+  reconciliation.
+- Documentation/archive only; no source, manifest, active workflow, cache
+  settings, test infrastructure, or other branches were changed. No new
+  workflow dispatch, build, CTest or runtime validation was performed.
+
 mini — GitHub Actions and automation documentation update — 2026-12-25
 -------------------------------------------------------------------------
 - Rewrote the mini automation guide to describe the active mini-windows-build
