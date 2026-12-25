@@ -70,3 +70,10 @@ The detailed branch-specific operating guide is [`../documents/gitauto.md`](../d
 ## Change policy
 
 Keep this inventory aligned with the actual `mini` tree. Describe historical/reference material as such. Do not claim that a reference script or workflow is active unless it is located under `.github/workflows/` or is otherwise explicitly invoked by the active workflow.
+
+
+## Cross-branch source archive
+
+A byte-for-byte archive of relevant automation documents and GitHub Actions workflow definitions from `develop`, `master` and `v3.1` is available under [`archive/`](archive/README.md).
+
+The archive is intentionally inert: its nested workflow files are not active GitHub Actions workflows. Use [`RECONCILIATION.md`](RECONCILIATION.md) for the branch-by-branch comparison, discrepancies, current mini source-of-truth order, and the latest verified Run #13/Run #14 disposition.
