@@ -83,7 +83,7 @@ The change was made on mini in commit `35fb4473fccb0dc297779eb5a51115f69e6ff52d`
 
 ### 3.3 v3.1 workflow files are not mini build workflows
 
-The v3.1 branch contains seven workflow definitions. The mini tree retains the four non-test v3.1 audit/static-analysis/cache-check workflows under `.github/workflows/`, with branch guards targeting `v3.1`. Their presence in the mini tree does not make them mini validation workflows.
+The v3.1 branch contains seven workflow definitions. The mini tree retains four non-test v3.1 audit/static-analysis/cache-check workflows under `.github/workflows/`. Their guards primarily target `v3.1`; the stage-boundary audit also permits two named architecture branches. Their presence in the mini tree does not make them mini validation workflows.
 
 The v3.1 build-test, smoke and stage-isolation workflows were removed from mini as part of the test-infrastructure cleanup. Their archived copies are for historical comparison only and are stored below `gitauto/archive/v3.1/.github/workflows/`, not under the active `.github/workflows/` directory.
 
