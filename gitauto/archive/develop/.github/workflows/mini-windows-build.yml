@@ -1,0 +1,353 @@
+name: mini Windows Build and Repository Validation
+
+on:
+  push:
+    branches: [mini]
+    paths:
+      - ".github/workflows/mini-windows-build.yml"
+      - "CMakeLists.txt"
+      - "app/**"
+      - "comfile/**"
+      - "contracts/**"
+      - "gui/**"
+      - "stages/**"
+      - "gitauto/**"
+      - "**/*.cmake"
+      - "**/CMakeLists.txt"
+      - "**/*.ps1"
+      - "**/*.json"
+  pull_request:
+    branches: [mini]
+    paths:
+      - ".github/workflows/mini-windows-build.yml"
+      - "CMakeLists.txt"
+      - "app/**"
+      - "comfile/**"
+      - "contracts/**"
+      - "gui/**"
+      - "stages/**"
+      - "gitauto/**"
+      - "**/*.cmake"
+      - "**/CMakeLists.txt"
+      - "**/*.ps1"
+      - "**/*.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mini-windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-validation:
+    name: Repository, JSON, YAML and test-removal validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout mini
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enforce mini branch scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            test "${GITHUB_BASE_REF}" = "mini"
+          else
+            test "${GITHUB_REF}" = "refs/heads/mini"
+          fi
+          echo "Validating commit: ${GITHUB_SHA}"
+
+      - name: Validate tracked files and JSON
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import subprocess
+          import sys
+
+          paths = [
+              item.decode("utf-8")
+              for item in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+              if item
+          ]
+          errors = []
+          json_count = 0
+          for rel in paths:
+              path = pathlib.Path(rel)
+              if not path.is_file():
+                  errors.append(f"Tracked file is missing: {rel}")
+                  continue
+              if path.suffix.lower() == ".json":
+                  json_count += 1
+                  try:
+                      json.loads(path.read_text(encoding="utf-8-sig"))
+                  except Exception as exc:
+                      errors.append(f"Invalid JSON {rel}: {exc}")
+
+          print(f"Tracked files checked: {len(paths)}")
+          print(f"JSON files checked: {json_count}")
+          if not paths or errors:
+              print("\\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print("PASS: tracked-file and JSON validation")
+          PY
+
+      - name: Validate YAML syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' yaml_files < <(git ls-files -z -- '*.yml' '*.yaml')
+          if (("${#yaml_files[@]}" == 0)); then
+            echo "No tracked YAML files found."
+            exit 0
+          fi
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.parse_file(file); puts "PASS: #{file}" }' "${yaml_files[@]}"
+
+      - name: Enforce removal of test infrastructure on mini
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          paths = [
+              item.decode("utf-8")
+              for item in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+              if item
+          ]
+          path_pattern = re.compile(
+              r"(^|/)(tests?|__tests__)(/|$)|(?:^|/)[^/]*(?:Test|Tests)\.(?:cpp|cc|cxx|h|hpp)$",
+              re.IGNORECASE,
+          )
+          forbidden_paths = [p for p in paths if path_pattern.search(p)]
+          cmake_paths = [
+              p for p in paths
+              if pathlib.Path(p).name.lower() == "cmakelists.txt"
+              or pathlib.Path(p).suffix.lower() == ".cmake"
+          ]
+          forbidden_cmake_tokens = re.compile(
+              r"(?im)^\s*(?:include\s*\(\s*CTest\b|enable_testing\s*\(|add_test\s*\(|set\s*\(\s*BUILD_TESTING\b)",
+              re.IGNORECASE,
+          )
+          cmake_hits = []
+          for rel in cmake_paths:
+              text = pathlib.Path(rel).read_text(encoding="utf-8-sig", errors="replace")
+              if forbidden_cmake_tokens.search(text):
+                  cmake_hits.append(rel)
+
+          if forbidden_paths or cmake_hits:
+              print("Unexpected test assets or CMake test registration found:", file=sys.stderr)
+              for item in forbidden_paths:
+                  print(f"  path: {item}", file=sys.stderr)
+              for item in cmake_hits:
+                  print(f"  CMake: {item}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"PASS: no test-source paths among {len(paths)} tracked files")
+          print(f"PASS: no CTest registration in {len(cmake_paths)} CMake files")
+          PY
+
+  windows-build:
+    name: Configure and build the mini application
+    needs: repository-validation
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout mini
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enforce mini branch scope and prepare report directory
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            if ($env:GITHUB_BASE_REF -ne 'mini') {
+              throw "Expected PR base mini; got $env:GITHUB_BASE_REF"
+            }
+          } elseif ($env:GITHUB_REF -ne 'refs/heads/mini') {
+            throw "This workflow is restricted to mini; got $env:GITHUB_REF"
+          }
+          $report = Join-Path $env:RUNNER_TEMP 'RodOfMoses-mini-build'
+          New-Item -ItemType Directory -Force -Path $report | Out-Null
+          "REPORT_DIR=$report" >> $env:GITHUB_ENV
+          Write-Host "Commit: $env:GITHUB_SHA"
+
+      - name: Parse tracked PowerShell files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(git ls-files '*.ps1')
+          if ($LASTEXITCODE -ne 0) { throw "git ls-files failed: $LASTEXITCODE" }
+          foreach ($file in $files) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $env:GITHUB_WORKSPACE $file),
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object { Write-Error "$file : $($_.Message)" }
+              throw "PowerShell parsing failed: $file"
+            }
+            Write-Host "PASS: $file"
+          }
+          if ($files.Count -eq 0) { Write-Host 'No tracked PowerShell files found.' }
+
+      - name: Verify vcpkg and configure persistent cache directories
+        id: vcpkg-setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if ([string]::IsNullOrWhiteSpace($vcpkgRoot)) {
+            throw 'VCPKG_INSTALLATION_ROOT is not defined on this runner.'
+          }
+          $vcpkg = Join-Path $vcpkgRoot 'vcpkg.exe'
+          if (-not (Test-Path -LiteralPath $vcpkg -PathType Leaf)) {
+            throw "vcpkg.exe was not found: $vcpkg"
+          }
+          & $vcpkg version
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg version query failed: $LASTEXITCODE" }
+
+          $binaryCache = Join-Path $env:RUNNER_TEMP 'vcpkg-binary-cache'
+          $downloads = Join-Path $env:RUNNER_TEMP 'vcpkg-downloads'
+          New-Item -ItemType Directory -Force -Path $binaryCache, $downloads | Out-Null
+          "VCPKG_ROOT=$vcpkgRoot" >> $env:GITHUB_ENV
+          "VCPKG_DEFAULT_BINARY_CACHE=$binaryCache" >> $env:GITHUB_ENV
+          "VCPKG_DOWNLOADS=$downloads" >> $env:GITHUB_ENV
+          "VCPKG_DISABLE_METRICS=1" >> $env:GITHUB_ENV
+          "VCPKG_DEFAULT_TRIPLET=x64-windows" >> $env:GITHUB_ENV
+          "VCPKG_BINARY_CACHE_DIR=$binaryCache" >> $env:GITHUB_OUTPUT
+          "VCPKG_DOWNLOADS_DIR=$downloads" >> $env:GITHUB_OUTPUT
+
+      - name: Restore vcpkg compiled-package cache
+        id: vcpkg-binary-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-binary-cache
+          key: vcpkg-windows-latest-x64-v1-mini-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-windows-latest-x64-v1-
+
+      - name: Restore vcpkg source-download cache
+        id: vcpkg-download-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-downloads
+          key: vcpkg-windows-latest-x64-v1-mini-downloads-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-windows-latest-x64-v1-
+
+      - name: Install Qt and OpenCV dependencies with cache
+        id: vcpkg-install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vcpkg = Join-Path $env:VCPKG_ROOT 'vcpkg.exe'
+          $log = Join-Path $env:REPORT_DIR 'vcpkg-install.log'
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & $vcpkg install 'qtbase[widgets]' 'opencv[highgui,msmf]' --triplet x64-windows 2>&1 |
+            Tee-Object -FilePath $log
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "VCPKG_INSTALL_SECONDS=$([math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_ENV
+          "vcpkg install: $([math]::Round($timer.Elapsed.TotalSeconds, 2)) seconds" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($exitCode -ne 0) {
+            throw "vcpkg dependency installation failed with exit code $exitCode"
+          }
+
+      - name: Check partial vcpkg cache contents
+        id: vcpkg-cache-content
+        if: ${{ !cancelled() && steps.vcpkg-setup.outcome == 'success' && steps.vcpkg-install.outcome != 'skipped' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $binary = Join-Path $env:RUNNER_TEMP 'vcpkg-binary-cache'
+          $downloads = Join-Path $env:RUNNER_TEMP 'vcpkg-downloads'
+          $binaryCount = @(Get-ChildItem -LiteralPath $binary -File -Recurse -ErrorAction SilentlyContinue).Count
+          $downloadCount = @(Get-ChildItem -LiteralPath $downloads -File -Recurse -ErrorAction SilentlyContinue).Count
+          $binaryAvailable = if ($binaryCount -gt 0) { 'true' } else { 'false' }
+          $downloadsAvailable = if ($downloadCount -gt 0) { 'true' } else { 'false' }
+          "binary=$binaryAvailable" >> $env:GITHUB_OUTPUT
+          "downloads=$downloadsAvailable" >> $env:GITHUB_OUTPUT
+          Write-Host "Binary cache files available: $binaryCount"
+          Write-Host "Source-download cache files available: $downloadCount"
+
+      - name: Save vcpkg compiled packages (including partial results)
+        if: ${{ !cancelled() && steps.vcpkg-cache-content.outputs.binary == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-binary-cache
+          key: ${{ steps.vcpkg-binary-cache.outputs.cache-primary-key }}
+
+      - name: Save vcpkg source downloads (including partial results)
+        if: ${{ !cancelled() && steps.vcpkg-cache-content.outputs.downloads == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vcpkg-downloads
+          key: ${{ steps.vcpkg-download-cache.outputs.cache-primary-key }}
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Join-Path $env:RUNNER_TEMP 'RodOfMoses-mini-build-tree'
+          $log = Join-Path $env:REPORT_DIR 'cmake-configure.log'
+          $toolchain = Join-Path $env:VCPKG_ROOT 'scripts/buildsystems/vcpkg.cmake'
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake -S $env:GITHUB_WORKSPACE -B $build -G 'Visual Studio 17 2022' `
+            "-DCMAKE_TOOLCHAIN_FILE=$toolchain" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DVCPKG_MANIFEST_MODE=OFF `
+            -DINPUTSOURCE_ENABLE_WINDOWS_DEPLOYMENT=OFF 2>&1 |
+            Tee-Object -FilePath $log
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "CMAKE_CONFIGURE_SECONDS=$([math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_ENV
+          "CMake configure: $([math]::Round($timer.Elapsed.TotalSeconds, 2)) seconds" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($exitCode -ne 0) {
+            throw "CMake configure failed with exit code $exitCode"
+          }
+          "BUILD_DIR=$build" >> $env:GITHUB_ENV
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:REPORT_DIR 'cmake-build-release.log'
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          & cmake --build $env:BUILD_DIR --config Release --parallel 2 2>&1 |
+            Tee-Object -FilePath $log
+          $exitCode = $LASTEXITCODE
+          $timer.Stop()
+          "CMAKE_BUILD_SECONDS=$([math]::Round($timer.Elapsed.TotalSeconds, 2))" >> $env:GITHUB_ENV
+          "Release build: $([math]::Round($timer.Elapsed.TotalSeconds, 2)) seconds" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($exitCode -ne 0) {
+            throw "Release build failed with exit code $exitCode"
+          }
+          Write-Host 'PASS: mini Release build'
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Rod-of-Moses-mini-build-logs
+          path: ${{ runner.temp }}/RodOfMoses-mini-build/
+          if-no-files-found: warn
+          retention-days: 14
