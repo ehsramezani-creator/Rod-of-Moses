@@ -381,7 +381,7 @@ jobs:
           $log = Join-Path $env:REPORT_DIR 'cmake-configure.log'
           $toolchain = Join-Path $env:VCPKG_ROOT 'scripts/buildsystems/vcpkg.cmake'
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
-          & cmake -S $env:GITHUB_WORKSPACE -B $build -G 'Visual Studio 17 2022' `
+          & cmake -S $env:GITHUB_WORKSPACE -B $build -G 'Visual Studio 18 2026' `
             "-DCMAKE_TOOLCHAIN_FILE=$toolchain" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
             "-DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED_DIR" `
