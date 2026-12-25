@@ -218,6 +218,6 @@ Use precise language: a workflow success is not a test result when no tests ran;
 
 ## 9. Cross-branch archive and reconciliation
 
-Relevant automation documentation and workflow snapshots from `develop`, `master` and `v3.1` have been preserved under `gitauto/archive/`. These are exact historical copies, not active mini configuration. In particular, do not treat the archived three-workflow develop/v3.1 model or the archived develop copy of `mini-windows-build.yml` as current mini behavior.
+Relevant automation documentation and workflow snapshots from every other branch present in the repository at the time of review have been preserved under `gitauto/archive/`. These are exact historical copies, not active mini configuration. In particular, do not treat the archived three-workflow develop/v3.1 model or the archived develop copy of `mini-windows-build.yml` as current mini behavior.
 
 See [`gitauto/RECONCILIATION.md`](../gitauto/RECONCILIATION.md) for the source commit inventory, identified contradictions, current source-of-truth order, and the Run #13/Run #14 evidence reconciliation. The live mini workflow and manifest remain authoritative for current behavior.
