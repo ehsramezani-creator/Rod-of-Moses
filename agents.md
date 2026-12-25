@@ -6,7 +6,7 @@
 > **Scope:** The `mini` branch  
 > **Encoding:** UTF-8  
 > **Format:** Markdown  
-> **Last reviewed:** 2026-12-09
+> **Last reviewed:** 2026-12-25
 
 ## 1. Purpose
 
@@ -28,18 +28,18 @@ If instructions conflict in a way that affects permissions, scope, architecture,
 
 ## 3. Branch context
 
-- The branch being organized here is `v3.1`.
-- This task is explicitly scoped to the `v3.1` branch. The Project Owner's current instruction and this branch's current contents govern this task.
+- The branch being organized here is `mini`.
+- All repository modifications for the current work are restricted to `mini`. Other branches, including `develop`, `v3.1`, and `master`, are read-only unless the Project Owner gives a separate, explicit instruction.
 - Do not infer permissions or branch policy from archived role text copied from other branches.
 - Do not merge, promote, rebase, reset, force-push, rewrite history, or change branch topology without the Project Owner's explicit authorization.
-- Do not make changes to `develop` or `master` as part of work scoped to this branch.
+- Do not make changes to any other branch as part of work scoped to `mini`.
 
 ## 4. Current repository structure
 
 The intended top-level structure is:
 
 ```text
-v3.1/
+mini/
 ├── .gitignore
 ├── agents.md
 ├── changelog.txt
