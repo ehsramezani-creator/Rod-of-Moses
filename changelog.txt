@@ -1,3 +1,15 @@
+mini — Complete branch inventory and additional automation snapshots — 2026-12-25
+-------------------------------------------------------------------------------------
+- Enumerated the complete GitHub branch list: develop, diagnostics/vcpkg-abi-powershell,
+  master, mini, v3.1-backup and v3.1.
+- Inspected both additional non-target branches and copied 21 more exact source files:
+  11 from diagnostics/vcpkg-abi-powershell and 10 from v3.1-backup.
+- Preserved the unique PowerShell/vcpkg ABI diagnostic workflow and the distinct
+  historical workflow versions from v3.1-backup.
+- Expanded the cross-branch reconciliation and archive index to cover all five
+  source branches. Total archived source files: 52.
+- No changes were made to any branch other than mini.
+
 mini — Cross-branch automation archive and reconciliation — 2026-12-25
 ----------------------------------------------------------------------------
 - Inspected recursive repository trees and automation-related documents/workflows
