@@ -1,3 +1,21 @@
+mini — GitHub Actions and automation documentation update — 2026-12-25
+-------------------------------------------------------------------------
+- Rewrote the mini automation guide to describe the active mini-windows-build
+  workflow rather than the three-workflow develop design.
+- Clarified that gitauto/tools and gitauto/workflows-reference are reference
+  copies with legacy layout assumptions, not active mini entry points.
+- Documented repository validation, Windows Release build scope, vcpkg binary
+  and download caches, partial cache saves, cache-hit verification, and
+  compatibility limits.
+- Recorded Run #13's Visual Studio 2022 generator failure, the generator-only
+  correction in commit 35fb4473, and successful Run #14 on that commit.
+- Explicitly recorded that Run #14 does not prove a positive vcpkg binary
+  package restore count, and that CTest/runtime/GUI/hardware validation were
+  not performed by the mini workflow.
+- Corrected agents.md branch scope from v3.1 to mini.
+- Documentation-only change; no workflow, source, manifest, or cache settings
+  were changed. No new build, test, or workflow run was initiated.
+
 mini — Test asset cleanup — 2026-12-24
 --------------------------------------
 - Removed all remaining CTest registrations and test-only CMake targets from the mini branch.
