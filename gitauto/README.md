@@ -74,6 +74,6 @@ Keep this inventory aligned with the actual `mini` tree. Describe historical/ref
 
 ## Cross-branch source archive
 
-A byte-for-byte archive of relevant automation documents and GitHub Actions workflow definitions from `develop`, `master` and `v3.1` is available under [`archive/`](archive/README.md).
+A byte-for-byte archive of relevant automation documents and GitHub Actions workflow definitions from all five other branches: `develop`, `master`, `v3.1`, `v3.1-backup` and `diagnostics/vcpkg-abi-powershell` is available under [`archive/`](archive/README.md).
 
 The archive is intentionally inert: its nested workflow files are not active GitHub Actions workflows. Use [`RECONCILIATION.md`](RECONCILIATION.md) for the branch-by-branch comparison, discrepancies, current mini source-of-truth order, and the latest verified Run #13/Run #14 disposition.
