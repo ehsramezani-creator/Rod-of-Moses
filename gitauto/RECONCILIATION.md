@@ -123,7 +123,7 @@ A future naturally occurring run should be inspected for the vcpkg message `Rest
 
 For current mini behavior, use this precedence:
 
-1. The live files on branch `mini`, especially `.github/workflows/mini-windows-build.yml`, `stages/s01inputsource/vcpkg.json` (actual path: `stages/s01-inputsource/vcpkg.json`), and the current CMake files.
+1. The live files on branch `mini`, especially `.github/workflows/mini-windows-build.yml`, `stages/s01-inputsource/vcpkg.json`, and the current CMake files.
 2. Verified GitHub Actions runs tied to an exact mini commit; currently Run #14 is the successful Release-build evidence.
 3. The current mini documents: `documents/gitauto.md`, `gitauto/README.md`, `agents.md` and this reconciliation.
 4. The archived develop/master/v3.1 documents and workflow snapshots, used only for provenance, comparison and design history.
