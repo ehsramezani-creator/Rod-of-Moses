@@ -7,6 +7,8 @@ This directory contains immutable reference snapshots copied from other branches
 - `develop/` — automation/build/deployment guides, backlog/work log, and workflow definitions at the inspected develop commit.
 - `master/` — corresponding master-branch guides and workflow definitions.
 - `v3.1/` — v3.1 Git automation guide, vcpkg/local-validation notes, README and v3.1 workflow definitions.
+- `diagnostics/vcpkg-abi-powershell/` — v3.1 reference documents/workflows plus the isolated PowerShell/vcpkg ABI diagnostic workflow.
+- `v3.1-backup/` — backup-branch documents and workflow snapshots, including versions that differ from current v3.1.
 
 All copied files retain their original contents and Git blob identities. Source branch commit SHAs and the comparison findings are documented in [`../RECONCILIATION.md`](../RECONCILIATION.md).
 
